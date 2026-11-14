@@ -3,8 +3,11 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
 
 import { toModelInfo } from '../catalog/modelList';
-import type { ReasoningProtocol } from '../contracts/reasoning';
+import type { ProviderReasoningInput } from '../contracts/model';
+import type { ReasoningProtocol, SelectableReasoningLevel } from '../contracts/reasoning';
 import { z } from '../encoding/json';
+import type { ReasoningEncodingHints } from '../encoding/reasoning';
+import { filterAnthropicReasoningLevels, getAnthropicReasoningHints } from '../encoding/reasoning/anthropicModels';
 import { AiSdkProviderBase } from './base';
 
 const anthropicCompatibleModelsSchema = z.object({
@@ -61,4 +64,18 @@ export class AnthropicCompatibleProviderAdapter extends AiSdkProviderBase {
     protected override getReasoningProtocol(): ReasoningProtocol {
         return 'anthropic-messages';
     }
+
+    protected override getReasoningEncodingHints(
+        options: ProviderReasoningInput
+    ): ReasoningEncodingHints {
+        return getAnthropicReasoningHints(options);
+    }
+
+    protected override filterReasoningLevels(
+        levels: SelectableReasoningLevel[],
+        options: ProviderReasoningInput
+    ): SelectableReasoningLevel[] {
+        return filterAnthropicReasoningLevels(levels, options);
+    }
+
 }

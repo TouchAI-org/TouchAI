@@ -6,6 +6,7 @@ import { useAgent } from '@composables/agent';
 import { useStateMachine } from 'reka-ui';
 import { computed, onUnmounted, type Ref, ref } from 'vue';
 
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 import {
     createInputHistorySnapshot,
     type InputHistorySnapshot,
@@ -35,6 +36,8 @@ interface UseSearchRequestFlowOptions {
     imageDraft?: () => ImageDraft | undefined;
     canGenerateImage?: () => boolean;
     modelOverride: Ref<SearchModelOverride>;
+    reasoningLevel?: Ref<SelectableReasoningLevel | undefined>;
+    attachmentBusy?: Ref<boolean>;
     clearDraft: (options?: { preserveModelTag?: boolean }) => void;
     getUnsupportedAttachmentMessage: () => string | null;
     getUnsupportedAttachmentMessageFor?: (attachments: Index[]) => string | null;
@@ -210,6 +213,8 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     } = useProductAnalyticsApi();
     const {
         modelOverride,
+        reasoningLevel,
+        attachmentBusy,
         clearDraft,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
@@ -506,6 +511,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
 
     function clearSessionState() {
         regenerationGeneration += 1;
+        if (options.reasoningLevel) options.reasoningLevel.value = undefined;
         if (currentSessionId.value !== null) {
             lastClosedSessionId.value = currentSessionId.value;
         }
@@ -625,6 +631,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         shortcutIntent: SubmitShortcutIntent = 'enter',
         options?: { preserveComposerDraft?: boolean }
     ) {
+        if (attachmentBusy?.value) return;
         const inputSnapshot = inputSnapshotOverride ?? getCurrentInputSnapshot(query);
         const image = getImageDraft?.();
         const unsupportedAttachmentMessage = getUnsupportedAttachmentMessageFor
@@ -651,6 +658,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
                     inputSnapshot,
                     modelId: selectedModelId ?? undefined,
                     providerId: selectedProviderId ?? undefined,
+                    reasoningLevel: reasoningLevel?.value,
                 },
                 shortcutIntent === 'enter-modified' ? 'priority' : 'queue'
             );
@@ -681,8 +689,9 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             selectedModelId ?? undefined,
             selectedProviderId ?? undefined,
         ] as const;
-        if (image) await sendRequest(...submission, undefined, image);
-        else await sendRequest(...submission);
+        if (image)
+            await sendRequest(...submission, undefined, image, reasoningLevel?.value);
+        else await sendRequest(...submission, undefined, undefined, reasoningLevel?.value);
     }
 
     function cancelPendingRequest(): boolean {
@@ -771,6 +780,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             throw error;
         }
         clearDraft({ preserveModelTag: true });
+        if (options.reasoningLevel) options.reasoningLevel.value = undefined;
         modelOverride.value = {
             modelId: loadedSession.modelId,
             providerId: loadedSession.providerId,
@@ -839,7 +849,8 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
                 selectedModelId ?? undefined,
                 selectedProviderId ?? undefined,
                 undefined,
-                image
+                image,
+                reasoningLevel?.value
             );
         else
             await sendRequest(
@@ -847,7 +858,10 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
                 supportedAttachments,
                 inputSnapshot,
                 selectedModelId ?? undefined,
-                selectedProviderId ?? undefined
+                selectedProviderId ?? undefined,
+                undefined,
+                undefined,
+                reasoningLevel?.value
             );
     }
 

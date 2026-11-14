@@ -116,6 +116,7 @@ export interface MainAgentWorkflowOptions {
 
 interface TaskResources {
     imageInput?: Pick<StartSessionTaskOptions, 'prompt' | 'image' | 'attachments'>;
+    reasoningLevel?: AiRequestOptions['reasoningLevel'];
     userMessageId?: string;
     initialUserContent?: import('@/adapters/models/input').DesktopModelMessage['content'];
     initialUserSourceId?: number;
@@ -472,6 +473,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                       },
                                   }
                                 : {}),
+                            reasoningLevel: options.reasoningLevel,
                             userMessageId: options.userMessageId,
                             initialUserContent: [...desktopMessages]
                                 .reverse()
@@ -501,7 +503,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     scope.modelSwitchCount
                 );
                 record.modelKey = modelKey;
-                return { ...prepared, messages };
+                return { ...prepared, messages, reasoningLevel: record.reasoningLevel };
             } catch (error) {
                 settleInitialUserMessage();
                 lease.release();
