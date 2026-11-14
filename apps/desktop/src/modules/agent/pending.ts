@@ -132,6 +132,7 @@ export function createPendingQueues(input: {
                     sessionId: queue.sessionId,
                     userMessageId: next.id,
                     pendingMessageId: next.id,
+                    reasoningLevel: next.reasoningLevel,
                     attachments: next.attachments,
                     inputSnapshot: next.inputSnapshot,
                     modelId:

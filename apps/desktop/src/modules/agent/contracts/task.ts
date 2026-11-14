@@ -43,6 +43,7 @@ export interface ImageRegionExpand {
 }
 
 export interface StartSessionTaskOptions {
+    reasoningLevel?: SelectableReasoningLevel;
     prompt: string;
     image?: {
         count?: number;
@@ -88,6 +89,7 @@ export interface PersistedImageSettings {
 export type PendingUserMessageDelivery = 'queue' | 'priority';
 
 export interface PendingUserMessageInput {
+    reasoningLevel?: SelectableReasoningLevel;
     prompt: string;
     attachments?: AttachmentReference[];
     inputSnapshot?: InputHistorySnapshot;
@@ -259,3 +261,4 @@ export function cloneTaskValue<T>(value: T): T {
         return cloneFallback(value);
     }
 }
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';

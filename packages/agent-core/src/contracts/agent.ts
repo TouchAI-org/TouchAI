@@ -105,6 +105,7 @@ export interface AgentStartInput {
 }
 
 export interface AgentPreparedTurn {
+    reasoningLevel?: AiRequestOptions['reasoningLevel'];
     model: AgentModel;
     messages: AgentMessage[];
     tools: AgentTools;

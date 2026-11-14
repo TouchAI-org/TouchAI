@@ -4,6 +4,7 @@ import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { modelMetadataApiKey } from '@/app/api/models/metadata';
 import { modelOperationsKey } from '@/app/api/models/operations';
+import { modelReasoningKey } from '@/app/api/models/selection';
 import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
@@ -27,6 +28,7 @@ export function createMainViewClients(window: ReturnType<typeof initializeAgentW
             [modelDiscoveryApiKey as symbol]: window.models,
             [modelMetadataApiKey as symbol]: window.metadata,
             [modelOperationsKey as symbol]: window.operations,
+            [modelReasoningKey as symbol]: window.modelReasoning!,
             [mcpApiKey as symbol]: window.mcp,
             [mainToolsStartupApiKey as symbol]: { autoConnectMcp: window.autoConnectMcp },
             [startupNoticesApiKey as symbol]: window.startup!,
