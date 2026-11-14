@@ -60,9 +60,14 @@
             "count": 2
         }
     },
+    "src/views/SearchView/components/ModelDropdownPopup/index.vue": {
+        "tailwindcss/no-custom-classname": {
+            "count": 2
+        }
+    },
     "src/views/SearchView/components/SearchBar/index.vue": {
         "tailwindcss/no-custom-classname": {
-            "count": 4
+            "count": 10
         }
     },
     "src/views/SettingsView/components/AiServices/components/ProviderCard.vue": {

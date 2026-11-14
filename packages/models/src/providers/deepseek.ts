@@ -1,12 +1,17 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { createDeepSeek } from '@ai-sdk/deepseek';
+import { createDeepSeek, type DeepSeekLanguageModelOptions } from '@ai-sdk/deepseek';
 
 import { toModelInfo } from '../catalog/modelList';
-import type { ReasoningLevelMap, ReasoningProtocol } from '../contracts/reasoning';
+import type { ProviderReasoningInput } from '../contracts/model';
+import { deriveReasoningLevelMap, type ReasoningLevelMap, type ReasoningProtocol, type SelectableReasoningLevel } from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import { DEEPSEEK_REASONING_LEVEL_MAP } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
+
+const deepseekReasoningEfforts = new Set<string>(['low', 'high', 'max'] satisfies NonNullable<
+    DeepSeekLanguageModelOptions['reasoningEffort']
+>[]);
 
 const deepseekModelsSchema = z.object({
     data: z.array(
@@ -60,4 +65,19 @@ export class DeepSeekProviderAdapter extends AiSdkProviderBase {
         void modelId;
         return DEEPSEEK_REASONING_LEVEL_MAP;
     }
+
+    protected override filterReasoningLevels(
+        levels: SelectableReasoningLevel[],
+        options: ProviderReasoningInput
+    ): SelectableReasoningLevel[] {
+        const map = options.reasoningOptions?.length
+            ? deriveReasoningLevelMap(options.reasoningOptions)
+            : this.getFallbackReasoningLevelMap(options.model);
+        return levels.filter((level) => {
+            if (level === 'off') return true;
+            const effort = map[level] ?? level;
+            return deepseekReasoningEfforts.has(effort);
+        });
+    }
+
 }

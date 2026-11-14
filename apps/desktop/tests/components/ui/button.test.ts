@@ -55,6 +55,8 @@ describe('user sees a button', () => {
             'filter',
             'ghost',
             'link',
+            'toolbar',
+            'picker',
         ] as const;
 
         it.each(variants)('user variant=%s', (variant) => {

@@ -28,7 +28,7 @@ vi.mock('@components/ModelCapabilityTags.vue', () => ({
     },
 }));
 
-vi.mock('@/platform/native', () => ({
+vi.mock('@services/NativeService', () => ({
     native: {
         window: {
             openSettingsWindow: vi.fn(),
@@ -76,15 +76,14 @@ describe('user opens the model picker', () => {
         );
 
         const badges = wrapper.findAll('.model-dropdown-state-badge');
-        expect(badges).toHaveLength(0);
-
-        // The current model is the row fill, not a label.
-        const rows = wrapper.findAll('.model-dropdown-row');
-        expect(rows[0]?.attributes('data-state')).toBe('selected');
-        expect(rows[0]?.attributes('aria-current')).toBe('true');
-
-        // The default model carries a neutral tag next to its name.
-        expect(wrapper.get('.model-default-tag').text()).toBe('Default');
+        expect(badges.map((badge) => badge.text())).toEqual(['Default']);
+        expect(wrapper.get('[role="option"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.find('[aria-label="Current"]').exists()).toBe(true);
+        for (const badge of badges) {
+            expect(badge.classes()).not.toContain('truncate');
+            expect(badge.classes().some((className) => className.startsWith('max-w-'))).toBe(false);
+            expect(badge.classes()).toContain('whitespace-nowrap');
+        }
     });
 
     it('user sees the empty setup prompt in natural English', () => {

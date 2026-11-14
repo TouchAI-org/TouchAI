@@ -7,7 +7,11 @@
         ref="searchBarContainerRef"
         data-testid="search-bar"
         :data-conversation="conversation || undefined"
-        class="search-bar-container relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
+        class="search-bar-container relative flex w-full shrink-0 flex-col"
+    >
+        <div
+        data-testid="search-input-row"
+        class="search-bar-input relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
         :class="[
             conversation ? 'border-t border-hairline bg-conversation-composer' : '',
             isMultiLine ? 'items-start' : 'items-center',
@@ -60,16 +64,135 @@
               Without this, an empty line can collapse to ~0px and the caret becomes invisible
               until the user types a real character.
             -->
-            <div class="search-bar-editor-content w-full min-w-0 flex-1">
-                <EditorContent v-if="editor" :editor="editor" />
+                <div class="search-bar-editor-content w-full min-w-0 flex-1">
+                    <EditorContent v-if="editor" :editor="editor" />
+                </div>
+            </div>
+            <button
+                type="button"
+                data-testid="search-toolbar-handle"
+                class="search-toolbar-handle"
+                :class="{ 'search-toolbar-handle--expanded': toolbarOpen }"
+                :aria-expanded="toolbarOpen"
+                aria-controls="search-toolbar"
+                :aria-label="t(toolbarOpen ? 'search.toolbar.collapse' : 'search.toolbar.expand')"
+                :title="t(toolbarOpen ? 'search.toolbar.collapse' : 'search.toolbar.expand')"
+                @mousedown.stop
+                @click.stop="emit('requestToggleToolbar')"
+            >
+                <span class="search-toolbar-handle__glyph" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                </span>
+            </button>
+        </div>
+        <div
+            id="search-toolbar"
+            data-testid="search-toolbar"
+            role="toolbar"
+            :aria-label="t('search.toolbar.label')"
+            class="search-bar-toolbar"
+            :class="{ 'search-bar-toolbar--open': toolbarOpen }"
+            :inert="toolbarOpen ? undefined : true"
+            :aria-hidden="toolbarOpen ? undefined : 'true'"
+        >
+            <div
+                data-testid="search-extension-bar"
+                data-search-controls="true"
+                class="search-bar-toolbar__content flex min-h-10 items-center gap-1 px-3 py-1"
+                @mousedown.stop
+            >
+                <div :ref="assignLogoContainerRef" class="min-w-0">
+                    <Button
+                        variant="toolbar"
+                        size="sm"
+                        class="max-w-full gap-1 px-2"
+                        data-model-trigger="true"
+                        :disabled="disabled"
+                        :aria-label="t('search.toolbar.selectModel')"
+                        :aria-expanded="modelDropdownOpen"
+                        aria-haspopup="dialog"
+                        :title="actionHint(t('search.toolbar.selectModel'), modelShortcut)"
+                        @mouseenter="handleModelDropdownPrefetchRequest"
+                        @focus="handleModelDropdownPrefetchRequest"
+                        @click="handleModelDropdownToggleRequest"
+                    >
+                        <span
+                            class="truncate text-compact font-medium text-foreground"
+                            data-no-i18n="true"
+                            translate="no"
+                        >
+                            {{
+                                selectedModel?.name ||
+                                activeModel?.name ||
+                                t('search.toolbar.selectModel')
+                            }}
+                        </span>
+                        <AppIcon
+                            name="chevron-down"
+                            class="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                    </Button>
+                </div>
+                <div class="flex-1" />
+                <Button
+                    variant="toolbar"
+                    size="icon-sm"
+                    data-history-trigger="true"
+                    class="text-muted-foreground"
+                    :disabled="disabled"
+                    :aria-label="t('search.toolbar.history')"
+                    :title="actionHint(t('search.toolbar.history'), historyShortcut)"
+                    :aria-expanded="historyOpen"
+                    aria-haspopup="dialog"
+                    @mouseenter="emit('requestPrefetchHistory')"
+                    @focus="emit('requestPrefetchHistory')"
+                    @click="emit('requestToggleHistory', $event.currentTarget as HTMLElement)"
+                >
+                    <AppIcon name="history" class="size-4" />
+                </Button>
+                <Button
+                    variant="toolbar"
+                    size="icon-sm"
+                    data-attachment-trigger="true"
+                    class="text-muted-foreground"
+                    :disabled="disabled || attachmentBusy"
+                    :aria-busy="attachmentBusy"
+                    :aria-label="t('search.toolbar.addAttachment')"
+                    :title="t('search.toolbar.addAttachment')"
+                    @click="emit('requestAddAttachment')"
+                >
+                    <AppIcon v-if="attachmentBusy" name="loader" class="size-4 animate-spin" />
+                    <AppIcon v-else name="paperclip" class="size-4" />
+                </Button>
+                <Button
+                    variant="toolbar"
+                    size="icon-sm"
+                    data-settings-trigger="true"
+                    class="text-muted-foreground"
+                    :disabled="disabled"
+                    :aria-label="t('search.toolbar.settings')"
+                    :title="t('search.toolbar.settings')"
+                    @click="emit('requestOpenSettings')"
+                >
+                    <AppIcon name="settings" class="size-4" />
+                </Button>
             </div>
         </div>
+        <p
+            v-if="attachmentError"
+            role="alert"
+            class="bg-surface-sunken px-3 pb-2 text-xs text-text-danger"
+        >
+            {{ attachmentError }}
+        </p>
     </div>
     <slot name="results" :skill-picker="skillPickerState" :select-skill="selectSkillCandidate" />
 </template>
 
 <script setup lang="ts">
     import searchLogo from '@assets/logo.svg';
+    import AppIcon from '@components/AppIcon.vue';
     import ModelLogo from '@components/ModelLogo.vue';
     import { EditorContent } from '@tiptap/vue-3';
     import type { ComponentPublicInstance } from 'vue';
@@ -78,8 +201,9 @@
     import type { Index } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
     import type { SelectedSkill, SkillMetadata } from '@/app/api/skills/catalog';
-    import { LogoButton } from '@/components/ui/button';
+    import { Button, LogoButton } from '@/components/ui/button';
     import { t } from '@/i18n';
+    import { formatShortcutForDisplay } from '@/utils/shortcuts';
 
     import { type ModelCapabilities, useSearchInput } from './composables/useSearchLogic';
     import type { SkillPickerState } from './composables/useSkillAutocomplete';
@@ -107,6 +231,13 @@
         completeFile?: (index?: number) => Index | null;
         moveFileSelection?: (direction: 'up' | 'down' | 'left' | 'right') => boolean;
         filePickerContext?: FilePickerContext | null;
+        modelDropdownOpen?: boolean;
+        historyOpen?: boolean;
+        toolbarOpen?: boolean;
+        modelShortcut?: string | null;
+        historyShortcut?: string | null;
+        attachmentBusy?: boolean;
+        attachmentError?: string;
         startDragging: (event: MouseEvent) => Promise<void>;
     }
 
@@ -115,6 +246,13 @@
         stopRequestConfirmationActive: false,
         autoSelectFirst: false,
         showEmptyResults: false,
+        modelDropdownOpen: false,
+        historyOpen: false,
+        toolbarOpen: false,
+        modelShortcut: null,
+        historyShortcut: null,
+        attachmentBusy: false,
+        attachmentError: '',
         queryText: '',
         attachments: () => [],
         completeFile: undefined,
@@ -156,7 +294,16 @@
         skillsChange: [skills: SelectedSkill[]];
         requestPrefetchModelDropdown: [];
         requestToggleModelDropdown: [];
+        requestToggleHistory: [anchorElement: HTMLElement];
+        requestPrefetchHistory: [];
+        requestAddAttachment: [];
+        requestToggleToolbar: [];
+        requestOpenSettings: [];
     }>();
+
+    function actionHint(label: string, shortcut?: string | null) {
+        return shortcut ? `${label} (${formatShortcutForDisplay(shortcut)})` : label;
+    }
 
     const searchInput = useSearchInput({
         searchBarContainerRef,
@@ -458,7 +605,8 @@
         fileName: string,
         fileType: 'image' | 'file',
         preview?: string,
-        alias?: string
+        alias?: string,
+        options?: { focus?: boolean }
     ) {
         const ed = editor.value;
         if (!ed) return;
@@ -473,7 +621,7 @@
                     preview: preview || undefined,
                     alias: alias || '',
                 },
-                { atCurrentSelection: true }
+                { atCurrentSelection: true, ...options }
             );
         } catch (error) {
             log.error('Failed to insert attachment at cursor:', error);

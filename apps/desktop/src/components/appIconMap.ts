@@ -50,6 +50,7 @@ import IconWindowRestore from '~icons/lucide/minimize';
 import IconCompress from '~icons/lucide/minimize-2';
 import IconMinus from '~icons/lucide/minus';
 import IconPointer from '~icons/lucide/mouse-pointer-2';
+import IconPaperclip from '~icons/lucide/paperclip';
 import IconEdit from '~icons/lucide/pencil';
 import IconPin from '~icons/lucide/pin';
 import IconPlay from '~icons/lucide/play';
@@ -71,6 +72,8 @@ import IconX from '~icons/lucide/x';
 import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
 
 export const appIconMap = {
+    check: IconCheck,
+    paperclip: IconPaperclip,
     'arrow-down': IconArrowDown,
     'arrow-big-up': IconArrowBigUp,
     'arrow-left': IconArrowLeft,

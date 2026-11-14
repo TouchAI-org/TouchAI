@@ -24,6 +24,7 @@
                 variant: {
                     default: '',
                     filled: 'rounded-control border-transparent bg-surface-sunken px-3 py-2 text-compact text-text-primary',
+                    search: 'rounded-none border-0 bg-transparent text-foreground placeholder:text-muted-foreground focus:border-transparent',
                 },
             },
             defaultVariants: {

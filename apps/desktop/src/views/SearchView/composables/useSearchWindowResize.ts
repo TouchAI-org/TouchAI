@@ -49,6 +49,12 @@ interface UseSearchWindowResizeOptions {
     overlayTarget?: Ref<HTMLElement | null>;
     card?: Ref<HTMLElement | null>;
     frame?: Ref<HTMLElement | null>;
+    /** Element that owns the visible height animation; defaults to `card`. */
+    animationTarget?: Ref<HTMLElement | null>;
+    /** Extra visual height (the surround mat) included in the animation target. */
+    animationHeightOffset?: Readonly<Ref<number>>;
+    /** Pin the panel top while the toolbar extends downward. */
+    anchorTop?: Readonly<Ref<number | null>>;
     overlayRequiredViewportHeight?: Ref<number | null>;
     intrinsicHeightMeasurementPending?: Readonly<Ref<boolean>>;
     sessionCount: Ref<number>;
@@ -198,7 +204,8 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         startOffset: number,
         endOffset: number
     ): Animation | null {
-        const card = options.card?.value ?? null;
+        const card = options.animationTarget?.value ?? options.card?.value ?? null;
+        const heightOffset = options.animationHeightOffset?.value ?? 0;
         if (!card || typeof card.animate !== 'function') return null;
         if (reducedMotion.value || duration <= 0 || Math.abs(fromHeight - toHeight) < 1)
             return null;
@@ -206,11 +213,11 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         return card.animate(
             [
                 {
-                    height: `${fromHeight}px`,
+                    height: `${fromHeight + heightOffset}px`,
                     transform: `translateY(${startOffset}px)`,
                 },
                 {
-                    height: `${toHeight}px`,
+                    height: `${toHeight + heightOffset}px`,
                     transform: `translateY(${endOffset}px)`,
                 },
             ],
@@ -458,6 +465,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                 viewportHeight: viewportHeight.value,
                 left: panelLeft.value ?? (area.left + area.right - width) / 2,
                 centerY: panelCenterY.value ?? (area.top + area.bottom) / 2,
+                anchorTop: options.anchorTop?.value ?? null,
                 // Explicit dragging may leave part of the panel off-screen.
                 minTop: panelCenterY.value === null ? panelBounds.value.top : -Infinity,
                 maxBottom: panelCenterY.value === null ? panelBounds.value.bottom : Infinity,

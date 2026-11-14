@@ -39,6 +39,7 @@
     --color-metric-card: var(--color-ui-50);
     --color-metric-surface: var(--color-ui-100);
     --color-surface-sunken: var(--color-ui-200);
+    --color-surface-matte: var(--color-ui-500);
     --color-surface-hover: var(--color-ui-300);
     --color-surface-hover-soft: var(--color-ui-100);
     --color-surface-active: var(--color-ui-300);

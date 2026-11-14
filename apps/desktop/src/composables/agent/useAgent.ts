@@ -18,6 +18,7 @@ import { AppEvent, eventService } from '@/app/api/agent/events';
 import { log } from '@/app/api/diagnostics';
 import { notify } from '@/app/api/windows/notifications';
 import { t } from '@/i18n';
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 
 import { useAgentState } from './useAgentState';
 
@@ -211,7 +212,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         inputSnapshot?: InputHistorySnapshot,
         modelId?: string,
         providerId?: number,
-        userMessageId?: string
+        userMessageId?: string,
+        reasoningLevel?: SelectableReasoningLevel
     ) {
         if (!prompt.trim() && attachments.length === 0 && !inputSnapshot?.skills?.length) {
             error.value = new Error(t('search.error.promptEmpty'));
@@ -236,6 +238,7 @@ export function useAgent(options: UseAiRequestOptions = {}) {
                 sessionId: currentSessionId.value ?? undefined,
                 modelId,
                 providerId,
+                reasoningLevel,
                 attachments,
                 inputSnapshot,
                 executionMode: 'foreground',

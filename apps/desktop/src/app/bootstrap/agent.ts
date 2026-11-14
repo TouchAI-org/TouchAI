@@ -3,6 +3,7 @@ import { AgentError } from '@touchai/agent-core/contracts';
 import type { AgentApi, StartSessionTaskOptions } from '@/app/api/agent/contracts';
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
 import type { ModelOperationsApi } from '@/app/api/models/operations';
+import type { ModelReasoningApi } from '@/app/api/models/selection';
 import { assembleAnalyticsWindow } from '@/app/composition/analytics';
 import type { DesktopMainAgentHost } from '@/app/composition/main';
 import { assemblePrivacyWindow } from '@/app/composition/privacy';
@@ -296,6 +297,12 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
     return Object.freeze({
         privacy: privacy.api,
         operations,
+        modelReasoning: main ? Object.freeze<ModelReasoningApi>({
+            async read() {
+                await ready;
+                return requireOwner().modelReasoning.read();
+            },
+        }) : undefined,
         purposeAvailability: preferences.purposeAvailability,
         api,
         startup: startupNotices ? Object.freeze({ consume: startupNotices.consume }) : undefined,

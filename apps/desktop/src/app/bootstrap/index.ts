@@ -260,6 +260,7 @@ export async function initializeApp() {
     if (agentWindow.purposeAvailability)
         app.provide(modelPurposeAvailabilityKey, agentWindow.purposeAvailability);
     if (agentWindow.operations) app.provide(modelOperationsKey, agentWindow.operations);
+    if (agentWindow.modelReasoning) app.provide(modelReasoningKey, agentWindow.modelReasoning);
     app.provide(privacyApiKey, agentWindow.privacy);
     if (agentWindow.startup) app.provide(startupNoticesApiKey, agentWindow.startup);
     app.provide(updatesApiKey, agentWindow.updates);
@@ -358,3 +359,4 @@ export async function initializeApp() {
     // 内部已有节流，重开窗口不会重复汇总。
     scheduleUsageMaintenance(pinia);
 }
+import { modelReasoningKey } from '@/app/api/models/selection';

@@ -94,7 +94,7 @@ export async function consumeStep(
         messages: cursor.messages,
         tools: binding.model.supportsTools ? [...binding.tools.declarations] : undefined,
         supportsReasoning: binding.model.supportsReasoning,
-        reasoningLevel: DEFAULT_REASONING_LEVEL,
+        reasoningLevel: binding.reasoningLevel ?? DEFAULT_REASONING_LEVEL,
         reasoningOptions: binding.model.reasoningOptions,
         signal: scope.signal,
         promptCacheKey: `${cacheKey}:${binding.model.connectionKey}`,

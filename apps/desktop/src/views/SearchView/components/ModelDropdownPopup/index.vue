@@ -1,216 +1,130 @@
 <!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 
-<template>
-    <div
-        data-model-dropdown-popover="true"
-        :data-navigation-mode="navigationMode"
-        class="model-dropdown-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden font-serif"
-        :style="{
-            maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
-            maxWidth: 'var(--search-overlay-max-width, 20rem)',
-        }"
-    >
-        <div class="popover-search-header">
-            <SearchField
-                ref="searchInputRef"
-                :model-value="localSearchQuery"
-                :placeholder="t('popup.modelDropdown.searchPlaceholder')"
-                @input="handleSearchInput"
-            />
-        </div>
-
-        <div
-            class="popover-scrollport flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
-            data-dropdown-list
-        >
-            <ListRow
-                v-for="(model, index) in models"
-                :key="model.id"
-                :ref="
-                    (el) => {
-                        const element = (el as ComponentPublicInstance | null)?.$el ?? el;
-                        if (element) itemRefs[index] = element as HTMLElement;
-                    }
-                "
-                :state="modelRowState(index)"
-                :aria-current="isCurrentModel(model) ? 'true' : undefined"
-                class="t-dropdown-option model-dropdown-row"
-                @pointermove="handlePointerMove($event, index)"
-                @click="handleSelect(model.id)"
-            >
-                <span class="model-logo-cell shrink-0">
-                    <ModelLogo :model-id="model.modelId" :name="model.name" size="sm" />
-                </span>
-                <div class="min-w-0 flex-1">
-                    <div class="flex min-w-0 items-baseline gap-2">
-                        <span
-                            class="min-w-0 truncate text-xs font-medium text-card-foreground"
-                            data-no-i18n="true"
-                            translate="no"
-                        >
-                            {{ model.name }}
-                        </span>
-                        <span
-                            class="min-w-0 shrink-0 truncate text-caption text-text-tertiary"
-                            style="max-width: 45%"
-                            data-no-i18n="true"
-                            translate="no"
-                        >
-                            {{ model.providerName }}
-                        </span>
-                    </div>
-                    <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1">
-                        <Badge
-                            v-if="isDefaultModel(model)"
-                            variant="tag"
-                            size="sm"
-                            tone="gray"
-                            class="model-default-tag"
-                        >
-                            {{ t('common.default') }}
-                        </Badge>
-                        <ModelCapabilityTags :model="model" size="sm" />
-                    </div>
-                </div>
-            </ListRow>
-
-            <div v-if="models.length === 0" class="px-2">
-                <EmptyState :title="emptyStateMessage" :icon="emptyStateIcon" size="compact">
-                    <template #description>
-                        <span v-if="effectiveSearchQuery">
-                            {{ t('popup.modelDropdown.empty.tryShorter') }}
-                        </span>
-                        <span v-else class="inline-flex items-baseline">
-                            <span>{{ emptySettingsPrompt.prefix }}</span>
-                            <button
-                                type="button"
-                                class="cursor-pointer font-medium text-text-primary underline decoration-link-underline underline-offset-2 transition-colors hover:text-text-primary"
-                                @click="openSettingsFromEmptyState"
-                            >
-                                {{ t('popup.modelDropdown.settingsCenter') }}
-                            </button>
-                            <span>{{ emptySettingsPrompt.suffix }}</span>
-                        </span>
-                    </template>
-                </EmptyState>
-            </div>
-        </div>
-    </div>
-</template>
-
 <script setup lang="ts">
-    import type { AppIconName } from '@components/appIconMap';
+    import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
-    import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
-    import { Badge } from '@components/ui/badge';
-    import { ListRow } from '@components/ui/list-row';
-    import { SearchField } from '@components/ui/search-field';
-    import type { ComponentPublicInstance } from 'vue';
-    import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-
-    import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
+    import { log } from '@/app/api/diagnostics';
+    import { FocusScope } from 'reka-ui';
+    import { computed, nextTick, ref, useId, watch } from 'vue';
+
+    import { Button } from '@/components/ui/button';
+    import { Input } from '@/components/ui/input';
     import { t } from '@/i18n';
-    import { matchShortcut } from '@/utils/shortcuts';
+    import {
+        clampReasoningLevel,
+        DEFAULT_REASONING_LEVEL,
+        SELECTABLE_REASONING_LEVELS,
+        type SelectableReasoningLevel,
+    } from '@touchai/models/contracts';
+    import {
+        formatShortcutForDisplay,
+        matchShortcut,
+        normalizeLocalShortcutString,
+    } from '@/utils/shortcuts';
+    import BadgedLogo from '@/views/SettingsView/components/AiServices/components/BadgedLogo.vue';
 
     import type { ModelDropdownData, ModelDropdownItem } from '../../types';
+    import { filterModelDropdownItems } from '../../utils/modelSearch';
 
-    defineOptions({
-        name: 'SearchModelDropdownOverlay',
-    });
-
-    interface Props {
-        data: ModelDropdownData | null;
-        onModelSelect?: (modelDbId: number) => void | Promise<void>;
-        onSearchQueryChange?: (query: string) => void | Promise<void>;
-    }
-
+    defineOptions({ name: 'SearchModelDropdownOverlay' });
     const searchWindow = useSearchWindowApi();
-    const props = defineProps<Props>();
 
-    const emit = defineEmits<{
-        close: [];
+    const props = defineProps<{
+        data: ModelDropdownData | null;
+        onModelSelect?: (
+            modelDbId: number,
+            reasoningLevel?: SelectableReasoningLevel
+        ) => void | Promise<void>;
+        onSearchQueryChange?: (query: string) => void | Promise<void>;
     }>();
+    const emit = defineEmits<{ close: [] }>();
+    const pickerRef = ref<HTMLElement | null>(null);
+    const searchInputRef = ref<InstanceType<typeof Input> | null>(null);
+    const listId = useId();
+    const localSearchQuery = ref(props.data?.searchQuery ?? '');
+    const providerId = ref<number | null>(null);
+    const highlightedIndex = ref(0);
+    const selecting = ref(false);
+    const selectionError = ref(false);
+    const allModels = computed(() => props.data?.models ?? []);
+    const providers = computed(() => [
+        ...new Map(
+            allModels.value.map((model) => [
+                model.providerId,
+                {
+                    id: model.providerId,
+                    name: model.providerName,
+                    logo: model.providerLogo ?? '',
+                },
+            ])
+        ).values(),
+    ]);
+    const models = computed(() =>
+        filterModelDropdownItems(
+            allModels.value.filter(
+                (model) => providerId.value === null || model.providerId === providerId.value
+            ),
+            localSearchQuery.value
+        )
+    );
+    const highlightedModel = computed(() => models.value[highlightedIndex.value]);
+    const reasoningLevels = computed(() => highlightedModel.value?.reasoningLevels ?? []);
+    const selectedLevel = computed(() =>
+        highlightedModel.value ? levelForModel(highlightedModel.value) : undefined
+    );
+    const hasFilter = computed(
+        () => Boolean(localSearchQuery.value.trim()) || providerId.value !== null
+    );
 
-    const activeModelId = computed(() => props.data?.activeModelId ?? '');
-    const activeProviderId = computed(() => props.data?.activeProviderId ?? null);
-    const selectedModelId = computed(() => props.data?.selectedModelId ?? '');
-    const selectedProviderId = computed(() => props.data?.selectedProviderId ?? null);
-
-    /** The model this panel will send with: the row carries the selected fill. */
-    function isCurrentModel(model: ModelDropdownItem): boolean {
+    function isCurrent(model: ModelDropdownItem) {
         return (
-            model.modelId === selectedModelId.value && model.providerId === selectedProviderId.value
+            model.modelId === (props.data?.selectedModelId || props.data?.activeModelId) &&
+            model.providerId === (props.data?.selectedProviderId ?? props.data?.activeProviderId)
         );
     }
 
-    function isDefaultModel(model: ModelDropdownItem): boolean {
-        return model.modelId === activeModelId.value && model.providerId === activeProviderId.value;
+    function levelForModel(model: ModelDropdownItem, requested?: SelectableReasoningLevel) {
+        const levels = model.reasoningLevels ?? [];
+        if (!levels.length) return undefined;
+        const map = Object.fromEntries(
+            SELECTABLE_REASONING_LEVELS.map((level) => [
+                level,
+                levels.includes(level) ? level : null,
+            ])
+        );
+        return clampReasoningLevel(
+            map,
+            requested ??
+                (isCurrent(model) ? props.data?.reasoningLevel : undefined) ??
+                DEFAULT_REASONING_LEVEL
+        );
     }
 
-    /** Pointer and keyboard share one highlight; the current model keeps its fill. */
-    function modelRowState(index: number): 'default' | 'active' | 'selected' {
-        const model = models.value[index];
-        if (model && isCurrentModel(model)) {
-            return 'selected';
-        }
-
-        return index === highlightedIndex.value ? 'active' : 'default';
-    }
-    const searchQuery = computed(() => props.data?.searchQuery ?? '');
-    const models = computed<ModelDropdownItem[]>(() => props.data?.models ?? []);
-    const effectiveSearchQuery = computed(() => {
-        return localSearchQuery.value.trim() || searchQuery.value.trim();
-    });
-
-    const searchInputRef = ref<{
-        focus: (options?: { preventScroll?: boolean }) => void;
-        select: () => void;
-    } | null>(null);
-    const highlightedIndex = ref(0);
-    const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
-    const itemRefs = ref<HTMLElement[]>([]);
-    const localSearchQuery = ref(props.data?.searchQuery ?? '');
-    let disposed = false;
-    let pointerPosition: { x: number; y: number } | null = null;
-
-    function handlePointerMove(event: PointerEvent, index: number) {
-        if (event.pointerType === 'touch') return;
-        if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
-        pointerPosition = { x: event.clientX, y: event.clientY };
-        navigationMode.value = 'pointer';
-        highlightedIndex.value = index;
+    function shortcutFor(index: number) {
+        if (index > 8) return null;
+        const shortcut = `Mod+${index + 1}`;
+        const reserved = [...(props.data?.reservedShortcuts ?? []), props.data?.toggleShortcut];
+        return reserved.some((value) => normalizeLocalShortcutString(value) === shortcut)
+            ? null
+            : shortcut;
     }
 
-    const emptyStateIcon = computed<AppIconName>(() => {
-        return effectiveSearchQuery.value ? 'search' : 'database';
-    });
-
-    const emptyStateMessage = computed(() => {
-        return effectiveSearchQuery.value
-            ? t('popup.modelDropdown.empty.noMatches')
-            : t('popup.modelDropdown.empty.noModels');
-    });
-
-    const emptySettingsPrompt = computed(() => {
-        return {
-            prefix: t('popup.modelDropdown.emptySetupPrefix'),
-            suffix: t('popup.modelDropdown.emptySetupSuffix'),
-        };
-    });
-
-    async function handleSelect(modelDbId: number) {
-        if (!props.onModelSelect) {
-            log.error('[SearchView] Model dropdown requires onModelSelect.');
-            return;
-        }
-
+    async function handleSelect(model: ModelDropdownItem, level = levelForModel(model)) {
+        if (selecting.value) return;
+        selectionError.value = false;
+        selecting.value = true;
         try {
-            await props.onModelSelect(modelDbId);
+            if (!props.onModelSelect) throw new Error('Model selection callback is unavailable');
+            if (level === undefined) await props.onModelSelect(model.id);
+            else await props.onModelSelect(model.id, level);
             emit('close');
         } catch (error) {
-            log.error('[SearchView] Failed to select model from model dropdown:', error);
+            selectionError.value = true;
+            log.error('[SearchView] Failed to select model:', error);
+        } finally {
+            selecting.value = false;
         }
     }
 
@@ -219,127 +133,352 @@
             await searchWindow.openSettingsWindow();
             emit('close');
         } catch (error) {
-            log.error('[SearchView] Failed to open settings from model dropdown:', error);
+            selectionError.value = true;
+            log.error('[SearchView] Failed to open model settings:', error);
         }
     }
 
-    async function handleSearchInput(event: Event) {
-        const target = event.target as HTMLInputElement;
-        const query = target.value;
+    async function handleSearchInput(query: string) {
         localSearchQuery.value = query;
         highlightedIndex.value = 0;
-        if (!props.onSearchQueryChange) return;
         try {
-            await props.onSearchQueryChange(query);
+            await props.onSearchQueryChange?.(query);
         } catch (error) {
-            log.error('[SearchView] Failed to update model dropdown search query:', error);
-            localSearchQuery.value = searchQuery.value;
+            localSearchQuery.value = props.data?.searchQuery ?? '';
+            selectionError.value = true;
+            log.error('[SearchView] Failed to search models:', error);
         }
     }
 
-    const scrollToHighlighted = async () => {
+    function selectProvider(id: number | null) {
+        providerId.value = id;
+        highlightedIndex.value = 0;
+    }
+
+    async function scrollToHighlighted(moveFocus = false) {
         await nextTick();
-        if (disposed) return;
-        itemRefs.value[highlightedIndex.value]?.scrollIntoView({
-            block: 'nearest',
-            behavior: 'instant',
-        });
-    };
+        if (!highlightedModel.value) return;
+        const row = pickerRef.value?.querySelector<HTMLElement>(
+            `[data-model-id="${highlightedModel.value.id}"]`
+        );
+        if (moveFocus) row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function focusDepth(level?: SelectableReasoningLevel) {
+        pickerRef.value?.querySelector<HTMLElement>(`[data-reasoning-level="${level}"]`)?.focus();
+    }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (matchShortcut(props.data?.toggleShortcut, event)) {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Escape' || matchShortcut(props.data?.toggleShortcut, event)) {
             event.preventDefault();
             emit('close');
             return;
         }
-
-        if (models.value.length === 0) {
+        if (selecting.value || (event.repeat && event.key === 'Enter')) return;
+        const shortcutIndex = models.value.findIndex((_, index) =>
+            matchShortcut(shortcutFor(index), event)
+        );
+        if (shortcutIndex !== -1) {
+            event.preventDefault();
+            if (!event.repeat) void handleSelect(models.value[shortcutIndex]!);
             return;
         }
-
-        if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            navigationMode.value = 'keyboard';
-            highlightedIndex.value = Math.min(highlightedIndex.value + 1, models.value.length - 1);
-            void scrollToHighlighted();
-            return;
-        }
-
-        if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            navigationMode.value = 'keyboard';
-            highlightedIndex.value = Math.max(highlightedIndex.value - 1, 0);
-            void scrollToHighlighted();
-            return;
-        }
-
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            const model = models.value[highlightedIndex.value];
-            if (model) {
-                void handleSelect(model.id);
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        const target = event.target instanceof Element ? event.target : document.activeElement;
+        const providerButton = target?.closest<HTMLElement>('[data-provider-id]');
+        const depth = target?.closest<HTMLElement>('[data-reasoning-level]')?.dataset
+            .reasoningLevel as SelectableReasoningLevel | undefined;
+        if (providerButton) {
+            const buttons = [
+                ...(pickerRef.value?.querySelectorAll<HTMLElement>('[data-provider-id]') ?? []),
+            ];
+            const index = buttons.indexOf(providerButton);
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const next =
+                    buttons[
+                        (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) %
+                            buttons.length
+                    ];
+                next?.click();
+                next?.focus();
+            } else if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                searchInputRef.value?.focus();
             }
+            return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const delta = event.key === 'ArrowDown' ? 1 : -1;
+            if (depth) {
+                const index = reasoningLevels.value.indexOf(depth);
+                focusDepth(
+                    reasoningLevels.value[
+                        Math.max(0, Math.min(index + delta, reasoningLevels.value.length - 1))
+                    ]
+                );
+            } else {
+                highlightedIndex.value = Math.max(
+                    0,
+                    Math.min(highlightedIndex.value + delta, models.value.length - 1)
+                );
+                void scrollToHighlighted(Boolean(target?.closest('[data-model-id]')));
+            }
+        } else if (
+            event.key === 'ArrowRight' &&
+            reasoningLevels.value.length &&
+            (!(target instanceof HTMLInputElement) || target.selectionStart === target.value.length)
+        ) {
+            event.preventDefault();
+            focusDepth(selectedLevel.value);
+        } else if (event.key === 'ArrowLeft' && depth) {
+            event.preventDefault();
+            searchInputRef.value?.focus();
+        } else if (event.key === 'Enter' && highlightedModel.value) {
+            event.preventDefault();
+            void handleSelect(highlightedModel.value, depth ?? selectedLevel.value);
         }
     }
 
+    function resetHighlight() {
+        const current = models.value.findIndex(isCurrent);
+        highlightedIndex.value = Math.max(current, 0);
+    }
     function handleOverlayShown() {
-        searchInputRef.value?.focus({ preventScroll: true });
-        if (!localSearchQuery.value) {
-            searchInputRef.value?.select();
-        }
-        highlightedIndex.value = 0;
+        resetHighlight();
+        searchInputRef.value?.focus();
+        void scrollToHighlighted();
     }
-
     watch(
-        () => searchQuery.value,
+        () => props.data?.searchQuery,
         (value) => {
-            if (value === localSearchQuery.value) {
-                return;
-            }
-
-            localSearchQuery.value = value;
+            if (value !== undefined) localSearchQuery.value = value;
         }
     );
-
-    watch([searchQuery, models], ([query, nextModels], [previousQuery, previousModels]) => {
-        if (query !== previousQuery) {
-            highlightedIndex.value = 0;
-            return;
-        }
-        const highlightedId = previousModels[highlightedIndex.value]?.id;
-        const nextIndex = nextModels.findIndex((model) => model.id === highlightedId);
-        highlightedIndex.value = nextIndex >= 0 ? nextIndex : 0;
+    watch(() => models.value.map((model) => model.id).join(','), resetHighlight, {
+        immediate: true,
     });
-
-    onBeforeUnmount(() => {
-        disposed = true;
+    watch(providers, (value) => {
+        if (
+            providerId.value !== null &&
+            !value.some((provider) => provider.id === providerId.value)
+        )
+            providerId.value = null;
     });
-
-    defineExpose({
-        handleOverlayShown,
-        handleKeyDown,
-    });
+    defineExpose({ handleOverlayShown, handleKeyDown });
 </script>
 
-<style scoped>
-    /* A fixed 32px leading cell keeps every logo on the same optical centre. */
-    .model-logo-cell {
-        display: inline-flex;
-        width: 2rem;
-        height: 2rem;
-        align-items: center;
-        justify-content: center;
-        align-self: center;
-    }
-    /* Row edges do not override the capability tags' own colour treatment. */
-    .model-dropdown-row:is([data-state='active'], [data-state='selected']) {
-        box-shadow: var(--shadow-hairline);
-    }
-
-    .model-default-tag {
-        background: var(--color-card);
-        box-shadow: var(--shadow-hairline);
-        color: var(--color-text-secondary);
-        font-family: var(--font-serif);
-    }
-</style>
+<template>
+    <FocusScope as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+        <div
+            ref="pickerRef"
+            data-model-dropdown-popover="true"
+            data-search-controls="true"
+            role="dialog"
+            :aria-label="t('search.toolbar.selectModel')"
+            class="model-dropdown-popover search-surface-elevated flex h-96 w-160 flex-col overflow-hidden text-foreground"
+            :style="{
+                maxHeight: 'var(--search-overlay-max-height, 24rem)',
+                maxWidth: 'var(--search-overlay-max-width, 40rem)',
+            }"
+            @keydown="handleKeyDown"
+        >
+            <div class="flex min-h-0 flex-1">
+                <div
+                    class="custom-scrollbar-thin flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-border px-1 py-2"
+                    role="toolbar"
+                    aria-orientation="vertical"
+                    :aria-label="t('popup.modelDropdown.providers')"
+                >
+                    <Button
+                        variant="toolbar"
+                        size="icon"
+                        data-provider-id="all"
+                        :aria-label="t('popup.modelDropdown.allProviders')"
+                        :title="t('popup.modelDropdown.allProviders')"
+                        :aria-pressed="providerId === null"
+                        :tabindex="providerId === null ? 0 : -1"
+                        @click="selectProvider(null)"
+                    >
+                        <AppIcon name="grid-alt" class="size-5" />
+                    </Button>
+                    <div class="my-1 w-7 border-t border-border" />
+                    <Button
+                        v-for="provider in providers"
+                        :key="provider.id"
+                        variant="toolbar"
+                        size="icon"
+                        :data-provider-id="provider.id"
+                        :aria-label="provider.name"
+                        :title="provider.name"
+                        :aria-pressed="providerId === provider.id"
+                        :tabindex="providerId === provider.id ? 0 : -1"
+                        :disabled="selecting"
+                        @click="selectProvider(provider.id)"
+                    >
+                        <BadgedLogo :logo="provider.logo" :name="provider.name" />
+                    </Button>
+                </div>
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <div class="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
+                        <AppIcon name="search" class="size-4 shrink-0 text-muted-foreground" />
+                        <Input
+                            ref="searchInputRef"
+                            variant="search"
+                            :model-value="localSearchQuery"
+                            :placeholder="t('popup.modelDropdown.searchPlaceholder')"
+                            :aria-label="t('popup.modelDropdown.searchPlaceholder')"
+                            role="combobox"
+                            aria-expanded="true"
+                            aria-autocomplete="list"
+                            :aria-controls="listId"
+                            :aria-activedescendant="
+                                highlightedModel ? `${listId}-${highlightedModel.id}` : undefined
+                            "
+                            @update:model-value="handleSearchInput"
+                        />
+                    </div>
+                    <div
+                        :id="listId"
+                        class="custom-scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2"
+                        role="listbox"
+                        :aria-label="t('search.toolbar.selectModel')"
+                    >
+                        <Button
+                            v-for="(model, index) in models"
+                            :id="`${listId}-${model.id}`"
+                            :key="model.id"
+                            variant="picker"
+                            size="sm"
+                            role="option"
+                            :data-model-id="model.id"
+                            :data-highlighted="index === highlightedIndex"
+                            :aria-selected="isCurrent(model)"
+                            :tabindex="index === highlightedIndex ? 0 : -1"
+                            :title="`${model.name} · ${model.providerName}`"
+                            :disabled="selecting"
+                            @mouseenter="highlightedIndex = index"
+                            @focus="highlightedIndex = index"
+                            @click="handleSelect(model)"
+                        >
+                            <ModelLogo
+                                :model-id="model.modelId"
+                                :name="model.name"
+                                size="sm"
+                                class="shrink-0"
+                            />
+                            <span
+                                class="min-w-0 flex-1 truncate text-left"
+                                data-no-i18n="true"
+                                translate="no"
+                            >
+                                {{ model.name }}
+                                <span class="text-muted-foreground">
+                                    · {{ model.providerName }}
+                                </span>
+                            </span>
+                            <span
+                                v-if="
+                                    model.modelId === data?.activeModelId &&
+                                    model.providerId === data?.activeProviderId
+                                "
+                                class="model-dropdown-state-badge shrink-0 text-2xs whitespace-nowrap text-muted-foreground"
+                            >
+                                {{ t('common.default') }}
+                            </span>
+                            <kbd
+                                v-if="shortcutFor(index)"
+                                class="shrink-0 rounded-sm bg-surface-sunken px-1 text-2xs font-normal text-muted-foreground"
+                            >
+                                {{ formatShortcutForDisplay(shortcutFor(index)) }}
+                            </kbd>
+                            <AppIcon
+                                v-if="isCurrent(model)"
+                                name="check"
+                                class="size-3.5 shrink-0"
+                                :aria-label="t('common.current')"
+                            />
+                        </Button>
+                        <EmptyState
+                            v-if="models.length === 0"
+                            :title="
+                                t(
+                                    hasFilter
+                                        ? 'popup.modelDropdown.empty.noMatches'
+                                        : 'popup.modelDropdown.empty.noModels'
+                                )
+                            "
+                            :icon="hasFilter ? 'search' : 'database'"
+                            size="compact"
+                        >
+                            <template #description>
+                                <span v-if="hasFilter">
+                                    {{ t('popup.modelDropdown.empty.tryShorter') }}
+                                </span>
+                                <span v-else>
+                                    {{ t('popup.modelDropdown.emptySetupPrefix') }}
+                                    <Button
+                                        variant="link"
+                                        size="sm"
+                                        @click="openSettingsFromEmptyState"
+                                    >
+                                        {{ t('popup.modelDropdown.settingsCenter') }}
+                                    </Button>
+                                    {{ t('popup.modelDropdown.emptySetupSuffix') }}
+                                </span>
+                            </template>
+                        </EmptyState>
+                    </div>
+                </div>
+                <div class="flex w-36 shrink-0 flex-col border-l border-border">
+                    <div class="flex h-12 shrink-0 items-center px-3 text-xs text-muted-foreground">
+                        {{ t('popup.modelDropdown.reasoning') }}
+                    </div>
+                    <div
+                        class="custom-scrollbar-thin min-h-0 overflow-y-auto px-2 pb-2"
+                        role="radiogroup"
+                        :aria-label="t('popup.modelDropdown.reasoning')"
+                    >
+                        <Button
+                            v-for="level in reasoningLevels"
+                            :key="level"
+                            variant="picker"
+                            size="sm"
+                            role="radio"
+                            :data-reasoning-level="level"
+                            :aria-checked="selectedLevel === level"
+                            :tabindex="selectedLevel === level ? 0 : -1"
+                            :disabled="selecting"
+                            @click="highlightedModel && handleSelect(highlightedModel, level)"
+                        >
+                            <span class="flex-1 text-left">
+                                {{ t(`popup.modelDropdown.level.${level}`) }}
+                            </span>
+                            <AppIcon
+                                v-if="selectedLevel === level"
+                                name="check"
+                                class="size-3.5 shrink-0"
+                            />
+                        </Button>
+                        <p
+                            v-if="!reasoningLevels.length"
+                            class="px-1 py-2 text-xs text-muted-foreground"
+                        >
+                            {{ t('popup.modelDropdown.reasoningUnavailable') }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <p
+                v-if="selectionError"
+                role="alert"
+                class="border-t border-border px-3 py-2 text-xs text-text-danger"
+            >
+                {{ t('popup.modelDropdown.selectFailed') }}
+            </p>
+        </div>
+    </FocusScope>
+</template>

@@ -1,9 +1,11 @@
-import type { AiProvider, AiRequestOptions, ModelInfo } from '@touchai/models/contracts';
+import type { AiProvider, AiRequestOptions, ModelInfo, SelectableReasoningLevel } from '@touchai/models/contracts';
+import { parseReasoningOptions } from '@touchai/models/contracts';
 
 import { awaitAbortable } from '@/utils/abort';
 
 import type { ConfiguredModelConnection, ConnectionProfile, ModelsModuleHost } from './contracts';
 import { ModelConfigurationError } from './errors';
+import type { ModelOption } from './display';
 
 function sameConnection(left: ConnectionProfile, right: ConnectionProfile): boolean {
     return (
@@ -123,6 +125,34 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
     }
     return Object.freeze({
         createConnection,
+        async getReasoningLevels(models: readonly ModelOption[], hasTools: boolean) {
+            const levels: Record<number, SelectableReasoningLevel[]> = {};
+            const grouped = new Map<number, ModelOption[]>();
+            for (const model of models) {
+                if (model.provider_enabled !== 1) continue;
+                const group = grouped.get(model.provider_id) ?? [];
+                group.push(model);
+                grouped.set(model.provider_id, group);
+            }
+            await Promise.all([...grouped].map(async ([providerId, entries]) => {
+                const profile = await host.readConnectionState(providerId);
+                if (!profile?.enabled) return;
+                const connection = createConnection(profile);
+                try {
+                    for (const model of entries) {
+                        levels[model.id] = connection.provider.getReasoningLevels?.({
+                            model: model.model_id,
+                            supportsReasoning: model.reasoning === 1,
+                            reasoningOptions: parseReasoningOptions(model.reasoning_options),
+                            hasTools: model.tool_call === 1 && hasTools,
+                        }) ?? [];
+                    }
+                } finally {
+                    connection.dispose();
+                }
+            }));
+            return levels;
+        },
         async discoverModels(
             providerId: number,
             signal?: AbortSignal,
@@ -205,6 +235,10 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                 getApiTargets() {
                     requireLive();
                     return provider.getApiTargets();
+                },
+                getReasoningLevels(options) {
+                    requireLive();
+                    return provider.getReasoningLevels?.(options) ?? [];
                 },
                 classifyError: provider.classifyError?.bind(provider),
                 dispose: release,

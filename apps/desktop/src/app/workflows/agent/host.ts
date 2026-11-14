@@ -107,6 +107,7 @@ export interface MainAgentWorkflowOptions {
 }
 
 interface TaskResources {
+    reasoningLevel?: AiRequestOptions['reasoningLevel'];
     userMessageId?: string;
     initialUserContent?: import('@/adapters/models/input').DesktopModelMessage['content'];
     initialUserSourceId?: number;
@@ -394,6 +395,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                 createToolAudit({ taskId: scope.taskId, isCurrent }),
                         });
                         record = {
+                            reasoningLevel: options.reasoningLevel,
                             userMessageId: options.userMessageId,
                             initialUserContent: [...desktopMessages]
                                 .reverse()
@@ -423,7 +425,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     scope.modelSwitchCount
                 );
                 record.modelKey = modelKey;
-                return { ...prepared, messages };
+                return { ...prepared, messages, reasoningLevel: record.reasoningLevel };
             } catch (error) {
                 lease.release();
                 throw error;

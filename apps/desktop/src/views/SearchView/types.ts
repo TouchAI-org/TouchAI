@@ -8,6 +8,7 @@ import type { SearchActivationContext } from '@/app/api/search/queries';
 import type { SelectedSkill } from '@/app/api/skills/catalog';
 
 import type { SearchModelOverride } from './components/SearchBar/types';
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 
 export type {
     SearchCursorContext,
@@ -34,7 +35,8 @@ export interface SearchBarHandle {
         fileName: string,
         fileType: 'image' | 'file',
         preview?: string,
-        alias?: string
+        alias?: string,
+        options?: { focus?: boolean }
     ) => void;
     isSkillAutocompleteOpen: () => boolean;
     isSkillAutocompleteActive: () => boolean;
@@ -118,6 +120,7 @@ export interface PendingRequest {
     inputSnapshot?: InputHistorySnapshot;
     modelId?: string;
     providerId?: number;
+    reasoningLevel?: SelectableReasoningLevel;
 }
 
 export type SubmitShortcutIntent = 'enter' | 'enter-modified';
@@ -147,6 +150,8 @@ export interface ModelDropdownItem {
     name: string;
     providerId: number;
     providerName: string;
+    providerLogo?: string;
+    reasoningLevels?: SelectableReasoningLevel[];
     reasoning: number;
     tool_call: number;
     modalities: string | null;
@@ -155,6 +160,8 @@ export interface ModelDropdownItem {
 }
 
 export interface ModelDropdownData {
+    reasoningLevel?: SelectableReasoningLevel;
+    reservedShortcuts?: (string | null)[];
     activeModelId: string;
     activeProviderId: number | null;
     selectedModelId: string;

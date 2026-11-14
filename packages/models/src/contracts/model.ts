@@ -25,7 +25,19 @@ import type { AiError } from './errors';
 import type { AiRequestOptions, AiResponse, AiStreamChunk } from './message';
 import type { MediaTransportMode } from './message';
 import type { ModelOperationCapabilities, ModelOperations } from './operations';
-import type { ReasoningMode, ReasoningOption, ReasoningProtocol } from './reasoning';
+import type {
+    ReasoningMode,
+    ReasoningOption,
+    ReasoningProtocol,
+    SelectableReasoningLevel,
+} from './reasoning';
+
+export interface ProviderReasoningInput {
+    model: string;
+    supportsReasoning?: boolean;
+    reasoningOptions?: ReasoningOption[];
+    hasTools?: boolean;
+}
 
 /**
  * 上游 `/models` 自己声明的模型能力，领域形状。
@@ -114,6 +126,7 @@ export interface AiProvider {
     listModels(options?: { includeNonLanguage?: boolean }): Promise<ModelInfo[]>;
     getApiTargets(): ProviderApiTargets;
     dispose(): void;
+    getReasoningLevels?(options: ProviderReasoningInput): SelectableReasoningLevel[];
     classifyError?(error: unknown): AiError | null;
 }
 

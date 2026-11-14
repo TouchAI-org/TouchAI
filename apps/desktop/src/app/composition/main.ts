@@ -3,6 +3,7 @@ import type { AgentEvent, AgentHost, AgentStartInput } from '@touchai/agent-core
 
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
 import type { ModelOperationsApi } from '@/app/api/models/operations';
+import type { ModelReasoningApi } from '@/app/api/models/selection';
 import type { PrivacyApi } from '@/app/api/privacy';
 import type { ToolSettingsApi } from '@/app/api/settings/tools';
 import { createAgentAnalytics } from '@/app/workflows/agent/analytics';
@@ -28,6 +29,7 @@ import {
 } from '@/modules/attachments';
 import {
     createOperationRunner,
+    listModelOptions,
     type ModelPurposeSettings,
     readConnectionState,
 } from '@/modules/models';
@@ -257,6 +259,15 @@ export function assembleDesktopMainAgent(input: {
             saveRecordingDirectory: tools.computer.saveRecordingDirectory,
         }),
         operations,
+        modelReasoning: Object.freeze<ModelReasoningApi>({
+            async read() {
+                const [models, snapshot] = await Promise.all([
+                    listModelOptions(),
+                    tools.tools.snapshot({ signal: lifetime.signal }),
+                ]);
+                return connections.getReasoningLevels(models, snapshot.declarations.length > 0);
+            },
+        }),
         discoverModels: connections.discoverModels,
         modelAdministration: connections.administration,
         metadata: connections.metadata,

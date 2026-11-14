@@ -1,11 +1,17 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { createMoonshotAI } from '@ai-sdk/moonshotai';
+import { createMoonshotAI, type MoonshotAILanguageModelOptions } from '@ai-sdk/moonshotai';
 
 import { toModelInfo } from '../catalog/modelList';
-import type { ReasoningProtocol } from '../contracts/reasoning';
+import type { ProviderReasoningInput } from '../contracts/model';
+import { deriveReasoningLevelMap, type ReasoningProtocol, type SelectableReasoningLevel } from '../contracts/reasoning';
 import { z } from '../encoding/json';
+import type { ReasoningEncodingHints } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
+
+const moonshotReasoningEfforts = new Set<string>(['low', 'high', 'max'] satisfies NonNullable<
+    MoonshotAILanguageModelOptions['reasoningEffort']
+>[]);
 
 const moonshotModelsSchema = z.object({
     data: z.array(
@@ -58,4 +64,31 @@ export class MoonshotProviderAdapter extends AiSdkProviderBase {
     protected override getReasoningProviderOptionsKey(): string {
         return 'moonshotai';
     }
+
+    protected override getReasoningEncodingHints(
+        options: ProviderReasoningInput
+    ): ReasoningEncodingHints {
+        return {
+            supportsReasoningEffort:
+                !['kimi-k2.5', 'kimi-k2.6', 'kimi-k2.7-code', 'kimi-k2.7-code-highspeed'].includes(
+                    options.model
+                ) && !options.model.startsWith('moonshot-v1-'),
+        };
+    }
+
+    protected override filterReasoningLevels(
+        levels: SelectableReasoningLevel[],
+        options: ProviderReasoningInput
+    ): SelectableReasoningLevel[] {
+        if (options.model.startsWith('moonshot-v1-')) return [];
+        const map = deriveReasoningLevelMap(options.reasoningOptions);
+        return levels.filter((level) => {
+            if (level === 'off')
+                return !['kimi-k3', 'kimi-k2.7-code', 'kimi-k2.7-code-highspeed'].includes(
+                    options.model
+                );
+            return moonshotReasoningEfforts.has(map[level] ?? level);
+        });
+    }
+
 }

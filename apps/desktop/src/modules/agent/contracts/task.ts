@@ -36,6 +36,7 @@ export interface TaskResult {
 }
 
 export interface StartSessionTaskOptions {
+    reasoningLevel?: SelectableReasoningLevel;
     prompt: string;
     userMessageId?: string;
     pendingMessageId?: string;
@@ -52,6 +53,7 @@ export interface StartSessionTaskOptions {
 export type PendingUserMessageDelivery = 'queue' | 'priority';
 
 export interface PendingUserMessageInput {
+    reasoningLevel?: SelectableReasoningLevel;
     prompt: string;
     attachments?: AttachmentReference[];
     inputSnapshot?: InputHistorySnapshot;
@@ -158,3 +160,4 @@ export function cloneTaskValue<T>(value: T): T {
         return JSON.parse(JSON.stringify(value)) as T;
     }
 }
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';

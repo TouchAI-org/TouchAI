@@ -3,7 +3,7 @@
 import { createMinimax } from 'vercel-minimax-ai-provider';
 
 import { toModelInfo } from '../catalog/modelList';
-import type { ReasoningProtocol } from '../contracts/reasoning';
+import type { ReasoningProtocol, SelectableReasoningLevel } from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import { AiSdkProviderBase } from './base';
 
@@ -62,4 +62,10 @@ export class MiniMaxProviderAdapter extends AiSdkProviderBase {
     protected override getReasoningProviderOptionsKey(): string {
         return 'minimax';
     }
+
+    protected override filterReasoningLevels(): SelectableReasoningLevel[] {
+        // createMinimax().chat() uses the Anthropic transport and ignores reasoningEffort.
+        return [];
+    }
+
 }

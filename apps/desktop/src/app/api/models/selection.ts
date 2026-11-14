@@ -1,3 +1,6 @@
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+import { inject, type InjectionKey } from 'vue';
+
 import { createWindowEvent } from '@/platform/windows/events';
 
 export type { ModelOption, ModelReference } from '@/modules/models/public';
@@ -8,3 +11,15 @@ const changed = createWindowEvent<{ sourceId?: string; updatedAt: number }>(
     MODEL_OPTIONS_UPDATED_EVENT
 );
 export const onModelOptionsChanged = changed.on;
+
+export interface ModelReasoningApi {
+    read(): Promise<Record<number, SelectableReasoningLevel[]>>;
+}
+
+export const modelReasoningKey: InjectionKey<ModelReasoningApi> = Symbol('touchai.models.reasoning');
+
+export function useModelReasoning(): ModelReasoningApi {
+    const api = inject(modelReasoningKey);
+    if (!api) throw new Error('MAIN_EXECUTION_HOST_REQUIRED');
+    return api;
+}

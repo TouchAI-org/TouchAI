@@ -65,6 +65,9 @@
                 link: 'text-link underline-offset-4 hover:text-link-hover hover:underline',
                 floating:
                     'hairline rounded-full bg-popover text-text-secondary shadow-floating-control hover:bg-card hover:text-text-primary focus-visible:text-text-primary',
+                toolbar:
+                    'text-muted-foreground hover:bg-surface-active hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-surface-active aria-pressed:bg-surface-active',
+                picker: 'w-full justify-start text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus data-[highlighted=true]:bg-surface-active aria-checked:bg-surface-active',
             },
             size: {
                 default: 'h-9 px-4 py-2',
