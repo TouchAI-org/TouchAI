@@ -1477,6 +1477,7 @@
                 name: model.name,
                 providerId: model.provider_id,
                 providerName: model.provider_name,
+                providerDriver: model.provider_driver,
                 providerLogo: model.provider_logo,
                 reasoningLevels: availableReasoningLevels.value[model.id] ?? [],
                 reasoning: model.reasoning,

@@ -5,6 +5,7 @@ import IconArrowDown from '~icons/lucide/arrow-down';
 import IconArrowLeft from '~icons/lucide/arrow-left';
 import IconArrowRight from '~icons/lucide/arrow-right';
 import IconArrowUp from '~icons/lucide/arrow-up';
+import IconArrowUpDown from '~icons/lucide/arrow-up-down';
 import IconBlocks from '~icons/lucide/blocks';
 import IconSkill from '~icons/lucide/box';
 import IconBoxes from '~icons/lucide/boxes';
@@ -93,6 +94,8 @@ export const appIconMap = {
     paperclip: IconPaperclip,
     'arrow-down': IconArrowDown,
     'arrow-big-up': IconArrowBigUp,
+    'arrow-up-down': IconArrowUpDown,
+    sort: IconArrowUpDown,
     'arrow-left': IconArrowLeft,
     'arrow-right': IconArrowRight,
     'arrow-up': IconArrowUp,
