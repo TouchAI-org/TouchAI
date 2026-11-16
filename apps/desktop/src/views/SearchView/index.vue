@@ -2546,14 +2546,19 @@
         void hideAllOverlays();
     }
 
-    async function handleModelSelect(modelDbId: number, level?: SelectableReasoningLevel) {
-        const resumeMessageId = pendingModelSetupSelection;
-        pendingModelSetupSelection = null;
+    async function handleModelSelect(
+        modelDbId: number,
+        level?: SelectableReasoningLevel,
+        close = true
+    ) {
         const intentEpoch = beginOverlayIntent();
         const selectedModel = await controller.selectModelFromDropdown(modelDbId);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         modelOverride.value = selectedModel;
         reasoningLevel.value = level;
+        if (!close) return;
+        const resumeMessageId = pendingModelSetupSelection;
+        pendingModelSetupSelection = null;
         await closeModelDropdownForIntent(intentEpoch, true);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         if (
