@@ -3,19 +3,31 @@
     import { Button } from '@components/ui/button';
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
+    import {
+        databaseBackup,
+        DatabaseBackupCancelledError,
+        type ImportMode,
+        isDatabaseBackupCancelledError,
+        isDatabaseBackupCommittedError,
+    } from '@database/backup';
+    import {
+        countMessages,
+        countSessions,
+        countSessionTurns,
+        getStatistic,
+    } from '@database/queries';
+    import { setMeta } from '@database/queries/touchaiMeta';
+    import { MetaKey, StatisticKey } from '@database/schema';
+    import { log } from '@services/ObservabilityService';
+    import { relaunch } from '@tauri-apps/plugin-process';
     import { useStateMachine } from 'reka-ui';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
-    import { log } from '@/app/api/diagnostics';
-    import { useModelMetadataApi } from '@/app/api/models/metadata';
-    import {
-        type DataStats,
-        type ImportMode,
-        isDatabaseBackupCancelledError,
-        useDataManagementApi,
-    } from '@/app/api/settings/dataManagement';
     import { t, tt } from '@/i18n';
     import { formatDateTime } from '@/i18n/format';
+    import { updateModelMetadata } from '@/services/AgentService/infrastructure/modelMetadata';
+    import { serializeImportSuccessStartupPayload } from '@/services/StartupService';
+    import { storageService } from '@/services/StorageService';
     import { useSettingsStore } from '@/stores/settings';
 
     defineOptions({
@@ -26,6 +38,13 @@
     import DiagnosticsSection from './components/DiagnosticsSection.vue';
     import ImportModeDialog from './components/ImportModeDialog.vue';
     import ProgressDialog from './components/ProgressDialog.vue';
+    import StorageSection from './components/StorageSection.vue';
+
+    interface DataStats {
+        sessions: number;
+        messages: number;
+        sessionTurns: number;
+    }
 
     const stats = ref<DataStats>({
         sessions: 0,
@@ -65,15 +84,16 @@
     const restartCountdown = ref<number | null>(null);
 
     const isLoading = ref(false);
+    const storageSection = ref<InstanceType<typeof StorageSection> | null>(null);
+    const storageBusy = ref(false);
+    const dataActionsDisabled = computed(() => isLoading.value || storageBusy.value);
     const modelMetadataLastUpdatedAt = ref<string | null>(null);
     let countdownTimer: ReturnType<typeof setInterval> | null = null;
+    let disposed = false;
 
     const alert = useAlert();
     const { confirm } = useConfirm();
     const settingsStore = useSettingsStore();
-    const metadata = useModelMetadataApi();
-    const data = useDataManagementApi();
-    const lifetime = new AbortController();
 
     /** 调用明细保留策略，默认永久（0） */
     const retentionOptions = computed(() =>
@@ -92,10 +112,8 @@
         savingRetention.value = true;
         try {
             await settingsStore.updateUsageDetailRetentionDays(days);
-            if (lifetime.signal.aborted) return;
             alert.success(t('settings.dataManagement.retention.saved'));
         } catch (error) {
-            if (lifetime.signal.aborted) return;
             log.error('[DataManagement] Failed to save retention setting:', error);
             alert.error(t('settings.general.saveSettingsFailed'));
         } finally {
@@ -123,153 +141,193 @@
     const translateDataManagementMessage = (text: string) => tt(text);
 
     const loadMetadataUpdatedAt = async () => {
-        const value = await metadata.readLastUpdatedAt({ signal: lifetime.signal });
-        if (lifetime.signal.aborted) return;
-        modelMetadataLastUpdatedAt.value = value;
+        const value = await getStatistic({
+            key: StatisticKey.MODEL_METADATA_LAST_UPDATED_AT,
+        });
+        if (!disposed) modelMetadataLastUpdatedAt.value = value;
     };
 
     const loadStats = async () => {
+        if (disposed) return;
         try {
-            const value = await data.stats();
-            if (lifetime.signal.aborted) return;
-            stats.value = value;
+            const [sessionsCount, messagesCount, sessionTurnsCount] = await Promise.all([
+                countSessions(),
+                countMessages(),
+                countSessionTurns(),
+            ]);
+            if (disposed) return;
+
+            stats.value = {
+                sessions: sessionsCount,
+                messages: messagesCount,
+                sessionTurns: sessionTurnsCount,
+            };
         } catch (error) {
-            if (lifetime.signal.aborted) return;
+            if (disposed) return;
             log.error('Failed to load stats:', error);
             alert.error(t('settings.dataManagement.loadStatsFailed'));
         }
     };
 
+    async function recoverCommittedClear(error: unknown): Promise<boolean> {
+        const message =
+            typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+        if (!message.startsWith('storage_history_committed:')) return false;
+        if (!disposed) {
+            await loadStats();
+            await storageSection.value?.refresh();
+            alert.warning(t('settings.storage.historyCleanupPending'));
+        }
+        return true;
+    }
+
     onMounted(async () => {
-        await Promise.all([
-            loadStats(),
-            loadMetadataUpdatedAt().catch((error: unknown) => {
-                if (!lifetime.signal.aborted)
-                    log.warn('[DataManagement] Model metadata freshness unavailable', error);
-            }),
-        ]);
+        await Promise.all([loadStats(), loadMetadataUpdatedAt()]);
     });
 
     onUnmounted(() => {
-        lifetime.abort();
+        disposed = true;
         importDialog.dispatch('dispose');
         progressDialog.dispatch('dispose');
         if (countdownTimer) {
             clearInterval(countdownTimer);
             countdownTimer = null;
         }
+        if (restartCountdown.value !== null) {
+            void relaunch().catch((error) =>
+                log.error('[DataManagement] Imported data requires a restart', error)
+            );
+        }
     });
 
     const handleClearSessions = async () => {
+        if (disposed || dataActionsDisabled.value) return;
         const confirmed = await confirm({
             title: t('settings.dataManagement.clearAllSessions'),
             message: t('settings.dataManagement.clearAllSessionsConfirm'),
             type: 'danger',
         });
 
-        if (confirmed && !lifetime.signal.aborted) {
+        if (confirmed && !disposed && !dataActionsDisabled.value) {
             try {
                 isLoading.value = true;
-                await data.clear('sessions');
-                if (lifetime.signal.aborted) return;
+                await storageService.clearHistory('sessions');
+                if (disposed) return;
                 alert.success(t('settings.dataManagement.clearSessionsSuccess'));
                 await loadStats();
+                await storageSection.value?.refresh();
             } catch (error) {
-                if (lifetime.signal.aborted) return;
                 log.error('Failed to clear sessions:', error);
+                if (disposed) return;
+                if (await recoverCommittedClear(error)) return;
                 alert.error(t('settings.dataManagement.clearSessionsFailed'));
             } finally {
-                isLoading.value = false;
+                if (!disposed) isLoading.value = false;
             }
         }
     };
 
     const handleClearMessages = async () => {
+        if (disposed || dataActionsDisabled.value) return;
         const confirmed = await confirm({
             title: t('settings.dataManagement.clearAllMessages'),
             message: t('settings.dataManagement.clearAllMessagesConfirm'),
             type: 'danger',
         });
 
-        if (confirmed && !lifetime.signal.aborted) {
+        if (confirmed && !disposed && !dataActionsDisabled.value) {
             try {
                 isLoading.value = true;
-                await data.clear('messages');
-                if (lifetime.signal.aborted) return;
+                await storageService.clearHistory('messages');
+                if (disposed) return;
                 alert.success(t('settings.dataManagement.clearMessagesSuccess'));
                 await loadStats();
+                await storageSection.value?.refresh();
             } catch (error) {
-                if (lifetime.signal.aborted) return;
                 log.error('Failed to clear messages:', error);
+                if (disposed) return;
+                if (await recoverCommittedClear(error)) return;
                 alert.error(t('settings.dataManagement.clearMessagesFailed'));
             } finally {
-                isLoading.value = false;
+                if (!disposed) isLoading.value = false;
             }
         }
     };
 
     const handleClearSessionTurns = async () => {
+        if (disposed || dataActionsDisabled.value) return;
         const confirmed = await confirm({
             title: t('settings.dataManagement.clearSessionTurns'),
             message: t('settings.dataManagement.clearSessionTurnsConfirm'),
             type: 'danger',
         });
 
-        if (confirmed && !lifetime.signal.aborted) {
+        if (confirmed && !disposed && !dataActionsDisabled.value) {
             try {
                 isLoading.value = true;
-                await data.clear('sessionTurns');
-                if (lifetime.signal.aborted) return;
+                await storageService.clearHistory('turns');
+                if (disposed) return;
                 alert.success(t('settings.dataManagement.clearSessionTurnsSuccess'));
                 await loadStats();
+                await storageSection.value?.refresh();
             } catch (error) {
-                if (lifetime.signal.aborted) return;
                 log.error('Failed to clear session turns:', error);
+                if (disposed) return;
+                if (await recoverCommittedClear(error)) return;
                 alert.error(t('settings.dataManagement.clearSessionTurnsFailed'));
             } finally {
-                isLoading.value = false;
+                if (!disposed) isLoading.value = false;
             }
         }
     };
 
     // 更新进度弹窗
     const updateProgress = (message: string, progress: number = 0) => {
-        if (lifetime.signal.aborted) return;
         progressMessage.value = translateDataManagementMessage(message);
         progressValue.value = progress;
     };
 
     const handleExportSettings = async () => {
+        if (disposed || dataActionsDisabled.value) return;
         try {
             isLoading.value = true;
             progressTitle.value = t('settings.dataManagement.exporting');
             progressStatus.value = 'loading';
 
-            const exportedPath = await data.exportDatabase((msg, prog) => {
-                if (lifetime.signal.aborted) return;
+            const exportedPath = await databaseBackup.exportDatabase((msg, prog) => {
+                if (disposed) {
+                    if (prog < 100)
+                        throw new DatabaseBackupCancelledError(
+                            t('database.backup.exportCancelled')
+                        );
+                    return;
+                }
                 if (!showProgressDialog.value) {
                     showProgressDialog.value = true;
                 }
                 updateProgress(msg, prog);
             });
 
-            if (lifetime.signal.aborted) return;
+            if (disposed) return;
             showProgressDialog.value = false;
             alert.success(t('settings.dataManagement.exported', { path: exportedPath }));
         } catch (error) {
-            if (lifetime.signal.aborted) return;
             log.error('Failed to export settings:', error);
+            if (disposed) return;
             showProgressDialog.value = false;
 
+            const message =
+                error instanceof Error ? error.message : t('settings.dataManagement.exportFailed');
             if (!isDatabaseBackupCancelledError(error)) {
-                alert.error(t('settings.dataManagement.exportFailed'));
+                alert.error(translateDataManagementMessage(message));
             }
         } finally {
-            isLoading.value = false;
+            if (!disposed) isLoading.value = false;
         }
     };
 
     const openImportModeDialog = () => {
+        if (disposed || dataActionsDisabled.value) return;
         showImportModeDialog.value = true;
     };
 
@@ -282,7 +340,6 @@
     };
 
     const startRestartCountdown = async () => {
-        if (lifetime.signal.aborted) return;
         progressStatus.value = 'success';
         progressTitle.value = t('settings.dataManagement.importSuccess');
         restartCountdown.value = 3;
@@ -301,16 +358,40 @@
                     clearInterval(countdownTimer);
                     countdownTimer = null;
                 }
-                void data.relaunch().catch((error: unknown) => {
-                    if (lifetime.signal.aborted) return;
-                    log.error('[DataManagement] Restart failed', error);
-                    alert.error(t('settings.dataManagement.importFailed'));
+                void relaunch().catch((error) => {
+                    log.error('[DataManagement] Imported data requires a manual restart', error);
+                    if (!disposed) alert.warning(t('database.backup.restartRequired'));
                 });
             }
         }, 1000);
     };
 
+    const finishImportedData = async (mode: ImportMode) => {
+        try {
+            await setMeta({
+                key: MetaKey.IMPORT_SUCCESS,
+                value: serializeImportSuccessStartupPayload(mode),
+            });
+        } catch (error) {
+            log.warn(
+                '[DataManagement] Imported data committed but startup notice could not be saved',
+                error
+            );
+        }
+        try {
+            if (disposed) {
+                await relaunch();
+            } else {
+                await startRestartCountdown();
+            }
+        } catch (error) {
+            log.error('[DataManagement] Imported data requires a manual restart', error);
+            if (!disposed) alert.warning(t('database.backup.restartRequired'));
+        }
+    };
+
     const handleImportSettings = async (mode: ImportMode) => {
+        if (disposed || dataActionsDisabled.value) return;
         showImportModeDialog.value = false;
 
         try {
@@ -319,33 +400,43 @@
             progressStatus.value = 'loading';
             restartCountdown.value = null;
 
-            const result = await data.importDatabase(mode, (msg, prog) => {
-                if (lifetime.signal.aborted) return;
+            const result = await databaseBackup.importDatabase(mode, (msg, prog) => {
+                if (disposed) {
+                    if (prog < 100)
+                        throw new DatabaseBackupCancelledError(
+                            t('database.backup.importCancelled')
+                        );
+                    return;
+                }
                 if (!showProgressDialog.value) {
                     showProgressDialog.value = true;
                 }
                 updateProgress(msg, prog);
             });
 
-            if (lifetime.signal.aborted) return;
             if (!result) {
                 showProgressDialog.value = false;
                 return;
             }
 
-            // 开始重启倒计时
-            await startRestartCountdown();
+            await finishImportedData(mode);
         } catch (error) {
-            if (lifetime.signal.aborted) return;
+            if (isDatabaseBackupCommittedError(error)) {
+                if (!disposed) alert.warning(error.message);
+                await finishImportedData(mode);
+                return;
+            }
             log.error('Failed to import settings:', error);
-
+            if (disposed) return;
             showProgressDialog.value = false;
 
+            const message =
+                error instanceof Error ? error.message : t('settings.dataManagement.importFailed');
             if (!isDatabaseBackupCancelledError(error)) {
-                alert.error(t('settings.dataManagement.importFailed'));
+                alert.error(translateDataManagementMessage(message));
             }
         } finally {
-            isLoading.value = false;
+            if (!disposed) isLoading.value = false;
         }
     };
 
@@ -353,16 +444,14 @@
         try {
             isLoading.value = true;
 
-            const result = await metadata.refresh({ force: true, signal: lifetime.signal });
+            const result = await updateModelMetadata();
             await loadMetadataUpdatedAt();
-            if (lifetime.signal.aborted) return;
             alert.success(
                 result.status === 'unchanged'
                     ? t('settings.dataManagement.modelDatabaseAlreadyUpToDate')
                     : t('settings.dataManagement.modelDatabaseUpdated')
             );
         } catch (error) {
-            if (lifetime.signal.aborted) return;
             log.error('Failed to update model metadata:', error);
             alert.error(t('settings.dataManagement.updateModelDatabaseFailed'));
         } finally {
@@ -411,6 +500,12 @@
                 </div>
             </section>
 
+            <StorageSection
+                ref="storageSection"
+                :disabled="isLoading"
+                @busy-change="storageBusy = $event"
+            />
+
             <section class="space-y-4">
                 <h2 class="settings-section-title">{{ t('settings.dataManagement.history') }}</h2>
                 <div
@@ -432,7 +527,7 @@
                         </div>
                         <Button
                             variant="danger"
-                            :disabled="isLoading || stats.sessions === 0"
+                            :disabled="dataActionsDisabled || stats.sessions === 0"
                             @click="handleClearSessions"
                         >
                             {{ t('common.clear') }}
@@ -454,7 +549,7 @@
                         </div>
                         <Button
                             variant="danger"
-                            :disabled="isLoading || stats.messages === 0"
+                            :disabled="dataActionsDisabled || stats.messages === 0"
                             @click="handleClearMessages"
                         >
                             {{ t('common.clear') }}
@@ -476,7 +571,7 @@
                         </div>
                         <Button
                             variant="danger"
-                            :disabled="isLoading || stats.sessionTurns === 0"
+                            :disabled="dataActionsDisabled || stats.sessionTurns === 0"
                             @click="handleClearSessionTurns"
                         >
                             {{ t('common.clear') }}
@@ -512,7 +607,7 @@
                             <CustomSelect
                                 :model-value="settingsStore.usageDetailRetentionDays"
                                 :options="retentionOptions"
-                                :disabled="savingRetention"
+                                :disabled="savingRetention || dataActionsDisabled"
                                 trigger-test-id="settings-data-retention-trigger"
                                 @update:model-value="saveRetention"
                             />
@@ -544,7 +639,7 @@
                         </div>
                         <Button
                             variant="strong"
-                            :disabled="isLoading"
+                            :disabled="dataActionsDisabled"
                             @click="handleUpdateModelMetadata"
                         >
                             {{ t('common.update') }}
@@ -573,7 +668,7 @@
                         </div>
                         <Button
                             variant="strong"
-                            :disabled="isLoading"
+                            :disabled="dataActionsDisabled"
                             @click="handleExportSettings"
                         >
                             {{ t('common.export') }}
@@ -595,7 +690,7 @@
                         </div>
                         <Button
                             variant="strong"
-                            :disabled="isLoading"
+                            :disabled="dataActionsDisabled"
                             @click="openImportModeDialog"
                         >
                             {{ t('common.import') }}
@@ -611,7 +706,7 @@
             <ImportModeDialog
                 v-if="isImportModeDialogMounted"
                 :open="showImportModeDialog"
-                :is-loading="isLoading"
+                :is-loading="dataActionsDisabled"
                 @close="showImportModeDialog = false"
                 @select="handleImportSettings"
                 @closed="handleImportModeDialogClosed"

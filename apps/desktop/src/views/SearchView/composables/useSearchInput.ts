@@ -2,7 +2,7 @@
  * SearchView 输入层。
  * 统一承载草稿与附件输入编排，保持输入业务收敛。
  */
-import { type Ref, ref } from 'vue';
+import { getCurrentScope, onScopeDispose, type Ref, ref, watch } from 'vue';
 
 import type { ClipboardPayload } from '@/app/api/attachments/drafts';
 import { useClipboardDraftApi } from '@/app/api/attachments/drafts';
@@ -12,8 +12,10 @@ import {
     type Index,
     isAttachmentSupported,
 } from '@/app/api/attachments/presentation';
+import { log } from '@/app/api/diagnostics';
 import type { QuickShortcutItem } from '@/app/api/search/queries';
 import { resolvePastedPathAttachment } from '@/app/api/search/references';
+import { useStorageApi } from '@/app/api/settings/storage';
 import { t } from '@/i18n';
 import { isImagePath } from '@/utils/path';
 
@@ -26,6 +28,7 @@ import {
 
 interface UseSearchAttachmentsOptions {
     attachments?: Ref<Index[]>;
+    hasRetainedAttachments?: () => boolean;
 }
 
 interface UseSearchDraftControllerOptions {
@@ -47,7 +50,49 @@ interface ImportClipboardPayloadOptions {
  */
 export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) {
     const { createAttachment } = useClipboardDraftApi();
+    const { acquireActivity: acquireStorageActivity } = useStorageApi();
     const attachments = options.attachments ?? ref<Index[]>([]);
+    const needsProtection = () =>
+        attachments.value.length > 0 || Boolean(options.hasRetainedAttachments?.());
+    if (getCurrentScope()) {
+        let generation = 0;
+        let disposed = false;
+        let release: (() => Promise<void>) | null = null;
+        const releaseLease = (lease: (() => Promise<void>) | null) => {
+            void lease?.().catch((error) =>
+                log.error('[SearchDraft] Storage protection release failed', error)
+            );
+        };
+        const stop = watch(
+            needsProtection,
+            (hasAttachments) => {
+                const current = ++generation;
+                releaseLease(release);
+                release = null;
+                if (!hasAttachments) return;
+                void acquireStorageActivity()
+                    .then(async (lease) => {
+                        if (disposed || current !== generation || !needsProtection()) {
+                            await lease();
+                        } else {
+                            release = lease;
+                        }
+                    })
+                    .catch((error) =>
+                        log.error('[SearchDraft] Storage protection unavailable', error)
+                    );
+            },
+            // Snapshot and visible attachments change together during history navigation.
+            { immediate: true, flush: 'post' }
+        );
+        onScopeDispose(() => {
+            disposed = true;
+            generation++;
+            stop();
+            releaseLease(release);
+            release = null;
+        });
+    }
     const modelCapabilities = ref<SearchModelCapabilities>({
         supportsImages: false,
         supportsFiles: false,

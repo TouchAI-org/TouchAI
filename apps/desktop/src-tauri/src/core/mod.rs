@@ -17,6 +17,7 @@ pub mod privacy_filter;
 pub mod product_config;
 pub mod search;
 pub mod setup;
+pub mod storage;
 pub mod system;
 pub mod updater;
 pub mod window;
