@@ -18,6 +18,7 @@
         class?: HTMLAttributes['class'];
         dataContextMenuId?: string;
         portalTarget?: HTMLElement;
+        disablePortal?: boolean;
     }
 
     const attrs = useAttrs();
@@ -25,6 +26,7 @@
     const props = withDefaults(defineProps<Props>(), {
         sideOffset: 4,
         class: '',
+        disablePortal: false,
     });
     const emits = defineEmits<DropdownMenuContentEmits>();
     const listRef = ref<HTMLElement | null>(null);
@@ -35,6 +37,7 @@
         Reflect.deleteProperty(delegated, 'class');
         Reflect.deleteProperty(delegated, 'dataContextMenuId');
         Reflect.deleteProperty(delegated, 'portalTarget');
+        Reflect.deleteProperty(delegated, 'disablePortal');
         return delegated;
     });
 
@@ -43,7 +46,7 @@
 </script>
 
 <template>
-    <DropdownMenuPortal :to="portalTarget">
+    <DropdownMenuPortal :to="props.portalTarget" :disabled="props.disablePortal">
         <DropdownMenuContent
             v-bind="forwardedWithAttrs"
             :data-context-menu-id="props.dataContextMenuId"
