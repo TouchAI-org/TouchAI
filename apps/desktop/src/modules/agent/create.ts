@@ -31,6 +31,7 @@ interface TaskProjection {
     cancelRequested: boolean;
     published: TaskViewSnapshot | null;
     releaseTimer?: ReturnType<typeof setTimeout>;
+    releaseStorage?(): void;
 }
 
 const RETENTION_MS = 5 * 60 * 1000;
@@ -140,6 +141,7 @@ export function createAgentSessions(input: AgentSessionHost) {
         notifications.cancel(taskId);
         task.detach();
         task.subscribers.clear();
+        task.releaseStorage?.();
         tasks.delete(taskId);
         queues.release(taskId);
     };
@@ -301,8 +303,21 @@ export function createAgentSessions(input: AgentSessionHost) {
             queue.starting?.controller.signal,
         ]);
         const { signal } = combined;
+        let releaseStorage: (() => Promise<void>) | null = null;
+        let releasePins: (() => Promise<void>) | null = null;
+        let storageRunning = true;
+        const releaseProtection = () => {
+            if (!storageRunning) {
+                void releaseStorage?.().catch(report);
+                releaseStorage = null;
+            }
+            void releasePins?.().catch(report);
+            releasePins = null;
+        };
         let history: Awaited<ReturnType<typeof loadHistory>>;
         try {
+            releaseStorage = (await input.storage?.acquire()) ?? null;
+            signal.throwIfAborted();
             try {
                 await awaitAbortable(beforeStart, signal);
                 signal.throwIfAborted();
@@ -329,6 +344,8 @@ export function createAgentSessions(input: AgentSessionHost) {
             }
         } catch (error) {
             combined.dispose();
+            storageRunning = false;
+            releaseProtection();
             throw error;
         }
         let started: ReturnType<typeof execution.start>;
@@ -337,6 +354,8 @@ export function createAgentSessions(input: AgentSessionHost) {
             started = execution.start({ ...options, signal }, queues.delivery(queue));
         } catch (error) {
             combined.dispose();
+            storageRunning = false;
+            releaseProtection();
             throw error;
         }
         const snapshot: TaskViewSnapshot = {
@@ -385,11 +404,37 @@ export function createAgentSessions(input: AgentSessionHost) {
             .finally(async () => {
                 combined.dispose();
                 const task = tasks.get(started.taskId);
-                if (!task) return;
-                task.detach();
-                await queues.settled(started.taskId);
-                if (!disposed)
-                    task.releaseTimer = setTimeout(() => release(started.taskId), RETENTION_MS);
+                let retained = false;
+                try {
+                    task?.detach();
+                    if (task) await queues.settled(started.taskId);
+                } finally {
+                    storageRunning = false;
+                    if (task && !disposed && input.storage) {
+                        try {
+                            releasePins = await input.storage.retain(
+                                (options.attachments ?? []).flatMap((attachment) => [
+                                    attachment.path,
+                                    attachment.originPath,
+                                ])
+                            );
+                        } catch (error) {
+                            retained = true;
+                            report(error);
+                        }
+                    }
+                    if (disposed || !tasks.has(started.taskId)) releaseProtection();
+                    else {
+                        if (!retained) {
+                            await releaseStorage?.().catch(report);
+                            releaseStorage = null;
+                        }
+                        task!.releaseTimer = setTimeout(
+                            () => release(started.taskId),
+                            RETENTION_MS
+                        );
+                    }
+                }
             });
         const task: TaskProjection = {
             snapshot,
@@ -399,6 +444,7 @@ export function createAgentSessions(input: AgentSessionHost) {
             cancelRequested: false,
             published: null,
             completion,
+            releaseStorage: releaseProtection,
             detach: () => {
                 for (const cleanup of cleanups) {
                     try {
@@ -475,6 +521,7 @@ export function createAgentSessions(input: AgentSessionHost) {
 
     return Object.freeze({
         ...queues.commands,
+        withStorageMaintenance: queues.maintain,
         startTask,
         startForegroundTask: (options: StartSessionTaskOptions) =>
             startTask({ ...options, executionMode: options.executionMode ?? 'foreground' }),

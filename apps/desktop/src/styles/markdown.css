@@ -83,8 +83,8 @@
         font-family: var(--font-mono);
         font-size: 0.875em;
         font-weight: 600;
-        color: #691d1d !important;
-        background-color: #f1ece1 !important;
+        color: var(--color-text-primary) !important;
+        background-color: var(--color-neutral-100) !important;
         border-radius: 0.25rem;
         padding: 0.125rem 0.375rem;
         border: 0;
@@ -96,8 +96,8 @@
 
     .touchai-markdown .inline-code-node:hover,
     .touchai-markdown .markstream-vue :not(pre) > code:hover {
-        background-color: #e8dfcf !important;
-        color: #5c1717 !important;
+        background-color: var(--color-neutral-200) !important;
+        color: var(--color-text-primary) !important;
     }
 
     .touchai-markdown .code-block-container {
@@ -107,7 +107,7 @@
         background-color: rgba(255, 255, 255, 0.96);
         box-shadow: 0 3px 10px rgba(107, 95, 84, 0.1);
         --markstream-code-fallback-bg: var(--touchai-code-body-bg);
-        --markstream-code-fallback-fg: var(--color-primary-700);
+        --markstream-code-fallback-fg: var(--color-text-primary);
         --markstream-code-fallback-selection-bg: var(--color-selection-bg);
         --vscode-editor-background: var(--touchai-code-body-bg);
         --vscode-editor-foreground: theme('colors.gray.800');
@@ -117,7 +117,7 @@
     .touchai-markdown .code-block-header {
         background-color: rgba(255, 255, 255, 0.96) !important;
         border-bottom-color: var(--touchai-unified-border) !important;
-        color: var(--color-primary-700) !important;
+        color: var(--color-text-primary) !important;
         min-height: 2.75rem;
         padding-top: 0.55rem !important;
         padding-bottom: 0.55rem !important;
@@ -213,12 +213,12 @@
     }
 
     .touchai-markdown .code-action-btn {
-        color: var(--color-primary-500);
+        color: var(--color-text-secondary);
         border-radius: 0.375rem;
     }
 
     .touchai-markdown .code-action-btn:hover {
-        color: var(--color-primary-600);
+        color: var(--color-text-primary);
         background-color: var(--color-primary-100);
     }
 
@@ -231,7 +231,7 @@
         --diffs-bg: var(--touchai-code-body-bg);
         --diffs-bg-context: var(--touchai-code-body-bg);
         --diffs-bg-context-gutter: var(--touchai-code-body-bg);
-        --diffs-fg-number: var(--color-primary-400);
+        --diffs-fg-number: var(--color-text-tertiary);
         --diffs-gap-block: 0px;
     }
 
@@ -246,7 +246,7 @@
     }
 
     .touchai-markdown .code-block-container .monaco-editor .line-numbers {
-        color: var(--color-primary-400) !important;
+        color: var(--color-text-tertiary) !important;
     }
 
     .touchai-markdown .table-node th :where(figure, picture, .placeholder-layer),
@@ -374,8 +374,8 @@
 
     .touchai-markdown--reasoning .inline-code-node,
     .touchai-markdown--reasoning .markstream-vue :not(pre) > code {
-        color: #691d1d !important;
-        background-color: #f1ece1 !important;
+        color: var(--color-text-primary) !important;
+        background-color: var(--color-neutral-100) !important;
     }
 }
 
@@ -526,15 +526,15 @@
 .touchai-markdown .markstream-vue .code-block-header {
     background-color: rgba(255, 255, 255, 0.96) !important;
     border-bottom-color: var(--touchai-unified-border) !important;
-    color: var(--color-primary-700) !important;
+    color: var(--color-text-primary) !important;
 }
 
 .touchai-markdown .markstream-vue :not(pre) > code {
     font-family: var(--font-mono);
     font-size: 0.875em;
     font-weight: 600;
-    color: #691d1d !important;
-    background-color: #f1ece1 !important;
+    color: var(--color-text-primary) !important;
+    background-color: var(--color-neutral-100) !important;
     border-radius: 0.25rem;
     padding: 0.125rem 0.375rem;
     border: 0;

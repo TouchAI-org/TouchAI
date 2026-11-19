@@ -16,6 +16,455 @@ use crate::core::{
 const SAVED_BYTES: &[u8] = b"small immutable image fixture";
 
 #[tokio::test]
+async fn user_given_an_existing_backup_when_cancelling_compression_then_preserves_the_archive_and_source(
+) {
+    use crate::core::storage::operation::{OperationKind, OperationRuntime};
+    let source = Installation::new().await;
+    seed_history(&source).await;
+    let archive = source.root.path().join("cancel-export.zip");
+    fs::write(&archive, b"previous backup").unwrap();
+    let operations = OperationRuntime::default();
+    let control = operations.clone();
+    operations
+        .observe(move |status| {
+            if status.phase == "compressing" && status.state == "running" {
+                control.cancel(&status.id).unwrap();
+            }
+        })
+        .unwrap();
+    let result = operations
+        .run(
+            Some("cancel-export".into()),
+            OperationKind::Export,
+            source.runtime.export_full_backup(&archive, &source.cache),
+            |_| false,
+        )
+        .await;
+    assert_eq!(result.unwrap_err(), "storage_operation_cancelled");
+    assert_eq!(fs::read(&archive).unwrap(), b"previous backup");
+    assert_eq!(
+        fs::read(attachment_path(&source.cache)).unwrap(),
+        SAVED_BYTES
+    );
+    assert_eq!(operations.status().unwrap().unwrap().state, "cancelled");
+    source.close().await;
+}
+
+#[tokio::test]
+async fn user_given_a_valid_backup_when_cancelling_extraction_then_preserves_local_content_and_can_import_afterward(
+) {
+    use crate::core::storage::operation::{OperationKind, OperationRuntime};
+    let source = Installation::new().await;
+    seed_history(&source).await;
+    let target = Installation::new().await;
+    sqlx::query("INSERT INTO settings(key,value) VALUES('local-only','keep')")
+        .execute(target.runtime.pool())
+        .await
+        .unwrap();
+    let archive = source.root.path().join("cancel-import.zip");
+    source
+        .runtime
+        .export_full_backup(&archive, &source.cache)
+        .await
+        .unwrap();
+    let operations = OperationRuntime::default();
+    let control = operations.clone();
+    operations
+        .observe(move |status| {
+            if status.phase == "extracting" && status.state == "running" {
+                control.cancel(&status.id).unwrap();
+            }
+        })
+        .unwrap();
+    let request = || DatabaseImportRequest {
+        source_path: archive.to_string_lossy().into_owned(),
+        mode: DatabaseImportMode::Full,
+    };
+    let result = operations
+        .run(
+            Some("cancel-import".into()),
+            OperationKind::Import,
+            target.runtime.import_full_backup(request(), &target.cache),
+            |_| true,
+        )
+        .await;
+    assert_eq!(result.unwrap_err(), "storage_operation_cancelled");
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT value FROM settings WHERE key='local-only'")
+            .fetch_one(target.runtime.pool())
+            .await
+            .unwrap(),
+        "keep"
+    );
+    assert!(!attachment_path(&target.cache).exists());
+    target
+        .runtime
+        .import_full_backup(request(), &target.cache)
+        .await
+        .unwrap();
+    assert_eq!(
+        fs::read(attachment_path(&target.cache)).unwrap(),
+        SAVED_BYTES
+    );
+    target.close().await;
+    source.close().await;
+}
+
+fn selected_scope(keys: &[&str]) -> DatabaseImportMode {
+    let mut selection = json!({
+        "preferences": false, "models": false, "tools": false,
+        "mcp": false, "browser": false, "webSearch": false, "computerUse": false,
+        "conversations": false, "searchHistory": false
+    });
+    for key in keys {
+        selection[key] = json!(true);
+    }
+    serde_json::from_value(json!({"selected": selection})).unwrap()
+}
+
+#[tokio::test]
+async fn user_given_only_queued_images_when_backing_up_and_restoring_then_keeps_order_text_and_readable_attachments_in_conversation_scopes(
+) {
+    let source = Installation::new().await;
+    let original = source.cache.join("clipboard/29.png");
+    let editor_doc = json!({
+        "type": "doc",
+        "content": [{
+            "type": "paragraph",
+            "content": [{"type": "text", "text": original.to_string_lossy()}]
+        }]
+    });
+    let cached = attachment_path(&source.cache);
+    fs::create_dir_all(original.parent().unwrap()).unwrap();
+    fs::create_dir_all(cached.parent().unwrap()).unwrap();
+    fs::write(&original, SAVED_BYTES).unwrap();
+    fs::write(&cached, SAVED_BYTES).unwrap();
+    sqlx::raw_sql("INSERT INTO providers(id,name,driver,api_endpoint,logo,api_key) VALUES(901,'Queue provider','openai','https://fixture.invalid','','queue-secret'); INSERT INTO sessions(id,session_id,title,model) VALUES(901,'queue-only','Queue','queue-model');")
+        .execute(source.runtime.pool()).await.unwrap();
+    sqlx::query("INSERT INTO attachments(hash,type,original_name,origin_path,size) VALUES(?,'image','queue.png','/unmanaged/original.png',?)")
+        .bind(content_hash(SAVED_BYTES)).bind(SAVED_BYTES.len() as i64).execute(source.runtime.pool()).await.unwrap();
+    for position in 0..12 {
+        sqlx::query("INSERT INTO session_pending_messages(id,session_id,position,prompt,model_id,provider_id,payload_json) VALUES(?,901,?,?,'queue-model',901,?)")
+            .bind(format!("queue-{position}"))
+            .bind(position)
+            .bind(original.to_string_lossy().as_ref())
+            .bind(json!({"attachments":[{"hash":content_hash(SAVED_BYTES),"type":"image","name":"queue.png","originPath":original}],"editorDoc":editor_doc}).to_string())
+            .execute(source.runtime.pool()).await.unwrap();
+    }
+    for mode in [
+        DatabaseImportMode::Full,
+        DatabaseImportMode::ChatOnly,
+        selected_scope(&["conversations"]),
+        DatabaseImportMode::SettingsOnly,
+    ] {
+        let target = Installation::new().await;
+        let archive = target.root.path().join("queued.zip");
+        source
+            .runtime
+            .export_scoped_backup(&archive, &source.cache, mode)
+            .await
+            .expect("export queue");
+        for _ in 0..2 {
+            target
+                .runtime
+                .import_full_backup(
+                    DatabaseImportRequest {
+                        source_path: archive.to_str().unwrap().into(),
+                        mode,
+                    },
+                    &target.cache,
+                )
+                .await
+                .expect("restore queue");
+        }
+        let rows: Vec<(i64, String, String, String)> = sqlx::query_as("SELECT pending.position,pending.prompt,pending.payload_json,provider.name FROM session_pending_messages pending JOIN providers provider ON provider.id=pending.provider_id ORDER BY pending.position")
+            .fetch_all(target.runtime.pool()).await.unwrap();
+        if mode == DatabaseImportMode::SettingsOnly {
+            assert!(rows.is_empty());
+            assert!(!attachment_path(&target.cache).exists());
+        } else {
+            assert_eq!(rows.len(), 12);
+            assert_eq!(
+                fs::read(attachment_path(&target.cache)).expect("restored queued bytes"),
+                SAVED_BYTES
+            );
+            for (index, (position, prompt, payload, provider)) in rows.into_iter().enumerate() {
+                assert_eq!(position, index as i64);
+                assert_eq!(prompt, original.to_string_lossy());
+                assert_eq!(provider, "Queue provider");
+                let payload: Value = serde_json::from_str(&payload).unwrap();
+                assert_eq!(payload["editorDoc"], editor_doc);
+                let restored =
+                    PathBuf::from(payload["attachments"][0]["originPath"].as_str().unwrap());
+                assert!(restored.starts_with(fs::canonicalize(&target.cache).unwrap()));
+                assert_eq!(
+                    fs::read(restored).expect("restored queued original"),
+                    SAVED_BYTES
+                );
+            }
+        }
+        target.close().await;
+    }
+    source.close().await;
+}
+
+#[tokio::test]
+async fn user_given_all_content_when_exporting_individual_leaves_then_only_selected_content_is_restored(
+) {
+    let source = Installation::new().await;
+    seed_history(&source).await;
+    seed_usage(&source).await;
+    sqlx::raw_sql(
+        "UPDATE providers SET api_key='private-provider-credential' WHERE name='Backup fixture provider';
+         INSERT INTO mcp_servers (name,transport_type,env) VALUES ('Private tool','stdio','private-tool-credential');
+         UPDATE built_in_tools SET config_json=(SELECT json_object('chain',json_array(json_object('providerId',id,'modelId','backup-fixture'))) FROM providers WHERE name='Backup fixture provider') WHERE tool_id='upgrade_model';
+         INSERT INTO quick_search_click_stats (query_norm,path_norm,click_count) VALUES ('private-search','fixture/path',3);
+         UPDATE built_in_tools SET config_json='private-builtin-config' WHERE tool_id='bash';
+         UPDATE built_in_tools SET enabled=0 WHERE tool_id IN ('browser','web_search');
+         UPDATE built_in_tools SET enabled=1 WHERE tool_id='computer_use';
+         INSERT INTO settings (key,value) VALUES ('search_settings','private-search-credential'),
+             ('browser_settings','private-browser-config'), ('computer_use.settings','private-computer-config');",
+    ).execute(source.runtime.pool()).await.unwrap();
+    for keys in [
+        vec!["preferences"],
+        vec!["models"],
+        vec!["tools"],
+        vec!["mcp"],
+        vec!["browser"],
+        vec!["webSearch"],
+        vec!["computerUse"],
+        vec!["conversations"],
+        vec!["searchHistory"],
+        vec!["models", "conversations"],
+        vec!["tools", "conversations"],
+        vec!["mcp", "conversations"],
+        vec!["browser", "webSearch"],
+        vec!["preferences", "searchHistory"],
+    ] {
+        let mode = selected_scope(&keys);
+        let destination = Installation::new().await;
+        let path = destination.root.path().join("selected.zip");
+        source
+            .runtime
+            .export_scoped_backup(&path, &source.cache, mode)
+            .await
+            .unwrap();
+        assert_eq!(
+            DatabaseRuntime::backup_scope(path.clone()).await.unwrap(),
+            mode
+        );
+        let manifest = archive_manifest(&path);
+        assert_eq!(manifest["version"], 4);
+        assert_eq!(
+            manifest["files"].as_array().unwrap().is_empty(),
+            !keys.contains(&"conversations")
+        );
+        let snapshot_name = format!("blobs/{}", manifest["database"].as_str().unwrap());
+        let snapshot = archive_entries(&path)
+            .into_iter()
+            .find(|entry| entry.name == snapshot_name)
+            .unwrap();
+        let bytes = String::from_utf8_lossy(&snapshot.bytes);
+        for (key, marker) in [
+            ("models", "private-provider-credential"),
+            ("tools", "private-builtin-config"),
+            ("mcp", "private-tool-credential"),
+            ("webSearch", "private-search-credential"),
+            ("browser", "private-browser-config"),
+            ("computerUse", "private-computer-config"),
+            ("conversations", "backup-fixture-task"),
+            ("searchHistory", "fixture/path"),
+        ] {
+            assert_eq!(
+                bytes.contains(marker),
+                keys.contains(&key),
+                "{keys:?}: {marker}"
+            );
+        }
+        sqlx::raw_sql(
+            "INSERT INTO settings (key,value) VALUES ('keep','local');
+             INSERT INTO providers (name,driver,api_endpoint,logo,api_key) VALUES ('Local','openai','https://local.invalid','','local-secret');
+             INSERT INTO sessions (session_id,title,model) VALUES ('local-chat','Local','local');",
+        ).execute(destination.runtime.pool()).await.unwrap();
+        for _ in 0..2 {
+            destination
+                .runtime
+                .import_full_backup(
+                    DatabaseImportRequest {
+                        source_path: path.to_str().unwrap().into(),
+                        mode,
+                    },
+                    &destination.cache,
+                )
+                .await
+                .unwrap();
+            if keys.contains(&"conversations") {
+                for sql in [TURN_USAGE, ATTEMPT_USAGE, DAILY_USAGE] {
+                    assert_eq!(
+                        usage_json(&destination, sql).await,
+                        usage_json(&source, sql).await
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            setting(&destination).await,
+            if keys.contains(&"preferences") {
+                "backup"
+            } else {
+                "local"
+            }
+        );
+        for (key, sql) in [
+            (
+                "models",
+                "SELECT count(*) FROM providers WHERE api_key='private-provider-credential'",
+            ),
+            (
+                "mcp",
+                "SELECT count(*) FROM mcp_servers WHERE env='private-tool-credential'",
+            ),
+            (
+                "tools",
+                "SELECT count(*) FROM built_in_tools WHERE config_json='private-builtin-config'",
+            ),
+            (
+                "browser",
+                "SELECT count(*) FROM settings WHERE key='browser_settings' AND value='private-browser-config'",
+            ),
+            (
+                "webSearch",
+                "SELECT count(*) FROM settings WHERE key='search_settings' AND value='private-search-credential'",
+            ),
+            (
+                "computerUse",
+                "SELECT count(*) FROM settings WHERE key='computer_use.settings' AND value='private-computer-config'",
+            ),
+            (
+                "conversations",
+                "SELECT count(*) FROM session_turns WHERE task_id='backup-fixture-task'",
+            ),
+            (
+                "searchHistory",
+                "SELECT count(*) FROM quick_search_click_stats WHERE query_norm='private-search'",
+            ),
+        ] {
+            let count: i64 = sqlx::query_scalar(sql)
+                .fetch_one(destination.runtime.pool())
+                .await
+                .unwrap();
+            assert_eq!(count, i64::from(keys.contains(&key)), "{keys:?}: {key}");
+        }
+        for (key, tool_id, default_enabled) in [
+            ("browser", "browser", true),
+            ("webSearch", "web_search", true),
+            ("computerUse", "computer_use", false),
+        ] {
+            let enabled: bool =
+                sqlx::query_scalar("SELECT enabled FROM built_in_tools WHERE tool_id=?")
+                    .bind(tool_id)
+                    .fetch_one(destination.runtime.pool())
+                    .await
+                    .unwrap();
+            assert_eq!(
+                enabled,
+                default_enabled != keys.contains(&key),
+                "{keys:?}: {key}"
+            );
+        }
+        assert_eq!(
+            attachment_path(&destination.cache).exists(),
+            keys.contains(&"conversations")
+        );
+        let local_secret: String =
+            sqlx::query_scalar("SELECT api_key FROM providers WHERE name='Local'")
+                .fetch_one(destination.runtime.pool())
+                .await
+                .unwrap();
+        assert_eq!(local_secret, "local-secret");
+        if keys.contains(&"tools") {
+            let chain_provider: String = sqlx::query_scalar(
+                "SELECT name FROM providers WHERE id=(SELECT json_extract(config_json,'$.chain[0].providerId') FROM built_in_tools WHERE tool_id='upgrade_model')"
+            ).fetch_one(destination.runtime.pool()).await.unwrap();
+            assert_eq!(chain_provider, "Backup fixture provider");
+        }
+        assert!(sqlx::query("PRAGMA foreign_key_check")
+            .fetch_all(destination.runtime.pool())
+            .await
+            .unwrap()
+            .is_empty());
+        destination.close().await;
+    }
+    assert_eq!(setting(&source).await, "backup");
+    source.close().await;
+}
+
+#[tokio::test]
+async fn user_given_a_legacy_combined_tools_archive_when_restoring_browser_then_other_tools_stay_local(
+) {
+    let source = Installation::new().await;
+    sqlx::raw_sql(
+        "INSERT INTO settings (key,value) VALUES ('browser_settings','restored-browser'), ('search_settings','restored-search');
+         INSERT INTO mcp_servers (name,transport_type,env) VALUES ('Fixture','stdio','private-mcp-secret');"
+    ).execute(source.runtime.pool()).await.unwrap();
+    let archive = source.root.path().join("legacy-tools.zip");
+    source
+        .runtime
+        .export_scoped_backup(
+            &archive,
+            &source.cache,
+            selected_scope(&["tools", "mcp", "browser", "webSearch", "computerUse"]),
+        )
+        .await
+        .unwrap();
+    let mut entries = archive_entries(&archive);
+    let manifest_entry = entries
+        .iter_mut()
+        .find(|entry| entry.name == "manifest.json")
+        .unwrap();
+    let mut manifest: Value = serde_json::from_slice(&manifest_entry.bytes).unwrap();
+    manifest["version"] = json!(3);
+    manifest["scope"] = json!({"selected": {
+        "preferences": false, "models": false, "tools": true,
+        "conversations": false, "searchHistory": false
+    }});
+    manifest_entry.bytes = serde_json::to_vec(&manifest).unwrap();
+    write_entries(&archive, entries);
+    assert_eq!(
+        DatabaseRuntime::backup_scope(archive.clone())
+            .await
+            .unwrap(),
+        selected_scope(&["tools", "mcp", "browser", "webSearch", "computerUse"])
+    );
+    let target = Installation::new().await;
+    sqlx::raw_sql(
+        "INSERT INTO settings (key,value) VALUES ('browser_settings','local-browser'), ('search_settings','local-search');
+         INSERT INTO mcp_servers (name,transport_type,env) VALUES ('Fixture','stdio','local-mcp-secret');"
+    ).execute(target.runtime.pool()).await.unwrap();
+    target
+        .runtime
+        .import_full_backup(
+            DatabaseImportRequest {
+                source_path: archive.to_str().unwrap().into(),
+                mode: selected_scope(&["browser"]),
+            },
+            &target.cache,
+        )
+        .await
+        .unwrap();
+    let values: Vec<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key IN ('browser_settings','search_settings') ORDER BY key")
+        .fetch_all(target.runtime.pool()).await.unwrap();
+    assert_eq!(values, ["restored-browser", "local-search"]);
+    let credential: String = sqlx::query_scalar("SELECT env FROM mcp_servers WHERE name='Fixture'")
+        .fetch_one(target.runtime.pool())
+        .await
+        .unwrap();
+    assert_eq!(credential, "local-mcp-secret");
+    target.close().await;
+    source.close().await;
+}
+
+#[tokio::test]
 async fn user_given_settings_and_history_when_exporting_one_scope_then_only_selected_content_travels(
 ) {
     let source = Installation::new().await;
@@ -101,6 +550,131 @@ async fn user_given_settings_and_history_when_exporting_one_scope_then_only_sele
     source.close().await;
 }
 
+#[tokio::test]
+async fn user_given_current_and_legacy_backups_when_restoring_a_subset_then_only_selected_content_changes(
+) {
+    let source = Installation::new().await;
+    seed_history(&source).await;
+    sqlx::query("INSERT INTO quick_search_click_stats (query_norm,path_norm,click_count) VALUES ('private-search','fixture/path',3)")
+        .execute(source.runtime.pool()).await.unwrap();
+    for (scope, selected) in [
+        (DatabaseImportMode::Full, selected_scope(&["preferences"])),
+        (
+            DatabaseImportMode::SettingsOnly,
+            selected_scope(&["preferences"]),
+        ),
+        (
+            DatabaseImportMode::ChatOnly,
+            selected_scope(&["searchHistory"]),
+        ),
+        (
+            selected_scope(&["preferences", "searchHistory"]),
+            selected_scope(&["searchHistory"]),
+        ),
+    ] {
+        let target = Installation::new().await;
+        let archive = target.root.path().join("subset.zip");
+        source
+            .runtime
+            .export_scoped_backup(&archive, &source.cache, scope)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO settings (key,value) VALUES ('keep','local')")
+            .execute(target.runtime.pool())
+            .await
+            .unwrap();
+        target
+            .runtime
+            .import_full_backup(
+                DatabaseImportRequest {
+                    source_path: archive.to_str().unwrap().into(),
+                    mode: selected,
+                },
+                &target.cache,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            setting(&target).await,
+            if selected.selection().preferences {
+                "backup"
+            } else {
+                "local"
+            }
+        );
+        let history: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+            .fetch_one(target.runtime.pool())
+            .await
+            .unwrap();
+        assert_eq!(history, 0);
+        let searches: i64 = sqlx::query_scalar("SELECT count(*) FROM quick_search_click_stats")
+            .fetch_one(target.runtime.pool())
+            .await
+            .unwrap();
+        assert_eq!(searches, i64::from(selected.selection().search_history));
+        assert!(cache_contents(&target.cache).is_empty());
+        for unavailable in [
+            Some(selected_scope(&[])),
+            (scope != DatabaseImportMode::Full).then_some(DatabaseImportMode::Full),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let before = setting(&target).await;
+            assert_eq!(
+                target
+                    .runtime
+                    .import_full_backup(
+                        DatabaseImportRequest {
+                            source_path: archive.to_str().unwrap().into(),
+                            mode: unavailable,
+                        },
+                        &target.cache
+                    )
+                    .await
+                    .unwrap_err(),
+                "database_backup_scope_unavailable"
+            );
+            assert_eq!(setting(&target).await, before);
+            assert!(cache_contents(&target.cache).is_empty());
+        }
+        target.close().await;
+    }
+    let legacy = source.root.path().join("legacy.db");
+    source
+        .runtime
+        .export_backup(legacy.to_str().unwrap())
+        .await
+        .unwrap();
+    let target = Installation::new().await;
+    target
+        .runtime
+        .import_backup(DatabaseImportRequest {
+            source_path: legacy.to_str().unwrap().into(),
+            mode: selected_scope(&["preferences"]),
+        })
+        .await
+        .unwrap();
+    assert_eq!(setting(&target).await, "backup");
+    let history: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+        .fetch_one(target.runtime.pool())
+        .await
+        .unwrap();
+    assert_eq!(history, 0);
+    target.close().await;
+    let empty = source.root.path().join("empty.zip");
+    assert_eq!(
+        source
+            .runtime
+            .export_scoped_backup(&empty, &source.cache, selected_scope(&[]))
+            .await
+            .unwrap_err(),
+        "database_backup_scope_unavailable"
+    );
+    assert!(!empty.exists());
+    source.close().await;
+}
+
 fn private_directory() -> tempfile::TempDir {
     #[cfg(unix)]
     let parent = fs::canonicalize(std::env::temp_dir()).expect("physical temporary root");
@@ -152,6 +726,13 @@ fn content_hash(bytes: &[u8]) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+fn physical_path(path: &std::path::Path) -> String {
+    fs::canonicalize(path)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn attachment_path(cache: &std::path::Path) -> PathBuf {
@@ -705,6 +1286,12 @@ async fn user_given_cleared_messages_or_sessions_when_restoring_then_keeps_one_t
         seed_history(&source).await;
         seed_usage(&source).await;
         let expected = usage_json(&source, DAILY_USAGE).await;
+        let expected_turn = usage_json(&source, TURN_USAGE).await;
+        let expected_attempt = usage_json(&source, ATTEMPT_USAGE).await;
+        let identity: (i64, String) = sqlx::query_as("SELECT id, task_id FROM session_turns")
+            .fetch_one(source.runtime.pool())
+            .await
+            .expect("original turn identity");
         let backup = backup_root.path().join(format!("cleared-{kind:?}.zip"));
         source
             .runtime
@@ -717,30 +1304,128 @@ async fn user_given_cleared_messages_or_sessions_when_restoring_then_keeps_one_t
             .clear_history(kind, Vec::new())
             .await
             .expect("clear detail");
-        let target = Installation::new().await;
-        restore(&target, &backup)
-            .await
-            .expect("restore after clear");
-        assert_eq!(
-            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM session_turns")
-                .fetch_one(target.runtime.pool())
+        let retained: (i64, String, Option<i64>, Option<i64>) =
+            sqlx::query_as("SELECT id, task_id, session_id, prompt_message_id FROM session_turns")
+                .fetch_one(source.runtime.pool())
                 .await
-                .expect("one turn"),
-            1,
+                .expect("retained turn without content links");
+        assert_eq!(
+            retained,
+            (identity.0, identity.1.clone(), None, None),
             "{kind:?}"
         );
-        let links: (Option<i64>, Option<i64>) =
-            sqlx::query_as("SELECT session_id, prompt_message_id FROM session_turns")
-                .fetch_one(target.runtime.pool())
+        for _ in 0..2 {
+            restore(&source, &backup)
                 .await
-                .expect("restored links");
-        assert!(
-            links.0.is_some() && links.1.is_some(),
-            "{kind:?}: {links:?}"
-        );
-        assert_eq!(usage_json(&target, DAILY_USAGE).await, expected, "{kind:?}");
-        target.close().await;
+                .expect("restore into cleared installation");
+            let identities: Vec<(i64, String)> =
+                sqlx::query_as("SELECT id, task_id FROM session_turns")
+                    .fetch_all(source.runtime.pool())
+                    .await
+                    .expect("retained turn identities");
+            assert_eq!(identities, vec![identity.clone()], "{kind:?}");
+            let links: (String, bool, String) = sqlx::query_as(
+                "SELECT session.session_id, prompt.session_id = turn.session_id, prompt.role
+                 FROM session_turns AS turn
+                 JOIN sessions AS session ON session.id = turn.session_id
+                 JOIN messages AS prompt ON prompt.id = turn.prompt_message_id
+                 WHERE turn.id = ?",
+            )
+            .bind(identity.0)
+            .fetch_one(source.runtime.pool())
+            .await
+            .expect("restored conversation and prompt links");
+            assert_eq!(
+                links,
+                ("backup-first".into(), true, "user".into()),
+                "{kind:?}"
+            );
+            assert_eq!(
+                usage_json(&source, TURN_USAGE).await,
+                expected_turn,
+                "{kind:?}"
+            );
+            assert_eq!(
+                usage_json(&source, ATTEMPT_USAGE).await,
+                expected_attempt,
+                "{kind:?}"
+            );
+            assert_eq!(usage_json(&source, DAILY_USAGE).await, expected, "{kind:?}");
+        }
         source.close().await;
+    }
+}
+
+#[tokio::test]
+async fn user_given_an_attachment_referenced_only_by_its_saved_id_when_backing_up_then_restores_its_bytes_and_relationship(
+) {
+    let backup_root = private_directory();
+    let source = Installation::new().await;
+    seed_history(&source).await;
+    let attachment_id: i64 = sqlx::query_scalar("SELECT id FROM attachments")
+        .fetch_one(source.runtime.pool())
+        .await
+        .expect("saved attachment identity");
+    sqlx::query("DELETE FROM message_parts")
+        .execute(source.runtime.pool())
+        .await
+        .expect("remove other attachment owners");
+    sqlx::query("UPDATE session_turns SET prompt_snapshot_json = ?")
+        .bind(json!({"attachments": [{"attachmentId": attachment_id}]}).to_string())
+        .execute(source.runtime.pool())
+        .await
+        .expect("retain only the prompt attachment identity");
+    let mut backups = Vec::new();
+    for mode in [DatabaseImportMode::Full, DatabaseImportMode::ChatOnly] {
+        let archive = backup_root.path().join(format!("saved-id-{mode:?}.zip"));
+        source
+            .runtime
+            .export_scoped_backup(&archive, &source.cache, mode)
+            .await
+            .expect("backup attachment retained by prompt identity");
+        backups.push((archive, mode));
+    }
+    source.close().await;
+    for (archive, mode) in backups {
+        let target = Installation::new().await;
+        let local_id: i64 = sqlx::query_scalar(
+            "INSERT INTO attachments(hash,type,original_name,origin_path,mime_type,size)
+             VALUES(?, 'file', 'local.txt', '/local', 'text/plain', 1) RETURNING id",
+        )
+        .bind(content_hash(b"unrelated local attachment"))
+        .fetch_one(target.runtime.pool())
+        .await
+        .expect("unrelated attachment with the same source identity");
+        assert_eq!(local_id, attachment_id);
+        target
+            .runtime
+            .import_full_backup(
+                DatabaseImportRequest {
+                    source_path: archive.to_string_lossy().into_owned(),
+                    mode,
+                },
+                &target.cache,
+            )
+            .await
+            .expect("restore attachment retained by prompt identity");
+        let restored: (i64, String) = sqlx::query_as(
+            "SELECT attachment.id, attachment.hash
+             FROM session_turns AS turn
+             JOIN attachments AS attachment
+               ON attachment.id = json_extract(turn.prompt_snapshot_json, '$.attachments[0].attachmentId')
+             WHERE turn.task_id = 'backup-fixture-task'",
+        )
+        .fetch_one(target.runtime.pool())
+        .await
+        .expect("restored prompt owns its saved attachment");
+        assert_eq!(restored.1, content_hash(SAVED_BYTES), "{mode:?}");
+        assert_ne!(restored.0, local_id, "{mode:?}");
+        assert_eq!(
+            fs::read(attachment_path(&target.cache)).expect("readable restored attachment"),
+            SAVED_BYTES,
+            "{mode:?}"
+        );
+        target.close().await;
     }
 }
 
@@ -885,6 +1570,59 @@ async fn user_given_committed_history_when_exporting_then_gets_a_consistent_snap
 }
 
 #[tokio::test]
+async fn user_given_prompt_text_equal_to_a_managed_origin_when_restoring_then_preserves_prose_and_rebases_path_metadata(
+) {
+    let backup_root = private_directory();
+    let source = Installation::new().await;
+    seed_history(&source).await;
+    let original = source.cache.join("clipboard/17.png");
+    let editor_doc = json!({
+        "type": "doc",
+        "content": [{
+            "type": "paragraph",
+            "content": [{"type": "text", "text": original.to_string_lossy()}]
+        }]
+    });
+    sqlx::query(
+        "UPDATE session_turns
+         SET prompt_snapshot_json = json_set(prompt_snapshot_json,
+             '$.userPrompt', ?, '$.inputSnapshot.editorDoc', json(?))",
+    )
+    .bind(original.to_string_lossy().as_ref())
+    .bind(editor_doc.to_string())
+    .execute(source.runtime.pool())
+    .await
+    .expect("prompt prose exactly matches the managed original path");
+    let archive = backup_root.path().join("exact-path-prose.zip");
+    source
+        .runtime
+        .export_full_backup(&archive, &source.cache)
+        .await
+        .expect("backup exact-path prompt prose");
+    source.close().await;
+    let target = Installation::new().await;
+    restore(&target, &archive).await.expect("restore prompt");
+    let snapshot: String = sqlx::query_scalar(
+        "SELECT prompt_snapshot_json FROM session_turns WHERE task_id = 'backup-fixture-task'",
+    )
+    .fetch_one(target.runtime.pool())
+    .await
+    .expect("restored prompt snapshot");
+    let snapshot: Value = serde_json::from_str(&snapshot).expect("prompt JSON");
+    assert_eq!(snapshot["userPrompt"], original.to_string_lossy().as_ref());
+    assert_eq!(snapshot["inputSnapshot"]["editorDoc"], editor_doc);
+    assert_eq!(
+        snapshot["attachments"][0]["originPath"],
+        physical_path(&target.cache.join("clipboard/17.png"))
+    );
+    assert_eq!(
+        fs::read(target.cache.join("clipboard/17.png")).expect("readable remapped original"),
+        SAVED_BYTES
+    );
+    target.close().await;
+}
+
+#[tokio::test]
 async fn user_given_an_independent_backup_when_restoring_elsewhere_then_reads_saved_bytes_and_remapped_originals_without_the_source_installation(
 ) {
     let backup_root = private_directory();
@@ -933,26 +1671,14 @@ async fn user_given_an_independent_backup_when_restoring_elsewhere_then_reads_sa
         .expect("attachment origin");
     assert_eq!(
         origin,
-        target
-            .cache
-            .join("clipboard/17.png")
-            .to_str()
-            .expect("target path")
+        physical_path(&target.cache.join("clipboard/17.png"))
     );
     let origins: Vec<String> = sqlx::query_scalar("SELECT json_extract(data, '$.originPath') FROM message_parts WHERE type = 'attachment' ORDER BY id").fetch_all(target.runtime.pool()).await.expect("part origins");
     assert_eq!(
         origins,
         vec![
-            target
-                .cache
-                .join("clipboard/17.png")
-                .to_string_lossy()
-                .into_owned(),
-            target
-                .cache
-                .join("clipboard/18.png")
-                .to_string_lossy()
-                .into_owned()
+            physical_path(&target.cache.join("clipboard/17.png")),
+            physical_path(&target.cache.join("clipboard/18.png"))
         ]
     );
     let snapshot: String = sqlx::query_scalar(
@@ -964,19 +1690,11 @@ async fn user_given_an_independent_backup_when_restoring_elsewhere_then_reads_sa
     let snapshot: Value = serde_json::from_str(&snapshot).expect("prompt JSON");
     assert_eq!(
         snapshot["attachments"][0]["originPath"],
-        target
-            .cache
-            .join("clipboard/17.png")
-            .to_string_lossy()
-            .as_ref()
+        physical_path(&target.cache.join("clipboard/17.png"))
     );
     assert_eq!(
         snapshot["inputSnapshot"]["editorDoc"]["attrs"]["origin_path"],
-        target
-            .cache
-            .join("clipboard/18.png")
-            .to_string_lossy()
-            .as_ref()
+        physical_path(&target.cache.join("clipboard/18.png"))
     );
     assert_eq!(
         snapshot["attachments"][1]["originPath"],
@@ -1104,19 +1822,25 @@ async fn user_given_foreign_root_labels_when_restoring_then_reads_originals_in_t
             .expect("foreign snapshot connection");
     let first = r"C:\OldMachine\cache\clipboard\17.png";
     let second = r"\\?\C:\OldMachine\cache\clipboard\18.png";
-    for (old, foreign) in [
-        (source.cache.join("clipboard/17.png"), first),
-        (source.cache.join("clipboard/18.png"), second),
-    ] {
+    for (relative, foreign) in [("clipboard/17.png", first), ("clipboard/18.png", second)] {
+        let old = manifest["origins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|origin| origin["path"] == relative)
+            .unwrap()["source"]
+            .as_str()
+            .unwrap();
         sqlx::query("UPDATE attachments SET origin_path = ? WHERE origin_path = ?")
             .bind(foreign)
-            .bind(old.to_str().expect("native origin"))
+            .bind(old)
             .execute(&mut connection)
             .await
             .expect("foreign attachment origin");
-        sqlx::query("UPDATE message_parts SET data = json_set(data, '$.originPath', ?) WHERE json_extract(data, '$.originPath') = ?")
-            .bind(foreign).bind(old.to_str().expect("native origin"))
+        let updated = sqlx::query("UPDATE message_parts SET data = json_set(data, '$.originPath', ?) WHERE json_extract(data, '$.originPath') = ?")
+            .bind(foreign).bind(old)
             .execute(&mut connection).await.expect("foreign part origin");
+        assert_eq!(updated.rows_affected(), 1);
     }
     sqlx::query("UPDATE session_turns SET prompt_snapshot_json = json_set(prompt_snapshot_json, '$.attachments[0].originPath', ?, '$.inputSnapshot.editorDoc.attrs.origin_path', ?)")
         .bind(first).bind(second).execute(&mut connection).await.expect("foreign prompt origins");
@@ -1165,18 +1889,13 @@ async fn user_given_foreign_root_labels_when_restoring_then_reads_originals_in_t
     }
     let origins: Vec<String> = sqlx::query_scalar("SELECT json_extract(data, '$.originPath') FROM message_parts WHERE type = 'attachment' ORDER BY id").fetch_all(target.runtime.pool()).await.expect("current part origins");
     assert_eq!(
-        origins,
+        origins
+            .iter()
+            .map(|origin| physical_path(std::path::Path::new(origin)))
+            .collect::<Vec<_>>(),
         vec![
-            target
-                .cache
-                .join("clipboard/17.png")
-                .to_string_lossy()
-                .into_owned(),
-            target
-                .cache
-                .join("clipboard/18.png")
-                .to_string_lossy()
-                .into_owned()
+            physical_path(&target.cache.join("clipboard/17.png")),
+            physical_path(&target.cache.join("clipboard/18.png"))
         ]
     );
     target.close().await;
@@ -1253,7 +1972,7 @@ async fn user_given_a_retained_browser_original_when_restoring_then_reads_it_at_
         .fetch_one(target.runtime.pool())
         .await
         .expect("new path"),
-        path.to_string_lossy().into_owned()
+        physical_path(&path)
     );
     target.close().await;
     source.close().await;

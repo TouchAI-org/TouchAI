@@ -18,6 +18,15 @@ const mountBadge = (props: Record<string, unknown> = {}, as = 'span') =>
     });
 
 describe('user sees a badge', () => {
+    it.each([false, true])(
+        'user sees a strong selection badge with black text when active is %s',
+        (active) => {
+            const view = mountBadge({ tone: 'strong', active }, 'button');
+            expect(view.classes()).toContain('text-text-strong');
+            expect(view.classes().sort()).toMatchSnapshot();
+            view.unmount();
+        }
+    );
     it('user sees a source label with the shared provider presentation', () => {
         expect(mountBadge({ variant: 'source' }).classes().sort()).toMatchSnapshot();
     });

@@ -419,7 +419,7 @@
                         :r="(outer + inner) / 2"
                         fill="none"
                         stroke="currentColor"
-                        class="text-neutral-200/70"
+                        class="text-border/70"
                         :stroke-width="thickness"
                     />
                     <path
@@ -443,7 +443,7 @@
                     :style="{ width: `${Math.max(40, inner * 2 - 10)}px` }"
                 >
                     <span
-                        class="block w-full font-serif leading-tight font-semibold whitespace-nowrap text-neutral-950 tabular-nums"
+                        class="block w-full font-serif leading-tight font-semibold whitespace-nowrap text-settings-text tabular-nums"
                         :style="{
                             fontSize: `${centerFontSize}px`,
                         }"
@@ -452,13 +452,13 @@
                     </span>
                     <span
                         v-if="centerLabel"
-                        class="mt-1 block w-full truncate text-2xs leading-4 text-neutral-400"
+                        class="mt-1 block w-full truncate text-2xs leading-4 text-text-tertiary"
                     >
                         {{ centerLabel }}
                     </span>
                     <span
                         v-if="centerMeta"
-                        class="block w-full truncate text-2xs leading-4 text-neutral-400 tabular-nums"
+                        class="block w-full truncate text-2xs leading-4 text-text-tertiary tabular-nums"
                     >
                         {{ centerMeta }}
                     </span>

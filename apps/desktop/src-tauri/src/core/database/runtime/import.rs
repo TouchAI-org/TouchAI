@@ -22,6 +22,8 @@ pub(crate) async fn run_import_backup(
     database_contract: DatabaseContractSource,
     request: DatabaseImportRequest,
 ) -> Result<(), String> {
+    request.mode.validate()?;
+    let selection = request.mode.selection();
     let source_path = PathBuf::from(&request.source_path);
     if !source_path.is_file() {
         return Err("导入文件不存在或不是有效数据库文件".to_string());
@@ -53,8 +55,9 @@ pub(crate) async fn run_import_backup(
             .map_err(|error| format!("Failed to begin import transaction: {error}"))?;
         let merge_result: Result<(), String> = async {
             // Local rowids cannot disambiguate duplicate semantic identities across databases.
-            let ambiguous = sqlx::query_scalar::<_, i64>(
-                "SELECT EXISTS (
+            let ambiguous = if selection.models || selection.tools || selection.conversations {
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT EXISTS (
                     SELECT 1 FROM imported.providers GROUP BY name, driver HAVING count(*) > 1
                     UNION ALL
                     SELECT 1 FROM main.providers GROUP BY name, driver HAVING count(*) > 1
@@ -63,25 +66,41 @@ pub(crate) async fn run_import_backup(
                     UNION ALL
                     SELECT 1 FROM main.models GROUP BY provider_id, model_id HAVING count(*) > 1
                 )",
-            )
-            .fetch_one(&mut *connection)
-            .await
-            .map_err(|error| format!("Failed to validate import identities: {error}"))?;
+                )
+                .fetch_one(&mut *connection)
+                .await
+                .map_err(|error| format!("Failed to validate import identities: {error}"))?
+            } else {
+                0
+            };
             if ambiguous != 0 {
                 return Err(
                     "数据库存在重复的供应商或模型标识，无法安全导入；请先消除重复项".to_string(),
                 );
             }
-            if request.mode.includes_data() {
+            if selection.conversations {
                 prepare_usage_merge(&mut connection, &database_contract).await?;
             }
-            if request.mode.includes_settings() {
-                execute_sql_artifact_on_connection(
-                    &mut connection,
-                    &database_contract,
-                    &["artifacts", "import", "full_prelude.sql"],
-                )
-                .await?;
+            for (selected, artifact) in [
+                (selection.preferences, "preferences.sql"),
+                (selection.models, "models.sql"),
+                (selection.tools, "tools.sql"),
+                (selection.mcp, "mcp.sql"),
+                (selection.browser, "browser.sql"),
+                (selection.web_search, "web_search.sql"),
+                (selection.computer_use, "computer_use.sql"),
+                (selection.search_history, "search_history.sql"),
+            ] {
+                if selected {
+                    execute_sql_artifact_on_connection(
+                        &mut connection,
+                        &database_contract,
+                        &["artifacts", "import", artifact],
+                    )
+                    .await?;
+                }
+            }
+            if selection.models {
                 let metadata = if request.mode == DatabaseImportMode::Full {
                     "full_statistics.sql"
                 } else {
@@ -94,12 +113,11 @@ pub(crate) async fn run_import_backup(
                 )
                 .await?;
             }
-            if request.mode.includes_data() {
+            if selection.conversations {
                 for artifact in [
                     ["artifacts", "import", "chat_merge.sql"],
                     ["artifacts", "import", "usage_finish.sql"],
                     ["artifacts", "storage", "rollup.sql"],
-                    ["artifacts", "import", "search_history.sql"],
                 ] {
                     execute_sql_artifact_on_connection(
                         &mut connection,
@@ -114,7 +132,7 @@ pub(crate) async fn run_import_backup(
             // not leave a half-applied choice behind, and a restoring opt-out
             // purges the queue in the same commit. A chat-only import keeps the
             // local consent state untouched.
-            if request.mode.includes_settings() {
+            if selection.preferences {
                 if let Some(consent) = &restored_consent {
                     adopt_restored_consent(&mut *connection, consent).await?;
                 }

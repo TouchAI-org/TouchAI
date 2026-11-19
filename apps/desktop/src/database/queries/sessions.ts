@@ -1,8 +1,9 @@
 ﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { storage } from '@services/NativeService/storage';
 import { and, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
+
+import { storage } from '@/platform/native/storage';
 
 import { type DatabaseExecutor, db } from '../index';
 import { messages, models, providers, sessions, sessionTurns } from '../schema';

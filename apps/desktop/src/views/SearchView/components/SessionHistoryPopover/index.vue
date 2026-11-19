@@ -844,7 +844,7 @@
 
 <style scoped>
     .history-popover {
-        color: rgb(28, 25, 23);
+        color: var(--color-text-primary);
     }
 
     .history-search-field {
@@ -859,13 +859,13 @@
     .history-session-row--highlighted {
         border-color: var(--color-primary-200);
         background: color-mix(in srgb, var(--color-primary-50) 92%, white);
-        color: var(--color-primary-600);
+        color: var(--color-text-primary);
     }
 
     .history-session-row--current {
         border-color: var(--color-primary-300);
         background: var(--color-primary-100);
-        color: var(--color-primary-700);
+        color: var(--color-text-primary);
     }
 
     .history-session-row--highlighted p,
@@ -898,7 +898,7 @@
     .history-session-row--highlighted .history-match,
     .history-session-row--current .history-match {
         background: color-mix(in srgb, var(--color-primary-100) 90%, white);
-        color: var(--color-primary-700);
+        color: var(--color-text-primary);
         font-weight: 600;
         border-radius: 0.2rem;
         padding: 0.02rem 0.18rem;

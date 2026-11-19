@@ -97,6 +97,23 @@ describe('user switches the app language', () => {
         expect(tt('不存在的产品文案')).toBe('不存在的产品文案');
     });
 
+    it.each([
+        ['全部时间', 'All time'],
+        ['清理时间范围', 'Cleanup time range'],
+        ['7 天以前', 'Older than 7 days'],
+        ['30 天以前', 'Older than 30 days'],
+        ['90 天以前', 'Older than 90 days'],
+    ])(
+        'user reads "%s" in English and restores its Chinese label when switching back',
+        (text, english) => {
+            setLocale('en-US');
+            expect(tt(text)).toBe(english);
+
+            setLocale('zh-CN');
+            expect(tt(text)).toBe(text);
+        }
+    );
+
     it('user switches back to Chinese and preserves interpolation', () => {
         setLocale('en-US');
         expect(t('settings.language.changed', { language: 'English' })).toBe(

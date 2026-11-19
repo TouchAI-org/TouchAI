@@ -47,6 +47,73 @@ function attachImportDatabase(database: SqliteDatabase) {
 }
 
 describe('given settings and saved conversations share a database', () => {
+    it.each([
+        ['preferences', ['language'], []],
+        ['tools', [], ['bash']],
+        ['mcp', [], []],
+        ['browser', ['browser_settings'], ['browser']],
+        ['web_search', ['search_settings'], ['web_search']],
+        ['computer_use', ['computer_use.group.keyboard'], ['computer_use']],
+    ])(
+        'user given preferences and tool settings when backing up only %s then keeps unselected settings separate',
+        (scope, expectedKeys, expectedTools) => {
+            const database = openDatabase();
+            attachImportDatabase(database);
+            database.exec(`
+                INSERT INTO imported.settings (key,value) VALUES
+                    ('language','en-US'),
+                    ('search_settings','{"providers":{"example":{"apiKey":"fixture-search-key"}}}'),
+                    ('browser_settings','{"enabled":false}'),
+                    ('computer_use.group.keyboard','false');
+                INSERT INTO imported.built_in_tools (tool_id,display_name,description,risk_level,enabled)
+                VALUES ('bash','Shell','','low',0), ('browser','Browser','','low',0),
+                    ('web_search','Search','','low',0), ('computer_use','Computer','','low',0);
+                INSERT INTO imported.mcp_servers (name,transport_type,env)
+                VALUES ('Fixture','stdio','private-mcp-credential');
+            `);
+            database.exec(
+                readFileSync(`${databaseRoot}/artifacts/storage/export_${scope}.sql`, 'utf8')
+            );
+            expect(
+                database
+                    .prepare('SELECT key FROM settings ORDER BY key')
+                    .all()
+                    .map((row) => row.key)
+            ).toEqual(expectedKeys);
+            expect(
+                database.prepare('SELECT tool_id FROM built_in_tools ORDER BY tool_id').all()
+            ).toEqual(expectedTools.map((tool_id) => ({ tool_id })));
+            expect(database.prepare('SELECT env FROM mcp_servers').all()).toEqual(
+                scope === 'mcp' ? [{ env: 'private-mcp-credential' }] : []
+            );
+            database.exec(`
+                DELETE FROM settings;
+                DELETE FROM built_in_tools;
+                INSERT INTO built_in_tools (tool_id,display_name,description,risk_level,enabled)
+                VALUES ('bash','Shell','','low',1), ('browser','Browser','','low',1),
+                    ('web_search','Search','','low',1), ('computer_use','Computer','','low',1);
+                DELETE FROM mcp_servers;
+                INSERT INTO mcp_servers (name,transport_type,env) VALUES ('Fixture','stdio','local');
+                INSERT INTO settings (key,value) VALUES
+                    ('language','local'), ('search_settings','local'),
+                    ('browser_settings','local'), ('computer_use.group.keyboard','local');
+            `);
+            database.exec(readFileSync(`${databaseRoot}/artifacts/import/${scope}.sql`, 'utf8'));
+            for (const row of database.prepare('SELECT key,value FROM settings').all()) {
+                const selected = expectedKeys.includes(String(row.key));
+                expect(row.value === 'local').toBe(!selected);
+            }
+            for (const row of database
+                .prepare('SELECT tool_id,enabled FROM built_in_tools')
+                .all()) {
+                expect(row.enabled).toBe(expectedTools.includes(String(row.tool_id)) ? 0 : 1);
+            }
+            expect(database.prepare('SELECT env FROM mcp_servers').get()?.env).toBe(
+                scope === 'mcp' ? 'private-mcp-credential' : 'local'
+            );
+        }
+    );
+
     it.each(['settings', 'data'])(
         'user exports only %s and the archive database contains just that content',
         (scope) => {
@@ -65,9 +132,23 @@ describe('given settings and saved conversations share a database', () => {
             BEGIN;
             PRAGMA defer_foreign_keys=ON;
         `);
-            database.exec(
-                readFileSync(`${databaseRoot}/artifacts/storage/export_${scope}.sql`, 'utf8')
-            );
+            const artifacts =
+                scope === 'settings'
+                    ? [
+                          'preferences',
+                          'models',
+                          'tools',
+                          'mcp',
+                          'browser',
+                          'web_search',
+                          'computer_use',
+                      ]
+                    : ['data', 'search_history'];
+            for (const artifact of artifacts) {
+                database.exec(
+                    readFileSync(`${databaseRoot}/artifacts/storage/export_${artifact}.sql`, 'utf8')
+                );
+            }
             database.exec('COMMIT');
             const settings = scope === 'settings';
             expect(
@@ -577,7 +658,17 @@ describe('when conversations are stored as ordered message parts', () => {
             INSERT INTO imported.mcp_tools (server_id, name, description, input_schema) VALUES (1, 'test', 'New description', '{"type":"object"}');
             INSERT INTO imported.settings (key, value) VALUES ('test', 'new');
         `);
-        database.exec(readFileSync(`${databaseRoot}/artifacts/import/full_prelude.sql`, 'utf8'));
+        for (const artifact of [
+            'preferences',
+            'models',
+            'tools',
+            'mcp',
+            'browser',
+            'web_search',
+            'computer_use',
+        ]) {
+            database.exec(readFileSync(`${databaseRoot}/artifacts/import/${artifact}.sql`, 'utf8'));
+        }
         database.exec(readFileSync(`${databaseRoot}/artifacts/import/chat_merge.sql`, 'utf8'));
         expect(database.prepare('SELECT id, api_endpoint, api_key FROM providers').all()).toEqual([
             { id: 5, api_endpoint: 'http://new', api_key: 'new-key' },
@@ -614,10 +705,11 @@ describe('when conversations are stored as ordered message parts', () => {
                 ('upgrade_model', 'Upgrade', '', 'low', '{"chain":[{"providerId":2,"modelId":"second-model"},{"providerId":1,"modelId":"shared-model"}]}'),
                 ('other_tool', 'Other', '', 'low', '{"chain":[{"providerId":1,"modelId":"unchanged"}]}');
         `);
-        const fullPrelude = readFileSync(
-            `${databaseRoot}/artifacts/import/full_prelude.sql`,
-            'utf8'
-        );
+        const fullPrelude = ['preferences', 'models', 'tools']
+            .map((artifact) =>
+                readFileSync(`${databaseRoot}/artifacts/import/${artifact}.sql`, 'utf8')
+            )
+            .join('\n');
         for (let index = 0; index < 2; index++) {
             database.exec(fullPrelude);
             expect(
@@ -663,7 +755,9 @@ describe('when conversations are stored as ordered message parts', () => {
             INSERT INTO imported.built_in_tools (tool_id, display_name, description, risk_level, config_json) VALUES
                 ('upgrade_model', 'Upgrade', '', 'low', '{"chain":[{"providerId":1,"modelId":"missing"}]}');
         `);
-        database.exec(readFileSync(`${databaseRoot}/artifacts/import/full_prelude.sql`, 'utf8'));
+        for (const artifact of ['preferences', 'models', 'tools']) {
+            database.exec(readFileSync(`${databaseRoot}/artifacts/import/${artifact}.sql`, 'utf8'));
+        }
         expect(
             JSON.parse(
                 String(

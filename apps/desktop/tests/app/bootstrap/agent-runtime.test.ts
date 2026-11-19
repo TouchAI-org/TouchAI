@@ -16,6 +16,8 @@ import type { TaskViewSnapshot } from '@/app/api/agent/contracts';
 import { setLocale, tt } from '@/i18n';
 import type { UsageProgress } from '@/modules/usage';
 
+await import('@/app/composition/main');
+
 let fixture: ReturnType<typeof createAgentWindowFixture>;
 beforeEach(async () => {
     setLocale('zh-CN');
@@ -272,6 +274,7 @@ describe('given a production main task with actual Provider, Core and committed 
 
     it('user retries after a committed tool checkpoint and does not execute that completed remote effect twice', async () => {
         vi.useFakeTimers();
+        vi.spyOn(Math, 'random').mockReturnValue(0);
         fixture.database.exec(`INSERT INTO mcp_servers (id, name, transport_type, url, enabled)
             VALUES (4, 'Documents', 'http', 'https://fixture.invalid/mcp', 1);`);
         mockTauriCommand('mcp_get_client_status', { server_id: 4, status: 'connected' });

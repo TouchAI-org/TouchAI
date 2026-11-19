@@ -1,0 +1,141 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`given a collapsible group of checkbox choices > user sees the selection state and a heading above the options panel when the group is false 1`] = `
+[
+  [
+    "space-y-2",
+    "text-compact",
+    "text-text-strong",
+  ],
+  [
+    "cursor-pointer",
+    "disabled:cursor-default",
+    "disabled:opacity-50",
+    "flex",
+    "focus-visible:outline-2",
+    "focus-visible:outline-focus",
+    "gap-3",
+    "items-center",
+    "justify-between",
+    "outline-none",
+    "py-1",
+    "rounded-sm",
+    "settings-section-title",
+    "text-left",
+    "text-text-strong",
+    "w-full",
+  ],
+  [
+    "settings-row-group",
+  ],
+  [
+    "cursor-pointer",
+    "flex",
+    "gap-3",
+    "hover:bg-surface-hover",
+    "items-center",
+    "px-4",
+    "py-2",
+    "text-compact",
+    "text-text-strong",
+  ],
+]
+`;
+
+exports[`given a collapsible group of checkbox choices > user sees the selection state and a heading above the options panel when the group is indeterminate 1`] = `
+[
+  [
+    "space-y-2",
+    "text-compact",
+    "text-text-strong",
+  ],
+  [
+    "cursor-pointer",
+    "disabled:cursor-default",
+    "disabled:opacity-50",
+    "flex",
+    "focus-visible:outline-2",
+    "focus-visible:outline-focus",
+    "gap-3",
+    "items-center",
+    "justify-between",
+    "outline-none",
+    "py-1",
+    "rounded-sm",
+    "settings-section-title",
+    "text-left",
+    "text-text-strong",
+    "w-full",
+  ],
+  [
+    "settings-row-group",
+  ],
+  [
+    "cursor-pointer",
+    "flex",
+    "gap-3",
+    "hover:bg-surface-hover",
+    "items-center",
+    "px-4",
+    "py-2",
+    "text-compact",
+    "text-text-strong",
+  ],
+]
+`;
+
+exports[`given a collapsible group of checkbox choices > user sees the selection state and a heading above the options panel when the group is true 1`] = `
+[
+  [
+    "space-y-2",
+    "text-compact",
+    "text-text-strong",
+  ],
+  [
+    "cursor-pointer",
+    "disabled:cursor-default",
+    "disabled:opacity-50",
+    "flex",
+    "focus-visible:outline-2",
+    "focus-visible:outline-focus",
+    "gap-3",
+    "items-center",
+    "justify-between",
+    "outline-none",
+    "py-1",
+    "rounded-sm",
+    "settings-section-title",
+    "text-left",
+    "text-text-strong",
+    "w-full",
+  ],
+  [
+    "settings-row-group",
+  ],
+  [
+    "cursor-pointer",
+    "flex",
+    "gap-3",
+    "hover:bg-surface-hover",
+    "items-center",
+    "px-4",
+    "py-2",
+    "text-compact",
+    "text-text-strong",
+  ],
+]
+`;
+
+exports[`given a selected checkbox option > user sees the checkbox mark the choice without a filled row background 1`] = `
+[
+  "flex",
+  "items-center",
+  "text-compact",
+  "text-text-strong",
+  "cursor-pointer",
+  "hover:bg-surface-hover",
+  "gap-3",
+  "px-4",
+  "py-2",
+]
+`;

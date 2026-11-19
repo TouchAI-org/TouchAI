@@ -1,11 +1,14 @@
 -- Chat-only imports still need local identity rows for turns and tool parts.
 -- Copy metadata only: credentials and executable MCP configuration never cross the
--- chat-only boundary. Full imports replace these placeholders in full_prelude.sql.
+-- chat-only boundary. Model and tool imports restore configuration separately.
 CREATE TEMP TABLE temp_history_models AS
 SELECT id, provider_id, name, model_id FROM imported.models WHERE id IN (
     SELECT model_id FROM imported.session_turns
     UNION SELECT json_extract(checkpoint_json, '$.activeModelId') FROM imported.session_turn_attempts
     UNION SELECT json_extract(data, '$.modelId') FROM imported.message_parts WHERE type = 'context_compaction'
+    UNION SELECT model.id FROM imported.models AS model
+        INNER JOIN imported.session_pending_messages AS pending
+        ON pending.model_id = model.model_id AND pending.provider_id = model.provider_id
 );
 
 INSERT INTO main.providers (name, driver, api_endpoint, logo, enabled)
@@ -14,6 +17,7 @@ FROM imported.providers AS source
 WHERE source.id IN (
     SELECT provider_id FROM temp_history_models
     UNION SELECT provider_id FROM imported.sessions
+    UNION SELECT provider_id FROM imported.session_pending_messages
     UNION SELECT json_extract(data, '$.providerId') FROM imported.message_parts WHERE type = 'context_compaction'
 ) AND NOT EXISTS (
     SELECT 1

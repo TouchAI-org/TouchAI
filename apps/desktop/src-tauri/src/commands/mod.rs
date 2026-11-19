@@ -27,6 +27,9 @@ pub mod window;
 pub fn invoke_handler<R: tauri::Runtime>(
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
+        storage::data_operation_status,
+        storage::data_operation_cancel,
+        storage::data_operation_acknowledge,
         skills::agent_skills_get_user_root,
         skills::agent_skills_discover_user_files,
         skills::agent_skills_discover_system_files,
@@ -79,6 +82,11 @@ pub fn invoke_handler<R: tauri::Runtime>(
         database::database_backup_scope,
         database::database_import_backup,
         storage::storage_scan,
+        storage::storage_list_items,
+        storage::storage_clear_items,
+        storage::storage_get_location,
+        storage::storage_schedule_move,
+        storage::storage_cancel_move,
         storage::storage_cleanup,
         storage::storage_cleanup_selected,
         storage::storage_compact_database,

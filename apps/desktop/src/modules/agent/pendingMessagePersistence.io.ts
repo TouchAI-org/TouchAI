@@ -21,6 +21,7 @@ import type { PendingMessageStore } from './contracts/host';
 import type { PendingUserMessage } from './contracts/task';
 
 export interface PendingMessagePersistenceHost {
+    withStorageActivity<T>(operation: () => Promise<T>): Promise<T>;
     prepare(attachment: AttachmentIndex): Promise<unknown>;
     hydrate(
         hash: string,
@@ -433,50 +434,52 @@ export class PendingMessagePersistence implements PendingMessageStore {
             state.pending = createWriteBatch();
             state.active = batch;
             try {
-                const saved = new Map<string, ReturnType<typeof buildCreateData>>();
-                for (const [messageId, mutation] of batch.messages) {
-                    if (mutation.type === 'save') {
-                        saved.set(
-                            messageId,
-                            buildCreateData(
-                                sessionId,
-                                mutation.message,
-                                await serializePayload(mutation.message, this.host)
-                            )
-                        );
-                    }
-                }
-                await db.transaction(async (database) => {
-                    if (batch.clear) {
-                        await clearPendingMessagesForSession(sessionId, database);
-                    }
-                    if (batch.model) {
-                        await updatePendingMessagesModel(
-                            sessionId,
-                            batch.model.modelId,
-                            batch.model.providerId,
-                            database
-                        );
-                    }
+                await this.host.withStorageActivity(async () => {
+                    const saved = new Map<string, ReturnType<typeof buildCreateData>>();
                     for (const [messageId, mutation] of batch.messages) {
                         if (mutation.type === 'save') {
-                            await savePendingMessage(saved.get(messageId)!, database);
-                        } else {
-                            await deletePendingMessage(messageId, database);
+                            saved.set(
+                                messageId,
+                                buildCreateData(
+                                    sessionId,
+                                    mutation.message,
+                                    await serializePayload(mutation.message, this.host)
+                                )
+                            );
                         }
                     }
-                    if (batch.order) {
-                        await reorderPendingMessages(sessionId, batch.order, database);
+                    await db.transaction(async (database) => {
+                        if (batch.clear) {
+                            await clearPendingMessagesForSession(sessionId, database);
+                        }
+                        if (batch.model) {
+                            await updatePendingMessagesModel(
+                                sessionId,
+                                batch.model.modelId,
+                                batch.model.providerId,
+                                database
+                            );
+                        }
+                        for (const [messageId, mutation] of batch.messages) {
+                            if (mutation.type === 'save') {
+                                await savePendingMessage(saved.get(messageId)!, database);
+                            } else {
+                                await deletePendingMessage(messageId, database);
+                            }
+                        }
+                        if (batch.order) {
+                            await reorderPendingMessages(sessionId, batch.order, database);
+                        }
+                    });
+                    if (!state.pending.clear) {
+                        for (const messageId of saved.keys()) {
+                            const pending = state.pending.messages.get(messageId);
+                            if (pending?.type === 'save') {
+                                pending.isNew = false;
+                            }
+                        }
                     }
                 });
-                if (!state.pending.clear) {
-                    for (const messageId of saved.keys()) {
-                        const pending = state.pending.messages.get(messageId);
-                        if (pending?.type === 'save') {
-                            pending.isNew = false;
-                        }
-                    }
-                }
             } catch (error) {
                 state.pending = mergeWriteBatches(batch, state.pending);
                 if (hasPendingWrites(state.pending)) {

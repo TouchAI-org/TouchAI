@@ -7,6 +7,7 @@ import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
 import { settingsApiKey } from '@/app/api/settings/preferences';
+import { storageApiKey } from '@/app/api/settings/storage';
 import { mcpApiKey } from '@/app/api/tools/mcp';
 import { mainToolsStartupApiKey } from '@/app/api/tools/startup';
 import type { initializeAgentWindow } from '@/app/bootstrap/agent';
@@ -21,6 +22,7 @@ export function createMainViewClients(window: ReturnType<typeof initializeAgentW
             [productAnalyticsApiKey as symbol]: window.productAnalytics,
             [settingsApiKey as symbol]: window.settings,
             [privacyApiKey as symbol]: window.privacy,
+            [storageApiKey as symbol]: window.storage,
             [modelDiscoveryApiKey as symbol]: window.models,
             [modelMetadataApiKey as symbol]: window.metadata,
             [mcpApiKey as symbol]: window.mcp,

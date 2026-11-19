@@ -1,4 +1,4 @@
-import type { DatabaseQueryRequest } from '@services/NativeService/database';
+import { createDataManagementWindowFixture } from '@tests/utils/dataManagementWindow';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import { getTauriInvokeCalls, mockTauriCommand } from '../utils/tauri';
 
 let wrapper: VueWrapper | undefined;
 let pinia: ReturnType<typeof createPinia>;
+let fixture: Awaited<ReturnType<typeof createDataManagementWindowFixture>>;
 
 function clickButton(container: ParentNode, text: string) {
     const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -32,21 +33,47 @@ async function openDataManagement() {
     return wrapper;
 }
 
-beforeEach(() => {
+const historyPart = {
+    'data-clear-sessions': 'sessions',
+    'data-clear-turns': 'turns',
+} as const;
+
+async function chooseHistoryAction(view: VueWrapper, target: string) {
+    await view.get('[data-testid="settings-storage-cleanup"]').trigger('click');
+    await flushPromises();
+    for (const part of ['sessions', 'turns', 'usage']) {
+        const checkbox = document.querySelector<HTMLElement>(
+            `[data-testid="storage-database-${part}"]`
+        )!;
+        expect(checkbox.getAttribute('aria-checked')).toBe('false');
+        if (part === historyPart[target as keyof typeof historyPart]) checkbox.click();
+    }
+    await flushPromises();
+}
+
+beforeEach(async () => {
     pinia = createPinia();
+    fixture = await createDataManagementWindowFixture();
+    fixture.install();
     setLocale('en-US');
     vi.stubGlobal('CSS', { escape: (value: string) => value });
-    mockTauriCommand('database_query', (payload: unknown) => {
-        const { request } = payload as { request: DatabaseQueryRequest };
-        return {
-            rows: request.sql.includes('count(') ? [{ count: 0 }] : [],
-            rowsAffected: 0,
-            lastInsertId: null,
-        };
-    });
+    mockTauriCommand('storage_list_items', { items: [], total: 0, totalBytes: 0 });
     mockTauriCommand('storage_scan', () => ({
-        categories: [],
-        totalBytes: 0,
+        categories: [
+            {
+                id: 'database',
+                bytes: 1024,
+                reclaimableBytes: 0,
+                fileCount: 1,
+                parts: [
+                    { id: 'settings', bytes: 256, reclaimableBytes: 0, fileCount: 0 },
+                    { id: 'sessions', bytes: 512, reclaimableBytes: 0, fileCount: 0 },
+                    { id: 'turns', bytes: 128, reclaimableBytes: 0, fileCount: 0 },
+                    { id: 'usage', bytes: 128, reclaimableBytes: 0, fileCount: 0 },
+                ],
+            },
+        ],
+        totalBytes: 1024,
         reclaimableBytes: 0,
         databaseFreeBytes: 0,
         warnings: [],
@@ -62,12 +89,19 @@ beforeEach(() => {
     }));
     mockTauriCommand('obs_diagnostic_mode_status', () => ({ enabled: false, expiresAtMs: 0 }));
     mockTauriCommand('obs_preview_bundle', () => ({ files: [], totalBytes: 0, truncated: false }));
+    mockTauriCommand('storage_get_location', () => ({
+        currentPath: 'C:/fixture',
+        pendingPath: null,
+        notice: null,
+        previousPath: null,
+    }));
 });
 
 afterEach(async () => {
     wrapper?.unmount();
     wrapper = undefined;
     disposePinia(pinia);
+    await fixture.dispose();
     await flushPromises();
     document.body.innerHTML = '';
     vi.unstubAllGlobals();
@@ -75,15 +109,20 @@ afterEach(async () => {
 });
 
 describe('given history controls are shown alongside storage maintenance', () => {
-    beforeEach(() => {
-        mockTauriCommand('database_query', (payload: unknown) => {
-            const { request } = payload as { request: DatabaseQueryRequest };
-            return {
-                rows: request.sql.includes('count(') ? [{ count: 3 }] : [],
-                rowsAffected: 0,
-                lastInsertId: null,
-            };
-        });
+    it('user chooses call detail retention from a dropdown', async () => {
+        const view = await openDataManagement();
+        const trigger = view.get('[data-testid="settings-data-retention-trigger"]');
+        expect(trigger.attributes('role')).toBe('combobox');
+        expect(trigger.text()).toContain('Forever');
+        trigger.element.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        );
+        await flushPromises();
+        expect(
+            [...document.querySelectorAll('[role=option]')].map((option) =>
+                option.textContent?.trim()
+            )
+        ).toEqual(['Forever', '30 days', '90 days', '365 days']);
     });
 
     it('user sees history and backup actions disabled while storage is busy and can refresh to recover', async () => {
@@ -96,13 +135,7 @@ describe('given history controls are shown alongside storage maintenance', () =>
             busy: true,
         }));
         const view = await openDataManagement();
-        for (const target of [
-            'data-clear-sessions',
-            'data-clear-messages',
-            'data-clear-turns',
-            'export-settings',
-            'import-settings',
-        ]) {
+        for (const target of ['storage-cleanup', 'export-settings', 'import-settings']) {
             expect(
                 view.get<HTMLButtonElement>(`[data-settings-search-target="${target}"] button`)
                     .element.disabled
@@ -121,92 +154,151 @@ describe('given history controls are shown alongside storage maintenance', () =>
         await flushPromises();
 
         expect(
-            view.get<HTMLButtonElement>(
-                '[data-settings-search-target="data-clear-sessions"] button'
-            ).element.disabled
+            view.get<HTMLButtonElement>('[data-settings-search-target="storage-cleanup"] button')
+                .element.disabled
         ).toBe(false);
     });
 
-    it('user sees deleted history counts and a reclaim warning when file cleanup fails after deletion committed', async () => {
+    it('user receives a partial cleanup result then sees released space without a failed-file disclosure', async () => {
         const warning = vi.spyOn(toast, 'warning');
         const view = await openDataManagement();
-        mockTauriCommand('storage_clear_history', () => {
-            mockTauriCommand('database_query', (payload: unknown) => {
-                const { request } = payload as { request: DatabaseQueryRequest };
-                return {
-                    rows: request.sql.includes('count(') ? [{ count: 0 }] : [],
-                    rowsAffected: 0,
-                    lastInsertId: null,
-                };
-            });
-            throw 'storage_history_committed:storage_io_failed';
-        });
-        await view
-            .get('[data-settings-search-target="data-clear-sessions"] button')
-            .trigger('click');
+        mockTauriCommand('storage_cleanup_selected', () => ({
+            removedFiles: 1,
+            releasedBytes: 0,
+            pendingBytes: 0,
+            failedFiles: 1,
+            failures: [{ path: 'fixture/locked.png', code: 'storage_io_failed' }],
+            summary: {
+                categories: [],
+                totalBytes: 0,
+                reclaimableBytes: 0,
+                databaseFreeBytes: 0,
+                warnings: [],
+                busy: false,
+            },
+        }));
+        await chooseHistoryAction(view, 'data-clear-sessions');
+        clickButton(document.querySelector('[role=dialog]')!, 'Delete selected');
         await flushPromises();
-        clickButton(document.querySelector('[role=alertdialog]')!, 'Confirm');
-        await flushPromises();
-        expect(
-            view.get<HTMLButtonElement>(
-                '[data-settings-search-target="data-clear-sessions"] button'
-            ).element.disabled
-        ).toBe(true);
-        expect(warning).toHaveBeenCalledWith(
-            expect.stringContaining('History was deleted, but some files could not be reclaimed'),
-            { duration: 3000 }
-        );
+        expect(document.querySelector('[role=dialog]')?.textContent).toContain('1 files deleted');
+        expect(document.querySelector('[role=dialog]')?.textContent).toContain('0 B released');
+        expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('not deleted');
+        expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('locked.png');
+        expect(warning).not.toHaveBeenCalled();
         warning.mockRestore();
     });
 
     it.each([
         ['conversation sessions', 'data-clear-sessions'],
-        ['messages', 'data-clear-messages'],
-        ['conversation records', 'data-clear-turns'],
+        ['call details', 'data-clear-turns'],
     ])(
         'user cancels the %s history action and no native data mutation starts',
         async (_label, target) => {
             const view = await openDataManagement();
-            await view.get(`[data-settings-search-target="${target}"] button`).trigger('click');
-            await flushPromises();
-            const requests = getTauriInvokeCalls();
-            const dialog = document.querySelector('[role=alertdialog]')!;
+            await chooseHistoryAction(view, target);
+            const dialog = document.querySelector('[role=dialog]')!;
             expect(dialog).not.toBeNull();
 
             clickButton(dialog, 'Cancel');
             await flushPromises();
 
-            expect(getTauriInvokeCalls()).toEqual(requests);
+            expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
             expect(
-                view.get<HTMLButtonElement>(`[data-settings-search-target="${target}"] button`)
-                    .element.disabled
+                view.get<HTMLButtonElement>(
+                    '[data-settings-search-target="storage-cleanup"] button'
+                ).element.disabled
             ).toBe(false);
         }
     );
 
     it.each([
         ['conversation sessions', 'data-clear-sessions'],
-        ['messages', 'data-clear-messages'],
-        ['conversation records', 'data-clear-turns'],
+        ['call details', 'data-clear-turns'],
     ])(
-        'user confirms the %s history action then immediately leaves and no detached deletion starts',
+        'user selects the %s history action then leaves before confirmation and no detached deletion starts',
         async (_label, target) => {
             const view = await openDataManagement();
-            await view.get(`[data-settings-search-target="${target}"] button`).trigger('click');
-            await flushPromises();
-            const requests = getTauriInvokeCalls();
-            const dialog = document.querySelector('[role=alertdialog]')!;
+            await chooseHistoryAction(view, target);
+            const dialog = document.querySelector('[role=dialog]')!;
             expect(dialog).not.toBeNull();
 
-            clickButton(dialog, 'Confirm');
             view.unmount();
             wrapper = undefined;
+            clickButton(dialog, 'Delete selected');
             await flushPromises();
 
-            expect(document.querySelector('[role=alertdialog]')).toBeNull();
-            expect(getTauriInvokeCalls()).toEqual(requests);
+            expect(document.querySelector('[role=dialog]')).toBeNull();
+            expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
         }
     );
+
+    it.each([
+        ['data-clear-sessions', 'sessions'],
+        ['data-clear-turns', 'turns'],
+    ])(
+        'user chooses %s and confirms then only the selected history scope is cleared',
+        async (target, kind) => {
+            mockTauriCommand('storage_cleanup_selected', () => ({
+                removedFiles: 0,
+                releasedBytes: 0,
+                pendingBytes: 0,
+                failedFiles: 0,
+                failures: [],
+                summary: {
+                    categories: [],
+                    totalBytes: 0,
+                    reclaimableBytes: 0,
+                    databaseFreeBytes: 0,
+                    warnings: [],
+                    busy: false,
+                },
+            }));
+            const view = await openDataManagement();
+            await chooseHistoryAction(view, target);
+            expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
+            clickButton(document.querySelector('[role=dialog]')!, 'Delete selected');
+            await flushPromises();
+            expect(
+                getTauriInvokeCalls('storage_cleanup_selected').map((call) => call.payload)
+            ).toEqual([
+                {
+                    operationId: expect.any(String),
+                    selection: {
+                        unused: false,
+                        categories: ['database'],
+                        parts: { database: [kind] },
+                    },
+                },
+            ]);
+        }
+    );
+
+    it('user chooses call details and sees that messages and daily totals are retained', async () => {
+        mockTauriCommand('storage_list_items', {
+            items: [
+                {
+                    id: 'turn-item',
+                    name: 'Turn',
+                    bytes: 128,
+                    modifiedAt: 1000,
+                    fileCount: 1,
+                },
+            ],
+            total: 1,
+            totalBytes: 128,
+        });
+        const view = await openDataManagement();
+        await chooseHistoryAction(view, 'data-clear-turns');
+        const descriptionId = document
+            .querySelector('[data-testid="storage-database-turns"]')
+            ?.getAttribute('aria-describedby');
+        expect(descriptionId).toBeNull();
+        expect(
+            document
+                .querySelector('[data-testid="storage-items-consequence-turns"]')
+                ?.textContent?.trim()
+        ).toBe('After deletion, messages and usage totals remain');
+    });
 });
 
 describe('user opens and closes data-management dialogs', () => {
@@ -222,19 +314,25 @@ describe('user opens and closes data-management dialogs', () => {
             clickButton(view.element, 'Import');
             await flushPromises();
             const dialog = document.querySelector('[role=dialog]')!;
-            const switches = [...dialog.querySelectorAll<HTMLButtonElement>('[role=switch]')];
-            expect(switches.map((control) => control.disabled)).toEqual([
+            const groups = ['Settings', 'Tools', 'Data'].map(
+                (label) =>
+                    dialog.querySelector<HTMLButtonElement>(
+                        `[role=checkbox][aria-label="${label}"]`
+                    )!
+            );
+            expect(groups.map((control) => control.disabled)).toEqual([
+                mode === 'chat_only',
                 mode === 'chat_only',
                 mode === 'settings_only',
             ]);
-            const enabled = switches.find((control) => !control.disabled)!;
-            enabled.click();
+            const enabled = groups.filter((control) => !control.disabled);
+            enabled.forEach((control) => control.click());
             await flushPromises();
             const confirm = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(
                 (button) => button.textContent?.trim() === 'Import'
             )!;
             expect(confirm.disabled).toBe(true);
-            enabled.click();
+            enabled.forEach((control) => control.click());
             await flushPromises();
             confirm.click();
             await flushPromises();
@@ -243,6 +341,7 @@ describe('user opens and closes data-management dialogs', () => {
             ).toEqual([
                 {
                     request: { sourcePath: 'fixture.zip', mode },
+                    operationId: expect.any(String),
                 },
             ]);
         }
@@ -297,12 +396,10 @@ describe('user opens and closes data-management dialogs', () => {
             await flushPromises();
             clickButton(document.querySelector('[role=dialog]')!, 'Import');
             await flushPromises();
-            expect(warning).toHaveBeenCalledWith(
-                expect.stringContaining(
-                    'Data was restored, but some temporary files could not be cleaned up'
-                ),
-                { duration: 3000 }
+            expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+                'Imported; some temporary files remain'
             );
+            expect(warning).not.toHaveBeenCalled();
             warning.mockRestore();
             await vi.advanceTimersByTimeAsync(4000);
             expect(getTauriInvokeCalls('plugin:process|restart')).toHaveLength(1);
@@ -330,6 +427,8 @@ describe('user opens and closes data-management dialogs', () => {
         completions.shift()!();
         await flushPromises();
 
+        clickButton(document.querySelector('[role=dialog]')!, 'Close');
+        await flushPromises();
         clickButton(view.element, 'Export');
         await flushPromises();
         clickButton(document.querySelector('[role=dialog]')!, 'Export');
@@ -342,7 +441,11 @@ describe('user opens and closes data-management dialogs', () => {
         expect(document.querySelector('[data-testid=progress-message]')).not.toBeNull();
         completions.shift()!();
         await flushPromises();
-        expect(document.querySelector('[data-testid=progress-message]')).toBeNull();
+        expect(document.querySelector('[data-testid=progress-message]')?.textContent).toContain(
+            'test-backup.db'
+        );
+        clickButton(document.querySelector('[role=dialog]')!, 'Close');
+        await flushPromises();
         expect(getTauriInvokeCalls('database_export_backup')).toHaveLength(2);
     });
 });

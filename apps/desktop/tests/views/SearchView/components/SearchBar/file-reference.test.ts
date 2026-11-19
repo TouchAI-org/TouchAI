@@ -10,8 +10,11 @@ import { computed, defineComponent, ref, watch } from 'vue';
 import type { InputHistorySnapshot } from '@/app/api/agent/history';
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { searchApiKey } from '@/app/api/search/queries';
+import { storageApiKey } from '@/app/api/settings/storage';
+import { createStorageWindow } from '@/app/workflows/storage';
 import { setLocale } from '@/i18n';
 import { createClipboardDrafts } from '@/modules/attachments';
+import { storage } from '@/platform/native/storage';
 import QuickSearchPanel from '@/views/SearchView/components/QuickSearchPanel/index.vue';
 import SearchBar from '@/views/SearchView/components/SearchBar/index.vue';
 import type { FilePickerContext } from '@/views/SearchView/components/SearchBar/types';
@@ -107,6 +110,8 @@ beforeEach(async () => {
     await preferences.initialize();
     setLocale('en-US');
     installSkillCommands();
+    mockTauriCommand('storage_hold', 'reference-fixture-activity');
+    mockTauriCommand('storage_release', undefined);
     mockTauriCommand('quick_search_prepare_index', undefined);
     mockTauriCommand('quick_search_get_status', { db_loaded: true, index_warmed: true });
     mockTauriCommand('quick_search_get_shortcut_icons', {});
@@ -150,6 +155,7 @@ async function openFiles(compact = false, unmountClosed = false) {
                 ...preferences.viewOptions.global.provide,
                 [searchApiKey as symbol]: createTestSearchHost().api,
                 [clipboardDraftApiKey as symbol]: clipboard.api,
+                [storageApiKey as symbol]: createStorageWindow(storage),
             },
         },
     });
@@ -251,6 +257,7 @@ describe('given file results beside the main input', () => {
                     ...preferences.viewOptions.global.provide,
                     [searchApiKey as symbol]: createTestSearchHost().api,
                     [clipboardDraftApiKey as symbol]: clipboard.api,
+                    [storageApiKey as symbol]: createStorageWindow(storage),
                 },
             },
         });

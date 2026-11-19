@@ -218,7 +218,7 @@
                     "
                     class="flex w-full px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100"
                     :class="{
-                        'bg-primary-50 text-primary-600': option.value === modelValue,
+                        'bg-primary-50 text-text-strong': option.value === modelValue,
                         'text-gray-900': option.value !== modelValue,
                         'min-w-0 flex-1 bg-transparent hover:bg-transparent data-[highlighted]:bg-transparent':
                             $slots['option-actions'],

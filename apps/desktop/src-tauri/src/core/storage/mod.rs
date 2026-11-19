@@ -1,13 +1,27 @@
 //! App-owned storage accounting, publication and explicit maintenance.
 
+mod classification;
+mod details;
 pub(crate) mod files;
+mod item_cache;
+pub(crate) mod location;
+pub(crate) mod operation;
+#[cfg(test)]
+mod operation_tests;
+mod progress;
+mod scopes;
 mod selection;
+pub use details::{StorageItem, StorageItemPeriod, StorageItemsPage, StorageItemsQuery};
+pub use progress::{StorageScanObserver, StorageScanProgress};
 
 use std::{
     collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
     time::{Duration, SystemTime},
 };
 
@@ -15,7 +29,9 @@ use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::Row;
-use tokio::sync::{Mutex, OwnedRwLockReadGuard, OwnedRwLockWriteGuard, RwLock};
+use tokio::sync::{
+    Mutex, OwnedMutexGuard, OwnedRwLockReadGuard, OwnedRwLockWriteGuard, RwLock, Semaphore,
+};
 
 use crate::core::database::DatabaseRuntime;
 use files::{FileIdentity, PhysicalFile};
@@ -64,6 +80,59 @@ const SAFE_CATEGORIES: [StorageCategory; 4] = [
     StorageCategory::Temporary,
 ];
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoragePart {
+    Images,
+    Documents,
+    Originals,
+    Referenced,
+    Unreferenced,
+    Screenshots,
+    TemporaryFiles,
+    CuaRecordings,
+    AgentDesktopRecordings,
+    OtherRecordings,
+    Fonts,
+    Drivers,
+    CuaDriver,
+    AgentDesktopDriver,
+    LegacyDrivers,
+    RetiredDrivers,
+    ToolBinaries,
+    Skills,
+    SystemSkills,
+    OtherResources,
+    BrowserCache,
+    BrowserSiteData,
+    BrowserHistory,
+    BrowserPreferences,
+    Activity,
+    Crashes,
+    Settings,
+    Preferences,
+    Models,
+    ToolSettings,
+    Sessions,
+    Turns,
+    Usage,
+    ModelUsage,
+    SearchUsage,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoragePartUsage {
+    pub id: StoragePart,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<StoragePart>,
+    pub bytes: u64,
+    pub reclaimable_bytes: u64,
+    pub file_count: usize,
+    pub unused_file_count: usize,
+    pub older_than_days: HashMap<u32, u64>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageCategoryUsage {
@@ -71,6 +140,9 @@ pub struct StorageCategoryUsage {
     pub bytes: u64,
     pub reclaimable_bytes: u64,
     pub file_count: usize,
+    pub unused_file_count: usize,
+    pub older_than_days: HashMap<u32, u64>,
+    pub parts: Vec<StoragePartUsage>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -103,11 +175,50 @@ pub struct StorageCleanupResult {
     pub restart_required: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct StorageCleanupSelection {
     pub unused: bool,
     pub categories: Vec<StorageCategory>,
+    #[serde(default)]
+    pub unused_scopes: Option<HashMap<StorageCategory, Vec<StoragePart>>>,
+    #[serde(default)]
+    pub older_than_days: HashMap<StorageCategory, u32>,
+    #[serde(default)]
+    pub age_ranges: HashMap<StorageCategory, Vec<StorageAgeRange>>,
+    #[serde(default)]
+    pub parts: HashMap<StorageCategory, Vec<StoragePart>>,
+    #[serde(default)]
+    pub items: HashMap<StoragePart, Vec<String>>,
+    #[serde(default)]
+    pub excluded_items: HashMap<StoragePart, Vec<String>>,
+    #[serde(default)]
+    pub item_periods: HashMap<StoragePart, Vec<StorageItemPeriod>>,
+    #[serde(default)]
+    pub part_age_ranges: HashMap<StoragePart, Vec<StorageAgeRange>>,
+    #[serde(default)]
+    pub history: Option<HistoryKind>,
+    #[serde(default)]
+    pub log_scope: Option<LogScope>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum StorageAgeRange {
+    #[serde(rename = "last_7_days")]
+    Last7Days,
+    #[serde(rename = "days_7_to_30")]
+    Days7To30,
+    #[serde(rename = "days_30_to_90")]
+    Days30To90,
+    #[serde(rename = "older_than_90")]
+    OlderThan90,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogScope {
+    Activity,
+    Crashes,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -126,7 +237,7 @@ pub struct PublishedAttachment {
     pub size: u64,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HistoryKind {
     Sessions,
@@ -136,6 +247,7 @@ pub enum HistoryKind {
 
 struct Activity {
     window: String,
+    generation: u64,
     _guard: Option<OwnedRwLockReadGuard<()>>,
     paths: Vec<PathBuf>,
 }
@@ -146,6 +258,10 @@ pub struct StorageRuntime {
     cache: PathBuf,
     gate: Arc<RwLock<()>>,
     activities: Arc<Mutex<HashMap<String, Activity>>>,
+    activity_generations: Arc<HashMap<&'static str, AtomicU64>>,
+    item_cache: Arc<Mutex<item_cache::ItemCache>>,
+    item_scan: Arc<Mutex<()>>,
+    item_requests: Arc<Semaphore>,
 }
 
 struct AttachmentRow {
@@ -168,11 +284,17 @@ struct Entry {
     category: StorageCategory,
     physical: PhysicalFile,
     candidate: bool,
+    protected: bool,
     modified: SystemTime,
+    retired_driver: bool,
 }
 
 fn path_key(path: &Path) -> String {
-    let value = path.to_string_lossy().replace('\\', "/");
+    let normalized: PathBuf = path
+        .components()
+        .filter(|part| !matches!(part, std::path::Component::CurDir))
+        .collect();
+    let value = normalized.to_string_lossy().replace('\\', "/");
     #[cfg(windows)]
     {
         let value = if let Some(unc) = value.strip_prefix("//?/UNC/") {
@@ -195,6 +317,13 @@ impl StorageRuntime {
             cache,
             gate: Arc::new(RwLock::new(())),
             activities: Arc::new(Mutex::new(HashMap::new())),
+            activity_generations: Arc::new(HashMap::from([
+                ("main", AtomicU64::new(0)),
+                ("settings", AtomicU64::new(0)),
+            ])),
+            item_cache: Arc::new(Mutex::new(item_cache::ItemCache::default())),
+            item_scan: Arc::new(Mutex::new(())),
+            item_requests: Arc::new(Semaphore::new(32)),
         }
     }
 
@@ -231,20 +360,30 @@ impl StorageRuntime {
     }
 
     pub(crate) async fn exclusive(&self) -> Result<OwnedRwLockWriteGuard<()>, String> {
-        self.gate
+        let guard = self
+            .gate
             .clone()
             .try_write_owned()
-            .map_err(|_| "storage_busy".into())
+            .map_err(|_| "storage_busy".to_string())?;
+        self.clear_items().await;
+        Ok(guard)
     }
 
     pub async fn hold(&self, window: &str) -> Result<String, String> {
+        let owner_generation = self
+            .activity_generations
+            .get(window)
+            .ok_or("storage_invalid_path")?;
+        let generation = owner_generation.load(Ordering::Acquire);
         let guard = self
             .gate
             .clone()
             .try_read_owned()
             .map_err(|_| "storage_busy")?;
         let mut activities = self.activities.lock().await;
-        if activities.len() >= MAX_ACTIVITIES {
+        if activities.len() >= MAX_ACTIVITIES
+            || owner_generation.load(Ordering::Acquire) != generation
+        {
             return Err("storage_busy".into());
         }
         let id = uuid::Uuid::new_v4().to_string();
@@ -252,6 +391,7 @@ impl StorageRuntime {
             id.clone(),
             Activity {
                 window: window.to_string(),
+                generation,
                 _guard: Some(guard),
                 paths: Vec::new(),
             },
@@ -260,6 +400,11 @@ impl StorageRuntime {
     }
 
     pub async fn pin_paths(&self, window: &str, paths: Vec<PathBuf>) -> Result<String, String> {
+        let owner_generation = self
+            .activity_generations
+            .get(window)
+            .ok_or("storage_invalid_path")?;
+        let generation = owner_generation.load(Ordering::Acquire);
         if paths.len() > MAX_PIN_PATHS {
             return Err("storage_busy".into());
         }
@@ -270,9 +415,12 @@ impl StorageRuntime {
         let physical_cache = self.physical_cache_root().await?;
         let mut activities = self.activities.lock().await;
         if activities.len() >= MAX_ACTIVITIES
-            || !activities
-                .values()
-                .any(|activity| activity.window == window && activity._guard.is_some())
+            || owner_generation.load(Ordering::Acquire) != generation
+            || !activities.values().any(|activity| {
+                activity.window == window
+                    && activity.generation == generation
+                    && activity._guard.is_some()
+            })
         {
             return Err("storage_busy".into());
         }
@@ -302,6 +450,7 @@ impl StorageRuntime {
             id.clone(),
             Activity {
                 window: window.to_string(),
+                generation,
                 _guard: None,
                 paths,
             },
@@ -321,11 +470,25 @@ impl StorageRuntime {
         Ok(())
     }
 
-    pub async fn abort_window(&self, window: &str) {
-        self.activities
-            .lock()
-            .await
-            .retain(|_, activity| activity.window != window);
+    pub fn abort_window(
+        &self,
+        window: &str,
+    ) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let retired_generation = self
+            .activity_generations
+            .get(window)
+            .map(|generation| generation.fetch_add(1, Ordering::AcqRel));
+        let owner = self.clone();
+        let window = window.to_string();
+        async move {
+            let Some(retired_generation) = retired_generation else {
+                return;
+            };
+            owner.clear_items().await;
+            owner.activities.lock().await.retain(|_, activity| {
+                activity.window != window || activity.generation > retired_generation
+            });
+        }
     }
 
     #[cfg(test)]
@@ -385,7 +548,25 @@ impl StorageRuntime {
     }
 
     pub async fn scan(&self, extra: Vec<PathBuf>) -> Result<StorageSummary, String> {
+        self.scan_with_progress(extra, None).await
+    }
+
+    pub async fn scan_with_progress(
+        &self,
+        extra: Vec<PathBuf>,
+        progress: Option<StorageScanObserver>,
+    ) -> Result<StorageSummary, String> {
+        let _request = self
+            .item_requests
+            .try_acquire()
+            .map_err(|_| "storage_busy")?;
         let _guard = self.access().await;
+        let scan = Arc::new(self.item_scan.clone().lock_owned().await);
+        let generation = {
+            let mut cache = self.item_cache.lock().await;
+            cache.clear();
+            cache.generation
+        };
         let _database_access = self.database.read_access().await;
         let busy = self
             .activities
@@ -393,14 +574,28 @@ impl StorageRuntime {
             .await
             .values()
             .any(|activity| activity._guard.is_some());
-        self.scan_unlocked(extra, busy).await
+        self.scan_unlocked_with_progress(extra, busy, Some((generation, scan.clone())), progress)
+            .await
     }
 
     async fn scan_unlocked(
         &self,
         extra: Vec<PathBuf>,
         busy: bool,
+        scan: Option<(u64, Arc<OwnedMutexGuard<()>>)>,
     ) -> Result<StorageSummary, String> {
+        self.scan_unlocked_with_progress(extra, busy, scan, None)
+            .await
+    }
+
+    async fn scan_unlocked_with_progress(
+        &self,
+        extra: Vec<PathBuf>,
+        busy: bool,
+        scan: Option<(u64, Arc<OwnedMutexGuard<()>>)>,
+        progress: Option<StorageScanObserver>,
+    ) -> Result<StorageSummary, String> {
+        let database_parts = self.database_part_usage().await?;
         let physical_cache = self.physical_cache_root().await?;
         let references = self.references(extra, false, &physical_cache).await?;
         let free_pages: i64 = sqlx::query_scalar("PRAGMA freelist_count")
@@ -411,18 +606,136 @@ impl StorageRuntime {
             .fetch_one(self.database.pool())
             .await
             .map_err(|_| "storage_io_failed")?;
-        let roots = self.roots(&physical_cache);
-        tokio::task::spawn_blocking(move || {
-            let (entries, warnings) = scan_entries(roots, &references.protected);
-            Ok(summarize(
+        let roots = self.managed_roots(&physical_cache, &CATEGORIES).await?;
+        let names = if scan.is_some() {
+            self.attachment_names().await?
+        } else {
+            HashMap::new()
+        };
+        let scan_lease = scan.as_ref().map(|(_, lease)| lease.clone());
+        let (summary, entries) = tokio::task::spawn_blocking(move || {
+            let _scan = scan_lease;
+            let (entries, warnings) =
+                scan_entries_with_progress(roots, &references.protected, progress);
+            let complete = warnings.is_empty() && _scan.is_some();
+            let summary = summarize(
                 &entries,
                 warnings,
                 busy,
                 (free_pages.max(0) as u64).saturating_mul(page_size.max(0) as u64),
-            ))
+                database_parts,
+            );
+            (summary, complete.then_some(entries))
         })
         .await
-        .map_err(|_| "storage_io_failed".to_string())?
+        .map_err(|_| "storage_io_failed".to_string())?;
+        if let (Some((generation, scan)), Some(entries)) = (scan, entries) {
+            let cache = self.item_cache.clone();
+            tokio::spawn(async move {
+                if cache.lock().await.generation != generation {
+                    return;
+                }
+                let scan_lease = scan.clone();
+                let prepared = tokio::task::spawn_blocking(move || {
+                    let _scan = scan_lease;
+                    details::file_snapshots(&entries, &names, None)
+                })
+                .await;
+                let mut cache = cache.lock().await;
+                if cache.generation != generation {
+                    return;
+                }
+                match prepared {
+                    Ok(Ok(snapshots)) => {
+                        for snapshot in snapshots {
+                            cache.insert(snapshot, std::time::Instant::now());
+                        }
+                    }
+                    _ => log::warn!("Storage listing preparation failed; next listing will rescan"),
+                }
+                drop(scan);
+            });
+        }
+        Ok(summary)
+    }
+
+    async fn database_part_usage(&self) -> Result<Vec<StoragePartUsage>, String> {
+        let rows = sqlx::query(
+            "SELECT coalesce(schema.tbl_name, stat.name) AS owner, sum(stat.pgsize) AS bytes              FROM dbstat AS stat              LEFT JOIN sqlite_schema AS schema ON schema.name = stat.name              WHERE stat.aggregate = TRUE AND stat.name IS NOT NULL              GROUP BY owner",
+        )
+        .fetch_all(self.database.pool())
+        .await
+        .map_err(|_| "storage_io_failed")?;
+        let mut pages = HashMap::<String, u64>::new();
+        for row in rows {
+            let owner: Option<String> = row.try_get("owner").map_err(|_| "storage_io_failed")?;
+            let bytes: i64 = row.try_get("bytes").map_err(|_| "storage_io_failed")?;
+            if let Some(owner) = owner {
+                pages.insert(owner, u64::try_from(bytes).unwrap_or_default());
+            }
+        }
+        let owned = |names: &[&str]| {
+            names
+                .iter()
+                .filter_map(|name| pages.get(*name))
+                .copied()
+                .sum::<u64>()
+        };
+        let search = pages
+            .iter()
+            .filter(|(name, _)| name.starts_with("message_search_fts"))
+            .map(|(_, bytes)| *bytes)
+            .sum::<u64>();
+        let messages = owned(&["messages", "message_parts", "session_pending_messages"]) + search;
+        let settings = owned(&[
+            "settings",
+            "touchai_meta",
+            "providers",
+            "models",
+            "mcp_servers",
+            "mcp_tools",
+            "built_in_tools",
+            "llm_metadata",
+            "llm_metadata_aliases",
+            "attachment_remote_refs",
+        ]);
+        let usage = owned(&[
+            "statistics",
+            "usage_daily_rollups",
+            "quick_search_click_stats",
+        ]);
+        let part = |id, bytes, file_count| StoragePartUsage {
+            id,
+            parent: None,
+            bytes,
+            reclaimable_bytes: 0,
+            file_count,
+            unused_file_count: 0,
+            older_than_days: HashMap::new(),
+        };
+        let rows = |name: &str| {
+            if pages.contains_key(name) {
+                1
+            } else {
+                0
+            }
+        };
+        let mut parts = vec![
+            part(StoragePart::Settings, settings, 0),
+            part(
+                StoragePart::Sessions,
+                owned(&["sessions"]) + messages,
+                rows("sessions") + rows("messages"),
+            ),
+            part(
+                StoragePart::Turns,
+                owned(&["session_turns", "session_turn_attempts"]),
+                rows("session_turns"),
+            ),
+            part(StoragePart::Usage, usage, 0),
+        ];
+        self.add_database_scopes(&mut parts, &pages).await?;
+        Ok(parts)
     }
 
     #[cfg(test)]
@@ -476,7 +789,7 @@ impl StorageRuntime {
         let references = self
             .references(extra.clone(), force_orphans, &physical_cache)
             .await?;
-        let roots = self.roots(&physical_cache);
+        let roots = self.managed_roots(&physical_cache, &categories).await?;
         let protected = references.protected.clone();
         let (entries, warnings) =
             tokio::task::spawn_blocking(move || scan_entries(roots, &protected))
@@ -485,6 +798,7 @@ impl StorageRuntime {
         if !warnings.is_empty() {
             return Err("storage_scan_incomplete".into());
         }
+        let before = summarize(&entries, Vec::new(), false, 0, Vec::new());
         // A complete filesystem plan precedes the metadata transaction; live writers are excluded.
         if !automatic && categories.contains(&StorageCategory::Attachments) {
             let mut transaction = self
@@ -507,7 +821,13 @@ impl StorageRuntime {
         })
         .await
         .map_err(|_| "storage_io_failed")??;
-        let summary = self.scan_unlocked(extra, false).await?;
+        let summary = match self.scan_unlocked(extra, false, None).await {
+            Ok(summary) => summary,
+            Err(code) => StorageSummary {
+                warnings: vec![code, "storage_scan_incomplete".into()],
+                ..before
+            },
+        };
         Ok(StorageCleanupResult {
             removed_files: removed.0,
             released_bytes: removed.1,
@@ -657,6 +977,7 @@ impl StorageRuntime {
     }
 
     pub fn spawn_cache_maintenance<R: tauri::Runtime>(&self, app: tauri::AppHandle<R>) {
+        self.spawn_item_cache_expiration();
         let runtime = self.clone();
         tauri::async_runtime::spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(60 * 60));
@@ -727,6 +1048,7 @@ impl StorageRuntime {
                 StorageCategory::Database,
             ),
             (root.join("assets"), StorageCategory::Assets),
+            (root.join("skills"), StorageCategory::Assets),
             (root.join("computer-use"), StorageCategory::Assets),
             (root.join("data/browser-data"), StorageCategory::Browser),
         ]
@@ -784,15 +1106,10 @@ impl StorageRuntime {
             );
         }
         let mut nodes = 1_000_000_usize;
-        for (query, include_ids) in [
-            (
-                "SELECT CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END AS value FROM message_parts WHERE type IN ('attachment', 'tool_call') LIMIT ?",
-                true,
-            ),
-            (
-                "SELECT CASE WHEN length(CAST(prompt_snapshot_json AS BLOB)) <= ? THEN prompt_snapshot_json END AS value FROM session_turns LIMIT ?",
-                false,
-            ),
+        for query in [
+            "SELECT CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END AS value FROM message_parts WHERE type IN ('attachment', 'tool_call') LIMIT ?",
+            "SELECT CASE WHEN length(CAST(prompt_snapshot_json AS BLOB)) <= ? THEN prompt_snapshot_json END AS value FROM session_turns LIMIT ?",
+            "SELECT CASE WHEN length(CAST(payload_json AS BLOB)) <= ? THEN payload_json END AS value FROM session_pending_messages LIMIT ?",
         ] {
             let mut count = 0;
             let mut stream = sqlx::query(query).bind(MAX_JSON_BYTES as i64)
@@ -810,7 +1127,6 @@ impl StorageRuntime {
                     &mut persistent_paths,
                     &mut nodes,
                     0,
-                    include_ids,
                 )?;
             }
         }
@@ -872,7 +1188,6 @@ fn collect_references(
     paths: &mut HashSet<String>,
     nodes: &mut usize,
     depth: usize,
-    include_ids: bool,
 ) -> Result<(), String> {
     if *nodes == 0 || depth > 64 || paths.len() > MAX_ROWS {
         return Err("storage_scan_incomplete".into());
@@ -880,10 +1195,8 @@ fn collect_references(
     *nodes -= 1;
     match value {
         Value::Object(object) => {
-            if include_ids {
-                if let Some(id) = object.get("attachmentId").and_then(Value::as_i64) {
-                    ids.insert(id);
-                }
+            if let Some(id) = object.get("attachmentId").and_then(Value::as_i64) {
+                ids.insert(id);
             }
             if let Some(hash) = object.get("hash").and_then(Value::as_str) {
                 if files::is_hash(hash, 64) {
@@ -891,12 +1204,12 @@ fn collect_references(
                 }
             }
             for child in object.values() {
-                collect_references(child, ids, hashes, paths, nodes, depth + 1, include_ids)?;
+                collect_references(child, ids, hashes, paths, nodes, depth + 1)?;
             }
         }
         Value::Array(array) => {
             for child in array {
-                collect_references(child, ids, hashes, paths, nodes, depth + 1, include_ids)?;
+                collect_references(child, ids, hashes, paths, nodes, depth + 1)?;
             }
         }
         Value::String(value) if value.len() <= 65_536 && Path::new(value).is_absolute() => {
@@ -971,8 +1284,18 @@ fn scan_entries(
     roots: Vec<(PathBuf, StorageCategory)>,
     protected: &HashSet<String>,
 ) -> (Vec<Entry>, Vec<String>) {
+    scan_entries_with_progress(roots, protected, None)
+}
+
+fn scan_entries_with_progress(
+    roots: Vec<(PathBuf, StorageCategory)>,
+    protected: &HashSet<String>,
+    observer: Option<StorageScanObserver>,
+) -> (Vec<Entry>, Vec<String>) {
+    let mut progress = observer.map(progress::ScanProgress::new);
     let mut entries = Vec::new();
     let mut warnings = Vec::new();
+    let mut seen_paths = HashSet::new();
     for (root, category) in roots {
         let root = if matches!(
             category,
@@ -989,70 +1312,116 @@ fn scan_entries(
         } else {
             root
         };
-        let paths = match files::walk(&root, MAX_ENTRIES.saturating_sub(entries.len())) {
-            Ok(paths) => paths,
+        let found = files::scan_files(
+            &root,
+            MAX_ENTRIES.saturating_sub(entries.len()),
+            |path, result| {
+                let key = path_key(&path);
+                if seen_paths.contains(&key) {
+                    return None;
+                }
+                let category = if classification::is_system_skill(&root, &path) {
+                    StorageCategory::Assets
+                } else if category == StorageCategory::Attachments
+                    && path.strip_prefix(&root).ok().is_some_and(|relative| {
+                        relative
+                            .components()
+                            .next()
+                            .is_some_and(|part| part.as_os_str() == ".staging")
+                    })
+                    || path.strip_prefix(&root).ok().is_some_and(|relative| {
+                        relative.components().any(|part| {
+                            part.as_os_str()
+                                .to_str()
+                                .is_some_and(|name| name.starts_with(".attachment-alias-"))
+                        })
+                    })
+                {
+                    StorageCategory::Temporary
+                } else {
+                    category
+                };
+                let (physical, modified) = match result {
+                    Ok(value) => value,
+                    Err(error) => {
+                        warnings.push(error);
+                        warnings.push("storage_scan_incomplete".into());
+                        return None;
+                    }
+                };
+                if physical.identity.is_none() {
+                    warnings.push("storage_scan_incomplete".into());
+                }
+                let old = SystemTime::now()
+                    .duration_since(modified)
+                    .unwrap_or_default()
+                    >= UNUSED_GRACE;
+                let referenced = protected.contains(&key);
+                let candidate = recognized(&path, &root, category)
+                    && !referenced
+                    && (!matches!(
+                        category,
+                        StorageCategory::Clipboard | StorageCategory::Temporary
+                    ) || old);
+                let entry = Entry {
+                    root: root.clone(),
+                    path,
+                    category,
+                    physical,
+                    candidate,
+                    protected: referenced,
+                    modified,
+                    retired_driver: false,
+                };
+                if let Some(progress) = progress.as_mut() {
+                    progress.observe(&entry);
+                }
+                Some((key, entry))
+            },
+        );
+        match found {
+            Ok(found) => {
+                for (key, entry) in found.into_iter().flatten() {
+                    seen_paths.insert(key);
+                    entries.push(entry);
+                }
+            }
             Err(error) => {
                 warnings.push(error);
                 warnings.push("storage_scan_incomplete".into());
-                continue;
-            }
-        };
-        for path in paths {
-            let category = if category == StorageCategory::Attachments
-                && path.strip_prefix(&root).ok().is_some_and(|relative| {
-                    relative
-                        .components()
-                        .next()
-                        .is_some_and(|part| part.as_os_str() == ".staging")
-                })
-                || path.strip_prefix(&root).ok().is_some_and(|relative| {
-                    relative.components().any(|part| {
-                        part.as_os_str()
-                            .to_str()
-                            .is_some_and(|name| name.starts_with(".attachment-alias-"))
-                    })
-                }) {
-                StorageCategory::Temporary
-            } else {
-                category
-            };
-            let physical = match files::physical_file(&path) {
-                Ok(value) => value,
-                Err(error) => {
-                    warnings.push(error);
-                    warnings.push("storage_scan_incomplete".into());
-                    continue;
+                if let Some(progress) = progress.as_mut() {
+                    progress.reset(&entries);
                 }
-            };
-            if physical.identity.is_none() {
-                warnings.push("storage_scan_incomplete".into());
             }
-            let modified = fs::metadata(&path)
-                .and_then(|metadata| metadata.modified())
-                .unwrap_or(SystemTime::now());
-            let old = SystemTime::now()
-                .duration_since(modified)
-                .unwrap_or_default()
-                >= UNUSED_GRACE;
-            let candidate = recognized(&path, &root, category)
-                && !protected.contains(&path_key(&path))
-                && (!matches!(
-                    category,
-                    StorageCategory::Clipboard | StorageCategory::Temporary
-                ) || old);
-            entries.push(Entry {
-                root: root.clone(),
-                path,
-                category,
-                physical,
-                candidate,
-                modified,
-            });
         }
     }
     warnings.sort();
     warnings.dedup();
+    details::normalize_recording_dates(&mut entries);
+    details::identify_retired_drivers(&mut entries);
+    if let Some(progress) = progress.as_mut() {
+        progress.publish(std::time::Instant::now(), true);
+    }
     (entries, warnings)
+}
+
+fn entry_part(entry: &Entry) -> Option<StoragePart> {
+    classification::leaf(entry)
+}
+
+fn default_parts(category: StorageCategory) -> Vec<StoragePartUsage> {
+    classification::parts(category)
+        .iter()
+        .map(|id| StoragePartUsage {
+            id: *id,
+            parent: classification::parent(*id),
+            bytes: 0,
+            reclaimable_bytes: 0,
+            file_count: 0,
+            unused_file_count: 0,
+            older_than_days: HashMap::from([(7, 0), (30, 0), (90, 0)]),
+        })
+        .collect()
 }
 
 fn summarize(
@@ -1060,7 +1429,14 @@ fn summarize(
     warnings: Vec<String>,
     busy: bool,
     database_free_bytes: u64,
+    database_parts: Vec<StoragePartUsage>,
 ) -> StorageSummary {
+    struct PhysicalGroup<'entry> {
+        first: &'entry Entry,
+        count: usize,
+        unused: bool,
+    }
+
     let mut categories: Vec<_> = CATEGORIES
         .into_iter()
         .map(|id| StorageCategoryUsage {
@@ -1068,45 +1444,106 @@ fn summarize(
             bytes: 0,
             reclaimable_bytes: 0,
             file_count: 0,
+            unused_file_count: 0,
+            older_than_days: HashMap::from([(7, 0), (30, 0), (90, 0)]),
+            parts: default_parts(id),
         })
         .collect();
-    let mut seen = HashSet::new();
-    let mut groups: HashMap<FileIdentity, Vec<&Entry>> = HashMap::new();
+    let now = SystemTime::now();
+    let mut groups: HashMap<&FileIdentity, PhysicalGroup<'_>> = HashMap::new();
     for entry in entries {
         let usage = categories
             .iter_mut()
             .find(|usage| usage.id == entry.category)
             .expect("category");
         usage.file_count += 1;
-        if entry
-            .physical
-            .identity
-            .as_ref()
-            .is_none_or(|id| seen.insert(id.clone()))
-        {
+        let unused = entry.candidate && SAFE_CATEGORIES.contains(&entry.category);
+        usage.unused_file_count += usize::from(unused);
+        let unique =
+            entry
+                .physical
+                .identity
+                .as_ref()
+                .is_none_or(|identity| match groups.entry(identity) {
+                    std::collections::hash_map::Entry::Vacant(group) => {
+                        group.insert(PhysicalGroup {
+                            first: entry,
+                            count: 1,
+                            unused,
+                        });
+                        true
+                    }
+                    std::collections::hash_map::Entry::Occupied(mut group) => {
+                        let group = group.get_mut();
+                        group.count += 1;
+                        group.unused &= unused;
+                        false
+                    }
+                });
+        let age = now
+            .duration_since(entry.modified)
+            .unwrap_or_default()
+            .as_secs()
+            / 86_400;
+        if unique {
             usage.bytes = usage.bytes.saturating_add(entry.physical.allocated);
+            for (days, bytes) in &mut usage.older_than_days {
+                if age >= u64::from(*days) {
+                    *bytes = bytes.saturating_add(entry.physical.allocated);
+                }
+            }
         }
-        if let Some(id) = &entry.physical.identity {
-            groups.entry(id.clone()).or_default().push(entry);
+        let mut current_part = entry_part(entry);
+        while let Some(part_id) = current_part {
+            let part = usage
+                .parts
+                .iter_mut()
+                .find(|part| part.id == part_id)
+                .expect("part");
+            part.file_count += 1;
+            part.unused_file_count += usize::from(unused);
+            if unique {
+                part.bytes = part.bytes.saturating_add(entry.physical.allocated);
+                for (days, bytes) in &mut part.older_than_days {
+                    if age >= u64::from(*days) {
+                        *bytes = bytes.saturating_add(entry.physical.allocated);
+                    }
+                }
+            }
+            current_part = classification::parent(part_id);
         }
     }
     for group in groups.values() {
-        if group
-            .iter()
-            .all(|entry| entry.candidate && SAFE_CATEGORIES.contains(&entry.category))
-            && group[0].physical.links == group.len() as u64
-        {
+        if group.unused && group.first.physical.links == group.count as u64 {
             let usage = categories
                 .iter_mut()
-                .find(|usage| usage.id == group[0].category)
+                .find(|usage| usage.id == group.first.category)
                 .expect("category");
             usage.reclaimable_bytes = usage
                 .reclaimable_bytes
-                .saturating_add(group[0].physical.allocated);
+                .saturating_add(group.first.physical.allocated);
+            let mut current_part = entry_part(group.first);
+            while let Some(part_id) = current_part {
+                let part = usage
+                    .parts
+                    .iter_mut()
+                    .find(|part| part.id == part_id)
+                    .expect("part");
+                part.reclaimable_bytes = part
+                    .reclaimable_bytes
+                    .saturating_add(group.first.physical.allocated);
+                current_part = classification::parent(part_id);
+            }
         }
     }
     let total_bytes = categories.iter().map(|usage| usage.bytes).sum();
     let reclaimable_bytes = categories.iter().map(|usage| usage.reclaimable_bytes).sum();
+    if let Some(database) = categories
+        .iter_mut()
+        .find(|usage| usage.id == StorageCategory::Database)
+    {
+        database.parts = database_parts;
+    }
     StorageSummary {
         categories,
         total_bytes,
@@ -1125,6 +1562,15 @@ fn remove_entries(
     cache: &Path,
     automatic: bool,
 ) -> Result<Removal, String> {
+    operation::phase(
+        "deleting",
+        Some(
+            entries
+                .iter()
+                .filter(|entry| entry.candidate && categories.contains(&entry.category))
+                .count() as u64,
+        ),
+    )?;
     files::validate_path(cache)?;
     fs::create_dir_all(cache).map_err(|_| "storage_io_failed")?;
     let available_before = files::available_space(cache)?;
@@ -1143,7 +1589,12 @@ fn remove_entries(
     let mut failures = Vec::new();
     let mut removed: HashMap<FileIdentity, (usize, u64, u64)> = HashMap::new();
     for entry in entries {
-        if !entry.candidate || !categories.contains(&entry.category) {
+        if !entry.candidate
+            || !categories.contains(&entry.category)
+            || entry_part(&entry)
+                .and_then(classification::cleanup_protection_error)
+                .is_some()
+        {
             continue;
         }
         if automatic
@@ -1186,6 +1637,7 @@ fn remove_entries(
                 code,
             }),
         }
+        operation::advance(1);
     }
     let expected: u64 = removed
         .values()

@@ -245,6 +245,9 @@ export function createAgentWindowFixture(
     routeQueriesTo(database, queryOptions);
     mockTauriCommand('mcp_get_all_client_statuses', []);
     mockTauriCommand('computer_use_list_tools', []);
+    mockTauriCommand('storage_hold', 'agent-fixture-activity');
+    mockTauriCommand('storage_release', undefined);
+    mockTauriCommand('storage_pin_paths', 'agent-fixture-pins');
     mockTauriCommand('agent_skills_discover_system_files', []);
     mockTauriCommand('agent_skills_discover_user_files', []);
     database.exec(`INSERT INTO providers (id, name, driver, api_endpoint, api_key, logo)

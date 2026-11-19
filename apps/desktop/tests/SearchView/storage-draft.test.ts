@@ -1,10 +1,14 @@
 import { mockTauriCommand } from '@tests/utils/tauri';
 import { flushPromises } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type EffectScope, effectScope, ref } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, type EffectScope, effectScope, ref } from 'vue';
 
-import { storageService } from '@/services/StorageService';
-import { createInputHistorySnapshot } from '@/types/session';
+import { createInputHistorySnapshot } from '@/app/api/agent/history';
+import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
+import { storageApiKey } from '@/app/api/settings/storage';
+import { createStorageWindow } from '@/app/workflows/storage';
+import { createClipboardDrafts } from '@/modules/attachments';
+import { storage as storageService } from '@/platform/native/storage';
 import {
     createSessionInputHistoryBrowseState,
     navigateSessionInputHistory,
@@ -12,6 +16,23 @@ import {
 import { useSearchAttachments } from '@/views/SearchView/composables/useSearchInput';
 
 let scope: EffectScope | undefined;
+let clipboard: ReturnType<typeof createClipboardDrafts>;
+let app: ReturnType<typeof createApp>;
+beforeEach(() => {
+    clipboard = createClipboardDrafts();
+    app = createApp({ render: () => null });
+    app.provide(clipboardDraftApiKey, clipboard.api);
+    app.provide(storageApiKey, createStorageWindow(storageService));
+});
+
+function createDraftScope() {
+    const effect = effectScope();
+    return {
+        ...effect,
+        stop: effect.stop.bind(effect),
+        run: <T>(callback: () => T) => effect.run(() => app.runWithContext(callback)),
+    } as EffectScope;
+}
 const result = {
     removedFiles: 0,
     releasedBytes: 0,
@@ -36,6 +57,7 @@ const attachment = {
 };
 
 afterEach(async () => {
+    clipboard.dispose();
     scope?.stop();
     scope = undefined;
     await flushPromises();
@@ -55,7 +77,7 @@ describe('given a draft contains an app-owned attachment', () => {
             if (protectedByHost) throw new Error('storage_busy');
             return result;
         });
-        scope = effectScope();
+        scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
@@ -82,7 +104,7 @@ describe('given a draft contains an app-owned attachment', () => {
         });
         const entries = [createInputHistorySnapshot({ text: 'older text', attachments: [] })];
         const browse = ref(createSessionInputHistoryBrowseState(entries.length));
-        scope = effectScope();
+        scope = createDraftScope();
         const draft = scope.run(() =>
             useSearchAttachments({
                 hasRetainedAttachments: () =>
@@ -141,7 +163,7 @@ describe('given a draft contains an app-owned attachment', () => {
                 if (protectedByHost) throw new Error('storage_busy');
                 return result;
             });
-            scope = effectScope();
+            scope = createDraftScope();
             const draft = scope.run(() => useSearchAttachments())!;
             draft.attachments.value.push(attachment);
             await flushPromises();
@@ -166,7 +188,7 @@ describe('given a draft contains an app-owned attachment', () => {
             throw new Error('storage_busy');
         });
         mockTauriCommand('storage_cleanup', () => result);
-        scope = effectScope();
+        scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
@@ -181,7 +203,7 @@ describe('given a draft contains an app-owned attachment', () => {
             throw new Error('storage_io_failed');
         });
         mockTauriCommand('storage_cleanup', () => result);
-        scope = effectScope();
+        scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
@@ -207,7 +229,7 @@ describe('given a draft contains an app-owned attachment', () => {
             if (protectedByHost) throw new Error('storage_busy');
             return result;
         });
-        scope = effectScope();
+        scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();

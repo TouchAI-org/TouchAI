@@ -1,7 +1,8 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { storage } from '@services/NativeService/storage';
 import { and, asc, count, eq, gte, inArray, lt, notInArray, sql } from 'drizzle-orm';
+
+import { storage } from '@/platform/native/storage';
 
 import { type DatabaseExecutor, db } from '../index';
 import { attachments, messageParts, messages } from '../schema';

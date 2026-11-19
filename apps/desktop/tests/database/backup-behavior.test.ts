@@ -1,8 +1,20 @@
+import { createDataManagementWindowFixture } from '@tests/utils/dataManagementWindow';
 import { getLastTauriInvokeCall, getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { databaseBackup, isDatabaseBackupCancelledError } from '@/database/backup';
+import {
+    type DataManagementApi,
+    isDatabaseBackupCancelledError,
+} from '@/app/api/settings/dataManagement';
 import { setLocale, t } from '@/i18n';
+
+let fixture: Awaited<ReturnType<typeof createDataManagementWindowFixture>>;
+let databaseBackup: DataManagementApi;
+beforeEach(async () => {
+    fixture = await createDataManagementWindowFixture();
+    databaseBackup = fixture.api;
+});
+afterEach(async () => fixture.dispose());
 
 describe('given a user selects a data backup destination', () => {
     beforeEach(() => {
@@ -31,6 +43,7 @@ describe('given a user selects a data backup destination', () => {
         expect(getLastTauriInvokeCall('database_export_backup')?.payload).toEqual({
             targetPath: 'D:/backups/full.zip',
             mode: 'full',
+            operationId: expect.any(String),
         });
     });
 
@@ -42,6 +55,7 @@ describe('given a user selects a data backup destination', () => {
         expect(getLastTauriInvokeCall('database_export_backup')?.payload).toEqual({
             targetPath: 'D:/backups/legacy.db',
             mode: 'full',
+            operationId: expect.any(String),
         });
     });
 
@@ -52,6 +66,7 @@ describe('given a user selects a data backup destination', () => {
             expect(getLastTauriInvokeCall('database_export_backup')?.payload).toEqual({
                 targetPath: 'D:/backups/full.zip',
                 mode,
+                operationId: expect.any(String),
             });
             expect(getLastTauriInvokeCall('plugin:dialog|save')?.payload).toMatchObject({
                 options: { filters: [{ extensions: ['zip'] }] },
@@ -61,15 +76,13 @@ describe('given a user selects a data backup destination', () => {
 
     it('user exports nothing when dismissing the destination dialog', async () => {
         mockTauriCommand('plugin:dialog|save', null);
-        const progress: Array<[string, number]> = [];
+        const progress: Array<[string, number | undefined]> = [];
         const result = databaseBackup.exportDatabase((message, value) => {
             progress.push([message, value]);
         });
 
         await expect(result).rejects.toMatchObject({
-            name: 'DatabaseBackupCancelledError',
             code: 'DATABASE_BACKUP_CANCELLED',
-            message: 'Export cancelled',
         });
         expect(isDatabaseBackupCancelledError(await result.catch((error: unknown) => error))).toBe(
             true
@@ -78,18 +91,51 @@ describe('given a user selects a data backup destination', () => {
         expect(getTauriInvokeCalls('database_export_backup')).toEqual([]);
     });
 
+    it('user given a single selected leaf when exporting then saves that scope as a ZIP', async () => {
+        const mode = {
+            selected: {
+                preferences: false,
+                models: false,
+                tools: true,
+                mcp: false,
+                browser: false,
+                webSearch: false,
+                computerUse: false,
+                conversations: false,
+                searchHistory: false,
+            },
+        };
+        await databaseBackup.exportDatabase(undefined, mode);
+        expect(getLastTauriInvokeCall('database_export_backup')?.payload).toEqual({
+            targetPath: 'D:/backups/full.zip',
+            mode,
+            operationId: expect.any(String),
+        });
+        expect(getLastTauriInvokeCall('plugin:dialog|save')?.payload).toMatchObject({
+            options: {
+                defaultPath: 'touchai-selected-1800000000.zip',
+                filters: [{ extensions: ['zip'] }],
+            },
+        });
+        mockTauriCommand('plugin:dialog|save', 'D:/backups/invalid.db');
+        await expect(databaseBackup.exportDatabase(undefined, mode)).rejects.toThrow(
+            'DATABASE_BACKUP_ARCHIVE_REQUIRED'
+        );
+        expect(getTauriInvokeCalls('database_export_backup')).toHaveLength(1);
+    });
+
     it('user sees no completion when exporting fails', async () => {
         const failure = new Error('backup destination is not writable');
         mockTauriCommand('database_export_backup', () => {
             throw failure;
         });
-        const progress: Array<[string, number]> = [];
+        const progress: Array<[string, number | undefined]> = [];
 
         await expect(
             databaseBackup.exportDatabase((message, value) => progress.push([message, value]))
-        ).rejects.toBe(failure);
+        ).rejects.toMatchObject({ code: 'DATA_MANAGEMENT_UNCONFIRMED' });
 
-        expect(progress).toEqual([['Exporting database...', 30]]);
+        expect(progress).toEqual([['Exporting database...', undefined]]);
     });
 });
 
@@ -110,7 +156,7 @@ describe('given a user selects a saved data backup', () => {
         'user restores %s with the selected %s mode when opening a supported backup',
         async (sourcePath, mode) => {
             mockTauriCommand('plugin:dialog|open', sourcePath);
-            const progress: Array<[string, number]> = [];
+            const progress: Array<[string, number | undefined]> = [];
 
             await expect(
                 databaseBackup.importDatabase(mode, (message, value) =>
@@ -120,9 +166,10 @@ describe('given a user selects a saved data backup', () => {
 
             expect(getLastTauriInvokeCall('database_import_backup')?.payload).toEqual({
                 request: { sourcePath, mode },
+                operationId: expect.any(String),
             });
             expect(progress).toEqual([
-                ['Importing database...', 30],
+                ['Importing database...', undefined],
                 ['Import complete', 100],
             ]);
         }
@@ -130,7 +177,7 @@ describe('given a user selects a saved data backup', () => {
 
     it('user imports nothing when dismissing the source dialog', async () => {
         mockTauriCommand('plugin:dialog|open', null);
-        const progress: Array<[string, number]> = [];
+        const progress: Array<[string, number | undefined]> = [];
 
         await expect(
             databaseBackup.importDatabase('full', (message, value) =>
@@ -148,7 +195,7 @@ describe('given a user selects a saved data backup', () => {
             throw 'database_import_usage_conflict';
         });
         await expect(databaseBackup.importDatabase('full')).rejects.toThrow(
-            t('database.backup.usageConflict')
+            'DATABASE_IMPORT_USAGE_CONFLICT'
         );
     });
 
@@ -159,8 +206,7 @@ describe('given a user selects a saved data backup', () => {
         await expect(
             databaseBackup.importDatabase('settings_only', undefined, 'fixture.zip')
         ).rejects.toMatchObject({
-            message: t('database.backup.scopeUnavailable'),
-            cause: 'database_backup_scope_unavailable',
+            code: 'DATABASE_BACKUP_SCOPE_UNAVAILABLE',
         });
     });
 
@@ -171,7 +217,6 @@ describe('given a user selects a saved data backup', () => {
         });
         await expect(databaseBackup.importDatabase('full')).rejects.toMatchObject({
             code: 'DATABASE_BACKUP_COMMITTED',
-            message: t('database.backup.importCleanupPending'),
         });
     });
 
@@ -181,14 +226,14 @@ describe('given a user selects a saved data backup', () => {
         mockTauriCommand('database_import_backup', () => {
             throw failure;
         });
-        const progress: Array<[string, number]> = [];
+        const progress: Array<[string, number | undefined]> = [];
 
         await expect(
             databaseBackup.importDatabase('full', (message, value) =>
                 progress.push([message, value])
             )
-        ).rejects.toBe(failure);
-        expect(progress).toEqual([['Importing database...', 30]]);
+        ).rejects.toMatchObject({ code: 'DATA_MANAGEMENT_UNCONFIRMED' });
+        expect(progress).toEqual([['Importing database...', undefined]]);
 
         mockTauriCommand('plugin:dialog|open', 'D:/backups/valid.zip');
         mockTauriCommand('database_import_backup', undefined);

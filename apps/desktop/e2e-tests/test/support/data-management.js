@@ -6,52 +6,84 @@ import path from 'node:path';
 import { waitForTestIdDisplayed } from './desktop.js';
 
 const HISTORY_SELECTORS = {
-    sessions: 'data-clear-sessions',
-    messages: 'data-clear-messages',
-    sessionTurns: 'data-clear-turns',
+    sessions: 'storage-database-sessions',
+    sessionTurns: 'storage-database-turns',
+    modelUsage: 'storage-row-part-model_usage',
 };
 
 export async function openDataManagementSection() {
+    await dismissFinishedOperation();
     await (await waitForTestIdDisplayed('settings-nav-general')).click();
     await waitForTestIdDisplayed('settings-general-section');
     await (await waitForTestIdDisplayed('settings-nav-data-management')).click();
-    await $('[data-settings-search-target="data-stats"]').waitForDisplayed();
+    await waitForTestIdDisplayed('settings-storage-section');
+    await (await waitForTestIdDisplayed('settings-storage-cleanup')).waitForEnabled();
 }
 
 export async function expectDataStatistics(expected) {
-    let observed;
-    await browser.waitUntil(
-        async () => {
-            observed = await browser.execute(() => {
-                const stats = document.querySelector('[data-settings-search-target="data-stats"]');
-                return stats?.innerText?.replace(/\s+/g, ' ').trim() ?? '';
-            });
-            return (
-                observed ===
-                `${expected.sessions} Conversation sessions ${expected.messages} Total messages ${expected.sessionTurns} Conversation turns`
-            );
-        },
-        {
-            timeoutMsg: `Settings did not display the persisted statistics ${JSON.stringify(expected)}.`,
-        }
-    );
-    assert.ok(observed, 'Settings must display history statistics.');
+    const reply = await requestDataManagement({ operation: 'stats' });
+    assert.equal(reply.ok, true);
+    assert.deepEqual(reply.result, expected);
+    await waitForTestIdDisplayed('settings-storage-total');
 }
 
 export async function clearHistory(category, confirm = true) {
     assert.ok(Object.hasOwn(HISTORY_SELECTORS, category), 'Choose a known history category.');
-    const button = await $(`[data-settings-search-target="${HISTORY_SELECTORS[category]}"] button`);
-    await button.scrollIntoView();
+    await dismissFinishedOperation();
+    await (await waitForTestIdDisplayed('settings-storage-refresh')).click();
+    const button = await waitForTestIdDisplayed('settings-storage-cleanup');
     await button.waitForEnabled();
     await button.click();
-    const dialog = await $('[role="alertdialog"]');
+    const dialog = await $('[role="dialog"]:has([data-testid="storage-cleanup-cancel"])');
     await dialog.waitForDisplayed();
-    await dialog.$(`button=${confirm ? 'Confirm' : 'Cancel'}`).click();
+    const unused = await $('[data-testid="storage-choice-unused"]');
+    if ((await unused.isExisting()) && (await unused.getAttribute('aria-checked')) === 'true')
+        await unused.click();
+    let target = await $(`[data-testid="${HISTORY_SELECTORS[category]}"]`);
+    if (!(await target.isExisting()) && category === 'modelUsage') {
+        await (await waitForTestIdDisplayed('storage-row-usage_stats-expand')).click();
+        target = await waitForTestIdDisplayed(HISTORY_SELECTORS[category]);
+    }
+    await target.click();
+    await (
+        await waitForTestIdDisplayed(confirm ? 'storage-cleanup-confirm' : 'storage-cleanup-cancel')
+    ).click();
     await dialog.waitForDisplayed({ reverse: true });
+    if (confirm) await dismissFinishedOperation(true);
+}
+
+export async function dismissFinishedOperation(wait = false) {
+    const current = async () => {
+        const response = await browser.execute(async () => ({
+            result: await window.__TAURI_INTERNALS__.invoke('data_operation_status'),
+        }));
+        return response.result;
+    };
+    if (wait)
+        await browser.waitUntil(
+            async () => {
+                const status = await current();
+                return status && !['running', 'cancelling'].includes(status.state);
+            },
+            { timeout: 70_000 }
+        );
+    const status = await current();
+    if (!status || ['running', 'cancelling', 'restart_required'].includes(status.state)) return;
+    const action = await $('[data-testid="data-operation-action"]');
+    if (await action.isExisting()) {
+        await action.waitForDisplayed();
+        await action.click();
+        await action.waitForExist({ reverse: true });
+    } else
+        await browser.execute(
+            (id) => window.__TAURI_INTERNALS__.invoke('data_operation_acknowledge', { id }),
+            status.id
+        );
 }
 
 export async function requestDataManagement(command) {
-    return browser.execute(async (operation) => {
+    console.info(`[data management] ${command.operation} requested`);
+    const reply = await browser.execute(async (operation) => {
         const internals = window.__TAURI_INTERNALS__;
         if (internals?.metadata?.currentWindow?.label !== 'settings') {
             throw new Error('Data management requests must originate in the Settings window.');
@@ -86,7 +118,17 @@ export async function requestDataManagement(command) {
             });
             const reply = await completion;
             if (reply === null) {
-                throw new Error('Main did not confirm the data management request within 65s.');
+                const status = await internals.invoke('data_operation_status');
+                throw new Error(
+                    `Main did not confirm ${operation.operation} within 65s. Native status: ${JSON.stringify(
+                        status && {
+                            id: status.id,
+                            kind: status.kind,
+                            state: status.state,
+                            phase: status.phase,
+                        }
+                    )}`
+                );
             }
             return reply;
         } finally {
@@ -101,6 +143,8 @@ export async function requestDataManagement(command) {
             }
         }
     }, command);
+    console.info(`[data management] ${command.operation}: ${reply.ok ? 'completed' : reply.code}`);
+    return reply;
 }
 
 export async function readDataStatistics(database) {
@@ -144,6 +188,10 @@ export async function createDataManagementFixture(database) {
     const taskKey = `${token}-completed-turn`;
     const settingKey = `e2e_data_management_${token}`;
     const previousNotice = await readImportNotice(database);
+    const previousUsage = await database.query('SELECT * FROM usage_daily_rollups');
+    const previousBaseline = await database.query(
+        "SELECT value FROM statistics WHERE key='usage_rollup_baseline'"
+    );
     const directory = await mkdtemp(path.join(database.appRoot, 'data-management-'));
 
     async function dispose() {
@@ -184,6 +232,20 @@ export async function createDataManagementFixture(database) {
                 );
             }
         } finally {
+            await database.execute('DELETE FROM usage_daily_rollups');
+            for (const row of previousUsage) {
+                const columns = Object.keys(row);
+                await database.execute(
+                    `INSERT INTO usage_daily_rollups (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`,
+                    ...columns.map((column) => row[column])
+                );
+            }
+            await database.execute("DELETE FROM statistics WHERE key='usage_rollup_baseline'");
+            if (previousBaseline.length)
+                await database.execute(
+                    "INSERT INTO statistics(key,value) VALUES('usage_rollup_baseline',?)",
+                    previousBaseline[0].value
+                );
             await rm(directory, { recursive: true, force: true });
         }
     }
@@ -282,8 +344,10 @@ export async function createDataManagementFixture(database) {
     return {
         directory,
         settingKey,
-        backupPath: path.join(directory, 'backup.db'),
-        corruptPath: path.join(directory, 'corrupt.db'),
+        sessionKeys,
+        taskKey,
+        backupPath: path.join(directory, 'backup.zip'),
+        corruptPath: path.join(directory, 'corrupt.zip'),
         dispose,
         async history() {
             const sessions = await database.query(

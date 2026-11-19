@@ -49,6 +49,7 @@
                 indigo: '',
                 gray: '',
                 neutral: '',
+                strong: '',
             },
         },
         defaultVariants: {
@@ -96,12 +97,18 @@
             solid: 'bg-neutral-100 text-neutral-400',
             hover: 'hover:bg-neutral-200',
         },
+        strong: {
+            solid: 'bg-surface-active text-text-strong',
+            hover: 'hover:bg-surface-hover',
+        },
     };
 
     const toneClass = computed(() => {
         if (props.variant === 'source') return '';
         // toggle 族关闭态固定用 neutral
         if (props.variant === 'toggle' && !props.active) {
+            if (props.tone === 'strong')
+                return 'bg-surface-sunken text-text-strong hover:bg-surface-hover';
             const off = TONE_CLASSES.neutral;
             return cn(off.solid, off.hover);
         }

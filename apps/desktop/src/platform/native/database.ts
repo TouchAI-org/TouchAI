@@ -6,7 +6,11 @@ type SqlValue = string | number | boolean | null | Uint8Array;
 
 export type DatabaseQueryMethod = 'run' | 'all' | 'get' | 'values';
 export type DatabaseTransactionBehavior = 'deferred' | 'immediate' | 'exclusive';
-export type DatabaseImportMode = 'chat_only' | 'settings_only' | 'full';
+import type { ImportMode as DatabaseImportMode } from '@/contracts/backup';
+export type {
+    BackupSelection as DatabaseBackupSelection,
+    ImportMode as DatabaseImportMode,
+} from '@/contracts/backup';
 
 export interface DatabaseQueryRequest {
     sql: string;
@@ -54,15 +58,29 @@ export const database = {
         return invoke('database_tx_rollback', { txId });
     },
 
-    exportBackup(targetPath: string, mode: DatabaseImportMode = 'full'): Promise<void> {
-        return invoke('database_export_backup', { targetPath, mode });
+    exportBackup(
+        targetPath: string,
+        mode: DatabaseImportMode = 'full',
+        operationId?: string
+    ): Promise<void> {
+        return invoke('database_export_backup', {
+            targetPath,
+            mode,
+            ...(operationId ? { operationId } : {}),
+        });
     },
 
-    backupScope(sourcePath: string): Promise<DatabaseImportMode> {
-        return invoke('database_backup_scope', { sourcePath });
+    backupScope(sourcePath: string, operationId?: string): Promise<DatabaseImportMode> {
+        return invoke('database_backup_scope', {
+            sourcePath,
+            ...(operationId ? { operationId } : {}),
+        });
     },
 
-    importBackup(request: DatabaseImportRequest): Promise<void> {
-        return invoke('database_import_backup', { request });
+    importBackup(request: DatabaseImportRequest, operationId?: string): Promise<void> {
+        return invoke('database_import_backup', {
+            request,
+            ...(operationId ? { operationId } : {}),
+        });
     },
 } as const;

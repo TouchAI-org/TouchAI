@@ -1,0 +1,72 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`given a set of mutually exclusive choices > user chooses an inline range tag then sees one selected option and can move with arrow keys 1`] = `
+[
+  "flex",
+  "flex-wrap",
+  "gap-1.5",
+  "justify-start",
+]
+`;
+
+exports[`given a set of mutually exclusive choices > user chooses an inline range tag then sees one selected option and can move with arrow keys 2`] = `
+[
+  "bg-surface-active",
+  "disabled:cursor-not-allowed",
+  "disabled:opacity-50",
+  "focus-visible:decoration-text-secondary",
+  "focus-visible:outline-2",
+  "focus-visible:outline-focus",
+  "focus-visible:outline-offset-2",
+  "focus-visible:underline",
+  "focus-visible:underline-offset-4",
+  "font-medium",
+  "hover:bg-surface-hover",
+  "px-1.5",
+  "py-0.5",
+  "rounded",
+  "shrink-0",
+  "text-text-strong",
+  "text-xs",
+  "transition-colors",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`given a set of mutually exclusive choices > user sees the current choice with black option text and a muted description 1`] = `
+[
+  "cursor-pointer",
+  "flex",
+  "gap-3",
+  "hover:bg-surface-hover",
+  "items-center",
+  "justify-between",
+  "pl-4",
+  "pr-2",
+  "py-1.5",
+  "rounded-sm",
+  "text-compact",
+  "text-text-strong",
+]
+`;
+
+exports[`given a set of mutually exclusive choices > user sees the current choice with black option text and a muted description 2`] = `
+[
+  "bg-surface-floating",
+  "border",
+  "border-border-strong",
+  "data-[state=checked]:bg-primary",
+  "data-[state=checked]:border-primary",
+  "disabled:cursor-not-allowed",
+  "disabled:opacity-50",
+  "flex",
+  "focus-visible:outline-2",
+  "focus-visible:outline-focus",
+  "focus-visible:outline-offset-2",
+  "items-center",
+  "justify-center",
+  "rounded-full",
+  "shrink-0",
+  "size-4",
+]
+`;

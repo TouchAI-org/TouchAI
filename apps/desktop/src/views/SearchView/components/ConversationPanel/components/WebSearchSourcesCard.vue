@@ -428,8 +428,8 @@
          */
         --ws-surface: #f6f4f1;
         --ws-surface-hover: #ffffff;
-        --ws-muted: var(--color-primary-400, #968b7d);
-        --ws-ink: var(--color-primary-700, #4a4039);
+        --ws-muted: var(--color-text-tertiary);
+        --ws-ink: var(--color-text-primary);
         --ws-ring: rgba(150, 139, 125, 0.22);
         /* 图标叠放的底板色必须跟卡片底色一致，否则重叠处会露锗。 */
         --ws-plate: var(--ws-surface);
@@ -494,7 +494,7 @@
         padding: 0.05rem 0.4rem;
         border-radius: 999px;
         background: var(--color-primary-100, #ebe7e3);
-        color: var(--color-primary-500, #6b5f54);
+        color: var(--color-text-secondary);
         font-size: 10px;
         line-height: 1.4;
         vertical-align: 0.1em;

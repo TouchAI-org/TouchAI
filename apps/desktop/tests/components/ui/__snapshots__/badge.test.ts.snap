@@ -240,3 +240,37 @@ exports[`user sees a badge > user sees a source label with the shared provider p
   "whitespace-nowrap",
 ]
 `;
+
+exports[`user sees a badge > user sees a strong selection badge with black text when active is false 1`] = `
+[
+  "bg-surface-sunken",
+  "focus-visible:decoration-text-secondary",
+  "focus-visible:underline",
+  "focus-visible:underline-offset-4",
+  "font-medium",
+  "hover:bg-surface-hover",
+  "px-1.5",
+  "py-0.5",
+  "rounded",
+  "text-text-strong",
+  "text-xs",
+  "transition-colors",
+]
+`;
+
+exports[`user sees a badge > user sees a strong selection badge with black text when active is true 1`] = `
+[
+  "bg-surface-active",
+  "focus-visible:decoration-text-secondary",
+  "focus-visible:underline",
+  "focus-visible:underline-offset-4",
+  "font-medium",
+  "hover:bg-surface-hover",
+  "px-1.5",
+  "py-0.5",
+  "rounded",
+  "text-text-strong",
+  "text-xs",
+  "transition-colors",
+]
+`;

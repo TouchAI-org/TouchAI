@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     createAttachment,
     createPersistedAttachmentFromData,
+    hydratePersistedAttachmentByHash,
     hydratePersistedAttachments,
     persistPreparedAttachment,
     prepareAttachmentForPersistence,
-} from '@/services/AgentService/infrastructure/attachments/storage';
+} from '@/modules/attachments/storage.io';
 
 import {
     closeTestDatabases,
@@ -238,6 +239,22 @@ describe('given an oversized image or tool media is supplied', () => {
 });
 
 describe('given a stored conversation is reopened', () => {
+    it('user reopens a queued attachment by hash and gets its saved bytes with the queue name and origin', async () => {
+        const index = await draft();
+        await persistPreparedAttachment(index);
+        const restored = await hydratePersistedAttachmentByHash(index.hash!, {
+            name: 'renamed.pdf',
+            originPath: '/queued/original.pdf',
+        });
+        expect(restored).toMatchObject({
+            attachmentId: index.attachmentId,
+            path: index.path,
+            name: 'renamed.pdf',
+            originPath: '/queued/original.pdf',
+        });
+        expect(system.files.get(restored!.path)).toEqual(sample);
+        await expect(hydratePersistedAttachmentByHash('missing')).resolves.toBeNull();
+    });
     it('user gets the same attachment path and per-message origin restored', async () => {
         const index = await draft('image', '/original/photo.png');
         const record = await persistPreparedAttachment(index);

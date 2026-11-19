@@ -17,7 +17,7 @@ import {
     size as getFileSize,
 } from '@/platform/files';
 import { native } from '@/platform/native';
-import { withStorageActivity } from '@/platform/native/storage';
+import { withStorageActivity } from '@/platform/native/storageActivity';
 
 import { bytesToArrayBuffer, readAttachmentBuffer } from './content.io';
 import { normalizeImageBytes } from './image.io';

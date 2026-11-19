@@ -28,6 +28,10 @@ use super::{
 
 const MAX_HTML_IMAGE_RESOLUTIONS: usize = 20;
 
+#[cfg(all(test, windows))]
+#[path = "command_tests.rs"]
+mod command_tests;
+
 #[derive(Default)]
 struct ClipboardRuntimeState {
     latest_snapshot: Option<ClipboardSnapshot>,

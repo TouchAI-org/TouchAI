@@ -1,11 +1,22 @@
+import { createDataManagementWindowFixture } from '@tests/utils/dataManagementWindow';
 import { getLastTauriInvokeCall, mockTauriCommand } from '@tests/utils/tauri';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { databaseBackup, isDatabaseBackupCancelledError } from '@/database/backup';
+import {
+    type DataManagementApi,
+    isDatabaseBackupCancelledError,
+} from '@/app/api/settings/dataManagement';
 import { setLocale, t } from '@/i18n';
 import { messages } from '@/i18n/messages';
 
 const fullFilterKey = 'database.backup.dialog.fullFilterName';
+let fixture: Awaited<ReturnType<typeof createDataManagementWindowFixture>>;
+let databaseBackup: DataManagementApi;
+beforeEach(async () => {
+    fixture = await createDataManagementWindowFixture();
+    databaseBackup = fixture.api;
+});
+afterEach(async () => fixture.dispose());
 
 const locales = [
     {
@@ -42,7 +53,7 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
     });
 
     it('user sees translated filters and progress when exporting', async () => {
-        const progress: Array<[string, number]> = [];
+        const progress: Array<[string, number | undefined]> = [];
 
         await databaseBackup.exportDatabase((message, value) => progress.push([message, value]));
 
@@ -59,13 +70,13 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
             }),
         });
         expect(progress).toEqual([
-            [strings.exporting, 30],
+            [strings.exporting, undefined],
             [strings.exported, 100],
         ]);
     });
 
     it('user sees translated filters and progress when importing', async () => {
-        const progress: Array<[string, number]> = [];
+        const progress: Array<[string, number | undefined]> = [];
 
         await databaseBackup.importDatabase('full', (message, value) =>
             progress.push([message, value])
@@ -83,19 +94,19 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
             },
         });
         expect(progress).toEqual([
-            [strings.importing, 30],
+            [strings.importing, undefined],
             [strings.imported, 100],
         ]);
     });
 
-    it('user gets a translated cancellation when dismissing the save dialog', async () => {
+    it('user gets a recognizable cancellation when dismissing the save dialog', async () => {
         mockTauriCommand('plugin:dialog|save', null);
         const error: unknown = await databaseBackup
             .exportDatabase()
             .catch((error: unknown) => error);
 
         expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toBe(strings.cancelled);
+        expect(error).toMatchObject({ code: 'DATABASE_BACKUP_CANCELLED' });
         expect(isDatabaseBackupCancelledError(error)).toBe(true);
         expect(isDatabaseBackupCancelledError({ code: 'DATABASE_BACKUP_CANCELLED' })).toBe(true);
         expect(isDatabaseBackupCancelledError(new Error('other'))).toBe(false);

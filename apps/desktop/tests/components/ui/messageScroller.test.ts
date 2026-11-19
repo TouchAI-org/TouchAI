@@ -213,8 +213,8 @@ describe('user navigates a long conversation', () => {
         expect(new Set(lines.map((line) => line.attributes('style') ?? '')).size).toBe(1);
         expect(lines.every((line) => line.classes().includes('h-0.5'))).toBe(true);
         expect(lines.every((line) => line.classes().includes('w-3'))).toBe(true);
-        expect(ticks[0]!.classes()).toContain('text-primary-500');
-        expect(ticks[1]!.classes()).toContain('text-primary-500');
+        expect(ticks[0]!.classes()).toContain('text-text-tertiary');
+        expect(ticks[1]!.classes()).toContain('text-text-tertiary');
         expect(ticks[2]!.classes()).toContain('text-scrollbar-thumb');
     });
 

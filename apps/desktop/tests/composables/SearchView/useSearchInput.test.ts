@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, ref } from 'vue';
 
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
+import { storageApiKey } from '@/app/api/settings/storage';
 import { initializeSearchWindow } from '@/app/bootstrap/search';
+import { createStorageWindow } from '@/app/workflows/storage';
 import type { Index } from '@/modules/attachments';
+import { storage } from '@/platform/native/storage';
 import type { ClipboardPayload } from '@/platform/native/types';
 
 const { statMock } = vi.hoisted(() => ({ statMock: vi.fn() }));
@@ -26,6 +29,9 @@ beforeEach(() => {
     host = initializeSearchWindow('main');
     app = createApp({ render: () => null });
     app.provide(clipboardDraftApiKey, host.clipboard!);
+    app.provide(storageApiKey, createStorageWindow(storage));
+    mockTauriCommand('storage_hold', 'draft-fixture-activity');
+    mockTauriCommand('storage_release', undefined);
     statMock.mockResolvedValue({ isFile: true, isDirectory: false });
 });
 afterEach(() => host.dispose());

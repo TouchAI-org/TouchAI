@@ -25,7 +25,9 @@
         v-bind="forwarded"
         :class="
             cn(
-                't-press flex-1 rounded-lg px-4 py-2 font-serif text-sm font-medium text-white',
+                props.asChild
+                    ? ''
+                    : 't-press flex-1 rounded-lg px-4 py-2 font-serif text-sm font-medium text-white',
                 props.class
             )
         "

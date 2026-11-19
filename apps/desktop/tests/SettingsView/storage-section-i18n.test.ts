@@ -1,11 +1,11 @@
+import { installStorageWindow } from '@tests/utils/storageWindow';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 
+import type { StorageCategory, StorageSummary } from '@/contracts/storage';
 import { type AppLocale, setLocale, t } from '@/i18n';
 import { messages } from '@/i18n/messages';
-import type { StorageCategory, StorageSummary } from '@/services/NativeService/storage';
-import { STORAGE_SETTINGS_SEARCH_ITEMS } from '@/services/SettingsService/domain/sections/registry';
 import StorageSection from '@/views/SettingsView/components/DataManagement/components/StorageSection.vue';
 import { searchSettings } from '@/views/SettingsView/settingsSearch';
 
@@ -35,6 +35,7 @@ let wrapper: VueWrapper | undefined;
 let host: HTMLDivElement;
 
 beforeEach(() => {
+    installStorageWindow();
     vi.useFakeTimers();
     vi.stubGlobal('CSS', { escape: (value: string) => value });
     host = document.createElement('div');
@@ -89,7 +90,7 @@ describe('given storage settings are available in either supported interface lan
         }
     );
 
-    it('user switches language after cleanup and the retained results and failures change language', async () => {
+    it('user switches language after cleanup and the retained result and pending space change language', async () => {
         setLocale('en-US');
         wrapper = mount(StorageSection, { attachTo: host });
         await flushPromises();
@@ -103,19 +104,26 @@ describe('given storage settings are available in either supported interface lan
         confirm!.click();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="settings-storage-result"]').text()).toContain(
-            'Files removed: 1. Observed release: 1 KiB. Estimated pending release: 512 B. Failed files: 1.'
+        expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+            '1 files deleted, 1 KB released'
+        );
+        expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+            'Estimated space still to release: 512 B'
         );
 
         setLocale('zh-CN');
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="settings-storage-result"]').text()).toContain(
-            '已删除 1 个文件，检测到释放 1 KiB，预计待释放 512 B，失败 1 个文件。'
+        expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+            '已删除 1 个文件，释放 1 KB'
         );
-        const failures = wrapper.get('[data-testid="settings-storage-failures"]');
-        expect(failures.text()).toContain('部分存储文件无法读取或删除。');
-        expect(failures.text()).not.toContain('Some storage files');
+        expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+            '预计还有 512 B 待释放'
+        );
+        expect(document.querySelector('[role=dialog]')?.textContent).not.toContain(
+            'Estimated space still to release'
+        );
+        expect(document.querySelector('[data-testid="settings-storage-failures"]')).toBeNull();
     });
 
     it.each(['en-US', 'zh-CN'] as const)(
@@ -128,16 +136,18 @@ describe('given storage settings are available in either supported interface lan
             wrapper = mount(StorageSection, { attachTo: host });
             await flushPromises();
 
-            expect(wrapper.get('[data-testid="settings-storage-error"]').text()).toBe(
-                t('settings.storage.errors.invalidPath')
+            expect(
+                document.querySelector('[data-testid="progress-message"]')?.textContent?.trim()
+            ).toBe(t('settings.storage.errors.invalidPath'));
+            expect(document.querySelector('[role=dialog]')?.textContent).not.toContain(
+                'storage_invalid_path'
             );
-            expect(wrapper.text()).not.toContain('storage_invalid_path');
 
             setLocale(locale === 'en-US' ? 'zh-CN' : 'en-US');
             await flushPromises();
-            expect(wrapper.get('[data-testid="settings-storage-error"]').text()).toBe(
-                t('settings.storage.errors.invalidPath')
-            );
+            expect(
+                document.querySelector('[data-testid="progress-message"]')?.textContent?.trim()
+            ).toBe(t('settings.storage.errors.invalidPath'));
         }
     );
 
@@ -179,10 +189,17 @@ describe('given storage actions are registered for settings navigation', () => {
         wrapper = mount(StorageSection, { attachTo: host });
         await flushPromises();
 
-        for (const item of STORAGE_SETTINGS_SEARCH_ITEMS) {
-            const target = wrapper.get(`[data-settings-search-target="${item.targetId}"]`);
-            expect(target.isVisible(), item.targetId).toBe(true);
-            expect(target.element.closest('details:not([open])'), item.targetId).toBeNull();
+        for (const targetId of [
+            'storage',
+            'storage-cleanup',
+            'storage-compaction',
+            'storage-recordings',
+            'storage-logs',
+            ...categories.map((category) => `storage-category-${category}`),
+        ]) {
+            const target = wrapper.get(`[data-settings-search-target="${targetId}"]`);
+            expect(target.isVisible(), targetId).toBe(true);
+            expect(target.element.closest('details:not([open])'), targetId).toBeNull();
         }
     });
 

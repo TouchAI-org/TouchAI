@@ -225,6 +225,8 @@ export const config = {
         path.join(__dirname, 'test/specs/agent-core.e2e.js'),
         path.join(__dirname, 'test/specs/agent-tools.e2e.js'),
         path.join(__dirname, 'test/specs/data-management.e2e.js'),
+        path.join(__dirname, 'test/specs/data-management-integrity.e2e.js'),
+        path.join(__dirname, 'test/specs/data-management-interactions.e2e.js'),
     ],
     bail: 1,
     maxInstances: 1,
@@ -333,7 +335,11 @@ export const config = {
         sessionRuntimePath = path.resolve(runtimeRoot, `session-${Date.now()}`);
         fs.mkdirSync(sessionRuntimePath, { recursive: true });
         if (
-            specs.some((spec) => /(?:agent-core|agent-tools|data-management)\.e2e\.js$/.test(spec))
+            specs.some((spec) =>
+                /(?:agent-core|agent-tools|data-management(?:-integrity|-interactions)?)\.e2e\.js$/.test(
+                    spec
+                )
+            )
         ) {
             agentFixture = await createAgentFixture(sessionRuntimePath);
         }

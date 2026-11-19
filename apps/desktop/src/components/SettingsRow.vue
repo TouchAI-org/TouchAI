@@ -74,19 +74,15 @@
     const attrs = useAttrs();
 
     const WIDTH_CLASS: Record<ControlWidth, string> = {
-        auto: 'sm:grid-cols-[minmax(0,1fr)_auto]',
-        '180': 'sm:grid-cols-[minmax(0,1fr)_180px]',
-        '220': 'sm:grid-cols-[minmax(0,1fr)_220px]',
-        '320': 'sm:grid-cols-[minmax(0,1fr)_320px]',
-        '360': 'sm:grid-cols-[minmax(0,1fr)_360px]',
+        auto: '@md:grid-cols-[minmax(0,1fr)_auto]',
+        '180': '@md:grid-cols-[minmax(0,1fr)_180px]',
+        '220': '@md:grid-cols-[minmax(0,1fr)_220px]',
+        '320': '@lg:grid-cols-[minmax(0,1fr)_320px]',
+        '360': '@xl:grid-cols-[minmax(0,1fr)_360px]',
     };
 
     const rowClass = computed(() =>
-        cn(
-            'grid min-w-0 gap-4 px-5 py-4 sm:items-center',
-            WIDTH_CLASS[props.controlWidth],
-            props.class
-        )
+        cn('grid min-w-0 gap-4 px-5 py-4 @md:items-center', WIDTH_CLASS[props.controlWidth])
     );
 
     /** 除 class 之外的所有属性都透传到根元素（data-settings-search-target 等） */
@@ -102,26 +98,28 @@
 </script>
 
 <template>
-    <div v-bind="forwardedAttrs" :class="rowClass">
-        <div>
-            <component
-                :is="labelAs"
-                v-bind="labelAttrs"
-                :for="labelAs === 'label' ? labelFor : undefined"
-                :class="labelClasses"
-            >
-                <slot name="label">{{ label }}</slot>
-            </component>
-            <div
-                v-if="description"
-                :class="cn('mt-1 text-xs text-neutral-500', props.descriptionClass)"
-            >
-                {{ description }}
+    <div v-bind="forwardedAttrs" :class="cn('@container', props.class)">
+        <div :class="rowClass">
+            <div>
+                <component
+                    :is="labelAs"
+                    v-bind="labelAttrs"
+                    :for="labelAs === 'label' ? labelFor : undefined"
+                    :class="labelClasses"
+                >
+                    <slot name="label">{{ label }}</slot>
+                </component>
+                <div
+                    v-if="description"
+                    :class="cn('mt-1 text-xs text-neutral-500', props.descriptionClass)"
+                >
+                    {{ description }}
+                </div>
+                <slot name="description" />
             </div>
-            <slot name="description" />
-        </div>
-        <div v-bind="controlAttrs" :class="cn('min-w-0', props.controlClass)">
-            <slot />
+            <div v-bind="controlAttrs" :class="cn('min-w-0', props.controlClass)">
+                <slot />
+            </div>
         </div>
     </div>
 </template>

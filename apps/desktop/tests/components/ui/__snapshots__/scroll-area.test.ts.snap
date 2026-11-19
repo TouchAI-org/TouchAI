@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`given a scroll area with selectable content > user reaches the named viewport by keyboard and sees the shared scrollbar styling 1`] = `
+[
+  "relative",
+]
+`;
+
+exports[`given a scroll area with selectable content > user reaches the named viewport by keyboard and sees the shared scrollbar styling 2`] = `
+[
+  "flex",
+  "select-none",
+  "touch-none",
+  "w-1",
+  "z-10",
+]
+`;
+
+exports[`given a scroll area with selectable content > user reaches the named viewport by keyboard and sees the shared scrollbar styling 3`] = `
+[
+  "bg-scrollbar-thumb",
+  "flex-1",
+  "hover:bg-scrollbar-thumb-hover",
+  "relative",
+  "rounded-control",
+]
+`;

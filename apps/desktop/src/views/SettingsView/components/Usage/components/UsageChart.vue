@@ -81,7 +81,7 @@
     /** One bar per time bucket. */
     const data = computed(() =>
         props.points.map((point) => {
-            const values: Record<string, number> = {};
+            const values: Record<string, number> = Object.create(null);
             let other = 0;
 
             for (const segment of point.segments) {

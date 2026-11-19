@@ -3,7 +3,6 @@ import type { AppIconName } from '@components/appIconMap';
 import { SEARCH_KEYBINDING_DEFINITIONS } from '@/config/searchKeybindings';
 import { type MessageKey, t } from '@/i18n';
 import { messages } from '@/i18n/messages';
-import { STORAGE_SETTINGS_SEARCH_ITEMS } from '@/services/SettingsService/domain/sections/registry';
 
 import { flattenSettingsNavigation, type NavigationSection } from './settingsNavigation';
 
@@ -25,6 +24,35 @@ interface SearchItemDefinition {
     targetId: string;
     requiresPrivacyModel?: boolean;
 }
+
+const STORAGE_SETTINGS_SEARCH_ITEMS: readonly SearchItemDefinition[] = [
+    {
+        labelKey: 'settings.storage.title',
+        descriptionKey: 'settings.storage.search.usage',
+        targetId: 'storage',
+    },
+    { labelKey: 'settings.storage.category.attachments', targetId: 'storage-category-attachments' },
+    { labelKey: 'settings.storage.category.clipboard', targetId: 'storage-category-clipboard' },
+    { labelKey: 'settings.storage.category.thumbnails', targetId: 'storage-category-thumbnails' },
+    { labelKey: 'settings.storage.category.temporary', targetId: 'storage-category-temporary' },
+    { labelKey: 'settings.storage.category.recordings', targetId: 'storage-category-recordings' },
+    { labelKey: 'settings.storage.category.logs', targetId: 'storage-category-logs' },
+    { labelKey: 'settings.storage.category.database', targetId: 'storage-category-database' },
+    { labelKey: 'settings.storage.category.assets', targetId: 'storage-category-assets' },
+    { labelKey: 'settings.storage.category.browser', targetId: 'storage-category-browser' },
+    {
+        labelKey: 'settings.storage.safeCleanup',
+        descriptionKey: 'settings.storage.search.cleanup',
+        targetId: 'storage-cleanup',
+    },
+    {
+        labelKey: 'settings.storage.compactDatabase',
+        descriptionKey: 'settings.storage.search.compaction',
+        targetId: 'storage-compaction',
+    },
+    { labelKey: 'settings.storage.managedRecordings', targetId: 'storage-recordings' },
+    { labelKey: 'settings.storage.managedLogs', targetId: 'storage-logs' },
+];
 
 /**
  * Every translation of a message key, so a search matches what the user typed even when it
@@ -78,6 +106,7 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
         })),
     ],
     'ai-services': [
+        { labelKey: 'settings.dataManagement.modelDatabase', targetId: 'model-database' },
         { labelKey: 'settings.ai.providerConfigTitle', targetId: 'provider-config' },
         { labelKey: 'settings.ai.apiEndpoint', targetId: 'provider-endpoint' },
         { labelKey: 'settings.ai.apiKey', targetId: 'provider-api-key' },
@@ -173,10 +202,11 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
     ],
     'data-management': [
         ...STORAGE_SETTINGS_SEARCH_ITEMS,
-        { labelKey: 'settings.dataManagement.clearAllSessions', targetId: 'data-clear-sessions' },
-        { labelKey: 'settings.dataManagement.clearAllMessages', targetId: 'data-clear-messages' },
-        { labelKey: 'settings.dataManagement.clearSessionTurns', targetId: 'data-clear-turns' },
-        { labelKey: 'settings.dataManagement.modelDatabase', targetId: 'model-database' },
+        { labelKey: 'settings.dataManagement.clearAllSessions', targetId: 'storage-cleanup' },
+        { labelKey: 'settings.dataManagement.clearAllMessages', targetId: 'storage-cleanup' },
+        { labelKey: 'settings.dataManagement.clearSessionTurns', targetId: 'storage-cleanup' },
+        { labelKey: 'settings.dataManagement.retention.label', targetId: 'data-retention' },
+        { labelKey: 'settings.storage.location.title', targetId: 'data-location' },
         { labelKey: 'settings.dataManagement.exportSettings', targetId: 'export-settings' },
         { labelKey: 'settings.dataManagement.importSettings', targetId: 'import-settings' },
         {
@@ -193,7 +223,7 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
         },
         {
             labelKey: 'settings.diagnostics.crashRecords',
-            targetId: 'diagnostic-crashes',
+            targetId: 'storage-cleanup',
         },
         {
             labelKey: 'settings.analytics.title',

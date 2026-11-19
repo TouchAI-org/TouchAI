@@ -66,6 +66,7 @@ const CUSTOM_COLORS = [
     'hover',
     'active',
     'text-primary',
+    'text-strong',
     'text-secondary',
     'text-tertiary',
     'text-inverse',

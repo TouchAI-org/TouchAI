@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
     closeTestDatabases,
     openMigratedDatabase,
@@ -37,6 +39,23 @@ beforeEach(() => {
     mcpResultFiles.clear();
     routeQueriesTo(openMigratedDatabase());
     mockTauriCommand('get_app_directory_path', '/fixture/cache');
+    mockTauriCommand('storage_hold', 'fixture-activity');
+    mockTauriCommand('storage_release', undefined);
+    mockTauriCommand('storage_publish_attachment', (payload: unknown) => {
+        const { attachmentType, expectedHash, sourcePath } = payload as {
+            attachmentType: 'image' | 'file';
+            sourcePath: string;
+            expectedHash?: string;
+        };
+        const bytes = mcpResultFiles.get(sourcePath);
+        if (!bytes) throw new Error('source unavailable');
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        if (expectedHash && hash !== expectedHash) throw new Error('storage_corrupt_attachment');
+        const path = `/fixture/cache/attachments/${attachmentType === 'image' ? 'images' : 'files'}/${hash.slice(0, 3)}/${hash}`;
+        if (!mcpResultFiles.has(path)) mcpResultFiles.set(path, Uint8Array.from(bytes));
+        if (sourcePath.includes('/.staging/')) mcpResultFiles.delete(sourcePath);
+        return { hash, path, size: bytes.byteLength };
+    });
 });
 
 afterEach(() => {

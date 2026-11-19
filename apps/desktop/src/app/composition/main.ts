@@ -23,6 +23,7 @@ import { EventTriggerRegistry, TaskScheduler } from '@/modules/scheduler';
 import type { SettingsApi } from '@/modules/settings/public';
 import { readMcpServerNames } from '@/modules/tools';
 import { log } from '@/platform/diagnostics';
+import { acquireStorageActivity, retainStoragePaths } from '@/platform/native/storageActivity';
 import { requireMainExecutionHost } from '@/platform/windows/execution';
 
 import { assembleDataManagement } from './dataManagement';
@@ -113,7 +114,6 @@ export function assembleDesktopMainAgent(input: {
     toolSettings: Pick<ToolSettingsApi, 'getBashShellPreference'>;
 }) {
     requireMainExecutionHost();
-    const dataManagement = assembleDataManagement();
     const connections = assembleModels();
     const bindings = createTaskModelBindings({ selection: createModelSelection(), connections });
     const settings = Object.freeze({
@@ -157,6 +157,7 @@ export function assembleDesktopMainAgent(input: {
         disposeModels: bindings.dispose,
         tools: tools.tools,
         sessions: {
+            storage: { acquire: acquireStorageActivity, retain: retainStoragePaths },
             beforeStart: input.beforeStart,
             loadHistory: async (sessionId) => (await queries.loadSession(sessionId)).history,
             messages: {
@@ -182,6 +183,7 @@ export function assembleDesktopMainAgent(input: {
         releaseActivity: tools.computer.endActivity,
     });
     const assembly = assembleAgentHost(workflow);
+    const dataManagement = assembleDataManagement(assembly.sessions);
     const events = new EventTriggerRegistry(log.warn);
     const scheduler = new TaskScheduler({
         diagnostics: log,

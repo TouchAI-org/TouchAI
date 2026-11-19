@@ -6,6 +6,7 @@ mod analytics_snapshot;
 mod bundle;
 mod executor;
 mod import;
+pub(crate) mod relocation;
 
 use std::{
     collections::HashMap,
@@ -255,6 +256,7 @@ impl DatabaseRuntime {
     }
 
     pub async fn export_backup(&self, target_path: &str) -> Result<(), String> {
+        crate::core::storage::operation::phase("snapshot", None)?;
         let _access = self.read_access().await;
         let database_path = self.database_path().to_path_buf();
         let destination = PathBuf::from(target_path);
@@ -284,26 +286,41 @@ impl DatabaseRuntime {
             .map_err(|error| format!("Failed to snapshot database for export: {error}"))?;
         // The returned consent choice matters to an import, never to an export.
         let _ = analytics_snapshot::sanitize_analytics_snapshot(&snapshot_path).await?;
+        let operation_context = crate::core::storage::operation::Operation::current();
         // The destination is replaced atomically, never truncated through an existing hard link.
         tauri::async_runtime::spawn_blocking(move || {
-            let _access = _access;
-            let _snapshot = snapshot;
-            let parent = destination.parent().ok_or("storage_invalid_path")?;
-            crate::core::storage::files::validate_path(&destination)?;
-            let temporary =
-                tempfile::NamedTempFile::new_in(parent).map_err(|_| "storage_io_failed")?;
-            std::fs::copy(&snapshot_path, temporary.path()).map_err(|_| "storage_io_failed")?;
-            temporary
-                .as_file()
-                .sync_all()
-                .map_err(|_| "storage_io_failed")?;
-            temporary
-                .persist(&destination)
-                .map_err(|_| "storage_io_failed")?;
-            Ok::<_, String>(())
+            crate::core::storage::operation::Operation::blocking(operation_context, || {
+                let _access = _access;
+                let _snapshot = snapshot;
+                let parent = destination.parent().ok_or("storage_invalid_path")?;
+                crate::core::storage::files::validate_path(&destination)?;
+                let temporary =
+                    tempfile::NamedTempFile::new_in(parent).map_err(|_| "storage_io_failed")?;
+                crate::core::storage::operation::phase("copying", None)?;
+                std::fs::copy(&snapshot_path, temporary.path()).map_err(|_| "storage_io_failed")?;
+                temporary
+                    .as_file()
+                    .sync_all()
+                    .map_err(|_| "storage_io_failed")?;
+                crate::core::storage::operation::commit("publishing")?;
+                temporary
+                    .persist(&destination)
+                    .map_err(|_| "storage_io_failed")?;
+                Ok::<_, String>(())
+            })
         })
         .await
         .map_err(|_| "storage_io_failed".to_string())?
+    }
+
+    pub(crate) async fn relocation_snapshot(&self, target: &Path) -> Result<(), String> {
+        let _maintenance = self.maintenance().await?;
+        sqlx::query("VACUUM INTO ?")
+            .bind(target.to_string_lossy().as_ref())
+            .execute(self.pool())
+            .await
+            .map_err(|_| "storage_io_failed".to_string())?;
+        Ok(())
     }
 
     /// 导入备份前先确认没有活动事务，避免和前端写入并发冲突。

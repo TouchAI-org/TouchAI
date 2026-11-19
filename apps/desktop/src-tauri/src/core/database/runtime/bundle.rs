@@ -24,10 +24,13 @@ use crate::core::database::{
     contract::{migrate_database, DatabaseContractSource},
     protocol::types::{DatabaseImportMode, DatabaseImportRequest},
 };
+use crate::core::storage::operation::{self, Operation};
 
 const FORMAT: &str = "touchai-full-backup";
 const VERSION: u32 = 1;
 const SCOPED_VERSION: u32 = 2;
+const LEGACY_SELECTED_VERSION: u32 = 3;
+const SELECTED_VERSION: u32 = 4;
 const MANIFEST_ENTRY: &str = "manifest.json";
 const SNAPSHOT_FILE: &str = "touchai.db";
 const MAX_FILES: usize = 50_000;
@@ -89,6 +92,7 @@ struct References {
 
 impl DatabaseRuntime {
     pub async fn backup_scope(source: PathBuf) -> Result<DatabaseImportMode, String> {
+        operation::phase("inspecting", None)?;
         blocking(move || {
             require_zip_path(&source)?;
             let source = resolve_backup_platform_path(&source)?;
@@ -109,6 +113,7 @@ impl DatabaseRuntime {
         cache_root: &Path,
         mode: DatabaseImportMode,
     ) -> Result<(), String> {
+        mode.validate()?;
         let _maintenance = self.maintenance().await?;
         let database_path = self.database_path().to_path_buf();
         let target = target.to_path_buf();
@@ -141,6 +146,7 @@ impl DatabaseRuntime {
         .await?;
         let snapshot = workspace.path().join(SNAPSHOT_FILE);
         let result = async {
+            operation::phase("snapshot", None)?;
             // VACUUM INTO includes committed WAL data without checkpoint-and-copy races.
             if mode == DatabaseImportMode::Full {
                 sqlx::query("VACUUM INTO ?")
@@ -153,12 +159,12 @@ impl DatabaseRuntime {
             } else {
                 self.project_backup(&snapshot, mode).await?;
             }
-            if mode.includes_data() {
+            if mode.selection().conversations {
                 prune_snapshot_metadata(&snapshot, self.storage_artifact("backup_refs.sql")?)
                     .await?;
             }
             let _ = analytics_snapshot::sanitize_analytics_snapshot(&snapshot).await?;
-            let references = if mode.includes_data() {
+            let references = if mode.selection().conversations {
                 normalize_snapshot_cache_paths(&snapshot, &platform_cache, &cache_root).await?;
                 read_references(&snapshot, path_text(&cache_root)?).await?
             } else {
@@ -195,6 +201,7 @@ impl DatabaseRuntime {
         .await
         .map_err(|error| error.to_string())?;
         let result = async {
+            operation::phase("validating", None)?;
             migrate_database(&mut connection, contract).await?;
             sqlx::query("ATTACH DATABASE ? AS imported")
                 .bind(path_text(self.database_path())?)
@@ -213,16 +220,26 @@ impl DatabaseRuntime {
                 .execute(&mut *transaction)
                 .await
                 .map_err(|error| error.to_string())?;
-            let artifact = if mode.includes_settings() {
-                "export_settings.sql"
-            } else {
-                "export_data.sql"
-            };
-            let sql = self.storage_artifact(artifact)?;
-            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                .execute(&mut *transaction)
-                .await
-                .map_err(|error| error.to_string())?;
+            let selection = mode.selection();
+            for (selected, artifact) in [
+                (selection.preferences, "export_preferences.sql"),
+                (selection.models, "export_models.sql"),
+                (selection.tools, "export_tools.sql"),
+                (selection.mcp, "export_mcp.sql"),
+                (selection.browser, "export_browser.sql"),
+                (selection.web_search, "export_web_search.sql"),
+                (selection.computer_use, "export_computer_use.sql"),
+                (selection.conversations, "export_data.sql"),
+                (selection.search_history, "export_search_history.sql"),
+            ] {
+                if selected {
+                    let sql = self.storage_artifact(artifact)?;
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(|error| error.to_string())?;
+                }
+            }
             transaction
                 .commit()
                 .await
@@ -238,6 +255,7 @@ impl DatabaseRuntime {
         request: DatabaseImportRequest,
         cache_root: &Path,
     ) -> Result<(), String> {
+        request.mode.validate()?;
         let _maintenance = self.maintenance().await?;
         let source = PathBuf::from(&request.source_path);
         let cache_root = cache_root.to_path_buf();
@@ -275,7 +293,8 @@ impl DatabaseRuntime {
                 source_path: path_text(&snapshot)?.to_string(),
                 mode: request.mode,
             };
-            let publication = if request.mode.includes_data() {
+            let publication = if request.mode.selection().conversations {
+                operation::commit("restoring")?;
                 Some(
                     blocking({
                         let cache_root = cache_root.clone();
@@ -285,6 +304,7 @@ impl DatabaseRuntime {
                     .await?,
                 )
             } else {
+                operation::commit("restoring")?;
                 None
             };
             // Do not call the gated import_backup from inside maintenance.
@@ -328,7 +348,8 @@ impl DatabaseRuntime {
 async fn blocking<T: Send + 'static>(
     operation: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    tokio::task::spawn_blocking(operation)
+    let context = Operation::current();
+    tokio::task::spawn_blocking(move || Operation::blocking(context, operation))
         .await
         .map_err(|error| format!("Full backup filesystem worker failed: {error}"))?
 }
@@ -613,6 +634,19 @@ fn managed_hash(path: &str) -> Result<Option<&str>, String> {
     }
 }
 
+fn is_path_field(key: &str) -> bool {
+    matches!(
+        key,
+        "originPath"
+            | "origin_path"
+            | "path"
+            | "sourcePath"
+            | "source_path"
+            | "filePath"
+            | "file_path"
+    )
+}
+
 impl References {
     fn add_file(&mut self, path: String, hash: Option<String>) -> Result<(), String> {
         if let Some(existing) = self.files.get(&path) {
@@ -671,16 +705,7 @@ impl References {
             Value::Object(values) => {
                 for (key, value) in values {
                     // Prompt prose may start with a cache path; only path metadata owns files.
-                    if matches!(
-                        key.as_str(),
-                        "originPath"
-                            | "origin_path"
-                            | "path"
-                            | "sourcePath"
-                            | "source_path"
-                            | "filePath"
-                            | "file_path"
-                    ) {
+                    if is_path_field(key) {
                         if let Value::String(source) = value {
                             self.add_original(source, root)?;
                         }
@@ -733,7 +758,7 @@ async fn normalize_snapshot_cache_paths(
             .map_err(|error| format!("Failed to open platform-path snapshot: {error}"))?;
     let result = async {
         remap_attachment_origins(&mut connection, &remapping).await?;
-        for table in [JsonTable::Parts, JsonTable::Prompts] {
+        for table in [JsonTable::Parts, JsonTable::Prompts, JsonTable::Pending] {
             remap_json_rows(&mut connection, table, &remapping).await?;
         }
         Ok(())
@@ -799,7 +824,7 @@ async fn collect_references(
             references.add_original(&origin, &root)?;
         }
     }
-    for table in [JsonTable::Parts, JsonTable::Prompts] {
+    for table in [JsonTable::Parts, JsonTable::Prompts, JsonTable::Pending] {
         let mut rows = sqlx::query_scalar::<_, Option<String>>(table.all_query())
             .bind(MAX_JSON_BYTES)
             .fetch(&mut *connection);
@@ -822,6 +847,7 @@ async fn collect_references(
 enum JsonTable {
     Parts,
     Prompts,
+    Pending,
 }
 
 impl JsonTable {
@@ -829,18 +855,21 @@ impl JsonTable {
         match self {
             Self::Parts => "SELECT CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END FROM message_parts",
             Self::Prompts => "SELECT CASE WHEN length(CAST(prompt_snapshot_json AS BLOB)) <= ? THEN prompt_snapshot_json END FROM session_turns",
+            Self::Pending => "SELECT CASE WHEN length(CAST(payload_json AS BLOB)) <= ? THEN payload_json END FROM session_pending_messages",
         }
     }
     fn page_query(self) -> &'static str {
         match self {
             Self::Parts => "SELECT id, CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END FROM message_parts WHERE (? IS NULL OR id > ?) ORDER BY id LIMIT 8",
             Self::Prompts => "SELECT id, CASE WHEN length(CAST(prompt_snapshot_json AS BLOB)) <= ? THEN prompt_snapshot_json END FROM session_turns WHERE (? IS NULL OR id > ?) ORDER BY id LIMIT 8",
+            Self::Pending => "SELECT rowid, CASE WHEN length(CAST(payload_json AS BLOB)) <= ? THEN payload_json END FROM session_pending_messages WHERE (? IS NULL OR rowid > ?) ORDER BY rowid LIMIT 8",
         }
     }
     fn update_query(self) -> &'static str {
         match self {
             Self::Parts => "UPDATE message_parts SET data = ? WHERE id = ?",
             Self::Prompts => "UPDATE session_turns SET prompt_snapshot_json = ? WHERE id = ?",
+            Self::Pending => "UPDATE session_pending_messages SET payload_json = ? WHERE rowid = ?",
         }
     }
 }
@@ -854,6 +883,7 @@ fn copy_and_hash(
     let mut bytes = 0_u64;
     let mut buffer = [0_u8; 64 * 1024];
     loop {
+        operation::check()?;
         let length = source
             .read(&mut buffer)
             .map_err(|error| format!("Failed to read full backup content: {error}"))?;
@@ -868,6 +898,7 @@ fn copy_and_hash(
             .write_all(&buffer[..length])
             .map_err(|error| format!("Failed to write full backup content: {error}"))?;
         hasher.update(&buffer[..length]);
+        operation::advance(length as u64);
     }
     let sha256 = hasher
         .finalize()
@@ -934,6 +965,7 @@ fn write_bundle(
     references: References,
     mode: DatabaseImportMode,
 ) -> Result<(), String> {
+    operation::phase("copying", None)?;
     fs::create_dir(workspace.join("blobs"))
         .map_err(|error| format!("Failed to create full backup blob workspace: {error}"))?;
     let mut blobs = BTreeMap::new();
@@ -967,10 +999,10 @@ fn write_bundle(
     }
     let manifest = Manifest {
         format: FORMAT.to_string(),
-        version: if mode == DatabaseImportMode::Full {
-            VERSION
-        } else {
-            SCOPED_VERSION
+        version: match mode {
+            DatabaseImportMode::Full => VERSION,
+            DatabaseImportMode::Selected(_) => SELECTED_VERSION,
+            _ => SCOPED_VERSION,
         },
         scope: (mode != DatabaseImportMode::Full).then_some(mode),
         cache_root: path_text(cache_root)?.to_string(),
@@ -1000,6 +1032,10 @@ fn write_bundle(
     }
     check_directory(database_parent(target)?, false)?;
     check_optional_file(target)?;
+    operation::phase(
+        "compressing",
+        Some(manifest.blobs.iter().map(|blob| blob.bytes).sum()),
+    )?;
     let mut temporary = NamedTempFile::new_in(database_parent(target)?)
         .map_err(|error| format!("Failed to create independent full backup archive: {error}"))?;
     let mut archive = ZipWriter::new(temporary.as_file_mut());
@@ -1046,6 +1082,7 @@ fn write_bundle(
     check_directory(database_parent(target)?, false)?;
     check_optional_file(target)?;
     // Atomic replacement changes the destination name, never an existing live inode.
+    operation::commit("publishing")?;
     drop(
         temporary
             .persist(target)
@@ -1063,11 +1100,16 @@ fn validate_manifest(manifest: &Manifest) -> Result<BTreeMap<&str, &Blob>, Strin
                     SCOPED_VERSION,
                     Some(DatabaseImportMode::ChatOnly | DatabaseImportMode::SettingsOnly)
                 )
+                | (
+                    LEGACY_SELECTED_VERSION | SELECTED_VERSION,
+                    Some(DatabaseImportMode::Selected(_))
+                )
         )
     {
         return Err("Unsupported full backup manifest format or version".to_string());
     }
-    if manifest.scope == Some(DatabaseImportMode::SettingsOnly)
+    manifest.scope.unwrap_or_default().validate()?;
+    if !manifest.scope.unwrap_or_default().selection().conversations
         && (!manifest.files.is_empty() || !manifest.origins.is_empty())
     {
         return Err("Settings backup contains unexpected managed files".into());
@@ -1306,6 +1348,7 @@ fn read_bundle(
     let mut entries = BTreeMap::new();
     let mut expanded = 0_u64;
     for index in 0..archive.len() {
+        operation::check()?;
         let entry = archive
             .by_index_data(index)
             .map_err(|error| format!("Failed to inspect full backup entry: {error}"))?;
@@ -1376,11 +1419,22 @@ fn read_bundle(
     let Some((workspace, mode)) = restore else {
         return Ok(manifest);
     };
-    if manifest.scope.is_some_and(|scope| scope != mode) {
+    mode.validate()?;
+    if !manifest.scope.unwrap_or_default().contains(mode) {
         return Err("database_backup_scope_unavailable".into());
     }
     fs::create_dir(workspace.join("blobs"))
         .map_err(|error| format!("Failed to create full backup restore workspace: {error}"))?;
+    operation::phase(
+        "extracting",
+        Some(
+            blobs
+                .values()
+                .filter(|blob| mode.selection().conversations || blob.sha256 == manifest.database)
+                .map(|blob| blob.bytes)
+                .sum(),
+        ),
+    )?;
     for blob in blobs.values() {
         let name = format!("blobs/{}", blob.sha256);
         let (index, size) = entries
@@ -1390,7 +1444,7 @@ fn read_bundle(
         if size != blob.bytes {
             return Err("Full backup blob size does not match its manifest".to_string());
         }
-        if !mode.includes_data() && blob.sha256 != manifest.database {
+        if !mode.selection().conversations && blob.sha256 != manifest.database {
             continue;
         }
         let mut entry = archive
@@ -1462,7 +1516,7 @@ async fn prepare_snapshot(
         {
             return Err("Full backup database contains invalid foreign key references".to_string());
         }
-        if !mode.includes_data() {
+        if !mode.selection().conversations {
             return Ok(());
         }
         let references = collect_references(
@@ -1510,7 +1564,7 @@ async fn prepare_snapshot(
             .await
             .map_err(|error| format!("Failed to begin full backup path remapping: {error}"))?;
         remap_attachment_origins(&mut transaction, &remapping).await?;
-        for table in [JsonTable::Parts, JsonTable::Prompts] {
+        for table in [JsonTable::Parts, JsonTable::Prompts, JsonTable::Pending] {
             remap_json_rows(&mut transaction, table, &remapping).await?;
         }
         transaction
@@ -1560,20 +1614,24 @@ async fn remap_attachment_origins(
 
 fn remap_json(value: &mut Value, remapping: &BTreeMap<String, String>) -> bool {
     match value {
-        Value::String(value) => {
-            if let Some(target) = remapping.get(value) {
-                *value = target.clone();
-                true
-            } else {
-                false
-            }
-        }
         Value::Array(values) => values.iter_mut().fold(false, |changed, value| {
             remap_json(value, remapping) || changed
         }),
-        Value::Object(values) => values.values_mut().fold(false, |changed, value| {
-            remap_json(value, remapping) || changed
-        }),
+        Value::Object(values) => {
+            let mut changed = false;
+            for (key, value) in values {
+                if is_path_field(key) {
+                    if let Value::String(source) = value {
+                        if let Some(target) = remapping.get(source) {
+                            *source = target.clone();
+                            changed = true;
+                        }
+                    }
+                }
+                changed = remap_json(value, remapping) || changed;
+            }
+            changed
+        }
         _ => false,
     }
 }

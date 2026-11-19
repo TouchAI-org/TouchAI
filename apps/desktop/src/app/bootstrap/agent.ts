@@ -8,6 +8,7 @@ import { assemblePrivacyWindow } from '@/app/composition/privacy';
 import { assembleSettingsWindow } from '@/app/composition/settings';
 import { assembleMainUpdates } from '@/app/composition/updates';
 import { createStartupNotices } from '@/app/workflows/data-management/notices';
+import { createStorageWindow } from '@/app/workflows/storage';
 import { log } from '@/platform/diagnostics';
 import { getNativeWindowLabel } from '@/platform/windows/execution';
 import { awaitAbortable, combineAbortSignals } from '@/utils/abort';
@@ -287,6 +288,7 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
         models: discovery.api,
         modelAdministration: label === 'settings' ? modelAdministration.api : undefined,
         dataManagement: label === 'settings' ? dataManagement.api : undefined,
+        storage: createStorageWindow(dataManagement.api),
         metadata: metadata.api,
         mcp: mcp.api,
         mcpAdministration: label === 'settings' ? tools.mcpApi : undefined,

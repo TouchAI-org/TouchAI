@@ -44,6 +44,9 @@ export function applyMigrationTag(db: InstanceType<typeof DatabaseSync>, tag: st
             for (const statement of statements) {
                 if (!isForeignKeyPragma(statement)) db.exec(statement);
             }
+            if (db.prepare('PRAGMA foreign_key_check').get()) {
+                throw new Error('Migration contains invalid foreign keys');
+            }
             db.exec('COMMIT');
         } catch (error) {
             db.exec('ROLLBACK');
@@ -63,9 +66,7 @@ export function applyMigrations(db: InstanceType<typeof DatabaseSync>) {
 /** 只应用到指定迁移（含）为止，用于构造升级前的旧 schema 夹具。 */
 export function applyMigrationsThrough(db: InstanceType<typeof DatabaseSync>, throughTag: string) {
     for (const entry of journal.entries) {
-        for (const statement of readStatements(entry.tag)) {
-            db.exec(statement);
-        }
+        applyMigrationTag(db, entry.tag);
         if (entry.tag === throughTag) {
             return;
         }
@@ -85,9 +86,7 @@ export function applyMigrationsAfter(db: InstanceType<typeof DatabaseSync>, afte
         if (!found) {
             continue;
         }
-        for (const statement of readStatements(entry.tag)) {
-            db.exec(statement);
-        }
+        applyMigrationTag(db, entry.tag);
     }
 
     if (!found) {

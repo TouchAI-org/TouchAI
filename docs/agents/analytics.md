@@ -147,15 +147,14 @@ Never collect prompts, messages, file contents or names, paths, URLs, clipboard
 contents, error strings, model names, provider credentials, or window titles.
 The network edge and receiver may retain the source IP address and derive coarse
 location from it for abuse prevention and aggregate geographic usage analysis.
-That receiver-side processing is outside the analytics envelope and must be
-described accurately in the user-facing privacy disclosure.
+That receiver-side processing is outside the analytics envelope. Events are
+linked to a random installation id. Disabling analytics stops event delivery
+while pseudonymous installation and observation metadata remains on the device
+and may be included in later events after sharing is re-enabled.
 
-The user-facing analytics description must state that events are linked to a
-random installation id, that the receiver may associate IP address and coarse
-location for abuse prevention and geographic usage analysis, and that disabling
-analytics stops event delivery while pseudonymous installation and observation
-metadata remains on the device and may be included in later events after sharing
-is re-enabled.
+The user-facing analytics setting currently uses a concise summary and a consent
+switch. The maintainer deferred the separate privacy-details action and dialog;
+this UI change does not alter collection, consent, or delivery behavior.
 
 Internal states such as endpoint readiness, queue depth, and save failures are
 for structured logs only. Settings must show only the user's privacy choice and

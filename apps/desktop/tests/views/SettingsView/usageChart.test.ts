@@ -142,6 +142,25 @@ describe('user reviews the usage trend', () => {
         expect(wrapper.text()).toContain('其他');
     });
 
+    it.each(['constructor', '__proto__', 'toString'])(
+        'user has a provider named %s then sees its numeric usage combined',
+        (name) => {
+            const wrapper = mountChart({
+                points: [
+                    point('2026-05-01', [
+                        [name, 1, 100, 0],
+                        [name, 1, 200, 0],
+                    ]),
+                ],
+                dimension: 'provider',
+            });
+            const data = wrapper.findComponent(BarChart).props('data') as Array<{
+                values: Record<string, number>;
+            }>;
+            expect(data[0]!.values[name]).toBe(300);
+        }
+    );
+
     it('user sees no "other" entry when every model fits', () => {
         const wrapper = mountChart();
 

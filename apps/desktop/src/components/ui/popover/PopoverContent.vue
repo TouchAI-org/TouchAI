@@ -3,6 +3,7 @@
 <script setup lang="ts">
     defineOptions({
         name: 'UiPopoverContent',
+        inheritAttrs: false,
     });
 
     import {
@@ -41,7 +42,7 @@
 <template>
     <PopoverPortal>
         <PopoverContent
-            v-bind="forwarded"
+            v-bind="{ ...forwarded, ...$attrs }"
             :class="
                 cn(
                     'z-50 overflow-hidden rounded-lg border border-stone-200/90 bg-white shadow-lg',

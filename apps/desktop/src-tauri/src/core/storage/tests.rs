@@ -2,6 +2,30 @@ use super::*;
 use sqlx::{sqlite::SqliteConnectOptions, Connection, SqliteConnection};
 use std::io::Write;
 
+#[path = "workflow_tests.rs"]
+mod workflows;
+
+#[path = "settings_protection_tests.rs"]
+mod settings_protection;
+
+#[path = "skill_protection_tests.rs"]
+mod skill_protection;
+
+#[path = "item_cache_tests.rs"]
+mod item_cache;
+
+#[path = "unused_selection_tests.rs"]
+mod unused_selection;
+
+#[path = "scan_tests.rs"]
+mod scan;
+
+#[path = "overview_tests.rs"]
+mod overview;
+
+#[path = "review_tests.rs"]
+mod review;
+
 struct FixtureRoot(tempfile::TempDir);
 
 impl std::ops::Deref for FixtureRoot {
@@ -105,8 +129,115 @@ async fn messages(database: &DatabaseRuntime, attachment: i64) {
     }
 }
 
+async fn queued_attachment(database: &DatabaseRuntime, attachment: i64, source: &Path) {
+    sqlx::query(
+        "INSERT INTO sessions(id,session_id,title,model) VALUES(1,'queued','Queued','test')",
+    )
+    .execute(database.pool())
+    .await
+    .expect("queued session");
+    let hash: String = sqlx::query_scalar("SELECT hash FROM attachments WHERE id = ?")
+        .bind(attachment)
+        .fetch_one(database.pool())
+        .await
+        .expect("saved hash");
+    for position in 0..12 {
+        sqlx::query("INSERT INTO session_pending_messages(id,session_id,position,prompt,payload_json) VALUES(?,1,?,'keep queued text',?)")
+            .bind(format!("pending-{position}"))
+            .bind(position)
+            .bind(serde_json::json!({"attachments":[{"hash":hash,"type":"image","name":"fixture.png","originPath":source}]}).to_string())
+            .execute(database.pool()).await.expect("queued attachment");
+    }
+}
+
 #[tokio::test]
-async fn user_given_a_database_reset_and_unused_cleanup_when_attachments_are_not_selected_then_previously_referenced_files_are_retained(
+async fn user_given_only_queued_attachments_when_cleaning_unused_files_then_can_still_send_their_saved_images(
+) {
+    let (_root, database, storage) = fixture().await;
+    let source = storage.cache.join("clipboard/456.png");
+    fs::create_dir_all(source.parent().expect("parent")).expect("clipboard");
+    fs::write(&source, b"queued image").expect("source");
+    old(&source);
+    let (attachment, cached) = attach(&database, &storage, &source).await;
+    queued_attachment(&database, attachment, &source).await;
+    storage
+        .cleanup(SAFE_CATEGORIES.to_vec(), Vec::new())
+        .await
+        .expect("cleanup");
+    assert_eq!(fs::read(cached).expect("queued bytes"), b"queued image");
+    assert_eq!(fs::read(source).expect("queued original"), b"queued image");
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM attachments")
+            .fetch_one(database.pool())
+            .await
+            .unwrap(),
+        1
+    );
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_queued_attachments_when_deleting_all_attachments_then_keeps_prompts_without_dangling_file_references(
+) {
+    let (root, database, storage) = fixture().await;
+    let source = root.path().join("external.png");
+    fs::write(&source, b"queued image").expect("source");
+    let (attachment, cached) = attach(&database, &storage, &source).await;
+    queued_attachment(&database, attachment, &source).await;
+    selected_cleanup(&storage, vec![StorageCategory::Attachments])
+        .await
+        .expect("cleanup");
+    assert!(!cached.exists());
+    assert_eq!(
+        fs::read(source).expect("external original"),
+        b"queued image"
+    );
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT prompt,payload_json FROM session_pending_messages ORDER BY position",
+    )
+    .fetch_all(database.pool())
+    .await
+    .expect("pending prompts");
+    assert_eq!(rows.len(), 12);
+    for (prompt, payload) in rows {
+        assert_eq!(prompt, "keep queued text");
+        assert_eq!(
+            serde_json::from_str::<Value>(&payload).unwrap()["attachments"],
+            serde_json::json!([])
+        );
+    }
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_queued_prompts_when_clearing_messages_then_no_pending_content_or_orphaned_images_remain(
+) {
+    let (root, database, storage) = fixture().await;
+    let source = root.path().join("external.png");
+    fs::write(&source, b"queued image").expect("source");
+    let (attachment, cached) = attach(&database, &storage, &source).await;
+    queued_attachment(&database, attachment, &source).await;
+    storage
+        .clear_history(HistoryKind::Messages, Vec::new())
+        .await
+        .expect("clear messages");
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM session_pending_messages")
+            .fetch_one(database.pool())
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(!cached.exists());
+    assert_eq!(
+        fs::read(source).expect("external original"),
+        b"queued image"
+    );
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_database_and_unused_cleanup_when_attachments_are_not_selected_then_previously_referenced_files_are_retained(
 ) {
     let (root, database, storage) = fixture().await;
     let source = root.path().join("original.png");
@@ -119,18 +250,20 @@ async fn user_given_a_database_reset_and_unused_cleanup_when_attachments_are_not
             StorageCleanupSelection {
                 unused: true,
                 categories: vec![StorageCategory::Database],
+                ..Default::default()
             },
             Vec::new(),
             lease,
         )
         .await
-        .expect("database reset");
-    assert!(result.restart_required);
-    assert!(database.pool().is_closed());
+        .expect("database cleanup");
+    assert!(!result.restart_required);
+    assert!(!database.pool().is_closed());
     assert_eq!(
         fs::read(cached).expect("unselected attachment retained"),
         b"keep saved image"
     );
+    database.pool().close().await;
 }
 
 #[tokio::test]
@@ -214,11 +347,203 @@ async fn selected_cleanup(
             StorageCleanupSelection {
                 unused: false,
                 categories,
+                ..Default::default()
             },
             Vec::new(),
             lease,
         )
         .await
+}
+
+#[tokio::test]
+async fn user_given_old_and_recent_logs_when_clearing_older_than_a_week_then_keeps_recent_logs() {
+    let (root, database, storage) = fixture().await;
+    let logs = root.path().join("logs");
+    fs::create_dir(&logs).expect("logs");
+    let older = logs.join("old.log");
+    let recent = logs.join("recent.log");
+    fs::write(&older, b"old").expect("old log");
+    fs::write(&recent, b"recent").expect("recent log");
+    old(&older);
+    let lease = storage.exclusive().await.expect("lease");
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                categories: vec![StorageCategory::Logs],
+                older_than_days: HashMap::from([(StorageCategory::Logs, 7)]),
+                ..Default::default()
+            },
+            Vec::new(),
+            lease,
+        )
+        .await
+        .expect("cleanup");
+    assert_eq!(result.removed_files, 1);
+    assert!(!older.exists());
+    assert_eq!(fs::read(recent).expect("recent log"), b"recent");
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_conversations_when_clearing_only_messages_in_storage_then_keeps_sessions_and_settings(
+) {
+    let (_root, database, storage) = fixture().await;
+    sqlx::raw_sql("INSERT INTO sessions(id,session_id,title,model) VALUES(1,'keep','Keep','test'); INSERT INTO messages(id,session_id,role) VALUES(1,1,'user');")
+        .execute(database.pool()).await.expect("history");
+    let lease = storage.exclusive().await.expect("lease");
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                categories: vec![StorageCategory::Database],
+                history: Some(HistoryKind::Messages),
+                ..Default::default()
+            },
+            Vec::new(),
+            lease,
+        )
+        .await
+        .expect("cleanup");
+    assert!(!result.restart_required);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sessions")
+            .fetch_one(database.pool())
+            .await
+            .expect("sessions"),
+        1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM messages")
+            .fetch_one(database.pool())
+            .await
+            .expect("messages"),
+        0
+    );
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_old_activity_and_crash_logs_when_clearing_old_crashes_then_keeps_activity_and_recent_crashes(
+) {
+    let (root, database, storage) = fixture().await;
+    let logs = root.path().join("logs");
+    fs::create_dir_all(logs.join("crashes")).expect("logs");
+    let activity = logs.join("old.log");
+    let crash = logs.join("crashes/old.json");
+    let recent = logs.join("crashes/recent.json");
+    for path in [&activity, &crash, &recent] {
+        fs::write(path, b"log").expect("fixture");
+    }
+    old(&activity);
+    old(&crash);
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                unused: true,
+                categories: vec![StorageCategory::Logs],
+                log_scope: Some(LogScope::Crashes),
+                older_than_days: HashMap::from([(StorageCategory::Logs, 30)]),
+                ..Default::default()
+            },
+            Vec::new(),
+            storage.exclusive().await.expect("lease"),
+        )
+        .await
+        .expect("cleanup");
+    assert_eq!(result.removed_files, 1);
+    assert!(!crash.exists());
+    assert!(activity.exists());
+    assert!(recent.exists());
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_unsupported_cleanup_ranges_when_confirming_then_no_files_or_references_are_removed(
+) {
+    let (root, database, storage) = fixture().await;
+    fs::create_dir_all(root.path().join("logs")).expect("logs");
+    let log = root.path().join("logs/keep.log");
+    fs::write(&log, b"keep").expect("fixture");
+    old(&log);
+    for (category, days) in [
+        (StorageCategory::Logs, 0),
+        (StorageCategory::Logs, 1),
+        (StorageCategory::Attachments, 7),
+        (StorageCategory::Database, 30),
+    ] {
+        let result = storage
+            .cleanup_selected(
+                StorageCleanupSelection {
+                    categories: vec![StorageCategory::Logs],
+                    older_than_days: HashMap::from([(category, days)]),
+                    ..Default::default()
+                },
+                Vec::new(),
+                storage.exclusive().await.expect("lease"),
+            )
+            .await;
+        assert_eq!(
+            result.expect_err("invalid selection"),
+            "storage_invalid_path"
+        );
+        assert_eq!(fs::read(&log).expect("retained"), b"keep");
+    }
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_old_and_recent_attachments_when_deleting_old_files_then_keeps_recent_message_references(
+) {
+    let (root, database, storage) = fixture().await;
+    let source = root.path().join("older.png");
+    fs::write(&source, b"old saved bytes").expect("old source");
+    let (older_id, older_file) = attach(&database, &storage, &source).await;
+    let mut permissions = fs::metadata(&older_file)
+        .expect("permissions")
+        .permissions();
+    permissions.set_readonly(false);
+    fs::set_permissions(&older_file, permissions).expect("test-owned permissions");
+    old(&older_file);
+    files::mark_immutable(&older_file).expect("immutable");
+    let source_recent = root.path().join("recent.png");
+    fs::write(&source_recent, b"recent saved bytes").expect("recent source");
+    let (recent_id, recent_file) = attach(&database, &storage, &source_recent).await;
+    messages(&database, recent_id).await;
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                categories: vec![StorageCategory::Attachments],
+                older_than_days: HashMap::from([(StorageCategory::Attachments, 7)]),
+                ..Default::default()
+            },
+            Vec::new(),
+            storage.exclusive().await.expect("lease"),
+        )
+        .await
+        .expect("cleanup");
+    assert_eq!(result.failed_files, 0);
+    assert!(!older_file.exists());
+    assert_eq!(
+        fs::read(recent_file).expect("recent content"),
+        b"recent saved bytes"
+    );
+    assert!(source.exists());
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM attachments WHERE id=?")
+            .bind(older_id)
+            .fetch_one(database.pool())
+            .await
+            .expect("removed row"),
+        0
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM message_parts WHERE attachment_id=?")
+            .bind(recent_id)
+            .fetch_one(database.pool())
+            .await
+            .expect("recent associations"),
+        2
+    );
+    database.pool().close().await;
 }
 
 #[tokio::test]
@@ -331,7 +656,243 @@ async fn user_given_installed_assets_browser_data_and_recent_cache_when_selectin
 }
 
 #[tokio::test]
-async fn user_given_conversations_configuration_and_usage_when_deleting_database_contents_then_keeps_a_valid_empty_schema_and_requires_restart(
+async fn user_given_fonts_and_driver_assets_when_deleting_fonts_then_keeps_the_driver_and_reports_each_size(
+) {
+    let (root, database, storage) = fixture().await;
+    let font = root.path().join("assets/font/font.woff2");
+    let driver = root.path().join("computer-use/driver/cua-driver.exe");
+    for path in [&font, &driver] {
+        fs::create_dir_all(path.parent().expect("parent")).expect("directory");
+        fs::write(path, vec![8_u8; 8192]).expect("asset");
+    }
+    let summary = storage.scan(Vec::new()).await.expect("usage");
+    let assets = summary
+        .categories
+        .iter()
+        .find(|usage| usage.id == StorageCategory::Assets)
+        .expect("assets");
+    let fonts = assets
+        .parts
+        .iter()
+        .find(|part| part.id == StoragePart::Fonts)
+        .expect("font part");
+    let drivers = assets
+        .parts
+        .iter()
+        .find(|part| part.id == StoragePart::Drivers)
+        .expect("driver part");
+    assert!(fonts.bytes > 0);
+    assert!(drivers.bytes > 0);
+    assert_eq!(fonts.file_count, 1);
+    assert_eq!(drivers.file_count, 1);
+
+    let lease = storage.exclusive().await.expect("exclusive");
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                unused: false,
+                categories: vec![StorageCategory::Assets],
+                parts: HashMap::from([(StorageCategory::Assets, vec![StoragePart::Fonts])]),
+                ..Default::default()
+            },
+            Vec::new(),
+            lease,
+        )
+        .await
+        .expect("font cleanup");
+    assert!(!font.exists());
+    assert!(driver.exists());
+    assert!(result.restart_required);
+    assert_eq!(result.failed_files, 0);
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_activity_and_crash_logs_when_inspecting_then_sees_each_type_size() {
+    let (root, database, storage) = fixture().await;
+    let activity = root.path().join("logs/TouchAI_activity.log");
+    let crash = root.path().join("logs/crashes/TouchAI_crash.txt");
+    for path in [&activity, &crash] {
+        fs::create_dir_all(path.parent().expect("parent")).expect("directory");
+        fs::write(path, vec![5_u8; 8192]).expect("log");
+    }
+    let summary = storage.scan(Vec::new()).await.expect("usage");
+    let logs = summary
+        .categories
+        .iter()
+        .find(|usage| usage.id == StorageCategory::Logs)
+        .expect("logs");
+    let activity_part = logs
+        .parts
+        .iter()
+        .find(|part| part.id == StoragePart::Activity)
+        .expect("activity part");
+    let crashes_part = logs
+        .parts
+        .iter()
+        .find(|part| part.id == StoragePart::Crashes)
+        .expect("crash part");
+    assert!(activity_part.bytes > 0);
+    assert!(crashes_part.bytes > 0);
+    assert_eq!(activity_part.file_count, 1);
+    assert_eq!(crashes_part.file_count, 1);
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_conversations_messages_and_call_details_when_inspecting_cleanup_then_sees_a_size_for_every_database_part(
+) {
+    let (_root, database, storage) = fixture().await;
+    let content = "stored history ".repeat(8_000);
+    sqlx::query("INSERT INTO sessions(session_id,title,model) VALUES('sized','Sized','fixture')")
+        .execute(database.pool())
+        .await
+        .expect("session");
+    sqlx::query("INSERT INTO messages(id,session_id,role) VALUES(1,1,'user')")
+        .execute(database.pool())
+        .await
+        .expect("message");
+    sqlx::query(
+        "INSERT INTO message_parts(message_id,type,content,sort_order) VALUES(1,'text',?,0)",
+    )
+    .bind(&content)
+    .execute(database.pool())
+    .await
+    .expect("message part");
+    sqlx::query(
+        "INSERT INTO session_turns(id,session_id,task_id,prompt_snapshot_json) VALUES(1,1,'task',?)",
+    )
+    .bind(serde_json::json!({ "userPrompt": content }).to_string())
+    .execute(database.pool())
+    .await
+    .expect("turn");
+    sqlx::query(
+        "INSERT INTO session_turn_attempts(turn_id,attempt_index,checkpoint_json,delivery_manifest_json) VALUES(1,1,'{}','{}')",
+    )
+    .execute(database.pool())
+    .await
+    .expect("attempt");
+
+    let summary = storage.scan(Vec::new()).await.expect("usage");
+    let parts = &summary
+        .categories
+        .iter()
+        .find(|usage| usage.id == StorageCategory::Database)
+        .expect("database")
+        .parts;
+    let bytes = |part: StoragePart| {
+        parts
+            .iter()
+            .find(|usage| usage.id == part)
+            .expect("database part")
+            .bytes
+    };
+    assert!(bytes(StoragePart::Sessions) > 0);
+    assert!(bytes(StoragePart::Turns) > 0);
+    assert!(parts
+        .iter()
+        .find(|usage| usage.id == StoragePart::Settings)
+        .is_some());
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_every_legacy_database_part_when_deleting_then_settings_and_data_are_preserved()
+{
+    let (_root, database, storage) = fixture().await;
+    sqlx::query("INSERT INTO sessions(session_id,title,model) VALUES('gone','Gone','fixture')")
+        .execute(database.pool())
+        .await
+        .expect("session");
+    sqlx::query("INSERT INTO messages(id,session_id,role) VALUES(1,1,'user')")
+        .execute(database.pool())
+        .await
+        .expect("message");
+    sqlx::query("INSERT INTO settings(key,value) VALUES('gone-key','gone-value')")
+        .execute(database.pool())
+        .await
+        .expect("setting");
+    let lease = storage.exclusive().await.expect("exclusive");
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                unused: false,
+                categories: vec![StorageCategory::Database],
+                parts: HashMap::from([(
+                    StorageCategory::Database,
+                    vec![
+                        StoragePart::Settings,
+                        StoragePart::Sessions,
+                        StoragePart::Turns,
+                        StoragePart::Usage,
+                    ],
+                )]),
+                ..Default::default()
+            },
+            Vec::new(),
+            lease,
+        )
+        .await
+        .expect_err("settings are protected");
+    assert_eq!(result, "storage_settings_protected");
+    for table in ["settings", "sessions", "messages"] {
+        let count: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+                .fetch_one(database.pool())
+                .await
+                .expect("count");
+        assert_eq!(count, 1, "{table}");
+    }
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_settings_and_conversations_when_deleting_only_settings_then_refuses_and_keeps_both(
+) {
+    let (_root, database, storage) = fixture().await;
+    sqlx::query("INSERT INTO sessions(session_id,title,model) VALUES('keep','Keep','fixture')")
+        .execute(database.pool())
+        .await
+        .expect("session");
+    sqlx::query("INSERT INTO settings(key,value) VALUES('fixture-key','fixture-value')")
+        .execute(database.pool())
+        .await
+        .expect("setting");
+
+    let lease = storage.exclusive().await.expect("exclusive");
+    let result = storage
+        .cleanup_selected(
+            StorageCleanupSelection {
+                unused: false,
+                categories: vec![StorageCategory::Database],
+                parts: HashMap::from([(StorageCategory::Database, vec![StoragePart::Settings])]),
+                ..Default::default()
+            },
+            Vec::new(),
+            lease,
+        )
+        .await
+        .expect_err("settings are protected");
+    assert_eq!(result, "storage_settings_protected");
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT value FROM settings WHERE key='fixture-key'")
+            .fetch_one(database.pool())
+            .await
+            .expect("settings"),
+        "fixture-value"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sessions")
+            .fetch_one(database.pool())
+            .await
+            .expect("sessions"),
+        1
+    );
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_conversations_configuration_and_usage_when_deleting_database_contents_then_keeps_configuration_and_a_valid_schema(
 ) {
     let (_root, database, storage) = fixture().await;
     sqlx::raw_sql("INSERT INTO sessions(session_id,title,model) VALUES('history','private conversation','fixture'); INSERT INTO settings(key,value) VALUES('private-setting','private value'); INSERT INTO statistics(key,value) VALUES('usage_rollup_baseline','[]');").execute(database.pool()).await.expect("personal data");
@@ -341,23 +902,23 @@ async fn user_given_conversations_configuration_and_usage_when_deleting_database
         .expect("migrations");
     let result = selected_cleanup(&storage, vec![StorageCategory::Database])
         .await
-        .expect("database reset");
-    assert!(result.restart_required);
+        .expect("database cleanup");
+    assert!(!result.restart_required);
     assert_eq!(result.failed_files, 0);
-    assert!(database.pool().is_closed());
+    assert!(!database.pool().is_closed());
     let mut reopened = SqliteConnection::connect_with(
         &SqliteConnectOptions::new()
             .filename(database.database_path())
             .read_only(true),
     )
     .await
-    .expect("inspect committed reset");
+    .expect("inspect committed cleanup");
     for table in [
         "sessions",
-        "settings",
-        "statistics",
-        "providers",
-        "built_in_tools",
+        "messages",
+        "session_turns",
+        "usage_daily_rollups",
+        "quick_search_click_stats",
     ] {
         assert_eq!(
             sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
@@ -369,6 +930,13 @@ async fn user_given_conversations_configuration_and_usage_when_deleting_database
             0
         );
     }
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT value FROM settings WHERE key='private-setting'")
+            .fetch_one(&mut reopened)
+            .await
+            .expect("configuration retained"),
+        "private value"
+    );
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM migrations")
             .fetch_one(&mut reopened)
@@ -385,6 +953,7 @@ async fn user_given_conversations_configuration_and_usage_when_deleting_database
     );
     assert!(database.database_path().exists());
     reopened.close().await.expect("close inspection");
+    database.pool().close().await;
 }
 
 #[tokio::test]
@@ -448,6 +1017,7 @@ async fn user_given_overlapping_unused_and_selected_categories_when_deleting_the
             StorageCleanupSelection {
                 unused: true,
                 categories: vec![StorageCategory::Thumbnails],
+                ..Default::default()
             },
             Vec::new(),
             lease,
@@ -1012,7 +1582,8 @@ async fn user_given_compressed_cache_files_when_scanning_then_sees_compressed_al
     fs::write(&image, vec![0_u8; 1024 * 1024]).expect("compressible fixture");
     let compressed = std::process::Command::new("compact.exe")
         .args(["/C", "/F", "/Q"])
-        .arg(&image)
+        .current_dir(&directory)
+        .arg(image.file_name().expect("fixture name"))
         .output()
         .expect("Windows file compression");
     assert!(

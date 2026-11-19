@@ -32,6 +32,14 @@ pub(super) struct ClipboardImageCache {
 }
 
 impl ClipboardImageCache {
+    #[cfg(all(test, windows))]
+    pub(super) fn for_tests(image_dir: PathBuf) -> Self {
+        Self {
+            image_dir,
+            http_client: HttpClient::new(),
+        }
+    }
+
     /// 初始化剪贴板图片缓存。
     pub(super) fn initialize() -> Result<Self, String> {
         let image_dir = app_directory_path(AppDirectory::Cache)?.join("clipboard");

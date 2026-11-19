@@ -5,11 +5,12 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
+    time::SystemTime,
 };
 
 use sha2::{Digest, Sha256};
 
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct FileIdentity {
     pub volume: u64,
     pub id: [u8; 16],
@@ -241,7 +242,7 @@ fn hash_reader(reader: &mut impl Read) -> io::Result<String> {
     Ok(hex_digest(&hasher.finalize()))
 }
 
-fn hex_digest(bytes: &[u8]) -> String {
+pub(super) fn hex_digest(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     let mut output = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
@@ -256,10 +257,14 @@ pub(crate) fn physical_file(path: &Path) -> Result<PhysicalFile, String> {
     physical_handle(&file)
 }
 
-#[cfg(unix)]
 pub(crate) fn physical_handle(file: &File) -> Result<PhysicalFile, String> {
-    use std::os::unix::fs::MetadataExt;
     let metadata = file.metadata().map_err(|_| "storage_io_failed")?;
+    physical_metadata(file, &metadata)
+}
+
+#[cfg(unix)]
+fn physical_metadata(_file: &File, metadata: &fs::Metadata) -> Result<PhysicalFile, String> {
+    use std::os::unix::fs::MetadataExt;
     let mut id = [0_u8; 16];
     id[..8].copy_from_slice(&metadata.ino().to_le_bytes());
     Ok(PhysicalFile {
@@ -273,7 +278,7 @@ pub(crate) fn physical_handle(file: &File) -> Result<PhysicalFile, String> {
 }
 
 #[cfg(windows)]
-pub(crate) fn physical_handle(file: &File) -> Result<PhysicalFile, String> {
+fn physical_metadata(file: &File, metadata: &fs::Metadata) -> Result<PhysicalFile, String> {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::{
         Foundation::HANDLE,
@@ -311,10 +316,7 @@ pub(crate) fn physical_handle(file: &File) -> Result<PhysicalFile, String> {
         })
     });
     use std::os::windows::fs::MetadataExt;
-    let attributes = file
-        .metadata()
-        .map_err(|_| "storage_io_failed")?
-        .file_attributes();
+    let attributes = metadata.file_attributes();
     let mut allocated = standard.AllocationSize.max(0) as u64;
     if attributes & (FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_SPARSE_FILE).0 != 0 {
         let mut compression = FILE_COMPRESSION_INFO::default();
@@ -337,10 +339,10 @@ pub(crate) fn physical_handle(file: &File) -> Result<PhysicalFile, String> {
 }
 
 #[cfg(not(any(unix, windows)))]
-pub(crate) fn physical_handle(file: &File) -> Result<PhysicalFile, String> {
+fn physical_metadata(_file: &File, metadata: &fs::Metadata) -> Result<PhysicalFile, String> {
     Ok(PhysicalFile {
         identity: None,
-        allocated: file.metadata().map_err(|_| "storage_io_failed")?.len(),
+        allocated: metadata.len(),
         links: 0,
     })
 }
@@ -388,17 +390,27 @@ pub(crate) fn available_space(path: &Path) -> Result<u64, String> {
 }
 
 /// No reparse point is traversed. An incomplete walk must never become a deletion plan.
+#[cfg(any(not(windows), test))]
 pub(crate) fn walk(root: &Path, limit: usize) -> Result<Vec<PathBuf>, String> {
+    walk_entries(root, limit, false)
+}
+
+pub(crate) fn walk_entries(
+    root: &Path,
+    limit: usize,
+    include_directories: bool,
+) -> Result<Vec<PathBuf>, String> {
     validate_path(root)?;
     if !root.exists() {
         return Ok(Vec::new());
     }
-    let mut stack = vec![(root.to_path_buf(), 0_usize)];
+    let mut directories = Vec::new();
+    let mut next = Some(root.to_path_buf());
     let mut files = Vec::new();
     let mut visited = 0_usize;
-    while let Some((path, depth)) = stack.pop() {
+    while let Some(path) = next {
         visited += 1;
-        if visited > limit || depth > 64 {
+        if visited > limit || directories.len() > 64 {
             return Err("storage_scan_incomplete".into());
         }
         let metadata = fs::symlink_metadata(&path).map_err(|_| "storage_scan_incomplete")?;
@@ -408,13 +420,137 @@ pub(crate) fn walk(root: &Path, limit: usize) -> Result<Vec<PathBuf>, String> {
         if metadata.is_file() {
             files.push(path);
         } else if metadata.is_dir() {
-            for entry in fs::read_dir(&path).map_err(|_| "storage_scan_incomplete")? {
-                let entry = entry.map_err(|_| "storage_scan_incomplete")?;
-                stack.push((entry.path(), depth + 1));
+            if include_directories {
+                files.push(path.clone());
             }
+            directories.push(fs::read_dir(&path).map_err(|_| "storage_scan_incomplete")?);
         }
+        next = loop {
+            let Some(directory) = directories.last_mut() else {
+                break None;
+            };
+            match directory.next() {
+                Some(entry) => break Some(entry.map_err(|_| "storage_scan_incomplete")?.path()),
+                None => {
+                    directories.pop();
+                }
+            }
+        };
     }
     Ok(files)
+}
+
+fn scan_file(path: &Path) -> Result<(PhysicalFile, SystemTime), String> {
+    #[cfg(not(windows))]
+    validate_path(path)?;
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0);
+    }
+    let file = options.open(path).map_err(|_| "storage_io_failed")?;
+    let metadata = file.metadata().map_err(|_| "storage_io_failed")?;
+    if is_reparse(&metadata) || !metadata.is_file() {
+        return Err("storage_invalid_path".into());
+    }
+    Ok((
+        physical_metadata(&file, &metadata)?,
+        metadata.modified().unwrap_or_else(|_| SystemTime::now()),
+    ))
+}
+
+#[cfg(windows)]
+fn pin_directory(path: &Path) -> Result<File, String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    let directory = OpenOptions::new()
+        .read(true)
+        .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
+        .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
+        .open(path)
+        .map_err(|_| "storage_invalid_path")?;
+    let metadata = directory.metadata().map_err(|_| "storage_invalid_path")?;
+    if is_reparse(&metadata) || !metadata.is_dir() {
+        return Err("storage_invalid_path".into());
+    }
+    Ok(directory)
+}
+
+pub(super) fn scan_files<T>(
+    root: &Path,
+    limit: usize,
+    mut visit: impl FnMut(PathBuf, Result<(PhysicalFile, SystemTime), String>) -> T,
+) -> Result<Vec<T>, String> {
+    #[cfg(not(windows))]
+    {
+        return Ok(walk(root, limit)?
+            .into_iter()
+            .map(|path| {
+                let result = scan_file(&path);
+                visit(path, result)
+            })
+            .collect());
+    }
+    #[cfg(windows)]
+    {
+        validate_path(root)?;
+        let metadata = match fs::symlink_metadata(root) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(_) => return Err("storage_scan_incomplete".into()),
+        };
+        let _parents = root
+            .parent()
+            .into_iter()
+            .flat_map(Path::ancestors)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .map(pin_directory)
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut directories: Vec<(fs::ReadDir, File)> = Vec::new();
+        let mut next = Some((root.to_path_buf(), metadata));
+        let mut files = Vec::new();
+        let mut visited = 0_usize;
+        while let Some((path, metadata)) = next {
+            visited += 1;
+            if visited > limit || directories.len() > 64 {
+                return Err("storage_scan_incomplete".into());
+            }
+            if is_reparse(&metadata) {
+                return Err("storage_invalid_path".into());
+            }
+            if metadata.is_file() {
+                let result = scan_file(&path);
+                files.push(visit(path, result));
+            } else if metadata.is_dir() {
+                let pinned = pin_directory(&path)?;
+                let entries = fs::read_dir(&path).map_err(|_| "storage_scan_incomplete")?;
+                directories.push((entries, pinned));
+            }
+            next = loop {
+                let Some((directory, _pinned)) = directories.last_mut() else {
+                    break None;
+                };
+                match directory.next() {
+                    Some(entry) => {
+                        let entry = entry.map_err(|_| "storage_scan_incomplete")?;
+                        let metadata = entry.metadata().map_err(|_| "storage_scan_incomplete")?;
+                        break Some((entry.path(), metadata));
+                    }
+                    None => {
+                        directories.pop();
+                    }
+                }
+            };
+        }
+        Ok(files)
+    }
 }
 
 pub(crate) fn unique_allocated(paths: &[PathBuf]) -> Result<u64, String> {
@@ -768,8 +904,11 @@ pub(crate) fn remove_owned(
         use std::{
             ffi::CString,
             os::{
-                fd::AsRawFd,
-                unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+                fd::{AsRawFd, FromRawFd},
+                unix::{
+                    ffi::OsStrExt,
+                    fs::{MetadataExt, OpenOptionsExt},
+                },
             },
         };
         let parent = path.parent().ok_or("storage_invalid_path")?;
@@ -791,7 +930,6 @@ pub(crate) fn remove_owned(
                 if fd < 0 {
                     return Err("storage_invalid_path".into());
                 }
-                use std::os::fd::FromRawFd;
                 directory = unsafe { File::from_raw_fd(fd) };
             }
         }
@@ -807,46 +945,99 @@ pub(crate) fn remove_owned(
         if fd < 0 {
             return Err("storage_io_failed".into());
         }
-        use std::os::fd::FromRawFd;
         let file = unsafe { File::from_raw_fd(fd) };
         if physical_handle(&file)?.identity.as_ref() != Some(expected) {
             return Err("storage_invalid_path".into());
         }
-        // Rename to a private name first: unlinking the leaf after checking a separate
-        // handle would delete whatever another process placed there in the meantime.
         let quarantine_name = format!(".storage-delete-{}", uuid::Uuid::new_v4());
         let quarantine =
             CString::new(quarantine_name.as_bytes()).map_err(|_| "storage_invalid_path")?;
-        if unsafe {
-            libc::renameat(
-                directory.as_raw_fd(),
-                leaf.as_ptr(),
-                directory.as_raw_fd(),
-                quarantine.as_ptr(),
-            )
-        } != 0
-        {
+        if unsafe { libc::mkdirat(directory.as_raw_fd(), quarantine.as_ptr(), 0o700) } != 0 {
             return Err("storage_io_failed".into());
         }
         let quarantine_fd = unsafe {
             libc::openat(
                 directory.as_raw_fd(),
                 quarantine.as_ptr(),
-                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             )
         };
         if quarantine_fd < 0 {
             return Err("storage_io_failed".into());
         }
-        let quarantined = unsafe { File::from_raw_fd(quarantine_fd) };
+        let quarantine_directory = unsafe { File::from_raw_fd(quarantine_fd) };
+        let quarantine_metadata = quarantine_directory
+            .metadata()
+            .map_err(|_| "storage_io_failed")?;
+        if quarantine_metadata.uid() != unsafe { libc::geteuid() }
+            || quarantine_metadata.mode() & 0o077 != 0
+        {
+            return Err("storage_invalid_path".into());
+        }
+        #[cfg(test)]
+        tests::before_rename(path);
+        if unsafe {
+            libc::renameat(
+                directory.as_raw_fd(),
+                leaf.as_ptr(),
+                quarantine_directory.as_raw_fd(),
+                leaf.as_ptr(),
+            )
+        } != 0
+        {
+            return Err("storage_io_failed".into());
+        }
+        let entry_fd = unsafe {
+            libc::openat(
+                quarantine_directory.as_raw_fd(),
+                leaf.as_ptr(),
+                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
+            )
+        };
+        if entry_fd < 0 {
+            return Err("storage_io_failed".into());
+        }
+        let quarantined = unsafe { File::from_raw_fd(entry_fd) };
         if physical_handle(&quarantined)?.identity.as_ref() != Some(expected) {
             // Never delete or overwrite whoever won the name race; leave it recoverable.
             return Err("storage_invalid_path".into());
         }
-        drop(quarantined);
-        drop(file);
-        if unsafe { libc::unlinkat(directory.as_raw_fd(), quarantine.as_ptr(), 0) } != 0 {
+        #[cfg(test)]
+        tests::before_unlink(&parent.join(&quarantine_name));
+        if unsafe { libc::unlinkat(quarantine_directory.as_raw_fd(), leaf.as_ptr(), 0) } != 0 {
             return Err("storage_io_failed".into());
+        }
+        let mut remaining = std::mem::MaybeUninit::<libc::stat>::uninit();
+        if unsafe {
+            libc::fstatat(
+                directory.as_raw_fd(),
+                quarantine.as_ptr(),
+                remaining.as_mut_ptr(),
+                libc::AT_SYMLINK_NOFOLLOW,
+            )
+        } == 0
+        {
+            let remaining = unsafe { remaining.assume_init() };
+            if remaining.st_dev as u64 == quarantine_metadata.dev()
+                && remaining.st_ino as u64 == quarantine_metadata.ino()
+                && unsafe {
+                    libc::unlinkat(
+                        directory.as_raw_fd(),
+                        quarantine.as_ptr(),
+                        libc::AT_REMOVEDIR,
+                    )
+                } != 0
+            {
+                log::warn!(
+                    "Storage deletion could not remove its quarantine directory: {}",
+                    io::Error::last_os_error()
+                );
+            }
+        } else {
+            let error = io::Error::last_os_error();
+            if error.kind() != io::ErrorKind::NotFound {
+                log::warn!("Storage deletion could not inspect its quarantine directory: {error}");
+            }
         }
         return Ok(());
     }
@@ -912,3 +1103,7 @@ pub(crate) fn remove_owned(
     #[cfg(not(any(unix, windows)))]
     Err("storage_io_failed".into())
 }
+
+#[cfg(all(test, unix))]
+#[path = "files_tests.rs"]
+mod tests;

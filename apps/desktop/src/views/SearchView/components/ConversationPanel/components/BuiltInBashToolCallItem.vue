@@ -624,7 +624,7 @@
         display: inline-flex;
         align-items: center;
         margin-right: 0.3rem;
-        color: var(--color-primary-400);
+        color: var(--color-text-tertiary);
 
         .tool-call-compressed-icon-svg {
             width: 0.85em;
@@ -695,7 +695,7 @@
     .tool-call-bash-panel-header-duration {
         font-size: 10px;
         line-height: 1.3;
-        color: rgb(128, 121, 113);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-command-toggle,
@@ -735,7 +735,7 @@
         line-height: 1.65;
         white-space: pre-wrap;
         word-break: break-word;
-        color: rgb(48, 44, 40);
+        color: var(--color-text-primary);
         user-select: none;
         -webkit-user-select: none;
         -moz-user-select: none;
@@ -768,16 +768,16 @@
 
     .tool-call-bash-prompt {
         margin-right: 0.35ch;
-        color: rgb(128, 121, 113);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-token--command {
-        color: rgb(54, 47, 42);
+        color: var(--color-text-primary);
         font-weight: 700;
     }
 
     .tool-call-bash-token--flag {
-        color: rgb(118, 92, 64);
+        color: var(--color-text-secondary);
     }
 
     .tool-call-bash-token--string {
@@ -789,15 +789,15 @@
     }
 
     .tool-call-bash-token--operator {
-        color: rgb(158, 150, 141);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-token--path {
-        color: rgb(124, 88, 60);
+        color: var(--color-text-secondary);
     }
 
     .tool-call-bash-token--plain {
-        color: rgb(90, 86, 81);
+        color: var(--color-text-secondary);
     }
 
     .tool-call-bash-output {
@@ -808,7 +808,7 @@
         font-family: var(--font-mono);
         font-size: 11px;
         line-height: 1.58;
-        color: rgb(96, 92, 87);
+        color: var(--color-text-secondary);
         white-space: pre-wrap;
         word-break: break-word;
         user-select: none;
@@ -818,7 +818,7 @@
     }
 
     .tool-call-bash-output--empty {
-        color: rgb(157, 149, 140);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-status-text {
@@ -826,7 +826,7 @@
         font-size: 10px;
         line-height: 1.3;
         font-weight: 500;
-        color: rgb(102, 96, 89);
+        color: var(--color-text-secondary);
     }
 
     .tool-call-bash-status--running {
@@ -834,15 +834,15 @@
     }
 
     .tool-call-bash-status--completed {
-        color: rgb(102, 96, 89);
+        color: var(--color-text-secondary);
     }
 
     .tool-call-bash-status--cancelled {
-        color: rgb(128, 122, 115);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-status--error,
     .tool-call-bash-status--rejected {
-        color: rgb(126, 99, 72);
+        color: var(--color-text-danger);
     }
 </style>

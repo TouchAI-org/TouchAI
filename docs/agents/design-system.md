@@ -38,6 +38,8 @@ generates utilities for custom properties declared there. Component tokens live 
 - **Ramps stay continuous.** Add a missing step instead of skipping one.
 - **No arbitrary values in class names.** `bg-[#…]`, `text-[Npx]`, `rounded-[…]`,
   `p-[…]` and `z-[…]` are drift. If a value is genuinely missing, add a token.
+- **Text is neutral.** Use `text-text-*`, `text-foreground`, `text-muted-foreground`, or
+  `text-neutral-*`. The warm `primary` ramp is for surfaces and actions, never for copy.
 - **Never override a Tailwind default with a different meaning.** `--radius-sm/md/lg`
   are deliberately 8/10/12px because many call sites depend on them; changing one
   moves every screen.

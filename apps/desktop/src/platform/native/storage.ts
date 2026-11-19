@@ -1,78 +1,73 @@
+import { Channel } from '@tauri-apps/api/core';
+
+import {
+    type DataLocationInfo,
+    SAFE_STORAGE_CATEGORIES,
+    type StorageCategory,
+    type StorageCleanupResult,
+    type StorageCleanupSelection,
+    type StorageCompactionResult,
+    type StorageHistoryKind,
+    type StorageItemsPage,
+    type StorageItemsQuery,
+    type StoragePublishedAttachment,
+    type StorageScanProgress,
+    type StorageSummary,
+} from '@/contracts/storage';
+
 import { invoke } from './invoke';
 
-export type StorageCategory =
-    | 'attachments'
-    | 'clipboard'
-    | 'thumbnails'
-    | 'temporary'
-    | 'recordings'
-    | 'logs'
-    | 'database'
-    | 'assets'
-    | 'browser';
-export type StorageHistoryKind = 'sessions' | 'messages' | 'turns';
-
-export interface StorageCategoryUsage {
-    id: StorageCategory;
-    bytes: number;
-    reclaimableBytes: number;
-    fileCount: number;
-}
-
-export interface StorageSummary {
-    categories: StorageCategoryUsage[];
-    totalBytes: number;
-    reclaimableBytes: number;
-    databaseFreeBytes: number;
-    warnings: string[];
-    busy: boolean;
-}
-
-export interface StorageCleanupResult {
-    removedFiles: number;
-    releasedBytes: number;
-    pendingBytes: number;
-    failedFiles: number;
-    failures: { path: string; code: string }[];
-    summary: StorageSummary;
-    restartRequired?: boolean;
-}
-
-export interface StorageCleanupSelection {
-    unused: boolean;
-    categories: StorageCategory[];
-}
-
-export interface StorageCompactionResult {
-    beforeBytes: number;
-    afterBytes: number;
-    releasedBytes: number;
-}
-
-export interface StoragePublishedAttachment {
-    hash: string;
-    path: string;
-    size: number;
-}
-
-export const SAFE_STORAGE_CATEGORIES: readonly StorageCategory[] = [
-    'attachments',
-    'clipboard',
-    'thumbnails',
-    'temporary',
-];
+export type {
+    DataLocationInfo,
+    StorageCategory,
+    StorageCategoryUsage,
+    StorageCleanupResult,
+    StorageCleanupSelection,
+    StorageCompactionResult,
+    StorageHistoryKind,
+    StoragePublishedAttachment,
+    StorageSummary,
+} from '@/contracts/storage';
+export { SAFE_STORAGE_CATEGORIES } from '@/contracts/storage';
 
 export const storage = {
-    scan(): Promise<StorageSummary> {
-        return invoke('storage_scan');
+    getLocation(): Promise<DataLocationInfo> {
+        return invoke('storage_get_location');
+    },
+    scheduleMove(destination: string): Promise<DataLocationInfo> {
+        return invoke('storage_schedule_move', { destination });
+    },
+    cancelMove(): Promise<DataLocationInfo> {
+        return invoke('storage_cancel_move');
+    },
+    async scan(onProgress?: (progress: StorageScanProgress) => void): Promise<StorageSummary> {
+        if (!onProgress) return invoke('storage_scan');
+        const progress = new Channel<StorageScanProgress>(onProgress);
+        try {
+            return await invoke('storage_scan', { progress });
+        } finally {
+            progress.onmessage = () => {};
+        }
+    },
+    listItems(query: StorageItemsQuery): Promise<StorageItemsPage> {
+        return invoke('storage_list_items', { query });
+    },
+    clearItems(): Promise<void> {
+        return invoke('storage_clear_items');
     },
     cleanup(
         categories: StorageCategory[] = [...SAFE_STORAGE_CATEGORIES]
     ): Promise<StorageCleanupResult> {
         return invoke('storage_cleanup', { categories });
     },
-    cleanupSelected(selection: StorageCleanupSelection): Promise<StorageCleanupResult> {
-        return invoke('storage_cleanup_selected', { selection });
+    cleanupSelected(
+        selection: StorageCleanupSelection,
+        operationId?: string
+    ): Promise<StorageCleanupResult> {
+        return invoke('storage_cleanup_selected', {
+            selection,
+            ...(operationId ? { operationId } : {}),
+        });
     },
     compactDatabase(): Promise<StorageCompactionResult> {
         return invoke('storage_compact_database');

@@ -49,6 +49,10 @@ export interface AgentSessionExecution {
 
 export interface AgentSessionHost {
     execution: AgentSessionExecution;
+    storage?: {
+        acquire(): Promise<() => Promise<void>>;
+        retain(paths: string[]): Promise<(() => Promise<void>) | null>;
+    };
     pendingMessages?: PendingMessageStore;
     beforeStart(): Promise<void>;
     loadHistory(sessionId: number): Promise<SessionMessage[]>;

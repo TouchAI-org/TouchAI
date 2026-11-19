@@ -403,11 +403,14 @@ export const getUsageSummary = async (
 export const getUsageDashboardSnapshot = async (
     filter: UsageFilter,
     taskIds: string[],
-    dimension: 'model' | 'provider' = 'model'
+    dimension: 'model' | 'provider' = 'model',
+    includeArchive = false
 ): Promise<{
     summary: UsageSummary;
     liveTurns: UsageLiveTurn[];
     trend: { bucket: UsageBucket; bucketMs: number; points: UsageTrendPoint[] };
+    baselineTrend: { bucket: 'day'; points: UsageTrendPoint[] } | null;
+    archiveTrend: { bucket: 'day'; points: UsageTrendPoint[] } | null;
 }> =>
     db.transaction(
         async (tx) => {
@@ -427,7 +430,10 @@ export const getUsageDashboardSnapshot = async (
                       .all()
                 : [];
             const trend = await getUsageTrend(filter, dimension, tx);
-            return { summary, liveTurns, trend };
+            const readArchive = includeArchive && canUseUsageArchive(filter);
+            const baselineTrend = readArchive ? await getUsageBaselineTrend(dimension, tx) : null;
+            const archiveTrend = readArchive ? await getUsageTrendFromArchive(dimension, tx) : null;
+            return { summary, liveTurns, trend, baselineTrend, archiveTrend };
         },
         { behavior: 'deferred' }
     );
@@ -561,14 +567,19 @@ function formatBucketKey(at: Date, bucket: UsageBucket): string {
  * Only valid without a model or provider filter: the rollup stores names rather
  * than ids and cannot take part in id-based filtering.
  */
-export const getUsageTrendFromArchive = async (): Promise<{
+export const getUsageTrendFromArchive = async (
+    dimension: 'model' | 'provider' = 'model',
+    database: DatabaseExecutor = db
+): Promise<{
     bucket: 'day';
     points: UsageTrendPoint[];
 }> => {
-    const rows = await db
+    const groupName =
+        dimension === 'provider' ? usageDailyRollups.provider_name : usageDailyRollups.model_name;
+    const rows = await database
         .select({
             key: usageDailyRollups.day,
-            groupName: usageDailyRollups.model_name,
+            groupName,
             requests: sql<number>`coalesce(sum(${usageDailyRollups.request_count}), 0)`,
             tokens: sql<number>`coalesce(sum(
                 ${usageDailyRollups.input_tokens} + ${usageDailyRollups.output_tokens}
@@ -577,7 +588,7 @@ export const getUsageTrendFromArchive = async (): Promise<{
             costMicros: sql<number>`coalesce(sum(${usageDailyRollups.total_cost_micros}), 0)`,
         })
         .from(usageDailyRollups)
-        .groupBy(usageDailyRollups.day, usageDailyRollups.model_name)
+        .groupBy(usageDailyRollups.day, groupName)
         .orderBy(usageDailyRollups.day)
         .all();
 
@@ -585,11 +596,14 @@ export const getUsageTrendFromArchive = async (): Promise<{
 };
 
 /** Archived totals are immutable once a turn detail is cleared. */
-export const getUsageBaselineTrend = async (): Promise<{
+export const getUsageBaselineTrend = async (
+    dimension: 'model' | 'provider' = 'model',
+    database: DatabaseExecutor = db
+): Promise<{
     bucket: 'day';
     points: UsageTrendPoint[];
 }> => {
-    const stored = await db
+    const stored = await database
         .select({ value: statistics.value })
         .from(statistics)
         .where(eq(statistics.key, 'usage_rollup_baseline'))
@@ -618,10 +632,11 @@ export const getUsageBaselineTrend = async (): Promise<{
         const output = number(record.output_tokens);
         const read = number(record.cache_read_tokens);
         const write = number(record.cache_write_tokens);
+        const groupName = record[dimension === 'provider' ? 'provider_name' : 'model_name'];
         return [
             {
                 key: record.day,
-                groupName: typeof record.model_name === 'string' ? record.model_name : '—',
+                groupName: typeof groupName === 'string' ? groupName : '—',
                 requests: number(record.request_count),
                 tokens: input + output + read + write,
                 costMicros: number(record.total_cost_micros),
@@ -641,32 +656,41 @@ function foldTrendRows(
         costMicros: number;
     }>
 ): UsageTrendPoint[] {
-    const byBucket = new Map<string, UsageTrendPoint>();
+    const byBucket = new Map<
+        string,
+        { point: UsageTrendPoint; segments: Map<string, UsageTrendSegment> }
+    >();
     for (const row of rows) {
-        let point = byBucket.get(row.key);
-        if (!point) {
-            point = { key: row.key, requests: 0, tokens: 0, costMicros: 0, segments: [] };
-            byBucket.set(row.key, point);
+        let bucket = byBucket.get(row.key);
+        if (!bucket) {
+            bucket = {
+                point: { key: row.key, requests: 0, tokens: 0, costMicros: 0, segments: [] },
+                segments: new Map(),
+            };
+            byBucket.set(row.key, bucket);
         }
-
+        const { point, segments } = bucket;
         point.requests += row.requests;
         point.tokens += row.tokens;
         point.costMicros += row.costMicros;
-        point.segments.push({
-            // The archive stores names, not ids.
+        const name = row.groupName || '—';
+        const segment = segments.get(name) ?? {
             groupId: null,
-            name: row.groupName || '—',
-            requests: row.requests,
-            tokens: row.tokens,
-            costMicros: row.costMicros,
-        });
+            name,
+            requests: 0,
+            tokens: 0,
+            costMicros: 0,
+        };
+        segment.requests += row.requests;
+        segment.tokens += row.tokens;
+        segment.costMicros += row.costMicros;
+        segments.set(name, segment);
     }
 
-    for (const point of byBucket.values()) {
-        point.segments.sort((left, right) => right.tokens - left.tokens);
-    }
-
-    return [...byBucket.values()];
+    return [...byBucket.values()].map(({ point, segments }) => ({
+        ...point,
+        segments: [...segments.values()].sort((left, right) => right.tokens - left.tokens),
+    }));
 }
 
 /** The archive cannot serve a filtered trend; it has no id dimension. */

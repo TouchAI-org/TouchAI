@@ -1,14 +1,14 @@
-import type { DatabaseQueryRequest } from '@services/NativeService/database';
+import { createDataManagementWindowFixture } from '@tests/utils/dataManagementWindow';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 
-import { MetaKey, StatisticKey } from '@/database/schema';
+import StatusDialog from '@/components/StatusDialog.vue';
+import { MetaKey } from '@/database/schema';
 import { setLocale } from '@/i18n';
 import BadgedLogo from '@/views/SettingsView/components/AiServices/components/BadgedLogo.vue';
 import BackupScopeDialog from '@/views/SettingsView/components/DataManagement/components/BackupScopeDialog.vue';
-import ProgressDialog from '@/views/SettingsView/components/DataManagement/components/ProgressDialog.vue';
 import DataManagement from '@/views/SettingsView/components/DataManagement/index.vue';
 import { searchSettings } from '@/views/SettingsView/settingsSearch';
 
@@ -17,7 +17,7 @@ import { getLastTauriInvokeCall, mockTauriCommand } from '../utils/tauri';
 let pinia: ReturnType<typeof createPinia>;
 let host: HTMLDivElement;
 const wrappers: VueWrapper[] = [];
-const storedMeta = new Map<string, string>();
+let fixture: Awaited<ReturnType<typeof createDataManagementWindowFixture>>;
 
 function dialog() {
     const element = document.querySelector<HTMLElement>('[role=dialog]');
@@ -25,38 +25,18 @@ function dialog() {
     return element!;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
     vi.useFakeTimers();
     pinia = createPinia();
     setLocale('zh-CN');
     vi.stubGlobal('CSS', { escape: (value: string) => value });
     host = document.createElement('div');
     document.body.appendChild(host);
-    storedMeta.clear();
-    mockTauriCommand('database_query', (payload: unknown) => {
-        const { request } = payload as { request: DatabaseQueryRequest };
-        let rows: Array<Record<string, unknown>> = [];
-        if (request.sql.includes('count(')) {
-            const count = request.sql.includes('from "sessions"')
-                ? 1
-                : request.sql.includes('from "messages"')
-                  ? 2
-                  : 3;
-            rows = [{ count }];
-        } else if (request.sql.includes('from "statistics"')) {
-            rows = [
-                {
-                    id: 1,
-                    key: StatisticKey.MODEL_METADATA_LAST_UPDATED_AT,
-                    value: '2026-05-20T12:34:00Z',
-                    created_at: '',
-                    updated_at: '',
-                },
-            ];
-        } else if (request.sql.includes('insert into "touchai_meta"')) {
-            storedMeta.set(String(request.params?.[0]), String(request.params?.[1]));
-        }
-        return { rows, rowsAffected: 0, lastInsertId: null };
+    mockTauriCommand('storage_get_location', {
+        currentPath: 'C:/fixture',
+        pendingPath: null,
+        notice: null,
+        previousPath: null,
     });
     mockTauriCommand('storage_scan', () => ({
         categories: [],
@@ -76,11 +56,14 @@ beforeEach(() => {
     }));
     mockTauriCommand('obs_diagnostic_mode_status', () => ({ enabled: false, expiresAtMs: 0 }));
     mockTauriCommand('obs_preview_bundle', () => ({ files: [], totalBytes: 0, truncated: false }));
+    fixture = await createDataManagementWindowFixture();
+    fixture.install();
 });
 
 afterEach(async () => {
     for (const wrapper of wrappers.splice(0)) wrapper.unmount();
     disposePinia(pinia);
+    await fixture.dispose();
     host.remove();
     toast.dismiss();
     await vi.runOnlyPendingTimersAsync();
@@ -99,31 +82,41 @@ describe('given local data settings and dialogs are displayed in English', () =>
         wrappers.push(wrapper);
         await flushPromises();
 
-        expect(wrapper.text()).toContain('Data & privacy');
+        expect(wrapper.text()).toContain('Data & storage');
         expect(wrapper.text()).not.toContain('Data statistics');
         expect(wrapper.text()).not.toContain('Conversation sessions');
         expect(searchSettings('Data statistics').map((result) => result.label)).not.toContain(
             'Data statistics'
         );
         expect(wrapper.text()).toContain('Storage');
-        expect(wrapper.text()).toContain('Clear all conversation history');
-        expect(wrapper.text()).toContain('Data updates');
-        expect(wrapper.text()).toContain('Model database');
-        expect(wrapper.text()).toContain('Last updated:');
-        expect(wrapper.text()).toContain('Data backup & restore');
+        expect(wrapper.find('[data-settings-search-target="data-clear-sessions"]').exists()).toBe(
+            false
+        );
+        expect(wrapper.text()).not.toContain('Data updates');
+        expect(wrapper.find('[data-settings-search-target="model-database"]').exists()).toBe(false);
+        expect(searchSettings('Model catalog')[0]?.section).toBe('ai-services');
+        expect(wrapper.text()).toContain('Backup & restore');
         expect(wrapper.text()).toContain('Export backup');
         expect(wrapper.text()).toContain('Import backup');
         expect(wrapper.text()).toContain('Diagnostics and support');
         expect(wrapper.text()).toContain('Privacy and product analytics');
-        expect(wrapper.text().indexOf('Diagnostics and support')).toBeLessThan(
-            wrapper.text().indexOf('Privacy and product analytics')
-        );
-        expect(wrapper.text()).toContain('Clear');
-        expect(wrapper.text()).toContain('Update');
+        expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual([
+            'Storage',
+            'Local data',
+            'Backup & restore',
+            'Privacy and product analytics',
+            'Diagnostics and support',
+        ]);
+        for (const query of [
+            'Delete all conversations',
+            'Clear all messages',
+            'Clear call details',
+        ]) {
+            expect(searchSettings(query)[0]?.targetId).toBe('storage-cleanup');
+        }
+        expect(wrapper.text()).toContain('Clean up space');
         expect(wrapper.text()).toContain('Export');
         expect(wrapper.text()).toContain('Import');
-        expect(wrapper.text()).toMatch(/May|5/);
-        expect(wrapper.text()).not.toContain('最近更新');
         expect(wrapper.text()).not.toContain('数据与隐私');
     });
 
@@ -156,17 +149,20 @@ describe('given local data settings and dialogs are displayed in English', () =>
         expect(choices.textContent).toContain('Import backup');
         expect(
             choices
-                .querySelector('[role=switch][aria-label="Settings"]')
+                .querySelector('[role=checkbox][aria-label="Settings"]')
                 ?.getAttribute('aria-checked')
         ).toBe('true');
         expect(
-            choices.querySelector('[role=switch][aria-label="Data"]')?.getAttribute('aria-checked')
+            choices
+                .querySelector('[role=checkbox][aria-label="Data"]')
+                ?.getAttribute('aria-checked')
         ).toBe('true');
-        expect(choices.textContent).toContain('provider credentials');
+        expect(choices.textContent).toContain('Model services');
+        expect(choices.textContent).toContain('overwrites matching settings and keys');
     });
 
     it('user reads a long backup path and the progress message can wrap without losing the progress value', async () => {
-        const wrapper = mount(ProgressDialog, {
+        const wrapper = mount(StatusDialog, {
             attachTo: host,
             props: {
                 title: 'Database exported',
@@ -183,8 +179,11 @@ describe('given local data settings and dialogs are displayed in English', () =>
         expect(message).not.toBeNull();
 
         expect(message.classList).toContain('break-words');
-        expect(message.classList).toContain('whitespace-normal');
-        expect(message.classList).toContain('[overflow-wrap:anywhere]');
+        expect(message.classList).toContain('whitespace-pre-line');
+        expect(message.textContent).toBe(wrapper.props('message'));
+        expect(dialog().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
+            '42'
+        );
         expect(dialog().textContent).toContain('42%');
     });
 
@@ -210,16 +209,22 @@ describe('given local data settings and dialogs are displayed in English', () =>
         fullImport!.click();
         await flushPromises();
 
-        expect(storedMeta.get(MetaKey.IMPORT_SUCCESS)).toBe(
+        const savedNotice = String(
+            fixture.database
+                .prepare('SELECT value FROM touchai_meta WHERE key = ?')
+                .get(MetaKey.IMPORT_SUCCESS)?.value
+        );
+        expect(savedNotice).toBe(
             JSON.stringify({
                 type: 'import-success',
                 version: 1,
                 importMode: 'full',
             })
         );
-        expect(storedMeta.get(MetaKey.IMPORT_SUCCESS)).not.toContain('Data imported successfully');
+        expect(savedNotice).not.toContain('Data imported successfully');
         expect(getLastTauriInvokeCall('database_import_backup')?.payload).toEqual({
             request: { sourcePath: 'fixture-backup.zip', mode: 'full' },
+            operationId: expect.any(String),
         });
     });
 });

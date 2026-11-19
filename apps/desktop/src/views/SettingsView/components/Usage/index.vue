@@ -10,12 +10,10 @@
         getModelRanking,
         getSessionRanking,
         getToolUsageStats,
-        getUsageBaselineTrend,
         getUsageComposition,
         getUsageDashboardSnapshot,
         getUsageFilterOptions,
         getUsageHeatmap,
-        getUsageTrendFromArchive,
         type ToolUsageSummary,
         type UsageBucket,
         type UsageComposition as UsageCompositionData,
@@ -123,6 +121,7 @@
         loadError.value = false;
         try {
             const current = { ...filter.value, ...resolveUsageRange(preset.value) };
+            const useArchive = preset.value === 'all' && canUseUsageArchive(current);
 
             // Phase one: the above-the-fold snapshot only, so the dashboard
             // renders immediately. The blocks below run their own queries and
@@ -130,24 +129,31 @@
             const dashboard = await getUsageDashboardSnapshot(
                 current,
                 trackedTaskIds.value,
-                dimension.value
+                dimension.value,
+                useArchive
             );
             if (version !== loadVersion || disposed) return;
 
             summary.value = dashboard.summary;
             liveTurns.value = dashboard.liveTurns;
             loadedRange.value = { from: current.from, to: current.to };
-            trend.value = dashboard.trend;
+            const { baselineTrend, archiveTrend } = dashboard;
+            trend.value =
+                dashboard.trend.bucket === 'day' && (baselineTrend || archiveTrend)
+                    ? {
+                          ...dashboard.trend,
+                          points: mergeUsageTrendSources(
+                              dashboard.trend.points,
+                              baselineTrend?.points ?? [],
+                              archiveTrend?.points ?? []
+                          ),
+                      }
+                    : dashboard.trend;
             // The above-the-fold content is ready; each block below can show
             // its own loading state from here on.
             loading.value = false;
 
-            // Phase two: fill the remaining blocks in parallel, including the
-            // archived trend for "all time".
-            const useArchive = preset.value === 'all' && canUseUsageArchive(current);
             const [
-                baselineTrend,
-                archiveTrend,
                 nextOptions,
                 nextComposition,
                 nextTools,
@@ -155,8 +161,6 @@
                 nextModelRanking,
                 nextSessionRanking,
             ] = await Promise.all([
-                useArchive ? getUsageBaselineTrend() : Promise.resolve(null),
-                useArchive ? getUsageTrendFromArchive() : Promise.resolve(null),
                 getUsageFilterOptions(current),
                 getUsageComposition(current),
                 getToolUsageStats(current),
@@ -167,20 +171,6 @@
 
             if (version !== loadVersion || disposed) return;
 
-            // Live detail plus the frozen baseline are additive. Archive rows are
-            // only legacy days that have neither source.
-            const nextTrend = dashboard.trend;
-            if (nextTrend.bucket === 'day' && (baselineTrend || archiveTrend)) {
-                trend.value = {
-                    bucket: 'day',
-                    bucketMs: 86_400_000,
-                    points: mergeUsageTrendSources(
-                        nextTrend.points,
-                        baselineTrend?.points ?? [],
-                        archiveTrend?.points ?? []
-                    ),
-                };
-            }
             options.value = nextOptions;
             composition.value = nextComposition;
             toolStats.value = nextTools;

@@ -385,9 +385,9 @@
                         :aria-selected="option.value === modelValue"
                         :class="[
                             index === highlightedIndex
-                                ? 'bg-primary-50 text-primary-700'
+                                ? 'bg-primary-50 text-text-strong'
                                 : option.value === modelValue
-                                  ? 'bg-primary-50/80 text-primary-700 ring-1 ring-primary-100'
+                                  ? 'bg-primary-50/80 text-text-strong ring-1 ring-primary-100'
                                   : 'text-gray-900 hover:bg-gray-50',
                         ]"
                         @mouseenter="highlightedIndex = index"

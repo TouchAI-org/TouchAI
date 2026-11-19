@@ -1,10 +1,10 @@
 -- Deleted turn identities cannot prove whether an overlapping archive is the same usage.
 SELECT EXISTS (
     SELECT 1 FROM temp_usage_archive AS local
-    WHERE local.origin = 0 AND local.request_count > 0
+    WHERE local.origin = 0 AND local.request_count != 0
       AND (EXISTS (
           SELECT 1 FROM temp_usage_archive AS restored
-          WHERE restored.origin = 1 AND restored.request_count > 0
+          WHERE restored.origin = 1 AND restored.request_count != 0
             AND restored.day = local.day
       ) OR EXISTS (
           SELECT 1 FROM temp_usage_live AS restored
@@ -13,7 +13,7 @@ SELECT EXISTS (
       ))
     UNION ALL
     SELECT 1 FROM temp_usage_archive AS restored
-    WHERE restored.origin = 1 AND restored.request_count > 0
+    WHERE restored.origin = 1 AND restored.request_count != 0
       AND EXISTS (
           SELECT 1 FROM temp_usage_live AS local
           WHERE local.origin = 0 AND local.request_count > 0

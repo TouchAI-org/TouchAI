@@ -43,6 +43,7 @@ describe('user sees a button', () => {
             'destructive',
             'outline',
             'secondary',
+            'filter',
             'ghost',
             'link',
         ] as const;
@@ -51,7 +52,7 @@ describe('user sees a button', () => {
             expect(mountButton({ variant }).classes().sort()).toMatchSnapshot();
         });
 
-        const sizes = ['default', 'sm', 'lg', 'icon'] as const;
+        const sizes = ['default', 'xs', 'sm', 'lg', 'icon'] as const;
 
         it.each(sizes)('user size=%s', (size) => {
             expect(mountButton({ size }).classes().sort()).toMatchSnapshot();

@@ -142,7 +142,14 @@ pub fn handle_initialization_failure(app: &tauri::App, error: &str) {
 }
 
 pub fn setup_app(app: &mut tauri::App) -> Result<(), String> {
-    if let Err(error) = migrate_legacy_user_directories() {
+    let relocated = app
+        .try_state::<crate::core::storage::location::DataLocationRuntime>()
+        .is_some_and(|location| location.relocated());
+    if let Err(error) = if relocated {
+        Ok(())
+    } else {
+        migrate_legacy_user_directories()
+    } {
         error!("Failed to migrate legacy user directories: {}", error);
         return Err(error);
     }

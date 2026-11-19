@@ -6,6 +6,9 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initializeAgentWindow } from '@/app/bootstrap/agent';
+import { createPendingMessagePersistence } from '@/app/workflows/agent/pending';
+import type { StorageCleanupResult } from '@/contracts/storage';
+import clearMessagesSql from '@/database/artifacts/storage/clear_messages.sql?raw';
 
 const windows: ReturnType<typeof initializeAgentWindow>[] = [];
 afterEach(async () => {
@@ -21,12 +24,264 @@ async function clients() {
     return { ...fixture, settings };
 }
 
+async function restorePending(fixture: Awaited<ReturnType<typeof clients>>) {
+    fixture.database.exec(
+        "INSERT INTO sessions (id, session_id, title, model) VALUES (7, 'pending-clear', 'Saved', 'fixture-model')"
+    );
+    const store = createPendingMessagePersistence();
+    store.enqueue(7, {
+        id: 'pending-clear',
+        prompt: 'Delete this queued prompt',
+        attachments: [],
+        delivery: 'queue',
+        createdAt: Date.now(),
+    });
+    await store.flush(7);
+    expect(await fixture.window.api.restoreSessionQueue(7)).toHaveLength(1);
+}
+
+const cleanupResult: StorageCleanupResult = {
+    removedFiles: 0,
+    releasedBytes: 0,
+    pendingBytes: 0,
+    failedFiles: 0,
+    failures: [],
+    summary: {
+        categories: [],
+        totalBytes: 0,
+        reclaimableBytes: 0,
+        databaseFreeBytes: 0,
+        warnings: [],
+        busy: false,
+    },
+};
+
 describe('given production data management through main', () => {
+    it('user given unused files when confirming their linked scopes then receives the complete cleanup result without widening selection', async () => {
+        const fixture = await clients();
+        const result: StorageCleanupResult = {
+            ...cleanupResult,
+            summary: {
+                ...cleanupResult.summary,
+                categories: [
+                    {
+                        id: 'clipboard',
+                        bytes: 4096,
+                        reclaimableBytes: 0,
+                        fileCount: 1,
+                        unusedFileCount: 0,
+                        parts: [
+                            {
+                                id: 'referenced',
+                                bytes: 4096,
+                                reclaimableBytes: 0,
+                                fileCount: 1,
+                                unusedFileCount: 0,
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+        mockTauriCommand('storage_cleanup_selected', result);
+        const selection = {
+            unused: true,
+            categories: [],
+            unusedScopes: { clipboard: ['unreferenced' as const] },
+        };
+        await expect(fixture.settings.storage.cleanupSelected(selection)).resolves.toEqual(result);
+        expect(getTauriInvokeCalls('storage_cleanup_selected').at(-1)?.payload).toEqual({
+            selection,
+            operationId: expect.any(String),
+        });
+    });
+
+    it('user given native unused counts when cleanup commits then sees success and keeps the returned accounting', async () => {
+        const fixture = await clients();
+        const result: StorageCleanupResult = {
+            ...cleanupResult,
+            summary: {
+                ...cleanupResult.summary,
+                categories: [
+                    {
+                        id: 'logs',
+                        bytes: 4096,
+                        reclaimableBytes: 0,
+                        fileCount: 1,
+                        unusedFileCount: 0,
+                    },
+                ],
+            },
+        };
+        mockTauriCommand('storage_cleanup_selected', result);
+        await expect(
+            fixture.settings.storage.cleanupSelected({ unused: false, categories: ['logs'] })
+        ).resolves.toEqual(result);
+    });
+
+    it('user given a month and excluded file when settings confirms cleanup then main preserves the exact selection', async () => {
+        const fixture = await clients();
+        mockTauriCommand('storage_cleanup_selected', cleanupResult);
+        const selection = {
+            unused: false,
+            categories: ['logs' as const],
+            parts: { logs: ['activity' as const] },
+            itemPeriods: { activity: [{ start: 1727740800, end: 1730419200 }] },
+            excludedItems: { activity: ['keep-file'] },
+        };
+        await expect(fixture.settings.storage.cleanupSelected(selection)).resolves.toEqual(
+            cleanupResult
+        );
+        expect(getTauriInvokeCalls('storage_cleanup_selected').at(-1)?.payload).toEqual({
+            selection,
+            operationId: expect.any(String),
+        });
+    });
+    it('user given a restored pending prompt when settings clears messages then cannot restore or edit the deleted prompt', async () => {
+        const fixture = await clients();
+        await restorePending(fixture);
+        mockTauriCommand('storage_clear_history', () =>
+            fixture.database.exec('DELETE FROM session_pending_messages')
+        );
+        await fixture.settings.dataManagement!.clear('messages');
+        expect(await fixture.window.api.restoreSessionQueue(7)).toEqual([]);
+        expect(
+            fixture.window.api.updateSessionUserMessage(7, 'pending-clear', {
+                prompt: 'Stale edit',
+            })
+        ).toBe(false);
+    });
+
+    it('user given a restored queue when clearing messages then cannot edit during cleanup and sees committed deletions despite a file warning', async () => {
+        const fixture = await clients();
+        await restorePending(fixture);
+        const admitted = Promise.withResolvers<void>();
+        const finish = Promise.withResolvers<void>();
+        const result = {
+            ...cleanupResult,
+            failedFiles: 1,
+            failures: [{ path: '/fixture/locked', code: 'storage_io_failed' }],
+        };
+        mockTauriCommand('storage_cleanup_selected', async () => {
+            admitted.resolve();
+            await finish.promise;
+            fixture.database.exec('DELETE FROM session_pending_messages');
+            return result;
+        });
+        const cleaning = fixture.settings.storage.cleanupSelected({
+            unused: false,
+            categories: ['database'],
+            history: 'messages',
+        });
+        await admitted.promise;
+        expect(
+            fixture.window.api.updateSessionUserMessage(7, 'pending-clear', {
+                prompt: 'Stale edit',
+            })
+        ).toBe(false);
+        expect(
+            fixture.window.api.enqueueSessionUserMessage(7, { prompt: 'Later' }, 'queue')
+        ).toBeNull();
+        finish.resolve();
+        expect(await cleaning).toEqual(result);
+        expect(await fixture.window.api.restoreSessionQueue(7)).toEqual([]);
+        expect(
+            fixture.database.prepare('SELECT count(*) AS count FROM session_pending_messages').get()
+        ).toEqual({ count: 0 });
+    });
+
+    it('user given a restored queue when cleanup is refused then retains the queue and can edit it again', async () => {
+        const fixture = await clients();
+        await restorePending(fixture);
+        mockTauriCommand('storage_cleanup_selected', () => {
+            throw 'storage_busy';
+        });
+        await expect(
+            fixture.settings.storage.cleanupSelected({ unused: false, categories: ['attachments'] })
+        ).rejects.toMatchObject({ code: 'storage_busy' });
+        expect(await fixture.window.api.restoreSessionQueue(7)).toHaveLength(1);
+        expect(
+            fixture.window.api.updateSessionUserMessage(7, 'pending-clear', {
+                prompt: 'Still available',
+            })
+        ).toBe(true);
+        await flushPromises();
+        expect(
+            fixture.database.prepare('SELECT prompt FROM session_pending_messages').get()
+        ).toEqual({ prompt: 'Still available' });
+    });
+
+    it('user given a queued attachment when deleting attachment files then keeps the prompt with no stale attachment in memory', async () => {
+        const fixture = await clients();
+        fixture.database.exec(
+            "INSERT INTO sessions (id, session_id, title, model) VALUES (7, 'attachment-cleanup', 'Saved', 'fixture-model'); INSERT INTO attachments (id, hash, type, original_name, origin_path, mime_type) VALUES (1, 'queued-file', 'file', 'reference.txt', '/fixture/reference.txt', 'text/plain')"
+        );
+        mockTauriCommand('get_app_directory_path', '/fixture/cache');
+        mockTauriCommand('plugin:path|join', (payload: unknown) =>
+            (payload as { paths: string[] }).paths.join('/')
+        );
+        mockTauriCommand('plugin:fs|mkdir', undefined);
+        fixture.database
+            .prepare(
+                'INSERT INTO session_pending_messages (id, session_id, position, prompt, payload_json) VALUES (?, ?, ?, ?, ?)'
+            )
+            .run(
+                'queued-file',
+                7,
+                0,
+                'Keep my prompt',
+                JSON.stringify({
+                    attachments: [
+                        {
+                            hash: 'queued-file',
+                            type: 'file',
+                            name: 'reference.txt',
+                            originPath: '/fixture/reference.txt',
+                        },
+                    ],
+                })
+            );
+        const api = fixture.window.api;
+        expect((await api.restoreSessionQueue(7))[0]?.attachments).toHaveLength(1);
+        mockTauriCommand('storage_cleanup_selected', () => {
+            fixture.database.exec(
+                "UPDATE session_pending_messages SET payload_json = '{}'; DELETE FROM attachments"
+            );
+            return cleanupResult;
+        });
+        await fixture.settings.storage.cleanupSelected({
+            unused: false,
+            categories: ['attachments'],
+        });
+        expect(await api.restoreSessionQueue(7)).toEqual([
+            expect.objectContaining({
+                prompt: 'Keep my prompt',
+                attachments: [],
+                inputSnapshot: expect.objectContaining({ attachments: [] }),
+            }),
+        ]);
+    });
+
+    it('user given a reset requiring restart when attempting to send again then cannot write into the closed profile', async () => {
+        const fixture = await clients();
+        await restorePending(fixture);
+        mockTauriCommand('storage_cleanup_selected', () => {
+            fixture.database.exec('DELETE FROM session_pending_messages');
+            return { ...cleanupResult, restartRequired: true };
+        });
+        await fixture.settings.storage.cleanupSelected({ unused: false, categories: ['database'] });
+        await expect(fixture.window.api.startTask({ prompt: 'After reset' })).rejects.toThrow(
+            'storage_busy'
+        );
+        expect(await fixture.window.api.restoreSessionQueue(7)).toEqual([]);
+    });
+
     it('user given saved history when settings reads statistics and clears messages then preserves sessions and the existing deletion behavior', async () => {
         const fixture = await clients();
         fixture.database
             .exec(`INSERT INTO sessions (id, session_id, title, model) VALUES (7, 'data-fixture', 'Saved', 'fixture-model');
             INSERT INTO messages (id, session_id, role) VALUES (8, 7, 'user');`);
+        mockTauriCommand('storage_clear_history', () => fixture.database.exec(clearMessagesSql));
         expect(await fixture.settings.dataManagement!.stats()).toEqual({
             sessions: 1,
             messages: 1,
@@ -44,19 +299,19 @@ describe('given production data management through main', () => {
     it('user given an export destination when settings exports then preserves the native command and progress without a local backup writer', async () => {
         const fixture = await clients();
         mockTauriCommand('plugin:dialog|save', '/fixture/backup.db');
-        const progress: number[] = [];
+        const progress: Array<number | undefined> = [];
         expect(
             await fixture.settings.dataManagement!.exportDatabase((_text, value) =>
                 progress.push(value)
             )
         ).toBe('/fixture/backup.db');
         expect(getTauriInvokeCalls('database_export_backup').map(({ payload }) => payload)).toEqual(
-            [{ targetPath: '/fixture/backup.db' }]
+            [{ targetPath: '/fixture/backup.db', mode: 'full', operationId: expect.any(String) }]
         );
-        expect(progress).toEqual([30, 100]);
+        expect(progress).toEqual([undefined, 100]);
     });
 
-    it.each(['full', 'chat_only'] as const)(
+    it.each(['full', 'chat_only', 'settings_only'] as const)(
         'user given an approved %s import when native succeeds then records the same restart notice bytes',
         async (mode) => {
             const fixture = await clients();
@@ -64,7 +319,12 @@ describe('given production data management through main', () => {
             expect(await fixture.settings.dataManagement!.importDatabase(mode)).toBe(true);
             expect(
                 getTauriInvokeCalls('database_import_backup').map(({ payload }) => payload)
-            ).toEqual([{ request: { sourcePath: '/fixture/import.db', mode } }]);
+            ).toEqual([
+                {
+                    request: { sourcePath: '/fixture/import.db', mode },
+                    operationId: expect.any(String),
+                },
+            ]);
             expect(
                 fixture.database
                     .prepare('SELECT value FROM touchai_meta WHERE key = ?')

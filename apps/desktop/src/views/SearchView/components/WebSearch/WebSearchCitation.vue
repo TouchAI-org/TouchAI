@@ -337,7 +337,7 @@
         /* 与来源卡片用同一个色调：比页面背景略深一点即可，不要太重。 */
         --ws-chip-bg: #f2efec;
         --ws-chip-hover-bg: #ffffff;
-        --ws-muted: var(--color-primary-400, #968b7d);
+        --ws-muted: var(--color-text-tertiary);
         --ws-ring: rgba(150, 139, 125, 0.22);
     }
 
@@ -372,7 +372,7 @@
     .web-search-citation__chip:hover,
     .web-search-citation__chip:focus-visible {
         background: var(--ws-chip-hover-bg);
-        color: var(--color-primary-700, #4a4039);
+        color: var(--color-text-primary);
         box-shadow:
             0 0 0 1px var(--ws-ring),
             0 1px 3px -1px rgba(107, 95, 84, 0.2);
@@ -391,7 +391,7 @@
      * 并自己声明变量。
      */
     :global(.web-search-citation__preview) {
-        --ws-muted: var(--color-primary-400, #968b7d);
+        --ws-muted: var(--color-text-tertiary);
         --ws-ring: rgba(150, 139, 125, 0.22);
         /*
          * Teleport 到 body + fixed：完全脱离会话面板的 overflow 裁剪。
@@ -442,7 +442,7 @@
         display: -webkit-box;
         overflow: hidden;
         margin-top: 6px;
-        color: var(--color-primary-700, #4a4039);
+        color: var(--color-text-primary);
         font-size: 13.5px;
         font-weight: 600;
         line-height: 18px;

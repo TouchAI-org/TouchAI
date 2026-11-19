@@ -1,6 +1,6 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import type { UsageTrendPoint } from '@database/queries/usageStats';
+import type { UsageTrendPoint } from '@/app/api/usage/queries';
 
 /**
  * Baseline days are the durable part of a day after detailed turns were cleared.
