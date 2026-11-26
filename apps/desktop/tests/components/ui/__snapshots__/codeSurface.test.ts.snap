@@ -1,0 +1,62 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user sees a code surface > user sees literal text in a monospace block 1`] = `
+[
+  "bg-code-surface",
+  "break-words",
+  "font-mono",
+  "leading-relaxed",
+  "m-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-code-foreground",
+  "text-dense",
+  "whitespace-pre-wrap",
+]
+`;
+
+exports[`user sees a code surface > user sees variant=inset keep a stable class list 1`] = `
+[
+  "bg-code-surface",
+  "break-words",
+  "font-mono",
+  "leading-relaxed",
+  "m-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-code-foreground",
+  "text-dense",
+  "whitespace-pre-wrap",
+]
+`;
+
+exports[`user sees a code surface > user sees variant=plain keep a stable class list 1`] = `
+[
+  "bg-transparent",
+  "break-words",
+  "font-mono",
+  "leading-relaxed",
+  "m-0",
+  "text-code-foreground",
+  "text-dense",
+  "whitespace-pre-wrap",
+]
+`;
+
+exports[`user sees a code surface > user sees variant=strong keep a stable class list 1`] = `
+[
+  "bg-code-surface-strong",
+  "break-words",
+  "font-mono",
+  "leading-relaxed",
+  "m-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-code-foreground",
+  "text-dense",
+  "whitespace-pre-wrap",
+]
+`;

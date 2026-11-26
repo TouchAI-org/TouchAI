@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createDefaultSearchKeybindings } from '@/config/searchKeybindings';
+import { t } from '@/i18n';
 import ConversationToolbar from '@/views/SearchView/components/ConversationPanel/components/ConversationToolbar.vue';
 
 /**
@@ -25,21 +27,63 @@ function mountToolbar(props = {}) {
     });
 }
 
-function buttonByIcon(wrapper: ReturnType<typeof mountToolbar>, icon: string) {
-    return wrapper
-        .findAll('button')
-        .find((button) => button.find(`[data-icon="${icon}"]`).exists());
+function buttonByLabel(wrapper: ReturnType<typeof mountToolbar>, label: Parameters<typeof t>[0]) {
+    return wrapper.get(`button[aria-label="${t(label)}"]`);
 }
 
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            observe() {}
+            disconnect() {}
+        }
+    );
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('user uses the conversation toolbar', () => {
+    it('user given changed keybindings when inspecting toolbar hints then sees current bindings and no hint for an unbound action', async () => {
+        const keybindings = createDefaultSearchKeybindings();
+        keybindings['search.session.new'] = 'Mod+Shift+N';
+        keybindings['search.history.open'] = null;
+        const wrapper = mountToolbar({ keybindings });
+
+        expect(buttonByLabel(wrapper, 'conversation.toolbar.newSession').text()).toBe(
+            'Ctrl+Shift+N'
+        );
+        expect(buttonByLabel(wrapper, 'conversation.toolbar.openHistory').text()).toBe('');
+        await wrapper.setProps({
+            keybindings: { ...keybindings, 'search.session.new': 'Alt+N' },
+        });
+        expect(buttonByLabel(wrapper, 'conversation.toolbar.newSession').text()).toBe('Alt+N');
+        wrapper.unmount();
+    });
+
+    it('user given an idle toolbar when holding Ctrl then no action runs and ordinary button clicks still work', async () => {
+        const wrapper = mountToolbar();
+        const event = new KeyboardEvent('keydown', {
+            key: 'Control',
+            ctrlKey: true,
+            cancelable: true,
+        });
+        window.dispatchEvent(event);
+        await wrapper.vm.$nextTick();
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.emitted('newSession')).toBeUndefined();
+        expect(wrapper.emitted('pinChange')).toBeUndefined();
+        await buttonByLabel(wrapper, 'conversation.toolbar.newSession').trigger('click');
+        expect(wrapper.emitted('newSession')).toHaveLength(1);
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' }));
+        wrapper.unmount();
+    });
+
     it('user clicks new session and the action is reported', async () => {
         const wrapper = mountToolbar();
 
-        await buttonByIcon(wrapper, 'plus')!.trigger('click');
+        await buttonByLabel(wrapper, 'conversation.toolbar.newSession').trigger('click');
 
         expect(wrapper.emitted('newSession')).toHaveLength(1);
         wrapper.unmount();
@@ -48,7 +92,7 @@ describe('user uses the conversation toolbar', () => {
     it('user clicks new session on a disabled toolbar and nothing happens', async () => {
         const wrapper = mountToolbar({ disabled: true });
 
-        await buttonByIcon(wrapper, 'plus')!.trigger('click');
+        await buttonByLabel(wrapper, 'conversation.toolbar.newSession').trigger('click');
 
         // A disabled toolbar must not act at all, not act and then look disabled.
         expect(wrapper.emitted('newSession')).toBeUndefined();
@@ -58,7 +102,7 @@ describe('user uses the conversation toolbar', () => {
     it('user opens the history and the new open state is reported', async () => {
         const wrapper = mountToolbar({ historyOpen: false });
 
-        await buttonByIcon(wrapper, 'chat-history')!.trigger('click');
+        await buttonByLabel(wrapper, 'conversation.toolbar.openHistory').trigger('click');
 
         const events = wrapper.emitted('historyOpenChange')!;
         expect(events[0]![0]).toMatchObject({ open: true });
@@ -68,7 +112,7 @@ describe('user uses the conversation toolbar', () => {
     it('user closes an open history and the new open state is reported', async () => {
         const wrapper = mountToolbar({ historyOpen: true });
 
-        await buttonByIcon(wrapper, 'chat-history')!.trigger('click');
+        await buttonByLabel(wrapper, 'conversation.toolbar.openHistory').trigger('click');
 
         expect(wrapper.emitted('historyOpenChange')![0]![0]).toMatchObject({ open: false });
         wrapper.unmount();
@@ -77,7 +121,7 @@ describe('user uses the conversation toolbar', () => {
     it('user hovers the history button and the prefetch is requested once', async () => {
         const wrapper = mountToolbar();
 
-        await buttonByIcon(wrapper, 'chat-history')!.trigger('mouseenter');
+        await buttonByLabel(wrapper, 'conversation.toolbar.openHistory').trigger('mouseenter');
 
         expect(wrapper.emitted('historyPrefetch')).toHaveLength(1);
         wrapper.unmount();
@@ -86,7 +130,7 @@ describe('user uses the conversation toolbar', () => {
     it('user hovers a disabled toolbar and no prefetch is requested', async () => {
         const wrapper = mountToolbar({ disabled: true });
 
-        await buttonByIcon(wrapper, 'chat-history')!.trigger('mouseenter');
+        await buttonByLabel(wrapper, 'conversation.toolbar.openHistory').trigger('mouseenter');
 
         expect(wrapper.emitted('historyPrefetch')).toBeUndefined();
         wrapper.unmount();
@@ -106,7 +150,7 @@ describe('user uses the conversation toolbar', () => {
 
     it('user drags from a button and the window does not move', async () => {
         const wrapper = mountToolbar();
-        const button = buttonByIcon(wrapper, 'plus')!.element;
+        const button = buttonByLabel(wrapper, 'conversation.toolbar.newSession').element;
 
         // The buttons stop the event themselves; this checks the toolbar's own guard too.
         const event = new MouseEvent('mousedown', { button: 0, bubbles: true });

@@ -263,7 +263,7 @@
                 </div>
             </header>
 
-            <div v-if="loadError" class="settings-card text-red-700">
+            <div v-if="loadError" class="settings-card text-status-danger">
                 {{ t('settings.usage.loadFailed') }}
             </div>
 

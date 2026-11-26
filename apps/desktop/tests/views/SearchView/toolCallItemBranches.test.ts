@@ -207,7 +207,7 @@ describe('when the generic row shows the calls status', () => {
     it('user sees a pulse while the call is running', () => {
         const wrapper = mountItem({ status: 'executing' });
 
-        expect(wrapper.find('.tool-call-pulse').exists()).toBe(true);
+        expect(wrapper.find('.t-status-pulse').exists()).toBe(true);
 
         wrapper.unmount();
     });

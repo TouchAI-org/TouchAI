@@ -30,30 +30,38 @@
         </button>
 
         <MotionCollapse :open="isExpanded" lazy>
-            <div class="tool-call-bash-detail">
-                <div class="tool-call-bash-panel">
-                    <div class="tool-call-bash-panel-header">
-                        <span
-                            class="tool-call-bash-shell-text"
-                            :data-no-i18n="isBashShellPayload ? 'true' : undefined"
-                            :translate="isBashShellPayload ? 'no' : undefined"
-                        >
-                            {{ bashShellText }}
-                        </span>
-                        <div class="tool-call-bash-panel-header-meta">
+            <div class="mt-3">
+                <Card padding="none" class="tool-call-bash-panel">
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
+                        <span class="inline-flex min-w-0 items-center gap-2">
                             <span
-                                v-if="bashCompressed"
-                                class="tool-call-compressed-icon"
-                                :title="t('conversation.toolCall.compressedOutputEnabled')"
+                                class="tool-call-bash-shell-text truncate font-serif text-compact leading-tight text-text-secondary lowercase"
+                                :data-no-i18n="isBashShellPayload ? 'true' : undefined"
+                                :translate="isBashShellPayload ? 'no' : undefined"
                             >
-                                <AppIcon name="leaf" class="tool-call-compressed-icon-svg" />
+                                {{ bashShellText }}
                             </span>
-                            <span :class="['tool-call-bash-status-text', bashStatusClass]">
+                            <Tooltip
+                                v-if="bashCompressed"
+                                as-child
+                                :text="t('conversation.toolCall.compressedOutputEnabled')"
+                            >
+                                <span class="tool-call-compressed-icon">
+                                    <AppIcon name="leaf" class="tool-call-compressed-icon-svg" />
+                                </span>
+                            </Tooltip>
+                        </span>
+                        <div class="ml-auto inline-flex shrink-0 items-center gap-2">
+                            <StatusPill
+                                appearance="text"
+                                :tone="bashTone"
+                                :class="['tool-call-bash-status-text', bashStatusClass]"
+                            >
                                 {{ bashStatusText }}
-                            </span>
+                            </StatusPill>
                             <span
                                 v-if="displayDurationText"
-                                class="tool-call-bash-panel-header-duration"
+                                class="tool-call-bash-panel-header-duration font-serif text-caption leading-tight text-text-tertiary tabular-nums"
                                 data-no-i18n="true"
                                 translate="no"
                             >
@@ -62,50 +70,54 @@
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        :aria-expanded="isCommandExpanded"
-                        class="tool-call-bash-command-toggle"
-                        @click.stop="toggleCommandExpanded"
-                    >
-                        <code
-                            :class="
-                                isCommandExpanded
-                                    ? 'tool-call-bash-command tool-call-bash-command--expanded'
-                                    : 'tool-call-bash-command tool-call-bash-command--collapsed'
-                            "
+                    <CodeBlock variant="flush">
+                        <button
+                            type="button"
+                            :aria-expanded="isCommandExpanded"
+                            class="tool-call-bash-command-toggle"
+                            @click.stop="toggleCommandExpanded"
                         >
-                            <span class="tool-call-bash-prompt">$</span>
-                            <template v-for="token in bashCommandTokens" :key="token.key">
-                                <span
-                                    :class="[
-                                        'tool-call-bash-token',
-                                        `tool-call-bash-token--${token.kind}`,
-                                    ]"
-                                    :data-no-i18n="isBashCommandPayload ? 'true' : undefined"
-                                    :translate="isBashCommandPayload ? 'no' : undefined"
-                                >
-                                    {{ token.text }}
-                                </span>
-                            </template>
-                        </code>
-                    </button>
+                            <code
+                                :class="
+                                    isCommandExpanded
+                                        ? 'tool-call-bash-command tool-call-bash-command--expanded'
+                                        : 'tool-call-bash-command tool-call-bash-command--collapsed'
+                                "
+                            >
+                                <span class="tool-call-bash-prompt">$</span>
+                                <template v-for="token in bashCommandTokens" :key="token.key">
+                                    <span
+                                        :class="[
+                                            'tool-call-bash-token',
+                                            `tool-call-bash-token--${token.kind}`,
+                                        ]"
+                                        :data-no-i18n="isBashCommandPayload ? 'true' : undefined"
+                                        :translate="isBashCommandPayload ? 'no' : undefined"
+                                    >
+                                        {{ token.text }}
+                                    </span>
+                                </template>
+                            </code>
+                        </button>
 
-                    <div class="tool-call-bash-output-block">
-                        <pre
-                            ref="bashOutputRef"
-                            :class="
-                                hasBashOutput
-                                    ? 'tool-call-bash-output custom-scrollbar-thin'
-                                    : 'tool-call-bash-output tool-call-bash-output--empty custom-scrollbar-thin'
-                            "
-                            :data-no-i18n="hasBashOutput ? 'true' : undefined"
-                            :translate="hasBashOutput ? 'no' : undefined"
-                            @scroll="handleOutputScroll"
-                            v-text="bashOutputText"
-                        ></pre>
-                    </div>
-                </div>
+                        <div class="tool-call-bash-output-block">
+                            <CodeSurface
+                                ref="codeSurfaceRef"
+                                variant="plain"
+                                scrollable
+                                :class="
+                                    hasBashOutput
+                                        ? 'tool-call-bash-output'
+                                        : 'tool-call-bash-output tool-call-bash-output--empty'
+                                "
+                                :data-no-i18n="hasBashOutput ? 'true' : undefined"
+                                :translate="hasBashOutput ? 'no' : undefined"
+                                :text="bashOutputText"
+                                @scroll="handleOutputScroll"
+                            />
+                        </div>
+                    </CodeBlock>
+                </Card>
             </div>
         </MotionCollapse>
     </div>
@@ -114,6 +126,11 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { Card } from '@components/ui/card';
+    import { CodeBlock } from '@components/ui/code-block';
+    import { CodeSurface } from '@components/ui/code-surface';
+    import { StatusPill } from '@components/ui/status-pill';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -155,7 +172,9 @@
     const isCommandExpanded = ref(false);
     const manualOverride = ref(false);
     const durationNow = ref(Date.now());
-    const bashOutputRef = ref<HTMLElement | null>(null);
+    const codeSurfaceRef = ref<{ element: HTMLPreElement | null } | null>(null);
+    /** The scroll owner lives inside ui/CodeSurface, so read its exposed element. */
+    const bashOutputRef = computed<HTMLElement | null>(() => codeSurfaceRef.value?.element ?? null);
     const shouldFollowOutput = ref(true);
     let durationTimer: ReturnType<typeof setInterval> | null = null;
     let isSyncingOutputScroll = false;
@@ -185,6 +204,8 @@
     );
     const bashResultMeta = computed(() => parseBashToolResult(props.toolCall.result));
     const bashCompressed = computed(() => bashResultMeta.value.compressed);
+    const bashShellText = computed(() => bashResultMeta.value.shell || 'PowerShell');
+    const isBashShellPayload = computed(() => Boolean(bashResultMeta.value.shell));
     const bashCommandText = computed(() => {
         return (
             normalizeInlineText(props.toolCall.arguments?.command) ||
@@ -195,8 +216,6 @@
     const isBashCommandPayload = computed(() => {
         return Boolean(normalizeInlineText(props.toolCall.arguments?.command) || props.summaryText);
     });
-    const bashShellText = computed(() => bashResultMeta.value.shell || 'PowerShell');
-    const isBashShellPayload = computed(() => Boolean(bashResultMeta.value.shell));
     const liveDurationMs = computed(() => {
         if (
             !isAutoExpandedStatus.value ||
@@ -268,6 +287,20 @@
     });
     const bashStatusText = computed(() => {
         return getToolStatusText(props.toolCall.status, statusType.value);
+    });
+    const bashTone = computed<'running' | 'success' | 'warning' | 'danger' | 'neutral'>(() => {
+        switch (statusType.value) {
+            case 'running':
+                return 'running';
+            case 'completed':
+                return 'success';
+            case 'rejected':
+                return 'warning';
+            case 'cancelled':
+                return 'neutral';
+            default:
+                return 'danger';
+        }
     });
     const isAutoExpandedStatus = computed(
         () => props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval'
@@ -569,8 +602,8 @@
     }
 
     .tool-call-log-button {
-        width: 100%;
         display: block;
+        width: 100%;
         padding: 0;
         border: 0;
         background: transparent;
@@ -578,140 +611,66 @@
         cursor: default;
         font: inherit;
         color: inherit;
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
+    }
+
+    .tool-call-log-button:focus-visible {
+        outline: none;
     }
 
     .tool-call-log-button:focus-visible .tool-call-log-line {
-        outline: 1px solid rgba(184, 175, 165, 0.8);
-        outline-offset: 2px;
-        border-radius: 0.35rem;
+        background-color: var(--color-focus-surface);
+        border-radius: var(--radius-xs);
     }
 
     .tool-call-log-line {
         display: block;
         min-width: 0;
-        margin: 0;
         overflow: hidden;
-        color: rgb(107, 114, 128);
-        cursor: default;
-        font-family: inherit;
-        font-size: inherit;
-        font-weight: inherit;
-        line-height: inherit;
-        letter-spacing: inherit;
+        color: var(--color-text-secondary);
         text-overflow: ellipsis;
         white-space: nowrap;
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
         transition: color var(--duration-quick) var(--ease-smooth-out);
     }
 
     .tool-call-bash-wrapper:hover .tool-call-log-line {
-        color: rgb(31, 41, 55);
+        color: var(--color-text-primary);
     }
 
-    .tool-call-log-verb {
-        color: inherit;
+    .tool-call-log-verb,
+    .tool-call-log-content,
+    .tool-call-log-duration {
         font-size: 0.9em;
+    }
+
+    .tool-call-log-content,
+    .tool-call-log-duration {
+        color: var(--color-text-tertiary);
+        transition: color var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .tool-call-bash-wrapper:hover .tool-call-log-content,
+    .tool-call-bash-wrapper:hover .tool-call-log-duration {
+        color: var(--color-text-secondary);
     }
 
     .tool-call-compressed-icon {
         display: inline-flex;
         align-items: center;
-        margin-right: 0.3rem;
-        color: var(--color-primary-400);
-
-        .tool-call-compressed-icon-svg {
-            width: 0.85em;
-            height: 0.85em;
-        }
+        color: var(--color-text-tertiary);
     }
 
-    .tool-call-log-content,
-    .tool-call-log-duration {
-        color: rgb(156, 163, 175);
-        font-size: 0.9em;
-        transition: color var(--duration-quick) var(--ease-smooth-out);
+    .tool-call-compressed-icon-svg {
+        width: calc(var(--spacing) * 3.5);
+        height: calc(var(--spacing) * 3.5);
     }
 
-    .tool-call-bash-wrapper
-        :is(.tool-call-log-verb, .tool-call-log-content, .tool-call-log-duration) {
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-    }
-
-    .tool-call-bash-wrapper:hover .tool-call-log-content,
-    .tool-call-bash-wrapper:hover .tool-call-log-duration {
-        color: rgb(75, 85, 99);
-    }
-
-    .tool-call-bash-detail {
-        margin-top: 0.68rem;
-    }
-
-    .tool-call-bash-panel {
-        border-radius: 0.72rem;
-        border: 1px solid rgb(235, 231, 227);
-        background: transparent;
-        box-shadow: 0 1px 2px rgba(107, 114, 128, 0.04);
-        padding: 0.72rem 0.78rem;
-    }
-
-    .tool-call-bash-panel-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.55rem;
-        flex-wrap: wrap;
-    }
-
-    .tool-call-bash-shell-text {
+    .tool-call-bash-command-toggle {
         display: block;
-        color: rgb(107, 114, 128);
-        font-size: 10px;
-        line-height: 1.3;
-        font-weight: 500;
-        letter-spacing: 0.02em;
-        text-transform: lowercase;
-    }
-
-    .tool-call-bash-panel-header-meta {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-        text-align: right;
-        margin-left: auto;
-    }
-
-    .tool-call-bash-panel-header-duration {
-        font-size: 10px;
-        line-height: 1.3;
-        color: rgb(128, 121, 113);
-    }
-
-    .tool-call-bash-command-toggle,
-    .tool-call-bash-output-block {
-        margin-top: 0.72rem;
         width: 100%;
         padding: 0;
         border: 0;
         background: transparent;
-        overflow: visible;
         text-align: left;
-        color: inherit;
-        font: inherit;
-    }
-
-    .tool-call-bash-command-toggle {
         cursor: pointer;
     }
 
@@ -720,9 +679,8 @@
     }
 
     .tool-call-bash-command-toggle:focus-visible .tool-call-bash-command {
-        outline: 1px solid rgba(184, 175, 165, 0.75);
-        outline-offset: 2px;
-        border-radius: 0.35rem;
+        background-color: var(--color-focus-surface);
+        border-radius: var(--radius-xs);
     }
 
     .tool-call-bash-command {
@@ -731,15 +689,13 @@
         padding: 0;
         overflow-x: auto;
         font-family: var(--font-mono);
-        font-size: 11.5px;
+        font-size: 12px;
         line-height: 1.65;
         white-space: pre-wrap;
         word-break: break-word;
-        color: rgb(48, 44, 40);
+        color: var(--color-code-foreground);
         user-select: none;
         -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
     }
 
     .tool-call-bash-command--collapsed {
@@ -752,97 +708,53 @@
         white-space: pre-wrap;
     }
 
-    .tool-call-bash-command::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-
-    .tool-call-bash-command::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    .tool-call-bash-command::-webkit-scrollbar-thumb {
-        background: var(--color-scrollbar-thumb);
-        border-radius: 3px;
-    }
-
     .tool-call-bash-prompt {
         margin-right: 0.35ch;
-        color: rgb(128, 121, 113);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-token--command {
-        color: rgb(54, 47, 42);
+        color: var(--color-code-foreground);
         font-weight: 700;
     }
 
     .tool-call-bash-token--flag {
-        color: rgb(118, 92, 64);
+        color: var(--color-text-primary);
     }
 
     .tool-call-bash-token--string {
-        color: rgb(86, 110, 71);
+        color: var(--color-status-success);
     }
 
     .tool-call-bash-token--variable {
-        color: rgb(95, 112, 136);
+        color: var(--color-status-running);
     }
 
     .tool-call-bash-token--operator {
-        color: rgb(158, 150, 141);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-bash-token--path {
-        color: rgb(124, 88, 60);
+        color: var(--color-text-secondary);
     }
 
     .tool-call-bash-token--plain {
-        color: rgb(90, 86, 81);
+        color: var(--color-text-secondary);
     }
 
+    .tool-call-bash-output-block {
+        margin-top: 0.45rem;
+    }
+
+    /* Layout only: ui/CodeSurface owns the mono treatment and scroll skin. */
     .tool-call-bash-output {
-        margin: 0;
-        padding: 0;
         max-height: 14rem;
-        overflow: auto;
-        font-family: var(--font-mono);
-        font-size: 11px;
-        line-height: 1.58;
-        color: rgb(96, 92, 87);
-        white-space: pre-wrap;
-        word-break: break-word;
+        color: var(--color-text-secondary);
         user-select: none;
         -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
     }
 
     .tool-call-bash-output--empty {
-        color: rgb(157, 149, 140);
-    }
-
-    .tool-call-bash-status-text {
-        display: inline-block;
-        font-size: 10px;
-        line-height: 1.3;
-        font-weight: 500;
-        color: rgb(102, 96, 89);
-    }
-
-    .tool-call-bash-status--running {
-        color: rgb(92, 104, 119);
-    }
-
-    .tool-call-bash-status--completed {
-        color: rgb(102, 96, 89);
-    }
-
-    .tool-call-bash-status--cancelled {
-        color: rgb(128, 122, 115);
-    }
-
-    .tool-call-bash-status--error,
-    .tool-call-bash-status--rejected {
-        color: rgb(126, 99, 72);
+        color: var(--color-text-tertiary);
     }
 </style>

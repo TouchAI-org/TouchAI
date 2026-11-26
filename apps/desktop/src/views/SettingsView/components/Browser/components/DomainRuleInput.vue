@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Input } from '@components/ui/input';
+    import { Tooltip } from '@components/ui/tooltip';
     import { onMounted, ref } from 'vue';
 
     import { t } from '@/i18n';
@@ -44,19 +45,20 @@
             :placeholder="placeholder"
             type="text"
             spellcheck="false"
-            class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+            class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
             @blur="handleBlur"
             @keydown.enter="handleSubmit"
         />
-        <button
-            type="button"
-            class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="disabled"
-            :title="t('common.cancel')"
-            :aria-label="t('common.cancel')"
-            @click="emit('cancel')"
-        >
-            <AppIcon name="x" class="h-5 w-5" />
-        </button>
+        <Tooltip as-child :text="t('common.cancel')">
+            <button
+                type="button"
+                class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="disabled"
+                :aria-label="t('common.cancel')"
+                @click="emit('cancel')"
+            >
+                <AppIcon name="x" class="h-5 w-5" />
+            </button>
+        </Tooltip>
     </div>
 </template>

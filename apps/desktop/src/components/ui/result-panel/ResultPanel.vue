@@ -6,8 +6,10 @@
         class="flex min-h-0 w-full flex-col justify-end overflow-hidden font-serif"
         :class="
             floating
-                ? 'rounded-t-lg border-x border-t border-search-border bg-search-floating-surface py-2 backdrop-blur-search-floating'
-                : 'mt-1.5 flex-1 p-1'
+                ? joined
+                    ? 'border-t border-hairline bg-popover py-2'
+                    : 'floating-card py-2'
+                : 'mt-1.5 flex-1 pt-1'
         "
         :style="{
             height:
@@ -34,9 +36,9 @@
             :role="listId ? 'listbox' : undefined"
             :aria-label="listLabel"
             :aria-busy="state?.kind === 'loading' || busy"
-            class="flex min-h-0 w-full overflow-x-hidden overflow-y-auto"
+            class="flex min-h-0 overflow-x-hidden overflow-y-auto"
             :class="[
-                floating ? 'px-2' : 'rounded-lg bg-search-surface p-2',
+                floating ? 'w-full px-2' : 'mx-1 rounded-lg bg-search-surface p-2',
                 layout === 'grid' ? 'items-start' : 'flex-col',
                 viewportHeight === undefined ? 'max-h-80 flex-1' : '',
             ]"
@@ -55,7 +57,7 @@
                 v-if="state"
                 :role="state.kind === 'error' ? 'alert' : 'status'"
                 class="flex min-h-12 w-full shrink-0 items-center justify-center px-3 text-center text-sm"
-                :class="state.kind === 'error' ? 'text-text-danger' : 'text-search-muted'"
+                :class="state.kind === 'error' ? 'text-text-danger' : 'text-text-tertiary'"
             >
                 {{ state.message }}
             </div>
@@ -65,7 +67,7 @@
             v-if="!floating && (shortcuts.length || statusGroups.length || busy || $slots.actions)"
             ref="footerElement"
             data-slot="result-panel-footer"
-            class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2"
+            class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 bg-search-footer px-5 py-2"
         >
             <ResultShortcut v-for="shortcut in shortcuts" :key="shortcut.label" v-bind="shortcut" />
             <slot name="actions" />
@@ -78,14 +80,9 @@
                 <div
                     v-if="statusGroups.length"
                     data-slot="result-panel-status"
-                    class="flex min-w-0 items-center gap-3 text-xs leading-5 text-search-muted select-none"
+                    class="flex min-w-0 items-center gap-3 text-xs leading-5 text-text-tertiary select-none"
                 >
-                    <span
-                        v-for="(group, index) in statusGroups"
-                        :key="index"
-                        class="truncate"
-                        :title="group"
-                    >
+                    <span v-for="(group, index) in statusGroups" :key="index" class="truncate">
                         {{ group }}
                     </span>
                 </div>
@@ -122,6 +119,7 @@
             busy?: boolean;
             preserveFocus?: boolean;
             floating?: boolean;
+            joined?: boolean;
             height?: number;
             maxHeight?: number;
             viewportHeight?: number;
@@ -139,6 +137,7 @@
             busy: false,
             preserveFocus: false,
             floating: false,
+            joined: false,
             height: undefined,
             maxHeight: undefined,
             viewportHeight: undefined,

@@ -50,9 +50,9 @@
 <template>
     <div class="space-y-4">
         <div>
-            <label class="block text-sm font-medium text-neutral-700">
+            <label class="block text-sm font-medium text-text-primary">
                 {{ t('settings.mcp.config.command') }}
-                <span class="text-red-500">*</span>
+                <span class="text-status-danger">*</span>
             </label>
             <Input
                 variant="filled"
@@ -67,11 +67,11 @@
 
         <div>
             <div class="flex items-center justify-between">
-                <label class="block text-sm font-medium text-neutral-700">
+                <label class="block text-sm font-medium text-text-primary">
                     {{ t('common.parameters') }}
                 </label>
                 <button
-                    class="text-neutral-400 transition-colors hover:text-neutral-700"
+                    class="text-text-tertiary transition-colors hover:text-text-primary"
                     @click="addArg"
                 >
                     <AppIcon name="plus" class="h-5 w-5" />
@@ -89,7 +89,7 @@
                         @blur="emit('blur')"
                     />
                     <button
-                        class="text-neutral-400 transition-colors hover:text-red-600"
+                        class="text-text-tertiary transition-colors hover:text-status-danger"
                         @click="removeArg(index)"
                     >
                         <AppIcon name="x" class="h-5 w-5" />
@@ -99,7 +99,7 @@
         </div>
 
         <div>
-            <label class="block text-sm font-medium text-neutral-700">
+            <label class="block text-sm font-medium text-text-primary">
                 {{ t('settings.mcp.config.cwd') }}
             </label>
             <Input

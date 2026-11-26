@@ -70,13 +70,13 @@
             <div class="mb-2 flex flex-wrap items-center gap-2">
                 <span
                     data-testid="tool-log-input-label"
-                    class="text-xs font-medium text-neutral-900"
+                    class="text-xs font-medium text-text-heading"
                 >
                     {{ t('toolLog.input') }}
                 </span>
                 <span
                     v-if="shell"
-                    class="text-caption text-neutral-500"
+                    class="text-caption text-text-tertiary"
                     data-no-i18n="true"
                     translate="no"
                 >
@@ -86,7 +86,7 @@
                     <button
                         v-if="bashInput"
                         type="button"
-                        class="rounded-md px-2 py-1 text-caption text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                        class="rounded-md px-2 py-1 text-caption text-text-tertiary hover:bg-surface-hover hover:text-text-heading"
                         :aria-pressed="showRawInput"
                         @click="showRawInput = !showRawInput"
                     >
@@ -106,10 +106,10 @@
                     </Tooltip>
                 </div>
             </div>
-            <div v-if="workingDirectory" class="mb-2 text-caption leading-5 text-neutral-500">
+            <div v-if="workingDirectory" class="mb-2 text-caption leading-5 text-text-tertiary">
                 {{ t('toolLog.workingDirectory') }}
                 <code
-                    class="font-mono break-all text-neutral-700"
+                    class="font-mono break-all text-text-primary"
                     data-testid="tool-log-working-directory"
                     data-no-i18n="true"
                     translate="no"
@@ -121,24 +121,24 @@
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
-                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] bg-neutral-100/80 px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-neutral-800 select-text"
+                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] bg-surface-sunken px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-text-heading select-text"
                 >{{ formattedInput }}</pre
             >
         </section>
 
         <section
             v-if="output"
-            class="border-t border-neutral-200/70 px-5 py-4"
+            class="border-t border-border px-5 py-4"
             data-testid="tool-log-output-section"
         >
             <div class="mb-2 flex flex-wrap items-center gap-2">
                 <span
                     data-testid="tool-log-output-label"
-                    class="text-xs font-medium text-neutral-900"
+                    class="text-xs font-medium text-text-heading"
                 >
                     {{ isError ? t('toolLog.error') : t('toolLog.result') }}
                 </span>
-                <span v-if="exitCode" class="text-caption text-neutral-500">
+                <span v-if="exitCode" class="text-caption text-text-tertiary">
                     {{ t('toolLog.exitCode') }} {{ exitCode }}
                 </span>
                 <Tooltip :text="t('toolLog.copyOutput')">
@@ -160,21 +160,26 @@
                 translate="no"
                 :class="[
                     'custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap select-text',
-                    isError ? 'bg-red-50 text-red-700' : 'bg-neutral-100/80 text-neutral-800',
+                    isError
+                        ? 'bg-status-danger-surface text-status-danger'
+                        : 'bg-surface-sunken text-text-heading',
                 ]"
                 >{{ formattedOutput }}</pre
             >
         </section>
 
-        <section v-if="showSeparateError" class="border-t border-neutral-200/70 px-5 py-4">
-            <div data-testid="tool-log-error-label" class="mb-2 text-xs font-medium text-red-700">
+        <section v-if="showSeparateError" class="border-t border-border px-5 py-4">
+            <div
+                data-testid="tool-log-error-label"
+                class="mb-2 text-xs font-medium text-status-danger"
+            >
                 {{ t('toolLog.error') }}
             </div>
             <pre
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
-                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] bg-red-50 px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-red-700 select-text"
+                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] bg-status-danger-surface px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-status-danger select-text"
                 >{{ error }}</pre
             >
         </section>

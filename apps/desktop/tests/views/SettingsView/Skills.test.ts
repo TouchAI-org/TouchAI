@@ -141,7 +141,7 @@ describe('given local skills are installed', () => {
             for (const label of [folderLabel, deleteLabel]) {
                 const button = header.get(`button[aria-label="${label}"]`);
                 expect(button.text()).toBe('');
-                expect(button.attributes('title')).toBe(label);
+                expect(button.attributes('aria-description')).toBe(label);
                 expect(button.find('svg').exists()).toBe(true);
             }
             expect(detail.text()).not.toContain(skillFile('alpha').path);

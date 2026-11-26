@@ -1,3 +1,5 @@
+@import './focus.css';
+
 /* Applied inside stream-diffs' Shadow DOM through its supported unsafeCSS option.
  * This is trusted static application CSS, never Markdown or model-generated input.
  * Restrict the old Monaco gutter geometry to files; preserve native diff gutters.

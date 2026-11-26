@@ -445,7 +445,7 @@
 <style scoped>
     .assistant-message-parts {
         display: grid;
-        gap: 0.72rem;
+        gap: calc(var(--spacing) * 4);
     }
 
     .dot {

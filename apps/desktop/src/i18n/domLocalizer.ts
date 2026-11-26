@@ -6,6 +6,8 @@ const NO_I18N_ATTRIBUTE = 'data-no-i18n';
 const DISPLAY_ATTRIBUTES = [
     'placeholder',
     'title',
+    'data-native-tooltip',
+    'aria-description',
     'aria-label',
     'alt',
     'empty-text',

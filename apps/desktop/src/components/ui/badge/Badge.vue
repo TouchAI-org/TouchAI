@@ -34,6 +34,9 @@
                 toggle: 'rounded px-1.5 py-0.5 text-xs font-medium transition-colors focus-visible:underline focus-visible:decoration-text-secondary focus-visible:underline-offset-4',
                 tag: 'inline-flex min-w-0 items-center rounded text-center font-medium break-words whitespace-normal',
                 source: 'inline-flex min-w-max items-center rounded border border-badge-border bg-badge-surface px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-badge-foreground shadow-sm',
+                shortcut:
+                    'inline-flex h-5 shrink-0 items-center justify-center rounded-xs px-1.5 font-serif text-dense font-normal leading-none whitespace-nowrap',
+                input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-sm pr-1.5 pl-2.5 font-sans text-base font-normal leading-none whitespace-nowrap',
             },
             size: {
                 sm: 'max-w-[5.75rem] px-1 py-0.5 text-2xs leading-tight',
@@ -82,39 +85,18 @@
         class: '',
     });
 
-    /*
-     * 颜色表。toggle 族开启时带 hover 变体，tag 族是纯色块无 hover。
-     * 关闭态统一为 neutral：bg-neutral-100 text-neutral-400 hover:bg-neutral-200
-     */
-    const TONE_CLASSES: Record<BadgeTone, { solid: string; hover: string }> = {
-        blue: { solid: 'bg-blue-50 text-blue-600', hover: 'hover:bg-blue-100' },
-        green: { solid: 'bg-green-50 text-green-600', hover: 'hover:bg-green-100' },
-        purple: { solid: 'bg-purple-50 text-purple-600', hover: 'hover:bg-purple-100' },
-        orange: { solid: 'bg-orange-50 text-orange-600', hover: 'hover:bg-orange-100' },
-        indigo: { solid: 'bg-indigo-50 text-indigo-600', hover: 'hover:bg-indigo-100' },
-        gray: { solid: 'bg-gray-100 text-gray-500', hover: '' },
-        neutral: {
-            solid: 'bg-neutral-100 text-neutral-400',
-            hover: 'hover:bg-neutral-200',
-        },
-        strong: {
-            solid: 'bg-surface-active text-text-strong',
-            hover: 'hover:bg-surface-hover',
-        },
-    };
-
     const toneClass = computed(() => {
         if (props.variant === 'source') return '';
-        // toggle 族关闭态固定用 neutral
-        if (props.variant === 'toggle' && !props.active) {
-            if (props.tone === 'strong')
-                return 'bg-surface-sunken text-text-strong hover:bg-surface-hover';
-            const off = TONE_CLASSES.neutral;
-            return cn(off.solid, off.hover);
+        if (props.variant === 'shortcut') return 'bg-shortcut-keycap text-text-secondary';
+        if (props.variant === 'input') return 'bg-surface-active text-text-primary';
+        if (props.variant === 'tag') return 'bg-card text-text-secondary';
+        if (props.tone === 'strong') {
+            return props.active
+                ? 'bg-surface-active text-text-strong hover:bg-surface-hover'
+                : 'bg-surface-sunken text-text-strong hover:bg-surface-hover';
         }
-        const entry = TONE_CLASSES[props.tone];
-        // tag 族没有 hover 变色
-        return props.variant === 'tag' ? entry.solid : cn(entry.solid, entry.hover);
+        if (props.active) return 'bg-control text-control-foreground hover:bg-control-hover';
+        return 'bg-card text-text-tertiary hover:bg-card-hover hover:text-text-primary';
     });
 
     const delegatedProps = computed(() => {
@@ -137,7 +119,7 @@
 </script>
 
 <template>
-    <Primitive v-bind="delegatedProps" :class="resolvedClass">
+    <Primitive v-bind="delegatedProps" data-slot="badge" :class="resolvedClass">
         <slot />
     </Primitive>
 </template>

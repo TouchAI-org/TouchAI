@@ -1,0 +1,109 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user reads a tool status > user sees a neutral pill by default 1`] = `
+[
+  "bg-status-neutral-surface",
+  "font-medium",
+  "font-serif",
+  "gap-1",
+  "inline-flex",
+  "items-center",
+  "leading-tight",
+  "px-1.5",
+  "py-0.5",
+  "rounded-full",
+  "text-caption",
+  "text-status-neutral",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user reads a tool status > user sees tone=danger keep a stable class list 1`] = `
+[
+  "bg-status-danger-surface",
+  "font-medium",
+  "font-serif",
+  "gap-1",
+  "inline-flex",
+  "items-center",
+  "leading-tight",
+  "px-1.5",
+  "py-0.5",
+  "rounded-full",
+  "text-caption",
+  "text-status-danger",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user reads a tool status > user sees tone=neutral keep a stable class list 1`] = `
+[
+  "bg-status-neutral-surface",
+  "font-medium",
+  "font-serif",
+  "gap-1",
+  "inline-flex",
+  "items-center",
+  "leading-tight",
+  "px-1.5",
+  "py-0.5",
+  "rounded-full",
+  "text-caption",
+  "text-status-neutral",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user reads a tool status > user sees tone=running keep a stable class list 1`] = `
+[
+  "bg-status-running-surface",
+  "font-medium",
+  "font-serif",
+  "gap-1",
+  "inline-flex",
+  "items-center",
+  "leading-tight",
+  "px-1.5",
+  "py-0.5",
+  "rounded-full",
+  "text-caption",
+  "text-status-running",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user reads a tool status > user sees tone=success keep a stable class list 1`] = `
+[
+  "bg-status-success-surface",
+  "font-medium",
+  "font-serif",
+  "gap-1",
+  "inline-flex",
+  "items-center",
+  "leading-tight",
+  "px-1.5",
+  "py-0.5",
+  "rounded-full",
+  "text-caption",
+  "text-status-success",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user reads a tool status > user sees tone=warning keep a stable class list 1`] = `
+[
+  "bg-status-warning-surface",
+  "font-medium",
+  "font-serif",
+  "gap-1",
+  "inline-flex",
+  "items-center",
+  "leading-tight",
+  "px-1.5",
+  "py-0.5",
+  "rounded-full",
+  "text-caption",
+  "text-status-warning",
+  "whitespace-nowrap",
+]
+`;

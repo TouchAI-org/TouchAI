@@ -143,8 +143,8 @@
                         :class="[
                             'rounded-control px-3 py-1.5 text-sm transition-colors',
                             filterStatus === status
-                                ? 'bg-surface-selected text-neutral-950'
-                                : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading'
+                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                         ]"
                         @click="filterStatus = status"
                     >
@@ -162,13 +162,17 @@
                     />
                     <AppIcon
                         name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
                     />
                 </div>
             </div>
 
             <div v-if="loading" class="space-y-2">
-                <div v-for="i in 5" :key="i" class="h-16 animate-pulse rounded-lg bg-neutral-100" />
+                <div
+                    v-for="i in 5"
+                    :key="i"
+                    class="h-16 animate-pulse rounded-lg bg-surface-sunken"
+                />
             </div>
 
             <div v-else-if="filteredLogs.length === 0">

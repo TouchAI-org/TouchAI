@@ -92,7 +92,7 @@
 
 <template>
     <div
-        class="border-b border-neutral-200/80 bg-white/80 px-8"
+        class="border-b border-border bg-surface-raised px-8"
         style="padding-bottom: 1px; padding-top: 1px"
     >
         <div ref="tabListRef" class="relative flex gap-6">
@@ -105,8 +105,8 @@
                 :class="[
                     'border-b-2 border-transparent px-1 py-4 text-sm font-medium transition-colors duration-(--duration-quick)',
                     modelValue === tab.value
-                        ? 'text-neutral-950'
-                        : 'text-neutral-500 hover:text-neutral-800',
+                        ? 'text-text-heading'
+                        : 'text-text-tertiary hover:text-text-heading',
                 ]"
                 @click="handleSelect(tab.value)"
             >

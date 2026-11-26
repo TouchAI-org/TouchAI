@@ -161,7 +161,7 @@ describe('given built-in settings use the current owners and active locale', () 
 
         expect(wrapper.text()).toContain('Execute terminal commands');
         expect(wrapper.text()).not.toContain('执行终端命令');
-        expect(wrapper.get('button').attributes('title')).toBe('Enable/disable');
+        expect(wrapper.get('button').attributes('aria-description')).toBe('Enable/disable');
         expect(wrapper.get('p').classes()).toContain('break-words');
     });
 
@@ -223,7 +223,7 @@ describe('given built-in settings use the current owners and active locale', () 
         );
         const folderButtons = wrapper.findAll('button[aria-label="Choose folder"]');
         expect(folderButtons.length).toBeGreaterThan(0);
-        expect(folderButtons[0]?.attributes('title')).toBe('Choose folder');
+        expect(folderButtons[0]?.attributes('aria-description')).toBe('Choose folder');
     });
 
     it('user opens a persisted log and reads its date and content without internal metadata', async () => {

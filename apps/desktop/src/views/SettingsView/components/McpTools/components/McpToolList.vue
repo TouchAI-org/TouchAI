@@ -125,8 +125,8 @@
                         :class="[
                             'rounded-control px-3 py-1.5 text-sm transition-colors',
                             filterStatus === 'all'
-                                ? 'bg-surface-selected text-neutral-950'
-                                : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading'
+                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                         ]"
                         @click="filterStatus = 'all'"
                     >
@@ -136,8 +136,8 @@
                         :class="[
                             'rounded-control px-3 py-1.5 text-sm transition-colors',
                             filterStatus === 'enabled'
-                                ? 'bg-surface-selected text-neutral-950'
-                                : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading'
+                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                         ]"
                         @click="filterStatus = 'enabled'"
                     >
@@ -147,8 +147,8 @@
                         :class="[
                             'rounded-control px-3 py-1.5 text-sm transition-colors',
                             filterStatus === 'disabled'
-                                ? 'bg-surface-selected text-neutral-950'
-                                : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading'
+                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                         ]"
                         @click="filterStatus = 'disabled'"
                     >
@@ -167,13 +167,17 @@
                     />
                     <AppIcon
                         name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
                     />
                 </div>
             </div>
 
             <div v-if="loading" class="space-y-3">
-                <div v-for="i in 3" :key="i" class="h-24 animate-pulse rounded-lg bg-neutral-100" />
+                <div
+                    v-for="i in 3"
+                    :key="i"
+                    class="h-24 animate-pulse rounded-lg bg-surface-sunken"
+                />
             </div>
 
             <div v-else-if="filteredTools.length === 0">
@@ -202,10 +206,10 @@
                 <div
                     v-for="tool in filteredTools"
                     :key="tool.id"
-                    class="overflow-hidden rounded-[13px] border border-neutral-200/70 bg-white"
+                    class="overflow-hidden rounded-card border border-border bg-surface-raised"
                 >
                     <button
-                        class="w-full p-4 text-left transition-colors hover:bg-neutral-50/70"
+                        class="w-full p-4 text-left transition-colors hover:bg-surface-hover"
                         :aria-expanded="expandedTools.has(tool.id)"
                         @click="toggleExpand(tool.id)"
                     >
@@ -213,7 +217,7 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2">
                                     <h3
-                                        class="text-reading font-medium break-words text-neutral-950"
+                                        class="text-reading font-medium break-words text-text-heading"
                                         data-no-i18n="true"
                                         translate="no"
                                     >
@@ -228,7 +232,7 @@
                                 <p
                                     v-if="tool.description"
                                     :class="[
-                                        'mt-1 text-xs break-words text-gray-500',
+                                        'mt-1 text-xs break-words text-text-tertiary',
                                         !expandedTools.has(tool.id) && 'line-clamp-2',
                                     ]"
                                     data-no-i18n="true"
@@ -242,16 +246,16 @@
                                 name="chevron-right"
                                 :class="
                                     expandedTools.has(tool.id)
-                                        ? 'ml-4 h-5 w-5 flex-shrink-0 rotate-90 text-neutral-400 transition-transform'
-                                        : 'ml-4 h-5 w-5 flex-shrink-0 text-neutral-400 transition-transform'
+                                        ? 'ml-4 h-5 w-5 flex-shrink-0 rotate-90 text-text-tertiary transition-transform'
+                                        : 'ml-4 h-5 w-5 flex-shrink-0 text-text-tertiary transition-transform'
                                 "
                             />
                         </div>
                     </button>
 
                     <MotionCollapse :open="expandedTools.has(tool.id)" lazy>
-                        <div class="border-t border-neutral-200/70 bg-neutral-50/70 p-4">
-                            <h4 class="mb-2 text-xs font-medium text-neutral-700">
+                        <div class="border-t border-border bg-surface-sunken p-4">
+                            <h4 class="mb-2 text-xs font-medium text-text-primary">
                                 {{ t('settings.mcp.tools.inputParameters') }}
                             </h4>
 
@@ -267,28 +271,28 @@
                                     />
                                     <div
                                         v-else
-                                        class="overflow-x-auto rounded-lg border border-neutral-200 bg-white"
+                                        class="overflow-x-auto rounded-lg border border-border bg-surface-raised"
                                     >
                                         <table class="min-w-full">
-                                            <thead class="bg-neutral-50">
+                                            <thead class="bg-surface-sunken">
                                                 <tr>
                                                     <th
-                                                        class="border-b border-neutral-200 px-3 py-2 text-left text-xs font-medium text-neutral-700"
+                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
                                                     >
                                                         {{ t('settings.mcp.tools.parameterName') }}
                                                     </th>
                                                     <th
-                                                        class="border-b border-neutral-200 px-3 py-2 text-left text-xs font-medium text-neutral-700"
+                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
                                                     >
                                                         {{ t('common.type') }}
                                                     </th>
                                                     <th
-                                                        class="border-b border-neutral-200 px-3 py-2 text-left text-xs font-medium text-neutral-700"
+                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
                                                     >
                                                         {{ t('settings.mcp.tools.required') }}
                                                     </th>
                                                     <th
-                                                        class="border-b border-neutral-200 px-3 py-2 text-left text-xs font-medium text-neutral-700"
+                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
                                                     >
                                                         {{ t('common.description') }}
                                                     </th>
@@ -300,17 +304,17 @@
                                                         getToolSchema(tool.id)
                                                     )"
                                                     :key="propName"
-                                                    class="border-b border-neutral-100 last:border-0"
+                                                    class="border-b border-hairline last:border-0"
                                                 >
                                                     <td
-                                                        class="px-3 py-2 font-mono text-xs break-all text-neutral-950"
+                                                        class="px-3 py-2 font-mono text-xs break-all text-text-heading"
                                                         data-no-i18n="true"
                                                         translate="no"
                                                     >
                                                         {{ propName }}
                                                     </td>
                                                     <td
-                                                        class="px-3 py-2 font-mono text-xs break-all text-neutral-600"
+                                                        class="px-3 py-2 font-mono text-xs break-all text-text-secondary"
                                                         data-no-i18n="true"
                                                         translate="no"
                                                     >
@@ -324,16 +328,16 @@
                                                                     String(propName)
                                                                 )
                                                             "
-                                                            class="rounded bg-red-100 px-1.5 py-0.5 text-red-700"
+                                                            class="rounded bg-status-danger-surface px-1.5 py-0.5 text-status-danger"
                                                         >
                                                             {{ t('common.yes') }}
                                                         </span>
-                                                        <span v-else class="text-gray-400">
+                                                        <span v-else class="text-text-tertiary">
                                                             {{ t('common.no') }}
                                                         </span>
                                                     </td>
                                                     <td
-                                                        class="px-3 py-2 text-xs break-words text-neutral-600"
+                                                        class="px-3 py-2 text-xs break-words text-text-secondary"
                                                         data-no-i18n="true"
                                                         translate="no"
                                                     >
@@ -346,13 +350,13 @@
                                 </template>
                                 <pre
                                     v-else
-                                    class="overflow-x-auto rounded-lg bg-white p-3 font-mono text-xs text-neutral-950"
+                                    class="overflow-x-auto rounded-lg bg-surface-raised p-3 font-mono text-xs text-text-heading"
                                     >{{ JSON.stringify(getToolSchema(tool.id), null, 2) }}</pre
                                 >
                             </template>
                             <pre
                                 v-else
-                                class="overflow-x-auto rounded-lg bg-white p-3 font-mono text-xs text-neutral-950"
+                                class="overflow-x-auto rounded-lg bg-surface-raised p-3 font-mono text-xs text-text-heading"
                                 >{{ tool.input_schema }}</pre
                             >
                         </div>

@@ -19,6 +19,7 @@ export const SEARCH_WINDOW_TOP_INSET = 96;
 
 export interface SearchWindowHeightPolicyInput {
     askUserOpen?: boolean;
+    imagePreviewOpen?: boolean;
     sessionCount: number;
     quickSearchOpen: boolean;
     skillAutocompleteOpen?: boolean;
@@ -124,12 +125,13 @@ export function resolveSearchWindowHeightPolicy(
         hasConversationPanel ||
         input.quickSearchOpen ||
         (input.skillAutocompleteOpen ?? false) ||
-        askUserOpen;
+        askUserOpen ||
+        Boolean(input.imagePreviewOpen);
 
     return {
         hasManagedPanel,
         autoResizeEnabled: true,
-        respectManualOverride: hasConversationPanel && !askUserOpen,
+        respectManualOverride: hasConversationPanel && !askUserOpen && !input.imagePreviewOpen,
         allowHeightOverride: hasConversationPanel || askUserOpen,
     };
 }

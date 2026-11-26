@@ -42,7 +42,7 @@
         data-tauri-drag-region
     >
         <div class="flex items-center gap-2" data-tauri-drag-region>
-            <span class="text-sm font-medium text-neutral-900" data-tauri-drag-region>
+            <span class="text-sm font-medium text-text-heading" data-tauri-drag-region>
                 {{ title }}
             </span>
         </div>
@@ -53,7 +53,7 @@
                     <button
                         v-if="showMinimize"
                         data-tauri-drag-region="false"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600 focus-visible:bg-surface-hover focus-visible:text-text-primary"
+                        class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary focus-visible:bg-surface-hover focus-visible:text-text-primary"
                         :aria-label="t('window.minimize')"
                         @click="handleMinimize"
                     >
@@ -67,7 +67,7 @@
                     <button
                         v-if="showClose"
                         data-tauri-drag-region="false"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:bg-background-danger focus-visible:text-text-danger"
+                        class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-status-danger-surface hover:text-status-danger focus-visible:bg-status-danger-surface focus-visible:text-status-danger"
                         :aria-label="t('window.close')"
                         @click="handleClose"
                     >

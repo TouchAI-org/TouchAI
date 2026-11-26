@@ -45,7 +45,7 @@
             </div>
         </button>
         <MotionCollapse :open="isExpanded" lazy>
-            <div class="tool-call-inline-panel mt-2 space-y-1.5">
+            <div class="tool-call-inline-panel mt-2 space-y-3">
                 <ToolCallItem
                     v-for="toolCall in toolCalls"
                     :key="toolCall.id"
@@ -145,6 +145,7 @@
         font-size: 13px;
     }
 
+    /* Layout only: the surface comes from the shared card roles. */
     .tool-call-inline-trigger {
         width: 100%;
         display: flex;
@@ -152,10 +153,10 @@
         justify-content: space-between;
         gap: 0.75rem;
         padding: 0.45rem 0.65rem;
-        border-radius: 0.75rem;
-        border: 1px solid rgba(209, 213, 219, 0.9);
-        background: rgba(249, 250, 251, 0.7);
-        color: rgb(75, 85, 99);
+        border: 0.5px solid var(--color-hairline);
+        border-radius: var(--radius-card);
+        background: var(--color-card);
+        color: var(--color-text-secondary);
         transition:
             border-color var(--duration-quick) var(--ease-smooth-out),
             background-color var(--duration-quick) var(--ease-smooth-out),
@@ -163,9 +164,8 @@
     }
 
     .tool-call-inline-trigger:hover {
-        border-color: rgb(156, 163, 175);
-        background: rgba(243, 244, 246, 0.85);
-        color: rgb(31, 41, 55);
+        background: var(--color-card-hover);
+        color: var(--color-card-foreground);
     }
 
     .tool-call-inline-main {
@@ -181,7 +181,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        color: rgb(107, 114, 128);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-inline-latest {
@@ -189,7 +189,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        color: rgb(107, 114, 128);
+        color: var(--color-text-tertiary);
         font-size: 12px;
     }
 
@@ -198,7 +198,7 @@
         align-items: center;
         gap: 0.35rem;
         font-size: 12px;
-        color: rgb(107, 114, 128);
+        color: var(--color-text-tertiary);
         flex-shrink: 0;
     }
 
@@ -206,39 +206,29 @@
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        color: rgb(37, 99, 235);
+        color: var(--color-status-running);
     }
 
     .tool-call-inline-pulse {
         width: 0.4rem;
         height: 0.4rem;
         border-radius: 999px;
-        background: rgb(59, 130, 246);
-        animation: pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
+        background: currentColor;
+        animation: t-status-pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
     }
 
     .tool-call-inline-error {
-        color: rgb(220, 38, 38);
+        color: var(--color-status-danger);
     }
 
     .tool-call-inline-cancelled {
-        color: rgb(107, 114, 128);
+        color: var(--color-text-tertiary);
     }
 
     .tool-call-inline-panel {
         padding: 0.45rem;
-        border-radius: 0.75rem;
-        border: 1px solid rgba(229, 231, 235, 0.9);
-        background: rgba(249, 250, 251, 0.65);
-    }
-
-    @keyframes pulse {
-        0%,
-        100% {
-            opacity: 0.4;
-        }
-        50% {
-            opacity: 1;
-        }
+        border: 0.5px solid var(--color-hairline);
+        border-radius: var(--radius-card);
+        background: var(--color-canvas);
     }
 </style>

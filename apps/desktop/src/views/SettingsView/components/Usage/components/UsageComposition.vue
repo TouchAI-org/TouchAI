@@ -69,7 +69,7 @@
                 <h2 class="settings-section-title">
                     {{ t('settings.usage.composition.tokenTitle') }}
                 </h2>
-                <span class="text-caption text-neutral-400">
+                <span class="text-caption text-text-tertiary">
                     {{
                         t('settings.usage.composition.cacheNote', {
                             rate: formatPercent(composition?.cacheReadShare ?? 0),
@@ -78,19 +78,21 @@
                 </span>
             </div>
 
-            <div class="rounded-[11px] bg-neutral-50/80 p-4">
+            <div class="rounded-[11px] bg-surface-sunken p-4">
                 <div v-if="!composition" class="flex items-center gap-6 py-2">
-                    <div class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-neutral-200/60" />
+                    <div
+                        class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
+                    />
                     <div class="flex-1 space-y-2">
                         <div
                             v-for="i in 4"
                             :key="i"
-                            class="h-3 animate-pulse rounded bg-neutral-200/60"
+                            class="h-3 animate-pulse rounded bg-surface-selected"
                         />
                     </div>
                 </div>
                 <div v-else-if="tokenData.length === 0" class="py-10 text-center">
-                    <span class="text-xs text-neutral-400">
+                    <span class="text-xs text-text-tertiary">
                         {{ t('settings.usage.composition.empty') }}
                     </span>
                 </div>
@@ -113,24 +115,26 @@
                 <h2 class="settings-section-title">
                     {{ t('settings.usage.composition.timingTitle') }}
                 </h2>
-                <span class="text-caption text-neutral-400">
+                <span class="text-caption text-text-tertiary">
                     {{ t('settings.usage.composition.timingNote') }}
                 </span>
             </div>
 
-            <div class="rounded-[11px] bg-neutral-50/80 p-4">
+            <div class="rounded-[11px] bg-surface-sunken p-4">
                 <div v-if="!composition" class="flex items-center gap-6 py-2">
-                    <div class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-neutral-200/60" />
+                    <div
+                        class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
+                    />
                     <div class="flex-1 space-y-2">
                         <div
                             v-for="i in 3"
                             :key="i"
-                            class="h-3 animate-pulse rounded bg-neutral-200/60"
+                            class="h-3 animate-pulse rounded bg-surface-selected"
                         />
                     </div>
                 </div>
                 <div v-else-if="timingData.length === 0" class="py-10 text-center">
-                    <span class="text-xs text-neutral-400">
+                    <span class="text-xs text-text-tertiary">
                         {{ t('settings.usage.composition.empty') }}
                     </span>
                 </div>

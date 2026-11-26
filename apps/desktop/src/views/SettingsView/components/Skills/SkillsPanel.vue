@@ -6,6 +6,7 @@
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useConfirm } from '@composables/useConfirm';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -221,21 +222,25 @@
                             :aria-label="t('skills.search')"
                         />
                     </div>
-                    <Button
-                        variant="ghost-neutral"
-                        :disabled="refreshing || busyPaths.size > 0"
-                        :aria-label="t('skills.refresh')"
-                        :aria-busy="refreshing"
-                        :title="t(refreshing ? 'skills.refreshing' : 'skills.refresh')"
-                        @click="refresh"
+                    <Tooltip
+                        as-child
+                        :text="t(refreshing ? 'skills.refreshing' : 'skills.refresh')"
                     >
-                        <AppIcon
-                            name="refresh"
-                            class="h-4 w-4"
-                            :class="{ 'motion-safe:animate-spin': refreshing }"
-                            aria-hidden="true"
-                        />
-                    </Button>
+                        <Button
+                            variant="ghost-neutral"
+                            :disabled="refreshing || busyPaths.size > 0"
+                            :aria-label="t('skills.refresh')"
+                            :aria-busy="refreshing"
+                            @click="refresh"
+                        >
+                            <AppIcon
+                                name="refresh"
+                                class="h-4 w-4"
+                                :class="{ 'motion-safe:animate-spin': refreshing }"
+                                aria-hidden="true"
+                            />
+                        </Button>
+                    </Tooltip>
                     <span
                         v-if="refreshing"
                         class="sr-only"
@@ -274,7 +279,7 @@
                             >
                                 <button
                                     type="button"
-                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left focus-visible:outline-2 focus-visible:outline-focus"
+                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left focus-visible:bg-focus-surface"
                                     :aria-pressed="selectedPath === skill.path"
                                     @click="selectSkill(skill)"
                                 >
@@ -361,30 +366,32 @@
                                 <SkillScopeBadge :skill="selected" />
                             </div>
                             <div v-if="!selected.builtIn" class="flex shrink-0 items-center gap-1">
-                                <Button
-                                    variant="ghost-neutral"
-                                    data-testid="settings-skills-open-directory"
-                                    :aria-label="t('skills.openDirectory')"
-                                    :title="t('skills.openDirectory')"
-                                    @click="openFolder(selected)"
-                                >
-                                    <AppIcon
-                                        name="folder-open"
-                                        class="h-4 w-4"
-                                        aria-hidden="true"
-                                    />
-                                </Button>
-                                <Button
-                                    variant="ghost-neutral"
-                                    :disabled="busyPaths.has(selected.path)"
-                                    :aria-busy="busyPaths.has(selected.path)"
-                                    data-testid="settings-skills-delete"
-                                    :aria-label="t('skills.delete')"
-                                    :title="t('skills.delete')"
-                                    @click="removeSkill"
-                                >
-                                    <AppIcon name="delete" class="h-4 w-4" aria-hidden="true" />
-                                </Button>
+                                <Tooltip as-child :text="t('skills.openDirectory')">
+                                    <Button
+                                        variant="ghost-neutral"
+                                        data-testid="settings-skills-open-directory"
+                                        :aria-label="t('skills.openDirectory')"
+                                        @click="openFolder(selected)"
+                                    >
+                                        <AppIcon
+                                            name="folder-open"
+                                            class="h-4 w-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Button>
+                                </Tooltip>
+                                <Tooltip as-child :text="t('skills.delete')">
+                                    <Button
+                                        variant="ghost-neutral"
+                                        :disabled="busyPaths.has(selected.path)"
+                                        :aria-busy="busyPaths.has(selected.path)"
+                                        data-testid="settings-skills-delete"
+                                        :aria-label="t('skills.delete')"
+                                        @click="removeSkill"
+                                    >
+                                        <AppIcon name="delete" class="h-4 w-4" aria-hidden="true" />
+                                    </Button>
+                                </Tooltip>
                             </div>
                         </div>
                     </header>

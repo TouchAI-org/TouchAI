@@ -57,17 +57,17 @@ afterEach(() => {
 });
 
 describe('resolveSearchWindowRegions', () => {
-    it('keeps a visual envelope around the search surface for its CSS shadow', () => {
+    it('user given the main window when reporting its native region then keeps room for the large shadow', () => {
         expect(resolveSearchWindowRegions(rect(0, 0, 750, 420), null)).toEqual([
-            { x: -24, y: -24, width: 798, height: 468, cornerRadius: 32 },
+            { x: -96, y: -96, width: 942, height: 612, cornerRadius: 104 },
         ]);
     });
 
-    it('keeps separate visual envelopes for panel and overlay shadows', () => {
+    it('user given a main window and picker when reporting their regions then keeps each shadow inside its own envelope', () => {
         expect(
             resolveSearchWindowRegions(rect(0, 0, 750, 420), rect(430.25, 65.5, 300.5, 360.25))
         ).toEqual([
-            { x: -24, y: -24, width: 798, height: 468, cornerRadius: 32 },
+            { x: -96, y: -96, width: 942, height: 612, cornerRadius: 104 },
             { x: 406.25, y: 41.5, width: 348.5, height: 408.25, cornerRadius: 32 },
         ]);
     });

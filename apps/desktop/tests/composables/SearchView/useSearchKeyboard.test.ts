@@ -112,6 +112,16 @@ function createOptions({
 }
 
 describe('useSearchKeyboard outside-click handling', () => {
+    it('user given an open image preview when pressing Escape and Enter then leaves search and draft untouched', async () => {
+        const options = { ...createOptions(), imagePreviewOpen: ref(true) };
+        const mounted = await mountComposable(() => useSearchKeyboard(options));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await flushPromises();
+        expect(options.hideSearchWindow).not.toHaveBeenCalled();
+        expect(options.handleSubmit).not.toHaveBeenCalled();
+        mounted.unmount();
+    });
     afterEach(() => {
         document.body.innerHTML = '';
     });

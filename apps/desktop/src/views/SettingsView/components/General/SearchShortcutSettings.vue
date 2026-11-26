@@ -2,6 +2,7 @@
     import AlertMessage from '@components/AlertMessage.vue';
     import AppIcon from '@components/AppIcon.vue';
     import SettingsRow from '@components/SettingsRow.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { storeToRefs } from 'pinia';
     import { computed, ref } from 'vue';
 
@@ -463,7 +464,7 @@
         <h2 class="settings-section-title">
             {{ group.title }}
         </h2>
-        <div class="settings-row-group divide-y divide-neutral-200/70">
+        <div class="settings-row-group divide-y divide-border">
             <SettingsRow
                 v-for="row in group.rows"
                 :key="row.id"
@@ -474,56 +475,60 @@
                 :label-attrs="{ 'data-testid': 'settings-general-row-label' }"
             >
                 <div class="relative w-full">
-                    <input
-                        :value="row.displayValue"
-                        :data-testid="`settings-search-shortcut-input-${row.id}`"
-                        type="text"
-                        readonly
-                        :class="[
-                            'shortcut-capture-input w-full rounded-control border px-9 py-2 text-center text-[12px] shadow-none [box-shadow:none] transition-colors select-none focus:shadow-none focus:[box-shadow:none] focus:outline-none',
-                            row.hasError
-                                ? 'border-red-300 bg-red-50 text-red-600'
-                                : row.isCapturing
-                                  ? 'border-primary-300 bg-white text-neutral-950'
-                                  : 'border-transparent bg-surface-sunken text-neutral-900 hover:bg-surface-active focus:border-primary-300',
-                            isSaving
-                                ? 'cursor-wait opacity-50'
-                                : row.shortcutAction
-                                  ? 'cursor-pointer'
-                                  : 'cursor-default',
-                        ]"
-                        :disabled="isSaving"
-                        :placeholder="t('settings.general.shortcutPlaceholder')"
-                        :title="
+                    <Tooltip
+                        as-child
+                        :text="
                             row.kind === 'fixed'
                                 ? (row.fixedHint ??
                                   t('settings.general.searchShortcuts.fixedUnavailable'))
                                 : undefined
                         "
-                        :tabindex="row.kind === 'fixed' ? -1 : 0"
-                        @mousedown="focusSearchShortcutInput($event, row)"
-                        @select="clearCaptureSelection"
-                        @dragstart.prevent
-                        @focus="startSearchShortcutCapture(row)"
-                        @blur="stopSearchShortcutCapture(row)"
-                    />
-                    <button
-                        v-if="row.shortcutAction"
-                        type="button"
-                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
-                        :disabled="isSaving"
-                        :title="row.shortcutActionLabel"
-                        :aria-label="row.shortcutActionLabel"
-                        :data-testid="`settings-search-shortcut-action-${row.id}`"
-                        :data-shortcut-action="row.shortcutAction"
-                        @mousedown.prevent
-                        @click="handleSearchShortcutIconAction(row)"
                     >
-                        <AppIcon
-                            :name="row.shortcutAction === 'clear' ? 'x' : 'undo'"
-                            class="h-4 w-4"
+                        <input
+                            :value="row.displayValue"
+                            :data-testid="`settings-search-shortcut-input-${row.id}`"
+                            type="text"
+                            readonly
+                            :class="[
+                                'shortcut-capture-input w-full rounded-control border px-9 py-2 text-center text-[12px] shadow-none [box-shadow:none] transition-colors select-none focus:shadow-none focus:[box-shadow:none] focus:outline-none',
+                                row.hasError
+                                    ? 'border-border-danger bg-status-danger-surface text-status-danger'
+                                    : row.isCapturing
+                                      ? 'border-transparent border-b-focus bg-surface-sunken text-text-heading'
+                                      : 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active',
+                                isSaving
+                                    ? 'cursor-wait opacity-50'
+                                    : row.shortcutAction
+                                      ? 'cursor-pointer'
+                                      : 'cursor-default',
+                            ]"
+                            :disabled="isSaving"
+                            :placeholder="t('settings.general.shortcutPlaceholder')"
+                            :tabindex="row.kind === 'fixed' ? -1 : 0"
+                            @mousedown="focusSearchShortcutInput($event, row)"
+                            @select="clearCaptureSelection"
+                            @dragstart.prevent
+                            @focus="startSearchShortcutCapture(row)"
+                            @blur="stopSearchShortcutCapture(row)"
                         />
-                    </button>
+                    </Tooltip>
+                    <Tooltip v-if="row.shortcutAction" as-child :text="row.shortcutActionLabel">
+                        <button
+                            type="button"
+                            class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="isSaving"
+                            :aria-label="row.shortcutActionLabel"
+                            :data-testid="`settings-search-shortcut-action-${row.id}`"
+                            :data-shortcut-action="row.shortcutAction"
+                            @mousedown.prevent
+                            @click="handleSearchShortcutIconAction(row)"
+                        >
+                            <AppIcon
+                                :name="row.shortcutAction === 'clear' ? 'x' : 'undo'"
+                                class="h-4 w-4"
+                            />
+                        </button>
+                    </Tooltip>
                 </div>
             </SettingsRow>
         </div>

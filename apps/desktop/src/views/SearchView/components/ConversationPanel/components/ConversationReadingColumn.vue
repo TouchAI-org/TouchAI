@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Tooltip } from '@components/ui/tooltip';
     import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
     import { CONVERSATION_WIDTH, normalizeConversationWidth } from '@/config/conversationWidth';
@@ -147,59 +148,63 @@
         <div
             ref="frame"
             data-slot="reading-edges"
-            class="pointer-events-none absolute inset-x-22 top-22 bottom-5"
+            class="pointer-events-none absolute inset-x-22 top-18 bottom-5"
         >
             <div
                 v-if="editable"
                 class="relative mx-auto h-full w-full max-w-(--column-width)"
                 :style="{ '--indicator-y': indicatorY === null ? '50%' : `${indicatorY}px` }"
             >
-                <div
+                <Tooltip
                     v-for="edge in edges"
                     :key="edge"
-                    class="group pointer-events-auto absolute inset-y-0 w-2.5 cursor-col-resize touch-none outline-none select-none"
-                    :class="edge === 'left' ? 'right-full mr-6' : 'left-full ml-6'"
-                    role="separator"
-                    tabindex="0"
-                    aria-orientation="vertical"
-                    :aria-label="
-                        t(
-                            edge === 'left'
-                                ? 'conversation.width.leftEdge'
-                                : 'conversation.width.rightEdge'
-                        )
-                    "
-                    :aria-controls="controls"
-                    :aria-valuemin="CONVERSATION_WIDTH.min"
-                    :aria-valuemax="maximum"
-                    :aria-valuenow="visibleWidth"
-                    :aria-valuetext="t('conversation.width.pixels', { width: visibleWidth })"
-                    :title="t('conversation.width.handleHint')"
-                    @pointerdown="beginDrag($event, edge)"
-                    @pointermove="preview"
-                    @pointerup="finish"
-                    @pointercancel="drag?.pointer === $event.pointerId && cancelDrag()"
-                    @lostpointercapture="drag?.pointer === $event.pointerId && cancelDrag()"
-                    @blur="cancelDrag"
-                    @keydown="onKey($event, edge)"
-                    @wheel.passive="emit('scrollBy', $event.deltaY)"
-                    @dblclick="commit(CONVERSATION_WIDTH.default)"
+                    as-child
+                    :text="t('conversation.width.handleHint')"
                 >
-                    <span
-                        aria-hidden="true"
-                        data-slot="reading-indicator"
-                        class="pointer-events-none absolute left-1/2 h-16 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border-strong group-hover:opacity-100 group-focus-visible:bg-focus group-focus-visible:opacity-100"
-                        :class="drag?.edge === edge ? 'opacity-100' : 'opacity-0'"
+                    <div
+                        class="group pointer-events-auto absolute inset-y-0 w-2.5 cursor-col-resize touch-none outline-none select-none"
+                        :class="edge === 'left' ? 'right-full mr-6' : 'left-full ml-6'"
+                        role="separator"
+                        tabindex="0"
+                        aria-orientation="vertical"
+                        :aria-label="
+                            t(
+                                edge === 'left'
+                                    ? 'conversation.width.leftEdge'
+                                    : 'conversation.width.rightEdge'
+                            )
+                        "
+                        :aria-controls="controls"
+                        :aria-valuemin="CONVERSATION_WIDTH.min"
+                        :aria-valuemax="maximum"
+                        :aria-valuenow="visibleWidth"
+                        :aria-valuetext="t('conversation.width.pixels', { width: visibleWidth })"
+                        @pointerdown="beginDrag($event, edge)"
+                        @pointermove="preview"
+                        @pointerup="finish"
+                        @pointercancel="drag?.pointer === $event.pointerId && cancelDrag()"
+                        @lostpointercapture="drag?.pointer === $event.pointerId && cancelDrag()"
+                        @blur="cancelDrag"
+                        @keydown="onKey($event, edge)"
+                        @wheel.passive="emit('scrollBy', $event.deltaY)"
+                        @dblclick="commit(CONVERSATION_WIDTH.default)"
                     >
                         <span
-                            v-if="drag?.edge === edge"
-                            class="absolute top-1/2 -translate-y-1/2 rounded-control bg-surface-floating px-2 py-1 text-caption whitespace-nowrap text-text-secondary tabular-nums shadow-sm"
-                            :class="edge === 'left' ? 'left-full ml-2' : 'right-full mr-2'"
+                            aria-hidden="true"
+                            data-slot="reading-indicator"
+                            class="pointer-events-none absolute left-1/2 h-16 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border-strong group-hover:opacity-100 group-focus-visible:bg-focus group-focus-visible:opacity-100"
+                            :class="drag?.edge === edge ? 'opacity-100' : 'opacity-0'"
                         >
-                            {{ t('conversation.width.pixels', { width: visibleWidth }) }}
+                            <span
+                                v-if="drag?.edge === edge"
+                                class="absolute top-1/2 -translate-y-1/2 rounded-control bg-surface-floating px-2 py-1 text-caption whitespace-nowrap text-text-secondary tabular-nums shadow-sm"
+                                :class="edge === 'left' ? 'left-full ml-2' : 'right-full mr-2'"
+                            >
+                                {{ t('conversation.width.pixels', { width: visibleWidth }) }}
+                            </span>
                         </span>
-                    </span>
-                </div>
+                    </div>
+                </Tooltip>
             </div>
         </div>
     </div>

@@ -52,7 +52,7 @@
         />
         <div
             v-else
-            class="flex items-center justify-center rounded-lg bg-gray-100 font-semibold text-gray-500"
+            class="flex items-center justify-center rounded-lg bg-surface-sunken font-semibold text-text-tertiary"
             :class="[sizeClasses, textSizeClass]"
         >
             {{ name.charAt(0) }}

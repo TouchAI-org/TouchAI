@@ -154,6 +154,7 @@ interface CreateSearchKeyboardRouterOptions {
 }
 
 export interface UseSearchKeyboardOptions {
+    imagePreviewOpen?: Readonly<Ref<boolean>>;
     cancelActivePanelInteraction?: () => boolean;
     searchKeybindings?: Readonly<Ref<SearchKeybindings>>;
     viewReady: Ref<boolean>;
@@ -1126,7 +1127,7 @@ export function createSearchKeydownHandler(
     const askUserStore = useAskUserStore();
 
     function shouldSkipSearchKeyboardRouting() {
-        if (!viewReady.value) {
+        if (!viewReady.value || options.imagePreviewOpen?.value) {
             return true;
         }
 
@@ -1146,9 +1147,12 @@ export function createSearchKeydownHandler(
     }
 
     async function handleKeyDown(event: KeyboardEvent) {
-        if (!viewReady.value) {
+        if (!viewReady.value || options.imagePreviewOpen?.value) {
             return;
         }
+
+        if (event.target instanceof Element && event.target.closest('[data-local-keyboard]'))
+            return;
 
         // AskUserPanel 接管所有键盘——面板自己在 window 上挂了 capture listener
         if (askUserStore.current) {

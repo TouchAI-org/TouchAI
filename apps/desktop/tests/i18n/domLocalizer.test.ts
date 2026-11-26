@@ -19,6 +19,7 @@ describe('user reads translated page text', () => {
                 <h1> 设置 </h1>
                 <input placeholder="搜索模型名称、ID 或供应商" title="关闭" aria-label="关闭" />
                 <img alt="设置" />
+                <button data-native-tooltip="关闭" aria-description="关闭"></button>
             </main>
         `;
 
@@ -33,6 +34,8 @@ describe('user reads translated page text', () => {
         expect(document.querySelector('input')?.getAttribute('title')).toBe('Close');
         expect(document.querySelector('input')?.getAttribute('aria-label')).toBe('Close');
         expect(document.querySelector('img')?.getAttribute('alt')).toBe('Settings');
+        expect(document.querySelector('button')?.getAttribute('data-native-tooltip')).toBe('Close');
+        expect(document.querySelector('button')?.getAttribute('aria-description')).toBe('Close');
 
         setLocale('zh-CN');
         localizer.translateNow();
@@ -44,6 +47,7 @@ describe('user reads translated page text', () => {
         expect(document.querySelector('input')?.getAttribute('title')).toBe('关闭');
         expect(document.querySelector('input')?.getAttribute('aria-label')).toBe('关闭');
         expect(document.querySelector('img')?.getAttribute('alt')).toBe('设置');
+        expect(document.querySelector('button')?.getAttribute('data-native-tooltip')).toBe('关闭');
     });
 
     it('user translates empty-text and search-placeholder attributes', () => {

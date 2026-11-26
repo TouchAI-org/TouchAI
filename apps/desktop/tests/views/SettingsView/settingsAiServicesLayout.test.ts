@@ -89,7 +89,7 @@ async function selection(enabled = 1) {
     return panel();
 }
 function nextDefault(wrapper: ReturnType<typeof mount>) {
-    return wrapper.get(`button[title="${t('settings.ai.setDefaultModel')}"]`);
+    return wrapper.get(`button[aria-description="${t('settings.ai.setDefaultModel')}"]`);
 }
 function defaultId() {
     return fixture.database.prepare('SELECT id FROM models WHERE is_default = 1').get()?.id;
@@ -182,7 +182,7 @@ describe('given the real AI settings panel connected to production main', () => 
             { id: 'qianai/plain-model' },
         ];
         await wrapper
-            .get(`button[title="${t('settings.ai.refreshModelsTitle')}"]`)
+            .get(`button[aria-description="${t('settings.ai.refreshModelsTitle')}"]`)
             .trigger('click');
         await flushPromises();
         const saved = fixture.database

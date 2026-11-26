@@ -56,6 +56,12 @@ afterEach(() => {
 });
 
 describe('resolveSearchWindowMeasuredHeight', () => {
+    it('user given an idle search window when opening image preview then can reserve a usable viewport', () => {
+        const input = { sessionCount: 0, quickSearchOpen: false, imagePreviewOpen: true };
+        const policy = resolveSearchWindowHeightPolicy(input);
+        expect(policy.hasManagedPanel).toBe(true);
+        expect(policy.respectManualOverride).toBe(false);
+    });
     it('prefers the natural overlay requirement over a clamped bottom edge for a bounded host', () => {
         expect(
             resolveSearchWindowMeasuredHeight({

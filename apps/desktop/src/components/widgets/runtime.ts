@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify';
 import type { ShowWidgetPayload } from '@/app/api/tools/widgets';
 import { isShowWidgetResourceUrlAllowed } from '@/app/api/tools/widgets';
 import { SHOW_WIDGET_DRAFT_MIN_INTERVAL_MS } from '@/app/api/tools/widgets';
+import focusStyles from '@/styles/focus.css?inline';
 
 import {
     SHOW_WIDGET_COLOR_RAMPS,
@@ -138,6 +139,9 @@ function readThemeFontVariable(variableName: '--font-serif' | '--font-mono'): st
  */
 export function createShowWidgetBaseStyles(hostSelector: string): string {
     return [
+        focusStyles,
+        // Generated content can supply its own focus shadow; the host owns focus styling.
+        `${hostSelector} :focus { box-shadow: none !important; }`,
         `${hostSelector} {`,
         `  --touchai-widget-font-body: var(--font-serif);`,
         `  display: block;`,
@@ -183,6 +187,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `${hostSelector} *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }`,
         `${hostSelector} a { color: var(--color-text-info); text-decoration: none; transition: opacity var(--touchai-widget-duration-quick) var(--touchai-widget-ease); }`,
         `${hostSelector} a:hover { opacity: 0.8; text-decoration: underline; }`,
+        `${hostSelector} a:focus-visible { text-decoration: underline; }`,
         `${hostSelector} code { font-family: var(--font-mono); font-size: 0.9em; background: var(--color-background-secondary); padding: 0.2em 0.4em; border-radius: 3px; color: var(--color-text-primary); }`,
         `${hostSelector} pre { font-family: var(--font-mono); font-size: 13px; background: var(--color-background-secondary); padding: 1rem; border-radius: var(--border-radius-md); overflow-x: auto; color: var(--color-text-primary); }`,
         `${hostSelector} pre code { background: none; padding: 0; }`,
@@ -204,7 +209,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `  font-size: 14px;`,
         `  font-family: var(--font-sans);`,
         `  outline: none;`,
-        `  transition: border-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease), outline-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease);`,
+        `  transition: border-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease);`,
         `}`,
         `${hostSelector} input[type="text"]:hover,`,
         `${hostSelector} input[type="number"]:hover,`,
@@ -221,7 +226,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `${hostSelector} input[type="search"]:focus,`,
         `${hostSelector} input[type="url"]:focus,`,
         `${hostSelector} input[type="tel"]:focus,`,
-        `${hostSelector} textarea:focus { border-color: var(--color-border-primary); outline: 2px solid var(--color-border-tertiary); outline-offset: 1px; }`,
+        `${hostSelector} textarea:focus { border-bottom-color: var(--color-focus); }`,
         `${hostSelector} textarea { min-height: 80px; resize: vertical; }`,
         `${hostSelector} select {`,
         `  width: 100%;`,
@@ -235,7 +240,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `  font-family: var(--font-sans);`,
         `  outline: none;`,
         `  cursor: pointer;`,
-        `  transition: border-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease), outline-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease);`,
+        `  transition: border-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease);`,
         `  appearance: none;`,
         `  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L2 4h8z'/%3E%3C/svg%3E");`,
         `  background-repeat: no-repeat;`,
@@ -243,7 +248,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `  background-size: 12px;`,
         `}`,
         `${hostSelector} select:hover { border-color: var(--color-border-secondary); }`,
-        `${hostSelector} select:focus { border-color: var(--color-border-primary); outline: 2px solid var(--color-border-tertiary); outline-offset: 1px; }`,
+        `${hostSelector} select:focus { border-bottom-color: var(--color-focus); }`,
         `${hostSelector} button {`,
         `  background: transparent;`,
         `  border: 1px solid var(--color-border-secondary);`,
@@ -258,7 +263,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `}`,
         `${hostSelector} button:hover { background: var(--color-background-secondary); border-color: var(--color-border-primary); }`,
         `${hostSelector} button:active { transform: scale(0.98); }`,
-        `${hostSelector} button:focus-visible { outline: 2px solid var(--color-border-tertiary); outline-offset: 1px; }`,
+        `${hostSelector} button:focus-visible { background-color: var(--color-focus-surface); }`,
         `${hostSelector} button:disabled { opacity: 0.5; cursor: not-allowed; }`,
         `${hostSelector} input[type="range"] { width: 100%; height: 4px; background: var(--color-border-secondary); border-radius: 2px; outline: none; appearance: none; -webkit-appearance: none; }`,
         `${hostSelector} input[type="range"]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--color-text-primary); cursor: pointer; transition: transform var(--touchai-widget-duration-quick) var(--touchai-widget-ease); }`,
@@ -267,6 +272,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `${hostSelector} input[type="range"]::-moz-range-thumb:hover { transform: scale(1.1); }`,
         `${hostSelector} input[type="checkbox"], ${hostSelector} input[type="radio"] { width: 16px; height: 16px; border: 1px solid var(--color-border-secondary); border-radius: 3px; background: var(--color-background-primary); cursor: pointer; appearance: none; -webkit-appearance: none; transition: background-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease), border-color var(--touchai-widget-duration-quick) var(--touchai-widget-ease); }`,
         `${hostSelector} input[type="radio"] { border-radius: 50%; }`,
+        `${hostSelector} input:is([type="checkbox"], [type="radio"], [type="range"]):focus-visible { background-image: linear-gradient(var(--color-focus-tint), var(--color-focus-tint)); }`,
         `${hostSelector} input[type="checkbox"]:checked, ${hostSelector} input[type="radio"]:checked { background: var(--color-text-info); border-color: var(--color-text-info); }`,
         `${hostSelector} input[type="checkbox"]:checked::after { content: ''; display: block; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-50%, -50%); position: relative; left: 50%; top: 40%; }`,
         `${hostSelector} input[type="radio"]:checked::after { content: ''; display: block; width: 8px; height: 8px; border-radius: 50%; background: white; position: relative; left: 50%; top: 50%; transform: translate(-50%, -50%); }`,

@@ -12,7 +12,7 @@
                 : 'bg-foreground/10 text-muted-foreground',
             shape.bg,
         ]"
-        style="font-family: var(--font-sans, system-ui)"
+        style="font-family: var(--font-serif)"
     >
         <slot />
     </kbd>
