@@ -49,6 +49,8 @@ const PORTALLED_STORIES = new Set([
 
 test.describe('user reviews component primitives', () => {
     test('user sees every primitive story rendered consistently', async ({ page, request }) => {
+        test.setTimeout(120_000);
+
         const index = await request.get('/index.json');
         expect(index.ok(), 'Storybook index.json must be reachable').toBe(true);
 

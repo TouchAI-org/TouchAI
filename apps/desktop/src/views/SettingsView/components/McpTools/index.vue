@@ -4,6 +4,7 @@
     import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useContextMenu } from '@composables/useContextMenu.ts';
     import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
@@ -402,19 +403,20 @@
                 </Button>
             </div>
 
-            <div
-                data-testid="settings-mcp-tools-panel-resizer"
-                role="separator"
-                aria-orientation="vertical"
-                :aria-valuemin="panelMinWidth"
-                :aria-valuemax="panelMaxWidth"
-                :aria-valuenow="panelWidth"
-                tabindex="0"
-                class="settings-side-panel-resizer"
-                :title="t('settings.mcp.resizeServerList')"
-                @keydown="handleResizeKeyDown"
-                @pointerdown="handleResizePointerDown"
-            />
+            <Tooltip as-child :text="t('settings.mcp.resizeServerList')">
+                <div
+                    data-testid="settings-mcp-tools-panel-resizer"
+                    role="separator"
+                    aria-orientation="vertical"
+                    :aria-valuemin="panelMinWidth"
+                    :aria-valuemax="panelMaxWidth"
+                    :aria-valuenow="panelWidth"
+                    tabindex="0"
+                    class="settings-side-panel-resizer"
+                    @keydown="handleResizeKeyDown"
+                    @pointerdown="handleResizePointerDown"
+                />
+            </Tooltip>
         </div>
 
         <!-- 右侧面板：服务器详情 -->

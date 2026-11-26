@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { TOUCHAI_BUILTIN_SYSTEM_PROMPT } from '@/app/workflows/agent/instructions';
 
 describe('user gets real web search instead of scraped search pages', () => {
+    it('user given source references when the model answers then gets titled Markdown links', () => {
+        expect(TOUCHAI_BUILTIN_SYSTEM_PROMPT).toContain('[descriptive title](URL)');
+        expect(TOUCHAI_BUILTIN_SYSTEM_PROMPT).toContain('not as cards or compact chips');
+    });
+
     it('user sees the model told to call web search for discovery instead of fetching result pages', () => {
         expect(TOUCHAI_BUILTIN_SYSTEM_PROMPT).toContain('builtin__web_search');
         expect(TOUCHAI_BUILTIN_SYSTEM_PROMPT).toContain('builtin__web_fetch');

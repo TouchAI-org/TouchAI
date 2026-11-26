@@ -57,6 +57,7 @@ interface UseSearchInputOptions {
     completeFile?: Ref<((index?: number) => Index | null) | undefined>;
     moveFileSelection?: Ref<((direction: 'up' | 'down' | 'left' | 'right') => boolean) | undefined>;
     filePickerContext?: Readonly<Ref<FilePickerContext | null>>;
+    placeholder?: Readonly<Ref<string>>;
     emitQueryText: (query: string) => void;
     emitModelChange: (capabilities: ModelCapabilities) => void;
     emitModelOverrideChange: (modelOverride: SearchModelOverride) => void;
@@ -351,7 +352,7 @@ export function useSearchInput(
      */
     function initEditor() {
         const extensions = createSearchEditorExtensions({
-            placeholder: () => t(DEFAULT_PLACEHOLDER_KEY),
+            placeholder: () => options.placeholder?.value ?? t(DEFAULT_PLACEHOLDER_KEY),
             onTagRemoved: (tagName, id) => {
                 if (controlledTagSyncDepth > 0) {
                     return;
@@ -441,10 +442,9 @@ export function useSearchInput(
         cachedLineHeight = 0;
     }
 
-    function refreshPlaceholderLocale(ed: Editor, nextLocale: string) {
-        ed.view.dispatch(ed.state.tr.setMeta('search-placeholder-locale', nextLocale));
-
-        const placeholderText = t(DEFAULT_PLACEHOLDER_KEY);
+    function refreshPlaceholder(ed: Editor) {
+        const placeholderText = options.placeholder?.value ?? t(DEFAULT_PLACEHOLDER_KEY);
+        ed.view.dispatch(ed.state.tr.setMeta('search-placeholder', placeholderText));
         ed.view.dom.querySelectorAll<HTMLElement>('[data-placeholder]').forEach((element) => {
             element.setAttribute('data-placeholder', placeholderText);
         });
@@ -546,14 +546,14 @@ export function useSearchInput(
     });
 
     watch(
-        locale,
-        (nextLocale) => {
+        [locale, () => options.placeholder?.value],
+        () => {
             const ed = editor.value;
             if (!ed) {
                 return;
             }
 
-            refreshPlaceholderLocale(ed, nextLocale);
+            refreshPlaceholder(ed);
         },
         { flush: 'post' }
     );

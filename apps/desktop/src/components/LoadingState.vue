@@ -27,15 +27,15 @@
             props.fill === 'screen'
                 ? 'h-screen w-screen bg-canvas'
                 : props.fill === 'min'
-                  ? 'min-h-full w-full bg-white'
-                  : 'h-full w-full bg-white',
+                  ? 'min-h-full w-full bg-surface-raised'
+                  : 'h-full w-full bg-surface-raised',
         ]"
     >
         <CursorLoadingIndicator v-if="props.variant === 'brand'" />
         <div
             v-else
             aria-hidden="true"
-            class="h-10 w-10 animate-spin rounded-full border-3 border-primary-100 border-t-primary-500"
+            class="h-10 w-10 animate-spin rounded-full border-3 border-border border-t-focus"
         ></div>
     </div>
 </template>

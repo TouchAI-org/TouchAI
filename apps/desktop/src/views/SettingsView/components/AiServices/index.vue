@@ -7,6 +7,7 @@
     import LoadingState from '@components/LoadingState.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert.ts';
     import { useContextMenu } from '@composables/useContextMenu.ts';
     import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
@@ -874,7 +875,7 @@
 </script>
 
 <template>
-    <div class="flex h-full bg-white">
+    <div class="flex h-full bg-surface-raised">
         <ProviderList
             :providers="providers"
             :selected-provider-id="selectedProviderId"
@@ -894,8 +895,8 @@
             <LoadingState v-if="loading" variant="brand" fill="min" />
 
             <div v-else-if="error" class="flex h-full items-center justify-center">
-                <div class="settings-card text-neutral-600">
-                    <p class="font-medium text-neutral-950">{{ t('settings.ai.loadFailed') }}</p>
+                <div class="settings-card text-text-secondary">
+                    <p class="font-medium text-text-heading">{{ t('settings.ai.loadFailed') }}</p>
                     <p class="mt-1 text-sm">{{ error }}</p>
                     <Button variant="strong" class="mt-4" @click="() => loadProviders()">
                         {{ t('common.retry') }}
@@ -932,7 +933,7 @@
                                     <span
                                         v-if="selectedProvider.is_builtin !== 1"
                                         data-testid="settings-provider-driver-badge"
-                                        class="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600 ring-1 ring-neutral-200"
+                                        class="rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary ring-1 ring-border"
                                     >
                                         {{ selectedProviderDriverLabel }}
                                     </span>
@@ -941,15 +942,20 @@
                         </div>
 
                         <div class="flex items-center gap-3">
-                            <Button
+                            <Tooltip
                                 v-if="!selectedProvider.is_builtin"
-                                variant="ghost-neutral"
-                                data-testid="settings-provider-edit-button"
-                                :title="t('settings.ai.editProvider.title')"
-                                @click="handleEditProvider"
+                                as-child
+                                :text="t('settings.ai.editProvider.title')"
                             >
-                                <AppIcon name="edit" class="h-5 w-5" />
-                            </Button>
+                                <Button
+                                    :aria-label="t('settings.ai.editProvider.title')"
+                                    variant="ghost-neutral"
+                                    data-testid="settings-provider-edit-button"
+                                    @click="handleEditProvider"
+                                >
+                                    <AppIcon name="edit" class="h-5 w-5" />
+                                </Button>
+                            </Tooltip>
                         </div>
                     </div>
 

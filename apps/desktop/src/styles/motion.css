@@ -58,6 +58,26 @@
     }
 }
 
+/*
+ * The running dot, shared by status pills and activity rows. It used to be
+ * declared three times under three names (tc-pulse, pulse, history-status-spin
+ * neighbours), which is why the same "working" indicator breathed at three
+ * different speeds.
+ */
+.t-status-pulse {
+    animation: t-status-pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
+}
+
+@keyframes t-status-pulse {
+    0%,
+    100% {
+        opacity: 0.4;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
 :root[data-reduced-motion] .t-text-shimmer {
     background-image: none;
     -webkit-text-fill-color: currentColor;
@@ -177,7 +197,7 @@
         transform var(--duration-quick) var(--ease-smooth-out),
         translate var(--duration-quick) var(--ease-smooth-out),
         box-shadow var(--duration-quick) var(--ease-smooth-out);
-    box-shadow: 0 1px 2px rgb(17 24 39 / 0.12);
+    box-shadow: var(--shadow-floating-control);
 }
 
 /* Key a page once per navigation, never once per streamed token. No exit

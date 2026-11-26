@@ -3,8 +3,6 @@
 <script setup lang="ts">
     import { Dialog, DialogContent } from '@components/ui/dialog';
 
-    import { cn } from '@/lib/utils';
-
     interface Props {
         open?: boolean;
         maxWidthClass?: string;
@@ -49,12 +47,7 @@
     <Dialog :open="props.open" @update:open="onOpenChange">
         <DialogContent
             :inert="!props.open || undefined"
-            :class="
-                cn(
-                    `w-full ${maxWidthClass} rounded-xl border border-border bg-surface-floating p-6 font-serif shadow-xl`,
-                    contentClass
-                )
-            "
+            :class="`w-full ${maxWidthClass} font-serif ${contentClass}`"
             @escape-key-down="preventWhenLocked"
             @pointer-down-outside="preventWhenLocked"
             @interact-outside="preventWhenLocked"

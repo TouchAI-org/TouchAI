@@ -82,10 +82,13 @@
 <template>
     <div>
         <div class="flex items-center justify-between">
-            <label class="block text-sm font-medium text-neutral-700">
+            <label class="block text-sm font-medium text-text-primary">
                 {{ title }}
             </label>
-            <button class="text-neutral-400 transition-colors hover:text-neutral-700" @click="add">
+            <button
+                class="text-text-tertiary transition-colors hover:text-text-primary"
+                @click="add"
+            >
                 <AppIcon name="plus" class="h-5 w-5" />
             </button>
         </div>
@@ -111,7 +114,7 @@
                     @blur="emit('blur')"
                 />
                 <button
-                    class="text-neutral-400 transition-colors hover:text-red-600"
+                    class="text-text-tertiary transition-colors hover:text-status-danger"
                     @click="remove(index)"
                 >
                     <AppIcon name="x" class="h-5 w-5" />

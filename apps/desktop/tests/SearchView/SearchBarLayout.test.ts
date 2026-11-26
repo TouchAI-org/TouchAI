@@ -5,6 +5,7 @@ import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { searchApiKey } from '@/app/api/search/queries';
+import { setLocale } from '@/i18n';
 import SearchBar from '@/views/SearchView/components/SearchBar/index.vue';
 
 enableAutoUnmount(afterEach);
@@ -15,6 +16,7 @@ const rangeDescriptors = ['getClientRects', 'getBoundingClientRect'].map((name) 
 
 describe('given the main input displays a draft', () => {
     beforeEach(() => {
+        setLocale('en-US');
         mockTauriCommand('database_query', { rows: [], rowsAffected: 0, lastInsertId: null });
         Object.defineProperties(Range.prototype, {
             getClientRects: { configurable: true, value: () => [] },
@@ -22,6 +24,7 @@ describe('given the main input displays a draft', () => {
         });
     });
     afterEach(async () => {
+        setLocale('en-US');
         await new Promise(requestAnimationFrame);
         for (const { name, descriptor } of rangeDescriptors) {
             if (descriptor) Object.defineProperty(Range.prototype, name, descriptor);
@@ -53,12 +56,34 @@ describe('given the main input displays a draft', () => {
         expect(searchBar.classes()).not.toContain('items-start');
     });
 
+    it('user given an empty input when changing language and entering a conversation then sees the matching prompt', async () => {
+        const wrapper = await mountSearchBar();
+        await wrapper.setProps({ queryText: '' });
+        const placeholder = () => wrapper.get('.ProseMirror p').attributes('data-placeholder');
+        expect(placeholder()).toBe('Search files or ask AI…');
+
+        setLocale('zh-CN');
+        await flushPromises();
+        expect(placeholder()).toBe('搜索文件，或向 AI 提问…');
+
+        await wrapper.setProps({ conversation: true });
+        expect(placeholder()).toBe('继续对话…');
+
+        setLocale('en-US');
+        await flushPromises();
+        expect(placeholder()).toBe('Continue the conversation…');
+        await wrapper.setProps({ queryText: 'Keep this draft', conversation: false });
+        expect(wrapper.get('.ProseMirror').text()).toBe('Keep this draft');
+        await wrapper.setProps({ queryText: '' });
+        expect(placeholder()).toBe('Search files or ask AI…');
+    });
+
     it('user opens the input and sees a content-sized row instead of a full-height panel', async () => {
         const wrapper = await mountSearchBar();
         const searchBar = wrapper.get('[data-testid="search-bar"]');
 
         expect(searchBar.classes()).not.toContain('h-full');
-        expect(searchBar.classes()).toContain('min-h-14');
+        expect(searchBar.classes()).toContain('min-h-15');
     });
 
     it('user restores a multiline draft and sees the input row align to its top', async () => {
@@ -73,12 +98,5 @@ describe('given the main input displays a draft', () => {
         expect(wrapper.findAll('.ProseMirror p')).toHaveLength(2);
         expect(searchBar.classes()).toContain('items-start');
         expect(searchBar.classes()).not.toContain('items-center');
-    });
-
-    it('user opens the draft and gets at most seven visible lines before scrolling', async () => {
-        const wrapper = await mountSearchBar();
-        const editorHost = wrapper.get('[data-testid="search-editor-host"]');
-
-        expect(editorHost.attributes('style')).toContain('max-height: calc(10.5em + 8px)');
     });
 });

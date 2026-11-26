@@ -54,7 +54,7 @@
             v-bind="contentProps"
             :class="
                 cn(
-                    'relative z-50 min-w-[8rem] overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-gray-900 shadow-lg',
+                    'hairline relative z-50 min-w-32 overflow-hidden rounded-panel bg-popover py-1 text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )

@@ -6,13 +6,12 @@ import type {
 
 const SEARCH_SURFACE_CORNER_RADIUS = 8;
 const OVERLAY_CORNER_RADIUS = 8;
-// Keep the native region just beyond the browser shadow. A larger envelope
-// exposes unpainted transparent WebView pixels on Windows, which renders as a
-// coloured strip instead of the desktop beneath the window.
-export const SEARCH_WINDOW_REGION_OUTSET = 24;
-// Logical panel sizing keeps its existing safety budget independently from
-// the native hit-test/paint envelope above.
-export const SEARCH_WINDOW_VISUAL_OUTSET = 48;
+// The main shadow extends 18px downward with a 50px blur. Reserve its full
+// falloff in both the native paint region and the bounded host viewport.
+export const SEARCH_WINDOW_REGION_OUTSET = 96;
+// Keep in sync with SEARCH_HOST_VISUAL_OUTSET_LOGICAL in search_host.rs.
+export const SEARCH_WINDOW_VISUAL_OUTSET = 96;
+const SEARCH_OVERLAY_REGION_OUTSET = 24;
 const SEARCH_WINDOW_REGION_GENERATION_KEY = 'touchai.search-window-region-generation';
 let nextSearchWindowRegionGeneration = 0;
 
@@ -103,7 +102,7 @@ export function resolveSearchWindowRegions(
     }
 
     const overlay = overlayRect
-        ? toRegion(overlayRect, OVERLAY_CORNER_RADIUS, SEARCH_WINDOW_REGION_OUTSET)
+        ? toRegion(overlayRect, OVERLAY_CORNER_RADIUS, SEARCH_OVERLAY_REGION_OUTSET)
         : null;
     return overlay ? [surface, overlay] : [surface];
 }

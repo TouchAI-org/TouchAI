@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import { Switch } from '@components/ui/switch';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useConfirm } from '@composables/useConfirm';
     import { computed } from 'vue';
 
@@ -55,15 +56,15 @@
     const statusColor = computed(() => {
         switch (status.value) {
             case 'connected':
-                return 'bg-green-500';
+                return 'bg-status-success';
             case 'connecting':
-                return 'bg-yellow-500';
+                return 'bg-status-warning';
             case 'disconnected':
-                return 'bg-gray-400';
+                return 'bg-text-tertiary';
             case 'error':
-                return 'bg-red-500';
+                return 'bg-status-danger';
             default:
-                return 'bg-gray-400';
+                return 'bg-text-tertiary';
         }
     });
 
@@ -95,51 +96,38 @@
         }
     });
 
-    const transportBadgeColor = computed(() => {
-        switch (props.server.transport_type) {
-            case 'stdio':
-                return 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/70';
-            case 'sse':
-                return 'bg-violet-50 text-violet-700 ring-1 ring-violet-200/70';
-            case 'http':
-                return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70';
-            default:
-                return 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200';
-        }
-    });
-
     defineExpose({ handleDelete });
 </script>
 
 <template>
     <button
         :class="[
-            'w-full rounded-[11px] border px-3 py-2.5 text-left transition-colors',
+            'w-full rounded-card border px-3 py-2.5 text-left transition-colors',
             selected ? 'settings-item-selected' : 'settings-item-unselected',
         ]"
         @contextmenu="handleContextMenu"
     >
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
-                <h3 class="truncate text-compact font-normal text-neutral-950">
+                <h3 class="truncate text-compact font-normal text-text-heading">
                     {{ server.name }}
                 </h3>
                 <div class="mt-1 flex items-center gap-2">
                     <div class="flex items-center gap-1.5">
                         <div :class="['h-2 w-2 rounded-full', statusColor]" />
-                        <span class="text-xs text-neutral-500">{{ statusText }}</span>
+                        <span class="text-xs text-text-tertiary">{{ statusText }}</span>
                     </div>
                     <span
                         :class="[
                             'rounded px-1.5 py-0.5 font-mono text-xs font-medium',
-                            transportBadgeColor,
+                            'bg-badge-surface text-badge-foreground ring-1 ring-badge-border',
                         ]"
                     >
                         {{ transportBadgeText }}
                     </span>
                     <span
                         v-if="server.version"
-                        class="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs font-medium text-neutral-600 ring-1 ring-neutral-200"
+                        class="rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium text-text-secondary ring-1 ring-border"
                     >
                         {{ server.version }}
                     </span>
@@ -147,13 +135,15 @@
             </div>
 
             <div class="flex items-center gap-1">
-                <Switch
-                    size="sm"
-                    :model-value="server.enabled === 1"
-                    :disabled="isToggling"
-                    :title="t('settings.builtInTools.toggleEnabled')"
-                    @update:model-value="handleToggleEnabled"
-                />
+                <Tooltip as-child :text="t('settings.builtInTools.toggleEnabled')">
+                    <Switch
+                        :aria-label="t('settings.builtInTools.toggleEnabled')"
+                        size="sm"
+                        :model-value="server.enabled === 1"
+                        :disabled="isToggling"
+                        @update:model-value="handleToggleEnabled"
+                    />
+                </Tooltip>
             </div>
         </div>
     </button>

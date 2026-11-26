@@ -2,9 +2,17 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import { ref } from 'vue';
+    import { ShortcutButton } from '@components/ui/button';
+    import { onBeforeUnmount, onMounted, ref } from 'vue';
 
+    import {
+        createDefaultSearchKeybindings,
+        type SearchKeybindingActionId,
+        type SearchKeybindings,
+    } from '@/config/searchKeybindings';
+    import { SEARCH_SHORTCUT_REVEAL_DELAY_MS } from '@/config/searchWindow';
     import { t } from '@/i18n';
+    import { formatShortcutForDisplay, isMacPlatform } from '@/utils/shortcuts';
 
     defineOptions({
         name: 'SearchConversationToolbar',
@@ -16,12 +24,14 @@
         historyOpen: boolean;
         canPin?: boolean;
         disabled?: boolean;
+        keybindings?: SearchKeybindings;
         startDragging: (event: MouseEvent) => Promise<void>;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         canPin: true,
         disabled: false,
+        keybindings: createDefaultSearchKeybindings,
     });
 
     const emit = defineEmits<{
@@ -36,6 +46,52 @@
     }>();
 
     const historyAnchorRef = ref<HTMLElement | null>(null);
+    const shortcutsRevealed = ref(false);
+    let shortcutRevealTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function shortcutLabel(action: SearchKeybindingActionId) {
+        const binding = props.keybindings[action];
+        return binding ? formatShortcutForDisplay(binding) : '';
+    }
+
+    function handleModifier(event: KeyboardEvent) {
+        const held = event.ctrlKey || (isMacPlatform() && event.metaKey);
+        if (!held) {
+            resetShortcuts();
+            return;
+        }
+        if (shortcutsRevealed.value || shortcutRevealTimer !== undefined) return;
+        shortcutRevealTimer = setTimeout(() => {
+            shortcutRevealTimer = undefined;
+            shortcutsRevealed.value = true;
+        }, SEARCH_SHORTCUT_REVEAL_DELAY_MS);
+    }
+
+    function resetShortcuts() {
+        if (shortcutRevealTimer !== undefined) {
+            clearTimeout(shortcutRevealTimer);
+            shortcutRevealTimer = undefined;
+        }
+        shortcutsRevealed.value = false;
+    }
+
+    function handleVisibilityChange() {
+        if (document.hidden) resetShortcuts();
+    }
+
+    onMounted(() => {
+        window.addEventListener('keydown', handleModifier, true);
+        window.addEventListener('keyup', handleModifier, true);
+        window.addEventListener('blur', resetShortcuts);
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+    });
+    onBeforeUnmount(() => {
+        resetShortcuts();
+        window.removeEventListener('keydown', handleModifier, true);
+        window.removeEventListener('keyup', handleModifier, true);
+        window.removeEventListener('blur', resetShortcuts);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+    });
 
     function togglePinned() {
         emit('pinChange', !props.isPinned);
@@ -106,51 +162,51 @@
 <template>
     <div
         data-slot="conversation-toolbar"
-        class="toolbar-fade-overlay pointer-events-auto absolute top-0 right-0 left-0 z-100 flex h-18 cursor-grab items-start px-10 pt-3 active:cursor-grabbing"
+        class="toolbar-fade-overlay pointer-events-auto absolute inset-x-0 top-0 z-100 flex h-16 cursor-grab items-start justify-between gap-4 px-5 pt-2.5 active:cursor-grabbing"
         @mousedown="handleToolbarDragMouseDown"
         @wheel.passive="emit('wheel', $event.deltaY)"
     >
-        <div class="ml-auto flex items-center gap-2">
-            <button
-                type="button"
-                class="toolbar-button"
-                :class="disabled ? 'toolbar-button--disabled' : ''"
+        <div class="flex max-w-1/2 min-w-0 items-center gap-1">
+            <ShortcutButton
+                :revealed="shortcutsRevealed"
+                :shortcut="shortcutLabel('search.session.new')"
+                :disabled="disabled"
                 :aria-label="t('conversation.toolbar.newSession')"
                 data-drag-exclude="true"
                 @mousedown.stop
                 @click.stop="handleNewSession"
             >
-                <AppIcon name="plus" class="h-3.5 w-3.5" />
-            </button>
+                <AppIcon name="new-session" class="size-4" />
+            </ShortcutButton>
 
             <div
                 ref="historyAnchorRef"
-                class="relative"
+                class="relative flex min-w-7"
                 data-drag-exclude="true"
                 data-history-trigger="true"
             >
-                <button
-                    type="button"
-                    class="toolbar-button"
-                    :class="[
-                        disabled ? 'toolbar-button--disabled' : '',
-                        historyOpen ? 'toolbar-button--active' : '',
-                    ]"
+                <ShortcutButton
+                    :revealed="shortcutsRevealed"
+                    :shortcut="shortcutLabel('search.history.open')"
+                    :disabled="disabled"
                     :aria-label="t('conversation.toolbar.openHistory')"
+                    :aria-expanded="historyOpen"
                     data-drag-exclude="true"
                     data-history-trigger="true"
                     @mousedown.stop
                     @mouseenter="handleHistoryPrefetch"
                     @click.stop="toggleHistory"
                 >
-                    <AppIcon name="chat-history" class="h-3.5 w-3.5" />
-                </button>
+                    <AppIcon name="chat-history" class="size-4" />
+                </ShortcutButton>
             </div>
-
-            <button
-                type="button"
-                class="toolbar-button"
-                :class="disabled ? 'toolbar-button--disabled' : ''"
+        </div>
+        <div class="flex max-w-1/2 min-w-0 items-center gap-1">
+            <ShortcutButton
+                expand="left"
+                :revealed="shortcutsRevealed"
+                :shortcut="shortcutLabel('search.window.maximize')"
+                :disabled="disabled"
                 :aria-label="
                     isMaximized
                         ? t('conversation.toolbar.restoreWindow')
@@ -161,22 +217,22 @@
                 @mousedown.stop
                 @click.stop="toggleMaximized"
             >
-                <AppIcon :name="isMaximized ? 'restore' : 'maximize'" class="h-3.5 w-3.5" />
-            </button>
+                <AppIcon :name="isMaximized ? 'restore' : 'maximize'" class="size-4" />
+            </ShortcutButton>
 
-            <button
+            <ShortcutButton
                 v-if="canPin"
-                type="button"
-                class="toolbar-button"
-                :class="isPinned ? 'toolbar-button--pinned' : ''"
+                expand="left"
+                :revealed="shortcutsRevealed"
+                :shortcut="shortcutLabel('search.window.pin')"
                 :aria-label="t('conversation.toolbar.pinWindow')"
                 :aria-pressed="isPinned"
                 data-drag-exclude="true"
                 @mousedown.stop
                 @click.stop="togglePinned"
             >
-                <AppIcon name="pin" class="h-3.5 w-3.5" />
-            </button>
+                <AppIcon name="pin" class="size-4" />
+            </ShortcutButton>
         </div>
     </div>
 </template>
@@ -185,44 +241,5 @@
     .toolbar-fade-overlay {
         background: linear-gradient(to bottom, var(--color-overlay-fade) 0%, transparent 100%);
     }
-
-    .toolbar-button {
-        display: inline-flex;
-        height: 1.9rem;
-        width: 1.9rem;
-        align-items: center;
-        justify-content: center;
-        border-radius: var(--radius-lg);
-        color: var(--color-conversation-toolbar);
-        transition:
-            color var(--duration-quick) var(--ease-smooth-out),
-            background-color var(--duration-quick) var(--ease-smooth-out),
-            box-shadow var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .toolbar-button:hover,
-    .toolbar-button:focus-visible,
-    .toolbar-button--active {
-        background: var(--color-conversation-toolbar-hover);
-        color: var(--color-conversation-toolbar-hover-text);
-        box-shadow: var(--shadow-conversation-toolbar);
-    }
-
-    .toolbar-button--pinned {
-        background: var(--color-conversation-toolbar-pinned);
-        color: var(--color-conversation-toolbar-pinned-text);
-        box-shadow: var(--shadow-conversation-toolbar-pinned);
-    }
-
-    .toolbar-button--pinned:hover,
-    .toolbar-button--pinned:focus-visible {
-        background: var(--color-conversation-toolbar-pinned-hover);
-        color: var(--color-text-primary);
-    }
-
-    .toolbar-button--disabled {
-        cursor: not-allowed;
-        opacity: 0.45;
-        pointer-events: none;
     }
 </style>

@@ -17,31 +17,35 @@
         :data-model-id="node.attrs.modelId"
         contenteditable="false"
     >
-        <span class="search-tag-content">
-            <span
-                class="search-tag-label search-tag-label--model"
-                data-no-i18n="true"
-                translate="no"
-            >
+        <Badge variant="input" :aria-description="node.attrs.modelName">
+            <span class="truncate" data-no-i18n="true" translate="no">
                 {{ node.attrs.modelName }}
             </span>
-            <button
-                class="search-tag-close search-tag-close--model"
+            <Button
+                variant="tag-close"
+                size="icon-xs"
                 data-tag-close
                 type="button"
+                :aria-label="t('search.removeModel', { name: node.attrs.modelName })"
                 contenteditable="false"
-                @mousedown.prevent.stop="deleteNode"
+                @mousedown.prevent.stop
+                @click.stop="deleteNode"
             >
-                ×
-            </button>
-        </span>
+                <AppIcon name="x" class="size-3" />
+            </Button>
+        </Badge>
     </NodeViewWrapper>
 </template>
 
 <script setup lang="ts">
+    import AppIcon from '@components/AppIcon.vue';
     import type { NodeViewProps } from '@tiptap/core';
     import { NodeViewWrapper } from '@tiptap/vue-3';
     import { computed } from 'vue';
+
+    import { Badge } from '@/components/ui/badge';
+    import { Button } from '@/components/ui/button';
+    import { t } from '@/i18n';
 
     import { hasRangeSelectedDecoration } from '../utils';
 
@@ -51,32 +55,8 @@
 </script>
 
 <style scoped>
-    .search-tag-chip--model {
-        border: 0 solid transparent;
-        border-inline-width: 0.25rem;
-        border-radius: 0.375rem;
-        background-clip: padding-box;
-        background-color: var(--color-blue-100);
-        padding: 0 0.5rem;
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: var(--color-blue-700);
-    }
-
-    .search-tag-close--model {
-        color: var(--color-blue-700);
-    }
-
-    .search-tag-close--model:hover {
-        background-color: var(--color-blue-200);
-    }
-
-    .search-tag-chip--model.search-tag-range-selected {
-        box-shadow: inset 0 0 0 1px var(--color-blue-200);
-    }
-
-    .search-tag-chip--model.ProseMirror-selectednode {
-        background-color: var(--color-blue-100);
-        box-shadow: inset 0 0 0 1px var(--color-blue-300);
+    .search-tag-chip--model.search-tag-range-selected > [data-slot='badge'],
+    .search-tag-chip--model.ProseMirror-selectednode > [data-slot='badge'] {
+        background-color: var(--color-selection-bg);
     }
 </style>

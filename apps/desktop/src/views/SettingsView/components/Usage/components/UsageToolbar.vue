@@ -138,7 +138,7 @@
             />
             <AppIcon
                 name="search"
-                class="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-neutral-400"
+                class="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-text-tertiary"
             />
         </div>
     </div>

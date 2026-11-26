@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
     /**
      * Activity calendar heatmap.
      *
@@ -200,16 +201,21 @@
         };
     });
 
-    const bubbleStyle = computed(() => {
+    const tooltipAnchor = computed(() => {
         const cell = activeCell.value;
-        if (!cell) return {};
-        const x = (GUTTER + cell.column * STEP + CELL / 2) * scale.value;
-        const y = (HEADER + cell.row * STEP) * scale.value;
-        const flip = x > renderWidth.value * 0.7;
         return {
-            left: `${x}px`,
-            top: `${y}px`,
-            transform: `translate(${flip ? '-100%' : '0'}, -100%) translate(${flip ? '-6px' : '6px'}, -8px)`,
+            contextElement: containerRef.value ?? undefined,
+            getBoundingClientRect: () => {
+                const rect = containerRef.value?.getBoundingClientRect();
+                const x = cell ? (GUTTER + cell.column * STEP + CELL / 2) * scale.value : 0;
+                const y = cell ? (HEADER + cell.row * STEP) * scale.value : 0;
+                return new DOMRect(
+                    (rect?.left ?? 0) + x,
+                    (rect?.top ?? 0) + y,
+                    0,
+                    CELL * scale.value
+                );
+            },
         };
     });
 
@@ -250,18 +256,18 @@
     // ===== Render helpers =====
 
     const LEVEL_FILL = [
-        'fill-neutral-100',
-        'fill-neutral-200',
-        'fill-neutral-300',
-        'fill-neutral-500',
-        'fill-neutral-800',
+        'fill-chart-heat-empty',
+        'fill-chart-heat-low',
+        'fill-chart-heat-medium',
+        'fill-chart-heat-high',
+        'fill-chart-heat-peak',
     ];
     const LEVEL_BG = [
-        'bg-neutral-100',
-        'bg-neutral-200',
-        'bg-neutral-300',
-        'bg-neutral-500',
-        'bg-neutral-800',
+        'bg-chart-heat-empty',
+        'bg-chart-heat-low',
+        'bg-chart-heat-medium',
+        'bg-chart-heat-high',
+        'bg-chart-heat-peak',
     ];
 
     const WEEKDAY_LABELS = computed(() => {
@@ -302,7 +308,7 @@
                     :key="`m-${month.column}`"
                     :x="GUTTER + month.column * STEP"
                     y="11"
-                    class="fill-neutral-500"
+                    class="fill-text-tertiary"
                     font-size="10"
                 >
                     {{ month.label }}
@@ -315,7 +321,7 @@
                     :x="GUTTER - 5"
                     :y="HEADER + day.row * STEP + CELL * 0.82"
                     text-anchor="end"
-                    class="fill-neutral-400"
+                    class="fill-text-tertiary"
                     font-size="9"
                 >
                     {{ day.text }}
@@ -345,28 +351,38 @@
             </svg>
 
             <!-- 一个气泡跟住当前格子 -->
-            <div
-                v-if="activeCell"
-                class="pointer-events-none absolute z-10 rounded-action border border-neutral-200 bg-white px-2.5 py-1.5 text-caption whitespace-nowrap shadow-sm"
-                :style="bubbleStyle"
-                data-testid="activity-heatmap-tooltip"
-            >
-                <div class="text-neutral-900 tabular-nums">
-                    {{
-                        activeCell.count === 0
-                            ? `0 ${unitText}`
-                            : `${formatValue(activeCell.count)} ${unitText}`
-                    }}
-                </div>
-                <div class="text-neutral-500">{{ dateText(activeCell.date) }}</div>
-                <div v-if="detailOf?.(activeCell.date)" class="text-neutral-400 tabular-nums">
-                    {{ detailOf(activeCell.date) }}
-                </div>
-            </div>
+            <Tooltip :open="Boolean(activeCell)" @update:open="!$event && (focusIndex = null)">
+                <TooltipTrigger
+                    as="span"
+                    class="hidden"
+                    aria-hidden="true"
+                    :reference="tooltipAnchor"
+                />
+                <TooltipContent
+                    v-if="activeCell"
+                    side="top"
+                    class="pointer-events-none"
+                    data-testid="activity-heatmap-tooltip"
+                >
+                    <div class="text-text-heading tabular-nums">
+                        {{
+                            activeCell.count === 0
+                                ? `0 ${unitText}`
+                                : `${formatValue(activeCell.count)} ${unitText}`
+                        }}
+                    </div>
+                    <div class="text-text-tertiary">{{ dateText(activeCell.date) }}</div>
+                    <div v-if="detailOf?.(activeCell.date)" class="text-text-tertiary tabular-nums">
+                        {{ detailOf(activeCell.date) }}
+                    </div>
+                </TooltipContent>
+            </Tooltip>
         </div>
 
         <!-- 图例：悬停预览、点击固定，并说明这一档有多少天 -->
-        <figcaption class="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-neutral-500">
+        <figcaption
+            class="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-text-tertiary"
+        >
             <span class="mr-0.5">{{ unitLabel }}</span>
             <button
                 v-for="(className, index) in LEVEL_BG"
@@ -375,7 +391,7 @@
                 :class="[
                     'h-2.5 w-2.5 rounded-[2px] transition-transform',
                     className,
-                    pinned === index ? 'scale-125 ring-1 ring-neutral-900/40' : '',
+                    pinned === index ? 'scale-125' : '',
                 ]"
                 :aria-label="`${index} ${unitText}`"
                 :aria-pressed="pinned === index"
@@ -385,7 +401,7 @@
             />
             <span
                 v-if="highlight !== null"
-                class="ml-1 text-neutral-400 tabular-nums"
+                class="ml-1 text-text-tertiary tabular-nums"
                 data-testid="activity-heatmap-caption"
             >
                 {{ levelDays[highlight] ?? 0 }} {{ dayLabel }}

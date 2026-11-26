@@ -5,6 +5,7 @@ import { nextTick, ref } from 'vue';
 
 import { SEARCH_SURFACE_MOTION, SearchWindowHeightMode } from '@/config/searchWindow';
 import { useSearchWindowResize } from '@/views/SearchView/composables/useSearchWindowResize';
+import { SEARCH_WINDOW_VISUAL_OUTSET } from '@/views/SearchView/searchWindowRegions';
 import { resolveAutoSessionPanelHeight } from '@/views/SearchView/windowSizing';
 
 const {
@@ -244,7 +245,10 @@ describe('useSearchWindowResize', () => {
         currentWindowMock.unmaximize.mockResolvedValue(undefined);
         vi.stubGlobal('innerHeight', 1080);
         currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: 0 });
-        currentWindowMock.outerSize.mockResolvedValue({ width: 846, height: 1080 });
+        currentWindowMock.outerSize.mockResolvedValue({
+            width: 750 + SEARCH_WINDOW_VISUAL_OUTSET * 2,
+            height: 1080,
+        });
         currentMonitorMock.mockResolvedValue({
             workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } },
         });
@@ -289,6 +293,53 @@ describe('useSearchWindowResize', () => {
 
         return { mounted, target, sessionCount, quickSearchOpen, ready };
     }
+
+    it('user given a compact window when opening and closing image preview then gets usable height and returns to the input', async () => {
+        const imagePreviewOpen = ref(false);
+        const content = createMeasuredElement(60);
+        const { mounted, target } = await mount({ imagePreviewOpen });
+        target.value = content.element;
+        await flushLifecycle();
+        try {
+            imagePreviewOpen.value = true;
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(420);
+            imagePreviewOpen.value = false;
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(60);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user given a manually resized conversation when closing image preview then restores the original height mode', async () => {
+        const imagePreviewOpen = ref(false);
+        const content = createMeasuredElement(200);
+        const { mounted, target } = await mount({ imagePreviewOpen, sessionCount: ref(1) });
+        target.value = content.element;
+        await flushLifecycle();
+        nativeMock.window.getSearchWindowState.mockResolvedValue(
+            createWindowState({
+                currentHeight: 240,
+                heightMode: SearchWindowHeightMode.ManualOverride,
+            })
+        );
+        await mounted.result.syncWindowState();
+        try {
+            imagePreviewOpen.value = true;
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(420);
+            imagePreviewOpen.value = false;
+            await flushLifecycle();
+            expect(lastCommit()).toMatchObject({
+                to: { height: 240 },
+                auto: false,
+                respectManualOverride: false,
+            });
+        } finally {
+            mounted.unmount();
+        }
+    });
 
     it('user given no conversation when expanding skills then can use the same available space as files', async () => {
         const { mounted } = await mount({ skillAutocompleteOpen: ref(true) });
@@ -343,7 +394,7 @@ describe('useSearchWindowResize', () => {
 
     it.each([
         { displayHeight: 1080, scale: 1, expected: 299.5 },
-        { displayHeight: 840, scale: 1.5, expected: 193.5 },
+        { displayHeight: 840, scale: 1.5, expected: 169.5 },
     ])(
         'user retains conversation space when a skill picker opens on a $displayHeight pixel display at $scale scale',
         async ({ displayHeight, scale, expected }) => {
@@ -675,9 +726,9 @@ describe('useSearchWindowResize', () => {
         target.value = createMeasuredElement(1000).element;
         await flushLifecycle();
 
-        expect(mounted.result.measureTargetHeight()).toBe(581);
+        expect(mounted.result.measureTargetHeight()).toBe(533);
         await mounted.result.playSessionExpandAnimation(660);
-        expect(lastCommit()?.to.height).toBe(581);
+        expect(lastCommit()?.to.height).toBe(533);
         mounted.unmount();
     });
 
@@ -916,8 +967,8 @@ describe('useSearchWindowResize', () => {
             position: 'fixed',
             width: 'auto',
             height: '60px',
-            left: '48px',
-            right: '48px',
+            left: '96px',
+            right: '96px',
             top: '510px',
             bottom: 'auto',
         });
@@ -1237,10 +1288,10 @@ describe('useSearchWindowResize', () => {
     });
 
     it.each([
-        { hostY: 300, top: 0, bottom: 732 },
-        { hostY: -300, top: 300, bottom: 1032 },
+        { hostY: 300, top: 0, bottom: 684 },
+        { hostY: -300, top: 300, bottom: 984 },
     ])(
-        'keeps overlays inside the visible work area after dragging the host to $hostY',
+        'user given an overlay when dragging the host to $hostY then keeps it inside the visible work area',
         async ({ hostY, top, bottom }) => {
             currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: hostY });
             const { mounted } = await mount();
@@ -1433,7 +1484,7 @@ describe('useSearchWindowResize', () => {
         windowMoveMock.emit(0, 300);
         await mounted.result.finishNativeDrag();
         await vi.advanceTimersByTimeAsync(200);
-        expect(mounted.result.cardHeight.value).toBe(656);
+        expect(mounted.result.cardHeight.value).toBe(608);
         expect(state.heightMode).toBe(SearchWindowHeightMode.ManualOverride);
         mounted.unmount();
     });
@@ -1476,7 +1527,10 @@ describe('useSearchWindowResize', () => {
                 origin = { ...position };
             });
             vi.stubGlobal('innerHeight', height / scale);
-            currentWindowMock.outerSize.mockResolvedValue({ width: 846, height });
+            currentWindowMock.outerSize.mockResolvedValue({
+                width: Math.ceil((750 + SEARCH_WINDOW_VISUAL_OUTSET * 2) * scale),
+                height,
+            });
             currentMonitorMock.mockResolvedValue({
                 workArea: { position: { x: 0, y: top }, size: { width: 1920, height } },
             });
@@ -1501,7 +1555,7 @@ describe('useSearchWindowResize', () => {
             expect(panelTop).toBeGreaterThanOrEqual(startY);
             expect(panelBottom).toBeLessThanOrEqual(startY + height);
             expect(mounted.result.cardHeight.value).toBe(
-                Math.min(660, Math.floor(height / scale - 96 / scale - 48))
+                Math.min(660, Math.floor(height / scale - 96 / scale - 96))
             );
             mounted.unmount();
         }

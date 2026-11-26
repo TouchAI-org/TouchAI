@@ -1,6 +1,10 @@
+<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
+    import { CodeBlock } from '@components/ui/code-block';
+    import { Tooltip } from '@components/ui/tooltip';
     import { CodeBlockNode, type CodeBlockNodeProps } from 'markstream-vue';
     import { onUnmounted, ref } from 'vue';
 
@@ -20,10 +24,12 @@
             node: CodeBlockNodeProps['node'] & { privacyAnnotations?: PrivacyReviewAnnotation[] };
             showHeader?: boolean;
             showCopyButton?: boolean;
+            showCollapseButton?: boolean;
         }>(),
-        { showHeader: true, showCopyButton: true }
+        { showHeader: true, showCopyButton: true, showCollapseButton: true }
     );
     const copied = ref(false);
+    const collapsed = ref(false);
     let copyTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
 
@@ -50,20 +56,10 @@
 </script>
 
 <template>
-    <div class="relative">
-        <!-- Reserve copy space while retaining markstream's renderer and header controls. -->
+    <div v-if="node.privacyAnnotations?.length" class="relative">
         <MarkdownPrivacyCode
-            v-if="node.privacyAnnotations?.length"
             :node="{ ...node, privacyAnnotations: node.privacyAnnotations }"
             :show-header="showHeader"
-        />
-        <CodeBlockNode
-            v-else
-            v-bind="$attrs"
-            class="[&_.code-block-header]:pr-12"
-            :node="node"
-            :show-header="showHeader"
-            :show-copy-button="false"
         />
         <Button
             v-if="showHeader && showCopyButton"
@@ -74,8 +70,113 @@
         >
             <AppIcon :name="copied ? 'check-circle' : 'copy'" class="h-4 w-4" />
         </Button>
+    </div>
+    <CodeBlock
+        v-else
+        variant="block"
+        :language="props.showHeader ? props.node.language?.trim() || 'plain' : ''"
+        class="markdown-code-block"
+    >
+        <template
+            v-if="props.showHeader && (props.showCopyButton || props.showCollapseButton)"
+            #actions
+        >
+            <div class="code-block__actions">
+                <Tooltip
+                    v-if="props.showCopyButton"
+                    as-child
+                    :text="copied ? t('common.copied') : t('common.copy')"
+                >
+                    <Button
+                        variant="chrome"
+                        size="icon-sm"
+                        :aria-label="copied ? t('common.copied') : t('common.copy')"
+                        @click="copyCode"
+                    >
+                        <AppIcon :name="copied ? 'check-circle' : 'copy'" class="size-3.5" />
+                    </Button>
+                </Tooltip>
+                <Tooltip
+                    v-if="props.showCollapseButton"
+                    as-child
+                    :text="
+                        collapsed
+                            ? t('conversation.message.expand')
+                            : t('conversation.message.collapse')
+                    "
+                >
+                    <Button
+                        variant="chrome"
+                        size="icon-sm"
+                        :aria-label="
+                            collapsed
+                                ? t('conversation.message.expand')
+                                : t('conversation.message.collapse')
+                        "
+                        :aria-pressed="collapsed"
+                        @click="collapsed = !collapsed"
+                    >
+                        <AppIcon
+                            name="chevron-right"
+                            class="code-block__collapse-icon size-3.5"
+                            :class="{ 'code-block__collapse-icon--expanded': !collapsed }"
+                        />
+                    </Button>
+                </Tooltip>
+            </div>
+        </template>
+
+        <div v-show="!collapsed">
+            <CodeBlockNode
+                v-bind="$attrs"
+                :node="node"
+                :show-header="false"
+                :show-copy-button="false"
+            />
+        </div>
         <span class="sr-only" role="status" aria-live="polite">
             {{ copied ? t('common.copied') : '' }}
         </span>
-    </div>
+    </CodeBlock>
 </template>
+
+<style scoped>
+    /* markstream keeps its own shell; the frame belongs to ui/CodeBlock. */
+    .markdown-code-block :deep(.code-block-container) {
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .markdown-code-block :deep(.code-block-shell-content) {
+        background: transparent !important;
+    }
+
+    .markdown-code-block :deep(.code-block-header) {
+        display: none !important;
+    }
+
+    .markdown-code-block :deep(.code-block-content),
+    .markdown-code-block :deep(.code-editor-container),
+    .markdown-code-block :deep(.stream-diffs-shell),
+    .markdown-code-block :deep(.code-pre-fallback) {
+        padding: 0 !important;
+        background: transparent !important;
+    }
+
+    .code-block__actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .code-block__collapse-icon {
+        transition: transform var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .code-block__collapse-icon--expanded {
+        transform: rotate(90deg);
+    }
+</style>

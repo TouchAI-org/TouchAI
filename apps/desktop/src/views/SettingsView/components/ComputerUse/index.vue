@@ -9,6 +9,7 @@
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
     import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
@@ -582,64 +583,76 @@
                                     </span>
                                 </template>
                                 <template #option-actions="{ option }">
-                                    <Button
+                                    <Tooltip
                                         v-if="
                                             statuses[option.value] &&
                                             !statuses[option.value]?.installed
                                         "
-                                        data-testid="computer-use-install"
-                                        variant="ghost-neutral"
-                                        :aria-label="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} (${option.label})`"
-                                        :title="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} (${option.label})`"
-                                        :aria-busy="busyDriver === option.value"
-                                        :disabled="
-                                            driverDisabled || updatingDriver === option.value
-                                        "
-                                        @click="prepare(option.value)"
+                                        as-child
+                                        :text="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} · ${option.label}`"
                                     >
-                                        <AppIcon
-                                            v-if="busyDriver === option.value"
-                                            name="loading"
-                                            role="status"
-                                            :aria-label="t('common.loading')"
-                                            class="h-4 w-4 animate-spin"
-                                        />
-                                        <AppIcon v-else name="download" class="h-4 w-4" />
-                                    </Button>
-                                    <Button
+                                        <Button
+                                            data-testid="computer-use-install"
+                                            variant="ghost-neutral"
+                                            :aria-label="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} · ${option.label}`"
+                                            :aria-busy="busyDriver === option.value"
+                                            :disabled="
+                                                driverDisabled || updatingDriver === option.value
+                                            "
+                                            @click="prepare(option.value)"
+                                        >
+                                            <AppIcon
+                                                v-if="busyDriver === option.value"
+                                                name="loading"
+                                                role="status"
+                                                :aria-label="t('common.loading')"
+                                                class="h-4 w-4 animate-spin"
+                                            />
+                                            <AppIcon v-else name="download" class="h-4 w-4" />
+                                        </Button>
+                                    </Tooltip>
+                                    <Tooltip
                                         v-if="statuses[option.value]?.installed"
-                                        data-testid="computer-use-check-update"
-                                        variant="ghost-neutral"
-                                        :aria-label="`${t('settings.computerUse.action.checkUpdate')} (${option.label})`"
-                                        :title="`${t('settings.computerUse.action.checkUpdate')} (${option.label})`"
-                                        :aria-busy="updatingDriver === option.value"
-                                        :disabled="
-                                            driverDisabled || updatingDriver === option.value
-                                        "
-                                        @click="checkUpdate(option.value)"
+                                        as-child
+                                        :text="`${t('settings.computerUse.action.checkUpdate')} · ${option.label}`"
                                     >
-                                        <AppIcon
-                                            v-if="updatingDriver === option.value"
-                                            name="loading"
-                                            role="status"
-                                            :aria-label="t('common.loading')"
-                                            class="h-4 w-4 animate-spin"
-                                        />
-                                        <AppIcon v-else name="refresh" class="h-4 w-4" />
-                                    </Button>
-                                    <Button
+                                        <Button
+                                            data-testid="computer-use-check-update"
+                                            variant="ghost-neutral"
+                                            :aria-label="`${t('settings.computerUse.action.checkUpdate')} · ${option.label}`"
+                                            :aria-busy="updatingDriver === option.value"
+                                            :disabled="
+                                                driverDisabled || updatingDriver === option.value
+                                            "
+                                            @click="checkUpdate(option.value)"
+                                        >
+                                            <AppIcon
+                                                v-if="updatingDriver === option.value"
+                                                name="loading"
+                                                role="status"
+                                                :aria-label="t('common.loading')"
+                                                class="h-4 w-4 animate-spin"
+                                            />
+                                            <AppIcon v-else name="refresh" class="h-4 w-4" />
+                                        </Button>
+                                    </Tooltip>
+                                    <Tooltip
                                         v-if="statuses[option.value]?.installed"
-                                        data-testid="computer-use-remove"
-                                        variant="ghost-neutral"
-                                        :aria-label="`${t('settings.computerUse.action.remove')} (${option.label})`"
-                                        :title="`${t('settings.computerUse.action.remove')} (${option.label})`"
-                                        :disabled="
-                                            driverDisabled || updatingDriver === option.value
-                                        "
-                                        @click="removeDriver(option.value)"
+                                        as-child
+                                        :text="`${t('settings.computerUse.action.remove')} · ${option.label}`"
                                     >
-                                        <AppIcon name="trash" class="h-4 w-4" />
-                                    </Button>
+                                        <Button
+                                            data-testid="computer-use-remove"
+                                            variant="ghost-neutral"
+                                            :aria-label="`${t('settings.computerUse.action.remove')} · ${option.label}`"
+                                            :disabled="
+                                                driverDisabled || updatingDriver === option.value
+                                            "
+                                            @click="removeDriver(option.value)"
+                                        >
+                                            <AppIcon name="trash" class="h-4 w-4" />
+                                        </Button>
+                                    </Tooltip>
                                 </template>
                             </CustomSelect>
                         </SettingsRow>
@@ -652,43 +665,56 @@
                             :label="t('settings.computerUse.field.driverDirectory')"
                         >
                             <div class="relative min-w-0 flex-1">
-                                <Input
-                                    id="computer-use-driver-directory"
-                                    data-testid="computer-use-driver-directory"
-                                    variant="filled"
-                                    :class="driverDirectory ? 'pr-10' : undefined"
-                                    :model-value="driverDirectory"
-                                    :placeholder="t('settings.computerUse.driverDirectory.default')"
-                                    :title="driverDirectory"
-                                    :disabled="driverDisabled"
-                                    readonly
-                                />
-                                <Button
+                                <Tooltip as-child :text="driverDirectory">
+                                    <Input
+                                        id="computer-use-driver-directory"
+                                        data-testid="computer-use-driver-directory"
+                                        variant="filled"
+                                        :class="driverDirectory ? 'pr-10' : undefined"
+                                        :model-value="driverDirectory"
+                                        :placeholder="
+                                            t('settings.computerUse.driverDirectory.default')
+                                        "
+                                        :disabled="driverDisabled"
+                                        readonly
+                                    />
+                                </Tooltip>
+                                <Tooltip
                                     v-if="driverDirectory"
-                                    data-testid="computer-use-driver-directory-reset"
-                                    variant="ghost-neutral"
-                                    class="absolute top-1/2 right-1 -translate-y-1/2"
-                                    :aria-label="
-                                        t('settings.computerUse.action.resetDriverDirectory')
-                                    "
-                                    :title="t('settings.computerUse.action.resetDriverDirectory')"
-                                    :disabled="driverDisabled"
-                                    @click="resetDriverDirectory"
+                                    as-child
+                                    :text="t('settings.computerUse.action.resetDriverDirectory')"
                                 >
-                                    <AppIcon name="x" class="h-4 w-4" />
-                                </Button>
+                                    <Button
+                                        data-testid="computer-use-driver-directory-reset"
+                                        variant="ghost-neutral"
+                                        class="absolute top-1/2 right-1 -translate-y-1/2"
+                                        :aria-label="
+                                            t('settings.computerUse.action.resetDriverDirectory')
+                                        "
+                                        :disabled="driverDisabled"
+                                        @click="resetDriverDirectory"
+                                    >
+                                        <AppIcon name="x" class="h-4 w-4" />
+                                    </Button>
+                                </Tooltip>
                             </div>
-                            <Button
-                                data-testid="computer-use-driver-directory-pick"
-                                variant="ghost-neutral"
-                                class="shrink-0"
-                                :aria-label="t('settings.computerUse.action.pickDriverDirectory')"
-                                :title="t('settings.computerUse.action.pickDriverDirectory')"
-                                :disabled="driverDisabled"
-                                @click="pickDriverDirectory"
+                            <Tooltip
+                                as-child
+                                :text="t('settings.computerUse.action.pickDriverDirectory')"
                             >
-                                <AppIcon name="folder-open" class="h-4 w-4" />
-                            </Button>
+                                <Button
+                                    data-testid="computer-use-driver-directory-pick"
+                                    variant="ghost-neutral"
+                                    class="shrink-0"
+                                    :aria-label="
+                                        t('settings.computerUse.action.pickDriverDirectory')
+                                    "
+                                    :disabled="driverDisabled"
+                                    @click="pickDriverDirectory"
+                                >
+                                    <AppIcon name="folder-open" class="h-4 w-4" />
+                                </Button>
+                            </Tooltip>
                         </SettingsRow>
                         <SettingsRow
                             data-settings-search-target="computer-use-cursor"
@@ -746,29 +772,34 @@
                             label-for="computer-use-recording-directory"
                             :label="t('settings.computerUse.field.recordingDirectory')"
                         >
-                            <Input
-                                id="computer-use-recording-directory"
-                                data-testid="computer-use-recording-directory"
-                                variant="filled"
-                                class="min-w-0 flex-1"
-                                :model-value="recordingDirectory"
-                                :title="recordingDirectory"
-                                :disabled="preferencesDisabled || pickingRecordingDirectory"
-                                readonly
-                            />
-                            <Button
-                                data-testid="computer-use-recording-directory-pick"
-                                variant="ghost-neutral"
-                                class="shrink-0"
-                                :aria-label="
-                                    t('settings.computerUse.action.pickRecordingDirectory')
-                                "
-                                :title="t('settings.computerUse.action.pickRecordingDirectory')"
-                                :disabled="preferencesDisabled || pickingRecordingDirectory"
-                                @click="pickRecordingDirectory"
+                            <Tooltip as-child :text="recordingDirectory">
+                                <Input
+                                    id="computer-use-recording-directory"
+                                    data-testid="computer-use-recording-directory"
+                                    variant="filled"
+                                    class="min-w-0 flex-1"
+                                    :model-value="recordingDirectory"
+                                    :disabled="preferencesDisabled || pickingRecordingDirectory"
+                                    readonly
+                                />
+                            </Tooltip>
+                            <Tooltip
+                                as-child
+                                :text="t('settings.computerUse.action.pickRecordingDirectory')"
                             >
-                                <AppIcon name="folder-open" class="h-4 w-4" />
-                            </Button>
+                                <Button
+                                    data-testid="computer-use-recording-directory-pick"
+                                    variant="ghost-neutral"
+                                    class="shrink-0"
+                                    :aria-label="
+                                        t('settings.computerUse.action.pickRecordingDirectory')
+                                    "
+                                    :disabled="preferencesDisabled || pickingRecordingDirectory"
+                                    @click="pickRecordingDirectory"
+                                >
+                                    <AppIcon name="folder-open" class="h-4 w-4" />
+                                </Button>
+                            </Tooltip>
                         </SettingsRow>
                     </div>
                 </section>

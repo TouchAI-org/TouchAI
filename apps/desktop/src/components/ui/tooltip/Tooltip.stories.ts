@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
 import Button from '../button/Button.vue';
+import Switch from '../switch/Switch.vue';
 import { Tooltip, TooltipContent, TooltipTrigger } from './index';
 
 /**
@@ -29,11 +30,47 @@ export const Open: Story = {
             <div class="flex min-h-screen items-center justify-center">
                 <Tooltip :open="open" @update:open="open = $event">
                     <TooltipTrigger as-child>
-                        <Button variant="outline">Hover me</Button>
+                        <Button variant="outline">新建会话</Button>
                     </TooltipTrigger>
-                    <TooltipContent>Copy the message to the clipboard</TooltipContent>
+                    <TooltipContent>Ctrl+N</TooltipContent>
                 </Tooltip>
             </div>
         `,
+    }),
+};
+
+/** The transparent host is larger than the visible native window. */
+export const WindowEdges: Story = {
+    render: () => ({
+        components: { Tooltip, TooltipContent, TooltipTrigger, Button, Switch },
+        data: () => ({ shown: true, checked: true }),
+        template: `
+            <div class="p-24">
+                <section data-tooltip-boundary="window" data-testid="tooltip-window"
+                    class="relative flex h-60 w-80 flex-col justify-between overflow-hidden rounded-window bg-background p-2">
+                    <div class="flex justify-between">
+                        <Tooltip v-if="shown" text="暂停会话">
+                            <TooltipTrigger as-child><Button data-testid="top-left" size="icon-sm">L</Button></TooltipTrigger>
+                        </Tooltip>
+                        <Tooltip text="设置 / Settings">
+                            <TooltipTrigger as-child><Button data-testid="top-right" size="icon-sm">R</Button></TooltipTrigger>
+                        </Tooltip>
+                    </div>
+                    <Button data-testid="remove-trigger" @click="shown = false">Remove</Button>
+                    <button title="Renderer-owned hint" data-testid="external-title">External</button>
+                    <Tooltip as-child text="启用服务"><Switch v-model="checked" aria-label="启用服务" /></Tooltip>
+                    <Tooltip text="C:\\very-long-folder-name\\very-long-folder-name\\very-long-folder-name\\very-long-folder-name\\file.txt">
+                        <TooltipTrigger as-child><Button data-testid="bottom-right" class="self-end" size="icon-sm">B</Button></TooltipTrigger>
+                    </Tooltip>
+                </section>
+            </div>
+        `,
+    }),
+};
+
+export const CompactWindow: Story = {
+    render: () => ({
+        components: { Tooltip, Button },
+        template: `<div class="p-24"><section data-tooltip-boundary="window" data-testid="tooltip-window" class="flex h-15 w-80 items-center overflow-hidden rounded-window bg-background px-4"><Tooltip as-child text="切换模型"><Button data-testid="compact-trigger" size="icon-md">M</Button></Tooltip></section></div>`,
     }),
 };

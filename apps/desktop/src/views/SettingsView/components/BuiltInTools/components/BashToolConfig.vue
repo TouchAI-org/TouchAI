@@ -6,6 +6,7 @@
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
+    import { Tooltip } from '@components/ui/tooltip';
 
     import { log } from '@/app/api/diagnostics';
     import { type BashShellPreference, useToolSettingsApi } from '@/app/api/settings/tools';
@@ -200,7 +201,7 @@
         <div class="space-y-5">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <h4 class="text-sm font-semibold text-neutral-950">
+                    <h4 class="text-sm font-semibold text-text-heading">
                         {{ t('settings.builtInTools.bash.executionAndApproval') }}
                     </h4>
                 </div>
@@ -220,7 +221,7 @@
                     ]"
                     @click="patch({ approvalMode: option.value })"
                 >
-                    <p class="text-sm font-semibold text-neutral-950">
+                    <p class="text-sm font-semibold text-text-heading">
                         {{ option.title }}
                     </p>
                 </button>
@@ -247,7 +248,7 @@
                     </p>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-neutral-700">
+                    <label class="block text-sm font-medium text-text-primary">
                         {{ t('settings.builtInTools.bash.defaultWorkingDirectory') }}
                     </label>
                     <div class="mt-1.5 flex gap-2">
@@ -258,33 +259,34 @@
                             readonly
                             type="text"
                             spellcheck="false"
-                            class="flex-1 font-mono disabled:bg-neutral-50"
+                            class="flex-1 font-mono disabled:bg-surface-sunken"
                             :placeholder="
                                 t('settings.builtInTools.bash.defaultWorkingDirectoryPlaceholder')
                             "
                         />
-                        <button
-                            type="button"
-                            :disabled="disabled"
-                            class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-60"
-                            :title="t('settings.builtInTools.bash.chooseDirectory')"
-                            :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
-                            @click="pickDefaultWorkingDirectory"
-                        >
-                            <AppIcon name="folder-open" class="h-5 w-5" />
-                        </button>
+                        <Tooltip as-child :text="t('settings.builtInTools.bash.chooseDirectory')">
+                            <button
+                                type="button"
+                                :disabled="disabled"
+                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                                :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
+                                @click="pickDefaultWorkingDirectory"
+                            >
+                                <AppIcon name="folder-open" class="h-5 w-5" />
+                            </button>
+                        </Tooltip>
                     </div>
                 </div>
 
                 <div>
                     <div class="flex items-center justify-between">
-                        <label class="block text-sm font-medium text-neutral-700">
+                        <label class="block text-sm font-medium text-text-primary">
                             {{ t('settings.builtInTools.bash.allowedWorkingDirectories') }}
                         </label>
                         <button
                             type="button"
                             :disabled="disabled"
-                            class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
                             :aria-label="t('settings.builtInTools.bash.addDirectory')"
                             @click="addAllowedWorkingDirectory"
                         >
@@ -308,22 +310,27 @@
                                 readonly
                                 type="text"
                                 spellcheck="false"
-                                class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+                                class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
+                                placeholder="D:\\Project\\TouchAI"
                             />
-                            <button
-                                type="button"
-                                :disabled="disabled"
-                                class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-60"
-                                :title="t('settings.builtInTools.bash.chooseDirectory')"
-                                :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
-                                @click="pickAllowedWorkingDirectory(index)"
+                            <Tooltip
+                                as-child
+                                :text="t('settings.builtInTools.bash.chooseDirectory')"
                             >
-                                <AppIcon name="folder-open" class="h-5 w-5" />
-                            </button>
+                                <button
+                                    type="button"
+                                    :disabled="disabled"
+                                    class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                                    :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
+                                    @click="pickAllowedWorkingDirectory(index)"
+                                >
+                                    <AppIcon name="folder-open" class="h-5 w-5" />
+                                </button>
+                            </Tooltip>
                             <button
                                 type="button"
                                 :disabled="disabled"
-                                class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+                                class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-60"
                                 :aria-label="t('settings.builtInTools.bash.removeDirectory')"
                                 @click="removeAllowedWorkingDirectory(index)"
                             >
@@ -333,14 +340,14 @@
                     </div>
                     <div
                         v-else
-                        class="mt-2 rounded-lg border border-dashed border-neutral-200 bg-neutral-50/60 px-4 py-3 text-sm text-neutral-500"
+                        class="mt-2 rounded-lg border border-dashed border-border bg-surface-sunken px-4 py-3 text-sm text-text-tertiary"
                     >
                         {{ t('settings.builtInTools.bash.allowAllDirectoriesWhenEmpty') }}
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-neutral-700">
+                    <label class="block text-sm font-medium text-text-primary">
                         {{ t('settings.builtInTools.bash.timeoutMs') }}
                     </label>
                     <Input
@@ -350,16 +357,16 @@
                         type="number"
                         min="0"
                         max="120000"
-                        class="mt-1.5 w-full disabled:bg-neutral-50"
+                        class="mt-1.5 w-full disabled:bg-surface-sunken"
                         @input="updateTimeoutMs"
                     />
-                    <p class="mt-1 text-xs text-neutral-500">
+                    <p class="mt-1 text-xs text-text-tertiary">
                         {{ t('settings.builtInTools.bash.timeoutMsHint') }}
                     </p>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-neutral-700">
+                    <label class="block text-sm font-medium text-text-primary">
                         {{ t('settings.builtInTools.bash.outputLimitChars') }}
                     </label>
                     <Input
@@ -369,7 +376,7 @@
                         type="number"
                         min="1000"
                         max="50000"
-                        class="mt-1.5 w-full disabled:bg-neutral-50"
+                        class="mt-1.5 w-full disabled:bg-surface-sunken"
                         @input="
                             patch({
                                 maxOutputChars: Number(
@@ -381,10 +388,10 @@
                 </div>
 
                 <div>
-                    <label class="block font-serif text-sm font-medium text-gray-600">
+                    <label class="block font-serif text-sm font-medium text-text-secondary">
                         {{ t('settings.builtInTools.bash.compactOutput') }}
                     </label>
-                    <p class="mt-0.5 font-serif text-xs text-gray-400">
+                    <p class="mt-0.5 font-serif text-xs text-text-tertiary">
                         {{ t('settings.builtInTools.bash.compactOutputDescription') }}
                     </p>
                     <Switch

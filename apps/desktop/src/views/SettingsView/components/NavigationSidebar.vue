@@ -1,5 +1,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -410,7 +411,7 @@
         >
             <span
                 :class="[
-                    'settings-sidebar-label settings-sidebar-brand-label text-[18px] font-medium tracking-normal text-neutral-950',
+                    'settings-sidebar-label settings-sidebar-brand-label text-[18px] font-medium tracking-normal text-text-heading',
                     isLabelVisible
                         ? 'settings-sidebar-label--visible'
                         : 'settings-sidebar-label--hidden',
@@ -424,7 +425,7 @@
                 type="button"
                 data-testid="settings-sidebar-version"
                 :class="[
-                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-[6px] bg-surface-selected px-2 py-0.5 text-caption leading-4 text-neutral-500 transition-colors hover:bg-surface-active-strong hover:text-neutral-700 focus-visible:bg-secondary focus-visible:text-text-primary',
+                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-[6px] bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
                     isLabelVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
                 ]"
                 :tabindex="isLabelVisible ? undefined : -1"
@@ -446,45 +447,50 @@
             v-show="!searchQuery.trim()"
             class="settings-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1"
         >
-            <button
+            <Tooltip
                 v-for="item in flattenSettingsNavigation()"
                 :key="item.id"
-                type="button"
-                :data-testid="`settings-nav-${item.id}`"
-                :title="item.label"
-                :class="[
-                    't-press t-sidebar-item group flex h-10 cursor-pointer items-center rounded-control text-left text-compact font-normal focus-visible:bg-secondary focus-visible:text-text-primary',
-                    isCollapsed
-                        ? 'mx-auto w-10 justify-center gap-0 px-0'
-                        : 'w-full justify-start gap-2.5 px-3',
-                    activeSection === item.id
-                        ? 'bg-surface-selected text-neutral-950'
-                        : 'text-neutral-700 hover:bg-surface-hover-soft hover:text-neutral-950',
-                ]"
-                @click="handleNavigate(item.id)"
-                @mouseenter="prefetchSection(item.id)"
-                @focus="prefetchSection(item.id)"
+                as-child
+                :text="item.label"
+                :when-truncated="isLabelVisible ? '.settings-sidebar-nav-label' : undefined"
             >
-                <AppIcon
-                    :name="item.icon"
+                <button
+                    type="button"
+                    :data-testid="`settings-nav-${item.id}`"
                     :class="[
-                        'h-[17px] w-[17px] shrink-0 transition-colors',
+                        't-press t-sidebar-item group flex h-10 cursor-pointer items-center rounded-control text-left text-compact font-normal',
+                        isCollapsed
+                            ? 'mx-auto w-10 justify-center gap-0 px-0'
+                            : 'w-full justify-start gap-2.5 px-3',
                         activeSection === item.id
-                            ? 'text-neutral-900'
-                            : 'text-neutral-600 group-hover:text-neutral-900',
+                            ? 'bg-surface-selected text-text-heading'
+                            : 'text-text-primary hover:bg-surface-hover-soft hover:text-text-heading',
                     ]"
-                />
-                <span
-                    :class="[
-                        'settings-sidebar-label settings-sidebar-nav-label',
-                        isLabelVisible
-                            ? 'settings-sidebar-label--visible'
-                            : 'settings-sidebar-label--hidden',
-                    ]"
+                    @click="handleNavigate(item.id)"
+                    @mouseenter="prefetchSection(item.id)"
+                    @focus="prefetchSection(item.id)"
                 >
-                    {{ item.label }}
-                </span>
-            </button>
+                    <AppIcon
+                        :name="item.icon"
+                        :class="[
+                            'h-[17px] w-[17px] shrink-0 transition-colors',
+                            activeSection === item.id
+                                ? 'text-text-heading'
+                                : 'text-text-secondary group-hover:text-text-heading',
+                        ]"
+                    />
+                    <span
+                        :class="[
+                            'settings-sidebar-label settings-sidebar-nav-label',
+                            isLabelVisible
+                                ? 'settings-sidebar-label--visible'
+                                : 'settings-sidebar-label--hidden',
+                        ]"
+                    >
+                        {{ item.label }}
+                    </span>
+                </button>
+            </Tooltip>
         </nav>
 
         <div
@@ -492,52 +498,57 @@
             :class="['t-sidebar-footer mt-3 pt-3 text-center', isCollapsed ? 'px-0' : 'px-2']"
         >
             <div class="flex items-center justify-center gap-1">
-                <button
-                    type="button"
-                    data-testid="settings-sidebar-github"
-                    :class="[
-                        't-press flex cursor-pointer items-center justify-center rounded-full text-neutral-400 hover:bg-surface-hover-soft hover:text-neutral-700 focus-visible:bg-surface-hover-soft focus-visible:text-text-primary',
-                        isCollapsed ? 'h-10 w-10' : 'h-7 w-7',
-                    ]"
-                    :title="t('settings.sidebar.githubRepository')"
-                    @click="openExternalLink(repositoryLinks.url)"
-                >
-                    <AppIcon
-                        name="github"
-                        :class="isCollapsed ? 'h-[17px] w-[17px]' : 'h-3.5 w-3.5'"
-                    />
-                </button>
-                <button
-                    type="button"
-                    data-testid="settings-sidebar-issues"
-                    :class="[
-                        't-press flex h-7 cursor-pointer items-center justify-center overflow-hidden rounded-full text-neutral-400 hover:bg-surface-hover-soft hover:text-neutral-700 focus-visible:bg-surface-hover-soft focus-visible:text-text-primary',
-                        isLabelVisible ? 'w-7 opacity-100' : 'w-0 opacity-0',
-                    ]"
-                    :title="t('settings.sidebar.feedback')"
-                    @click="openExternalLink(repositoryLinks.issuesUrl)"
-                >
-                    <AppIcon name="bug" class="h-3.5 w-3.5" />
-                </button>
+                <Tooltip as-child :text="t('settings.sidebar.githubRepository')">
+                    <button
+                        :aria-label="t('settings.sidebar.githubRepository')"
+                        type="button"
+                        data-testid="settings-sidebar-github"
+                        :class="[
+                            't-press flex cursor-pointer items-center justify-center rounded-full text-text-tertiary hover:bg-surface-hover-soft hover:text-text-primary',
+                            isCollapsed ? 'h-10 w-10' : 'h-7 w-7',
+                        ]"
+                        @click="openExternalLink(repositoryLinks.url)"
+                    >
+                        <AppIcon
+                            name="github"
+                            :class="isCollapsed ? 'h-[17px] w-[17px]' : 'h-3.5 w-3.5'"
+                        />
+                    </button>
+                </Tooltip>
+                <Tooltip as-child :text="t('settings.sidebar.feedback')">
+                    <button
+                        :aria-label="t('settings.sidebar.feedback')"
+                        type="button"
+                        data-testid="settings-sidebar-issues"
+                        :class="[
+                            't-press flex h-7 cursor-pointer items-center justify-center overflow-hidden rounded-full text-text-tertiary hover:bg-surface-hover-soft hover:text-text-primary',
+                            isLabelVisible ? 'w-7 opacity-100' : 'w-0 opacity-0',
+                        ]"
+                        @click="openExternalLink(repositoryLinks.issuesUrl)"
+                    >
+                        <AppIcon name="bug" class="h-3.5 w-3.5" />
+                    </button>
+                </Tooltip>
             </div>
         </div>
 
-        <div
-            data-testid="settings-sidebar-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            :aria-valuemin="
-                isCollapsed ? SETTINGS_SIDEBAR_COLLAPSED_WIDTH : SETTINGS_SIDEBAR_MIN_WIDTH
-            "
-            :aria-valuemax="sidebarMaxWidth"
-            :aria-valuenow="sidebarWidth"
-            :aria-expanded="!isTargetCollapsed"
-            tabindex="0"
-            class="absolute top-0 right-[-3px] z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-neutral-300/50 focus-visible:bg-border-strong"
-            :title="t('settings.sidebar.resizeHint')"
-            @keydown="handleResizeKeyDown"
-            @pointerdown="handleResizePointerDown"
-        />
+        <Tooltip as-child :text="t('settings.sidebar.resizeHint')">
+            <div
+                data-testid="settings-sidebar-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                :aria-valuemin="
+                    isCollapsed ? SETTINGS_SIDEBAR_COLLAPSED_WIDTH : SETTINGS_SIDEBAR_MIN_WIDTH
+                "
+                :aria-valuemax="sidebarMaxWidth"
+                :aria-valuenow="sidebarWidth"
+                :aria-expanded="!isTargetCollapsed"
+                tabindex="0"
+                class="absolute top-0 right-[-3px] z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-surface-hover"
+                @keydown="handleResizeKeyDown"
+                @pointerdown="handleResizePointerDown"
+            />
+        </Tooltip>
     </div>
 </template>
 

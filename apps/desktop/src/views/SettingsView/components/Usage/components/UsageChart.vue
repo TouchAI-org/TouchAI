@@ -39,13 +39,14 @@
 
     /** Shared palette with the donut and the live curve. */
     const PALETTE = [
-        'rgb(63 63 70)',
-        'rgb(14 165 233)',
-        'rgb(16 185 129)',
-        'rgb(245 158 11)',
-        'rgb(139 92 246)',
+        'var(--color-chart-1)',
+        'var(--color-chart-2)',
+        'var(--color-chart-3)',
+        'var(--color-chart-4)',
+        'var(--color-chart-5)',
+        'var(--color-chart-6)',
     ];
-    const OTHER_COLOR = 'rgb(212 212 212)';
+    const OTHER_COLOR = 'var(--color-chart-other)';
 
     function valueOf(input: { tokens: number; requests: number; costMicros: number }): number {
         if (metric.value === 'requests') return input.requests;
@@ -133,8 +134,8 @@
                     :class="[
                         'rounded-control px-2.5 py-1 text-caption transition-colors',
                         dimension === option
-                            ? 'bg-surface-selected text-neutral-950'
-                            : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                            ? 'bg-surface-selected text-text-heading'
+                            : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                     ]"
                     :aria-pressed="dimension === option"
                     @click="emit('update:dimension', option)"
@@ -142,7 +143,7 @@
                     {{ t(`settings.usage.breakdown.by.${option}`) }}
                 </button>
 
-                <span class="mx-1 h-4 w-px bg-neutral-300" aria-hidden="true" />
+                <span class="mx-1 h-4 w-px bg-border" aria-hidden="true" />
 
                 <button
                     v-for="option in METRIC_OPTIONS"
@@ -151,8 +152,8 @@
                     :class="[
                         'rounded-control px-2.5 py-1 text-caption transition-colors',
                         metric === option
-                            ? 'bg-surface-selected text-neutral-950'
-                            : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                            ? 'bg-surface-selected text-text-heading'
+                            : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                     ]"
                     :aria-pressed="metric === option"
                     @click="metric = option"
@@ -162,7 +163,7 @@
             </div>
         </div>
 
-        <div class="rounded-[11px] bg-neutral-50/80 p-4">
+        <div class="rounded-[11px] bg-surface-sunken p-4">
             <BarChart
                 :data="data"
                 :series="series"

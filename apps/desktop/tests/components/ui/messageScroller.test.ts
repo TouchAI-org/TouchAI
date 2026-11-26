@@ -1,5 +1,18 @@
-import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import {
+    DOMWrapper,
+    enableAutoUnmount,
+    flushPromises,
+    mount,
+    type VueWrapper,
+} from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 import { nextTick } from 'vue';
 
 import {
@@ -8,8 +21,6 @@ import {
     type MessageScrollerItem,
     type MessageScrollerState,
 } from '@/components/ui/message-scroller';
-
-enableAutoUnmount(afterEach);
 
 const items: MessageScrollerItem[] = [
     {
@@ -167,7 +178,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    document.body.innerHTML = '';
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
@@ -211,11 +221,8 @@ describe('user navigates a long conversation', () => {
         const lines = wrapper.findAll('[data-slot="message-scroller-tick"]');
 
         expect(new Set(lines.map((line) => line.attributes('style') ?? '')).size).toBe(1);
-        expect(lines.every((line) => line.classes().includes('h-0.5'))).toBe(true);
-        expect(lines.every((line) => line.classes().includes('w-3'))).toBe(true);
-        expect(ticks[0]!.classes()).toContain('text-primary-500');
-        expect(ticks[1]!.classes()).toContain('text-primary-500');
-        expect(ticks[2]!.classes()).toContain('text-scrollbar-thumb');
+        expect(ticks[0]!.classes()).toEqual(ticks[1]!.classes());
+        expect(ticks[0]!.classes()).not.toEqual(ticks[2]!.classes());
     });
 
     it('user sees no rail when every message already fits', async () => {
@@ -320,18 +327,16 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        const preview = wrapper.get('[data-slot="message-scroller-preview"]');
+        const preview = new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]');
         expect(preview.text()).toContain('How should the first release work?');
         expect(preview.text()).toContain('Start with the smallest complete workflow.');
-        expect(preview.classes()).toContain('font-serif');
-        expect(preview.classes()).toContain('bg-background-primary');
+        expect(preview.element.closest('[data-slot="tooltip-content"]')).not.toBeNull();
         expect(preview.get('p').classes()).toContain('truncate');
         expect(
-            wrapper.get('[data-slot="message-scroller-preview-description"]').classes()
+            new DOMWrapper(document.body)
+                .get('[data-slot="message-scroller-preview-description"]')
+                .classes()
         ).toContain('line-clamp-3');
-
-        const positioner = wrapper.get('[data-slot="message-scroller-preview-positioner"]');
-        expect(Number.parseFloat((positioner.element as HTMLElement).style.top)).toBe(56);
 
         pointerEvent('pointerleave', 'mouse', firstTick.element as HTMLElement);
         const ticks = wrapper.findAll('[data-slot="message-scroller-rail-item"]');
@@ -340,7 +345,9 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        expect(Number.parseFloat((positioner.element as HTMLElement).style.top)).toBe(244);
+        expect(
+            new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]').text()
+        ).toContain(items[2]!.label);
     });
 
     it('user sees neighbouring ticks rise in a wave when pointing at a tick', async () => {
@@ -392,8 +399,10 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        const preview = wrapper.get('[data-slot="message-scroller-preview"]');
-        const description = wrapper.get('[data-slot="message-scroller-preview-description"]');
+        const preview = new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]');
+        const description = new DOMWrapper(document.body).get(
+            '[data-slot="message-scroller-preview-description"]'
+        );
         expect(preview.get('p').text()).toContain('...');
         expect(description.text()).toContain('...');
     });
@@ -416,11 +425,13 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        const preview = wrapper.get('[data-slot="message-scroller-preview"]');
+        const preview = new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]');
         expect(preview.get('p').text()).toContain('...');
-        expect(wrapper.get('[data-slot="message-scroller-preview-description"]').text()).toContain(
-            'description'
-        );
+        expect(
+            new DOMWrapper(document.body)
+                .get('[data-slot="message-scroller-preview-description"]')
+                .text()
+        ).toContain('description');
     });
 
     it('user jumps to a message when selecting its tick', async () => {
@@ -529,27 +540,37 @@ describe('user navigates a long conversation', () => {
         const tickElement = tick.element as HTMLElement;
         pointerEvent('pointerenter', 'mouse', tickElement);
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(true);
 
         pointerEvent('pointerleave', 'mouse', tickElement);
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
 
         pointerEvent('pointerdown', 'touch', tickElement);
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(true);
 
         document.body.dispatchEvent(
             new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })
         );
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
 
         pointerEvent('pointerdown', 'touch', tickElement);
         await nextTick();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
 
         Object.defineProperty(tickElement, 'matches', {
             configurable: true,
@@ -557,11 +578,15 @@ describe('user navigates a long conversation', () => {
         });
         tickElement.dispatchEvent(new FocusEvent('focus'));
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(true);
 
         tickElement.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
     });
 });
 

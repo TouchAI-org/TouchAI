@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useConfirm } from '@composables/useConfirm';
     import { ref } from 'vue';
 
@@ -67,10 +68,10 @@
 </script>
 
 <template>
-    <div class="model-group border-b border-neutral-100 py-2 last:border-b-0">
+    <div class="model-group border-b border-hairline py-2 last:border-b-0">
         <div class="flex items-center gap-2">
             <button
-                class="flex flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-neutral-50"
+                class="flex flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-hover"
                 :aria-expanded="isExpanded"
                 @click="toggleExpand"
             >
@@ -78,25 +79,27 @@
                     name="chevron-right"
                     :class="
                         isExpanded
-                            ? 'h-4 w-4 rotate-90 text-neutral-400 transition-transform'
-                            : 'h-4 w-4 text-neutral-400 transition-transform'
+                            ? 'h-4 w-4 rotate-90 text-text-tertiary transition-transform'
+                            : 'h-4 w-4 text-text-tertiary transition-transform'
                     "
                 />
 
-                <span class="text-sm font-medium text-neutral-800">
+                <span class="text-sm font-medium text-text-heading">
                     {{ group.groupName }}
                 </span>
 
-                <span class="text-xs text-neutral-400">({{ group.models.length }})</span>
+                <span class="text-xs text-text-tertiary">({{ group.models.length }})</span>
             </button>
 
-            <button
-                class="flex h-7 w-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-50 hover:text-neutral-700"
-                :title="t('settings.ai.deleteGroup')"
-                @click="handleDeleteGroup(group.groupKey, group.models)"
-            >
-                <AppIcon name="trash" class="h-4 w-4" />
-            </button>
+            <Tooltip as-child :text="t('settings.ai.deleteGroup')">
+                <button
+                    :aria-label="t('settings.ai.deleteGroup')"
+                    class="flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                    @click="handleDeleteGroup(group.groupKey, group.models)"
+                >
+                    <AppIcon name="trash" class="h-4 w-4" />
+                </button>
+            </Tooltip>
         </div>
 
         <MotionCollapse :open="isExpanded">

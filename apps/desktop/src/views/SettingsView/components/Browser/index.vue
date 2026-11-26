@@ -6,6 +6,7 @@
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
+    import { Tooltip } from '@components/ui/tooltip';
     import { storeToRefs } from 'pinia';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -470,7 +471,7 @@
             <fieldset :disabled="!draft.enabled" class="contents">
                 <section class="space-y-4">
                     <h2 class="settings-section-title">{{ t('settings.browser.section.data') }}</h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-y divide-border">
                         <SettingsRow
                             data-settings-search-target="browser-data-path"
                             control-width="320"
@@ -482,19 +483,21 @@
                                 v-model="browserDataPathValue"
                                 variant="filled"
                                 data-testid="browser-data-path-input"
-                                class="min-w-0 flex-1 disabled:bg-neutral-50"
+                                class="min-w-0 flex-1 disabled:bg-surface-sunken"
                                 placeholder="browser-data"
                                 :disabled="!draft.enabled"
                             />
-                            <Button
-                                variant="ghost-neutral"
-                                class="shrink-0"
-                                :disabled="!draft.enabled"
-                                :title="t('settings.browser.browserDataPath.pick')"
-                                @click="pickBrowserDataPath"
-                            >
-                                <AppIcon name="folder-open" class="h-4 w-4" />
-                            </Button>
+                            <Tooltip as-child :text="t('settings.browser.browserDataPath.pick')">
+                                <Button
+                                    :aria-label="t('settings.browser.browserDataPath.pick')"
+                                    variant="ghost-neutral"
+                                    class="shrink-0"
+                                    :disabled="!draft.enabled"
+                                    @click="pickBrowserDataPath"
+                                >
+                                    <AppIcon name="folder-open" class="h-4 w-4" />
+                                </Button>
+                            </Tooltip>
                         </SettingsRow>
 
                         <SettingsRow
@@ -505,7 +508,7 @@
                             control-class="space-y-2"
                         >
                             <template #description>
-                                <div class="mt-1 text-xs text-neutral-500">
+                                <div class="mt-1 text-xs text-text-tertiary">
                                     {{
                                         browserDiscoveryError ||
                                         t('settings.browser.executablePath.description')
@@ -533,19 +536,21 @@
                                 v-model="draft.browserExecutablePath"
                                 variant="filled"
                                 data-testid="browser-executable-path-input"
-                                class="min-w-0 flex-1 disabled:bg-neutral-50"
+                                class="min-w-0 flex-1 disabled:bg-surface-sunken"
                                 placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe"
                                 :disabled="!draft.enabled"
                             />
-                            <Button
-                                variant="ghost-neutral"
-                                class="shrink-0"
-                                :disabled="!draft.enabled"
-                                :title="t('settings.browser.executablePath.pick')"
-                                @click="pickBrowserExecutable"
-                            >
-                                <AppIcon name="folder" class="h-4 w-4" />
-                            </Button>
+                            <Tooltip as-child :text="t('settings.browser.executablePath.pick')">
+                                <Button
+                                    :aria-label="t('settings.browser.executablePath.pick')"
+                                    variant="ghost-neutral"
+                                    class="shrink-0"
+                                    :disabled="!draft.enabled"
+                                    @click="pickBrowserExecutable"
+                                >
+                                    <AppIcon name="folder" class="h-4 w-4" />
+                                </Button>
+                            </Tooltip>
                         </SettingsRow>
 
                         <SettingsRow
@@ -557,7 +562,9 @@
                             <template #description>
                                 <div
                                     class="mt-1 text-xs"
-                                    :class="homepageError ? 'text-red-500' : 'text-neutral-500'"
+                                    :class="
+                                        homepageError ? 'text-status-danger' : 'text-text-tertiary'
+                                    "
                                 >
                                     {{
                                         homepageErrorText ||
@@ -569,9 +576,11 @@
                                 v-model="defaultHomepageValue"
                                 variant="filled"
                                 data-testid="browser-default-homepage-input"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 :class="
-                                    homepageError ? 'border-red-300 bg-red-50 text-red-600' : ''
+                                    homepageError
+                                        ? 'border-border-danger bg-status-danger-surface text-status-danger'
+                                        : ''
                                 "
                                 placeholder="https://touch-ai.org"
                                 :disabled="!draft.enabled"
@@ -611,7 +620,7 @@
                     <h2 class="settings-section-title">
                         {{ t('settings.browser.section.permissions') }}
                     </h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-y divide-border">
                         <SettingsRow
                             data-settings-search-target="browser-permission-mode"
                             control-width="220"
@@ -665,7 +674,7 @@
                             </h2>
                             <button
                                 type="button"
-                                class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="!draft.enabled"
                                 @click="draft.enabled && (addingBlockedDomain = true)"
                             >
@@ -695,11 +704,11 @@
                                     readonly
                                     type="text"
                                     spellcheck="false"
-                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 />
                                 <button
                                     type="button"
-                                    class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
                                     :disabled="!draft.enabled"
                                     @click="removeDomain('blocked', rule.domain)"
                                 >
@@ -730,7 +739,7 @@
                             </h2>
                             <button
                                 type="button"
-                                class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="!draft.enabled"
                                 @click="draft.enabled && (addingAllowedDomain = true)"
                             >
@@ -760,11 +769,11 @@
                                     readonly
                                     type="text"
                                     spellcheck="false"
-                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 />
                                 <button
                                     type="button"
-                                    class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
                                     :disabled="!draft.enabled"
                                     @click="removeDomain('allowed', rule.domain)"
                                 >
@@ -793,7 +802,7 @@
                     <h2 class="settings-section-title">
                         {{ t('settings.browser.section.advanced') }}
                     </h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-y divide-border">
                         <SettingsRow
                             data-testid="browser-fingerprint-profile-row"
                             data-settings-search-target="browser-fingerprint"
@@ -817,14 +826,14 @@
                             <Input
                                 v-model="draft.fingerprintLocale"
                                 variant="filled"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="zh-CN"
                                 :disabled="!draft.enabled"
                             />
                             <Input
                                 v-model="draft.fingerprintTimezone"
                                 variant="filled"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="Asia/Shanghai"
                                 :disabled="!draft.enabled"
                             />
@@ -838,7 +847,7 @@
                             <Input
                                 v-model="draft.fingerprintUserAgent"
                                 variant="filled"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 placeholder="Mozilla/5.0 ..."
                                 :disabled="!draft.enabled"
                             />
@@ -854,7 +863,7 @@
                                 v-model="fingerprintWindowWidth"
                                 variant="filled"
                                 data-testid="browser-window-width-input"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="1366"
                                 inputmode="numeric"
                                 :disabled="!draft.enabled"
@@ -863,7 +872,7 @@
                                 v-model="fingerprintWindowHeight"
                                 variant="filled"
                                 data-testid="browser-window-height-input"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="768"
                                 inputmode="numeric"
                                 :disabled="!draft.enabled"

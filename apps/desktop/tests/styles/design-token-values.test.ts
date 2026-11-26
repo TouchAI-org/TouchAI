@@ -200,10 +200,12 @@ describe('semantic tokens', () => {
         );
 
         expect(resolved('--color-text-inverse')).toBe('#fff');
-        expect(resolved('--color-border-strong')).toBe('rgba(74, 64, 57, 0.28)');
+        expect(resolved('--color-border-strong')).toBe(
+            'color-mix(in srgb, var(--color-ink-800) 28%, transparent)'
+        );
     });
 
-    it('resolves every surface role to the exact colour it replaced', () => {
+    it('user given white and tea surfaces when interacting then sees one shared neutral ladder', () => {
         /*
          * The roles now point at the primitive neutral ladder rather than carrying
          * literals. Asserting the declared string would only prove the indirection
@@ -212,15 +214,21 @@ describe('semantic tokens', () => {
          */
         const resolved = resolveToken(primitiveCss, semanticCss);
 
-        expect(resolved('--color-surface-sunken')).toBe('#f0f0ef');
-        expect(resolved('--color-surface-hover')).toBe('#f1f1ef');
-        expect(resolved('--color-surface-hover-soft')).toBe('#eeeeec');
-        expect(resolved('--color-surface-active')).toBe('#ececea');
-        expect(resolved('--color-surface-active-strong')).toBe('#e2e2df');
-        expect(resolved('--color-surface-selected')).toBe('#e9e9e7');
-        expect(resolved('--color-canvas')).toBe('#f7f7f6');
-        expect(resolved('--color-canvas-sunken')).toBe('#f4f4f2');
-        expect(resolved('--color-surface-raised')).toBe('#f8f8f8');
+        expect(resolved('--color-surface-sunken')).toBe('#f3f2ee');
+        expect(resolved('--color-surface-hover')).toBe('#efeee9');
+        expect(resolved('--color-surface-hover-soft')).toBe('#f7f7f4');
+        expect(resolved('--color-surface-active')).toBe('#efeee9');
+        expect(resolved('--color-surface-active-strong')).toBe('#e5e4df');
+        expect(resolved('--color-surface-selected')).toBe('#eae9e4');
+        expect(resolved('--color-canvas')).toBe('#fbfbfa');
+        expect(resolved('--color-canvas-sunken')).toBe('#f3f2ee');
+        expect(resolved('--color-surface-raised')).toBe('#fbfbfa');
+        expect(resolved('--color-card')).toBe('#fbfbfa');
+        expect(resolved('--color-popover')).toBe('#fbfbfa');
+        expect(resolved('--color-conversation-composer')).toBe('#fbfbfa');
+        expect(resolved('--color-search-surface')).toBe('#fbfbfa');
+        expect(resolved('--color-message-bubble')).toBe('#f3f2ee');
+        expect(resolved('--color-search-footer')).toBe('#eaeae7');
     });
 
     it('routes every surface role through a primitive instead of a literal', () => {
@@ -251,18 +259,31 @@ describe('semantic tokens', () => {
         expect(tokenValue(semanticCss, '--color-active')).toBeDefined();
     });
 
-    it('keeps the canvas and text colours the app already rendered', () => {
-        expect(tokenValue(semanticCss, '--color-background')).toBe('#fbfbf6');
-        expect(tokenValue(semanticCss, '--color-foreground')).toBe('#4a4039');
-        expect(tokenValue(semanticCss, '--color-text-primary')).toBe('#4a4039');
+    it('user given a warm white conversation when reading prose and tools then sees the shared warm charcoal palette', () => {
+        const resolved = resolveToken(primitiveCss, semanticCss);
+
+        expect(resolved('--color-background')).toBe('#fbfbfa');
+        for (const role of [
+            '--color-foreground',
+            '--color-text-primary',
+            '--color-markdown-body',
+            '--color-card-foreground',
+            '--color-code-foreground',
+            '--color-message-foreground',
+            '--color-search-text',
+        ]) {
+            expect(resolved(role)).toBe('#30302e');
+        }
+        expect(resolved('--color-markdown-heading')).toBe('#21201c');
+        expect(resolved('--color-search-control')).toBe('#63635e');
+        expect(resolved('--color-text-tertiary')).toBe('#6b6a65');
     });
 
-    it('points role colours at primitives instead of repeating literals', () => {
-        // These three are the only semantic colours allowed to alias a ramp.
-        expect(tokenValue(semanticCss, '--color-primary')).toBe('var(--color-primary-700)');
-        expect(tokenValue(semanticCss, '--color-secondary')).toBe('var(--color-primary-100)');
-        expect(tokenValue(semanticCss, '--color-accent')).toBe('var(--color-primary-100)');
-        expect(tokenValue(semanticCss, '--color-ring')).toBe('var(--color-primary-300)');
+    it('user given controls and highlights when rendered then sees ink actions and neutral states', () => {
+        expect(tokenValue(semanticCss, '--color-primary')).toBe('var(--color-ink-700)');
+        expect(tokenValue(semanticCss, '--color-secondary')).toBe('var(--color-ui-50)');
+        expect(tokenValue(semanticCss, '--color-accent')).toBe('var(--color-ui-200)');
+        expect(tokenValue(semanticCss, '--color-ring')).toBe('var(--color-ui-800)');
     });
 });
 
@@ -362,45 +383,36 @@ describe('desktop window shell', () => {
         );
     });
 
-    it('user sees a subtle translucent gray ring when a floating window paints', () => {
+    it('user given a floating window when its edge paints then sees a restrained warm ring and shadow', () => {
         const resolve = resolveToken(primitiveCss, semanticCss);
-        const shadow = [
-            '--shadow-window-ring',
-            '--shadow-window-halo',
-            '--shadow-window-mid',
-            '--shadow-window-far',
-        ]
+        const shadow = ['--shadow-window-ring', '--shadow-window-contact', '--shadow-window-far']
             .map((token) => resolve(token))
             .join(', ');
 
-        // One translucent gray stroke, a 2px contact, and an
-        // 8px/16px ambient layer.
+        // Keep the shadow inside the existing 24px transparent gutter.
         expect(shadow).toContain('inset 0 0 0 1px');
-        expect(resolve('--color-window-border')).toBe('rgb(117 117 117 / 0.3)');
+        expect(resolve('--color-window-border')).toBe('rgb(33 32 28 / 0.07)');
         expect(tokenValue(primitiveCss, '--shadow-window-ring')).toBe(
             'inset 0 0 0 1px var(--color-window-stroke)'
         );
         expect(tokenValue(semanticCss, '--shadow-window-stroke')).toBe('var(--shadow-window-ring)');
         expect(tokenValue(semanticCss, '--shadow-window-ambient')).toBe(
-            'var(--shadow-window-halo), var(--shadow-window-mid), var(--shadow-window-far)'
+            'var(--shadow-window-contact), var(--shadow-window-far)'
         );
-        expect(shadow).toContain('0 1px 2px');
-        expect(shadow).toContain('0 4px 8px -1px');
-        expect(shadow).toContain('0 8px 16px');
-        expect(shadow).toContain('rgb(15 23 42 / 0.12)');
+        expect(shadow).toContain('0 2px 4px -1px');
+        expect(shadow).toContain('0 8px 20px -4px');
+        expect(shadow).toContain('rgb(33 32 28 / 0.14)');
+        expect(resolve('--radius-window')).toBe('1.25rem');
     });
 
-    it('user gets neutral search borders with the shared ambient shadow', () => {
-        const searchShadow = tailwindCss.match(/--search-surface-shadow:\s*([^;]+);/s)?.[1] ?? '';
+    it('user gets the window stroke on the search edge with the shared ambient shadow', () => {
         expect(
             resolveToken(tailwindCss, semanticCss, primitiveCss)('--search-surface-border')
-        ).toBe('rgb(117 117 117 / 0.3)');
-
-        expect(searchShadow).toContain('var(--shadow-window-halo)');
-        expect(searchShadow).toContain('var(--shadow-window-mid)');
-        expect(searchShadow).toContain('var(--shadow-window-far)');
-        expect(searchShadow).not.toContain('--shadow-window-ring');
-        expect(searchShadow).not.toContain('var(--shadow-window)');
+        ).toBe('rgb(33 32 28 / 0.07)');
+        expect(tokenValue(tailwindCss, '--search-surface-border-width')).toBe('1px');
+        expect(tailwindCss).toMatch(
+            /\.search-surface-elevated\s*\{[^}]*box-shadow:\s*var\(--shadow-window-ambient\);/s
+        );
     });
 
     it('user gets the same native window token on the tray menu', () => {

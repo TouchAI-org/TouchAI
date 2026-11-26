@@ -28,7 +28,7 @@
         v-bind="forwarded"
         :class="
             cn(
-                'flex h-9 w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-left font-serif text-sm text-gray-900 transition-colors focus:border-primary-400 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400',
+                'flex h-9 w-full items-center justify-between rounded-control border border-border bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
                 props.class
             )
         "
@@ -37,7 +37,7 @@
         <SelectIcon as-child>
             <AppIcon
                 name="chevron-down"
-                :class="cn('h-4 w-4 text-gray-500 transition-transform', props.iconClass)"
+                :class="cn('h-4 w-4 text-text-secondary transition-transform', props.iconClass)"
             />
         </SelectIcon>
     </SelectTrigger>

@@ -3,96 +3,75 @@
 <template>
     <div
         data-model-dropdown-popover="true"
-        class="model-dropdown-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden"
+        class="model-dropdown-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden font-serif"
         :style="{
             maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
             maxWidth: 'var(--search-overlay-max-width, 20rem)',
         }"
     >
-        <div class="shrink-0 border-b border-stone-200/80 px-3 py-2.5">
-            <label
-                class="history-search-field flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 transition-colors focus-within:border-primary-300 focus-within:bg-white"
-            >
-                <AppIcon name="search" class="h-3.5 w-3.5 text-stone-400" />
-                <input
-                    ref="searchInputRef"
-                    :value="localSearchQuery"
-                    type="text"
-                    :placeholder="t('popup.modelDropdown.searchPlaceholder')"
-                    class="w-full border-0 bg-transparent text-xs text-stone-700 outline-none placeholder:text-stone-400"
-                    @input="handleSearchInput"
-                />
-            </label>
+        <div class="shrink-0 px-3 pt-2.5 pb-1">
+            <SearchField
+                ref="searchInputRef"
+                :model-value="localSearchQuery"
+                :placeholder="t('popup.modelDropdown.searchPlaceholder')"
+                @input="handleSearchInput"
+            />
         </div>
 
         <div
             ref="dropdownListRef"
-            class="custom-scrollbar-thin max-h-[20rem] min-h-0 overflow-y-auto px-2 py-2"
+            class="popover-scrollport custom-scrollbar-thin flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
         >
-            <div
+            <ListRow
                 v-for="(model, index) in models"
                 :key="model.id"
                 :ref="
                     (el) => {
-                        if (el) itemRefs[index] = el as HTMLElement;
+                        const element = (el as ComponentPublicInstance | null)?.$el ?? el;
+                        if (element) itemRefs[index] = element as HTMLElement;
                     }
                 "
-                class="model-dropdown-row flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors"
-                :class="{
-                    'model-dropdown-row--highlighted': index === highlightedIndex,
-                }"
+                :state="modelRowState(index)"
+                :aria-current="isCurrentModel(model) ? 'true' : undefined"
+                class="model-dropdown-row"
                 @mouseenter="highlightedIndex = index"
                 @click="handleSelect(model.id)"
             >
-                <div class="shrink-0">
+                <span class="model-logo-cell shrink-0">
                     <ModelLogo :model-id="model.modelId" :name="model.name" size="sm" />
-                </div>
+                </span>
                 <div class="min-w-0 flex-1">
-                    <div class="flex min-w-0 items-start justify-between gap-2">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex min-w-0 items-baseline gap-2">
-                                <span
-                                    class="min-w-0 truncate text-xs font-medium text-stone-900"
-                                    data-no-i18n="true"
-                                    translate="no"
-                                >
-                                    {{ model.name }}
-                                </span>
-                                <span
-                                    class="min-w-0 truncate text-caption text-stone-500"
-                                    data-no-i18n="true"
-                                    translate="no"
-                                >
-                                    {{ model.providerName }}
-                                </span>
-                            </div>
-                        </div>
-                        <div class="flex min-w-[3.5rem] shrink-0 flex-col items-end gap-1">
-                            <span
-                                v-if="
-                                    model.modelId === selectedModelId &&
-                                    model.providerId === selectedProviderId
-                                "
-                                class="model-dropdown-state-badge inline-flex min-w-[3.25rem] justify-center rounded border border-gray-300 bg-white px-1.5 py-0.5 text-2xs leading-tight whitespace-nowrap text-gray-600 shadow-sm"
-                            >
-                                {{ t('common.current') }}
-                            </span>
-                            <span
-                                v-if="
-                                    model.modelId === activeModelId &&
-                                    model.providerId === activeProviderId
-                                "
-                                class="model-dropdown-state-badge inline-flex min-w-[3.25rem] justify-center rounded border border-gray-300 bg-white px-1.5 py-0.5 text-2xs leading-tight whitespace-nowrap text-gray-600 shadow-sm"
-                            >
-                                {{ t('common.default') }}
-                            </span>
-                        </div>
+                    <div class="flex min-w-0 items-baseline gap-2">
+                        <span
+                            class="min-w-0 truncate text-xs font-medium text-card-foreground"
+                            data-no-i18n="true"
+                            translate="no"
+                        >
+                            {{ model.name }}
+                        </span>
+                        <span
+                            class="min-w-0 shrink-0 truncate text-caption text-text-tertiary"
+                            style="max-width: 45%"
+                            data-no-i18n="true"
+                            translate="no"
+                        >
+                            {{ model.providerName }}
+                        </span>
                     </div>
-                    <div class="mt-1">
+                    <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+                        <Badge
+                            v-if="isDefaultModel(model)"
+                            variant="tag"
+                            size="sm"
+                            tone="gray"
+                            class="model-default-tag"
+                        >
+                            {{ t('common.default') }}
+                        </Badge>
                         <ModelCapabilityTags :model="model" size="sm" />
                     </div>
                 </div>
-            </div>
+            </ListRow>
 
             <div v-if="models.length === 0" class="px-2">
                 <EmptyState :title="emptyStateMessage" :icon="emptyStateIcon" size="compact">
@@ -104,7 +83,7 @@
                             <span>{{ emptySettingsPrompt.prefix }}</span>
                             <button
                                 type="button"
-                                class="cursor-pointer font-medium text-primary-600 underline decoration-primary-300 underline-offset-2 transition-colors hover:text-primary-700"
+                                class="cursor-pointer font-medium text-text-primary underline decoration-link-underline underline-offset-2 transition-colors hover:text-text-primary"
                                 @click="openSettingsFromEmptyState"
                             >
                                 {{ t('popup.modelDropdown.settingsCenter') }}
@@ -119,11 +98,14 @@
 </template>
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import type { AppIconName } from '@components/appIconMap';
     import EmptyState from '@components/EmptyState.vue';
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
+    import { Badge } from '@components/ui/badge';
+    import { ListRow } from '@components/ui/list-row';
+    import { SearchField } from '@components/ui/search-field';
+    import type { ComponentPublicInstance } from 'vue';
     import { computed, nextTick, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -154,13 +136,38 @@
     const activeProviderId = computed(() => props.data?.activeProviderId ?? null);
     const selectedModelId = computed(() => props.data?.selectedModelId ?? '');
     const selectedProviderId = computed(() => props.data?.selectedProviderId ?? null);
+
+    /** The model this panel will send with: the row carries the selected fill. */
+    function isCurrentModel(model: ModelDropdownItem): boolean {
+        return (
+            model.modelId === selectedModelId.value && model.providerId === selectedProviderId.value
+        );
+    }
+
+    /** The product default, marked on the logo instead of with a second badge. */
+    function isDefaultModel(model: ModelDropdownItem): boolean {
+        return model.modelId === activeModelId.value && model.providerId === activeProviderId.value;
+    }
+
+    /** Pointer and keyboard share one highlight; the current model keeps its fill. */
+    function modelRowState(index: number): 'default' | 'active' | 'selected' {
+        const model = models.value[index];
+        if (model && isCurrentModel(model)) {
+            return 'selected';
+        }
+
+        return index === highlightedIndex.value ? 'active' : 'default';
+    }
     const searchQuery = computed(() => props.data?.searchQuery ?? '');
     const models = computed<ModelDropdownItem[]>(() => props.data?.models ?? []);
     const effectiveSearchQuery = computed(() => {
         return localSearchQuery.value.trim() || searchQuery.value.trim();
     });
 
-    const searchInputRef = ref<HTMLInputElement | null>(null);
+    const searchInputRef = ref<{
+        focus: (options?: { preventScroll?: boolean }) => void;
+        select: () => void;
+    } | null>(null);
     const highlightedIndex = ref(0);
     const itemRefs = ref<HTMLElement[]>([]);
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
@@ -311,12 +318,26 @@
 </script>
 
 <style scoped>
-    .history-search-field {
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    /*
+     * The default model keeps no badge: the mark is a small circle at the logo
+     * position. The logo is clipped by the circle, a scrim covers its lower
+     * half, and the caption sits inside the circle in the product serif. The
+     * column stays vertically centred in the row, so the circle never shifts
+     * the two-line content beside it.
+     */
+    /* A fixed 32px leading cell keeps every logo on the same optical centre. */
+    .model-logo-cell {
+        display: inline-flex;
+        width: 2rem;
+        height: 2rem;
+        align-items: center;
+        justify-content: center;
+        align-self: center;
     }
-
-    .model-dropdown-row:hover,
-    .model-dropdown-row--highlighted {
-        background: color-mix(in srgb, var(--color-primary-50) 92%, white);
+    .model-default-tag {
+        background: var(--color-card);
+        box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+        color: var(--color-text-secondary);
+        font-family: var(--font-serif);
     }
 </style>

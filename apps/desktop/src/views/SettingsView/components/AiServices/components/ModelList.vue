@@ -5,6 +5,7 @@
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
     import { computed, ref } from 'vue';
@@ -260,14 +261,14 @@
     <div ref="listRootRef" class="scroll-mt-8 space-y-4 [overflow-anchor:none]">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-5">
-                <h2 class="flex-shrink-0 text-reading font-medium text-neutral-950">
+                <h2 class="flex-shrink-0 text-reading font-medium text-text-heading">
                     {{ t('settings.ai.modelListTitle') }}
                 </h2>
 
                 <div class="relative flex-1">
                     <AppIcon
                         name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
                     />
                     <Input
                         v-model="searchQuery"
@@ -280,24 +281,25 @@
             </div>
 
             <div class="flex flex-shrink-0 gap-2">
-                <button
-                    class="flex-shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors"
-                    :class="{
-                        'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 hover:text-neutral-900':
-                            !refreshing,
-                        'cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-400':
-                            refreshing,
-                    }"
-                    :disabled="refreshing"
-                    :title="t('settings.ai.refreshModelsTitle')"
-                    @click="handleRefresh"
-                >
-                    <span v-if="refreshing" class="inline-flex items-center gap-1.5">
-                        <AppIcon name="refresh" class="h-4 w-4 animate-spin" />
-                        {{ t('settings.ai.refreshing') }}
-                    </span>
-                    <span v-else>{{ t('settings.ai.refresh') }}</span>
-                </button>
+                <Tooltip as-child :text="t('settings.ai.refreshModelsTitle')">
+                    <button
+                        class="flex-shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors"
+                        :class="{
+                            'border-border bg-surface-raised text-text-secondary hover:border-border hover:text-text-heading':
+                                !refreshing,
+                            'cursor-not-allowed border-border bg-surface-sunken text-text-tertiary':
+                                refreshing,
+                        }"
+                        :disabled="refreshing"
+                        @click="handleRefresh"
+                    >
+                        <span v-if="refreshing" class="inline-flex items-center gap-1.5">
+                            <AppIcon name="refresh" class="h-4 w-4 animate-spin" />
+                            {{ t('settings.ai.refreshing') }}
+                        </span>
+                        <span v-else>{{ t('settings.ai.refresh') }}</span>
+                    </button>
+                </Tooltip>
                 <Button variant="strong" class="flex-shrink-0 px-3 py-1.5" @click="startCreate">
                     {{ t('settings.ai.addModelTitle') }}
                 </Button>

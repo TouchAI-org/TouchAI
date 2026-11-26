@@ -116,8 +116,9 @@
                 typeof setDefaultI18nMap
             >[0]
         );
-        languageMap[''] = isEnglish ? 'Plain text' : '纯文本';
-        languageMap.plaintext = isEnglish ? 'Plain text' : '纯文本';
+        languageMap[''] = t('markdown.codeBlock.plainText');
+        languageMap.plain = languageMap[''];
+        languageMap.plaintext = languageMap[''];
         languageMap.mermaid = isEnglish ? 'Diagram' : '流程图';
     }
 
@@ -785,7 +786,9 @@
 
         const attributes = [`src="${escapeClipboardHtml(source)}"`];
         const alt = image.getAttribute('alt')?.trim();
-        const title = image.getAttribute('title')?.trim();
+        const title = (
+            image.getAttribute('title') ?? image.getAttribute('data-native-tooltip')
+        )?.trim();
 
         if (alt) {
             attributes.push(`alt="${escapeClipboardHtml(alt)}"`);
@@ -873,7 +876,9 @@
 
         if (tagName === 'a') {
             const href = node.getAttribute('href')?.trim();
-            const title = node.getAttribute('title')?.trim();
+            const title = (
+                node.getAttribute('title') ?? node.getAttribute('data-native-tooltip')
+            )?.trim();
             const attributes: string[] = [];
 
             if (href && isSafeClipboardHref(href)) {

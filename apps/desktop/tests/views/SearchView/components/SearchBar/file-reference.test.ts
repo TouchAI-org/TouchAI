@@ -233,7 +233,7 @@ describe('given file results beside the main input', () => {
         expect(input.props('filePickerContext')).toBeNull();
         expect(wrapper.find('[data-inline-completion]').exists()).toBe(false);
         expect(wrapper.get('.ProseMirror p').attributes('data-placeholder')).toBe(
-            "Write what you're thinking... Use / or $ to search skills, @ to search files"
+            'Search files or ask AI…'
         );
         expect(input.vm.captureInputHistorySnapshot().text).toBe('');
     });

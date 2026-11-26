@@ -1,5 +1,23 @@
-import { mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
+
+beforeEach(() => {
+    vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        }
+    );
+});
 
 import BarChart from '@/components/ui/bar-chart/BarChart.vue';
 import { setLocale } from '@/i18n';
@@ -85,7 +103,6 @@ describe('user hovers a column in the bar chart', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-        document.body.innerHTML = '';
     });
 
     it('user sees the breakdown of the column under the pointer', async () => {
@@ -94,7 +111,7 @@ describe('user hovers a column in the bar chart', () => {
         pointerMove(wrapper, clientXOf(0));
         await wrapper.vm.$nextTick();
 
-        const tooltip = wrapper.get('[data-testid="bar-chart-tooltip"]');
+        const tooltip = new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]');
         expect(tooltip.text()).toContain('Monday');
         expect(tooltip.text()).toContain('Desktop');
         expect(tooltip.text()).toContain('3');
@@ -125,7 +142,7 @@ describe('user hovers a column in the bar chart', () => {
         pointerMove(wrapper, clientXOf(0));
         await wrapper.vm.$nextTick();
 
-        const tooltip = wrapper.get('[data-testid="bar-chart-tooltip"]');
+        const tooltip = new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]');
         // Monday: 3 desktop + 2 mobile.
         expect(tooltip.text()).toContain('5 sessions');
         expect(tooltip.text()).toContain('Total');
@@ -139,7 +156,7 @@ describe('user hovers a column in the bar chart', () => {
         pointerMove(wrapper, clientXOf(0));
         await wrapper.vm.$nextTick();
 
-        const tooltip = wrapper.get('[data-testid="bar-chart-tooltip"]');
+        const tooltip = new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]');
         expect(tooltip.text()).toContain('Desktop');
         expect(tooltip.text()).not.toContain('Total');
 
@@ -154,35 +171,9 @@ describe('user hovers a column in the bar chart', () => {
         pointerMove(wrapper, 10);
         await wrapper.vm.$nextTick();
 
-        const tooltip = wrapper.get('[data-testid="bar-chart-tooltip"]');
+        const tooltip = new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]');
         expect(tooltip.text()).toContain('Mobile');
         expect(tooltip.text()).toContain('0');
-
-        wrapper.unmount();
-    });
-
-    it('user sees the tooltip flip to the left of the last column so it is not clipped', async () => {
-        const wrapper = mountChart();
-
-        pointerMove(wrapper, PLOT_WIDTH - 1);
-        await wrapper.vm.$nextTick();
-
-        const style = wrapper.get('[data-testid="bar-chart-tooltip"]').attributes('style') ?? '';
-        expect(style).toContain('margin-right: 8px');
-        expect(style).not.toContain('margin-left');
-
-        wrapper.unmount();
-    });
-
-    it('user sees the tooltip to the right of a column near the start', async () => {
-        const wrapper = mountChart();
-
-        pointerMove(wrapper, 1);
-        await wrapper.vm.$nextTick();
-
-        const style = wrapper.get('[data-testid="bar-chart-tooltip"]').attributes('style') ?? '';
-        expect(style).toContain('margin-left: 8px');
-        expect(style).not.toContain('margin-right');
 
         wrapper.unmount();
     });
@@ -193,7 +184,9 @@ describe('user hovers a column in the bar chart', () => {
         pointerMove(wrapper, -50);
         await wrapper.vm.$nextTick();
 
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Monday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Monday');
 
         wrapper.unmount();
     });
@@ -204,7 +197,9 @@ describe('user hovers a column in the bar chart', () => {
         pointerMove(wrapper, PLOT_WIDTH + 500);
         await wrapper.vm.$nextTick();
 
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Wednesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Wednesday');
 
         wrapper.unmount();
     });
@@ -214,12 +209,16 @@ describe('user hovers a column in the bar chart', () => {
 
         pointerMove(wrapper, clientXOf(0));
         await wrapper.vm.$nextTick();
-        expect(wrapper.find('[data-testid="bar-chart-tooltip"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="bar-chart-tooltip"]').exists()
+        ).toBe(true);
 
         plot(wrapper).dispatchEvent(new MouseEvent('pointerleave', { bubbles: true }));
         await wrapper.vm.$nextTick();
 
-        expect(wrapper.find('[data-testid="bar-chart-tooltip"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="bar-chart-tooltip"]').exists()
+        ).toBe(false);
         expect(wrapper.find('rect').exists()).toBe(false);
 
         wrapper.unmount();
@@ -239,7 +238,6 @@ describe('user reads the bar chart with the keyboard', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-        document.body.innerHTML = '';
     });
 
     it('user starts from the newest column when the first arrow key is pressed', async () => {
@@ -248,7 +246,9 @@ describe('user reads the bar chart with the keyboard', () => {
         await keydown(wrapper, 'ArrowLeft');
 
         // No column is hovered yet, so the newest (rightmost) column is the anchor.
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Tuesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Tuesday');
 
         wrapper.unmount();
     });
@@ -272,16 +272,24 @@ describe('user reads the bar chart with the keyboard', () => {
         const wrapper = mountChart();
 
         await keydown(wrapper, 'ArrowLeft');
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Tuesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Tuesday');
 
         await keydown(wrapper, 'ArrowLeft');
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Monday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Monday');
 
         await keydown(wrapper, 'ArrowRight');
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Tuesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Tuesday');
 
         await keydown(wrapper, 'ArrowRight');
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Wednesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Wednesday');
 
         wrapper.unmount();
     });
@@ -293,7 +301,9 @@ describe('user reads the bar chart with the keyboard', () => {
         await keydown(wrapper, 'ArrowLeft');
         await keydown(wrapper, 'ArrowLeft');
 
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Monday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Monday');
 
         wrapper.unmount();
     });
@@ -306,7 +316,9 @@ describe('user reads the bar chart with the keyboard', () => {
             await keydown(wrapper, 'ArrowRight');
         }
 
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Wednesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Wednesday');
 
         wrapper.unmount();
     });
@@ -315,11 +327,15 @@ describe('user reads the bar chart with the keyboard', () => {
         const wrapper = mountChart();
 
         await keydown(wrapper, 'ArrowLeft');
-        expect(wrapper.find('[data-testid="bar-chart-tooltip"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="bar-chart-tooltip"]').exists()
+        ).toBe(true);
 
         await keydown(wrapper, 'Escape');
 
-        expect(wrapper.find('[data-testid="bar-chart-tooltip"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="bar-chart-tooltip"]').exists()
+        ).toBe(false);
 
         wrapper.unmount();
     });
@@ -330,7 +346,9 @@ describe('user reads the bar chart with the keyboard', () => {
         await keydown(wrapper, 'ArrowLeft');
         await keydown(wrapper, 'Enter');
 
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Tuesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Tuesday');
 
         wrapper.unmount();
     });
@@ -340,11 +358,15 @@ describe('user reads the bar chart with the keyboard', () => {
 
         pointerMove(wrapper, clientXOf(2));
         await wrapper.vm.$nextTick();
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Wednesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Wednesday');
 
         // The keyboard continues from the hovered column rather than jumping back to the end.
         await keydown(wrapper, 'ArrowLeft');
-        expect(wrapper.get('[data-testid="bar-chart-tooltip"]').text()).toContain('Tuesday');
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toContain('Tuesday');
 
         wrapper.unmount();
     });
@@ -362,7 +384,6 @@ describe('user filters the bar chart with the legend', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-        document.body.innerHTML = '';
     });
 
     it('user sees one toggle per series in the series colour', () => {
@@ -372,8 +393,8 @@ describe('user filters the bar chart with the legend', () => {
         expect(toggles).toHaveLength(series.length);
         expect(toggles[0]!.text()).toBe('Desktop');
         expect(toggles[0]!.attributes('aria-pressed')).toBe('true');
-        expect(colourOf(toggles[0]!.find('span').element)).toBe('rgb(63, 63, 70)');
-        expect(colourOf(toggles[1]!.find('span').element)).toBe('rgb(14, 165, 233)');
+        expect(colourOf(toggles[0]!.find('span').element)).toBe('var(--color-chart-1)');
+        expect(colourOf(toggles[1]!.find('span').element)).toBe('var(--color-chart-2)');
 
         wrapper.unmount();
     });
@@ -417,7 +438,7 @@ describe('user filters the bar chart with the legend', () => {
         pointerMove(wrapper, clientXOf(0));
         await wrapper.vm.$nextTick();
 
-        const tooltip = wrapper.get('[data-testid="bar-chart-tooltip"]');
+        const tooltip = new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]');
         expect(tooltip.text()).toContain('Desktop');
         expect(tooltip.text()).not.toContain('Mobile');
 
@@ -446,7 +467,6 @@ describe('user reads an empty bar chart', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-        document.body.innerHTML = '';
     });
 
     it('user sees the empty message instead of a plot with no bars', () => {
@@ -488,7 +508,6 @@ describe('user reads the bar chart annotations', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-        document.body.innerHTML = '';
     });
 
     it('user sees the mean of the column totals marked with a dashed line and its value', () => {

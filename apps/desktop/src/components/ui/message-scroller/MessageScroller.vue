@@ -1,7 +1,7 @@
 <script setup lang="ts">
-    import { previewCardVariants, previewTextVariants } from '@components/ui/preview-card';
+    import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
-    import { AnimatePresence, motion } from 'motion-v';
+    import { motion } from 'motion-v';
     import {
         computed,
         nextTick,
@@ -32,8 +32,6 @@
     const PROGRAMMATIC_SCROLL_SETTLE_MS = 320;
     const RAIL_ITEM_SIZE = 14;
     const RAIL_VERTICAL_PADDING = 8;
-    const PREVIEW_MAX_HEIGHT = 112;
-    const PREVIEW_HALF_HEIGHT = PREVIEW_MAX_HEIGHT / 2;
     const RAIL_WAVE_SCALES = [1.5, 1.28, 1.12, 1.02] as const;
     const RAIL_WAVE_STEP_DELAY = 0.012;
 
@@ -159,22 +157,18 @@
         top: `${props.railInsetTop}px`,
     }));
 
-    const previewStyle = computed(() => {
-        if (displayedItemIndex.value < 0) return {};
-        const centerOffset =
-            (displayedItemIndex.value - (displayItems.value.length - 1) / 2) * railItemSize.value;
-        const previewCenter = railHeight.value / 2 + centerOffset;
-        const minimumCenter = Math.min(PREVIEW_HALF_HEIGHT, railHeight.value / 2);
-        const maximumCenter = Math.max(minimumCenter, railHeight.value - PREVIEW_HALF_HEIGHT);
-        const top = railHeight.value
-            ? `${Math.min(Math.max(previewCenter, minimumCenter), maximumCenter)}px`
-            : `calc(50% + ${centerOffset}px)`;
-        return {
-            top,
-            right: 'calc(100% + 0.5rem)',
-            transform: 'translateY(-50%)',
-        };
-    });
+    const previewAnchor = computed(
+        () =>
+            rail.value?.querySelectorAll<HTMLElement>('[data-slot="message-scroller-rail-item"]')[
+                displayedItemIndex.value
+            ]
+    );
+
+    function dismissPreview() {
+        hoveredItemId.value = null;
+        pinnedItemId.value = null;
+        focusedItemId.value = null;
+    }
 
     function railTickDistance(index: number): number {
         if (displayedItemIndex.value < 0) return Number.POSITIVE_INFINITY;
@@ -724,9 +718,11 @@
                     v-for="(item, index) in displayItems"
                     :key="item.id"
                     type="button"
-                    class="relative flex w-full items-center justify-end outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="relative flex w-full items-center justify-end outline-none hover:text-search-control focus-visible:text-search-control"
                     :class="
-                        visibleItemIds.has(item.id) ? 'text-primary-500' : 'text-scrollbar-thumb'
+                        visibleItemIds.has(item.id)
+                            ? 'text-message-rail-visible'
+                            : 'text-message-rail-tick'
                     "
                     :style="{ height: `${railItemSize}px` }"
                     :aria-label="item.ariaLabel ?? item.label"
@@ -741,7 +737,7 @@
                 >
                     <motion.span
                         aria-hidden="true"
-                        class="block h-0.5 w-3 origin-right bg-current"
+                        class="block h-px w-2.5 origin-right rounded-full bg-current"
                         :animate="{
                             scaleX: railTickScale(index),
                         }"
@@ -751,42 +747,30 @@
                     />
                 </button>
 
-                <div
-                    v-if="displayedItem"
-                    class="pointer-events-none absolute z-20 w-64"
-                    :style="previewStyle"
-                    aria-hidden="true"
-                    data-slot="message-scroller-preview-positioner"
-                >
-                    <AnimatePresence mode="wait" :initial="false">
-                        <motion.div
-                            :key="displayedItem.id"
-                            class="max-h-28 overflow-hidden"
-                            :class="previewCardVariants({ variant: 'scroll' })"
-                            :initial="{ opacity: 0, y: 4 }"
-                            :animate="{ opacity: 1, y: 0 }"
-                            :exit="{
-                                opacity: 0,
-                                y: -2,
-                                transition: reducedMotion ? { duration: 0 } : transitions.quick,
-                            }"
-                            :transition="reducedMotion ? { duration: 0 } : transitions.fast"
-                            data-slot="message-scroller-preview"
-                        >
-                            <p class="truncate" :class="previewTextVariants({ variant: 'title' })">
-                                {{ displayedItem.label }}
-                            </p>
+                <Tooltip :open="Boolean(displayedItem)" @update:open="!$event && dismissPreview()">
+                    <TooltipTrigger
+                        as="span"
+                        :reference="previewAnchor"
+                        class="hidden"
+                        aria-hidden="true"
+                    />
+                    <TooltipContent
+                        v-if="displayedItem"
+                        side="left"
+                        class="pointer-events-none w-64"
+                    >
+                        <div data-slot="message-scroller-preview">
+                            <p class="truncate font-medium">{{ displayedItem.label }}</p>
                             <p
                                 v-if="displayedItem.description"
-                                class="mt-1 line-clamp-3"
-                                :class="previewTextVariants({ variant: 'description' })"
+                                class="mt-1 line-clamp-3 text-text-secondary"
                                 data-slot="message-scroller-preview-description"
                             >
                                 {{ displayedItem.description }}
                             </p>
-                        </motion.div>
-                    </AnimatePresence>
-                </div>
+                        </div>
+                    </TooltipContent>
+                </Tooltip>
             </nav>
 
             <div class="min-h-0 min-w-0 flex-1">

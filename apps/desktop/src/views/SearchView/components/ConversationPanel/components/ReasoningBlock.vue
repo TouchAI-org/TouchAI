@@ -247,16 +247,16 @@
         max-width: 100%;
         align-items: center;
         margin-inline: -0.375rem;
-        border-radius: 0.375rem;
+        border-radius: var(--radius-xs);
         padding: 0.25rem 0.375rem;
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
         font-family: var(--font-serif), serif;
         /* Match the 0.9em tool-call log verb in the surrounding 15px message. */
         font-size: 0.9em;
         font-weight: 400;
         line-height: 1.5;
         text-align: left;
-        transition: color 100ms ease;
+        transition: color var(--duration-quick) var(--ease-smooth-out);
     }
 
     .reasoning-trigger-preview {
@@ -264,12 +264,12 @@
     }
 
     .reasoning-trigger:hover {
-        color: rgb(31, 41, 55);
+        color: var(--color-text-primary);
     }
 
     .reasoning-trigger:focus-visible {
-        outline: 2px solid var(--color-gray-400);
-        outline-offset: 2px;
+        background-color: var(--color-focus-surface);
+        color: var(--color-text-primary);
     }
 
     .reasoning-heading {
@@ -291,8 +291,8 @@
     }
 
     .reasoning-shimmer {
-        --text-shimmer-base: var(--color-gray-500);
-        --text-shimmer-highlight: var(--color-gray-900);
+        --text-shimmer-base: var(--color-text-secondary);
+        --text-shimmer-highlight: var(--color-text-primary);
         color: var(--text-shimmer-base);
     }
 
@@ -300,20 +300,20 @@
         min-width: 0;
         margin-left: 0.375rem;
         overflow: hidden;
-        color: var(--color-gray-400);
+        color: var(--color-text-tertiary);
         text-overflow: ellipsis;
         white-space: nowrap;
-        transition: color 0.16s ease;
+        transition: color var(--duration-quick) var(--ease-smooth-out);
     }
 
     .reasoning-trigger:hover .reasoning-preview {
-        color: rgb(75, 85, 99);
+        color: var(--color-text-secondary);
     }
 
     .reasoning-duration {
         flex: 0 0 auto;
         margin-left: 0.375rem;
-        color: rgb(156, 163, 175);
+        color: var(--color-text-tertiary);
         white-space: nowrap;
     }
 
@@ -344,17 +344,17 @@
     .reasoning-content {
         max-height: 15rem;
         overflow-y: auto;
-        border-left: 0.5px solid var(--color-gray-300);
+        border-left: 0.5px solid var(--color-border-subtle);
         padding: 0.25rem 0.5rem 0.5rem 1rem;
         font-family: var(--font-serif), serif;
         font-size: 14px;
         line-height: 1.8;
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
     }
 
     .reasoning-content :deep(p) {
         margin-bottom: 0.75em;
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
     }
 
     .reasoning-content :deep(ul),
@@ -365,19 +365,19 @@
 
     .reasoning-content :deep(li) {
         margin-bottom: 0.5em;
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
     }
 
     .reasoning-content :deep(strong) {
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
         font-weight: 600;
     }
 
     .reasoning-content :deep(code) {
-        border-radius: 3px;
-        background-color: var(--color-gray-100);
+        border-radius: var(--radius-xs);
+        background-color: var(--color-card-sunken);
         padding: 0.15em 0.35em;
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
         font-family: var(--font-mono);
         font-size: 0.9em;
     }
@@ -388,7 +388,7 @@
     .reasoning-content :deep(h4),
     .reasoning-content :deep(h5),
     .reasoning-content :deep(h6) {
-        color: var(--color-gray-500);
+        color: var(--color-text-secondary);
         font-weight: 600;
     }
 

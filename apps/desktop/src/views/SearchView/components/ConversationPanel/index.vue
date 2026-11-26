@@ -21,6 +21,7 @@
             :disabled="toolbarDisabled"
             :history-open="historyOpen"
             :start-dragging="startDragging"
+            :keybindings="searchKeybindings"
             @pin-change="emit('pinChange', $event)"
             @maximize-toggle="emit('maximizeToggle')"
             @new-session="emit('newSession')"
@@ -54,11 +55,11 @@
             :navigation-label="t('conversation.scroller.navigation')"
             :empty-label="t('conversation.scroller.message')"
             class="h-full"
-            viewport-class="reading-viewport bg-background-primary pt-22 pb-5"
+            viewport-class="reading-viewport bg-background-primary pt-18 pb-5"
             content-class="mx-auto flow-root min-h-0 w-full max-w-(--column-width)"
             :item-scroll-target="scrollToMessageById"
             :item-ranges="railItemRange"
-            :rail-inset-top="80"
+            :rail-inset-top="72"
             @follow-change="handleFollowChange"
             @state-change="handleScrollerStateChange"
             @content-resize="emit('contentResize', $event)"
@@ -158,14 +159,16 @@
                 v-if="showScrollToBottom"
                 class="scroll-fade-overlay pointer-events-none absolute right-0 bottom-0 left-0 flex h-20 items-end justify-center rounded-lg pb-4"
             >
-                <button
+                <Button
                     type="button"
-                    class="t-press pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-raised text-text-secondary shadow-lg hover:bg-surface-hover hover:shadow-xl"
+                    variant="floating"
+                    size="icon-sm"
+                    class="pointer-events-auto"
                     :aria-label="t('conversation.scroller.scrollToBottom')"
                     @click="scrollToBottom"
                 >
-                    <AppIcon name="arrow-down" class="h-4 w-4" />
-                </button>
+                    <AppIcon name="arrow-down" class="size-3.5" />
+                </Button>
             </div>
         </Transition>
     </ConversationReadingColumn>
@@ -174,6 +177,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
+    import { Button } from '@components/ui/button';
     import { storeToRefs } from 'pinia';
     import { Virtualizer, type VirtualizerHandle } from 'virtua/vue';
     import {
@@ -300,7 +304,8 @@
         getHistoryAnchor: () => HTMLElement | null;
     } | null>(null);
     const settingsStore = useSettingsStore();
-    const { conversationContentWidth, outputScrollBehavior } = storeToRefs(settingsStore);
+    const { conversationContentWidth, outputScrollBehavior, searchKeybindings } =
+        storeToRefs(settingsStore);
     const scrollerId = useId();
     const showScrollToBottom = ref(false);
     const USER_MESSAGE_SCROLL_GAP = 12;
@@ -646,6 +651,6 @@
     }
 
     .scroll-fade-overlay {
-        background: linear-gradient(to bottom, transparent 0%, var(--color-overlay-fade) 100%);
+        background: linear-gradient(to bottom, transparent, var(--color-background));
     }
 </style>

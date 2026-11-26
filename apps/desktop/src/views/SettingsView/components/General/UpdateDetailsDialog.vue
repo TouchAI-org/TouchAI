@@ -90,22 +90,22 @@
 <template>
     <Dialog :open="true" @update:open="(open) => !open && $emit('close')">
         <DialogContent
-            class="flex max-h-[calc(100dvh-64px)] w-[calc(100%-48px)] max-w-[480px] flex-col gap-0 overflow-hidden rounded-panel border border-neutral-200/80 bg-white p-0 font-serif shadow-xl"
+            class="flex max-h-[calc(100dvh-64px)] w-[calc(100%-48px)] max-w-[480px] flex-col gap-0 overflow-hidden p-0 font-serif"
             data-testid="settings-update-details-dialog"
             :aria-describedby="undefined"
         >
             <header class="flex shrink-0 flex-col items-center px-7 pt-8 pb-7 text-center">
                 <div
-                    class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-sunken text-neutral-600"
+                    class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-sunken text-text-secondary"
                     aria-hidden="true"
                 >
                     <AppIcon name="refresh" class="h-5 w-5" />
                 </div>
-                <DialogTitle class="text-[18px] leading-7 font-medium text-neutral-950">
+                <DialogTitle class="text-[18px] leading-7 font-medium text-text-heading">
                     {{ title }}
                 </DialogTitle>
                 <span
-                    class="mt-3 inline-flex items-center justify-center rounded-[6px] border border-neutral-200/60 bg-surface-sunken px-2.5 py-1 text-[12px] leading-5 text-neutral-600"
+                    class="mt-3 inline-flex items-center justify-center rounded-[6px] border border-border bg-surface-sunken px-2.5 py-1 text-[12px] leading-5 text-text-secondary"
                     data-testid="settings-update-dialog-version"
                 >
                     {{ versionLabel }}
@@ -119,22 +119,18 @@
                 >
                     <div
                         v-if="hasUpdate || releaseSections.length > 0"
-                        class="text-compact leading-6 text-neutral-700"
+                        class="text-compact leading-6 text-text-primary"
                     >
                         <div v-if="releaseSections.length > 0">
                             <section
                                 v-for="(section, index) in releaseSections"
                                 :key="section.version"
-                                :class="
-                                    index > 0
-                                        ? 'mt-6 border-t border-neutral-200/60 pt-6'
-                                        : undefined
-                                "
+                                :class="index > 0 ? 'mt-6 border-t border-border pt-6' : undefined"
                                 data-testid="settings-update-release-section"
                             >
                                 <h1
                                     v-if="showVersionHeadings"
-                                    class="mb-3 text-base leading-6 font-semibold text-neutral-950"
+                                    class="mb-3 text-base leading-6 font-semibold text-text-heading"
                                 >
                                     {{ releaseHeading(section) }}
                                 </h1>
@@ -154,7 +150,7 @@
 
                     <div
                         v-if="isDownloading"
-                        class="mt-4 h-1 overflow-hidden rounded-full bg-neutral-200/80"
+                        class="mt-4 h-1 overflow-hidden rounded-full bg-surface-selected"
                         role="progressbar"
                         :aria-label="t('settings.update.downloadProgress')"
                         :aria-valuenow="downloadProgress ?? undefined"
@@ -162,17 +158,21 @@
                         :aria-valuemax="100"
                     >
                         <div
-                            class="t-progress h-full rounded-full bg-primary-600"
+                            class="t-progress h-full rounded-full bg-control"
                             :style="{ width: `${downloadProgress}%` }"
                         />
                     </div>
-                    <p v-if="error" class="mt-3 text-[12px] leading-5 text-red-600" role="alert">
+                    <p
+                        v-if="error"
+                        class="mt-3 text-[12px] leading-5 text-status-danger"
+                        role="alert"
+                    >
                         {{ error }}
                     </p>
                 </div>
 
                 <footer
-                    class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-neutral-200/50 px-7 py-5"
+                    class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border px-7 py-5"
                 >
                     <Button
                         v-if="hasUpdate"

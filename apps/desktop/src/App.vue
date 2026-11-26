@@ -1,5 +1,6 @@
 <script setup lang="ts">
     import AppUpdateRequiredGate from '@components/AppUpdateRequiredGate.vue';
+    import NativeTooltipHost from '@components/ui/tooltip/NativeTooltipHost.vue';
     import { MotionConfig } from 'motion-v';
     import { storeToRefs } from 'pinia';
     import { computed, onMounted, onUnmounted } from 'vue';
@@ -31,5 +32,6 @@
     <MotionConfig reduced-motion="never">
         <router-view />
         <AppUpdateRequiredGate />
+        <NativeTooltipHost />
     </MotionConfig>
 </template>

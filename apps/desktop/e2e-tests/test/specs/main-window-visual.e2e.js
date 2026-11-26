@@ -113,7 +113,7 @@ describe('user works in the main window with a conversation', () => {
         await expectSearchSurfaceSnapshot('main-window-conversation');
     });
 
-    it('user sees a warm message bubble and white file attachment when reopening a conversation', async () => {
+    it('user sees a warm message bubble and matching file attachment when reopening a conversation', async () => {
         await callE2eBridge('setConversation', [
             {
                 ...CONVERSATION_FIXTURE[0],
@@ -150,16 +150,18 @@ describe('user works in the main window with a conversation', () => {
                 actual: {
                     bubble: rgb(getComputedStyle(text.parentElement.parentElement).backgroundColor),
                     text: rgb(getComputedStyle(text).color),
-                    attachment: rgb(getComputedStyle(file.parentElement).backgroundColor),
+                    attachment: rgb(
+                        getComputedStyle(file.closest('[data-slot="card"]')).backgroundColor
+                    ),
                     filename: rgb(getComputedStyle(file).color),
                     copy: rgb(getComputedStyle(message.querySelector('button')).color),
                 },
                 expected: {
-                    bubble: [235, 231, 227],
-                    text: rgb(rootStyle.getPropertyValue('--color-gray-900')),
-                    attachment: [255, 255, 255],
-                    filename: rgb(rootStyle.getPropertyValue('--color-gray-700')),
-                    copy: rgb(rootStyle.getPropertyValue('--color-gray-400')),
+                    bubble: [251, 251, 250],
+                    text: rgb(rootStyle.getPropertyValue('--color-message-foreground')),
+                    attachment: rgb(rootStyle.getPropertyValue('--color-message-attachment')),
+                    filename: rgb(rootStyle.getPropertyValue('--color-text-primary')),
+                    copy: rgb(rootStyle.getPropertyValue('--color-message-action')),
                 },
             };
         });

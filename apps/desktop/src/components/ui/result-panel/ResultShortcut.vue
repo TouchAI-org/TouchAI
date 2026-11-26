@@ -6,7 +6,7 @@
         class="inline-flex shrink-0 items-center gap-1.5 rounded-xs font-serif text-xs leading-5 whitespace-nowrap text-search-control select-none"
         :class="
             as === 'button'
-                ? 'min-h-7 cursor-pointer outline-none hover:text-search-text focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2'
+                ? 'min-h-7 cursor-pointer outline-none hover:text-search-text focus-visible:text-search-text'
                 : undefined
         "
     >

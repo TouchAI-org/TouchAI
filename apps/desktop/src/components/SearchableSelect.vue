@@ -311,10 +311,10 @@
             :disabled="disabled"
             class="flex h-10 w-full items-center justify-between rounded-lg border px-3 py-2 text-left font-serif text-sm transition-colors"
             :class="{
-                'border-primary-400 bg-white text-gray-900': isOpen && !disabled,
-                'border-gray-200 bg-white text-gray-900 hover:border-gray-300':
+                'border-border bg-surface-selected text-text-heading': isOpen && !disabled,
+                'border-border bg-surface-raised text-text-heading hover:border-border':
                     !isOpen && !disabled,
-                'cursor-not-allowed border-gray-100 bg-gray-50 text-gray-400': disabled,
+                'cursor-not-allowed border-hairline bg-surface-sunken text-text-tertiary': disabled,
             }"
             :aria-expanded="isOpen"
             @click="toggleDropdown"
@@ -337,7 +337,7 @@
             </div>
             <AppIcon
                 name="chevron-down"
-                :class="`ml-3 h-4 w-4 flex-shrink-0 text-gray-400 transition-transform ${
+                :class="`ml-3 h-4 w-4 flex-shrink-0 text-text-tertiary transition-transform ${
                     isOpen ? 'rotate-180' : ''
                 }`"
             />
@@ -350,19 +350,19 @@
         >
             <div
                 v-if="isOpen"
-                class="absolute top-full left-0 z-30 mt-2 w-full rounded-xl border border-gray-200 bg-white shadow-lg"
+                class="hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover shadow-popover"
             >
-                <div class="border-b border-gray-100 p-2">
+                <div class="border-b border-hairline p-2">
                     <div class="relative">
                         <AppIcon
                             name="search"
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400"
+                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
                         />
                         <input
                             ref="searchInputRef"
                             v-model="searchQuery"
                             type="text"
-                            class="h-9 w-full rounded-lg border border-gray-200 bg-white pr-3 pl-9 font-serif text-sm text-gray-900 transition-colors focus:border-primary-400 focus:outline-none"
+                            class="h-9 w-full rounded-control border border-border bg-surface-sunken pr-3 pl-9 font-serif text-sm text-text-heading transition-colors"
                             :placeholder="resolvedSearchPlaceholder"
                             @keydown="handleSearchKeydown"
                         />
@@ -385,10 +385,10 @@
                         :aria-selected="option.value === modelValue"
                         :class="[
                             index === highlightedIndex
-                                ? 'bg-primary-50 text-primary-700'
+                                ? 'bg-surface-hover text-text-primary'
                                 : option.value === modelValue
-                                  ? 'bg-primary-50/80 text-primary-700 ring-1 ring-primary-100'
-                                  : 'text-gray-900 hover:bg-gray-50',
+                                  ? 'bg-row-selected text-text-primary'
+                                  : 'text-text-heading hover:bg-surface-hover',
                         ]"
                         @mouseenter="highlightedIndex = index"
                         @mousedown.prevent="selectOption(option)"
@@ -408,7 +408,7 @@
                             </span>
                             <span
                                 v-if="option.description"
-                                class="mt-0.5 truncate text-xs text-gray-500"
+                                class="mt-0.5 truncate text-xs text-text-tertiary"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >

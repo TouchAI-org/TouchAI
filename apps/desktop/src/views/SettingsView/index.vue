@@ -429,7 +429,7 @@
 
 <template>
     <div
-        class="window-frame relative h-screen w-screen overflow-hidden bg-transparent"
+        class="settings-window-frame window-frame relative h-screen w-screen overflow-hidden bg-transparent"
         data-testid="settings-view"
     >
         <div
@@ -437,56 +437,64 @@
             data-testid="settings-window-shell"
         >
             <div
-                class="flex h-full w-full flex-col overflow-hidden"
-                data-testid="settings-shell-frame"
+                class="settings-shell-clip absolute overflow-hidden"
+                data-testid="settings-shell-clip"
             >
-                <SettingsWindowTitleBar />
+                <div
+                    class="settings-shell-frame absolute flex flex-col overflow-hidden"
+                    data-testid="settings-shell-frame"
+                >
+                    <SettingsWindowTitleBar />
 
-                <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-                    <NavigationSidebar
-                        :active-section="activeSection"
-                        @navigate="handleNavigate"
-                        @prefetch-section="handlePrefetchSection"
-                        @search-select="handleSearchSelect"
-                        @show-update-settings="scrollGeneralUpdateSectionIntoView"
-                    />
-
-                    <main
-                        class="relative my-2 mr-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-card border border-neutral-200/70 bg-white shadow-[0_10px_24px_rgba(15,23,42,0.03)]"
-                        data-testid="settings-content-shell"
+                    <div
+                        class="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                        data-tooltip-boundary="window"
                     >
-                        <div
-                            :ref="setContentScrollElement"
-                            :class="[
-                                't-page h-full w-full',
-                                activeContentSection.scrollable
-                                    ? 'settings-scrollbar settings-scroll-fade overflow-y-auto'
-                                    : '',
-                            ]"
-                            :style="scrollFadeStyle"
+                        <NavigationSidebar
+                            :active-section="activeSection"
+                            @navigate="handleNavigate"
+                            @prefetch-section="handlePrefetchSection"
+                            @search-select="handleSearchSelect"
+                            @show-update-settings="scrollGeneralUpdateSectionIntoView"
+                        />
+
+                        <main
+                            class="hairline relative my-2 mr-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-card bg-surface-raised shadow-card"
+                            data-testid="settings-content-shell"
                         >
-                            <KeepAlive :exclude="uncachedSections">
-                                <Suspense :timeout="0" @resolve="handleContentResolved">
-                                    <component
-                                        :is="activeContentSection.component"
-                                        :key="activeSection"
-                                        ref="activeViewRef"
-                                        v-on="
-                                            activeSection === 'general'
-                                                ? {
-                                                      'show-update-settings':
-                                                          scrollGeneralUpdateSectionIntoView,
-                                                  }
-                                                : {}
-                                        "
-                                    />
-                                    <template #fallback>
-                                        <LoadingState variant="brand" fill="min" />
-                                    </template>
-                                </Suspense>
-                            </KeepAlive>
-                        </div>
-                    </main>
+                            <div
+                                :ref="setContentScrollElement"
+                                :class="[
+                                    't-page h-full w-full',
+                                    activeContentSection.scrollable
+                                        ? 'settings-scrollbar settings-scroll-fade overflow-y-auto'
+                                        : '',
+                                ]"
+                                :style="scrollFadeStyle"
+                            >
+                                <KeepAlive :exclude="uncachedSections">
+                                    <Suspense :timeout="0" @resolve="handleContentResolved">
+                                        <component
+                                            :is="activeContentSection.component"
+                                            :key="activeSection"
+                                            ref="activeViewRef"
+                                            v-on="
+                                                activeSection === 'general'
+                                                    ? {
+                                                          'show-update-settings':
+                                                              scrollGeneralUpdateSectionIntoView,
+                                                      }
+                                                    : {}
+                                            "
+                                        />
+                                        <template #fallback>
+                                            <LoadingState variant="brand" fill="min" />
+                                        </template>
+                                    </Suspense>
+                                </KeepAlive>
+                            </div>
+                        </main>
+                    </div>
                 </div>
             </div>
 
@@ -494,3 +502,28 @@
         </div>
     </div>
 </template>
+
+<style scoped>
+    .settings-window-frame {
+        --window-notification-top: calc(
+            var(--window-frame-gutter) + var(--spacing-settings-titlebar) + var(--spacing) * 3
+        );
+    }
+
+    .settings-shell-clip {
+        --settings-shell-edge: 1px;
+        inset: var(--settings-shell-edge);
+        border-radius: calc(var(--radius-window) - var(--settings-shell-edge));
+        corner-shape: inherit;
+    }
+
+    /* Match the inset window stroke without moving the title bar or contents. */
+    .settings-shell-frame {
+        inset: calc(-1 * var(--settings-shell-edge));
+    }
+
+    :global(:root[data-window-maximized='true']) .settings-shell-clip {
+        --settings-shell-edge: 0px;
+        border-radius: 0;
+    }
+</style>

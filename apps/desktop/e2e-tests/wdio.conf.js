@@ -212,6 +212,7 @@ export const config = {
             path.join(__dirname, 'test/specs/conversation-scroll.e2e.js'),
             path.join(__dirname, 'test/specs/search-smoke.e2e.js'),
             path.join(__dirname, 'test/specs/file-reference.e2e.js'),
+            path.join(__dirname, 'test/specs/attachment-preview.e2e.js'),
             path.join(__dirname, 'test/specs/search-text-layout.e2e.js'),
             path.join(__dirname, 'test/specs/settings-smoke.e2e.js'),
             path.join(__dirname, 'test/specs/privacy-hover.e2e.js'),
