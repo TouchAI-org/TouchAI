@@ -45,7 +45,7 @@
             v-bind="{ ...forwarded, ...$attrs }"
             :class="
                 cn(
-                    'z-50 overflow-hidden rounded-lg border border-stone-200/90 bg-white shadow-lg',
+                    'hairline z-50 overflow-hidden rounded-panel bg-popover text-popover-foreground shadow-popover',
                     props.class
                 )
             "

@@ -132,8 +132,10 @@ describe('user copies a rendered code block', () => {
         const wrapper = await renderCode();
         const collapse = wrapper.get('button[aria-pressed]');
         expect(collapse.attributes('aria-pressed')).toBe('false');
+        expect(wrapper.get('.code-block-container').isVisible()).toBe(true);
         await collapse.trigger('click');
         expect(collapse.attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('.code-block-container').isVisible()).toBe(false);
 
         await wrapper.get('button[aria-label="Copy"]').trigger('click');
         await flushPromises();

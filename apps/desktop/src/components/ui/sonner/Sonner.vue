@@ -13,16 +13,16 @@
         position="top-center"
         :duration="3000"
         :close-button="true"
-        :offset="{ top: 56 }"
+        :offset="{ top: 'var(--window-notification-top, 56px)' }"
         :toast-options="{
-            class: 'rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm font-serif text-sm text-gray-900',
+            class: 'hairline rounded-panel bg-popover px-4 py-3 shadow-popover font-serif text-sm text-popover-foreground',
             classes: {
                 closeButton:
-                    'rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600',
-                success: 'text-green-500',
-                error: 'text-red-500',
-                warning: 'text-amber-500',
-                info: 'text-blue-500',
+                    'rounded-control p-1 text-text-tertiary transition-colors hover:bg-row-hover hover:text-text-primary',
+                success: 'text-status-success',
+                error: 'text-status-danger',
+                warning: 'text-status-warning',
+                info: 'text-status-running',
             },
         }"
     />

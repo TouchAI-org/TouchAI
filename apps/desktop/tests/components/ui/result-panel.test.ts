@@ -5,6 +5,14 @@ import { ResultItem, ResultPanel } from '@/components/ui/result-panel';
 
 enableAutoUnmount(afterEach);
 
+describe('given a transient picker shares the composer surface', () => {
+    it('user sees the floating panel on the shared card recipe', () => {
+        const wrapper = mount(ResultPanel, { props: { floating: true } });
+
+        expect(wrapper.classes()).toContain('floating-card');
+    });
+});
+
 describe('given a result surface receives content from its caller', () => {
     it('user given a growing result viewport after selecting the first choice then keeps that choice fully visible', async () => {
         class ResizeObserverStub {

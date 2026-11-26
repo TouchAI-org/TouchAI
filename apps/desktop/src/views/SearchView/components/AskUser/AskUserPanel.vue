@@ -1,25 +1,35 @@
 <!--
   AskUserPanel - top-level shell for the unified "ask user" UI.
   Placed in document flow between ConversationPanel and the input bar.
-  All three kinds (approval / confirm / question) feed through AskUserQuestions
-  so animations, proximity hover, focus, and keyboard routing are shared.
+  Approvals use explicit actions; questions and confirmations retain their choice flow.
 -->
 
 <template>
     <AnimatePresence>
         <motion.div
-            v-if="current && mappedQuestions.length > 0"
+            v-if="current && (current.kind === 'approval' || mappedQuestions.length > 0)"
             :key="current.id"
             data-testid="ask-user-panel"
-            class="ask-user-panel w-full flex-shrink-0"
+            class="ask-user-panel w-full"
+            :class="floating ? '' : 'flex-shrink-0'"
             :initial="{ height: 0, opacity: 0 }"
             :animate="{ height: 'auto', opacity: 1 }"
             :exit="{ height: 0, opacity: 0, transition: transitions.quick }"
             :transition="transitions.fast"
         >
+            <AskUserApproval
+                v-if="current.kind === 'approval'"
+                :key="current.id"
+                :request="current.payload"
+                :request-id="current.id"
+                :armed="approvalArmed"
+                @decide="handleApprovalDecision"
+            />
             <AskUserQuestions
+                v-else
                 ref="questionsBodyRef"
                 :questions="mappedQuestions"
+                :floating="floating"
                 :answers="controlledAnswers"
                 @update:answers="controlledAnswers = $event"
                 @complete="handleComplete"
@@ -46,9 +56,19 @@
         useAskUserStore,
     } from '@/stores/askUser';
 
+    import AskUserApproval from './AskUserApproval.vue';
     import type { AskUserAnswer, AskUserQuestion } from './AskUserQuestions.vue';
     import AskUserQuestions from './AskUserQuestions.vue';
     const { transitions } = useMotion();
+
+    interface Props {
+        /** Float above the composer instead of taking a row below the conversation. */
+        floating?: boolean;
+    }
+
+    withDefaults(defineProps<Props>(), {
+        floating: false,
+    });
 
     const store = useAskUserStore();
     const current = computed(() => store.current);
@@ -86,30 +106,7 @@
         const req = current.value;
         if (!req) return [];
 
-        if (req.kind === 'approval') {
-            const approval = (req as AskUserApprovalRequest).payload;
-            return [
-                {
-                    id: 'approval',
-                    title: approval.title || t('askUser.approval.fallbackTitle'),
-                    subtitle: approval.description?.trim() || approval.reason?.trim() || undefined,
-                    commandPreview: approval.command,
-                    layout: 'inline',
-                    skippable: false,
-                    options: [
-                        {
-                            id: 'approve',
-                            title: approval.approveLabel || t('askUser.approval.approve'),
-                            disabled: !approvalArmed.value,
-                        },
-                        {
-                            id: 'reject',
-                            title: approval.rejectLabel || t('askUser.approval.reject'),
-                        },
-                    ],
-                },
-            ];
-        }
+        if (req.kind === 'approval') return [];
 
         if (req.kind === 'confirm') {
             const opts = (req as AskUserConfirmRequest).options;
@@ -149,13 +146,7 @@
         const req = current.value;
         if (!req) return;
 
-        if (req.kind === 'approval') {
-            const ans = answers['approval'];
-            const approved = ans?.selectedIds.includes('approve') ?? false;
-            if (approved) store.approveCurrentApproval();
-            else store.rejectCurrentApproval();
-            return;
-        }
+        if (req.kind === 'approval') return;
 
         if (req.kind === 'confirm') {
             const ans = answers['confirm'];
@@ -190,6 +181,12 @@
     function handleSkip(): void {
         // No-op — the question pipeline already records the skipped answer
         // and advances. Final completion is handled in handleComplete.
+    }
+
+    function handleApprovalDecision(requestId: string, approved: boolean) {
+        if (current.value?.id !== requestId || (approved && !approvalArmed.value)) return;
+        if (approved) store.approveCurrentApproval();
+        else store.rejectCurrentApproval();
     }
 
     function handleCancel(): void {

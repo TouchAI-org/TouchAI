@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
+    import { Tooltip } from '@components/ui/tooltip';
 
     import type { Provider } from '@/app/api/models/administration';
     import { t } from '@/i18n';
@@ -70,18 +71,19 @@
             </Button>
         </div>
 
-        <div
-            data-testid="settings-ai-services-panel-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            :aria-valuemin="panelMinWidth"
-            :aria-valuemax="panelMaxWidth"
-            :aria-valuenow="panelWidth"
-            tabindex="0"
-            class="settings-side-panel-resizer"
-            :title="t('settings.ai.resizeProviderList')"
-            @keydown="handleResizeKeyDown"
-            @pointerdown="handleResizePointerDown"
-        />
+        <Tooltip as-child :text="t('settings.ai.resizeProviderList')">
+            <div
+                data-testid="settings-ai-services-panel-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                :aria-valuemin="panelMinWidth"
+                :aria-valuemax="panelMaxWidth"
+                :aria-valuenow="panelWidth"
+                tabindex="0"
+                class="settings-side-panel-resizer"
+                @keydown="handleResizeKeyDown"
+                @pointerdown="handleResizePointerDown"
+            />
+        </Tooltip>
     </div>
 </template>

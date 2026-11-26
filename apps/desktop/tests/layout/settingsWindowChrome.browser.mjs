@@ -14,6 +14,18 @@ const { chromium } = require('@playwright/test');
 const view = await readFile(`${root}/src/views/SettingsView/index.vue`, 'utf8');
 const frameClass = view.match(/class="([^"]+)"\s+data-testid="settings-view"/)[1];
 const shellClass = view.match(/class="([^"]+)"\s+data-testid="settings-window-shell"/)[1];
+const titlebar = await readFile(
+    `${root}/src/views/SettingsView/components/SettingsWindowTitleBar.vue`,
+    'utf8'
+);
+const titlebarStyle = titlebar.match(/<style scoped>([\s\S]+?)<\/style>/)?.[1] ?? '';
+const titlebarClass = titlebar.match(/<header\s+class="([^"]+)"/)[1];
+const closeClass = titlebar.match(/data-testid="settings-window-close"[\s\S]+?class="([^"]+)"/)[1];
+const clipClass = view.match(/class="([^"]+)"\s+data-testid="settings-shell-clip"/)[1];
+const frameStyle = view
+    .match(/<style scoped>([\s\S]+?)<\/style>/)[1]
+    .replace(":global(:root[data-window-maximized='true'])", ":root[data-window-maximized='true']");
+const frameContentClass = view.match(/class="([^"]+)"\s+data-testid="settings-shell-frame"/)[1];
 const result = await build({
     root,
     configFile: false,
@@ -45,7 +57,11 @@ const browser = await chromium.launch({
  * sample the rendered screenshot instead.
  */
 async function pixels(page, points) {
-    const screenshot = await page.screenshot({ omitBackground: true });
+    const screenshot = await page.screenshot({
+        omitBackground: true,
+        scale: 'css',
+        animations: 'disabled',
+    });
     return page.evaluate(
         async ({ imageData, samplePoints }) => {
             const image = new Image();
@@ -64,7 +80,98 @@ async function pixels(page, points) {
     );
 }
 
+function assertWarmBoundary(edge, rim, content) {
+    for (const [channel, stroke] of [33, 32, 28].entries()) {
+        const expected = Math.round(stroke * 0.07 + content[channel] * 0.93);
+        assert.ok(
+            Math.abs(edge[channel] - expected) <= 1,
+            `The outer stroke must blend once over the content: ${edge} vs ${content}`
+        );
+        assert.ok(
+            rim[channel] > content[channel],
+            `The inner rim must catch light independently of the stroke: ${rim} vs ${content}`
+        );
+    }
+}
+
 try {
+    for (const [name, width, height] of [
+        ['minimum', 968, 608],
+        ['default', 1168, 748],
+    ]) {
+        await test(`user given a ${name} settings window when hovering the close button then red fills the button inside the window edge`, async () => {
+            const page = await browser.newPage({
+                viewport: { width, height },
+                deviceScaleFactor: 1.5,
+                reducedMotion: 'reduce',
+            });
+            try {
+                await page.setContent(`<style>${css}${frameStyle}${titlebarStyle}</style>
+                    <div class="${frameClass}"><div class="${shellClass}" data-testid="settings-window-shell">
+                        <div class="${clipClass}"><div class="${frameContentClass}">
+                            <header class="${titlebarClass}"><button aria-label="Close" class="${closeClass}">&#215;</button></header>
+                        </div></div>
+                    </div></div>`);
+                const samples = [
+                    [width - 25, 24],
+                    [width - 26, 25],
+                    [width - 56, 24],
+                    [width - 25, 45],
+                    [width - 38, 40],
+                    [width - 56, 26],
+                    [width - 28, 45],
+                ];
+                const before = await pixels(page, samples);
+                const close = page.getByRole('button', { name: 'Close' });
+                await close.hover();
+                const after = await pixels(page, samples);
+                if (process.env.TOUCHAI_LAYOUT_OUTPUT) {
+                    await page.screenshot({
+                        path: `${process.env.TOUCHAI_LAYOUT_OUTPUT}/settings-close-${name}.png`,
+                        omitBackground: true,
+                    });
+                }
+                for (const i of [0, 1]) {
+                    assert.ok(before[i][3] < 80, `Opaque corner outside the radius: ${before[i]}`);
+                    assert.deepEqual(
+                        after[i],
+                        before[i],
+                        'Hover paint must not extend into the transparent corner'
+                    );
+                }
+                assert.deepEqual(
+                    after.slice(2, 4),
+                    before.slice(2, 4),
+                    'The outer stroke must keep its color as the close button fills'
+                );
+                for (const point of after.slice(4)) {
+                    assert.ok(
+                        point[0] - point[1] > 75,
+                        `The full button, including its straight edges, must show the hover fill: ${point}`
+                    );
+                }
+                await page.evaluate(() => {
+                    document.documentElement.dataset.windowMaximized = 'true';
+                });
+                await close.hover();
+                const [edge, fill] = await pixels(page, [
+                    [width - 1, 0],
+                    [width - 30, 8],
+                ]);
+                assert.equal(edge[3], 255, 'The maximized frame has square, opaque corners');
+                assert.ok(
+                    edge[0] - edge[1] > 75,
+                    'Maximized hover fill reaches the square edge with no window stroke'
+                );
+                assert.ok(
+                    fill[0] - fill[1] > 75,
+                    `The maximized button still shows hover feedback: ${fill}`
+                );
+            } finally {
+                await page.close();
+            }
+        });
+    }
     for (const [surface, background] of [
         ['light', 'var(--color-canvas-sunken)'],
         ['dark', 'rgb(21 21 21)'],
@@ -73,26 +180,21 @@ try {
             ['default', 1168, 748],
             ['minimum', 968, 608],
         ]) {
-            await test(`user sees one subtle gray border when Settings opens at ${size} size with ${surface} content`, async () => {
+            await test(`user given ${surface} content when opening Settings at ${size} size then sees a warm stroke and inner highlight`, async () => {
                 const page = await browser.newPage({ viewport: { width, height } });
                 try {
                     await page.setContent(`<style>${css}</style>
                     <div class="${frameClass}"><div class="${shellClass}" data-shell style="background:${background}">
                         <button aria-label="Content" style="display:block;width:100%;height:100%;border:0;background:${background};outline:none"></button>
                     </div></div>`);
-                    const [gutter, edge, content] = await pixels(page, [
+                    const [gutter, edge, rim, content] = await pixels(page, [
                         [0, Math.floor(height / 2)],
                         [Math.floor(width / 2), 24],
+                        [Math.floor(width / 2), 25],
                         [Math.floor(width / 2), 26],
                     ]);
                     assert.equal(gutter[3], 0, 'The shadow gutter must have no surface border');
-                    for (const channel of [0, 1, 2]) {
-                        const expected = Math.round(117 * 0.3 + content[channel] * 0.7);
-                        assert.ok(
-                            Math.abs(edge[channel] - expected) <= 1,
-                            `The translucent border must blend once over opaque content: ${edge} vs ${content}`
-                        );
-                    }
+                    assertWarmBoundary(edge, rim, content);
                     if (process.env.TOUCHAI_LAYOUT_OUTPUT) {
                         await page.screenshot({
                             path: `${process.env.TOUCHAI_LAYOUT_OUTPUT}/settings-stroke-${size}-${surface}.png`,
@@ -104,7 +206,8 @@ try {
                         document.querySelector('button').onclick = () => window.contentClicks++;
                     });
                     await page.mouse.click(Math.floor(width / 2), 24);
-                    assert.equal(await page.evaluate(() => window.contentClicks), 1);
+                    await page.mouse.click(Math.floor(width / 2), 25);
+                    assert.equal(await page.evaluate(() => window.contentClicks), 2);
                     await page.evaluate(() => {
                         document.querySelector('button').style.background = 'transparent';
                     });
@@ -113,11 +216,13 @@ try {
                     await page.evaluate(() => {
                         document.documentElement.dataset.windowMaximized = 'true';
                     });
-                    const [maximizedEdge, maximizedContent] = await pixels(page, [
+                    const [maximizedEdge, maximizedRim, maximizedContent] = await pixels(page, [
                         [Math.floor(width / 2), 0],
+                        [Math.floor(width / 2), 1],
                         [Math.floor(width / 2), 2],
                     ]);
                     assert.deepEqual(maximizedEdge, maximizedContent);
+                    assert.deepEqual(maximizedRim, maximizedContent);
                     const chrome = await page.locator('[data-shell]').evaluate((shell) => ({
                         radius: getComputedStyle(shell).borderRadius,
                         shadow: getComputedStyle(shell).boxShadow,
@@ -129,24 +234,19 @@ try {
                 }
             });
         }
-        await test(`user sees the same subtle border when opaque ${surface} content fills the search card`, async () => {
+        await test(`user given opaque ${surface} content when opening the search card then sees the same warm stroke and inner highlight`, async () => {
             const page = await browser.newPage({ viewport: { width: 1168, height: 748 } });
             try {
                 await page.setContent(`<style>${css}</style>
                 <div class="${frameClass}"><div class="search-view-surface-card search-surface-elevated relative overflow-hidden border-0" style="width:100%;height:100%;background:${background}">
                     <div style="position:absolute;inset:0;background:${background}"></div>
                 </div></div>`);
-                const [edge, content] = await pixels(page, [
+                const [edge, rim, content] = await pixels(page, [
                     [584, 24],
+                    [584, 25],
                     [584, 26],
                 ]);
-                for (const channel of [0, 1, 2]) {
-                    assert.ok(
-                        Math.abs(edge[channel] - Math.round(117 * 0.3 + content[channel] * 0.7)) <=
-                            1,
-                        `The search border must blend once over opaque content: ${edge} vs ${content}`
-                    );
-                }
+                assertWarmBoundary(edge, rim, content);
                 const stroke = await page.locator('.search-view-surface-card').evaluate((card) => ({
                     width: getComputedStyle(card).borderWidth,
                     pointerEvents: getComputedStyle(card, '::after').pointerEvents,

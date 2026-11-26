@@ -3,24 +3,32 @@
 <template>
     <div class="mb-4 flex flex-col items-end">
         <div
+            v-if="files.length || images.length"
+            class="mb-1 flex w-fit max-w-4/5 flex-col items-end gap-2 font-serif"
+        >
+            <AttachmentStack v-if="files.length" :items="files" />
+            <AttachmentImages v-if="images.length" :items="images" />
+        </div>
+        <div
+            v-if="inlineParts.length || isQueued"
             :class="[
-                'max-w-[80%] rounded-lg px-4 py-2 break-words',
+                'max-w-4/5 rounded-lg px-4 py-2 break-words',
                 isQueued
                     ? 'border border-dashed border-message-muted bg-transparent'
-                    : 'bg-secondary',
+                    : 'bg-message-bubble',
             ]"
             data-testid="user-message-bubble"
             :data-pending-delivery="message.pendingDelivery"
             :data-editing="isEditing ? 'true' : undefined"
             :data-queue-drag-handle="isQueued ? '' : undefined"
         >
-            <div class="text-reading leading-[1.6]">
+            <div class="font-serif text-reading leading-relaxed">
                 <!-- 文本内容 -->
                 <div
                     v-if="inlineParts.length"
                     ref="textElement"
                     :class="[
-                        'user-text font-serif whitespace-pre-wrap select-text',
+                        'user-text whitespace-pre-wrap select-text',
                         isQueued && !isEditing ? 'text-message-muted' : 'text-message-foreground',
                         !isExpanded ? 'line-clamp-6' : '',
                     ]"
@@ -39,62 +47,21 @@
                     </template>
                 </div>
 
-                <button
+                <Button
                     v-if="canCollapse"
-                    type="button"
+                    variant="link"
+                    size="sm"
                     data-testid="user-message-expand-toggle"
-                    class="mt-1 flex items-center gap-1 rounded-md text-caption text-text-tertiary transition-colors hover:text-text-primary"
+                    class="ms-auto mt-1 flex px-0 focus-visible:underline"
                     :aria-expanded="isExpanded"
                     @click="isExpanded = !isExpanded"
                 >
-                    <AppIcon
-                        :name="isExpanded ? 'chevron-up' : 'chevron-down'"
-                        class="h-3.5 w-3.5"
-                    />
-                    <span>
-                        {{
-                            isExpanded
-                                ? t('conversation.message.collapse')
-                                : t('conversation.message.expand')
-                        }}
-                    </span>
-                </button>
-
-                <!-- 用户消息的附件 -->
-                <div
-                    v-if="message.attachments && message.attachments.length > 0"
-                    class="mt-2 space-y-2"
-                >
-                    <div v-for="(attachment, index) in message.attachments" :key="index">
-                        <!-- 图片附件 -->
-                        <div v-if="attachment.type === 'image'" class="image-attachment">
-                            <img
-                                :src="attachment.preview"
-                                :alt="attachment.name || t('conversation.attachment.unnamedImage')"
-                                class="block max-h-[200px] max-w-xs rounded-lg border border-message-border object-contain"
-                                decoding="async"
-                                loading="lazy"
-                                data-no-i18n="true"
-                                translate="no"
-                            />
-                        </div>
-
-                        <!-- 文件附件 -->
-                        <div
-                            v-else
-                            class="inline-flex max-w-fit items-center gap-2 rounded border border-message-border bg-message-attachment p-2"
-                        >
-                            <AppIcon name="file" class="h-4 w-4 text-message-muted" />
-                            <span
-                                class="text-sm text-message-detail"
-                                data-no-i18n="true"
-                                translate="no"
-                            >
-                                {{ attachment.name || t('conversation.attachment.unnamedFile') }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                    {{
+                        isExpanded
+                            ? t('conversation.message.collapse')
+                            : t('conversation.message.expandMore')
+                    }}
+                </Button>
             </div>
         </div>
 
@@ -117,39 +84,42 @@
                 </button>
             </template>
             <template v-else>
-                <button
-                    type="button"
-                    data-testid="pending-message-send-now"
-                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                    :disabled="actionsDisabled"
-                    :aria-label="t('conversation.pendingMessage.sendNow')"
-                    :title="t('conversation.pendingMessage.sendNow')"
-                    @click="emit('sendNow', message.id)"
-                >
-                    <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
-                </button>
-                <button
-                    type="button"
-                    data-testid="pending-message-edit"
-                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                    :disabled="actionsDisabled"
-                    :aria-label="t('conversation.pendingMessage.edit')"
-                    :title="t('conversation.pendingMessage.edit')"
-                    @click="emit('edit', message.id)"
-                >
-                    <AppIcon name="edit" class="h-3.5 w-3.5" />
-                </button>
-                <button
-                    type="button"
-                    data-testid="pending-message-remove"
-                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                    :disabled="actionsDisabled"
-                    :aria-label="t('conversation.pendingMessage.remove')"
-                    :title="t('conversation.pendingMessage.remove')"
-                    @click="emit('remove', message.id)"
-                >
-                    <AppIcon name="x" class="h-3.5 w-3.5" />
-                </button>
+                <Tooltip as-child :text="t('conversation.pendingMessage.sendNow')">
+                    <button
+                        type="button"
+                        data-testid="pending-message-send-now"
+                        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                        :disabled="actionsDisabled"
+                        :aria-label="t('conversation.pendingMessage.sendNow')"
+                        @click="emit('sendNow', message.id)"
+                    >
+                        <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
+                    </button>
+                </Tooltip>
+                <Tooltip as-child :text="t('conversation.pendingMessage.edit')">
+                    <button
+                        type="button"
+                        data-testid="pending-message-edit"
+                        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                        :disabled="actionsDisabled"
+                        :aria-label="t('conversation.pendingMessage.edit')"
+                        @click="emit('edit', message.id)"
+                    >
+                        <AppIcon name="edit" class="h-3.5 w-3.5" />
+                    </button>
+                </Tooltip>
+                <Tooltip as-child :text="t('conversation.pendingMessage.remove')">
+                    <button
+                        type="button"
+                        data-testid="pending-message-remove"
+                        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                        :disabled="actionsDisabled"
+                        :aria-label="t('conversation.pendingMessage.remove')"
+                        @click="emit('remove', message.id)"
+                    >
+                        <AppIcon name="x" class="h-3.5 w-3.5" />
+                    </button>
+                </Tooltip>
             </template>
         </div>
 
@@ -169,6 +139,10 @@
     import AppIcon from '@components/AppIcon.vue';
     import PrivacyAnnotatedText from '@components/PrivacyAnnotatedText.vue';
     import SkillLabel from '@components/SkillLabel.vue';
+    import AttachmentImages from '@components/ui/attachment/AttachmentImages.vue';
+    import AttachmentStack from '@components/ui/attachment/AttachmentStack.vue';
+    import { Button } from '@components/ui/button';
+    import { Tooltip } from '@components/ui/tooltip';
     import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import type { SessionMessage } from '@/app/api/agent/history';
@@ -204,6 +178,25 @@
     const privacyAnnotations = computed(() =>
         settings.privacyFilterSettings.enabled ? reviewedAnnotations.value : []
     );
+    const attachmentItems = computed(() =>
+        (props.message.attachments ?? []).map((attachment) => ({
+            ...attachment,
+            name:
+                attachment.name ||
+                t(
+                    attachment.type === 'image'
+                        ? 'conversation.attachment.unnamedImage'
+                        : 'conversation.attachment.unnamedFile'
+                ),
+        }))
+    );
+    const files = computed(() =>
+        attachmentItems.value.filter((item) => item.type === 'file' || !item.preview)
+    );
+    const images = computed(() =>
+        attachmentItems.value.filter((item) => item.type === 'image' && Boolean(item.preview))
+    );
+
     const emit = defineEmits<{
         sendNow: [messageId: string];
         edit: [messageId: string];
@@ -339,6 +332,10 @@
 </script>
 
 <style scoped>
+    .user-text[data-collapsed='true'] {
+        mask-image: linear-gradient(to bottom, currentColor calc(100% - 2lh), transparent);
+    }
+
     .user-text::selection {
         background-color: var(--color-message-selection);
         color: inherit;

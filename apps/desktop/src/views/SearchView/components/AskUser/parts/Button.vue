@@ -65,20 +65,19 @@
 
     const baseClasses =
         'group relative isolate inline-flex items-center justify-center outline-none cursor-pointer ' +
-        't-press disabled:opacity-50 disabled:pointer-events-none ' +
-        'focus-visible:ring-1 focus-visible:ring-focus';
+        't-press disabled:opacity-50 disabled:pointer-events-none';
     const sizeClasses = 'h-7 px-3 text-[12px] gap-1';
 
     const variantClasses = computed(() =>
         props.variant === 'primary'
-            ? 'text-background'
-            : 'text-muted-foreground hover:text-foreground'
+            ? 'text-background focus-visible:underline underline-offset-4'
+            : 'text-muted-foreground hover:text-foreground focus-visible:text-foreground'
     );
 
     const bgClass = computed(() =>
         props.variant === 'primary'
             ? 'bg-foreground group-hover:bg-foreground/90 group-active:bg-foreground/80'
-            : 'bg-transparent group-hover:bg-hover group-active:bg-active'
+            : 'bg-transparent group-hover:bg-hover group-focus-visible:bg-hover group-active:bg-active'
     );
 
     const iconLeftPad = computed(() => (props.leadingIcon ? 'pl-[6px]' : ''));

@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { t } from '@/i18n';
 import AskUserQuestions from '@/views/SearchView/components/AskUser/AskUserQuestions.vue';
 
 type AskUserQuestion = InstanceType<typeof AskUserQuestions>['$props']['questions'][number];
@@ -157,7 +158,8 @@ describe('user skips a question they do not want to answer', () => {
     it('user gets the question reported as skipped', async () => {
         const wrapper = mountQuestions(twoQuestions);
 
-        const skip = wrapper.findAll('button').find((button) => /skip/i.test(button.text()));
+        const skipLabel = t('askUser.questions.skip');
+        const skip = wrapper.findAll('button').find((button) => button.text().includes(skipLabel));
         expect(skip).toBeTruthy();
         await skip!.trigger('click');
 

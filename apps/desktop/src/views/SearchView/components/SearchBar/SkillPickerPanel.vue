@@ -11,6 +11,7 @@
         "
         :max-height="maxHeight"
         :floating="compact"
+        :joined="compact"
         :viewport-height="panelState ? undefined : viewportHeight"
         :row-height="rowHeight"
         :state="panelState"

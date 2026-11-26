@@ -27,11 +27,14 @@ describe('user sees a badge', () => {
             view.unmount();
         }
     );
+    it('user given an input selection when viewing its tag then sees the shared filled compact presentation', () => {
+        expect(mountBadge({ variant: 'input' }).classes().sort()).toMatchSnapshot();
+    });
     it('user sees a source label with the shared provider presentation', () => {
         expect(mountBadge({ variant: 'source' }).classes().sort()).toMatchSnapshot();
     });
     describe('user sees a capability chip', () => {
-        it('user sees the enabled capability chip in blue', () => {
+        it('user sees the enabled capability chip with the shared action fill', () => {
             const classes = mountBadge({ variant: 'toggle', tone: 'blue', active: true }, 'button')
                 .classes()
                 .sort();
@@ -43,9 +46,9 @@ describe('user sees a badge', () => {
                 'text-xs',
                 'font-medium',
                 'transition-colors',
-                'bg-blue-50',
-                'text-blue-600',
-                'hover:bg-blue-100',
+                'bg-control',
+                'text-control-foreground',
+                'hover:bg-control-hover',
             ]) {
                 expect(classes).toContain(expected);
             }
@@ -56,9 +59,9 @@ describe('user sees a badge', () => {
                 { variant: 'toggle', tone: 'green', active: false },
                 'button'
             ).classes();
-            expect(classes).toContain('bg-neutral-100');
-            expect(classes).toContain('text-neutral-400');
-            expect(classes).toContain('hover:bg-neutral-200');
+            expect(classes).toContain('bg-card');
+            expect(classes).toContain('text-text-tertiary');
+            expect(classes).toContain('hover:bg-card-hover');
             expect(classes).not.toContain('bg-green-50');
         });
 
@@ -88,26 +91,26 @@ describe('user sees a badge', () => {
             expect(classes).toContain('whitespace-normal');
             expect(classes).toContain('max-w-[5.75rem]');
             expect(classes).toContain('text-2xs');
-            expect(classes).toContain('bg-blue-50');
-            expect(classes).toContain('text-blue-600');
+            expect(classes).toContain('bg-card');
+            expect(classes).toContain('text-text-secondary');
         });
 
         it('user sees the medium tag at its fixed width', () => {
             const classes = mountBadge({ variant: 'tag', size: 'md', tone: 'purple' }).classes();
             expect(classes).toContain('max-w-[7.5rem]');
             expect(classes).toContain('text-xs');
-            expect(classes).toContain('bg-purple-50');
+            expect(classes).toContain('bg-card');
         });
 
         it('user sees a display tag that does not react to hover', () => {
             const classes = mountBadge({ variant: 'tag', size: 'md', tone: 'blue' }).classes();
-            expect(classes).not.toContain('hover:bg-blue-100');
+            expect(classes.some((name) => name.startsWith('hover:'))).toBe(false);
         });
 
         it('user tone=gray 使用 gray 色板（toggle 族不使用这个 tone）', () => {
             const classes = mountBadge({ variant: 'tag', size: 'md', tone: 'gray' }).classes();
-            expect(classes).toContain('bg-gray-100');
-            expect(classes).toContain('text-gray-500');
+            expect(classes).toContain('bg-card');
+            expect(classes).toContain('text-text-secondary');
         });
 
         it.each(['blue', 'green', 'purple', 'orange', 'indigo', 'gray'] as const)(
@@ -129,7 +132,7 @@ describe('user sees a badge', () => {
                 class: 'custom',
             }).classes();
             expect(classes).toContain('custom');
-            expect(classes).toContain('bg-blue-50');
+            expect(classes).toContain('bg-card');
         });
     });
 });

@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user sees a highlighted match > user sees a match marked as a highlight 1`] = `
+[
+  "bg-highlight",
+  "box-decoration-clone",
+  "font-semibold",
+  "px-1",
+  "py-px",
+  "rounded-xs",
+  "text-highlight-foreground",
+]
+`;

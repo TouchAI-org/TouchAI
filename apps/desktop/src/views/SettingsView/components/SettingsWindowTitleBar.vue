@@ -76,7 +76,7 @@
 
 <template>
     <header
-        class="flex h-9 w-full shrink-0 items-center justify-end bg-canvas-sunken select-none"
+        class="flex h-settings-titlebar w-full shrink-0 items-center justify-end select-none"
         data-testid="settings-window-titlebar"
         data-tauri-drag-region
     >
@@ -85,7 +85,7 @@
                 type="button"
                 data-testid="settings-window-minimize"
                 data-tauri-drag-region="false"
-                class="flex h-full w-11 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:bg-surface-active-strong focus-visible:text-text-primary"
+                class="settings-window-control"
                 :aria-label="t('window.minimize')"
                 @click="handleMinimize"
             >
@@ -96,7 +96,7 @@
                 type="button"
                 data-testid="settings-window-maximize"
                 data-tauri-drag-region="false"
-                class="flex h-full w-11 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:bg-surface-active-strong focus-visible:text-text-primary"
+                class="settings-window-control"
                 :aria-label="isWindowMaximized ? t('window.restore') : t('window.maximize')"
                 @click="handleToggleMaximize"
             >
@@ -111,7 +111,7 @@
                 type="button"
                 data-testid="settings-window-close"
                 data-tauri-drag-region="false"
-                class="flex h-full w-11 items-center justify-center text-neutral-500 transition-colors hover:bg-red-600 hover:text-white focus-visible:bg-background-danger focus-visible:text-text-danger"
+                class="settings-window-control settings-window-control--close"
                 :aria-label="t('window.close')"
                 @click="handleClose"
             >
@@ -120,3 +120,36 @@
         </div>
     </header>
 </template>
+
+<style scoped>
+    .settings-window-control {
+        --settings-window-control-hover: var(--color-surface-hover);
+        --settings-window-control-foreground: var(--color-text-heading);
+        display: grid;
+        width: calc(var(--spacing) * 11);
+        height: 100%;
+        place-items: center;
+        color: var(--color-text-tertiary);
+        outline: none;
+        transition:
+            background-color var(--duration-quick) var(--ease-smooth-out),
+            color var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .settings-window-control--close {
+        --settings-window-control-hover: var(--color-control-danger-hover);
+        --settings-window-control-foreground: var(--color-text-inverse);
+    }
+
+    .settings-window-control:focus-visible {
+        color: var(--color-text-heading);
+        background-color: var(--color-focus-surface);
+    }
+
+    @media (hover: hover) {
+        .settings-window-control:hover {
+            color: var(--settings-window-control-foreground);
+            background-color: var(--settings-window-control-hover);
+        }
+    }
+</style>

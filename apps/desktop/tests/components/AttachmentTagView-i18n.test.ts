@@ -41,7 +41,7 @@ describe('user sees an attachment tag', () => {
 
         expect(wrapper.attributes('data-no-i18n')).toBe('true');
         expect(wrapper.attributes('translate')).toBe('no');
-        expect(wrapper.attributes('title')).toBe('设置说明文件.txt');
+        expect(wrapper.attributes('aria-description')).toBe('设置说明文件.txt');
 
         expect(wrapper.text()).toBe('设置说明文件.txt');
     });
@@ -80,7 +80,7 @@ describe('user sees an attachment tag', () => {
             },
         });
 
-        expect(wrapper.attributes('title')).toBe(
+        expect(wrapper.attributes('aria-description')).toBe(
             '设置截图.png (current model does not support images)'
         );
     });

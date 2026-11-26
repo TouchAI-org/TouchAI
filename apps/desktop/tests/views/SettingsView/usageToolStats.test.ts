@@ -47,11 +47,11 @@ describe('user reviews tool usage', () => {
         const wrapper = mountStats();
         const rate = wrapper.get('[data-testid="settings-usage-tools"]');
 
-        expect(rate.html()).toContain('text-red-600');
+        expect(rate.html()).toContain('text-status-danger');
 
         await wrapper.setProps({ stats: { ...summary, errorCount: 0 } });
 
-        expect(wrapper.html()).not.toContain('text-red-600');
+        expect(wrapper.html()).not.toContain('text-status-danger');
     });
 
     it('user sees the built-in prefix stripped but the MCP server prefix kept readable', () => {

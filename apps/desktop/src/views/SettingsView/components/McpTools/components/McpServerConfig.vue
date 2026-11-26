@@ -239,7 +239,7 @@
         <!-- 配置详情 -->
         <div class="space-y-4">
             <div class="flex items-center justify-between">
-                <h2 class="text-reading font-medium text-neutral-950">
+                <h2 class="text-reading font-medium text-text-heading">
                     {{ t('settings.mcp.config.title') }}
                 </h2>
             </div>
@@ -248,9 +248,9 @@
                 <div class="space-y-4">
                     <!-- 名称 -->
                     <div>
-                        <label class="block text-sm font-medium text-neutral-700">
+                        <label class="block text-sm font-medium text-text-primary">
                             {{ t('settings.mcp.config.name') }}
-                            <span class="text-red-500">*</span>
+                            <span class="text-status-danger">*</span>
                         </label>
                         <Input
                             v-model="editableConfig.name"
@@ -264,9 +264,9 @@
 
                     <!-- 传输类型 -->
                     <div>
-                        <label class="block text-sm font-medium text-neutral-700">
+                        <label class="block text-sm font-medium text-text-primary">
                             {{ t('settings.mcp.config.transportType') }}
-                            <span class="text-red-500">*</span>
+                            <span class="text-status-danger">*</span>
                         </label>
                         <CustomSelect
                             v-model="editableConfig.transportType"
@@ -296,7 +296,7 @@
 
                     <!-- 工具超时 -->
                     <div>
-                        <label class="block text-sm font-medium text-neutral-700">
+                        <label class="block text-sm font-medium text-text-primary">
                             {{ t('settings.mcp.config.toolTimeoutMs') }}
                         </label>
                         <Input

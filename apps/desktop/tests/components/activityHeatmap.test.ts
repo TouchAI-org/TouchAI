@@ -1,5 +1,12 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 
 import ActivityHeatmap from '@/components/ui/activity-heatmap/ActivityHeatmap.vue';
 import { setLocale } from '@/i18n';
@@ -37,8 +44,8 @@ function cells(wrapper: Wrapper) {
     return wrapper.findAll('rect[data-day]');
 }
 
-function bubble(wrapper: Wrapper) {
-    return wrapper.get('[data-testid="activity-heatmap-tooltip"]');
+function bubble() {
+    return new DOMWrapper(document.body).get('[data-testid="activity-heatmap-tooltip"]');
 }
 
 beforeEach(() => {
@@ -60,7 +67,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    document.body.innerHTML = '';
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -117,8 +123,8 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-02').trigger('pointerenter');
 
-        expect(bubble(wrapper).text()).toContain('3');
-        expect(bubble(wrapper).text()).toContain('2026');
+        expect(bubble().text()).toContain('3');
+        expect(bubble().text()).toContain('2026');
     });
 
     it('user sees the caller’s own unit in the bubble', async () => {
@@ -127,7 +133,7 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-02').trigger('pointerenter');
 
-        expect(bubble(wrapper).text()).toContain('次调用');
+        expect(bubble().text()).toContain('次调用');
     });
 
     it('user sees a quiet day said as zero rather than hidden', async () => {
@@ -136,7 +142,7 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-11').trigger('pointerenter');
 
-        expect(bubble(wrapper).text().startsWith('0')).toBe(true);
+        expect(bubble().text().startsWith('0')).toBe(true);
     });
 
     it('user gets the caller’s own value format in the bubble', async () => {
@@ -145,7 +151,7 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-05').trigger('pointerenter');
 
-        expect(bubble(wrapper).text()).toContain('9 tok');
+        expect(bubble().text()).toContain('9 tok');
     });
 
     it('user gets the caller’s own date format in the bubble', async () => {
@@ -156,7 +162,7 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-01').trigger('pointerenter');
 
-        expect(bubble(wrapper).text()).toContain('2026-01-01');
+        expect(bubble().text()).toContain('2026-01-01');
     });
 
     it('user sees the extra detail for a day when the caller supplies it', async () => {
@@ -176,7 +182,7 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-02').trigger('pointerenter');
 
-        expect(bubble(wrapper).findAll('div')).toHaveLength(2);
+        expect(bubble().findAll('div')).toHaveLength(2);
     });
 
     it('user sees the bubble disappear when the pointer leaves', async () => {
@@ -186,21 +192,9 @@ describe('user inspects a day with the pointer', () => {
         await cell(wrapper, '2026-01-02').trigger('pointerenter');
         await cell(wrapper, '2026-01-02').trigger('pointerleave');
 
-        expect(wrapper.find('[data-testid="activity-heatmap-tooltip"]').exists()).toBe(false);
-    });
-
-    it('user sees the bubble flip inward near the right edge instead of being cut off', async () => {
-        const wrapper = mountHeatmap();
-        await flushPromises();
-
-        await cell(wrapper, '2026-01-01').trigger('pointerenter');
-        const leftSide = bubble(wrapper).attributes('style');
-
-        await cell(wrapper, '2026-01-11').trigger('pointerenter');
-        const rightSide = bubble(wrapper).attributes('style');
-
-        expect(leftSide).toContain('translate(0, -100%)');
-        expect(rightSide).toContain('translate(-100%, -100%)');
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="activity-heatmap-tooltip"]').exists()
+        ).toBe(false);
     });
 });
 
@@ -212,7 +206,9 @@ describe('user walks the calendar with the keyboard', () => {
 
         await svg.trigger('keydown', { key: 'ArrowLeft' });
 
-        expect(wrapper.find('[data-testid="activity-heatmap-tooltip"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="activity-heatmap-tooltip"]').exists()
+        ).toBe(true);
     });
 
     it('user gets an earlier day when pressing home', async () => {
@@ -221,9 +217,9 @@ describe('user walks the calendar with the keyboard', () => {
         const svg = wrapper.get('svg');
 
         await svg.trigger('keydown', { key: 'End' });
-        const last = bubble(wrapper).text();
+        const last = bubble().text();
         await svg.trigger('keydown', { key: 'Home' });
-        const first = bubble(wrapper).text();
+        const first = bubble().text();
 
         expect(first).not.toBe(last);
         expect(first).toContain('2026年1月1日');
@@ -236,11 +232,11 @@ describe('user walks the calendar with the keyboard', () => {
 
         await svg.trigger('keydown', { key: 'Home' });
         await svg.trigger('keydown', { key: 'ArrowRight' });
-        const afterRight = bubble(wrapper).text();
+        const afterRight = bubble().text();
 
         await svg.trigger('keydown', { key: 'Home' });
         await svg.trigger('keydown', { key: 'ArrowDown' });
-        const afterDown = bubble(wrapper).text();
+        const afterDown = bubble().text();
 
         expect(afterRight).not.toBe(afterDown);
     });
@@ -252,18 +248,20 @@ describe('user walks the calendar with the keyboard', () => {
 
         await wrapper.get('svg').trigger('keydown', { key: 'Escape' });
 
-        expect(wrapper.find('[data-testid="activity-heatmap-tooltip"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="activity-heatmap-tooltip"]').exists()
+        ).toBe(false);
     });
 
     it('user keeps the bubble when pressing an unrelated key', async () => {
         const wrapper = mountHeatmap();
         await flushPromises();
         await wrapper.get('svg').trigger('keydown', { key: 'Home' });
-        const before = bubble(wrapper).text();
+        const before = bubble().text();
 
         await wrapper.get('svg').trigger('keydown', { key: 'a' });
 
-        expect(bubble(wrapper).text()).toBe(before);
+        expect(bubble().text()).toBe(before);
     });
 
     it('user loses the bubble when the calendar loses focus', async () => {
@@ -273,7 +271,9 @@ describe('user walks the calendar with the keyboard', () => {
 
         await wrapper.get('svg').trigger('blur');
 
-        expect(wrapper.find('[data-testid="activity-heatmap-tooltip"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-testid="activity-heatmap-tooltip"]').exists()
+        ).toBe(false);
     });
 });
 

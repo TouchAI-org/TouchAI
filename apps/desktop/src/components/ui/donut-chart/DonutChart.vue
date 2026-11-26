@@ -1,6 +1,8 @@
 <!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Tooltip } from '@components/ui/tooltip';
+
     /**
      * Donut chart.
      *
@@ -71,12 +73,12 @@
      * automatically.
      */
     const SERIES = [
-        'var(--usage-series-1, rgb(63 63 70))',
-        'var(--usage-series-2, rgb(14 165 233))',
-        'var(--usage-series-3, rgb(16 185 129))',
-        'var(--usage-series-4, rgb(245 158 11))',
-        'var(--usage-series-5, rgb(139 92 246))',
-        'var(--usage-series-6, rgb(236 72 153))',
+        'var(--color-chart-1)',
+        'var(--color-chart-2)',
+        'var(--color-chart-3)',
+        'var(--color-chart-4)',
+        'var(--color-chart-5)',
+        'var(--color-chart-6)',
     ];
     const EXTENDED_SERIES = [
         ...SERIES,
@@ -85,7 +87,7 @@
         'var(--color-text-tertiary)',
     ];
     const OTHER_KEY = '__other';
-    const OTHER_COLOR = 'rgb(212 212 212)';
+    const OTHER_COLOR = 'var(--color-chart-other)';
 
     const slices = computed(() =>
         groupSlices(
@@ -419,7 +421,7 @@
                         :r="(outer + inner) / 2"
                         fill="none"
                         stroke="currentColor"
-                        class="text-border/70"
+                        class="text-chart-grid"
                         :stroke-width="thickness"
                     />
                     <path
@@ -443,7 +445,7 @@
                     :style="{ width: `${Math.max(40, inner * 2 - 10)}px` }"
                 >
                     <span
-                        class="block w-full font-serif leading-tight font-semibold whitespace-nowrap text-settings-text tabular-nums"
+                        class="block w-full font-serif leading-tight font-semibold whitespace-nowrap text-text-heading tabular-nums"
                         :style="{
                             fontSize: `${centerFontSize}px`,
                         }"
@@ -452,13 +454,13 @@
                     </span>
                     <span
                         v-if="centerLabel"
-                        class="mt-1 block w-full truncate text-2xs leading-4 text-metric-detail"
+                        class="mt-1 block w-full truncate text-2xs leading-4 text-text-tertiary"
                     >
                         {{ centerLabel }}
                     </span>
                     <span
                         v-if="centerMeta"
-                        class="block w-full truncate text-2xs leading-4 text-metric-detail tabular-nums"
+                        class="block w-full truncate text-2xs leading-4 text-text-tertiary tabular-nums"
                     >
                         {{ centerMeta }}
                     </span>
@@ -478,36 +480,38 @@
         />
         <ul v-else-if="legend" class="m-0 min-w-0 list-none p-0">
             <li v-for="item in slices" :key="item.key">
-                <button
-                    type="button"
-                    class="flex w-full min-w-0 items-center gap-2.5 rounded-action px-2 py-1.5 text-left transition-colors"
-                    :class="
-                        activeKey === item.key
-                            ? 'bg-neutral-900/[0.05]'
-                            : 'hover:bg-neutral-900/[0.04]'
-                    "
-                    v-bind="legendBindings(item.key)"
-                >
-                    <span
-                        class="h-2 w-2 shrink-0 rounded-full"
-                        :style="{ backgroundColor: colorOf(item) }"
-                        aria-hidden="true"
-                    />
-                    <span
-                        class="min-w-0 flex-1 truncate text-[12px] text-neutral-700"
-                        :title="item.label"
+                <Tooltip as-child :text="item.label" when-truncated="[data-legend-name]">
+                    <button
+                        type="button"
+                        class="flex w-full min-w-0 items-center gap-2.5 rounded-action px-2 py-1.5 text-left transition-colors"
+                        :class="
+                            activeKey === item.key
+                                ? 'bg-surface-active'
+                                : 'hover:bg-surface-hover'
+                        "
+                        v-bind="legendBindings(item.key)"
                     >
-                        {{ item.label }}
-                    </span>
-                    <span class="shrink-0 text-caption text-neutral-400 tabular-nums">
-                        {{ valueText(item.key, item.value) }}
-                    </span>
-                    <span
-                        class="w-11 shrink-0 text-right text-[12px] font-medium text-neutral-900 tabular-nums"
-                    >
-                        {{ shareOf(item.value) }}
-                    </span>
-                </button>
+                        <span
+                            class="h-2 w-2 shrink-0 rounded-full"
+                            :style="{ backgroundColor: colorOf(item) }"
+                            aria-hidden="true"
+                        />
+                        <span
+                            class="min-w-0 flex-1 truncate font-serif text-dense text-text-primary"
+                            data-legend-name
+                        >
+                            {{ item.label }}
+                        </span>
+                        <span class="shrink-0 font-serif text-caption text-text-tertiary tabular-nums">
+                            {{ valueText(item.key, item.value) }}
+                        </span>
+                        <span
+                            class="w-11 shrink-0 text-right font-serif text-dense font-medium text-text-heading tabular-nums"
+                        >
+                            {{ shareOf(item.value) }}
+                        </span>
+                    </button>
+                </Tooltip>
             </li>
         </ul>
     </figure>

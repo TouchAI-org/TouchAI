@@ -77,6 +77,11 @@ describe('when a tool needs the user to approve a command', () => {
         expect(wrapper.text()).toContain('rm -rf build');
         expect(wrapper.text()).toContain('Run');
         expect(wrapper.text()).toContain('Cancel');
+        expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+        expect(wrapper.findAll('button').map((button) => button.text())).toEqual([
+            'Cancel Esc',
+            'Run ↵',
+        ]);
 
         wrapper.unmount();
     });
@@ -94,7 +99,7 @@ describe('when a tool needs the user to approve a command', () => {
         await settle();
 
         // A stray click in the first moments must not run the command.
-        await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('button[data-action="approve"]').trigger('click');
         await settle();
         expect(resolve).not.toHaveBeenCalled();
         expect(store.hasPending).toBe(true);
@@ -102,7 +107,7 @@ describe('when a tool needs the user to approve a command', () => {
         vi.advanceTimersByTime(450);
         await settle();
 
-        await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('button[data-action="approve"]').trigger('click');
         await settle();
         expect(resolve).toHaveBeenCalledWith(true);
 
@@ -120,7 +125,7 @@ describe('when a tool needs the user to approve a command', () => {
         const wrapper = mount(AskUserPanel);
         await settle();
 
-        await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('button[data-action="approve"]').trigger('click');
         await settle();
 
         expect(resolve).toHaveBeenCalledWith(true);
@@ -140,7 +145,7 @@ describe('when a tool needs the user to approve a command', () => {
         const wrapper = mount(AskUserPanel);
         await settle();
 
-        await wrapper.findAll('[data-proximity-index]')[1]!.trigger('click');
+        await wrapper.get('button[data-action="reject"]').trigger('click');
         await settle();
 
         expect(resolve).toHaveBeenCalledWith(false);
@@ -159,11 +164,56 @@ describe('when a tool needs the user to approve a command', () => {
         const wrapper = mount(AskUserPanel);
         await settle();
 
-        await wrapper.get('.ask-user-questions-root').trigger('keydown', { key: 'Escape' });
+        await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Escape' });
         await settle();
 
         expect(resolve).toHaveBeenCalledWith(false);
 
+        wrapper.unmount();
+    });
+
+    it('user given a new approval when pressing Enter before arming then waits and can approve after the delay', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(
+            createApprovalPayload('keyboard', { keyboardApproveDelayMs: 450 }),
+            resolve
+        );
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+        const dialog = wrapper.get('[role="alertdialog"]');
+        await dialog.trigger('keydown', { key: 'Enter' });
+        expect(resolve).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(450);
+        await settle();
+        await dialog.trigger('keydown', { key: 'Enter', repeat: true });
+        expect(resolve).not.toHaveBeenCalled();
+        await dialog.trigger('keydown', { key: 'Enter' });
+        expect(resolve).toHaveBeenCalledWith(true);
+        wrapper.unmount();
+    });
+
+    it('user given two approvals when holding Enter after the first then does not approve the next command', async () => {
+        const store = useAskUserStore();
+        const first = vi.fn();
+        const second = vi.fn();
+        store.enqueueApproval(createApprovalPayload('first', { keyboardApproveDelayMs: 0 }), first);
+        store.enqueueApproval(
+            createApprovalPayload('second', { keyboardApproveDelayMs: 0 }),
+            second
+        );
+        const wrapper = mount(AskUserPanel);
+        await settle();
+        await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Enter' });
+        await settle();
+        await wrapper
+            .get('[role="alertdialog"]')
+            .trigger('keydown', { key: 'Enter', repeat: true });
+        expect(first).toHaveBeenCalledWith(true);
+        expect(second).not.toHaveBeenCalled();
+        await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Escape' });
+        expect(second).toHaveBeenCalledWith(false);
         wrapper.unmount();
     });
 });

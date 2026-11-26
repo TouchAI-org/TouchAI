@@ -42,7 +42,7 @@ afterEach(() => {
 
 // JSDOM has no layout or Web Animations; control only these browser boundaries.
 function measureDescription(wrapper: VueWrapper, width = 160, contentWidth = 480) {
-    const element = wrapper.get('.text-search-muted').element as HTMLElement;
+    const element = wrapper.get('.text-text-tertiary').element as HTMLElement;
     const size = { width, contentWidth };
     const animations: Animation[] = [];
     Object.defineProperties(element, {
@@ -142,7 +142,7 @@ describe('given a result description extends beyond its available line', () => {
             expect(element.style.overflow).toBe('visible');
             expect(element.textContent?.trim()).toBe(description);
             expect(wrapper.get('[data-slot="result-item-label"]').element).toBe(label);
-            expect(wrapper.get('.text-search-muted').element).toBe(element);
+            expect(wrapper.get('.text-text-tertiary').element).toBe(element);
             await wrapper.trigger('click');
             expect(wrapper.emitted('click')).toHaveLength(1);
         }
@@ -214,7 +214,7 @@ describe('given a result does not need a description reveal', () => {
         await wrapper.trigger('mouseenter');
         expect(wrapper.get('[data-slot="result-item-label"]').element).toBe(label.element);
         expect(label.attributes('class')).toBe(className);
-        expect(wrapper.find('.text-search-muted').exists()).toBe(false);
+        expect(wrapper.find('.text-text-tertiary').exists()).toBe(false);
     });
 });
 

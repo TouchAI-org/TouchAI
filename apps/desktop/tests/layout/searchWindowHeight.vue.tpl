@@ -35,7 +35,8 @@
         fileSearchEnabled = ref(true),
         skillPickerMaxHeight = ref(420),
         filePickerMaxHeight = ref(420),
-        activeOverlay = ref('none');
+        activeOverlay = ref('none'),
+        askUserArea = ref(null);
     const quickSearchRevealPhase = ref('idle'),
         askUserStore = useAskUserStore();
     const floatingPicker = computed(
@@ -138,7 +139,7 @@
                 {
                     callId: 'layout-approval',
                     title: 'Run shell command',
-                    command: 'ls -la',
+                    command: Array.from({ length: 12 }, (_, index) => `echo "Line ${index + 1}"`).join('\n'),
                     keyboardApproveDelayMs: 0,
                 },
                 () => {}
@@ -154,7 +155,13 @@
             const approval = document
                 .querySelector('[data-testid="ask-user-panel"]')
                 .getBoundingClientRect();
-            const bounds = { top: approval.top - card.top, bottom: approval.bottom - card.bottom };
+            const toolbar = document.querySelector('.toolbar-fade-overlay').getBoundingClientRect();
+            const editor = document.querySelector('[data-testid="search-bar"]').getBoundingClientRect();
+            const bounds = {
+                aboveEditor: editor.top - approval.bottom,
+                belowToolbar: approval.top - toolbar.bottom,
+                editorBottom: editor.bottom - card.bottom,
+            };
             askUserStore.rejectCurrentApproval();
             await pause(750);
             return { samples, focused, bounds };

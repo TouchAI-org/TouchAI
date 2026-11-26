@@ -12,9 +12,16 @@
  * 真实的悬停显示行为由 e2e 覆盖，不在单测里假装验证。
  */
 import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
-import { flushPromises, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { TooltipProvider } from 'reka-ui';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 
 describe('user hovers for a tooltip', () => {
     it('user as-child 的触发元素保持原有标签', () => {
@@ -62,18 +69,16 @@ describe('user hovers for a tooltip', () => {
 
         const classes = Array.from(content?.classList ?? []);
         for (const expected of [
-            'z-50',
-            'max-w-xs',
-            'rounded-md',
+            'rounded-control',
             'border',
-            'border-neutral-200',
-            'bg-white',
-            'px-2',
-            'py-1',
+            'border-tooltip-border',
+            'bg-tooltip',
+            'px-2.5',
+            'py-1.5',
             'text-xs',
             'leading-5',
-            'text-neutral-700',
-            'shadow-md',
+            'text-tooltip-foreground',
+            'shadow-tooltip',
         ]) {
             expect(classes, `缺少 ${expected}；实际 class: ${classes.join(' ')}`).toContain(
                 expected

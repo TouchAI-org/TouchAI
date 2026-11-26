@@ -158,7 +158,7 @@ describe('user reviews a usage ranking', () => {
         });
 
         const row = wrapper.get('[data-testid="settings-usage-ranking-row"]');
-        expect(row.attributes('title')).toContain('gpt-5');
+        expect(row.attributes('aria-description')).toContain('gpt-5');
         expect(row.text()).toContain('90.0s');
     });
 });

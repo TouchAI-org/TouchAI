@@ -19,7 +19,7 @@ const HOST_RECONCILE_INTERVAL: std::time::Duration = std::time::Duration::from_m
 
 /// Logical room kept around the panel for its browser shadow and transition
 /// overshoot. This mirrors the renderer's `SEARCH_WINDOW_VISUAL_OUTSET`.
-pub const SEARCH_HOST_VISUAL_OUTSET_LOGICAL: f64 = 48.0;
+pub const SEARCH_HOST_VISUAL_OUTSET_LOGICAL: f64 = 96.0;
 
 /// Physical room above the compact surface inside the host, matching the
 /// renderer `SEARCH_WINDOW_TOP_INSET`. This is a shadow/transition envelope,
@@ -925,7 +925,7 @@ mod tests {
     }
 
     #[test]
-    fn bounded_default_panel_reserves_dpi_scaled_shadow_envelope() {
+    fn user_given_a_large_shadow_when_opening_then_keeps_content_width_at_150_percent() {
         let area = PhysicalWorkArea {
             left: 0,
             top: 0,
@@ -938,9 +938,9 @@ mod tests {
         assert_eq!(
             frame,
             PhysicalHostFrame {
-                x: 645,
+                x: 573,
                 y: 0,
-                width: 1269,
+                width: 1413,
                 height: 1400,
             }
         );
@@ -1239,7 +1239,7 @@ mod tests {
             PhysicalHostFrame {
                 x: -1800,
                 y: -120,
-                width: 1344,
+                width: 1488,
                 height: 1200,
             }
         );
@@ -1270,7 +1270,7 @@ mod tests {
             .unwrap();
 
             assert_eq!((resized.x, resized.y), (origin.x, origin.y));
-            assert_eq!((resized.width, resized.height), (1344, 1200));
+            assert_eq!((resized.width, resized.height), (1488, 1200));
         }
     }
 

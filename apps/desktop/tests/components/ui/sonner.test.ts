@@ -48,7 +48,13 @@ describe('ui/Sonner', () => {
         const options = toastOptions();
         const classes = String(options.class ?? '');
 
-        for (const expected of ['rounded-lg', 'border', 'bg-white', 'shadow-sm', 'font-serif']) {
+        for (const expected of [
+            'rounded-panel',
+            'hairline',
+            'bg-popover',
+            'shadow-popover',
+            'font-serif',
+        ]) {
             expect(classes, `toast class missing ${expected}: ${classes}`).toContain(expected);
         }
     });
@@ -56,16 +62,16 @@ describe('ui/Sonner', () => {
     it('gives each status its own icon colour', () => {
         const classes = (toastOptions().classes ?? {}) as Record<string, string>;
 
-        expect(classes.success).toContain('text-green-500');
-        expect(classes.error).toContain('text-red-500');
-        expect(classes.warning).toContain('text-amber-500');
-        expect(classes.info).toContain('text-blue-500');
+        expect(classes.success).toContain('text-status-success');
+        expect(classes.error).toContain('text-status-danger');
+        expect(classes.warning).toContain('text-status-warning');
+        expect(classes.info).toContain('text-status-running');
     });
 
     it('gives the close button a hover state', () => {
         const classes = (toastOptions().classes ?? {}) as Record<string, string>;
 
-        expect(classes.closeButton).toContain('hover:bg-gray-100');
+        expect(classes.closeButton).toContain('hover:bg-row-hover');
         expect(classes.closeButton).toContain('transition-colors');
     });
 });

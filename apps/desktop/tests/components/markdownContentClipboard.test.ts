@@ -297,6 +297,17 @@ describe('user copies a list out of an answer', () => {
 });
 
 describe('user copies links and images out of an answer', () => {
+    it('user given already inspected link and image hints when copying then keeps their original title metadata', async () => {
+        const wrapper = await mountContent();
+        const copied = copyHtmlOf(
+            wrapper.element,
+            '<p><a href="https://example.com" data-native-tooltip="Example home">Example</a><img src="https://example.com/chart.png" data-native-tooltip="Q3 revenue"></p>'
+        );
+        expect(copied.html).toContain('title="Example home"');
+        expect(copied.html).toContain('title="Q3 revenue"');
+        expect(copied.html).not.toContain('data-native-tooltip');
+        wrapper.unmount();
+    });
     it('user gets a link copied with its address so it stays clickable', async () => {
         const wrapper = await mountContent();
 

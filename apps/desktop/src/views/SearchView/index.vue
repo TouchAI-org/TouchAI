@@ -11,6 +11,7 @@
         onBeforeUnmount,
         onMounted,
         onUnmounted,
+        provide,
         reactive,
         ref,
         toRef,
@@ -37,6 +38,7 @@
     import { useMainToolsStartupApi } from '@/app/api/tools/startup';
     import { notify } from '@/app/api/windows/notifications';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
+    import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
     import {
         SEARCH_SURFACE_EASING,
@@ -290,9 +292,22 @@
     const conversationContainer = ref<HTMLElement | null>(null);
     const pageContainer = ref<HTMLElement | null>(null);
     const inputArea = ref<HTMLElement | null>(null);
+    const askUserArea = ref<HTMLElement | null>(null);
     const pickerContainer = ref<HTMLElement | null>(null);
     const pageContent = ref<HTMLElement | null>(null);
     const searchViewCard = ref<HTMLElement | null>(null);
+    const imagePreviewOpen = ref(false);
+    provide(imagePreviewBoundaryKey, {
+        element: searchViewCard,
+        prepare: async () => {
+            imagePreviewOpen.value = true;
+            await nextTick();
+            await prepareImagePreview();
+        },
+        release: () => {
+            imagePreviewOpen.value = false;
+        },
+    });
     const overlayRegionElement = ref<HTMLElement | null>(null);
     const overlayRequiredViewportHeight = ref<number | null>(null);
     const overlayPositionReady = ref(false);
@@ -808,6 +823,7 @@
         syncWindowState: syncSearchWindowState,
         remeasureTargetHeight,
         measureTargetHeight,
+        prepareImagePreview,
         scheduleMeasurement: scheduleContentMeasurement,
         playSessionExpandAnimation,
         collapseSessionToIdle,
@@ -820,6 +836,7 @@
         finishNativeDrag,
         isLogicalPanelResizing,
     } = useSearchWindowResize({
+        imagePreviewOpen,
         askUserOpen: computed(() => Boolean(askUserStore.current)),
         target: pageContent,
         inputArea,
@@ -1404,6 +1421,7 @@
     }
 
     function measurePageContentHeight(content: HTMLElement) {
+        const approvalHeight = askUserArea.value?.scrollHeight ?? 0;
         if (!conversationPanel.value || !conversationContainer.value) {
             const picker = skillAutocompleteOpen.value
                 ? skillPickerPanel.value
@@ -1413,13 +1431,21 @@
             const editor = inputArea.value?.firstElementChild;
             if (picker && editor) {
                 // Measure requested results independently of the animated viewport.
-                return editor.getBoundingClientRect().height + picker.getContentHeight();
+                return (
+                    editor.getBoundingClientRect().height +
+                    picker.getContentHeight() +
+                    approvalHeight
+                );
             }
             return Math.max(content.scrollHeight, content.getBoundingClientRect().height);
         }
 
         const controlsHeight = Array.from(content.children).reduce((height, child) => {
-            if (!(child instanceof HTMLElement) || child === conversationContainer.value) {
+            if (
+                !(child instanceof HTMLElement) ||
+                child === conversationContainer.value ||
+                child === askUserArea.value
+            ) {
                 return height;
             }
             return height + child.getBoundingClientRect().height;
@@ -1427,7 +1453,8 @@
         return (
             conversationPanel.value.getContentHeight() +
             controlsHeight -
-            collapsingQuickSearchHeight()
+            collapsingQuickSearchHeight() +
+            approvalHeight
         );
     }
 
@@ -1639,6 +1666,7 @@
     });
 
     const searchKeyboard = useSearchKeyboard({
+        imagePreviewOpen,
         cancelActivePanelInteraction: () => {
             const resizeCancelled = cancelSearchPanelResizing();
             const dragCancelled = cancelSearchPanelDragging();
@@ -3165,11 +3193,11 @@
                     <div
                         ref="searchViewCard"
                         data-testid="search-view-card"
+                        data-tooltip-boundary="window"
                         :style="cardStyle"
                         :class="[
-                            'search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0',
+                            'search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
                             isCardGrowing ? 'search-view-surface-card--revealing' : '',
-                            isCardGrowing ? 'backdrop-blur-none' : 'backdrop-blur-xl',
                             !settledWindowMaximized ? 'search-surface-elevated' : '',
                             // The card always equals the host interior. A conversation
                             // keeps its editor on the bottom edge and reveals itself
@@ -3204,6 +3232,7 @@
                                 ref="conversationContainer"
                                 data-testid="conversation-panel-host"
                                 class="isolate min-h-0 w-full flex-1 overflow-hidden"
+                                :class="askUserStore.current ? 'min-h-16' : ''"
                             >
                                 <ConversationPanel
                                     ref="conversationPanel"
@@ -3233,21 +3262,14 @@
                                 />
                             </div>
                             <div
-                                v-if="
-                                    searchViewContentReady &&
-                                    sessionHistory.length > 0 &&
-                                    !askUserStore.current
-                                "
-                                class="w-full border-t-[0.5px] border-gray-300/80"
-                            ></div>
-                            <div
                                 v-if="searchViewContentReady && askUserStore.current"
-                                aria-hidden="true"
-                                class="ask-user-divider relative z-10 w-full"
-                            ></div>
-                            <AskUserPanel v-if="searchViewContentReady && askUserStore.current" />
+                                ref="askUserArea"
+                                class="custom-scrollbar-thin mx-auto min-h-0 w-4/5 max-w-composer-overlay overflow-y-auto px-1 pt-1 pb-2"
+                            >
+                                <AskUserPanel floating />
+                            </div>
                             <div
-                                v-if="viewReady && !askUserStore.current"
+                                v-if="viewReady"
                                 ref="inputArea"
                                 class="relative flex w-full flex-col"
                                 :class="
@@ -3258,6 +3280,7 @@
                             >
                                 <SearchBar
                                     ref="searchBar"
+                                    :conversation="sessionHistory.length > 0"
                                     :disabled="Boolean(pendingToolApproval)"
                                     :query-text="queryText"
                                     :attachments="attachments"
@@ -3302,7 +3325,7 @@
                                             ref="pickerContainer"
                                             :class="
                                                 floatingPicker
-                                                    ? 'absolute bottom-full left-1/2 z-20 w-4/5 -translate-x-1/2 bg-transparent'
+                                                    ? 'absolute inset-x-0 bottom-full z-20 w-full'
                                                     : 'flex min-h-0 flex-1 flex-col justify-end'
                                             "
                                         >
@@ -3428,9 +3451,6 @@
             :min-viewport-top="overlayMinViewportTop"
             :min-viewport-left="overlayMinViewportLeft"
             :max-viewport-right="overlayMaxViewportRight"
-            :align="
-                renderedOverlay === 'session-history' && sessionHistory.length > 0 ? 'end' : 'start'
-            "
             :gap="overlayPositionGap"
             :left-align-element="
                 renderedOverlay === 'model-dropdown' || overlayFloatsOverResults

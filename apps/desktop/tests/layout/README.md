@@ -8,6 +8,8 @@ $env:TEMP = $env:TOUCHAI_LAYOUT_OUTPUT
 $env:TMP = $env:TEMP
 node tests/layout/searchWindowHeight.browser.mjs
 node tests/layout/searchSurfaceGeometry.browser.mjs
+node tests/layout/searchWindowMaximize.browser.mjs
+node tests/layout/focusFeedback.browser.mjs
 ```
 
 Uses Edge on Windows and Playwright Chromium elsewhere. Override the browser with
@@ -20,5 +22,16 @@ bounds, centered expansion, interrupted transitions, popup alignment/focus and r
 recovery. Native IPC and unrelated renderers are fixtures; native desktop and release
 performance acceptance remain separate. Measurements and screenshots go to the output directory.
 
+The maximize runner uses an iframe as the native host and samples the visible panel
+in screen coordinates. It verifies simultaneous movement of all four edges, the
+original restored position, rapid reversal, and reduced motion at both widths and DPIs.
+
 The motion-preferences layer also tests OS reduction halfway through growth/shrink,
 accepted geometry after cleanup, and animation recovery without remounting.
+
+The focus runner requires `TOUCHAI_LAYOUT_FONT` to point to the verified product font.
+It bundles real controls, pickers, Tiptap tag views and the isolated widget renderer,
+then checks mouse/keyboard focus, selection, activation and delete/undo at both widths.
+Focus and selection must paint no enclosing outline or ring, retain visible keyboard
+feedback and preserve control dimensions and input fills. It runs with an intercepted
+test origin and does not start a server or use application data.

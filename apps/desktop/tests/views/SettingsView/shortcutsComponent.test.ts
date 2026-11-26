@@ -142,7 +142,12 @@ vi.mock('@components/CustomSelect.vue', () => ({
 // Clearing document.body is not unmounting: a leftover instance keeps its window
 // keydown listener, so a later test in the same file gets a second alert. Unmount
 // every wrapper explicitly.
-enableAutoUnmount(afterEach);
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 
 describe('user configures keyboard shortcuts', () => {
     beforeEach(() => {
@@ -166,7 +171,6 @@ describe('user configures keyboard shortcuts', () => {
 
     afterEach(() => {
         setPlatform(originalPlatform);
-        document.body.innerHTML = '';
     });
 
     it('user sees the shortcuts settings groups in the browser settings layout', async () => {
@@ -247,12 +251,12 @@ describe('user configures keyboard shortcuts', () => {
         expect(
             wrapper
                 .get('[data-testid="settings-search-shortcut-input-search.submit.queue"]')
-                .attributes('title')
+                .attributes('aria-description')
         ).toBe('在“通用”中修改');
         expect(
             wrapper
                 .get('[data-testid="settings-search-shortcut-input-search.submit.priority"]')
-                .attributes('title')
+                .attributes('aria-description')
         ).toBe('在“通用”中修改');
         expect(wrapper.find('[data-testid="settings-submit-intent-trigger"]').exists()).toBe(false);
         expect(
@@ -719,7 +723,7 @@ describe('user configures keyboard shortcuts', () => {
         await flushPromises();
 
         const input = wrapper.get('[data-testid="settings-search-shortcut-input-search.newLine"]');
-        expect(input.attributes('title')).toBe('暂不支持修改该快捷键');
+        expect(input.attributes('aria-description')).toBe('暂不支持修改该快捷键');
         expect(input.attributes('tabindex')).toBe('-1');
 
         await input.trigger('focus');
@@ -764,8 +768,8 @@ describe('user configures keyboard shortcuts', () => {
         const priorityInput = wrapper.get(
             '[data-testid="settings-search-shortcut-input-search.submit.priority"]'
         );
-        expect(queueInput.attributes('title')).toBe('在“通用”中修改');
-        expect(priorityInput.attributes('title')).toBe('在“通用”中修改');
+        expect(queueInput.attributes('aria-description')).toBe('在“通用”中修改');
+        expect(priorityInput.attributes('aria-description')).toBe('在“通用”中修改');
         expect(queueInput.attributes('tabindex')).toBe('-1');
         expect(priorityInput.attributes('tabindex')).toBe('-1');
         expect(
@@ -899,7 +903,9 @@ describe('user configures keyboard shortcuts', () => {
 
         expect(wrapper.find('[data-testid="settings-shortcut-error"]').exists()).toBe(false);
         expect(
-            wrapper.get('[data-testid="settings-shortcut-occupied-indicator"]').attributes('title')
+            wrapper
+                .get('[data-testid="settings-shortcut-occupied-indicator"]')
+                .attributes('aria-description')
         ).toBe('快捷键注册失败，可能已被其他应用占用');
         expect(wrapper.find('[data-testid="settings-shortcut-retry-button"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="settings-shortcut-cancel-button"]').exists()).toBe(

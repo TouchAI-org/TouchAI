@@ -37,24 +37,33 @@
                 settings:
                     'rounded-action px-3.5 py-1.5 text-dense font-medium shadow-none transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                 icon: 'flex h-8 w-8 items-center justify-center rounded-action transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                logo: 'relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:opacity-50',
             },
             variant: {
+                primary:
+                    'bg-text-primary text-text-inverse hover:bg-text-heading focus-visible:bg-text-heading focus-visible:underline underline-offset-4',
                 default:
-                    'bg-primary-500 text-white hover:bg-primary-600 focus-visible:bg-primary-hover',
-                strong: 'bg-primary-700 text-white hover:bg-primary-600 focus-visible:bg-primary-hover',
-                destructive: 'bg-red-500 text-white hover:bg-red-600 focus-visible:bg-danger-hover',
-                danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:bg-danger-hover',
+                    'bg-control text-control-foreground hover:bg-control-hover focus-visible:bg-control-hover focus-visible:underline underline-offset-4',
+                strong: 'bg-control text-control-foreground hover:bg-control-hover focus-visible:bg-control-hover focus-visible:underline underline-offset-4',
+                destructive:
+                    'bg-control-danger text-control-foreground hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4',
+                danger: 'bg-control-danger text-control-foreground hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4',
                 outline:
-                    'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 focus-visible:border-border-strong focus-visible:bg-surface-hover',
+                    'border border-border bg-surface-raised text-text-primary hover:bg-surface-hover',
                 'outline-neutral':
-                    'border border-neutral-200/80 bg-white text-neutral-700 hover:border-neutral-300/80 hover:bg-neutral-50 focus-visible:border-border-strong focus-visible:bg-surface-hover',
-                secondary:
-                    'bg-gray-100 text-gray-900 hover:bg-gray-200 focus-visible:bg-surface-active-strong',
-                filter: 'border border-border bg-surface-floating text-text-strong hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected focus-visible:bg-surface-hover',
-                ghost: 'text-gray-600 hover:bg-gray-100 focus-visible:bg-surface-hover focus-visible:text-text-primary',
+                    'border border-border bg-surface-raised text-text-primary hover:bg-surface-hover',
+                secondary: 'bg-card text-text-primary hover:bg-card-hover',
+                filter: 'border border-border bg-surface-floating text-text-strong hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected',
+                ghost: 'text-text-secondary hover:bg-surface-hover',
                 'ghost-neutral':
-                    'text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:bg-surface-hover focus-visible:text-text-primary',
-                link: 'text-primary-600 underline-offset-4 hover:underline focus-visible:underline',
+                    'text-text-tertiary hover:bg-surface-hover hover:text-text-primary',
+                chrome: 'text-search-control hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text',
+                logo: 'bg-transparent text-search-control focus-visible:text-search-text',
+                'tag-close':
+                    'shrink-0 rounded-xs text-text-tertiary hover:bg-surface-hover hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px',
+                link: 'text-link underline-offset-4 hover:text-link-hover hover:underline',
+                floating:
+                    'hairline rounded-full bg-popover text-text-secondary shadow-floating-control hover:bg-card hover:text-text-primary focus-visible:text-text-primary',
             },
             size: {
                 default: 'h-9 px-4 py-2',
@@ -63,6 +72,7 @@
                 lg: 'h-10 rounded-md px-8',
                 icon: 'h-9 w-9',
                 'icon-sm': 'h-7 w-7',
+                'icon-xs': 'size-5',
                 'icon-md': 'h-8 w-8',
             },
         },
@@ -88,6 +98,7 @@
     const ICON_VARIANTS = new Set<ButtonVariant>(['ghost-neutral']);
 
     const resolveLayout = (variant: ButtonVariant): ButtonVariants['layout'] => {
+        if (variant === 'logo') return 'logo';
         if (SETTINGS_VARIANTS.has(variant)) {
             return 'settings';
         }

@@ -13,8 +13,8 @@
         :aria-label="ariaLabel"
         :tabindex="tabIndex"
         :class="[
-            'ask-row-pad relative z-10 flex cursor-pointer items-center gap-3 outline-none select-none',
-            bodyLayout === 'stacked' ? 'min-h-14 py-2' : 'min-h-10 py-1.5',
+            'ask-row-pad relative z-10 flex cursor-pointer items-center gap-2 outline-none select-none',
+            bodyLayout === 'stacked' ? 'min-h-11 py-1.5' : 'min-h-8 py-1',
             shape.item,
         ]"
         @focus="handleFocus"
@@ -22,33 +22,16 @@
         @click="onClick"
         @keydown="onKeyDown"
     >
-        <span
-            :class="[
-                'min-w-0 flex-1 text-compact leading-snug',
-                bodyLayout === 'stacked'
-                    ? 'flex flex-col gap-0.5'
-                    : 'inline-flex items-center gap-0',
-            ]"
-        >
-            <slot />
-        </span>
-
-        <span class="relative inline-flex h-7 w-7 shrink-0 items-center justify-center">
+        <span class="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
             <span
                 aria-hidden
                 :class="[
                     'absolute inline-flex h-5 w-5 items-center justify-center text-caption transition-opacity duration-(--duration-quick)',
                     isMulti ? shape.bg : '',
-                    isMulti
-                        ? chipFilled
-                            ? 'bg-foreground text-background'
-                            : 'border border-border text-muted-foreground'
-                        : chipFilled
-                          ? 'text-foreground'
-                          : 'text-muted-foreground',
+                    chipFilled ? 'text-foreground' : 'text-muted-foreground',
                     showArrow ? 'opacity-0' : '',
                 ]"
-                :style="{ fontWeight: chipFilled ? fontWeights.semibold : fontWeights.medium }"
+                :style="{ fontWeight: fontWeights.medium }"
             >
                 <slot name="chip">{{ chipContent }}</slot>
             </span>
@@ -59,7 +42,7 @@
                     :aria-hidden="!onArrowClick ? 'true' : 'false'"
                     :role="onArrowClick ? 'button' : undefined"
                     :class="[
-                        'absolute inset-0 inline-flex items-center justify-center bg-foreground text-background',
+                        'absolute inset-0 inline-flex items-center justify-center text-text-tertiary',
                         shape.bg,
                         onArrowClick ? 'cursor-pointer' : '',
                     ]"
@@ -72,6 +55,16 @@
                     <AppIcon name="arrow-right" class="h-3.5 w-3.5" />
                 </motion.span>
             </AnimatePresence>
+        </span>
+        <span
+            :class="[
+                'min-w-0 flex-1 text-xs leading-snug',
+                bodyLayout === 'stacked'
+                    ? 'flex flex-col gap-0.5'
+                    : 'inline-flex items-center gap-0',
+            ]"
+        >
+            <slot />
         </span>
     </div>
 </template>

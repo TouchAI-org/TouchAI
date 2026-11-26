@@ -1,11 +1,13 @@
 // Copyright (c) 2026. 閸楀啳鐦? Licensed under GPL v3.
 
 import { useMotion } from '@composables/useMotion';
+import { animate } from 'motion-v';
 import { computed, nextTick, onUnmounted, type Ref, ref, shallowRef, watch } from 'vue';
 
 import { log } from '@/app/api/diagnostics';
 import { useSearchWindowApi } from '@/app/api/windows/presentation';
 import {
+    SEARCH_IMAGE_PREVIEW_MIN_HEIGHT,
     SEARCH_SURFACE_EASING,
     SEARCH_SURFACE_MOTION,
     type SearchWindowDefaultSize,
@@ -36,6 +38,7 @@ import {
 
 interface UseSearchWindowResizeOptions {
     askUserOpen?: Ref<boolean>;
+    imagePreviewOpen?: Readonly<Ref<boolean>>;
     target: Ref<HTMLElement | null>;
     inputArea?: Ref<HTMLElement | null>;
     picker?: Ref<HTMLElement | null>;
@@ -69,6 +72,13 @@ interface HeightChange {
     fromTop: number;
 }
 
+interface ScreenPanelFrame {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
 /** Coalesce observer bursts without delaying the native clipping boundary. */
 const MEASURE_COALESCE_MS = 16;
 
@@ -84,6 +94,10 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const pickerHeight = ref(0);
     const activeHeightChange = shallowRef<HeightChange | null>(null);
     const cardAnimation = shallowRef<Animation | null>(null);
+    const maximizeFrame = shallowRef<ScreenPanelFrame | null>(null);
+    let restorePanelFrame: ScreenPanelFrame | null = null;
+    let maximizeAnimation: ReturnType<typeof animate> | null = null;
+    let finishMaximizeAnimation: (() => void) | null = null;
     // Hold the previous layout until native bounds can contain the next frame.
     const cardHeight = computed(() => activeHeightChange.value?.fromHeight ?? currentHeight.value);
     const monitorHost = ref(false);
@@ -152,7 +166,10 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const searchWindowHeightMode = ref<SearchWindowHeightMode>(SearchWindowHeightMode.Auto);
     const searchWindowResizeConstraintsReady = ref(false);
     const isSurfaceAnimating = computed(
-        () => activeHeightChange.value !== null || cardAnimation.value !== null
+        () =>
+            activeHeightChange.value !== null ||
+            cardAnimation.value !== null ||
+            maximizeFrame.value !== null
     );
     /** WAAPI supplies an explicit start frame even when Vue applies layout and animation together. */
     function animateCardHeight(
@@ -203,6 +220,11 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         const generation = ++commitGeneration;
         isMaximizeTransitioning.value = false;
         cancelCardAnimation();
+        maximizeAnimation?.stop();
+        finishMaximizeAnimation?.();
+        maximizeAnimation = null;
+        finishMaximizeAnimation = null;
+        maximizeFrame.value = null;
         activeHeightChange.value = null;
         return generation;
     }
@@ -245,11 +267,15 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
 
     const isCardGrowing = computed(() => cardAnimation.value !== null);
     watch(reducedMotion, (reduced) => {
-        if (reduced) cardAnimation.value?.finish();
+        if (reduced) {
+            cardAnimation.value?.finish();
+            maximizeAnimation?.complete();
+        }
     });
 
     const searchWindowHeightPolicy = computed(() =>
         resolveSearchWindowHeightPolicy({
+            imagePreviewOpen: options.imagePreviewOpen?.value,
             askUserOpen: options.askUserOpen?.value ?? false,
             sessionCount: options.sessionCount.value,
             quickSearchOpen: options.quickSearchOpen.value,
@@ -341,6 +367,21 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     );
     // Reserve the union before animating; tightening the native region never clips an in-flight frame.
     const panelStyle = computed(() => {
+        const frame = maximizeFrame.value;
+        if (frame) {
+            return {
+                position: 'fixed' as const,
+                left: `${frame.left - hostOrigin.value.x / scaleFactor()}px`,
+                top: `${frame.top - hostOrigin.value.y / scaleFactor()}px`,
+                width: `${frame.width}px`,
+                height: `${frame.height}px`,
+                right: 'auto',
+                bottom: 'auto',
+                transform: 'none',
+                '--search-surface-border-width':
+                    settledPanelStyle.value['--search-surface-border-width'],
+            };
+        }
         if (!monitorHost.value) {
             const style = resolveSurfacePanelStyle({
                 scaleFactor: displayScaleFactor.value,
@@ -461,6 +502,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             reset?: boolean;
             /** An explicit user action clears a stale native manual override. */
             respectManualOverride?: boolean;
+            restoreManualHeight?: boolean;
         } = {}
     ): Promise<boolean> {
         if (windowListenersDisposed || !options.ready.value) {
@@ -516,12 +558,14 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                             : await searchWindow.commitSearchPanelResize({
                                   from,
                                   to: { width: from.width, height: target },
-                                  auto: !(
-                                      respectManualOverride &&
-                                      from.height > availablePanelHeight.value &&
-                                      searchWindowHeightMode.value ===
-                                          SearchWindowHeightMode.ManualOverride
-                                  ),
+                                  auto:
+                                      !commitOptions.restoreManualHeight &&
+                                      !(
+                                          respectManualOverride &&
+                                          from.height > availablePanelHeight.value &&
+                                          searchWindowHeightMode.value ===
+                                              SearchWindowHeightMode.ManualOverride
+                                      ),
                                   respectManualOverride,
                                   placement,
                               });
@@ -529,7 +573,10 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                         applyState(state);
                         nativeCommitted = true;
                         failedMeasurement = null;
-                        if (commitOptions.reset) panelCenterY.value = null;
+                        if (commitOptions.reset) {
+                            panelCenterY.value = null;
+                            restorePanelFrame = null;
+                        }
                         await syncSearchWindowMinSizeConstraints();
                         if (!isCurrentGeometry(generation)) return false;
                         // Keep the old card visible until the OS can paint the full transition envelope.
@@ -613,15 +660,18 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         const borderHeight =
             (Number.parseFloat(style?.borderTopWidth ?? '') || 0) +
             (Number.parseFloat(style?.borderBottomWidth ?? '') || 0);
-        const contentHeight =
-            (options.measureContentHeight?.(el) ?? measureContentHeight(el)) + borderHeight;
+        const contentHeight = options.imagePreviewOpen?.value
+            ? Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT)
+            : (options.measureContentHeight?.(el) ?? measureContentHeight(el)) + borderHeight;
 
         const panelHeight = resolveContentPanelHeight({
             contentHeight,
             compactHeight: options.defaultSize.value.height,
-            maxHeight: resolveAutoSessionPanelHeight({
-                searchBarHeight: options.defaultSize.value.height,
-            }),
+            maxHeight: options.imagePreviewOpen?.value
+                ? Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT)
+                : resolveAutoSessionPanelHeight({
+                      searchBarHeight: options.defaultSize.value.height,
+                  }),
         });
 
         // The Windows host already contains overlays. Other platforms still size the native window.
@@ -816,6 +866,16 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         return options.target.value ? resolveMeasuredPanelHeight(options.target.value) : null;
     }
 
+    async function prepareImagePreview() {
+        if (effectiveWindowMaximized.value) return;
+        const committed = await commitPanelHeight(
+            Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT),
+            { respectManualOverride: false }
+        );
+        if (!committed) throw new Error('Image preview viewport could not be reserved');
+        await cardAnimation.value?.finished.catch(() => undefined);
+    }
+
     // ---------------------------------------------------------------------
     // Session reveal
     // ---------------------------------------------------------------------
@@ -911,15 +971,75 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         }
     }
 
+    function readScreenPanelFrame(): ScreenPanelFrame | null {
+        const bounds = options.card?.value?.getBoundingClientRect();
+        if (!bounds || bounds.width <= 0 || bounds.height <= 0) return null;
+        return {
+            left: hostOrigin.value.x / scaleFactor() + bounds.left,
+            top: hostOrigin.value.y / scaleFactor() + bounds.top,
+            width: bounds.width,
+            height: bounds.height,
+        };
+    }
+
+    async function animateMaximizeFrame(
+        from: ScreenPanelFrame,
+        to: ScreenPanelFrame,
+        generation: number
+    ) {
+        const duration = motionDuration(SEARCH_SURFACE_MOTION.durationMs);
+        if (reducedMotion.value || duration <= 0) {
+            maximizeFrame.value = to;
+            return;
+        }
+        await new Promise<void>((resolve) => {
+            finishMaximizeAnimation = resolve;
+            maximizeAnimation = animate(0, 1, {
+                duration: duration / 1000,
+                ease: [...SEARCH_SURFACE_MOTION.easing],
+                onUpdate: (progress) => {
+                    if (!isCurrentGeometry(generation)) return;
+                    // All four edges share one clock; content reflows without scaling its type.
+                    maximizeFrame.value = {
+                        left: from.left + (to.left - from.left) * progress,
+                        top: from.top + (to.top - from.top) * progress,
+                        width: from.width + (to.width - from.width) * progress,
+                        height: from.height + (to.height - from.height) * progress,
+                    };
+                },
+                onComplete: resolve,
+            });
+        });
+        if (isCurrentGeometry(generation)) {
+            maximizeAnimation = null;
+            finishMaximizeAnimation = null;
+            maximizeFrame.value = to;
+        }
+    }
+
+    async function syncHostFrame() {
+        const position = await currentWindow.outerPosition();
+        hostOrigin.value = position;
+        viewportWidth.value = window.innerWidth;
+        viewportHeight.value = window.innerHeight;
+        await nextTick();
+    }
+
     async function toggleMaximize() {
         const wasMaximized = desiredMaximized.value;
         const nextMaximized = !wasMaximized;
+        const fromFrame = monitorHost.value ? readScreenPanelFrame() : null;
         const generation = claimGeometry();
 
+        if (fromFrame) {
+            if (nextMaximized && !restorePanelFrame) restorePanelFrame = fromFrame;
+            maximizeFrame.value = fromFrame;
+        }
         desiredMaximized.value = nextMaximized;
         isMaximizeTransitioning.value = true;
         logicalPanelResizeStart = null;
         isLogicalPanelResizing.value = false;
+        let placementCommitted = false;
 
         try {
             await enqueueGeometry(generation, async () => {
@@ -931,28 +1051,56 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                 if (nextMaximized) {
                     await nextTick();
                     if (!isCurrentGeometry(generation)) return;
-                    options.onLogicalPanelGeometryChange?.();
+                    await options.preparePanelTransition?.();
                 }
 
                 const from = {
                     width: currentWidth.value || options.defaultSize.value.width,
                     height: currentHeight.value || options.defaultSize.value.height,
                 };
+                // Restore inside the work-area host before tightening its transparent envelope.
+                if (!nextMaximized && fromFrame && restorePanelFrame) {
+                    await animateMaximizeFrame(fromFrame, restorePanelFrame, generation);
+                    if (!isCurrentGeometry(generation)) return;
+                }
                 const state = await searchWindow.commitSearchPanelResize({
                     from,
                     to: from,
                     auto: true,
                     placement: nextMaximized ? 'work-area' : 'restore',
                 });
+                placementCommitted = true;
                 if (isCurrentGeometry(generation)) {
                     applyState(state);
+                    await syncHostFrame();
+                    if (!isCurrentGeometry(generation)) return;
+                    await options.preparePanelTransition?.();
+                    if (!isCurrentGeometry(generation)) return;
+                    if (nextMaximized && fromFrame) {
+                        await animateMaximizeFrame(
+                            fromFrame,
+                            {
+                                left: hostOrigin.value.x / scaleFactor(),
+                                top: hostOrigin.value.y / scaleFactor(),
+                                width: viewportWidth.value,
+                                height: viewportHeight.value,
+                            },
+                            generation
+                        );
+                    } else if (!nextMaximized) {
+                        restorePanelFrame = null;
+                    }
                 }
             });
         } catch (error) {
-            if (isCurrentGeometry(generation)) desiredMaximized.value = wasMaximized;
+            if (isCurrentGeometry(generation) && !placementCommitted) {
+                desiredMaximized.value = wasMaximized;
+                if (!wasMaximized) restorePanelFrame = null;
+            }
             throw error;
         } finally {
             if (isCurrentGeometry(generation)) {
+                maximizeFrame.value = null;
                 isMaximizeTransitioning.value = false;
                 await syncViewportState(wasMaximized).catch((error) => {
                     reportError('sync viewport state after maximize toggle', error);
@@ -1089,6 +1237,28 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     // ---------------------------------------------------------------------
     // Watchers
     // ---------------------------------------------------------------------
+    let beforeImagePreview: { height: number; mode: SearchWindowHeightMode } | null = null;
+    watch(
+        () => options.imagePreviewOpen?.value,
+        (open) => {
+            if (open) {
+                beforeImagePreview = {
+                    height: currentHeight.value || options.defaultSize.value.height,
+                    mode: searchWindowHeightMode.value,
+                };
+                scheduleMeasurement();
+            } else if (beforeImagePreview) {
+                const previous = beforeImagePreview;
+                beforeImagePreview = null;
+                void commitPanelHeight(previous.height, {
+                    respectManualOverride: false,
+                    restoreManualHeight: previous.mode === SearchWindowHeightMode.ManualOverride,
+                }).catch((error) => reportError('restore window after image preview', error));
+            }
+        },
+        { flush: 'sync' }
+    );
+
     watch(
         options.target,
         (el) => {
@@ -1234,6 +1404,17 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     // ---------------------------------------------------------------------
     // Window listeners
     // ---------------------------------------------------------------------
+    function syncTransitionViewport() {
+        if (!monitorHost.value || !isMaximizeTransitioning.value) return;
+        // DOM resize runs before the next paint; Tauri's move event arrives over IPC.
+        hostOrigin.value = {
+            x: window.screenX * scaleFactor(),
+            y: window.screenY * scaleFactor(),
+        };
+        notifyHostViewportChange();
+    }
+    window.addEventListener('resize', syncTransitionViewport);
+
     currentWindow
         .onResized(() => {
             notifyHostViewportChange();
@@ -1283,6 +1464,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
 
     onUnmounted(() => {
         windowListenersDisposed = true;
+        window.removeEventListener('resize', syncTransitionViewport);
         claimGeometry();
         disposeObservers();
         inputResizeObserver?.disconnect();
@@ -1341,6 +1523,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         syncWindowState,
         remeasureTargetHeight,
         measureTargetHeight,
+        prepareImagePreview,
         scheduleMeasurement,
         playSessionExpandAnimation,
         collapseSessionToIdle,

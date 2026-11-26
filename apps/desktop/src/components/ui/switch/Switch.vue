@@ -23,8 +23,7 @@
      *   lg   thumb h-3.5 w-3.5（14px），流式定位，位移 translate-x-[18px] / translate-x-1
      *        （General/index.vue 两处 + UpdateSettingsSection）
      *
-     * 另外 BashToolConfig 的开启色是 bg-primary-500 / 关闭色 bg-gray-200，
-     * 与其余位置的 bg-primary-700 / bg-neutral-200 不同，用 tone 区分。
+     * Legacy tone names share the control palette; size remains independent.
      */
     const switchRootVariants = cva(
         'focus-visible:data-[state=checked]:bg-primary-hover focus-visible:data-[state=unchecked]:bg-primary/30',
@@ -47,7 +46,7 @@
         }
     );
 
-    const switchThumbVariants = cva('t-toggle-thumb rounded-full bg-white', {
+    const switchThumbVariants = cva('t-toggle-thumb rounded-full bg-control-foreground', {
         variants: {
             size: {
                 sm: 'inline-block h-3 w-3 transform',
@@ -99,9 +98,7 @@
     const trackClasses = computed(() =>
         cn(
             switchRootVariants({ size: props.size, tone: props.tone }),
-            props.tone === 'subtle'
-                ? 'data-[state=checked]:bg-primary-500 data-[state=unchecked]:bg-gray-200'
-                : 'data-[state=checked]:bg-primary-700 data-[state=unchecked]:bg-neutral-200',
+            'data-[state=checked]:bg-control data-[state=unchecked]:bg-control-disabled',
             props.disabled && 'cursor-not-allowed opacity-50',
             props.class,
             props.trackClass
@@ -136,3 +133,9 @@
         <SwitchThumb :class="thumbClasses" />
     </SwitchRoot>
 </template>
+
+<style scoped>
+    :focus-visible .t-toggle-thumb {
+        background-color: var(--color-focus-surface);
+    }
+</style>

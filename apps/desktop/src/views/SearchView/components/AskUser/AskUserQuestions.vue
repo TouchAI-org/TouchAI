@@ -11,17 +11,18 @@
 -->
 
 <template>
-    <div class="flex w-full min-w-0 justify-center px-10">
+    <div class="flex w-full min-w-0 justify-center">
         <div
             ref="rootRef"
             tabindex="-1"
-            class="ask-user-questions-root relative w-full max-w-[700px] min-w-0 overflow-hidden rounded-t-2xl border border-b-0 border-border bg-card"
+            class="ask-user-questions-root floating-card relative min-w-0 overflow-hidden"
+            :class="floating ? 'w-full' : 'w-4/5 max-w-[700px]'"
             @keydown="handleRootKey"
         >
             <!-- Header -->
             <div
                 v-if="total > 1"
-                class="ask-content-x flex items-center pt-5 pb-2 text-[12px] text-muted-foreground"
+                class="ask-content-x flex items-center pt-3 pb-1 text-[12px] text-muted-foreground"
             >
                 <span>{{ safeIndex + 1 }} / {{ total }}</span>
             </div>
@@ -37,15 +38,15 @@
                     ref="contentMeasureRef"
                     :class="[
                         'ask-content-x',
-                        total > 1 ? '' : 'pt-4',
-                        showFooter ? 'pb-1' : 'pb-3',
+                        total > 1 ? '' : 'pt-3',
+                        showFooter ? 'pb-1' : 'pb-2.5',
                     ]"
                 >
-                    <div :key="qId" class="flex flex-col gap-3">
+                    <div :key="qId" class="flex flex-col gap-2">
                         <!-- Question title -->
                         <h3
                             :id="`${uid}-${qId}-title`"
-                            class="pt-1 pb-1 text-[14px] leading-snug text-foreground"
+                            class="pt-0.5 pb-0.5 text-[13px] leading-snug text-foreground"
                             :style="{ fontWeight: fontWeights.semibold }"
                         >
                             {{ question?.title }}
@@ -54,7 +55,7 @@
                         <!-- Optional subtitle / reason -->
                         <p
                             v-if="question?.subtitle"
-                            class="-mt-2 text-compact leading-relaxed text-muted-foreground"
+                            class="-mt-1 text-xs leading-relaxed text-muted-foreground"
                         >
                             {{ question.subtitle }}
                         </p>
@@ -62,7 +63,7 @@
                         <!-- Optional command preview -->
                         <pre
                             v-if="question?.commandPreview"
-                            class="custom-scrollbar-thin -mt-1 max-h-[8rem] overflow-auto rounded-lg border border-border bg-accent/40 px-3 py-2 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-foreground"
+                            class="ask-command custom-scrollbar-thin -mt-0.5 max-h-[8rem] overflow-auto px-2 py-1.5 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-foreground"
                             >{{ question.commandPreview }}</pre
                         >
 
@@ -88,7 +89,7 @@
                                     key="other-input"
                                     aria-hidden
                                     :class="[
-                                        'pointer-events-none absolute bg-card ring-1 ring-border ring-inset',
+                                        'pointer-events-none absolute bg-focus-surface',
                                         shape.bg,
                                     ]"
                                     :initial="{
@@ -223,11 +224,7 @@
                                 <template v-if="question?.layout === 'stacked'">
                                     <span
                                         class="text-foreground transition-colors duration-(--duration-quick)"
-                                        :style="{
-                                            fontWeight: selectedIds.includes(optionKey(opt, i))
-                                                ? fontWeights.semibold
-                                                : fontWeights.medium,
-                                        }"
+                                        :style="{ fontWeight: fontWeights.medium }"
                                     >
                                         {{ opt.title }}
                                     </span>
@@ -242,11 +239,7 @@
                                     <span>
                                         <span
                                             class="text-foreground transition-colors duration-(--duration-quick)"
-                                            :style="{
-                                                fontWeight: selectedIds.includes(optionKey(opt, i))
-                                                    ? fontWeights.semibold
-                                                    : fontWeights.medium,
-                                            }"
+                                            :style="{ fontWeight: fontWeights.medium }"
                                         >
                                             {{ opt.title }}
                                         </span>
@@ -276,7 +269,8 @@
                                 "
                                 :on-click="() => otherInputRef?.focus()"
                                 :aria-label="
-                                    question?.otherPlaceholder ?? 'Describe in your own words'
+                                    question?.otherPlaceholder ??
+                                    t('askUser.questions.otherPlaceholder')
                                 "
                                 :chip-content="otherIndex + 1"
                                 :chip-filled="otherText.length > 0"
@@ -299,13 +293,13 @@
                                         :value="otherText"
                                         :placeholder="
                                             question?.otherPlaceholder ??
-                                            'Describe in your own words…'
+                                            t('askUser.questions.otherPlaceholder')
                                         "
                                         :aria-label="
                                             question?.otherPlaceholder ??
-                                            'Describe in your own words'
+                                            t('askUser.questions.otherPlaceholder')
                                         "
-                                        class="col-start-1 row-start-1 w-full bg-transparent text-compact text-foreground outline-none placeholder:text-muted-foreground"
+                                        class="col-start-1 row-start-1 w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
                                         :style="{ fontWeight: fontWeights.medium }"
                                         @input="
                                             (e) =>
@@ -359,7 +353,7 @@
                                                 name="arrow-left"
                                                 class="hidden h-3.5 w-3.5 sm:block"
                                             />
-                                            Back
+                                            {{ t('askUser.questions.back') }}
                                         </span>
                                     </template>
                                 </AskButton>
@@ -382,7 +376,7 @@
                                 <AskButton variant="ghost" @click="handleSkip">
                                     <template #default>
                                         <span class="inline-flex items-center gap-1.5">
-                                            {{ props.skipLabel }}
+                                            {{ props.skipLabel || t('askUser.questions.skip') }}
                                             <AppIcon
                                                 name="arrow-right"
                                                 class="hidden h-3.5 w-3.5 sm:block"
@@ -412,7 +406,9 @@
                                         <span class="inline-flex items-center gap-1.5">
                                             {{
                                                 question?.nextLabel ??
-                                                (safeIndex >= total - 1 ? 'Finish' : 'Continue')
+                                                (safeIndex >= total - 1
+                                                    ? t('askUser.questions.finish')
+                                                    : t('askUser.questions.continue'))
                                             }}
                                             <span class="hidden sm:contents">
                                                 <ShortcutChip tone="inverted">
@@ -436,6 +432,8 @@
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+
+    import { t } from '@/i18n';
 
     import { useProximityHover } from './composables/useProximityHover';
     import { fontWeights } from './lib/fontWeights';
@@ -484,11 +482,14 @@
         answers?: Record<string, AskUserAnswer>;
         defaultAnswers?: Record<string, AskUserAnswer>;
         skipLabel?: string;
+        /** Rendered as a floating card above the composer, which stays visible. */
+        floating?: boolean;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         defaultCurrentIndex: 0,
-        skipLabel: 'Skip',
+        skipLabel: undefined,
+        floating: false,
     });
 
     const emit = defineEmits<{

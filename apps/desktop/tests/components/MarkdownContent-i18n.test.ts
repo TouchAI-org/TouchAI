@@ -1,3 +1,4 @@
+import MarkdownContent from '@components/MarkdownContent.vue';
 import { deferred, installProductAnalytics } from '@tests/utils/productAnalytics';
 import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
@@ -54,7 +55,6 @@ describe('user reads a markdown answer', () => {
     });
 
     it('user preserves the original code typography and the File/Diff theme order', async () => {
-        const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
         const wrapper = mount(MarkdownContent, {
             props: { content: '```javascript\nconst value = 1;\n```', final: true },
         });
@@ -176,6 +176,25 @@ describe('user reads a markdown answer', () => {
         expect(wrapper.find('button[aria-label="Copy"]').exists()).toBe(true);
         expect(wrapper.find('button[aria-label="复制"]').exists()).toBe(false);
     });
+
+    it.each(['', 'text', 'plaintext'])(
+        'user sees a localized plain text label when the fence uses %j',
+        async (language) => {
+            const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
+            const wrapper = mount(MarkdownContent, {
+                props: { content: `\`\`\`${language}\nhello\n\`\`\`` },
+            });
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('纯文本');
+
+            setLocale('en-US');
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('Plain text');
+        },
+        15_000
+    );
 
     it('user reads shell variables literally while formulas and inline code retain their meaning', async () => {
         const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');

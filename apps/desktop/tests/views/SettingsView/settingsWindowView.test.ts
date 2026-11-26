@@ -9,6 +9,7 @@ import { h, onMounted, ref } from 'vue';
 
 import { AppEvent } from '@/app/api/settings/events';
 import { updatesApiKey } from '@/app/api/updates';
+import { tooltipBoundary } from '@/components/ui/tooltip/presentation';
 import SettingsWindowView from '@/views/SettingsView/index.vue';
 
 import { useTestPrivacyApi } from '../../utils/privacyApi';
@@ -292,6 +293,27 @@ describe('user opens the settings window', () => {
         expect(wrapper.get('[data-testid="settings-content-shell"]').find('button').exists()).toBe(
             false
         );
+    });
+
+    it('user given the settings window when inspecting a control in the body or a portal then its hint has room only below the title bar', async () => {
+        const wrapper = mountSettingsWindow();
+        document.body.append(wrapper.element);
+        const portaledTrigger = document.createElement('button');
+        document.body.append(portaledTrigger);
+        try {
+            const titleBar = wrapper.get('[data-testid="settings-window-titlebar"]').element;
+            const content = wrapper.get('[data-testid="settings-content-shell"]').element;
+            for (const trigger of [content, portaledTrigger] as HTMLElement[]) {
+                const boundary = tooltipBoundary(trigger);
+                expect(boundary).toBeDefined();
+                expect(boundary?.contains(content)).toBe(true);
+                expect(boundary?.contains(titleBar)).toBe(false);
+            }
+        } finally {
+            portaledTrigger.remove();
+            wrapper.unmount();
+            wrapper.element.remove();
+        }
     });
 
     it('user keeps working custom window controls above the settings content', async () => {

@@ -192,9 +192,9 @@ describe('user reads the provider and model settings', () => {
         expect(wrapper.get('input[type="text"]').attributes('placeholder')).toBe(
             'Search 1 model...'
         );
-        expect(wrapper.find('button[title="Refresh model list from provider"]').exists()).toBe(
-            true
-        );
+        expect(
+            wrapper.find('button[aria-description="Refresh model list from provider"]').exists()
+        ).toBe(true);
         expect(wrapper.text()).toContain('Add model');
         expect(wrapper.text()).not.toContain('模型列表');
     });
@@ -245,7 +245,7 @@ describe('user reads the provider and model settings', () => {
         const newDefaultCard = nextDefaultGroup
             .findAll('.settings-card')
             .find((card) => card.text().includes('Claude Sonnet 4'))!;
-        await newDefaultCard.get('button[title="设为默认模型"]').trigger('click');
+        await newDefaultCard.get('button[aria-description="设为默认模型"]').trigger('click');
         expect(wrapper.emitted('set-default')).toEqual([[3]]);
         expect(scrollIntoView).not.toHaveBeenCalled();
 

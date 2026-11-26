@@ -75,7 +75,7 @@ describe('user adds a model to a provider', () => {
 
         expect(wrapper.text()).toContain('添加模型');
         expect((wrapper.get('input').element as HTMLInputElement).value).toBe('');
-        expect(capabilityButton(wrapper, '推理').classes()).not.toContain('bg-primary-50');
+        expect(capabilityButton(wrapper, '推理').classes()).not.toContain('bg-control');
     });
 
     it('user is told to fill in both fields before saving', async () => {
@@ -130,13 +130,13 @@ describe('user adds a model to a provider', () => {
         const wrapper = mountDialog({ mode: 'create', providerId: 1 });
         const chip = capabilityButton(wrapper, '推理');
 
-        expect(chip.classes()).toContain('bg-neutral-100');
+        expect(chip.classes()).toContain('bg-card');
 
         await chip.trigger('click');
-        expect(chip.classes()).toContain('bg-blue-50');
+        expect(chip.classes()).toContain('bg-control');
 
         await chip.trigger('click');
-        expect(chip.classes()).toContain('bg-neutral-100');
+        expect(chip.classes()).toContain('bg-card');
     });
 
     it('user cancels without creating anything', async () => {
@@ -157,9 +157,9 @@ describe('user edits an existing model', () => {
         const inputs = wrapper.findAll('input');
         expect((inputs[0]!.element as HTMLInputElement).value).toBe('GPT 5');
         expect((inputs[1]!.element as HTMLInputElement).value).toBe('gpt-5');
-        expect(capabilityButton(wrapper, '推理').classes()).toContain('bg-blue-50');
-        expect(capabilityButton(wrapper, '多模态').classes()).toContain('bg-purple-50');
-        expect(capabilityButton(wrapper, '文件').classes()).toContain('bg-neutral-100');
+        expect(capabilityButton(wrapper, '推理').classes()).toContain('bg-control');
+        expect(capabilityButton(wrapper, '多模态').classes()).toContain('bg-control');
+        expect(capabilityButton(wrapper, '文件').classes()).toContain('bg-card');
     });
 
     it('user renames a model without touching its capabilities', async () => {
