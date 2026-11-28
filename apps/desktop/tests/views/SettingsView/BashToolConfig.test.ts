@@ -97,16 +97,16 @@ describe('given the real builtin configuration controls and a settings-only nati
         await fixture.window.toolSettings!.updateBashShellPreference('zsh');
         mountPanel();
         await flushPromises();
-        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic (Git Bash first)');
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic');
         expect(fixture.saved('bash_shell')).toBe('zsh');
     });
     it('user opens shell settings for the first time and can choose automatic or any supported interpreter', async () => {
         mountPanel();
         await flushPromises();
-        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic (Git Bash first)');
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic');
         const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
         expect(options.map((option) => option.text())).toEqual([
-            'Automatic (Git Bash first)',
+            'Automatic',
             'Git Bash',
             'PowerShell 7',
             'Windows PowerShell 5.1',
@@ -139,7 +139,7 @@ describe('given the real builtin configuration controls and a settings-only nati
         await vi.waitFor(() =>
             expect(wrapper!.get('[role="alert"]').text()).toContain('Could not save')
         );
-        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic (Git Bash first)');
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic');
         expect(fixture.saved('bash_shell') ?? 'auto').toBe('auto');
         rejectShellSave = false;
         await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Git Bash');
@@ -152,7 +152,7 @@ describe('given the real builtin configuration controls and a settings-only nati
         await flushPromises();
         await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Git Bash');
         await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('bash'));
-        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Automatic (Git Bash first)');
+        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Automatic');
         await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('auto'));
     });
 
@@ -334,10 +334,7 @@ beforePresentation(async () => {
     (await createTestWindowPresentation('settings')).install();
 });
 
-describe.each([
-    ['MacIntel', 'Automatic (Zsh first)'],
-    ['Linux x86_64', 'Automatic (Bash first)'],
-])('given shell settings on %s', (platform, automatic) => {
+describe.each(['MacIntel', 'Linux x86_64'])('given shell settings on %s', (platform) => {
     beforeEach(() => {
         vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
         vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
@@ -346,10 +343,10 @@ describe.each([
     it('user opens the selector and sees platform-appropriate interpreter choices', async () => {
         mountPanel();
         await flushPromises();
-        expect(wrapper!.get('[role="combobox"]').text()).toBe(automatic);
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic');
         const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
         expect(options.map((option) => option.text())).toEqual([
-            automatic,
+            'Automatic',
             'Bash',
             'Zsh',
             'sh',
@@ -375,7 +372,7 @@ describe.each([
         await fixture.window.toolSettings!.updateBashShellPreference('powershell');
         mountPanel();
         await flushPromises();
-        expect(wrapper!.get('[role="combobox"]').text()).toBe(automatic);
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic');
         expect(fixture.saved('bash_shell')).toBe('powershell');
     });
 });

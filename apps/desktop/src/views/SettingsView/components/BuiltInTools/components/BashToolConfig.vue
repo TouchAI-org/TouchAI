@@ -44,13 +44,7 @@
             value,
             label: t(
                 `settings.builtInTools.bash.shell.${
-                    value === 'auto' && platform === 'macos'
-                        ? 'autoMacos'
-                        : value === 'auto' && platform === 'linux'
-                          ? 'autoLinux'
-                          : value === 'bash' && platform === 'windows'
-                            ? 'gitBash'
-                            : value
+                    value === 'bash' && platform === 'windows' ? 'gitBash' : value
                 }`
             ),
         }))
