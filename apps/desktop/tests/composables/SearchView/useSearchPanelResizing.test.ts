@@ -21,6 +21,7 @@ const { outerPosition, scaleFactor, currentMonitor } = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/window', () => ({
     getCurrentWindow: () => ({ label: 'main', outerPosition, scaleFactor }),
     currentMonitor,
+    monitorFromPoint: currentMonitor,
 }));
 
 function pointer(type: string, screenX: number, screenY: number, clientX = screenX, pointerId = 7) {
@@ -37,7 +38,7 @@ function pointer(type: string, screenX: number, screenY: number, clientX = scree
     return event as unknown as PointerEvent;
 }
 
-function createHarness(panelRect = new DOMRect(48, 64, 750, 290)) {
+function createHarness(panelRect = new DOMRect(96, 64, 750, 290)) {
     const panel = document.createElement('div');
     panel.getBoundingClientRect = () => panelRect;
     const previewResize = vi.fn(async (): Promise<unknown> => undefined);
@@ -178,14 +179,14 @@ describe('given a bounded search window', () => {
         expect(harness.onResizeEnd).toHaveBeenCalledTimes(1);
     });
 
-    it('user keeps the west edge under the pointer when moving the window changes client coordinates', async () => {
+    it('user keeps the west edge under the pointer when screen coordinates change across displays', async () => {
         const harness = createHarness();
         const finished = harness.resizing.startResizing('w', pointer('pointerdown', 300, 350, 48));
         await flushPromises();
         window.dispatchEvent(pointer('pointermove', 200, 350, -52));
         await flushPromises();
-        window.dispatchEvent(pointer('pointermove', 200, 350, 48));
-        window.dispatchEvent(pointer('pointerup', 200, 350, 48));
+        window.dispatchEvent(pointer('pointermove', 240, 350, -52));
+        window.dispatchEvent(pointer('pointerup', 240, 350, -52));
         await finished;
 
         expect(harness.previewResize).toHaveBeenLastCalledWith(

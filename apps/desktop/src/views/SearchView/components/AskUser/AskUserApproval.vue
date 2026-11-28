@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import AppIcon from '@components/AppIcon.vue';
     import { onMounted, ref, useId } from 'vue';
 
     import type { ToolApprovalDecisionRequest } from '@/app/api/tools/decisions';
@@ -7,11 +8,19 @@
     import { CodeSurface } from '@/components/ui/code-surface';
     import { t } from '@/i18n';
 
-    const props = defineProps<{
-        request: ToolApprovalDecisionRequest;
-        requestId: string;
-        armed: boolean;
-    }>();
+    import ApprovalWaitTime from './parts/ApprovalWaitTime.vue';
+    import ShortcutChip from './parts/ShortcutChip.vue';
+
+    const props = withDefaults(
+        defineProps<{
+            request: ToolApprovalDecisionRequest;
+            requestId: string;
+            createdAt: number;
+            armed: boolean;
+            maxHeight?: number;
+        }>(),
+        { maxHeight: undefined }
+    );
     const emit = defineEmits<{ decide: [requestId: string, approved: boolean] }>();
     const root = ref<HTMLElement | null>(null);
     const titleId = useId();
@@ -51,39 +60,64 @@
         tabindex="-1"
         :aria-labelledby="titleId"
         :aria-describedby="request.description || request.reason ? descriptionId : undefined"
-        class="floating-card overflow-hidden font-serif outline-none"
+        class="composer-panel flex flex-col overflow-hidden font-serif outline-none"
+        :style="{ maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px` }"
         @keydown="handleKey"
     >
-        <div class="flex flex-col gap-1 px-4 pt-3 pb-3">
-            <h3 :id="titleId" class="text-compact font-medium text-text-heading">
-                {{ request.title || t('askUser.approval.fallbackTitle') }}
-            </h3>
-            <p
-                v-if="request.description || request.reason"
-                :id="descriptionId"
-                class="text-xs leading-relaxed text-text-secondary"
-            >
-                {{ request.description?.trim() || request.reason?.trim() }}
-            </p>
+        <div class="custom-scrollbar-thin min-h-0 overflow-y-auto">
+            <div class="flex items-start gap-3 px-6 pt-5 pb-4">
+                <span
+                    class="-my-1 flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-neutral-soft text-text-secondary"
+                    aria-hidden="true"
+                >
+                    <AppIcon name="terminal" class="size-5" />
+                </span>
+                <div class="flex min-w-0 flex-1 flex-col gap-1">
+                    <h3 :id="titleId" class="text-base leading-6 font-semibold text-text-heading">
+                        {{ request.title || t('askUser.approval.fallbackTitle') }}
+                    </h3>
+                    <p
+                        v-if="request.description || request.reason"
+                        :id="descriptionId"
+                        class="text-sm leading-relaxed text-text-secondary"
+                    >
+                        {{ request.description?.trim() || request.reason?.trim() }}
+                    </p>
+                </div>
+            </div>
+            <div v-if="request.command" class="px-6">
+                <CodeBlock variant="inset">
+                    <CodeSurface variant="plain" scrollable="short" :text="request.command" />
+                </CodeBlock>
+            </div>
         </div>
-        <CodeBlock v-if="request.command" variant="flush">
-            <CodeSurface variant="plain" scrollable :text="request.command" />
-        </CodeBlock>
-        <div class="flex justify-end gap-2 px-4 py-3">
-            <Button variant="chrome" size="sm" data-action="reject" @click="decide(false)">
-                {{ request.rejectLabel || t('askUser.approval.reject') }}
-                <kbd aria-hidden="true" class="font-sans text-caption">Esc</kbd>
-            </Button>
-            <Button
-                variant="primary"
-                size="sm"
-                data-action="approve"
-                :disabled="!armed"
-                @click="decide(true)"
-            >
-                {{ request.approveLabel || t('askUser.approval.approve') }}
-                <kbd aria-hidden="true" class="font-sans text-caption">↵</kbd>
-            </Button>
+        <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 px-6 pt-4 pb-5">
+            <ApprovalWaitTime :created-at="createdAt" />
+            <div class="ml-auto flex shrink-0 items-center gap-2">
+                <Button
+                    variant="soft"
+                    size="pill"
+                    data-action="reject"
+                    aria-keyshortcuts="Escape"
+                    @click="decide(false)"
+                >
+                    {{ request.rejectLabel || t('askUser.approval.reject') }}
+                    <ShortcutChip>Esc</ShortcutChip>
+                </Button>
+                <Button
+                    variant="primary"
+                    size="pill"
+                    data-action="approve"
+                    aria-keyshortcuts="Enter"
+                    :disabled="!armed"
+                    @click="decide(true)"
+                >
+                    {{ request.approveLabel || t('askUser.approval.approve') }}
+                    <ShortcutChip tone="inverted">
+                        <AppIcon name="enter" class="size-3.5" />
+                    </ShortcutChip>
+                </Button>
+            </div>
         </div>
     </div>
 </template>

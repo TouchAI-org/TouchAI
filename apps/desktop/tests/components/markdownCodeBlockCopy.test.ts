@@ -146,6 +146,28 @@ describe('user copies a rendered code block', () => {
         );
     });
 
+    it('user can expand a long code preview and still copy every original line', async () => {
+        const writeText = nativeClipboard();
+        const code = Array.from({ length: 120 }, (_, index) => `line ${index}`).join('\n') + '\n';
+        const wrapper = mount(MarkdownContent, {
+            props: { content: `\`\`\`text\n${code}\`\`\``, final: true },
+            attachTo: document.body,
+        });
+        wrappers.push(wrapper);
+        await vi.dynamicImportSettled();
+        await flushPromises();
+        const expand = wrapper.get('button[aria-expanded]');
+        expect(expand.text()).toBe('Show more');
+        expect(expand.attributes('aria-expanded')).toBe('false');
+        await expand.trigger('click');
+        expect(expand.attributes('aria-expanded')).toBe('true');
+        await wrapper.get('button[aria-label="Copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText).toHaveBeenCalledWith({ text: code });
+        await expand.trigger('click');
+        expect(expand.attributes('aria-expanded')).toBe('false');
+    });
+
     it.each(['disabled at copy start', 'revoked while the write is pending'] as const)(
         'user completes the copy without telemetry after consent is enabled again if consent was %s',
         async (initial) => {

@@ -12,7 +12,7 @@ function message(imageCount: number, content = '看看这几张参考图。'): S
         role: 'user',
         content,
         parts: [],
-        timestamp: 1,
+        timestamp: new Date().setHours(8, 2, 0, 0),
         attachments: Array.from({ length: imageCount }, (_, index) => ({
             id: `photo-${index}`,
             type: 'image',
@@ -42,3 +42,11 @@ export const TwoImages: Story = { args: { message: message(2) } };
 export const ThreeImages: Story = { args: { message: message(3) } };
 export const FiveImages: Story = { args: { message: message(5) } };
 export const ImagesWithoutText: Story = { args: { message: message(2, '') } };
+
+export const Today: Story = { args: { message: message(0, '在这里查看发送时间。') } };
+const yesterday = new Date();
+yesterday.setDate(yesterday.getDate() - 1);
+yesterday.setHours(13, 2, 0, 0);
+export const Yesterday: Story = {
+    args: { message: { ...message(0, '在这里查看发送时间。'), timestamp: yesterday.getTime() } },
+};

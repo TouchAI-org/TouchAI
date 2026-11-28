@@ -1,0 +1,129 @@
+<script setup lang="ts">
+    import { createTextPart, type SessionMessage } from '@/app/api/agent/history';
+    import { Button } from '@/components/ui/button';
+    import { setLocale } from '@/i18n';
+    import { useAskUserStore } from '@/stores/askUser';
+    import AskUserPanel from '@/views/SearchView/components/AskUser/AskUserPanel.vue';
+    import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
+    import { resolveAskUserMaxHeight } from '@/views/SearchView/searchSurfaceLayout';
+
+    import { providePreviewCapabilities } from './previewDeps';
+    import SearchInputPreview from './SearchInputPreview.vue';
+
+    const props = defineProps<{
+        width?: number;
+        short?: boolean;
+        request?: 'approval' | 'questions';
+    }>();
+    providePreviewCapabilities();
+    setLocale('zh-CN');
+    const requestMaxHeight = resolveAskUserMaxHeight(660, 60);
+    const askUser = useAskUserStore();
+    function openRequest() {
+        if (props.request === 'approval') {
+            askUser.enqueueApproval(
+                {
+                    callId: 'layout-approval',
+                    title: '运行终端命令',
+                    description: '查看当前项目中的文件。',
+                    command: 'ls -la',
+                    riskLabel: '',
+                    reason: '',
+                    commandLabel: '',
+                    approveLabel: '',
+                    rejectLabel: '',
+                    enterHint: '',
+                    escHint: '',
+                },
+                () => undefined
+            );
+        } else {
+            askUser.enqueueQuestion(
+                [
+                    {
+                        header: '材料整理',
+                        question: '希望怎样整理这份材料？',
+                        options: [
+                            { label: '提炼要点', description: '保留核心结论和关键数字' },
+                            { label: '列出待办', description: '整理成可执行的清单' },
+                            { label: '整理引用', description: '保留原文链接' },
+                        ],
+                    },
+                ],
+                () => undefined
+            );
+        }
+    }
+
+    const reply = [
+        '我是 TouchAI，一个运行在你本机上的桌面 AI 助手。',
+        '',
+        '可以帮你读取文件、整理资料，以及编写和检查代码。',
+        '',
+        '```ts',
+        `const description = '${'Read, search and organise your local files. '.repeat(6)}';`,
+        '```',
+        '',
+        ...Array.from({ length: 8 }, () => '查找资料、整理要点，并保留可以回溯的来源。\n'),
+    ].join('\n');
+    const messages: SessionMessage[] = [
+        { id: 'user-1', role: 'user', content: '你能干什么', parts: [], timestamp: 1 },
+        {
+            id: 'assistant-1',
+            role: 'assistant',
+            content: reply,
+            parts: [createTextPart(reply)],
+            timestamp: 2,
+        },
+        { id: 'user-2', role: 'user', content: '请继续介绍', parts: [], timestamp: 3 },
+        {
+            id: 'assistant-2',
+            role: 'assistant',
+            content: reply,
+            parts: [createTextPart(reply)],
+            timestamp: 4,
+        },
+    ];
+    const shortMessages: SessionMessage[] = [
+        messages[0]!,
+        {
+            ...messages[1]!,
+            content: '可以帮你读取文件、整理资料，以及编写和检查代码。',
+            parts: [createTextPart('可以帮你读取文件、整理资料，以及编写和检查代码。')],
+        },
+    ];
+    const noop = async () => {};
+</script>
+
+<template>
+    <div class="p-6">
+        <div
+            data-testid="conversation-layout"
+            class="search-view-container search-view-surface-card search-surface-elevated relative flex flex-col overflow-hidden border-0"
+            :style="{ width: `${width ?? 750}px`, height: '660px', maxWidth: '100%' }"
+        >
+            <div data-testid="conversation-panel-host" class="isolate min-h-0 flex-1">
+                <ConversationPanel
+                    :messages="short ? shortMessages : messages"
+                    :is-loading="false"
+                    :error="null"
+                    :is-pinned="false"
+                    :history-open="false"
+                    :start-dragging="noop"
+                />
+            </div>
+            <SearchInputPreview conversation :disabled="askUser.current?.kind === 'approval'">
+                <template #overlay>
+                    <div
+                        v-if="askUser.current"
+                        class="composer-overlay min-h-0 overflow-hidden"
+                        :style="{ maxHeight: `${requestMaxHeight}px` }"
+                    >
+                        <AskUserPanel floating :max-height="requestMaxHeight" />
+                    </div>
+                </template>
+            </SearchInputPreview>
+        </div>
+        <Button v-if="request" class="mt-4" @click="openRequest">显示请求</Button>
+    </div>
+</template>

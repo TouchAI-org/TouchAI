@@ -1,85 +1,113 @@
-import { fileURLToPath } from 'node:url';
-
 import { expect, test } from '@playwright/test';
 
-const scrollbarStyles = fileURLToPath(new URL('../../src/styles/scrollbars.css', import.meta.url));
-
-/** Token files are Tailwind v4 `@theme` sources, so the browser needs resolved roles. */
-const scrollbarRoles = `:root {
-    --color-scrollbar-thumb: rgba(156, 163, 175, 0.25);
-    --color-scrollbar-thumb-hover: rgba(156, 163, 175, 0.4);
-    --radius-control: 4px;
-}`;
-
-async function openScrollport(page: import('@playwright/test').Page) {
-    await page.setContent(`
-        <section id="viewport" style="block-size:160px;overflow:auto">
-            <div style="block-size:900px">Content</div>
-        </section>
-        <section id="thin" class="custom-scrollbar-thin" style="block-size:160px;overflow:auto">
-            <div style="block-size:900px">Content</div>
-        </section>
-    `);
-    await page.addStyleTag({ content: scrollbarRoles });
-    await page.addStyleTag({ path: scrollbarStyles });
-}
-
-/** Real Chromium layout proves the paint policy; jsdom cannot render scrollbars. */
-test('user sees no thumb before scrolling and the semantic thumb while scrolling', async ({
-    page,
-}) => {
-    await openScrollport(page);
-
-    const idle = await page.evaluate(() => {
-        const viewport = document.getElementById('viewport')!;
-        return getComputedStyle(viewport).getPropertyValue('--scrollbar-thumb-color').trim();
-    });
-    expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(idle);
-
-    const active = await page.evaluate(() => {
-        const viewport = document.getElementById('viewport')!;
-        viewport.setAttribute('data-scrollbar-scrolling', '');
-        return getComputedStyle(viewport).getPropertyValue('--scrollbar-thumb-color').trim();
-    });
-    expect(active).toBe('rgba(156, 163, 175, 0.25)');
-
-    const hover = await page.evaluate(() => {
-        const viewport = document.getElementById('viewport')!;
-        return getComputedStyle(viewport).getPropertyValue('--scrollbar-thumb-hover-color').trim();
-    });
-    expect(hover).toBe('rgba(156, 163, 175, 0.4)');
-});
-
-test('user scrolling a page sees no layout shift when the thumb appears', async ({ page }) => {
-    await openScrollport(page);
-
-    const measure = () =>
-        page.evaluate(() => {
-            const viewport = document.getElementById('viewport')!;
+test.setTimeout(90_000);
+for (const width of [420, 750]) {
+    test(`user given code at ${width}px can scroll through rendering changes and explicitly expand long output`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/iframe.html?id=primitives-scrollbars--all-surfaces&viewMode=story');
+        const normal = page.getByTestId('normal-code');
+        await normal.scrollIntoViewIfNeeded();
+        const scrollport = normal.locator('.code-editor-container');
+        await expect(scrollport).toBeVisible();
+        await expect.poll(() => scrollport.evaluate((el) => el.clientHeight)).toBeGreaterThan(700);
+        await normal.scrollIntoViewIfNeeded();
+        const top = await scrollport.evaluate((el) => {
+            el.scrollLeft = 80;
             return {
-                clientWidth: viewport.clientWidth,
-                scrollWidth: viewport.scrollWidth,
-                gutter: viewport.scrollWidth - viewport.clientWidth,
-                scrollbarWidth: getComputedStyle(viewport).scrollbarWidth,
+                height: el.clientHeight,
+                verticalOverflow: el.scrollHeight - el.clientHeight,
+                left: el.scrollLeft,
             };
         });
+        expect(top.verticalOverflow).toBeLessThanOrEqual(1);
+        expect(top.left).toBeGreaterThan(0);
+        await page.getByRole('button', { name: 'Finish stream' }).click();
+        await expect(normal.locator('diffs-container')).toBeAttached();
+        await normal.scrollIntoViewIfNeeded();
+        await expect
+            .poll(() => scrollport.evaluate((el) => el.scrollHeight - el.clientHeight))
+            .toBeLessThanOrEqual(1);
+        await expect.poll(() => scrollport.evaluate((el) => el.scrollLeft)).toBe(top.left);
+        await scrollport.hover({ position: { x: 20, y: 20 } });
+        await expect
+            .poll(() =>
+                scrollport.evaluate(
+                    (el) => getComputedStyle(el, '::-webkit-scrollbar-thumb').backgroundColor
+                )
+            )
+            .not.toMatch(/(?:\/ 0\)|rgba\([^)]*, 0\))$/);
+        await normal.screenshot({ path: testInfo.outputPath('normal-code.png') });
 
-    const before = await measure();
-    await page.evaluate(() =>
-        document.getElementById('viewport')!.setAttribute('data-scrollbar-scrolling', '')
-    );
-    await page.waitForTimeout(50);
-    const after = await measure();
-
-    expect(after).toEqual(before);
-    expect(before.scrollbarWidth).toBe('auto');
-
-    const thin = await page.evaluate(() => {
-        const element = document.getElementById('thin')!;
-        return {
-            scrollbarWidth: getComputedStyle(element).scrollbarWidth,
-            gutter: element.scrollWidth - element.clientWidth,
-        };
+        const long = page.getByTestId('long-code');
+        await long.scrollIntoViewIfNeeded();
+        const preview = long.locator('.code-editor-container');
+        await expect(preview).toBeAttached();
+        await expect
+            .poll(() => preview.evaluate((el) => el.scrollHeight > el.clientHeight))
+            .toBe(true);
+        await long.getByRole('button', { name: 'Show more', exact: true }).click();
+        await expect
+            .poll(() => preview.evaluate((el) => el.scrollHeight - el.clientHeight))
+            .toBeLessThanOrEqual(1);
+        await expect(long.locator('button[aria-expanded]')).toHaveAttribute(
+            'aria-expanded',
+            'true'
+        );
+        await long.locator('button[aria-expanded]').click();
+        await expect
+            .poll(() => preview.evaluate((el) => el.scrollHeight > el.clientHeight))
+            .toBe(true);
     });
-    expect(thin.scrollbarWidth).toBe('auto');
-});
+
+    test(`user given fields portals and an isolated widget at ${width}px gets the same inset thumb`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/iframe.html?id=primitives-scrollbars--all-surfaces&viewMode=story');
+        const widget = page.frameLocator('[data-touchai-widget-frame]');
+        const regions = [
+            page.getByRole('textbox', { name: 'Draft' }),
+            widget.locator('#widget-code'),
+        ];
+        for (const region of regions) {
+            await expect(region).toBeVisible();
+            await region.hover();
+            await expect
+                .poll(() =>
+                    region.evaluate(
+                        (el) => getComputedStyle(el, '::-webkit-scrollbar-thumb').backgroundColor
+                    )
+                )
+                .not.toMatch(/(?:\/ 0\)|rgba\([^)]*, 0\))$/);
+            const size = await region.evaluate((el) => {
+                const thumb = getComputedStyle(el, '::-webkit-scrollbar-thumb');
+                return {
+                    track: parseFloat(getComputedStyle(el, '::-webkit-scrollbar').width),
+                    inset: parseFloat(thumb.borderLeftWidth),
+                };
+            });
+            expect(size.track - size.inset * 2).toBe(3);
+            await page.mouse.wheel(0, 160);
+            await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        }
+        await page.getByRole('combobox').click();
+        const picker = page.locator('[data-reka-select-viewport]');
+        await picker.hover();
+        expect(
+            await picker.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar').width)
+        ).toBe('11px');
+        await picker.screenshot({ path: testInfo.outputPath('select.png') });
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Open settings dialog' }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.hover();
+        expect(
+            await dialog.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar').width)
+        ).toBe('11px');
+        await page.mouse.wheel(0, 200);
+        await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        await dialog.screenshot({ path: testInfo.outputPath('dialog.png') });
+    });
+}

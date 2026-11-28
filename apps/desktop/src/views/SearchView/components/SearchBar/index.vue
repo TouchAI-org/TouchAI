@@ -19,36 +19,34 @@
             class="logo-container flex shrink-0"
             :class="{ 'pt-0.5': isMultiLine }"
         >
-            <Tooltip as-child :text="selectedModel?.name || activeModel?.name || 'TouchAI'">
-                <LogoButton
-                    :aria-label="t('settings.general.searchActions.modelToggle')"
-                    data-tauri-drag-region="false"
-                    @mouseenter="handleModelDropdownPrefetchRequest"
-                    @focus="handleModelDropdownPrefetchRequest"
-                    @mousedown.stop.prevent
-                    @click.stop="handleModelDropdownToggleRequest"
-                >
-                    <ModelLogo
-                        v-if="selectedModel || activeModel"
-                        :model-id="selectedModel?.model_id || activeModel?.model_id || ''"
-                        :name="selectedModel?.name || activeModel?.name || 'model'"
-                        size="md"
-                        bordered
-                    />
-                    <img
-                        v-else
-                        :src="searchLogo"
-                        alt="TouchAI"
-                        class="hairline size-8 rounded-full select-none"
-                    />
-                </LogoButton>
-            </Tooltip>
+            <LogoButton
+                :aria-label="t('settings.general.searchActions.modelToggle')"
+                data-tauri-drag-region="false"
+                @mouseenter="handleModelDropdownPrefetchRequest"
+                @focus="handleModelDropdownPrefetchRequest"
+                @mousedown.stop.prevent
+                @click.stop="handleModelDropdownToggleRequest"
+            >
+                <ModelLogo
+                    v-if="selectedModel || activeModel"
+                    :model-id="selectedModel?.model_id || activeModel?.model_id || ''"
+                    :name="selectedModel?.name || activeModel?.name || 'model'"
+                    size="md"
+                    bordered
+                />
+                <img
+                    v-else
+                    :src="searchLogo"
+                    alt="TouchAI"
+                    class="hairline size-8 rounded-full select-none"
+                />
+            </LogoButton>
         </div>
 
         <div
             ref="editorHostRef"
             data-testid="search-editor-host"
-            class="search-bar-editor-host custom-scrollbar-thin flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto py-1"
+            class="search-bar-editor-host custom-scrollbar-thin flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto"
             :class="[
                 disabled ? 'pointer-events-none opacity-60' : '',
                 isMultiLine ? 'items-start' : 'items-center',
@@ -72,7 +70,6 @@
 <script setup lang="ts">
     import searchLogo from '@assets/logo.svg';
     import ModelLogo from '@components/ModelLogo.vue';
-    import { Tooltip } from '@components/ui/tooltip';
     import { EditorContent } from '@tiptap/vue-3';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, onMounted, onUnmounted, ref, toRefs, useId, watch } from 'vue';

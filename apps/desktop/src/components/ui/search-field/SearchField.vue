@@ -22,7 +22,7 @@
      * transparent during hover and focus in both panels.
      */
     const SEARCH_FIELD_CLASS =
-        'flex items-center gap-2 rounded-control px-1 py-2 font-serif transition-colors';
+        'flex min-w-0 items-center gap-2 rounded-control px-3 py-2 font-serif transition-colors';
 
     interface Props {
         modelValue?: string;
@@ -80,7 +80,7 @@
             :placeholder="props.placeholder"
             :class="
                 cn(
-                    'w-full border-0 bg-transparent text-xs text-text-primary outline-none placeholder:text-text-tertiary',
+                    'min-w-0 flex-1 border-0 bg-transparent text-xs text-text-primary outline-none placeholder:text-text-tertiary',
                     props.inputClass
                 )
             "

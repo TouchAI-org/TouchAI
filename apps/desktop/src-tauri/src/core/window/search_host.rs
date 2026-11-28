@@ -3,10 +3,9 @@
 //! Windows host frame for the main search surface.
 //!
 //! The renderer owns the logical SearchPanel geometry, while the native window
-//! owns the transparent safety envelope around that panel. The host keeps the
-//! work area's height while visible, so content and overlays never move its
-//! coordinate origin. Its width remains bounded; the native region restricts
-//! rendering and hit testing to the visible panel and overlays.
+//! owns a stationary desktop viewport prepared before show. Logical panel
+//! changes never move the HWND or its old composited pixels. The native region
+//! restricts rendering and hit testing to the visible panel and overlays.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -68,67 +67,10 @@ pub enum SearchHostPlacement {
     Restore,
 }
 
-pub fn resolve_search_host_target_frame(
-    current: PhysicalHostFrame,
-    idle_frame: PhysicalHostFrame,
-    work_area: PhysicalWorkArea,
-    placement: SearchHostPlacement,
-    restore_frame: Option<PhysicalHostFrame>,
-) -> Result<PhysicalHostFrame, String> {
-    match placement {
-        SearchHostPlacement::PreserveOrigin | SearchHostPlacement::PreserveCenter
-            if current.height == idle_frame.height =>
-        {
-            // A user may have dragged the visible card off-screen. Content changes
-            // keep that viewport; restore and monitor refresh always clamp it.
-            Ok(preserve_host_origin(current, idle_frame))
-        }
-        SearchHostPlacement::PreserveOrigin => Ok(preserve_host_origin_within_work_area(
-            current, idle_frame, work_area,
-        )),
-        SearchHostPlacement::PreserveCenter => Ok(preserve_host_center_within_work_area(
-            current, idle_frame, work_area,
-        )),
-        SearchHostPlacement::Idle => Ok(idle_frame),
-        SearchHostPlacement::WorkArea => host_frame_from_work_area(work_area),
-        SearchHostPlacement::Restore => Ok(preserve_host_origin_within_work_area(
-            restore_frame.unwrap_or(idle_frame),
-            idle_frame,
-            work_area,
-        )),
-    }
-}
-
-pub fn resolve_search_host_target_frame_with_origin(
-    current: PhysicalHostFrame,
-    idle_frame: PhysicalHostFrame,
-    work_area: PhysicalWorkArea,
-    placement: SearchHostPlacement,
-    restore_frame: Option<PhysicalHostFrame>,
-    physical_origin: Option<PhysicalHostOrigin>,
-) -> Result<PhysicalHostFrame, String> {
-    if placement == SearchHostPlacement::PreserveOrigin {
-        if let Some(origin) = physical_origin {
-            return resolve_search_host_target_frame(
-                PhysicalHostFrame {
-                    x: origin.x,
-                    y: origin.y,
-                    ..current
-                },
-                idle_frame,
-                work_area,
-                placement,
-                restore_frame,
-            );
-        }
-    }
-    resolve_search_host_target_frame(current, idle_frame, work_area, placement, restore_frame)
-}
-
 pub struct SearchHostRefreshRuntime {
     scheduled: AtomicBool,
     native_enabled: bool,
-    restore_frame: Mutex<Option<PhysicalHostFrame>>,
+    panel_origin: Mutex<Option<PhysicalHostOrigin>>,
 }
 
 impl SearchHostRefreshRuntime {
@@ -144,7 +86,7 @@ impl SearchHostRefreshRuntime {
         Self {
             scheduled: AtomicBool::new(false),
             native_enabled,
-            restore_frame: Mutex::new(None),
+            panel_origin: Mutex::new(None),
         }
     }
 
@@ -161,42 +103,6 @@ impl SearchHostRefreshRuntime {
     pub fn native_enabled(&self) -> bool {
         self.native_enabled
     }
-
-    fn apply_placement<T>(
-        &self,
-        current: PhysicalHostFrame,
-        placement: SearchHostPlacement,
-        apply: impl FnOnce(Option<PhysicalHostFrame>) -> Result<T, String>,
-    ) -> Result<T, String> {
-        let previous = *self
-            .restore_frame
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let result = apply(previous)?;
-        let mut slot = self
-            .restore_frame
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        if *slot == previous {
-            match placement {
-                SearchHostPlacement::WorkArea => {
-                    *slot = previous.or(Some(current));
-                }
-                SearchHostPlacement::Idle | SearchHostPlacement::Restore => {
-                    *slot = None;
-                }
-                _ => {}
-            }
-        }
-        Ok(result)
-    }
-
-    pub fn is_work_area_host(&self) -> bool {
-        self.restore_frame
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .is_some()
-    }
 }
 
 impl Default for SearchHostRefreshRuntime {
@@ -207,55 +113,6 @@ impl Default for SearchHostRefreshRuntime {
 
 pub fn host_frame_changed(current: PhysicalHostFrame, target: PhysicalHostFrame) -> bool {
     current != target
-}
-
-pub(crate) fn preserve_host_origin(
-    current: PhysicalHostFrame,
-    target: PhysicalHostFrame,
-) -> PhysicalHostFrame {
-    PhysicalHostFrame {
-        x: current.x,
-        y: current.y,
-        ..target
-    }
-}
-
-pub(crate) fn preserve_host_origin_within_work_area(
-    current: PhysicalHostFrame,
-    target: PhysicalHostFrame,
-    work_area: PhysicalWorkArea,
-) -> PhysicalHostFrame {
-    let minimum_x = i64::from(work_area.left);
-    let minimum_y = i64::from(work_area.top);
-    let maximum_x = (i64::from(work_area.right) - i64::from(target.width)).max(minimum_x);
-    let maximum_y = (i64::from(work_area.bottom) - i64::from(target.height)).max(minimum_y);
-
-    PhysicalHostFrame {
-        x: i32::try_from(i64::from(current.x).clamp(minimum_x, maximum_x))
-            .unwrap_or(work_area.left),
-        y: i32::try_from(i64::from(current.y).clamp(minimum_y, maximum_y)).unwrap_or(work_area.top),
-        ..target
-    }
-}
-
-pub(crate) fn preserve_host_center_within_work_area(
-    current: PhysicalHostFrame,
-    target: PhysicalHostFrame,
-    work_area: PhysicalWorkArea,
-) -> PhysicalHostFrame {
-    let centered_y =
-        i64::from(current.y) + (i64::from(current.height) - i64::from(target.height)) / 2;
-    let minimum_y = i64::from(work_area.top);
-    let maximum_y = (i64::from(work_area.bottom) - i64::from(target.height)).max(minimum_y);
-    let minimum_x = i64::from(work_area.left);
-    let maximum_x = (i64::from(work_area.right) - i64::from(target.width)).max(minimum_x);
-
-    PhysicalHostFrame {
-        x: i32::try_from(i64::from(current.x).clamp(minimum_x, maximum_x))
-            .unwrap_or(work_area.left),
-        y: i32::try_from(centered_y.clamp(minimum_y, maximum_y)).unwrap_or(work_area.top),
-        ..target
-    }
 }
 
 fn reconcile_host_frame<Apply, Read>(
@@ -317,61 +174,61 @@ fn search_panel_work_area_limits(
     Ok((width, height))
 }
 
-/// Reserve a stable vertical viewport; only explicit width changes resize the host.
-pub fn bounded_host_frame_for_panel(
+/// The viewport is independent of the panel's dimensions and placement.
+pub fn stationary_host_frame_for_panel(
     area: PhysicalWorkArea,
     panel_width: f64,
     panel_height: f64,
     scale_factor: f64,
 ) -> Result<PhysicalHostFrame, String> {
-    if !panel_width.is_finite()
-        || !panel_height.is_finite()
-        || panel_width <= 0.0
-        || panel_height <= 0.0
-        || !scale_factor.is_finite()
-        || scale_factor <= 0.0
+    if [panel_width, panel_height, scale_factor]
+        .into_iter()
+        .any(|value| !value.is_finite() || value <= 0.0)
     {
-        return Err(
-            "Search panel size and scale factor must be positive finite values".to_string(),
-        );
+        return Err("Search panel size and scale factor must be positive finite values".into());
     }
-    let work_area = host_frame_from_work_area(area)?;
-    let (max_width, _) = search_panel_work_area_limits(area, scale_factor)?;
-    let outset = logical_to_physical_i64(
-        SEARCH_HOST_VISUAL_OUTSET_LOGICAL,
-        scale_factor,
-        "Search host visual outset",
-    )?;
-    let panel_width = logical_to_physical_i64(
-        panel_width.min(max_width),
-        scale_factor,
-        "Search panel width",
-    )?;
-    let host_width = panel_width
-        .checked_add(
-            outset
-                .checked_mul(2)
-                .ok_or_else(|| "Search host width overflowed".to_string())?,
-        )
-        .ok_or_else(|| "Search host width overflowed".to_string())?;
-    let host_width = i32::try_from(host_width)
-        .map_err(|_| "Search host width exceeds the physical coordinate range".to_string())?;
-    let host_height = work_area.height;
-    let x_offset = (i64::from(work_area.width) - i64::from(host_width)) / 2;
-    let x = i64::from(work_area.x)
-        .checked_add(x_offset)
-        .ok_or_else(|| "Search host x coordinate overflowed".to_string())?;
-    let max_x = i64::from(work_area.x) + i64::from(work_area.width) - i64::from(host_width);
-    let x = x.clamp(i64::from(work_area.x), max_x.max(i64::from(work_area.x)));
-    let x = i32::try_from(x).map_err(|_| {
-        "Search host x coordinate exceeds the physical coordinate range".to_string()
-    })?;
-    Ok(PhysicalHostFrame {
-        x,
-        y: work_area.y,
-        width: host_width,
-        height: host_height,
-    })
+    host_frame_from_work_area(area)
+}
+
+fn desktop_work_area(
+    areas: impl IntoIterator<Item = PhysicalWorkArea>,
+) -> Result<PhysicalWorkArea, String> {
+    let mut areas = areas.into_iter();
+    let mut desktop = areas.next().ok_or("No monitor work area is available")?;
+    host_frame_from_work_area(desktop)?;
+    for area in areas {
+        host_frame_from_work_area(area)?;
+        desktop.left = desktop.left.min(area.left);
+        desktop.top = desktop.top.min(area.top);
+        desktop.right = desktop.right.max(area.right);
+        desktop.bottom = desktop.bottom.max(area.bottom);
+    }
+    host_frame_from_work_area(desktop)?;
+    Ok(desktop)
+}
+
+#[cfg(target_os = "windows")]
+fn desktop_work_area_for_window<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+) -> Result<PhysicalWorkArea, String> {
+    let monitors = window
+        .available_monitors()
+        .map_err(|error| format!("Failed to read desktop monitors: {error}"))?;
+    let areas = monitors
+        .into_iter()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            let right = i64::from(area.position.x) + i64::from(area.size.width);
+            let bottom = i64::from(area.position.y) + i64::from(area.size.height);
+            Ok(PhysicalWorkArea {
+                left: area.position.x,
+                top: area.position.y,
+                right: i32::try_from(right).map_err(|_| "Monitor right edge overflowed")?,
+                bottom: i32::try_from(bottom).map_err(|_| "Monitor bottom edge overflowed")?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    desktop_work_area(areas)
 }
 
 fn logical_to_physical_i64(value: f64, scale_factor: f64, label: &str) -> Result<i64, String> {
@@ -521,7 +378,7 @@ pub fn resize_main_search_host_for_panel_with_origin<R: Runtime>(
     window: &tauri::WebviewWindow<R>,
     panel_width: f64,
     panel_height: f64,
-    placement: SearchHostPlacement,
+    _placement: SearchHostPlacement,
     physical_origin: Option<PhysicalHostOrigin>,
 ) -> Result<PreparedSearchHost, String> {
     if window.label() != "main" {
@@ -531,85 +388,42 @@ pub fn resize_main_search_host_for_panel_with_origin<R: Runtime>(
     let current = current_host_frame(hwnd)?;
     let work_area = monitor_work_area_for_window(hwnd)?;
     let scale_factor = search_host_scale_factor(hwnd)?;
-    let idle_frame =
-        bounded_host_frame_for_panel(work_area, panel_width, panel_height, scale_factor)?;
-    let host_runtime = window.app_handle().try_state::<SearchHostRefreshRuntime>();
-    let apply = |restore_frame| {
-        let target_frame = resolve_search_host_target_frame_with_origin(
-            current,
-            idle_frame,
-            work_area,
-            placement,
-            restore_frame,
-            physical_origin,
-        )?;
-        let frame = apply_host_frame(window, target_frame)?;
-        let (max_width, max_height) = search_panel_work_area_limits(work_area, scale_factor)?;
-        if let Some(runtime) = window
-            .app_handle()
-            .try_state::<crate::core::window::search::surface::SearchWindowRuntime>(
-        ) {
-            runtime
-                .window_state()
-                .constrain_to_work_area(max_width, max_height);
-        }
-        Ok(PreparedSearchHost {
-            changed: host_frame_changed(frame, target_frame),
-            frame,
-            target_frame,
-            scale_factor,
-        })
-    };
-    match host_runtime {
-        Some(runtime) => runtime.apply_placement(current, placement, apply),
-        None => apply(None),
-    }
-}
-
-#[cfg(target_os = "windows")]
-pub fn prepare_main_search_host_for_panel<R: Runtime>(
-    window: &tauri::WebviewWindow<R>,
-    panel_width: f64,
-    panel_height: f64,
-) -> Result<PreparedSearchHost, String> {
-    if is_work_area_host(window) {
-        let hwnd = search_host_hwnd(window)?;
-        let work_area = monitor_work_area_for_window(hwnd)?;
-        return prepare_main_search_host_for_target_frame(
-            window,
-            host_frame_from_work_area(work_area)?,
-        );
-    }
-    resize_main_search_host_for_panel_with_placement(
-        window,
-        panel_width,
-        panel_height,
-        SearchHostPlacement::PreserveCenter,
-    )
-}
-
-#[cfg(target_os = "windows")]
-fn is_work_area_host<R: Runtime>(window: &tauri::WebviewWindow<R>) -> bool {
-    window
-        .app_handle()
-        .try_state::<SearchHostRefreshRuntime>()
-        .is_some_and(|runtime| runtime.is_work_area_host())
-}
-
-#[cfg(target_os = "windows")]
-pub fn prepare_main_search_host_for_target_frame<R: Runtime>(
-    window: &tauri::WebviewWindow<R>,
-    target_frame: PhysicalHostFrame,
-) -> Result<PreparedSearchHost, String> {
-    if window.label() != "main" {
-        return Err("Search host preparation requires the main window".to_string());
-    }
-    let hwnd = search_host_hwnd(window)?;
-    let scale_factor = search_host_scale_factor(hwnd)?;
-    let work_area = monitor_work_area_for_window(hwnd)?;
-    let target_frame = preserve_host_origin_within_work_area(target_frame, target_frame, work_area);
+    let desktop = desktop_work_area_for_window(window)?;
+    let target_frame =
+        stationary_host_frame_for_panel(desktop, panel_width, panel_height, scale_factor)?;
     let frame = apply_host_frame(window, target_frame)?;
-    let (max_width, max_height) = search_panel_work_area_limits(work_area, scale_factor)?;
+    let host_runtime = window.app_handle().try_state::<SearchHostRefreshRuntime>();
+    let panel_origin = physical_origin.or_else(|| {
+        host_runtime.as_ref().and_then(|runtime| {
+            *runtime
+                .panel_origin
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+        })
+    });
+    let panel_work_area = if let Some(origin) = panel_origin {
+        use windows::Win32::{
+            Foundation::POINT,
+            Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST},
+        };
+        monitor_work_area(unsafe {
+            MonitorFromPoint(
+                POINT {
+                    x: (f64::from(origin.x)
+                        + (SEARCH_HOST_VISUAL_OUTSET_LOGICAL + panel_width / 2.0) * scale_factor)
+                        .round() as i32,
+                    y: (f64::from(origin.y)
+                        + f64::from(SEARCH_HOST_TOP_INSET_PHYSICAL)
+                        + panel_height * scale_factor / 2.0)
+                        .round() as i32,
+                },
+                MONITOR_DEFAULTTONEAREST,
+            )
+        })?
+    } else {
+        work_area
+    };
+    let (max_width, max_height) = search_panel_work_area_limits(panel_work_area, scale_factor)?;
     if let Some(runtime) = window
         .app_handle()
         .try_state::<crate::core::window::search::surface::SearchWindowRuntime>()
@@ -618,11 +432,50 @@ pub fn prepare_main_search_host_for_target_frame<R: Runtime>(
             .window_state()
             .constrain_to_work_area(max_width, max_height);
     }
+    if let Some(runtime) = host_runtime {
+        *runtime
+            .panel_origin
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = panel_origin;
+    }
     Ok(PreparedSearchHost {
-        changed: host_frame_changed(frame, target_frame),
+        changed: host_frame_changed(current, frame),
         frame,
         target_frame,
-        scale_factor,
+        scale_factor: search_host_scale_factor(hwnd)?,
+    })
+}
+
+#[cfg(target_os = "windows")]
+pub fn prepare_main_search_host_for_panel<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    panel_width: f64,
+    panel_height: f64,
+) -> Result<PreparedSearchHost, String> {
+    resize_main_search_host_for_panel_with_placement(
+        window,
+        panel_width,
+        panel_height,
+        SearchHostPlacement::Idle,
+    )
+}
+
+#[cfg(target_os = "windows")]
+pub fn prepare_main_search_host_for_target_frame<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    target_frame: PhysicalHostFrame,
+) -> Result<PreparedSearchHost, String> {
+    if window.label() != "main" {
+        return Err("Search host preparation requires the main window".into());
+    }
+    let hwnd = search_host_hwnd(window)?;
+    let current = current_host_frame(hwnd)?;
+    let frame = apply_host_frame(window, target_frame)?;
+    Ok(PreparedSearchHost {
+        changed: host_frame_changed(current, frame),
+        frame,
+        target_frame,
+        scale_factor: search_host_scale_factor(hwnd)?,
     })
 }
 
@@ -632,26 +485,21 @@ pub fn inspect_main_search_host_for_panel<R: Runtime>(
     panel_width: f64,
     panel_height: f64,
 ) -> Result<PreparedSearchHost, String> {
-    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
-
     if window.label() != "main" {
-        return Err("Search host inspection requires the main window".to_string());
+        return Err("Search host inspection requires the main window".into());
     }
     let hwnd = search_host_hwnd(window)?;
-    let current = current_host_frame(hwnd)?;
+    let frame = current_host_frame(hwnd)?;
     let scale_factor = search_host_scale_factor(hwnd)?;
-    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
-    let work_area = monitor_work_area(monitor)?;
-    let idle_frame =
-        bounded_host_frame_for_panel(work_area, panel_width, panel_height, scale_factor)?;
-    let target_frame = if is_work_area_host(window) {
-        host_frame_from_work_area(work_area)?
-    } else {
-        idle_frame
-    };
+    let target_frame = stationary_host_frame_for_panel(
+        desktop_work_area_for_window(window)?,
+        panel_width,
+        panel_height,
+        scale_factor,
+    )?;
     Ok(PreparedSearchHost {
-        changed: host_frame_changed(current, target_frame),
-        frame: current,
+        changed: host_frame_changed(frame, target_frame),
+        frame,
         target_frame,
         scale_factor,
     })
@@ -783,13 +631,83 @@ mod tests {
     #[cfg(target_os = "windows")]
     use super::win32_bool_result;
     use super::{
-        bounded_host_frame_for_panel, host_frame_changed, host_frame_from_work_area,
-        preserve_host_center_within_work_area, preserve_host_origin,
-        preserve_host_origin_within_work_area, reconcile_host_frame,
-        resolve_search_host_target_frame, resolve_search_host_target_frame_with_origin,
-        scale_factor_from_dpi, PhysicalHostFrame, PhysicalHostOrigin, PhysicalWorkArea,
-        SearchHostPlacement, SearchHostRefreshRuntime, SEARCH_HOST_VISUAL_OUTSET_LOGICAL,
+        desktop_work_area, host_frame_changed, host_frame_from_work_area, reconcile_host_frame,
+        scale_factor_from_dpi, stationary_host_frame_for_panel, PhysicalHostFrame,
+        PhysicalWorkArea, SearchHostRefreshRuntime,
     };
+    #[test]
+    fn user_keeps_the_native_viewport_stationary_when_resizing_maximizing_or_restoring() {
+        let area = PhysicalWorkArea {
+            left: -1920,
+            top: -120,
+            right: 1920,
+            bottom: 1080,
+        };
+        let host = host_frame_from_work_area(area).unwrap();
+        for scale in [1.0, 1.5, 2.0] {
+            for (width, height) in [(750.0, 60.0), (800.0, 660.0)] {
+                let idle = stationary_host_frame_for_panel(area, width, height, scale).unwrap();
+                assert_eq!(idle, host);
+                assert_eq!(
+                    reconcile_host_frame(
+                        host,
+                        idle,
+                        |_| Err("A visible native viewport must not move".into()),
+                        || Ok(host)
+                    )
+                    .unwrap(),
+                    host
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn user_can_drag_across_negative_display_coordinates_without_reallocating_the_host() {
+        let desktop = desktop_work_area([
+            PhysicalWorkArea {
+                left: -1920,
+                top: -120,
+                right: 0,
+                bottom: 920,
+            },
+            PhysicalWorkArea {
+                left: 0,
+                top: 0,
+                right: 3840,
+                bottom: 2080,
+            },
+        ])
+        .unwrap();
+        assert_eq!(
+            host_frame_from_work_area(desktop).unwrap(),
+            PhysicalHostFrame {
+                x: -1920,
+                y: -120,
+                width: 5760,
+                height: 2200,
+            }
+        );
+    }
+
+    #[test]
+    fn user_gets_an_error_instead_of_an_invalid_native_frame_when_displays_are_unavailable() {
+        assert!(desktop_work_area([]).is_err());
+        assert!(desktop_work_area([PhysicalWorkArea {
+            left: 100,
+            top: 0,
+            right: 0,
+            bottom: 100
+        }])
+        .is_err());
+        assert!(desktop_work_area([PhysicalWorkArea {
+            left: i32::MIN,
+            top: 0,
+            right: i32::MAX,
+            bottom: 100
+        }])
+        .is_err());
+    }
     #[cfg(target_os = "windows")]
     #[test]
     fn win32_bool_result_preserves_action_context() {
@@ -851,111 +769,15 @@ mod tests {
             bottom: 1040,
         };
         for scale in [1.0, 1.5] {
-            let idle = bounded_host_frame_for_panel(area, 750.0, 60.0, scale).unwrap();
-            let expanded = bounded_host_frame_for_panel(area, 750.0, 660.0, scale).unwrap();
+            let idle = stationary_host_frame_for_panel(area, 750.0, 60.0, scale).unwrap();
+            let expanded = stationary_host_frame_for_panel(area, 750.0, 660.0, scale).unwrap();
             assert_eq!(idle, expanded);
         }
     }
 
     #[test]
-    fn user_keeps_dragged_origin_during_growth_but_restores_inside_the_monitor() {
-        let area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-        let target = bounded_host_frame_for_panel(area, 750.0, 300.0, 1.0).unwrap();
-        let dragged = PhysicalHostFrame {
-            x: 100,
-            y: 80,
-            ..target
-        };
-        let growing = resolve_search_host_target_frame(
-            dragged,
-            target,
-            area,
-            SearchHostPlacement::PreserveOrigin,
-            None,
-        )
-        .unwrap();
-        assert_eq!(growing, dragged);
-        let restored = resolve_search_host_target_frame(
-            target,
-            target,
-            area,
-            SearchHostPlacement::Restore,
-            Some(dragged),
-        )
-        .unwrap();
-        assert_eq!(restored.y, area.top);
-        assert_eq!(restored.x, dragged.x);
-        assert_eq!(
-            preserve_host_origin_within_work_area(dragged, target, area).y,
-            area.top
-        );
-    }
-
-    #[test]
-    fn user_keeps_an_offscreen_origin_when_content_or_width_changes_in_the_same_viewport() {
-        let area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-        let current = bounded_host_frame_for_panel(area, 750.0, 290.0, 1.0).unwrap();
-        let target = bounded_host_frame_for_panel(area, 800.0, 660.0, 1.0).unwrap();
-        for (x, y) in [(-500, 0), (1800, 0), (0, -600), (0, 900)] {
-            let dragged = PhysicalHostFrame { x, y, ..current };
-            for placement in [
-                SearchHostPlacement::PreserveOrigin,
-                SearchHostPlacement::PreserveCenter,
-            ] {
-                let accepted =
-                    resolve_search_host_target_frame(dragged, target, area, placement, None)
-                        .unwrap();
-                assert_eq!((accepted.x, accepted.y), (x, y));
-                assert_eq!(
-                    (accepted.width, accepted.height),
-                    (target.width, target.height)
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn user_given_a_large_shadow_when_opening_then_keeps_content_width_at_150_percent() {
-        let area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 2560,
-            bottom: 1400,
-        };
-        let frame = bounded_host_frame_for_panel(area, 750.0, 60.0, 1.5)
-            .expect("bounded default host frame");
-
-        assert_eq!(
-            frame,
-            PhysicalHostFrame {
-                x: 573,
-                y: 0,
-                width: 1413,
-                height: 1400,
-            }
-        );
-        assert_ne!(frame, host_frame_from_work_area(area).unwrap());
-        assert_eq!(
-            frame.width,
-            (750.0_f64 * 1.5).ceil() as i32
-                + 2 * (SEARCH_HOST_VISUAL_OUTSET_LOGICAL * 1.5).ceil() as i32
-        );
-        assert_eq!(frame.height, area.bottom - area.top);
-    }
-
-    #[test]
     fn bounded_host_clamps_oversized_panel_origin_to_work_area() {
-        let frame = bounded_host_frame_for_panel(
+        let frame = stationary_host_frame_for_panel(
             PhysicalWorkArea {
                 left: -1920,
                 top: -120,
@@ -982,7 +804,7 @@ mod tests {
             right: 1920,
             bottom: 1040,
         };
-        let frame = bounded_host_frame_for_panel(area, 750.0, 660.0, 1.5).unwrap();
+        let frame = stationary_host_frame_for_panel(area, 750.0, 660.0, 1.5).unwrap();
         assert!(frame.y + frame.height <= area.bottom);
     }
 
@@ -1007,7 +829,7 @@ mod tests {
             (750.0, 60.0, f64::NAN),
         ] {
             assert!(
-                bounded_host_frame_for_panel(area, width, height, scale_factor).is_err(),
+                stationary_host_frame_for_panel(area, width, height, scale_factor).is_err(),
                 "expected rejection for panel {width}x{height} at scale {scale_factor}"
             );
         }
@@ -1030,128 +852,6 @@ mod tests {
                 ..current
             }
         ));
-    }
-
-    #[test]
-    fn host_resize_preserves_the_current_dragged_origin() {
-        let current = PhysicalHostFrame {
-            x: -1800,
-            y: 32,
-            width: 1269,
-            height: 258,
-        };
-        let centered_target = PhysicalHostFrame {
-            x: -1695,
-            y: 0,
-            width: 1269,
-            height: 900,
-        };
-
-        assert_eq!(
-            preserve_host_origin(current, centered_target),
-            PhysicalHostFrame {
-                x: -1800,
-                y: 32,
-                width: 1269,
-                height: 900,
-            }
-        );
-    }
-
-    #[test]
-    fn host_resize_clamps_a_dragged_origin_when_the_expanded_frame_would_leave_work_area() {
-        let current = PhysicalHostFrame {
-            x: 300,
-            y: 900,
-            width: 1269,
-            height: 258,
-        };
-        let centered_target = PhysicalHostFrame {
-            x: 325,
-            y: 0,
-            width: 1269,
-            height: 548,
-        };
-        let work_area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-
-        assert_eq!(
-            preserve_host_origin_within_work_area(current, centered_target, work_area),
-            PhysicalHostFrame {
-                x: 300,
-                y: 532,
-                width: 1269,
-                height: 548,
-            }
-        );
-    }
-
-    #[test]
-    fn host_resize_preserves_the_current_center_when_requested() {
-        let current = PhysicalHostFrame {
-            x: 300,
-            y: 300,
-            width: 1269,
-            height: 258,
-        };
-        let target = PhysicalHostFrame {
-            x: 325,
-            y: 0,
-            width: 1269,
-            height: 600,
-        };
-        let work_area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-
-        assert_eq!(
-            preserve_host_center_within_work_area(current, target, work_area),
-            PhysicalHostFrame {
-                x: 300,
-                y: 129,
-                width: 1269,
-                height: 600,
-            }
-        );
-    }
-
-    #[test]
-    fn host_resize_clamps_the_centered_origin_to_the_work_area() {
-        let current = PhysicalHostFrame {
-            x: 300,
-            y: 0,
-            width: 1269,
-            height: 258,
-        };
-        let target = PhysicalHostFrame {
-            x: 325,
-            y: 0,
-            width: 1269,
-            height: 1000,
-        };
-        let work_area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-
-        assert_eq!(
-            preserve_host_center_within_work_area(current, target, work_area),
-            PhysicalHostFrame {
-                x: 300,
-                y: 0,
-                width: 1269,
-                height: 1000,
-            }
-        );
     }
 
     #[test]
@@ -1206,346 +906,5 @@ mod tests {
         assert!(!runtime.try_schedule());
         runtime.complete();
         assert!(runtime.try_schedule());
-    }
-
-    #[test]
-    fn user_keeps_the_requested_negative_origin_when_resizing_on_a_left_monitor() {
-        let area = PhysicalWorkArea {
-            left: -1920,
-            top: -120,
-            right: 0,
-            bottom: 1080,
-        };
-        let current = PhysicalHostFrame {
-            x: -1700,
-            y: 100,
-            width: 900,
-            height: 400,
-        };
-        let target = bounded_host_frame_for_panel(area, 800.0, 350.0, 1.5).unwrap();
-
-        let resized = resolve_search_host_target_frame_with_origin(
-            current,
-            target,
-            area,
-            SearchHostPlacement::PreserveOrigin,
-            None,
-            Some(PhysicalHostOrigin { x: -1800, y: -80 }),
-        )
-        .unwrap();
-
-        assert_eq!(
-            resized,
-            PhysicalHostFrame {
-                x: -1800,
-                y: -120,
-                width: 1488,
-                height: 1200,
-            }
-        );
-    }
-
-    #[test]
-    fn user_keeps_the_requested_origin_outside_the_work_area_in_an_unchanged_viewport() {
-        let area = PhysicalWorkArea {
-            left: -1920,
-            top: -120,
-            right: 0,
-            bottom: 1080,
-        };
-        let target = bounded_host_frame_for_panel(area, 800.0, 350.0, 1.5).unwrap();
-
-        for origin in [
-            PhysicalHostOrigin { x: -3000, y: -120 },
-            PhysicalHostOrigin { x: 100, y: -120 },
-        ] {
-            let resized = resolve_search_host_target_frame_with_origin(
-                target,
-                target,
-                area,
-                SearchHostPlacement::PreserveOrigin,
-                None,
-                Some(origin),
-            )
-            .unwrap();
-
-            assert_eq!((resized.x, resized.y), (origin.x, origin.y));
-            assert_eq!((resized.width, resized.height), (1488, 1200));
-        }
-    }
-
-    #[test]
-    fn user_keeps_existing_placements_when_no_explicit_origin_is_requested() {
-        let area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-        let current = PhysicalHostFrame {
-            x: 200,
-            y: 300,
-            width: 900,
-            height: 400,
-        };
-        let target = bounded_host_frame_for_panel(area, 800.0, 350.0, 1.0).unwrap();
-
-        for placement in [
-            SearchHostPlacement::PreserveOrigin,
-            SearchHostPlacement::PreserveCenter,
-            SearchHostPlacement::Idle,
-            SearchHostPlacement::WorkArea,
-            SearchHostPlacement::Restore,
-        ] {
-            assert_eq!(
-                resolve_search_host_target_frame_with_origin(
-                    current,
-                    target,
-                    area,
-                    placement,
-                    Some(current),
-                    None,
-                ),
-                resolve_search_host_target_frame(current, target, area, placement, Some(current)),
-            );
-        }
-    }
-
-    #[test]
-    fn work_area_placement_uses_the_full_work_area() {
-        let current = PhysicalHostFrame {
-            x: 300,
-            y: 40,
-            width: 1269,
-            height: 258,
-        };
-        let work_area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-        let idle = PhysicalHostFrame {
-            x: 325,
-            y: 0,
-            width: 1269,
-            height: 258,
-        };
-        assert_eq!(
-            resolve_search_host_target_frame(
-                current,
-                idle,
-                work_area,
-                SearchHostPlacement::WorkArea,
-                None
-            )
-            .unwrap(),
-            host_frame_from_work_area(work_area).unwrap()
-        );
-    }
-
-    #[test]
-    fn idle_placement_uses_the_canonical_bounded_frame() {
-        let current = PhysicalHostFrame {
-            x: 300,
-            y: 300,
-            width: 1269,
-            height: 900,
-        };
-        let work_area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-        let idle = PhysicalHostFrame {
-            x: 325,
-            y: 0,
-            width: 1269,
-            height: 258,
-        };
-        assert_eq!(
-            resolve_search_host_target_frame(
-                current,
-                idle,
-                work_area,
-                SearchHostPlacement::Idle,
-                None
-            )
-            .unwrap(),
-            idle
-        );
-    }
-
-    #[test]
-    fn user_restores_saved_placement_with_current_monitor_dimensions() {
-        let current = PhysicalHostFrame {
-            x: 0,
-            y: 0,
-            width: 1920,
-            height: 1080,
-        };
-        let work_area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
-        };
-        let idle = PhysicalHostFrame {
-            x: 325,
-            y: 0,
-            width: 1269,
-            height: 258,
-        };
-        let saved = PhysicalHostFrame {
-            x: 280,
-            y: 48,
-            width: 1269,
-            height: 420,
-        };
-        assert_eq!(
-            resolve_search_host_target_frame(
-                current,
-                idle,
-                work_area,
-                SearchHostPlacement::Restore,
-                Some(saved)
-            )
-            .unwrap(),
-            PhysicalHostFrame {
-                x: saved.x,
-                y: saved.y,
-                ..idle
-            }
-        );
-        assert_eq!(
-            resolve_search_host_target_frame(
-                current,
-                idle,
-                work_area,
-                SearchHostPlacement::Restore,
-                None
-            )
-            .unwrap(),
-            idle
-        );
-    }
-
-    #[test]
-    fn user_restores_within_the_work_area_after_switching_to_a_shorter_monitor() {
-        let area = PhysicalWorkArea {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1040,
-        };
-        let saved = PhysicalHostFrame {
-            x: 1700,
-            y: 78,
-            width: 1269,
-            height: 1443,
-        };
-        let idle = bounded_host_frame_for_panel(area, 750.0, 850.0, 1.5).unwrap();
-        let restored = resolve_search_host_target_frame(
-            host_frame_from_work_area(area).unwrap(),
-            idle,
-            area,
-            SearchHostPlacement::Restore,
-            Some(saved),
-        )
-        .unwrap();
-        assert!(restored.x >= area.left && restored.y >= area.top);
-        assert!(restored.x + restored.width <= area.right);
-        assert!(restored.y + restored.height <= area.bottom);
-        assert_eq!((restored.width, restored.height), (idle.width, idle.height));
-    }
-
-    #[test]
-    fn user_returns_to_the_original_frame_after_repeated_maximize_requests() {
-        let runtime = SearchHostRefreshRuntime::new();
-        let first = PhysicalHostFrame {
-            x: 10,
-            y: 20,
-            width: 800,
-            height: 400,
-        };
-        let second = PhysicalHostFrame {
-            x: 0,
-            y: 0,
-            width: 1920,
-            height: 1080,
-        };
-        runtime
-            .apply_placement(first, SearchHostPlacement::WorkArea, |_| Ok(()))
-            .unwrap();
-        runtime
-            .apply_placement(second, SearchHostPlacement::WorkArea, |_| Ok(()))
-            .unwrap();
-        assert!(runtime.is_work_area_host());
-        assert_eq!(
-            runtime
-                .apply_placement(second, SearchHostPlacement::Restore, Ok)
-                .unwrap(),
-            Some(first)
-        );
-        assert!(!runtime.is_work_area_host());
-        assert_eq!(
-            runtime
-                .apply_placement(second, SearchHostPlacement::Restore, Ok)
-                .unwrap(),
-            None
-        );
-    }
-
-    #[test]
-    fn user_can_retry_restore_or_reset_after_native_placement_fails() {
-        let saved = PhysicalHostFrame {
-            x: 10,
-            y: 20,
-            width: 800,
-            height: 400,
-        };
-        for placement in [SearchHostPlacement::Restore, SearchHostPlacement::Idle] {
-            let runtime = SearchHostRefreshRuntime::new();
-            runtime
-                .apply_placement(saved, SearchHostPlacement::WorkArea, |_| Ok(()))
-                .unwrap();
-            let result: Result<(), String> =
-                runtime.apply_placement(saved, placement, |_| Err("apply failed".into()));
-            assert_eq!(result, Err("apply failed".into()));
-            assert!(runtime.is_work_area_host());
-            let restored = runtime
-                .apply_placement(saved, SearchHostPlacement::Restore, Ok)
-                .unwrap();
-            assert_eq!(restored, Some(saved));
-            assert!(!runtime.is_work_area_host());
-        }
-    }
-
-    #[test]
-    fn user_keeps_bounded_mode_after_maximize_fails() {
-        let runtime = SearchHostRefreshRuntime::new();
-        let current = PhysicalHostFrame {
-            x: 10,
-            y: 20,
-            width: 800,
-            height: 400,
-        };
-        let result: Result<(), String> =
-            runtime.apply_placement(current, SearchHostPlacement::WorkArea, |_| {
-                Err("apply failed".into())
-            });
-        assert_eq!(result, Err("apply failed".into()));
-        assert!(!runtime.is_work_area_host());
-        runtime
-            .apply_placement(current, SearchHostPlacement::WorkArea, |_| Ok(()))
-            .unwrap();
-        assert!(runtime.is_work_area_host());
-        assert_eq!(
-            runtime
-                .apply_placement(current, SearchHostPlacement::Restore, Ok)
-                .unwrap(),
-            Some(current)
-        );
     }
 }

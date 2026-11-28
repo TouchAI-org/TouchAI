@@ -1,6 +1,6 @@
 <!--
   AskUserPanel - top-level shell for the unified "ask user" UI.
-  Placed in document flow between ConversationPanel and the input bar.
+  The composer anchors this shell over the conversation, like its result pickers.
   Approvals use explicit actions; questions and confirmations retain their choice flow.
 -->
 
@@ -22,14 +22,18 @@
                 :key="current.id"
                 :request="current.payload"
                 :request-id="current.id"
+                :created-at="current.createdAt"
                 :armed="approvalArmed"
+                :max-height="maxHeight"
                 @decide="handleApprovalDecision"
             />
             <AskUserQuestions
                 v-else
                 ref="questionsBodyRef"
                 :questions="mappedQuestions"
+                :submit-on-select="current.kind === 'confirm'"
                 :floating="floating"
+                :max-height="maxHeight"
                 :answers="controlledAnswers"
                 @update:answers="controlledAnswers = $event"
                 @complete="handleComplete"
@@ -64,10 +68,12 @@
     interface Props {
         /** Float above the composer instead of taking a row below the conversation. */
         floating?: boolean;
+        maxHeight?: number;
     }
 
     withDefaults(defineProps<Props>(), {
         floating: false,
+        maxHeight: undefined,
     });
 
     const store = useAskUserStore();

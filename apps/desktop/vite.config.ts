@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import monacoEditorEsmPlugin from 'vite-plugin-monaco-editor-esm'
 
+import { widgetScrollbarsPlugin } from './scripts/widget-scrollbars-plugin.ts'
 import { createDesktopVitePlugins } from './vite.shared-plugins.mjs'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
@@ -67,7 +68,7 @@ const chunkGroups = [
 ] as const
 
 export default defineConfig({
-  cacheDir: resolve(__dirname, '.vite-cache'),
+  cacheDir: process.env.TOUCHAI_VITE_CACHE || resolve(__dirname, '.vite-cache'),
   optimizeDeps: {
     include: [
       '@tauri-apps/api/app',
@@ -93,6 +94,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    widgetScrollbarsPlugin(),
     monacoEditorEsmPlugin({
       languageWorkers: [],
       customWorkers: [

@@ -131,7 +131,7 @@ export function resolveSearchWindowHeightPolicy(
     return {
         hasManagedPanel,
         autoResizeEnabled: true,
-        respectManualOverride: hasConversationPanel && !askUserOpen && !input.imagePreviewOpen,
+        respectManualOverride: hasConversationPanel && !input.imagePreviewOpen,
         allowHeightOverride: hasConversationPanel || askUserOpen,
     };
 }

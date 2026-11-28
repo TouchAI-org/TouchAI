@@ -106,6 +106,7 @@ const {
 vi.mock('@tauri-apps/api/window', () => ({
     getCurrentWindow: () => currentWindowMock,
     currentMonitor: currentMonitorMock,
+    monitorFromPoint: currentMonitorMock,
 }));
 
 vi.mock('@/platform/native', () => ({
@@ -244,6 +245,7 @@ describe('useSearchWindowResize', () => {
         currentWindowMock.maximize.mockResolvedValue(undefined);
         currentWindowMock.unmaximize.mockResolvedValue(undefined);
         vi.stubGlobal('innerHeight', 1080);
+        vi.stubGlobal('innerWidth', 1920);
         currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: 0 });
         currentWindowMock.outerSize.mockResolvedValue({
             width: 750 + SEARCH_WINDOW_VISUAL_OUTSET * 2,
@@ -387,6 +389,53 @@ describe('useSearchWindowResize', () => {
             }
             await nextTick();
             expect(mounted.result.skillPickerMaxHeight.value).toBeCloseTo(223.2);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it.each([
+        { panelHeight: 420, editorHeight: 60, expected: 315 },
+        { panelHeight: 600, editorHeight: 60, expected: 450 },
+        { panelHeight: 420, editorHeight: 140, expected: 279 },
+    ])(
+        'user given a $panelHeight px conversation when questions open above a $editorHeight px editor then keeps the panel within three quarters of the window and the available space',
+        async ({ panelHeight, editorHeight, expected }) => {
+            const input = createMeasuredElement(editorHeight);
+            const { mounted } = await mount({
+                inputArea: ref(input.element),
+                floatingPicker: ref(true),
+                sessionCount: ref(1),
+                askUserOpen: ref(true),
+            });
+            await flushLifecycle();
+            nativeMock.window.getSearchWindowState.mockResolvedValue(
+                createWindowState({ currentHeight: panelHeight })
+            );
+            await mounted.result.syncWindowState();
+            try {
+                expect(mounted.result.askUserMaxHeight.value).toBe(expected);
+                expect(mounted.result.currentHeight.value).toBe(panelHeight);
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
+
+    it('user given a question panel when maximizing and restoring then follows the visible window height rather than the transparent host', async () => {
+        const { mounted } = await mount({
+            inputArea: ref(createMeasuredElement(60).element),
+            sessionCount: ref(1),
+            askUserOpen: ref(true),
+        });
+        await flushLifecycle();
+        try {
+            await mounted.result.playSessionExpandAnimation(600);
+            expect(mounted.result.askUserMaxHeight.value).toBe(450);
+            await mounted.result.toggleMaximize();
+            expect(mounted.result.askUserMaxHeight.value).toBe(810);
+            await mounted.result.toggleMaximize();
+            expect(mounted.result.askUserMaxHeight.value).toBe(450);
         } finally {
             mounted.unmount();
         }
@@ -597,15 +646,16 @@ describe('useSearchWindowResize', () => {
     });
 
     it.each([false, true])(
-        'user given a manually sized window with monitor host %s when approval opens then sees the full approval panel',
+        'user given a manually sized window with monitor host %s when approval opens then keeps the conversation geometry',
         async (monitorHost) => {
             const askUserOpen = ref(false);
-            const measured = createMeasuredElement(60);
+            const measured = createMeasuredElement(420);
             const { mounted, target, sessionCount } = await mount({ askUserOpen });
             await flushLifecycle();
             sessionCount.value = 1;
             let state = createWindowState({
                 monitorHost,
+                currentHeight: 420,
                 heightMode: SearchWindowHeightMode.ManualOverride,
             });
             nativeMock.window.getSearchWindowState.mockImplementation(async () => state);
@@ -632,13 +682,13 @@ describe('useSearchWindowResize', () => {
             target.value = measured.element;
             await flushLifecycle();
 
-            measured.setHeight(324);
+            measured.setHeight(620);
             askUserOpen.value = true;
             await flushLifecycle();
             await advanceMeasurementTimers();
 
-            expect(mounted.result.cardHeight.value).toBe(324);
-            expect(state.currentHeight).toBe(324);
+            expect(mounted.result.cardHeight.value).toBe(420);
+            expect(state.currentHeight).toBe(420);
             mounted.unmount();
         }
     );
@@ -965,10 +1015,10 @@ describe('useSearchWindowResize', () => {
 
         expect(mounted.result.panelStyle.value).toMatchObject({
             position: 'fixed',
-            width: 'auto',
+            width: '750px',
             height: '60px',
-            left: '96px',
-            right: '96px',
+            left: '585px',
+            right: 'auto',
             top: '510px',
             bottom: 'auto',
         });
@@ -977,7 +1027,7 @@ describe('useSearchWindowResize', () => {
         mounted.unmount();
     });
 
-    it('user sees native bounds follow dragging and recovers the original size when cancelling', async () => {
+    it('user sees the panel follow resizing and recovers the original size when cancelling', async () => {
         const { mounted } = await mount();
 
         await flushLifecycle();
@@ -995,7 +1045,7 @@ describe('useSearchWindowResize', () => {
         expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledWith(
             expect.objectContaining({
                 to: { width: 760, height: 320 },
-                physicalOrigin: { x: 10, y: 0 },
+                physicalOrigin: { x: 10, y: 20 },
                 placement: 'preserve-origin',
             })
         );
@@ -1009,7 +1059,7 @@ describe('useSearchWindowResize', () => {
         await mounted.result.cancelLogicalPanelResize({ x: 10, y: 20 });
         expect(lastCommit()).toMatchObject({
             to: { width: 760, height: 320 },
-            physicalOrigin: { x: 10, y: 0 },
+            physicalOrigin: { x: 10, y: 20 },
             auto: true,
             respectManualOverride: false,
         });
@@ -1019,7 +1069,7 @@ describe('useSearchWindowResize', () => {
         mounted.unmount();
     });
 
-    it('toggles the work-area placement when maximizing a bounded host', async () => {
+    it('user maximizes and restores within the same native viewport', async () => {
         const { mounted } = await mount();
 
         await flushLifecycle();
@@ -1027,10 +1077,147 @@ describe('useSearchWindowResize', () => {
 
         await mounted.result.toggleMaximize();
 
-        expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledWith(
-            expect.objectContaining({ placement: 'work-area' })
-        );
+        expect(mounted.result.panelStyle.value).toMatchObject({
+            left: '0px',
+            top: '0px',
+            width: '1920px',
+            height: '1080px',
+        });
+        await mounted.result.toggleMaximize();
+        expect(mounted.result.panelStyle.value).toMatchObject({
+            left: '585px',
+            top: '510px',
+            width: '750px',
+            height: '60px',
+        });
+        expect(nativeMock.window.commitSearchPanelResize).not.toHaveBeenCalled();
+        expect(currentWindowMock.setPosition).not.toHaveBeenCalled();
 
+        mounted.unmount();
+    });
+
+    it('user keeps the dragged panel centre on screen when the host DPI changes', async () => {
+        const { mounted } = await mount();
+        await flushLifecycle();
+        await mounted.result.beginPanelDrag();
+        mounted.result.movePanelDrag(100, 40);
+        await mounted.result.endPanelDrag(false);
+        windowScaleMock.emit(1.5);
+        await vi.advanceTimersByTimeAsync(150);
+        const style = mounted.result.panelStyle.value;
+        expect((Number.parseFloat(style.left) + 375) * 1.5).toBeCloseTo(1060);
+        expect((Number.parseFloat(style.top) + 30) * 1.5).toBeCloseTo(580);
+        mounted.unmount();
+    });
+
+    it('user restores with the new default width after changing it while maximized', async () => {
+        const defaultSize = ref({ width: 750, height: 60 });
+        let state = createWindowState();
+        nativeMock.window.getSearchWindowState.mockImplementation(async () => state);
+        nativeMock.window.resetSearchWindowBounds.mockImplementation(async () => {
+            state = createWindowState({
+                currentWidth: defaultSize.value.width,
+                currentHeight: defaultSize.value.height,
+            });
+        });
+        const { mounted } = await mount({ defaultSize });
+        await flushLifecycle();
+        try {
+            await mounted.result.toggleMaximize();
+            defaultSize.value = { width: 900, height: 60 };
+            await flushLifecycle();
+            expect(mounted.result.panelStyle.value.width).toBe('1920px');
+            await mounted.result.toggleMaximize();
+            expect(mounted.result.panelStyle.value.width).toBe('900px');
+            expect(mounted.result.effectiveWindowMaximized.value).toBe(false);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it.each([false, true])(
+        'user given a panel maximized %s when its display disconnects then can still reach and restore it',
+        async (maximized) => {
+            vi.stubGlobal('innerWidth', 3840);
+            const { mounted } = await mount();
+            await flushLifecycle();
+            try {
+                await mounted.result.beginPanelDrag();
+                mounted.result.movePanelDrag(1920, 0);
+                currentMonitorMock.mockResolvedValue({
+                    workArea: { position: { x: 1920, y: 0 }, size: { width: 1920, height: 1080 } },
+                });
+                await mounted.result.endPanelDrag(false);
+                expect(Number.parseFloat(mounted.result.panelStyle.value.left)).toBeGreaterThan(
+                    1920
+                );
+                if (maximized) await mounted.result.toggleMaximize();
+
+                // Tauri uses MONITOR_DEFAULTTONULL for a point on a removed display.
+                currentMonitorMock.mockImplementation(async (...point: number[]) =>
+                    point.length > 0
+                        ? null
+                        : {
+                              workArea: {
+                                  position: { x: 0, y: 0 },
+                                  size: { width: 1920, height: 1080 },
+                              },
+                          }
+                );
+                vi.stubGlobal('innerWidth', 1920);
+                windowResizeMock.emit(1920, 1080);
+                await vi.advanceTimersByTimeAsync(150);
+                if (maximized) await mounted.result.toggleMaximize();
+                const style = mounted.result.panelStyle.value;
+                expect(Number.parseFloat(style.left)).toBeGreaterThanOrEqual(0);
+                expect(
+                    Number.parseFloat(style.left) + Number.parseFloat(style.width)
+                ).toBeLessThanOrEqual(1920);
+                expect(Number.parseFloat(style.top)).toBeGreaterThanOrEqual(0);
+                expect(
+                    Number.parseFloat(style.top) + Number.parseFloat(style.height)
+                ).toBeLessThanOrEqual(1080);
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
+
+    it('user ends a drag with native size constraints following the new panel position', async () => {
+        const { mounted } = await mount();
+        await flushLifecycle();
+        try {
+            await mounted.result.beginPanelDrag();
+            mounted.result.movePanelDrag(100, 40);
+            await mounted.result.endPanelDrag(false);
+            expect(lastCommit()).toMatchObject({
+                from: { width: 750, height: 60 },
+                to: { width: 750, height: 60 },
+                auto: true,
+                physicalOrigin: { x: 589, y: 454 },
+            });
+            expect(mounted.result.panelStyle.value).toMatchObject({
+                left: '685px',
+                top: '550px',
+                width: '750px',
+                height: '60px',
+            });
+            expect(currentWindowMock.setPosition).not.toHaveBeenCalled();
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user keeps the dragged panel at the same physical position when a left display is added', async () => {
+        const { mounted } = await mount();
+        await flushLifecycle();
+        await mounted.result.beginPanelDrag();
+        mounted.result.movePanelDrag(100, 40);
+        await mounted.result.endPanelDrag(false);
+        currentWindowMock.outerPosition.mockResolvedValue({ x: -1920, y: 0 });
+        windowMoveMock.emit(-1920, 0);
+        await vi.advanceTimersByTimeAsync(150);
+        expect(Number.parseFloat(mounted.result.panelStyle.value.left) - 1920).toBe(685);
         mounted.unmount();
     });
 
@@ -1052,16 +1239,17 @@ describe('useSearchWindowResize', () => {
     });
 
     it('user returns to compact mode when a reset interrupts a delayed maximize', async () => {
-        const { mounted } = await mount();
+        const preparePanelTransition = vi.fn<() => Promise<void>>(async () => undefined);
+        const { mounted } = await mount({ preparePanelTransition });
         await flushLifecycle();
-        let acknowledge!: (state: ReturnType<typeof createWindowState>) => void;
-        nativeMock.window.commitSearchPanelResize.mockImplementationOnce(
+        let acknowledge!: () => void;
+        preparePanelTransition.mockImplementationOnce(
             () => new Promise((resolve) => (acknowledge = resolve))
         );
         const maximize = mounted.result.toggleMaximize();
         await flushLifecycle();
         const reset = mounted.result.resetSearchWindowBounds();
-        acknowledge(createWindowState());
+        acknowledge();
         await Promise.all([maximize, reset]);
 
         expect(mounted.result.effectiveWindowMaximized.value).toBe(false);
@@ -1082,10 +1270,65 @@ describe('useSearchWindowResize', () => {
 
         expect(mounted.result.effectiveWindowMaximized.value).toBe(true);
         await mounted.result.toggleMaximize();
-        expect(lastCommit()?.placement).toBe('restore');
         expect(mounted.result.effectiveWindowMaximized.value).toBe(false);
         mounted.unmount();
     });
+
+    it.each([60, 290])(
+        'user given a maximized conversation with saved height %s when starting anew then returns to compact search bounds',
+        async (savedHeight) => {
+            const { mounted } = await mount({ sessionCount: ref(1) });
+            await flushLifecycle();
+            try {
+                await mounted.result.playSessionExpandAnimation(savedHeight);
+                await mounted.result.toggleMaximize();
+                expect(mounted.result.panelStyle.value.width).toBe('1920px');
+
+                expect(await mounted.result.collapseSessionToIdle()).toBe(true);
+                expect(mounted.result.effectiveWindowMaximized.value).toBe(false);
+                expect(mounted.result.panelStyle.value).toMatchObject({
+                    left: '585px',
+                    top: '510px',
+                    width: '750px',
+                    height: '60px',
+                });
+                expect(mounted.result.nativeRegionViewport.value).toBeNull();
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
+
+    it.each(['maximizing', 'restoring'])(
+        'user given a conversation that is %s when starting anew then cancels the old transition and returns to compact bounds',
+        async (direction) => {
+            const preparePanelTransition = vi.fn<() => Promise<void>>(async () => undefined);
+            const { mounted } = await mount({ preparePanelTransition, sessionCount: ref(1) });
+            await flushLifecycle();
+            try {
+                if (direction === 'restoring') await mounted.result.toggleMaximize();
+                let acknowledge!: () => void;
+                preparePanelTransition.mockImplementationOnce(
+                    () => new Promise((resolve) => (acknowledge = resolve))
+                );
+                const toggle = mounted.result.toggleMaximize();
+                await flushLifecycle();
+                const collapse = mounted.result.collapseSessionToIdle();
+                acknowledge();
+                await toggle;
+
+                expect(await collapse).toBe(true);
+                expect(mounted.result.effectiveWindowMaximized.value).toBe(false);
+                expect(mounted.result.panelStyle.value).toMatchObject({
+                    width: '750px',
+                    height: '60px',
+                });
+                expect(mounted.result.nativeRegionViewport.value).toBeNull();
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
 
     it('user keeps hidden bounds stable until the surface becomes visible again', async () => {
         const resizeEnabled = ref(false);
@@ -1236,19 +1479,16 @@ describe('useSearchWindowResize', () => {
     });
 
     it('user keeps the manual frame when interrupting a card reveal', async () => {
-        let origin = { x: 0, y: 0 };
+        const origin = { x: 0, y: 0 };
         currentWindowMock.outerPosition.mockImplementation(async () => origin);
         const card = createAnimatedCard(60);
         const { mounted } = await mount({ card: ref(card.element) });
         await flushLifecycle();
         const expansion = mounted.result.playSessionExpandAnimation(290);
         await flushLifecycle();
-        nativeMock.window.commitSearchPanelResize.mockImplementationOnce(
-            async ({ to, physicalOrigin }) => {
-                origin = physicalOrigin;
-                return createWindowState({ currentWidth: to.width, currentHeight: to.height });
-            }
-        );
+        nativeMock.window.commitSearchPanelResize.mockImplementationOnce(async ({ to }) => {
+            return createWindowState({ currentWidth: to.width, currentHeight: to.height });
+        });
         mounted.result.beginLogicalPanelResize();
         const preview = mounted.result.previewLogicalPanelResize(
             { width: 800, height: 400 },
@@ -1259,7 +1499,8 @@ describe('useSearchWindowResize', () => {
         await Promise.all([expansion, preview, manualResize]);
         await vi.advanceTimersByTimeAsync(500);
 
-        expect(origin).toEqual({ x: 200, y: 0 });
+        expect(origin).toEqual({ x: 0, y: 0 });
+        expect(Number.parseFloat(mounted.result.panelStyle.value!.left)).toBe(296);
         expect(Number.parseFloat(mounted.result.panelStyle.value!.top)).toBe(396);
         expect(mounted.result.cardHeight.value).toBe(400);
         mounted.unmount();
@@ -1275,12 +1516,16 @@ describe('useSearchWindowResize', () => {
         await flushLifecycle();
         await mounted.result.playSessionExpandAnimation(290);
         await vi.advanceTimersByTimeAsync(400);
-        origin = { x: 200, y: 85 };
-        windowMoveMock.emit(origin.x, origin.y);
+        nativeMock.window.getSearchWindowState.mockResolvedValue(
+            createWindowState({ currentHeight: 290 })
+        );
+        await mounted.result.beginPanelDrag();
+        mounted.result.movePanelDrag(200, 85);
+        await mounted.result.endPanelDrag(false);
         await mounted.result.playSessionExpandAnimation(320);
         await vi.advanceTimersByTimeAsync(400);
 
-        expect(origin).toEqual({ x: 200, y: 85 });
+        expect(origin).toEqual({ x: 0, y: 0 });
         expect(origin.y + Number.parseFloat(mounted.result.panelStyle.value!.top) + 320 / 2).toBe(
             625
         );
@@ -1330,11 +1575,15 @@ describe('useSearchWindowResize', () => {
         );
         await mounted.result.syncWindowState();
         const initialStyle = { ...mounted.result.panelStyle.value };
-        currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: 500 });
-        windowMoveMock.emit(0, 500);
+        await mounted.result.beginPanelDrag();
+        mounted.result.movePanelDrag(0, 500);
+        await mounted.result.endPanelDrag(false);
         await vi.advanceTimersByTimeAsync(200);
         expect(mounted.result.cardHeight.value).toBe(660);
-        expect(mounted.result.panelStyle.value).toEqual(initialStyle);
+        expect(mounted.result.panelStyle.value).toEqual({
+            ...initialStyle,
+            top: `${Number.parseFloat(initialStyle.top) + 500}px`,
+        });
         expect(state.heightMode).toBe(SearchWindowHeightMode.ManualOverride);
         mounted.unmount();
     });
@@ -1441,22 +1690,30 @@ describe('useSearchWindowResize', () => {
             await mounted.result.syncWindowState();
             target.value = createMeasuredElement(660).element;
             await flushLifecycle();
-            await mounted.result.prepareForNativeDrag();
+            await mounted.result.beginPanelDrag();
             const initialStyle = { ...mounted.result.panelStyle.value };
             nativeMock.window.commitSearchPanelResize.mockClear();
-            origin = { x, y };
-            windowMoveMock.emit(x, y);
+            mounted.result.movePanelDrag(x, y);
             await vi.advanceTimersByTimeAsync(100);
-            await mounted.result.finishNativeDrag();
+            await mounted.result.endPanelDrag(false);
             await vi.advanceTimersByTimeAsync(200);
             await mounted.result.remeasureTargetHeight();
             await vi.advanceTimersByTimeAsync(200);
 
             expect(mounted.result.cardHeight.value).toBe(660);
-            expect(mounted.result.panelStyle.value).toEqual(initialStyle);
-            expect(origin).toEqual({ x, y });
+            expect(mounted.result.panelStyle.value).toEqual({
+                ...initialStyle,
+                left: `${Number.parseFloat(initialStyle.left) + x}px`,
+                top: `${Number.parseFloat(initialStyle.top) + y}px`,
+            });
+            expect(origin).toEqual({ x: 0, y: 0 });
             expect(state).toMatchObject({ currentWidth: 750, currentHeight: 660, heightMode });
-            expect(nativeMock.window.commitSearchPanelResize).not.toHaveBeenCalled();
+            expect(lastCommit()).toMatchObject({
+                from: { width: 750, height: 660 },
+                to: { width: 750, height: 660 },
+                auto: true,
+                respectManualOverride: true,
+            });
             mounted.unmount();
         }
     );
@@ -1610,9 +1867,11 @@ describe('useSearchWindowResize', () => {
     });
 
     it('user opens search results at their content height after dragging near the screen bottom', async () => {
-        currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: 900 });
         const { mounted, target, quickSearchOpen } = await mount();
         await flushLifecycle();
+        await mounted.result.beginPanelDrag();
+        mounted.result.movePanelDrag(0, 900);
+        await mounted.result.endPanelDrag(false);
         nativeMock.window.commitSearchPanelResize.mockImplementation(async ({ to }) =>
             createWindowState({ currentHeight: Math.max(60, to.height) })
         );
@@ -1625,15 +1884,16 @@ describe('useSearchWindowResize', () => {
         await vi.advanceTimersByTimeAsync(100);
         expect(nativeMock.window.commitSearchPanelResize.mock.calls.length).toBe(calls);
         expect(mounted.result.cardHeight.value).toBe(290);
-        expect(Number.parseFloat(mounted.result.panelStyle.value!.top)).toBe(395);
+        expect(Number.parseFloat(mounted.result.panelStyle.value!.top)).toBe(1295);
         mounted.unmount();
     });
 
     it('user keeps an almost off-screen window in place when content grows', async () => {
         const { mounted, target, quickSearchOpen } = await mount();
         await flushLifecycle();
-        currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: 1050 });
-        windowMoveMock.emit(0, 1050);
+        await mounted.result.beginPanelDrag();
+        mounted.result.movePanelDrag(0, 1050);
+        await mounted.result.endPanelDrag(false);
         await vi.advanceTimersByTimeAsync(100);
         nativeMock.window.commitSearchPanelResize.mockImplementation(async ({ to, placement }) => {
             if (placement === 'idle')
@@ -1647,10 +1907,10 @@ describe('useSearchWindowResize', () => {
         expect(nativeMock.window.commitSearchPanelResize).not.toHaveBeenCalledWith(
             expect.objectContaining({ placement: 'idle' })
         );
-        expect(await currentWindowMock.outerPosition()).toEqual({ x: 0, y: 1050 });
+        expect(await currentWindowMock.outerPosition()).toEqual({ x: 0, y: 0 });
         expect(mounted.result.cardHeight.value).toBe(290);
         const top = Number.parseFloat(mounted.result.panelStyle.value!.top);
-        expect(top + mounted.result.cardHeight.value / 2).toBe(540);
+        expect(top + mounted.result.cardHeight.value / 2).toBe(1590);
         mounted.unmount();
     });
 

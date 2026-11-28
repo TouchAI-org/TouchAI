@@ -92,6 +92,7 @@ const {
             sessionHistoryOverlayOpen: Ref<boolean>;
             handleSubmit: ReturnType<typeof vi.fn>;
             clearSession: ReturnType<typeof vi.fn>;
+            startNewSession: ReturnType<typeof vi.fn>;
             openSession: ReturnType<typeof vi.fn>;
             markHistorySelectionPending: ReturnType<typeof vi.fn>;
             abandonHistorySelection: ReturnType<typeof vi.fn>;
@@ -379,9 +380,11 @@ vi.mock('@/views/SearchView/composables/useSearchWindowResize', async () => {
                 settledWindowMaximized: resizeState.windowMaximized.settled,
                 fillConversationAvailableHeight: ref(false),
                 skillPickerMaxHeight: ref(299.5),
+                askUserMaxHeight: ref(450),
                 monitorHost: ref(false),
                 measurementHold: ref(false),
                 panelStyle: ref(undefined),
+                nativeRegionViewport: ref(null),
                 isSessionExpandAnimating: ref(false),
                 allowLogicalPanelHeightResize: ref(true),
                 toggleMaximize: vi.fn().mockResolvedValue(undefined),
@@ -622,7 +625,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
                     SessionHistoryPopover: overlayContent,
                     ConversationPanel: defineComponent({
                         name: 'ConversationPanel',
-                        emits: ['contentResize', 'pendingAction'],
+                        emits: ['contentResize', 'pendingAction', 'newSession'],
                         setup(_, { expose }) {
                             expose({ getContentHeight: () => 340, focus: vi.fn() });
                             return () => h('div', 'Conversation');
@@ -1294,6 +1297,42 @@ describe('SearchView async overlay and listener lifecycle', () => {
         expect(root.style.getPropertyValue('--search-surface-card-height')).toBe('60px');
         expect(maximized.settled.value).toBe(false);
     });
+
+    it.each([true, false])(
+        'user given a maximized conversation when creating a new session then clears it only after compact bounds are accepted (%s)',
+        async (accepted) => {
+            const wrapper = mountSearchView();
+            await flushPromises();
+            const flow = requestFlowState.current!;
+            flow.sessionHistory.value = [
+                {
+                    id: 'existing',
+                    role: 'assistant',
+                    content: 'Conversation',
+                    parts: [],
+                    timestamp: 1,
+                },
+            ];
+            flow.startNewSession.mockImplementation(() => {
+                flow.sessionHistory.value = [];
+            });
+            getSetupState(wrapper).effectiveWindowMaximized = true;
+            await nextTick();
+            const compactBounds = deferred<boolean>();
+            resizeState.collapseSessionToIdle.mockReturnValueOnce(compactBounds.promise);
+            resizeState.resetSearchWindowBounds.mockResolvedValue(accepted);
+
+            wrapper.findComponent({ name: 'ConversationPanel' }).vm.$emit('newSession');
+            for (let tick = 0; tick < 6; tick += 1) await flushPromises();
+            expect(wrapper.find('[data-testid="conversation-panel-host"]').exists()).toBe(true);
+
+            compactBounds.resolve(accepted);
+            for (let tick = 0; tick < 6; tick += 1) await flushPromises();
+            expect(wrapper.find('[data-testid="conversation-panel-host"]').exists()).toBe(
+                !accepted
+            );
+        }
+    );
 
     it('user retains the results while a failed fold recovers its native bounds', async () => {
         const setup = getSetupState(mountSearchView());

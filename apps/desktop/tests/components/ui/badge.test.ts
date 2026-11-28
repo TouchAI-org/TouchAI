@@ -18,15 +18,6 @@ const mountBadge = (props: Record<string, unknown> = {}, as = 'span') =>
     });
 
 describe('user sees a badge', () => {
-    it.each([false, true])(
-        'user sees a strong selection badge with black text when active is %s',
-        (active) => {
-            const view = mountBadge({ tone: 'strong', active }, 'button');
-            expect(view.classes()).toContain('text-text-strong');
-            expect(view.classes().sort()).toMatchSnapshot();
-            view.unmount();
-        }
-    );
     it('user given an input selection when viewing its tag then sees the shared filled compact presentation', () => {
         expect(mountBadge({ variant: 'input' }).classes().sort()).toMatchSnapshot();
     });
@@ -89,17 +80,17 @@ describe('user sees a badge', () => {
             expect(classes).toContain('min-w-0');
             expect(classes).toContain('break-words');
             expect(classes).toContain('whitespace-normal');
-            expect(classes).toContain('max-w-[5.75rem]');
+            expect(classes).toContain('max-w-23');
             expect(classes).toContain('text-2xs');
-            expect(classes).toContain('bg-card');
-            expect(classes).toContain('text-text-secondary');
+            expect(classes).toContain('bg-badge-blue');
+            expect(classes).toContain('text-badge-blue-foreground');
         });
 
         it('user sees the medium tag at its fixed width', () => {
             const classes = mountBadge({ variant: 'tag', size: 'md', tone: 'purple' }).classes();
-            expect(classes).toContain('max-w-[7.5rem]');
+            expect(classes).toContain('max-w-30');
             expect(classes).toContain('text-xs');
-            expect(classes).toContain('bg-card');
+            expect(classes).toContain('bg-badge-purple');
         });
 
         it('user sees a display tag that does not react to hover', () => {
@@ -132,7 +123,7 @@ describe('user sees a badge', () => {
                 class: 'custom',
             }).classes();
             expect(classes).toContain('custom');
-            expect(classes).toContain('bg-card');
+            expect(classes).toContain('bg-badge-blue');
         });
     });
 });

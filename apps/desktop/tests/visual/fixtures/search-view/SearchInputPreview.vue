@@ -138,7 +138,7 @@
                     v-show="fileResultsOpen || skillPicker"
                     :class="
                         conversation
-                            ? 'absolute inset-x-0 bottom-full z-20 w-full'
+                            ? 'composer-overlay'
                             : 'flex min-h-0 flex-1 flex-col justify-end'
                     "
                 >
@@ -164,6 +164,7 @@
                 </div>
             </template>
         </SearchBar>
+        <slot name="overlay" />
         <SearchOverlayHost
             :open="modelOpen"
             :anchor="anchor"

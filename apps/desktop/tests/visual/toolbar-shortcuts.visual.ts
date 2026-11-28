@@ -19,7 +19,7 @@ test('user given a quiet toolbar when deliberately holding Ctrl then sees hints 
 
     for (const cancellation of ['release', 'blur', 'hidden'] as const) {
         await page.keyboard.down('Control');
-        await page.clock.runFor(300);
+        await page.clock.runFor(200);
         await expect(background).toHaveCSS('opacity', '0');
         await expect(hint).toHaveCSS('opacity', '0');
         if (cancellation === 'release') {
@@ -45,10 +45,13 @@ test('user given a quiet toolbar when deliberately holding Ctrl then sees hints 
     }
 
     await page.keyboard.down('Control');
-    await page.clock.runFor(300);
+    await page.clock.runFor(200);
     await expect(hint).toHaveCSS('opacity', '0');
     await page.keyboard.down('Control');
-    await page.clock.runFor(100);
+    await page.clock.runFor(49);
+    await expect(hint).toHaveCSS('opacity', '0');
+    // The hold completes at 250ms; Motion applies the new style on the next frame.
+    await page.clock.runFor(33);
     await expect(hint).toHaveCSS('opacity', '1');
     await page.keyboard.up('Control');
     await page.clock.runFor(20);
@@ -70,7 +73,11 @@ test('user given the conversation toolbar when focusing each action with the key
         await expect(button).toBeFocused();
         await expect(button).toHaveCSS('outline-style', 'none');
         await expect(button).toHaveCSS('box-shadow', 'none');
-        await expect(button).toHaveCSS('background-color', 'rgb(247, 247, 244)');
+        const pressed = (await button.getAttribute('aria-pressed')) === 'true';
+        await expect(button).toHaveCSS(
+            'background-color',
+            pressed ? 'rgb(234, 233, 228)' : 'rgb(243, 242, 238)'
+        );
     }
 });
 
@@ -126,13 +133,17 @@ for (const width of [420, 750]) {
             expect(spacing.height).toBe(28);
             expect(spacing.tagHeight).toBe(20);
             expect(spacing.font).toContain('TouchAI Source Han Serif SC');
-            expect(spacing.fill).toBe('rgb(243, 242, 238)');
+            expect(spacing.fill).toBe(index === 3 ? 'rgb(229, 228, 223)' : 'rgb(239, 238, 233)');
             expect(spacing.left).toBe(spacing.right);
             expect(spacing.gap).toBeCloseTo(spacing.end, 0);
         }
         await expect(toolbar.locator('[data-slot="shortcut-background"]').first()).toHaveCSS(
             'background-color',
-            'rgb(247, 247, 244)'
+            'rgb(243, 242, 238)'
+        );
+        await expect(toolbar.locator('[data-slot="shortcut-background"]').last()).toHaveCSS(
+            'background-color',
+            'rgb(234, 233, 228)'
         );
         const expanded = await geometry();
         expect(expanded[0]!.x).toBeCloseTo(resting[0]!.x, 0);
@@ -254,7 +265,7 @@ test('user given a focused composer when holding Ctrl then sees the background p
         )
     ).toBe(true);
     const revealStart = opening.find((frame) => frame.background > 0)!.time;
-    expect(revealStart).toBeGreaterThanOrEqual(350);
+    expect(revealStart).toBeGreaterThanOrEqual(250);
     expect(closing.find((frame) => frame.background === 0)!.time).toBeLessThan(
         opening.find((frame) => frame.label === 1)!.time - revealStart
     );

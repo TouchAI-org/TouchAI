@@ -51,15 +51,16 @@
             :smooth="false"
             :busy="isLoading"
             navigation="rail"
+            scrollbar="hidden"
             :label="t('conversation.scroller.label')"
             :navigation-label="t('conversation.scroller.navigation')"
             :empty-label="t('conversation.scroller.message')"
             class="h-full"
-            viewport-class="reading-viewport bg-background-primary pt-18 pb-5"
+            viewport-class="reading-viewport bg-search-surface pt-14 pb-10"
             content-class="mx-auto flow-root min-h-0 w-full max-w-(--column-width)"
             :item-scroll-target="scrollToMessageById"
             :item-ranges="railItemRange"
-            :rail-inset-top="72"
+            :rail-inset-top="56"
             @follow-change="handleFollowChange"
             @state-change="handleScrollerStateChange"
             @content-resize="emit('contentResize', $event)"
@@ -651,6 +652,6 @@
     }
 
     .scroll-fade-overlay {
-        background: linear-gradient(to bottom, transparent, var(--color-background));
+        background: linear-gradient(to bottom, transparent, var(--color-search-surface));
     }
 </style>

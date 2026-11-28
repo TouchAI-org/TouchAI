@@ -10,12 +10,10 @@
 @import './tokens/semantic.css';
 @import './markdown.css';
 @import './motion.css';
-@import './scrollbars.css';
 @import './focus.css';
+@import '../components/ui/scroll-area/scrollbars.css';
 
 :root {
-    /* The search shell paints the same canvas as the rest of the window. */
-    --search-surface-background: var(--color-background);
     --search-surface-border: var(--color-window-border);
     --search-surface-border-width: 1px;
     --search-surface-radius: var(--radius-window);
@@ -79,50 +77,6 @@
         -ms-user-select: text;
     }
 
-    *::-webkit-scrollbar-button,
-    *::-webkit-scrollbar-button:single-button,
-    *::-webkit-scrollbar-button:double-button,
-    *::-webkit-scrollbar-button:no-button,
-    *::-webkit-scrollbar-button:decrement,
-    *::-webkit-scrollbar-button:increment,
-    *::-webkit-scrollbar-button:start,
-    *::-webkit-scrollbar-button:end,
-    *::-webkit-scrollbar-button:start:decrement,
-    *::-webkit-scrollbar-button:start:increment,
-    *::-webkit-scrollbar-button:end:decrement,
-    *::-webkit-scrollbar-button:end:increment,
-    *::-webkit-scrollbar-button:vertical:decrement,
-    *::-webkit-scrollbar-button:vertical:increment,
-    *::-webkit-scrollbar-button:vertical:start,
-    *::-webkit-scrollbar-button:vertical:end,
-    *::-webkit-scrollbar-button:vertical:start:decrement,
-    *::-webkit-scrollbar-button:vertical:start:increment,
-    *::-webkit-scrollbar-button:vertical:end:decrement,
-    *::-webkit-scrollbar-button:vertical:end:increment,
-    *::-webkit-scrollbar-button:horizontal:decrement,
-    *::-webkit-scrollbar-button:horizontal:increment,
-    *::-webkit-scrollbar-button:horizontal:start,
-    *::-webkit-scrollbar-button:horizontal:end,
-    *::-webkit-scrollbar-button:horizontal:start:decrement,
-    *::-webkit-scrollbar-button:horizontal:start:increment,
-    *::-webkit-scrollbar-button:horizontal:end:decrement,
-    *::-webkit-scrollbar-button:horizontal:end:increment {
-        -webkit-appearance: none !important;
-        appearance: none !important;
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        min-width: 0 !important;
-        min-height: 0 !important;
-        background: transparent !important;
-        border: 0 !important;
-        color: transparent !important;
-    }
-
-    *::-webkit-scrollbar-corner {
-        background: transparent !important;
-    }
-
     /* 图标线条粗细：Lucide 原生 2，这里统一调细到 1.8。
        stroke-width 在不同图标里可能挂在 path 或外层 g 上，且 SVG 继承
        盖不住子元素自带的属性，故用后代选择器覆盖根节点与全部子元素。
@@ -135,27 +89,14 @@
     .app-icon * {
         stroke-width: var(--app-icon-stroke);
     }
-
-    *::-webkit-scrollbar-button {
-        -webkit-appearance: none !important;
-        appearance: none !important;
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        min-width: 0 !important;
-        min-height: 0 !important;
-        background: transparent !important;
-        border: 0 !important;
-        color: transparent !important;
-    }
 }
 
 @layer components {
     .search-view-container {
-        background-color: var(--search-surface-background);
+        background-color: var(--color-search-surface);
     }
 
-    /* White floating panels separate from the tea canvas. */
+    /* Floating panels preserve the warmer white card surface above the paper canvas. */
     .history-popover,
     .model-dropdown-popover {
         background-color: var(--color-popover);
@@ -163,7 +104,6 @@
 
     .search-surface-elevated {
         position: relative;
-        background-color: var(--search-surface-background);
         border: var(--search-surface-border-width, 1px) solid var(--search-surface-border);
         border-radius: var(--search-surface-radius);
         box-shadow: var(--shadow-window-ambient);
@@ -184,13 +124,6 @@
         border: 0.5px solid var(--color-hairline);
     }
 
-    /*
-     * The one floating surface above the composer.
-     *
-     * Quick search, skill search, and the ask-user cards all use this recipe so a
-     * transient panel never invents a second card language (radius, fill, stroke,
-     * or elevation) next to the one already on the canvas.
-     */
     .floating-card {
         border: 1px solid var(--color-search-border);
         border-radius: var(--radius-card);
@@ -198,20 +131,33 @@
         box-shadow: var(--shadow-popover);
     }
 
-    /* Inset the scroll owner itself; padding alone cannot move a native scrollbar. */
-    .popover-scrollport {
-        @apply mx-2 mb-2 py-2;
-        --color-scrollbar-thumb: color-mix(in srgb, var(--color-search-control) 16%, transparent);
-        --color-scrollbar-thumb-hover: color-mix(
-            in srgb,
-            var(--color-search-control) 52%,
-            transparent
-        );
-        scroll-padding-block: calc(var(--spacing) * 2);
+    .composer-overlay {
+        @apply absolute bottom-full left-1/2 z-20 w-4/5 max-w-composer-overlay -translate-x-1/2 translate-y-px;
     }
 
-    .popover-scrollport:is(:hover, :focus-within) {
-        --color-scrollbar-thumb: color-mix(in srgb, var(--color-search-control) 30%, transparent);
+    /* One material for skills, files, questions and approvals above the composer. */
+    .composer-panel {
+        border: 1px solid var(--color-search-border);
+        border-bottom: 0;
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+        background-color: var(--color-search-floating-surface);
+        backdrop-filter: blur(var(--blur-search-floating));
+    }
+
+    /* Hidden overflow reserves the same native gutters in the fixed header and the list.
+     * Both remain aligned when filtering removes the list's overflow. */
+    .popover-search-header {
+        @apply shrink-0 overflow-hidden pt-2.5 pb-1;
+    }
+
+    .popover-search-header,
+    .popover-scrollport {
+        scrollbar-gutter: stable both-edges;
+    }
+
+    .popover-scrollport {
+        @apply mb-2 py-2;
+        scroll-padding-block: calc(var(--spacing) * 2);
     }
 
     /*
@@ -438,44 +384,6 @@
         @apply border-transparent bg-transparent hover:border-transparent hover:bg-surface-hover;
     }
 
-    /* Shared scrollbar skin for explicit scroll containers. */
-    .custom-scrollbar::-webkit-scrollbar {
-        width: var(--spacing-scrollbar);
-        height: var(--spacing-scrollbar);
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-track {
-        background: transparent;
-        margin: var(--spacing-scrollbar-inset);
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background-color: var(--color-scrollbar-thumb);
-        background-clip: padding-box;
-        border: var(--spacing-scrollbar-inset) solid transparent;
-        border-radius: var(--radius-control);
-        transition: background-color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-        background-color: var(--color-scrollbar-thumb-hover);
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-button,
-    .custom-scrollbar::-webkit-scrollbar-button:single-button,
-    .custom-scrollbar::-webkit-scrollbar-button:start:decrement,
-    .custom-scrollbar::-webkit-scrollbar-button:end:increment,
-    .custom-scrollbar::-webkit-scrollbar-button:vertical:start:decrement,
-    .custom-scrollbar::-webkit-scrollbar-button:vertical:end:increment,
-    .custom-scrollbar::-webkit-scrollbar-button:horizontal:start:decrement,
-    .custom-scrollbar::-webkit-scrollbar-button:horizontal:end:increment {
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        background: transparent !important;
-        border: 0 !important;
-    }
-
     .settings-scroll-fade,
     [data-scroll-fade] {
         -webkit-mask-image: linear-gradient(
@@ -492,84 +400,6 @@
             #000 calc(100% - var(--scroll-fade-bottom, 0px)),
             transparent
         );
-    }
-
-    /* 隐藏滚动条但保留滚动能力：用于不需要看见轨道的内容区 */
-    .no-scrollbar {
-        -ms-overflow-style: none;
-        scrollbar-width: none;
-    }
-
-    .no-scrollbar::-webkit-scrollbar {
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-    }
-
-    .settings-scrollbar::-webkit-scrollbar-track {
-        background: transparent;
-        margin-block: 12px;
-    }
-
-    .settings-scrollbar::-webkit-scrollbar-thumb {
-        background: var(--color-scrollbar-thumb);
-        border-radius: 2px;
-    }
-
-    .settings-scrollbar::-webkit-scrollbar-thumb:hover {
-        background: var(--color-scrollbar-thumb-hover);
-    }
-
-    .settings-scrollbar::-webkit-scrollbar-button,
-    .settings-scrollbar::-webkit-scrollbar-button:single-button,
-    .settings-scrollbar::-webkit-scrollbar-button:start:decrement,
-    .settings-scrollbar::-webkit-scrollbar-button:end:increment,
-    .settings-scrollbar::-webkit-scrollbar-button:vertical:start:decrement,
-    .settings-scrollbar::-webkit-scrollbar-button:vertical:end:increment,
-    .settings-scrollbar::-webkit-scrollbar-button:horizontal:start:decrement,
-    .settings-scrollbar::-webkit-scrollbar-button:horizontal:end:increment {
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        background: transparent !important;
-        border: 0 !important;
-    }
-
-    /* 细滚动条变体（用于小区域） */
-    .custom-scrollbar-thin::-webkit-scrollbar {
-        width: var(--spacing-scrollbar-thin);
-        height: var(--spacing-scrollbar-thin);
-    }
-
-    .custom-scrollbar-thin::-webkit-scrollbar-track {
-        background: transparent;
-        margin: var(--spacing-scrollbar-inset);
-    }
-
-    .custom-scrollbar-thin::-webkit-scrollbar-thumb {
-        background-color: var(--color-scrollbar-thumb);
-        background-clip: padding-box;
-        border: var(--spacing-scrollbar-inset) solid transparent;
-        border-radius: var(--radius-control);
-    }
-
-    .custom-scrollbar-thin::-webkit-scrollbar-thumb:hover {
-        background-color: var(--color-scrollbar-thumb-hover);
-    }
-
-    .custom-scrollbar-thin::-webkit-scrollbar-button,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:single-button,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:start:decrement,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:end:increment,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:vertical:start:decrement,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:vertical:end:increment,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:horizontal:start:decrement,
-    .custom-scrollbar-thin::-webkit-scrollbar-button:horizontal:end:increment {
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        background: transparent !important;
-        border: 0 !important;
     }
 
     /* 隐藏密码输入框的原生显示/隐藏按钮 */

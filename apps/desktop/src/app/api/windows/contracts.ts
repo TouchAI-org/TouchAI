@@ -30,6 +30,8 @@ export interface SearchWindowRegion {
     width: number;
     height: number;
     cornerRadius?: number;
+    /** Paint-only shadow around the actual interactive surface, in logical pixels. */
+    inputInset?: number;
 }
 
 export interface SearchSurfacePhysicalViewport {
@@ -97,8 +99,9 @@ export interface SearchPanelResizeCommit {
     auto?: boolean;
     /** One-shot session-open measurement may clear a stale native manual override. */
     respectManualOverride?: boolean;
-    /** Explicit host placement; omitted placement preserves the current center. */
+    /** Placement intent; Windows keeps the desktop host stationary for every intent. */
     placement?: SearchHostPlacement;
+    /** Physical origin of the panel's shadow envelope, used to select its display. */
     physicalOrigin?: { x: number; y: number };
 }
 

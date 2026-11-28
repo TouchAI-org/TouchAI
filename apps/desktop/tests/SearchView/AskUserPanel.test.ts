@@ -80,10 +80,80 @@ describe('when a tool needs the user to approve a command', () => {
         expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
         expect(wrapper.findAll('button').map((button) => button.text())).toEqual([
             'Cancel Esc',
-            'Run ↵',
+            'Run',
         ]);
 
         wrapper.unmount();
+    });
+
+    it('user given a pending approval when time passes and the panel reopens then sees elapsed waiting time without approving', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(createApprovalPayload('waiting'), resolve);
+
+        const wrapper = mount(AskUserPanel);
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 0s');
+        vi.advanceTimersByTime(65_000);
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 1m 5s');
+        expect(resolve).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+        vi.advanceTimersByTime(10_000);
+        const reopened = mount(AskUserPanel);
+        await settle();
+        expect(reopened.get('[role="timer"]').text()).toBe('Waiting 1m 15s');
+        expect(store.hasPending).toBe(true);
+        expect(resolve).not.toHaveBeenCalled();
+        reopened.unmount();
+    });
+
+    it('user given sequential approvals when cancelling the first then sees the next request own waiting duration', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const first = vi.fn();
+        const second = vi.fn();
+        store.enqueueApproval(createApprovalPayload('first-wait'), first);
+        const wrapper = mount(AskUserPanel);
+        await settle();
+        vi.advanceTimersByTime(30_000);
+        store.enqueueApproval(createApprovalPayload('second-wait'), second);
+        vi.advanceTimersByTime(5000);
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 35s');
+
+        await wrapper.get('button[data-action="reject"]').trigger('click');
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 5s');
+        expect(first).toHaveBeenCalledWith(false);
+        expect(second).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('user given a hidden approval when returning then sees the complete waiting time immediately', async () => {
+        vi.useFakeTimers();
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(createApprovalPayload('hidden-wait'), resolve);
+        const wrapper = mount(AskUserPanel);
+        try {
+            await settle();
+            visibility.mockReturnValue('hidden');
+            document.dispatchEvent(new Event('visibilitychange'));
+            await settle();
+            vi.advanceTimersByTime(90_000);
+            visibility.mockReturnValue('visible');
+            document.dispatchEvent(new Event('visibilitychange'));
+            await settle();
+            expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 1m 30s');
+            expect(resolve).not.toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+            visibility.mockRestore();
+        }
     });
 
     it('user cannot approve the command during the arming delay, only afterwards', async () => {
@@ -314,6 +384,7 @@ describe('when the assistant asks the user to choose between options', () => {
         await settle();
 
         await wrapper.findAll('[data-proximity-index]')[1]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
         await settle();
 
         expect(resolve).toHaveBeenCalledWith([
@@ -328,7 +399,7 @@ describe('when the assistant asks the user to choose between options', () => {
         wrapper.unmount();
     });
 
-    it('user gets a cancelled question reported as no answer', async () => {
+    it('user given a final question when pressing Escape then reports that question as skipped', async () => {
         const store = useAskUserStore();
         const resolve = vi.fn();
         store.enqueueQuestion([question], resolve);
@@ -339,7 +410,9 @@ describe('when the assistant asks the user to choose between options', () => {
         await wrapper.get('.ask-user-questions-root').trigger('keydown', { key: 'Escape' });
         await settle();
 
-        expect(resolve).toHaveBeenCalledWith(null);
+        expect(resolve).toHaveBeenCalledWith([
+            { questionIndex: 0, selectedLabels: [], skipped: true },
+        ]);
 
         wrapper.unmount();
     });
@@ -375,8 +448,9 @@ describe('when the user is asked several questions in a row', () => {
 
         expect(wrapper.text()).toContain('1 / 2');
 
-        // Answer the first question; the panel moves on to the second one.
+        // Confirm the first answer before moving to the next question.
         await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
         await settle();
 
         expect(wrapper.text()).toContain('Should the deploy be announced?');

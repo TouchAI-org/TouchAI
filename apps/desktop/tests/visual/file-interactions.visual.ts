@@ -43,7 +43,7 @@ for (const width of [420, 750]) {
         expect(thumbnails[0]!.top).toBe(thumbnails[1]!.top);
         expect(thumbnails[1]!.left - thumbnails[0]!.right).toBeCloseTo(1, 0);
         const bubble = page.getByTestId('user-message-bubble').first();
-        await expect(bubble).toHaveCSS('background-color', 'rgb(243, 242, 238)');
+        await expect(bubble).toHaveCSS('background-color', 'rgb(234, 233, 228)');
         expect((await images.boundingBox())!.x + (await images.boundingBox())!.width).toBeCloseTo(
             (await bubble.boundingBox())!.x + (await bubble.boundingBox())!.width,
             0
