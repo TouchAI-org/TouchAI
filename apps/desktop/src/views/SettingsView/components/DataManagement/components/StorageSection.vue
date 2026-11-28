@@ -55,6 +55,7 @@
     const scanProgress = ref<StorageScanProgress | null>(null);
     const operation = ref<Operation | null>(null);
     const selectionOpen = ref(false);
+    const readingItems = ref(false);
     const restartRequired = ref(false);
     const errorKey = ref<MessageKey | null>(null);
     const cleanupResult = ref<StorageCleanupResult | null>(null);
@@ -149,7 +150,7 @@
     }
 
     async function refresh() {
-        if (disposed || operation.value !== null) return;
+        if (disposed || operation.value !== null || readingItems.value) return;
         operation.value = 'scan';
         errorKey.value = null;
         cleanupResult.value = null;
@@ -177,7 +178,7 @@
     }
 
     async function cleanup(selection: StorageCleanupSelection) {
-        if (disposed || actionsDisabled.value || !selectionOpen.value) return;
+        if (disposed || actionsDisabled.value || readingItems.value || !selectionOpen.value) return;
         operation.value = 'cleanup';
         try {
             cleanupResult.value = null;
@@ -214,6 +215,7 @@
         () =>
             operation.value !== null ||
             selectionOpen.value ||
+            readingItems.value ||
             restartRequired.value ||
             summary.value?.busy === true ||
             errorKey.value === 'settings.storage.errors.busy',
@@ -233,7 +235,7 @@
         class="@container space-y-4"
         data-testid="settings-storage-section"
         data-settings-search-target="storage"
-        :aria-busy="operation !== null"
+        :aria-busy="operation !== null || readingItems"
     >
         <div class="flex items-center justify-between gap-4">
             <h2 class="settings-section-title">{{ t('settings.storage.title') }}</h2>
@@ -241,7 +243,13 @@
                 data-testid="settings-storage-refresh"
                 :label="refreshLabel"
                 :loading="operation === 'scan'"
-                :disabled="props.disabled || operation !== null || selectionOpen || restartRequired"
+                :disabled="
+                    props.disabled ||
+                    operation !== null ||
+                    selectionOpen ||
+                    readingItems ||
+                    restartRequired
+                "
                 @click="refresh"
             />
         </div>
@@ -279,7 +287,7 @@
                     <Button
                         variant="strong"
                         data-testid="settings-storage-cleanup"
-                        :disabled="actionsDisabled"
+                        :disabled="actionsDisabled || readingItems"
                         @click="selectionOpen = true"
                     >
                         {{ t('settings.storage.selection.title') }}
@@ -350,6 +358,7 @@
             :format-bytes="formatBytes"
             @close="selectionOpen = false"
             @confirm="cleanup"
+            @reading-change="readingItems = $event"
         />
 
         <StatusDialog

@@ -37,7 +37,11 @@
         }>;
         formatBytes: (bytes: number) => string;
     }>();
-    const emit = defineEmits<{ close: []; confirm: [selection: StorageCleanupSelection] }>();
+    const emit = defineEmits<{
+        close: [];
+        confirm: [selection: StorageCleanupSelection];
+        readingChange: [reading: boolean];
+    }>();
     const partKeys: Record<StorageCategoryPart, MessageKey> = {
         images: 'settings.storage.part.images',
         documents: 'settings.storage.part.documents',
@@ -340,6 +344,11 @@
     const revisions = new Map<StorageCategoryPart, number>();
     const storage = useStorageApi();
     const pendingReads = ref(0);
+    watch(
+        () => pendingReads.value > 0,
+        (reading) => emit('readingChange', reading),
+        { immediate: true }
+    );
     const blockedDetails = ref(new Set<StorageCategoryPart>());
     function setDetailsBlocked(part: StorageCategoryPart, blocked: boolean) {
         if (blocked) blockedDetails.value.add(part);

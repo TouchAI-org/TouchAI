@@ -211,6 +211,76 @@ describe('given history controls are shown alongside storage maintenance', () =>
         }
     );
 
+    it.each(['succeeds', 'fails'])(
+        'user given pending cleanup lists when cancelling then can export only after every read settles and the last read %s',
+        async (outcome) => {
+            const listings: Array<{ finish: () => void; fail: () => void }> = [];
+            mockTauriCommand(
+                'storage_list_items',
+                () =>
+                    new Promise((resolve, reject) => {
+                        listings.push({
+                            finish: () => resolve({ items: [], total: 0, totalBytes: 0 }),
+                            fail: () => reject(new Error('storage_io_failed')),
+                        });
+                    })
+            );
+            mockTauriCommand('plugin:dialog|save', 'test-backup.zip');
+            mockTauriCommand('database_export_backup', undefined);
+            const view = await openDataManagement();
+            await chooseHistoryAction(view, 'data-clear-sessions');
+            document
+                .querySelector<HTMLButtonElement>('[data-testid="storage-database-turns"]')!
+                .click();
+            await flushPromises();
+            expect(listings).toHaveLength(2);
+
+            clickButton(document.querySelector('[role=dialog]')!, 'Cancel');
+            await flushPromises();
+            expect(document.querySelector('[role=dialog]')).toBeNull();
+
+            const controls = [
+                '[data-testid="settings-storage-cleanup"]',
+                '[data-testid="settings-storage-refresh"]',
+                '[data-settings-search-target="export-settings"] button',
+                '[data-settings-search-target="import-settings"] button',
+                '[data-testid="settings-data-location-pick"]',
+                '[data-testid="settings-data-retention-trigger"]',
+            ];
+            const expectControlsDisabled = (disabled: boolean) => {
+                for (const selector of controls)
+                    expect(view.get<HTMLButtonElement>(selector).element.disabled, selector).toBe(
+                        disabled
+                    );
+            };
+            expectControlsDisabled(true);
+            clickButton(view.element, 'Export');
+            await flushPromises();
+            expect(document.querySelector('[role=dialog]')).toBeNull();
+            expect(getTauriInvokeCalls('database_export_backup')).toEqual([]);
+            expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
+
+            listings[0]!.finish();
+            await flushPromises();
+            expectControlsDisabled(true);
+
+            if (outcome === 'succeeds') listings[1]!.finish();
+            else listings[1]!.fail();
+            await flushPromises();
+            expectControlsDisabled(false);
+
+            clickButton(view.element, 'Export');
+            await flushPromises();
+            clickButton(document.querySelector('[role=dialog]')!, 'Export');
+            await flushPromises();
+            expect(document.querySelector('[data-testid=progress-message]')?.textContent).toContain(
+                'test-backup.zip'
+            );
+            expect(getTauriInvokeCalls('database_export_backup')).toHaveLength(1);
+            expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
+        }
+    );
+
     it.each([
         ['conversation sessions', 'data-clear-sessions'],
         ['call details', 'data-clear-turns'],
