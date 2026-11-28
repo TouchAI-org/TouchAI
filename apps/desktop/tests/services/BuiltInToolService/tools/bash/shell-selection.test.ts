@@ -15,9 +15,47 @@ const config = {
 beforeEach(() => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows');
+    mockTauriCommand('built_in_tools_available_shells', ['bash', 'pwsh', 'powershell']);
 });
 
 describe('given the preferred installed interpreter is resolved before command generation', () => {
+    it.each([
+        ['Win32', ['powershell']],
+        ['MacIntel', ['zsh', 'sh']],
+        ['Linux x86_64', ['bash', 'sh']],
+    ])('user only receives installed shell choices on %s', async (platform, available) => {
+        vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform as string);
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform as string);
+        mockTauriCommand('built_in_tools_available_shells', available);
+        const { tool } = createBashToolsFixture();
+        const definition = await tool.buildToolDefinition('builtin__bash', config);
+        expect(definition.input_schema.properties.shell).toMatchObject({ enum: available });
+    });
+
+    it('user can prepare a task without an installed shell and receives a normal tool error', async () => {
+        mockTauriCommand('built_in_tools_available_shells', []);
+        mockTauriCommand('built_in_tools_execute_bash', () => {
+            throw new Error('SCRIPT_SHELL_UNAVAILABLE');
+        });
+        const { tool } = createBashToolsFixture();
+        const definition = await tool.buildToolDefinition('builtin__bash', config);
+        expect(definition.input_schema.properties).not.toHaveProperty('shell');
+        await expect(
+            tool.execute({ command: 'echo ready' }, config, { callId: 'missing', iteration: 0 })
+        ).resolves.toMatchObject({ isError: true, status: 'error', sideEffect: 'none' });
+    });
+
+    it('user sees an unavailable saved default excluded from the choices without losing the task', async () => {
+        mockTauriCommand('built_in_tools_available_shells', ['bash']);
+        const tool = createBashTools({
+            messages: toolMessages,
+            getShellPreference: () => 'pwsh',
+        })[0]!;
+        const definition = await tool.buildToolDefinition('builtin__bash', config);
+        expect(definition.input_schema.properties.shell).toMatchObject({ enum: ['bash'] });
+        expect(definition.description).toContain('PowerShell 7 is unavailable');
+    });
+
     it.each([
         ['bash', 'Git Bash', "printf '%s' ready"],
         ['pwsh', 'PowerShell 7', "Write-Output 'ready'"],
@@ -25,7 +63,7 @@ describe('given the preferred installed interpreter is resolved before command g
     ])(
         'user gets matching instructions and execution when the default is %s',
         async (shell, name, command) => {
-            mockTauriCommand('built_in_tools_default_shell', shell);
+            mockTauriCommand('built_in_tools_available_shells', [shell]);
             const { tool } = createBashToolsFixture();
             const prepared = await tool.prepareForTurn(config);
             const declaration = await prepared.buildToolDefinition('builtin__bash', config);
@@ -62,18 +100,23 @@ describe('given the preferred installed interpreter is resolved before command g
     );
 
     it('user retains the advertised shell when installations change during a turn', async () => {
-        mockTauriCommand('built_in_tools_default_shell', 'bash');
+        mockTauriCommand('built_in_tools_available_shells', ['bash']);
         const { tool } = createBashToolsFixture();
         const prepared = await tool.prepareForTurn(config);
         await prepared.buildToolDefinition('builtin__bash', config);
-        mockTauriCommand('built_in_tools_default_shell', 'pwsh');
+        mockTauriCommand('built_in_tools_available_shells', ['pwsh']);
         mockTauriCommand('built_in_tools_execute_bash', (payload) => {
             expect(payload).toMatchObject({ request: { shell: 'bash' } });
             throw new Error('GIT_BASH_UNAVAILABLE');
         });
         await expect(
             prepared.execute({ command: 'printf ready' }, config, { callId: 'test', iteration: 0 })
-        ).rejects.toThrow();
+        ).resolves.toMatchObject({
+            isError: true,
+            status: 'error',
+            sideEffect: 'none',
+            result: expect.stringContaining('Git Bash'),
+        });
         expect(getTauriInvokeCalls('built_in_tools_execute_bash')[0]?.payload).toMatchObject({
             request: { shell: 'bash' },
         });
@@ -87,7 +130,7 @@ describe('given the preferred installed interpreter is resolved before command g
     it.each(['pwsh', 'powershell'])(
         'user can explicitly select %s when Bash is preferred',
         async (shell) => {
-            mockTauriCommand('built_in_tools_default_shell', 'bash');
+            mockTauriCommand('built_in_tools_available_shells', ['bash']);
             const { tool } = createBashToolsFixture();
             const prepared = await tool.prepareForTurn(config);
             await prepared.buildToolDefinition('builtin__bash', config);
@@ -113,29 +156,8 @@ describe('given the preferred installed interpreter is resolved before command g
         }
     );
 
-    it('user can search directly when interpreter discovery fails', async () => {
-        mockTauriCommand('built_in_tools_default_shell', () => {
-            throw new Error('discovery unavailable');
-        });
-        mockTauriCommand('built_in_tools_execute_bash', {
-            shell: 'rg',
-            exitCode: 0,
-            success: true,
-            durationMs: 1,
-            combinedOutput: 'file:1:ready',
-        });
-        const { execute } = createBashToolsFixture();
-        expect(
-            await execute({ search: { pattern: 'ready' } }, config, {
-                callId: 'search',
-                iteration: 0,
-            })
-        ).toMatchObject({ status: 'success' });
-        expect(getTauriInvokeCalls('built_in_tools_default_shell')).toHaveLength(0);
-    });
-
     it('user sees the selected interpreter in live output before the command finishes', async () => {
-        mockTauriCommand('built_in_tools_default_shell', 'pwsh');
+        mockTauriCommand('built_in_tools_available_shells', ['pwsh']);
         const { tool } = createBashToolsFixture();
         const prepared = await tool.prepareForTurn(config);
         await prepared.buildToolDefinition('builtin__bash', config);
@@ -188,9 +210,7 @@ describe('given the user has selected a default shell in settings', () => {
     ] as const)(
         'user selects %s and receives matching instructions, approval and execution',
         async (shell, name, command) => {
-            mockTauriCommand('built_in_tools_default_shell', () => {
-                throw new Error('Automatic discovery must not replace a saved choice');
-            });
+            mockTauriCommand('built_in_tools_available_shells', ['bash', 'pwsh', 'powershell']);
             const tool = createBashTools({
                 messages: toolMessages,
                 getShellPreference: () => shell,
@@ -255,7 +275,7 @@ describe('given the user has selected a default shell in settings', () => {
             'Default shell for this turn: PowerShell 7'
         );
         preference = 'auto';
-        mockTauriCommand('built_in_tools_default_shell', 'powershell');
+        mockTauriCommand('built_in_tools_available_shells', ['powershell']);
         const automatic = await tool.prepareForTurn(config);
         expect(
             (await automatic.buildToolDefinition('builtin__bash', config)).description
@@ -277,7 +297,12 @@ describe('given the user has selected a default shell in settings', () => {
                 callId: 'missing',
                 iteration: 0,
             })
-        ).rejects.toThrow(toolMessages.t('builtInTools.bash.error.powershell7Unavailable'));
+        ).resolves.toMatchObject({
+            isError: true,
+            status: 'error',
+            sideEffect: 'none',
+            result: expect.stringContaining('PowerShell 7'),
+        });
         expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(1);
     });
 });
@@ -298,7 +323,7 @@ describe.each([
 
     it('user runs the automatic shell with matching platform instructions and approval', async () => {
         usePlatform();
-        mockTauriCommand('built_in_tools_default_shell', shell);
+        mockTauriCommand('built_in_tools_available_shells', [shell]);
         const { tool } = createBashToolsFixture();
         const prepared = await tool.prepareForTurn(unixConfig);
         const definition = await prepared.buildToolDefinition('builtin__bash', unixConfig);
@@ -306,7 +331,7 @@ describe.each([
         expect(definition.description).toContain(`Default shell for this turn: ${shellName}`);
         expect(definition.description).not.toContain('Git Bash');
         expect(definition.input_schema.properties?.shell).toMatchObject({
-            enum: ['bash', 'zsh', 'sh', 'pwsh'],
+            enum: [shell],
         });
         const approval = await prepared.buildApprovalRequest(
             { command: 'printf ready' },
@@ -345,12 +370,10 @@ describe.each([
     });
 
     it.each(['bash', 'zsh', 'sh', 'pwsh'] as const)(
-        'user saves %s and receives matching execution without automatic discovery',
+        'user saves %s and receives matching execution from the available interpreters',
         async (selected) => {
             usePlatform();
-            mockTauriCommand('built_in_tools_default_shell', () => {
-                throw new Error('must use saved preference');
-            });
+            mockTauriCommand('built_in_tools_available_shells', ['bash', 'zsh', 'sh', 'pwsh']);
             const tool = createBashTools({
                 messages: toolMessages,
                 getShellPreference: () => selected,
@@ -382,7 +405,7 @@ describe.each([
 
     it('user imports a Windows-only preference and gets the platform default before generation', async () => {
         usePlatform();
-        mockTauriCommand('built_in_tools_default_shell', shell);
+        mockTauriCommand('built_in_tools_available_shells', [shell]);
         const tool = createBashTools({
             messages: toolMessages,
             getShellPreference: () => 'powershell',
@@ -404,9 +427,12 @@ describe.each([
         });
         await expect(
             tool.execute({ command: 'echo ready' }, unixConfig, { callId: 'missing', iteration: 0 })
-        ).rejects.toThrow(
-            toolMessages.t('builtInTools.bash.error.shellUnavailable', { shell: 'Zsh' })
-        );
+        ).resolves.toMatchObject({
+            isError: true,
+            status: 'error',
+            sideEffect: 'none',
+            result: expect.stringContaining('Zsh'),
+        });
         expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(1);
     });
 });

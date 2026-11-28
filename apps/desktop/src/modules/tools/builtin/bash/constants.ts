@@ -67,33 +67,17 @@ export const DEFAULT_BASH_TOOL_CONFIG: BashToolConfig = {
     compactOutput: true,
 };
 
-const contentSearchText = (max: number) =>
-    z
-        .string()
-        .max(max)
-        .refine((text) => text.trim() && !text.includes('\0'));
-export const bashContentSearchSchema = z.object({
-    pattern: contentSearchText(4096),
-    glob: contentSearchText(1024).optional(),
-    literal: z.boolean().optional(),
-    ignoreCase: z.boolean().optional(),
-});
-const bashArguments = z.object({
-    command: nonEmptyTrimmedStringSchema.optional(),
+export const bashCommandContextSchema = z.object({
+    command: nonEmptyTrimmedStringSchema,
     shell: z.enum(['bash', 'zsh', 'sh', 'pwsh', 'powershell']).optional(),
-    search: bashContentSearchSchema.optional(),
     workingDirectory: optionalTrimmedStringSchema,
     rawOutput: z.boolean().optional(),
 });
 
-const hasOneCommand = (input: z.infer<typeof bashArguments>) =>
-    input.search ? input.command === undefined && input.shell === undefined : !!input.command;
-const commandChoice = 'Provide either a script with an optional shell or a content search.';
-export const bashCommandContextSchema = bashArguments.refine(hasOneCommand, commandChoice);
-
-export const bashApprovalPayloadSchema = bashArguments
-    .extend({ reason: optionalTrimmedStringSchema, description: optionalTrimmedStringSchema })
-    .refine(hasOneCommand, commandChoice);
+export const bashApprovalPayloadSchema = bashCommandContextSchema.extend({
+    reason: optionalTrimmedStringSchema,
+    description: optionalTrimmedStringSchema,
+});
 
 export const bashToolConfigSchema = z
     .object({
@@ -155,7 +139,7 @@ export const BASH_TOOL_DESCRIPTION = [
     'The default interpreter is selected from the user settings before command generation. Use the syntax of the default shell advertised for this turn.',
     'Select `shell` explicitly when a script requires a different supported interpreter. An unavailable explicit interpreter fails; commands are never retried in another shell. Bash, Zsh and sh run without automatic RTK rewriting.',
     'For multiline text in PowerShell, prefer here-strings such as `@\'...\'@` or `@"..."@` instead of `\\n` escape sequences.',
-    'For content/code search, use `search` with `workingDirectory` to run the bundled `rg` (ripgrep) directly. It respects .gitignore and returns up to 100 matching lines in total. If the result is truncated, refine the pattern or glob. Example: `{"search":{"pattern":"TODO","glob":"*.ts","literal":true},"reason":"Find TODO comments"}`. Supply either `search` or `command`.',
+    'For content/code search, use the bundled `rg` (ripgrep) in `command` with any CLI options required. It is available on PATH in each shell. Existing command timeouts and output limits apply.',
 ].join(' ');
 
 /**
@@ -163,39 +147,15 @@ export const BASH_TOOL_DESCRIPTION = [
  */
 export const BASH_SHELL_INPUT_SCHEMA = {
     type: 'string' as const,
-    enum: ['bash', 'zsh', 'sh', 'pwsh', 'powershell'],
     description:
-        'Script interpreter; omit to use the default advertised for this turn. pwsh is PowerShell 7, powershell is Windows PowerShell 5.1. sh uses POSIX syntax. Omit when using search.',
+        'Available script interpreter; omit to use the default advertised for this turn. pwsh is PowerShell 7, powershell is Windows PowerShell 5.1. sh uses POSIX syntax.',
 };
 export const BASH_TOOL_INPUT_SCHEMA: AiToolDefinition['input_schema'] = {
     type: 'object',
     properties: {
         command: {
             type: 'string',
-            description: 'The script to execute using the selected shell. Omit when using search.',
-        },
-        shell: BASH_SHELL_INPUT_SCHEMA,
-        search: {
-            type: 'object',
-            description:
-                'Search file contents under the working directory with ripgrep. Omit command when using search.',
-            properties: {
-                pattern: {
-                    type: 'string',
-                    minLength: 1,
-                    maxLength: 4096,
-                    description: 'Regular expression or literal text to match.',
-                },
-                glob: {
-                    type: 'string',
-                    minLength: 1,
-                    maxLength: 1024,
-                    description: 'Optional file filter, for example *.ts.',
-                },
-                literal: { type: 'boolean', description: 'Match the pattern as literal text.' },
-                ignoreCase: { type: 'boolean', description: 'Ignore letter case.' },
-            },
-            required: ['pattern'],
+            description: 'The script to execute using the selected shell.',
         },
         reason: {
             type: 'string',
@@ -213,5 +173,5 @@ export const BASH_TOOL_INPUT_SCHEMA: AiToolDefinition['input_schema'] = {
             default: false,
         },
     },
-    required: ['reason'],
+    required: ['command', 'reason'],
 };

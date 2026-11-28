@@ -53,7 +53,7 @@ installFrameClockFallback();
 
 beforeEach(async () => {
     installTauriMocks();
-    mockTauriCommand('built_in_tools_default_shell', 'powershell');
+    mockTauriCommand('built_in_tools_available_shells', ['powershell']);
     (await createTestWindowPresentation()).install();
     Reflect.set(config.global.provide, productAnalyticsApiKey, createTestAnalyticsWindow().product);
 });

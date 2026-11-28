@@ -24,17 +24,14 @@ export type {
     SearchSettingsConfig,
 } from '@/modules/tools/public';
 export {
-    BASH_SHELL_CHOICES,
     BROWSER_SETTINGS_KEY,
     BROWSER_SETTINGS_VERSION,
     DEFAULT_BROWSER_SETTINGS,
     DEFAULT_SEARCH_SETTINGS,
-    getBashShellChoices,
     getDefaultHomepageError,
     normalizeFingerprintWindowSize,
     parseBrowserSettingsConfig,
     parseSearchSettingsConfig,
-    resolveBashShellPreference,
     SEARCH_PROVIDER_API_KEY_REQUIREMENTS,
     SEARCH_PROVIDER_ENDPOINT_REQUIREMENTS,
     SEARCH_PROVIDER_IDS,
@@ -48,6 +45,7 @@ export {
 
 /** Installed only in the native settings window, never in ordinary preference clients. */
 export interface ToolSettingsApi extends BrowserSettingsApi {
+    availableBashShells(): Promise<Exclude<BashShellPreference, 'auto'>[]>;
     pickBashWorkingDirectory(defaultPath?: string): Promise<string | null>;
     initialize(): Promise<void>;
     refresh(): Promise<void>;

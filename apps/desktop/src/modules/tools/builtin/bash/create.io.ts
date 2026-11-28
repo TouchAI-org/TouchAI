@@ -29,16 +29,14 @@ import {
     BASH_TOOL_TIMEOUT_DISABLED,
     bashApprovalPayloadSchema,
     type BashCommandContext,
-    bashContentSearchSchema,
     type BashToolConfig,
     DEFAULT_BASH_TOOL_CONFIG,
     HIGH_RISK_RULES,
 } from './constants';
-import { createBashOperations, describeContentSearch } from './operations.io';
+import { createBashOperations } from './operations.io';
 import {
     bashShellName,
     type BashShellPreference,
-    getBashShellChoices,
     resolveBashShellPreference,
 } from './shellPreference';
 
@@ -65,36 +63,37 @@ export function createBashTools(input: {
         resolveCommandContext: resolveArguments,
         truncateOutput,
     } = createBashOperations(input.messages);
-    let defaultShellPromise: Promise<BuiltInCommandShell> | undefined;
-    function resolveDefaultShell(): Promise<BuiltInCommandShell> {
-        if (!defaultShellPromise) {
+    let shellContextPromise:
+        | Promise<{
+              available: BuiltInCommandShell[];
+              defaultShell: BuiltInCommandShell | undefined;
+          }>
+        | undefined;
+    function resolveShellContext() {
+        if (!shellContextPromise) {
             const preference = resolveBashShellPreference(
                 input.getShellPreference?.() ?? 'auto',
                 platform
             );
-            defaultShellPromise =
-                preference === 'auto'
-                    ? native.builtInTools.defaultShell()
-                    : Promise.resolve(preference);
+            shellContextPromise = native.builtInTools.availableShells().then((available) => ({
+                available,
+                defaultShell: preference === 'auto' ? available[0] : preference,
+            }));
         }
-        return defaultShellPromise;
+        return shellContextPromise;
     }
     async function resolveCommandContext(args: Record<string, unknown>, config: BashToolConfig) {
         const command = await resolveArguments(args, config);
-        if (command.search || command.shell) return command;
-        return { ...command, shell: await resolveDefaultShell() };
+        if (command.shell) return command;
+        return { ...command, shell: (await resolveShellContext()).defaultShell };
     }
     function buildBashConversationSemantic(
         args: Record<string, unknown>
     ): BuiltInToolConversationSemantic {
-        const search = bashContentSearchSchema.safeParse(args.search);
         return {
             action: 'run',
             target: truncateText(
-                (search.success
-                    ? describeContentSearch(search.data)
-                    : normalizeOptionalString(args.command, { collapseWhitespace: true })) ||
-                    '命令',
+                normalizeOptionalString(args.command, { collapseWhitespace: true }) || '命令',
                 120
             ),
         };
@@ -233,13 +232,13 @@ export function createBashTools(input: {
     }
 
     function createStreamingBashResponseSnapshot(
-        commandContext: BashCommandContext & { search?: unknown },
+        commandContext: BashCommandContext,
         outputDelta: BuiltInBashOutputDelta,
         startedAt: number
     ): BuiltInBashExecutionResponse {
         return {
             command: commandContext.command,
-            shell: commandContext.search ? 'rg' : (commandContext.shell ?? 'auto'),
+            shell: commandContext.shell ?? 'auto',
             workingDirectory: commandContext.workingDirectory,
             exitCode: null,
             success: false,
@@ -298,9 +297,7 @@ export function createBashTools(input: {
                 description: requestedReason,
                 command: isPosixShell(commandContext.shell)
                     ? `${bashShellName(commandContext.shell!, platform)}\n${commandContext.command}\n${commandContext.workingDirectory}`
-                    : commandContext.search
-                      ? `${commandContext.command}\n${commandContext.workingDirectory}`
-                      : commandContext.command,
+                    : commandContext.command,
                 riskLabel: '',
                 reason: approvalReason,
                 commandLabel: '',
@@ -369,7 +366,6 @@ export function createBashTools(input: {
                     timeoutMs: effectiveTimeout,
                     compactOutput: config.compactOutput,
                     rawOutput: commandContext.rawOutput,
-                    ...(commandContext.search ? { search: commandContext.search } : {}),
                     ...(commandContext.shell ? { shell: commandContext.shell } : {}),
                     allowedWorkingDirectories: config.allowedWorkingDirectories,
                 },
@@ -383,27 +379,33 @@ export function createBashTools(input: {
             const code = error instanceof Error ? error.message : error;
             const missingShells: Record<string, BuiltInCommandShell> = {
                 BASH_UNAVAILABLE: 'bash',
+                GIT_BASH_UNAVAILABLE: 'bash',
+                POWERSHELL_7_UNAVAILABLE: 'pwsh',
                 ZSH_UNAVAILABLE: 'zsh',
                 SH_UNAVAILABLE: 'sh',
                 WINDOWS_POWERSHELL_UNAVAILABLE: 'powershell',
             };
-            if (typeof code === 'string' && missingShells[code]) {
-                throw new Error(
-                    t('builtInTools.bash.error.shellUnavailable', {
-                        shell: bashShellName(missingShells[code], platform),
-                    }),
-                    { cause: error }
-                );
+            const missingShell =
+                typeof code === 'string' &&
+                Object.prototype.hasOwnProperty.call(missingShells, code)
+                    ? missingShells[code]
+                    : undefined;
+            let message: string | undefined;
+            if (missingShell) {
+                message = t('builtInTools.bash.error.shellUnavailable', {
+                    shell: bashShellName(missingShell, platform),
+                });
+            } else if (code === 'SCRIPT_SHELL_UNAVAILABLE') {
+                message = t('builtInTools.bash.error.noShellAvailable');
             }
-            if (code === 'GIT_BASH_UNAVAILABLE' || code === 'POWERSHELL_7_UNAVAILABLE') {
-                throw new Error(
-                    t(
-                        code === 'GIT_BASH_UNAVAILABLE'
-                            ? 'builtInTools.bash.error.gitBashUnavailable'
-                            : 'builtInTools.bash.error.powershell7Unavailable'
-                    ),
-                    { cause: error }
-                );
+            if (message) {
+                return {
+                    result: message,
+                    errorMessage: message,
+                    isError: true,
+                    status: 'error',
+                    sideEffect: 'none',
+                };
             }
             throw error;
         }
@@ -447,20 +449,7 @@ export function createBashTools(input: {
         readonly id = 'bash' as const;
         readonly displayName = 'Bash';
         readonly description = `${BASH_TOOL_DESCRIPTION} ${platformDescription}`;
-        readonly inputSchema = {
-            ...BASH_TOOL_INPUT_SCHEMA,
-            properties: {
-                ...BASH_TOOL_INPUT_SCHEMA.properties,
-                shell: {
-                    ...BASH_SHELL_INPUT_SCHEMA,
-                    enum: getBashShellChoices(platform).filter((shell) => shell !== 'auto'),
-                    description:
-                        platform === 'windows'
-                            ? BASH_SHELL_INPUT_SCHEMA.description
-                            : 'Script interpreter; omit to use the default advertised for this turn. bash is Bash, zsh is Zsh, sh uses POSIX syntax, pwsh is PowerShell 7. Omit when using search.',
-                },
-            },
-        };
+        readonly inputSchema = BASH_TOOL_INPUT_SCHEMA;
         readonly defaultConfig = DEFAULT_BASH_TOOL_CONFIG;
 
         /**
@@ -470,8 +459,8 @@ export function createBashTools(input: {
             namespacedName: string,
             config: BashToolConfig
         ): Promise<AiToolDefinition> {
-            const shell = await resolveDefaultShell();
-            const name = bashShellName(shell, platform);
+            const { available, defaultShell: shell } = await resolveShellContext();
+            const name = shell && bashShellName(shell, platform);
             const syntax =
                 shell === 'sh'
                     ? 'POSIX sh'
@@ -480,10 +469,23 @@ export function createBashTools(input: {
                       : shell === 'bash'
                         ? 'Bash'
                         : 'PowerShell';
+            const defaultDescription = !shell
+                ? 'No supported script interpreter is available.'
+                : available.includes(shell)
+                  ? `Default shell for this turn: ${name} (shell: "${shell}"). Write ${syntax} syntax when omitting shell.`
+                  : `The saved default ${name} is unavailable. Select an available shell explicitly and write its syntax.`;
             return {
                 name: namespacedName,
-                description: `${this.description} Default shell for this turn: ${name} (shell: "${shell}"). Write ${syntax} syntax when omitting shell.`,
-                input_schema: this.inputSchema,
+                description: `${this.description} ${defaultDescription}`,
+                input_schema: {
+                    ...this.inputSchema,
+                    properties: {
+                        ...this.inputSchema.properties,
+                        ...(available.length
+                            ? { shell: { ...BASH_SHELL_INPUT_SCHEMA, enum: available } }
+                            : {}),
+                    },
+                },
                 adaptiveTimeoutCeilingMs: resolveAdaptiveTimeoutCeilingMs(config.timeoutMs),
             };
         }

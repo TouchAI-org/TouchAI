@@ -109,7 +109,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         privacy_filter::privacy_filter_record_details,
         privacy_filter::privacy_filter_clear_records,
         built_in_tools::built_in_tools_execute_bash,
-        built_in_tools::built_in_tools_default_shell,
+        built_in_tools::built_in_tools_available_shells,
         built_in_tools::built_in_tools_start_bash,
         built_in_tools::built_in_tools_cancel_bash,
         mcp::mcp_connect_server,

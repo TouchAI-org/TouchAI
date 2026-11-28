@@ -47,14 +47,6 @@ export interface BuiltInBashExecutionRequest {
     timeoutMs?: number | null;
     compactOutput?: boolean;
     rawOutput?: boolean;
-    search?: BuiltInContentSearch & { allowedWorkingDirectories: string[] };
-}
-
-export interface BuiltInContentSearch {
-    pattern: string;
-    glob?: string;
-    literal?: boolean;
-    ignoreCase?: boolean;
 }
 
 export type BuiltInBashStreamChannel = 'stdout' | 'stderr';

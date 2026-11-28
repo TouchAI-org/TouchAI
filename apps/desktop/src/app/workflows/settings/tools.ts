@@ -18,6 +18,7 @@ import {
     serializeBrowserSettingsConfig,
     serializeSearchSettingsConfig,
 } from '@/modules/tools/public';
+import { native } from '@/platform/native';
 
 /** Only the owning modules know these DTOs; Settings supplies its existing serialized writer. */
 export function toolSettingsSections(): SettingsSection[] {
@@ -64,6 +65,7 @@ export function createToolSettingsApi(
             );
     }
     return Object.freeze({
+        availableBashShells: () => native.builtInTools.availableShells(),
         discoverInstalledBrowsers: browser.discoverInstalledBrowsers.bind(browser),
         getDefaultBrowserDataPath: browser.getDefaultBrowserDataPath.bind(browser),
         pickBrowserDataPath: browser.pickBrowserDataPath.bind(browser),

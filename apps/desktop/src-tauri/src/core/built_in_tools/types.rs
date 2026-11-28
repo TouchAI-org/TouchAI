@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub struct BuiltInBashExecutionRequest {
     /// 本次执行的唯一标识，用于后续取消。
     pub execution_id: String,
-    /// Script text, or a display string for a structured search.
+    /// Script text.
     pub command: String,
     pub shell: Option<BuiltInCommandShell>,
     /// 可选工作目录。留空时沿用当前进程工作目录。
@@ -25,7 +25,6 @@ pub struct BuiltInBashExecutionRequest {
     /// 是否跳过压缩直接返回原始输出。为 true 时不走 rtk。
     #[serde(default)]
     pub raw_output: bool,
-    pub search: Option<BuiltInContentSearch>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,19 +47,6 @@ impl BuiltInCommandShell {
             Self::Sh => "sh",
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuiltInContentSearch {
-    pub pattern: String,
-    pub glob: Option<String>,
-    #[serde(default)]
-    pub literal: bool,
-    #[serde(default)]
-    pub ignore_case: bool,
-    #[serde(default)]
-    pub allowed_working_directories: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

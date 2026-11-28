@@ -55,8 +55,8 @@ function combineBashOutput(stdout: string, stderr: string): string {
  * 原生内置工具桥接层。
  */
 export const builtInTools = {
-    defaultShell(): Promise<BuiltInCommandShell> {
-        return invoke('built_in_tools_default_shell');
+    availableShells(): Promise<BuiltInCommandShell[]> {
+        return invoke('built_in_tools_available_shells');
     },
     async executeBash(
         request: BuiltInBashExecutionRequest,

@@ -12,7 +12,8 @@ describe('user runs shell commands with a documented tool contract', () => {
     it('user sees the model told to use rg for content search', () => {
         expect(BASH_TOOL_DESCRIPTION).toContain('content/code search');
         expect(BASH_TOOL_DESCRIPTION).toContain('ripgrep');
-        expect(BASH_TOOL_INPUT_SCHEMA.properties).toHaveProperty('search');
+        expect(BASH_TOOL_INPUT_SCHEMA.required).toContain('command');
+        expect(BASH_TOOL_INPUT_SCHEMA.properties).not.toHaveProperty('search');
     });
 
     it('user sees PowerShell syntax advice without an incorrect fixed platform', () => {

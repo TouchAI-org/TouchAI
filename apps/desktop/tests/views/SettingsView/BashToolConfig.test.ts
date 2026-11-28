@@ -3,6 +3,7 @@ import {
     createSettingsPanelFixture,
     openSettingsSelect,
 } from '@tests/utils/settingsPanel';
+import { mockTauriCommand } from '@tests/utils/tauri';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
@@ -53,6 +54,7 @@ beforeEach(async () => {
         },
     });
     setLocale('en-US');
+    mockTauriCommand('built_in_tools_available_shells', ['bash', 'pwsh', 'powershell']);
 });
 afterEach(async () => {
     wrapper?.unmount();
@@ -93,6 +95,77 @@ function removeDirectoryButton(index: number) {
 }
 
 describe('given the real builtin configuration controls and a settings-only native picker', () => {
+    it.each([
+        [['powershell'], ['Automatic', 'Windows PowerShell 5.1']],
+        [[], ['Automatic']],
+    ])(
+        'user opens settings with %j installed and can only select those interpreters',
+        async (available, labels) => {
+            mockTauriCommand('built_in_tools_available_shells', available);
+            mountPanel();
+            await flushPromises();
+            const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
+            expect(options.map((option) => option.text())).toEqual(labels);
+        }
+    );
+
+    it('user reopens settings after uninstalling the saved interpreter and cannot select it', async () => {
+        await fixture.window.toolSettings!.updateBashShellPreference('pwsh');
+        mockTauriCommand('built_in_tools_available_shells', ['powershell']);
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic');
+        const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
+        expect(options.map((option) => option.text())).toEqual([
+            'Automatic',
+            'Windows PowerShell 5.1',
+        ]);
+        expect(fixture.saved('bash_shell')).toBe('pwsh');
+    });
+
+    it('user replaces an unavailable saved interpreter with automatic selection', async () => {
+        await fixture.window.toolSettings!.updateBashShellPreference('pwsh');
+        mockTauriCommand('built_in_tools_available_shells', ['bash']);
+        mountPanel();
+        await flushPromises();
+        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Automatic');
+        await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('auto'));
+    });
+
+    it('user waits for interpreter discovery before the selector becomes available', async () => {
+        const gate = Promise.withResolvers<string[]>();
+        mockTauriCommand('built_in_tools_available_shells', () => gate.promise);
+        mountPanel();
+        await flushPromises();
+        try {
+            expect(wrapper!.get<HTMLButtonElement>('[role="combobox"]').element.disabled).toBe(
+                true
+            );
+        } finally {
+            gate.resolve(['bash']);
+        }
+        await flushPromises();
+        expect(wrapper!.get<HTMLButtonElement>('[role="combobox"]').element.disabled).toBe(false);
+        const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
+        expect(options.map((option) => option.text())).toEqual(['Automatic', 'Git Bash']);
+    });
+
+    it('user sees a load error when interpreter discovery fails and can recover by reopening settings', async () => {
+        mockTauriCommand('built_in_tools_available_shells', () => {
+            throw new Error('fixture discovery failure');
+        });
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.get('[role="alert"]').text()).toContain('Could not load');
+        expect(wrapper!.get<HTMLButtonElement>('[role="combobox"]').element.disabled).toBe(true);
+        wrapper!.unmount();
+        mockTauriCommand('built_in_tools_available_shells', ['bash']);
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.find('[role="alert"]').exists()).toBe(false);
+        expect(wrapper!.get<HTMLButtonElement>('[role="combobox"]').element.disabled).toBe(false);
+    });
+
     it('user imports a Unix-only preference on Windows and sees automatic without rewriting it', async () => {
         await fixture.window.toolSettings!.updateBashShellPreference('zsh');
         mountPanel();
@@ -127,6 +200,7 @@ describe('given the real builtin configuration controls and a settings-only nati
             expect(wrapper!.emitted('update:modelValue')).toBeUndefined();
             wrapper!.unmount();
             mountPanel();
+            await flushPromises();
             expect(wrapper!.get('[role="combobox"]').text()).toBe(label);
         }
     );
@@ -338,6 +412,7 @@ describe.each(['MacIntel', 'Linux x86_64'])('given shell settings on %s', (platf
     beforeEach(() => {
         vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
         vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
+        mockTauriCommand('built_in_tools_available_shells', ['bash', 'zsh', 'sh', 'pwsh']);
     });
 
     it('user opens the selector and sees platform-appropriate interpreter choices', async () => {
@@ -352,6 +427,14 @@ describe.each(['MacIntel', 'Linux x86_64'])('given shell settings on %s', (platf
             'sh',
             'PowerShell 7',
         ]);
+    });
+
+    it('user has only sh installed and sees no unavailable interpreters', async () => {
+        mockTauriCommand('built_in_tools_available_shells', ['sh']);
+        mountPanel();
+        await flushPromises();
+        const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
+        expect(options.map((option) => option.text())).toEqual(['Automatic', 'sh']);
     });
 
     it.each(['Zsh', 'sh'])(

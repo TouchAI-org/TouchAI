@@ -108,36 +108,28 @@ describe('user runs a shell command from the assistant', () => {
         });
     });
 
-    it('user gets an error before execution if a search specifies a script shell', async () => {
-        await expect(
-            executeBashTool(
-                { search: { pattern: 'text' }, shell: 'bash' },
-                DEFAULT_BASH_TOOL_CONFIG,
-                fakeContext()
-            )
-        ).rejects.toThrow();
-        expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(0);
-    });
-
-    it('user approves a structured text search and receives the native search output', async () => {
+    it('user approves an rg command with full CLI arguments and receives its shell output', async () => {
         const config = {
             ...DEFAULT_BASH_TOOL_CONFIG,
             approvalMode: 'always' as const,
             defaultWorkingDirectory: 'D:/project',
             allowedWorkingDirectories: ['D:/project'],
         };
-        const search = { pattern: '-flag; 中字', glob: '*.txt', literal: true };
-        const args = { search, reason: 'Find configuration text' };
+        const args = {
+            command: "rg -n -A 3 -g '*.txt' -F -- '-flag; 中字' .",
+            shell: 'bash',
+            reason: 'Find configuration text',
+        };
         const approval = await createBashApprovalRequest(args, config);
         expect(approval).toMatchObject({
             description: args.reason,
-            command: expect.stringContaining(search.pattern),
+            command: expect.stringContaining(args.command),
         });
         expect(approval?.command).toContain('D:/project');
         expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(0);
         mockTauriCommand('built_in_tools_execute_bash', {
             ...MOCK_RESPONSE,
-            shell: 'rg',
+            shell: 'bash',
             combinedOutput: 'notes.txt:3:-flag; 中字',
         });
 
@@ -149,27 +141,18 @@ describe('user runs a shell command from the assistant', () => {
         });
         expect(getLastTauriInvokeCall('built_in_tools_execute_bash')?.payload).toMatchObject({
             request: {
-                search: { ...search, allowedWorkingDirectories: ['D:/project'] },
+                command: args.command,
+                shell: 'bash',
+                allowedWorkingDirectories: ['D:/project'],
                 workingDirectory: 'D:/project',
             },
         });
     });
 
-    it('user gets a search rejected outside the configured directories before any native execution', async () => {
+    it('user gets an rg command rejected outside the configured directories before any native execution', async () => {
         const config = { ...DEFAULT_BASH_TOOL_CONFIG, allowedWorkingDirectories: ['D:/project'] };
-        const args = { search: { pattern: 'text' }, workingDirectory: 'D:/other' };
+        const args = { command: 'rg -- text .', workingDirectory: 'D:/other' };
         await expect(executeBashTool(args, config, fakeContext())).rejects.toThrow(/D:\/other/);
-        expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(0);
-    });
-
-    it('user does not run an ambiguous request containing a script and a native search', async () => {
-        await expect(
-            executeBashTool(
-                { command: 'Write-Output hello', search: { pattern: 'text' } },
-                DEFAULT_BASH_TOOL_CONFIG,
-                fakeContext()
-            )
-        ).rejects.toThrow();
         expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(0);
     });
 

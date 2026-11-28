@@ -3,24 +3,17 @@ import type { DesktopPlatform } from '@/utils/platform';
 import { z } from '../../execution/schema';
 
 export const BASH_SHELL_SETTING_KEY = 'bash_shell';
-export const BASH_SHELL_CHOICES = ['auto', 'bash', 'zsh', 'sh', 'pwsh', 'powershell'] as const;
-export type BashShellPreference = (typeof BASH_SHELL_CHOICES)[number];
-
-const shellPreferenceSchema = z.enum(BASH_SHELL_CHOICES);
-
-export function getBashShellChoices(platform: DesktopPlatform): readonly BashShellPreference[] {
-    return platform === 'windows'
-        ? ['auto', 'bash', 'pwsh', 'powershell']
-        : platform === 'macos' || platform === 'linux'
-          ? ['auto', 'bash', 'zsh', 'sh', 'pwsh']
-          : ['auto'];
-}
+const shellPreferenceSchema = z.enum(['auto', 'bash', 'zsh', 'sh', 'pwsh', 'powershell']);
+export type BashShellPreference = z.infer<typeof shellPreferenceSchema>;
 
 export function resolveBashShellPreference(
     value: BashShellPreference,
     platform: DesktopPlatform
 ): BashShellPreference {
-    return getBashShellChoices(platform).includes(value) ? value : 'auto';
+    if (platform === 'unknown') return 'auto';
+    if (platform === 'windows' && (value === 'zsh' || value === 'sh')) return 'auto';
+    if (platform !== 'windows' && value === 'powershell') return 'auto';
+    return value;
 }
 
 export function bashShellName(

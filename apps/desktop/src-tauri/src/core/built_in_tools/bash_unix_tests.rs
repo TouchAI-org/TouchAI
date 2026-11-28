@@ -12,7 +12,7 @@ async fn user_can_cancel_a_unix_command_that_exits_just_before_cancellation_arri
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let mut process = ManagedProcess::spawn(command, ProcessKind::Shell("sh")).unwrap();
+    let mut process = ManagedProcess::spawn(command, "sh").unwrap();
     assert!(process.child.inner_mut().wait().await.unwrap().success());
     assert!(process.stop("sh").await.unwrap().unwrap().success());
 }
@@ -69,7 +69,7 @@ async fn user_runs_installed_unix_shells_with_their_own_syntax_directory_and_exi
 #[tokio::test]
 async fn user_gets_the_advertised_unix_default_when_omitting_the_interpreter() {
     let fixture = tempfile::tempdir().unwrap();
-    let shell = super::super::default_shell().await.unwrap();
+    let shell = resolve_shell(None).await.unwrap().shell;
     let mut input = request("automatic-unix", "echo ready", fixture.path());
     input.shell = None;
     let result = execute_bash(input, &BashExecutionRegistry::new(), None)
@@ -184,30 +184,30 @@ async fn user_cannot_escape_an_allowed_unix_directory_through_a_symlink_or_paren
 }
 
 #[tokio::test]
-async fn user_searches_unix_content_directly_and_gets_bounded_numbered_matches() {
+async fn user_runs_bundled_rg_with_full_cli_options_through_each_installed_unix_shell() {
     let fixture = tempfile::tempdir().unwrap();
     std::fs::write(fixture.path().join("data.txt"), "中文 match\n".repeat(101)).unwrap();
-    let mut input = request("search-unix", "rg -- match .", fixture.path());
-    input.shell = None;
-    input.search = Some(BuiltInContentSearch {
-        pattern: "match".into(),
-        glob: Some("*.txt".into()),
-        literal: true,
-        ignore_case: false,
-        allowed_working_directories: vec![fixture.path().to_string_lossy().into_owned()],
-    });
-    let result = execute_bash(input, &BashExecutionRegistry::new(), None)
-        .await
-        .unwrap();
-    assert_eq!(result.shell, "rg");
-    assert!(result.success, "{}", result.stderr);
-    assert_eq!(
-        result
-            .stdout
-            .lines()
-            .filter(|line| line.contains("中文 match"))
-            .count(),
-        100
-    );
-    assert!(result.stdout.contains("output truncated"));
+    for shell in super::super::available_shells().await {
+        let mut input = request(
+            "search-unix",
+            "rg --version; rg --no-config -n -g '*.txt' -F -- match .",
+            fixture.path(),
+        );
+        input.shell = Some(shell);
+        let result = execute_bash(input, &BashExecutionRegistry::new(), None)
+            .await
+            .unwrap();
+        assert_eq!(result.shell, shell.as_str());
+        assert!(result.stdout.contains("ripgrep 16.0.0"));
+        assert!(result.success, "{}", result.stderr);
+        assert_eq!(
+            result
+                .stdout
+                .lines()
+                .filter(|line| line.contains("中文 match"))
+                .count(),
+            101
+        );
+        assert!(!result.stdout.contains("output truncated"));
+    }
 }

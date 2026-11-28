@@ -1,10 +1,6 @@
 import { desktopDir } from '@/platform/files';
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
-import type {
-    BuiltInBashExecutionRequest,
-    BuiltInBashExecutionResponse,
-    BuiltInContentSearch,
-} from '@/platform/native';
+import type { BuiltInBashExecutionResponse } from '@/platform/native';
 import { detectDesktopPlatform } from '@/utils/platform';
 
 import type { ToolMessages } from '../../contracts/host';
@@ -17,13 +13,6 @@ import {
     type BashToolConfig,
 } from './constants';
 import { isEmptyBashOutputText, parseBashToolResult } from './presentation';
-
-/** A display string only; the native search receives structured operands. */
-export function describeContentSearch(search: BuiltInContentSearch): string {
-    const flags = [search.literal && '-F', search.ignoreCase && '-i'].filter(Boolean);
-    const glob = search.glob ? [`--glob=${JSON.stringify(search.glob)}`] : [];
-    return ['rg', ...flags, ...glob, '--', JSON.stringify(search.pattern), '.'].join(' ');
-}
 
 export function createBashOperations(messages: ToolMessages) {
     const { t, tt } = messages;
@@ -104,9 +93,8 @@ export function createBashOperations(messages: ToolMessages) {
     async function resolveCommandContext(
         args: Record<string, unknown>,
         config: BashToolConfig
-    ): Promise<BashCommandContext & Pick<BuiltInBashExecutionRequest, 'search'>> {
+    ): Promise<BashCommandContext> {
         const parsedArgs = parseToolArguments(BASH_TOOL_NAME, bashCommandContextSchema, args);
-        const search = parsedArgs.search;
         const requestedDirectory = parsedArgs.workingDirectory;
         const workingDirectory =
             requestedDirectory || (await resolveDefaultWorkingDirectory(config));
@@ -119,15 +107,6 @@ export function createBashOperations(messages: ToolMessages) {
             );
         }
 
-        if (search) {
-            return {
-                command: describeContentSearch(search),
-                workingDirectory,
-                rawOutput: parsedArgs.rawOutput ?? false,
-                search: { ...search, allowedWorkingDirectories: config.allowedWorkingDirectories },
-            };
-        }
-        if (!parsedArgs.command) throw new Error('Bash command is required');
         return {
             command: parsedArgs.command,
             workingDirectory,

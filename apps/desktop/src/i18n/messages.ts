@@ -1260,11 +1260,8 @@ const zhCNMessages = {
     'builtInTools.bash.gitBashApproval': '运行 Git Bash 脚本前需要确认。',
     'builtInTools.bash.shellApproval': '运行 {shell} 脚本前需要确认。',
     'builtInTools.bash.error.shellUnavailable':
-        '找不到 {shell}，请安装该解释器或修改默认 Shell。命令未执行。',
-    'builtInTools.bash.error.gitBashUnavailable':
-        '未找到 Git Bash。请安装 Git for Windows，或将其安装目录加入 PATH。',
-    'builtInTools.bash.error.powershell7Unavailable':
-        '未找到 PowerShell 7（pwsh.exe）。请安装 PowerShell 7 或选择其他可用 shell。',
+        '找不到 {shell}，命令未执行。请选择其他可用解释器，并使用对应语法重新调用。',
+    'builtInTools.bash.error.noShellAvailable': '未找到可用的解释器，命令未执行。',
     'builtInTools.bash.error.exitCode': '命令执行失败，退出码 {exitCode}',
     'builtInTools.bash.error.defaultWorkingDirectoryRequired': 'Bash 工具需要默认工作目录。',
     'builtInTools.bash.error.workingDirectoryOutsideAllowlist':
@@ -2839,11 +2836,9 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'builtInTools.bash.gitBashApproval': 'Confirm before running a Git Bash script.',
     'builtInTools.bash.shellApproval': 'Confirm before running a {shell} script.',
     'builtInTools.bash.error.shellUnavailable':
-        '{shell} is unavailable. Install it or change the default shell. The command was not run.',
-    'builtInTools.bash.error.gitBashUnavailable':
-        'Git Bash was not found. Install Git for Windows or add its installation directory to PATH.',
-    'builtInTools.bash.error.powershell7Unavailable':
-        'PowerShell 7 (pwsh.exe) was not found. Install PowerShell 7 or select another available shell.',
+        '{shell} is unavailable. The command was not run. Select another available interpreter and submit a new command using its syntax.',
+    'builtInTools.bash.error.noShellAvailable':
+        'No supported interpreter is available. The command was not run.',
     'builtInTools.bash.error.exitCode': 'Command failed with exit code {exitCode}',
     'builtInTools.bash.error.defaultWorkingDirectoryRequired':
         'Bash tool requires a default working directory.',

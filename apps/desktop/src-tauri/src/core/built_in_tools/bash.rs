@@ -27,7 +27,7 @@ use super::shell::resolve_shell;
 use super::types::{
     BuiltInBashExecutionRequest, BuiltInBashExecutionResponse, BuiltInBashStreamChunk,
 };
-use super::types::{BuiltInBashStreamChannel, BuiltInCommandShell, BuiltInContentSearch};
+use super::types::{BuiltInBashStreamChannel, BuiltInCommandShell};
 #[cfg(windows)]
 use super::windows_process_resume::resume_suspended_child;
 use super::BashExecutionRegistry;
@@ -36,7 +36,6 @@ use crate::core::system::bundled::{resolve_bundled_rg_directory, resolve_bundled
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const MAX_TIMEOUT_MS: u64 = 120_000;
 const RTK_REWRITE_BUDGET: Duration = Duration::from_millis(750);
-const SEARCH_MATCH_LIMIT: usize = 100;
 const STREAM_INTERVAL: Duration = Duration::from_millis(50);
 const PIPE_IDLE_GRACE: Duration = Duration::from_millis(100);
 const PIPE_DRAIN_LIMIT: Duration = Duration::from_millis(500);
@@ -53,10 +52,6 @@ pub async fn execute_bash(
     if command.is_empty() {
         return Err("Command cannot be empty".to_string());
     }
-    if request.search.is_some() && request.shell.is_some() {
-        return Err("Content search cannot select a script shell".to_string());
-    }
-
     let started_at = Instant::now();
     let timeout = resolve_timeout_ms(request.timeout_ms, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
     let (cancel, _registration) = registry.register_owned(request.execution_id.clone());
@@ -65,12 +60,7 @@ pub async fn execute_bash(
             .map(|ms| Box::pin(time::sleep_until(started_at + Duration::from_millis(ms)))),
         cancel,
     };
-    let (shell, result) = if let Some(search) = &request.search {
-        (
-            "rg",
-            run_content_search(&request, search, stream.as_ref(), &mut limit).await?,
-        )
-    } else {
+    let (shell, result) = {
         let selected = tokio::select! {
             biased;
             stop = limit.stop() => Err(stop),
@@ -114,8 +104,7 @@ pub async fn execute_bash(
         shell: shell.to_owned(),
         working_directory: request.working_directory,
         exit_code,
-        success: result.stopped.is_none()
-            && (exit_code == Some(0) || (request.search.is_some() && exit_code == Some(1))),
+        success: result.stopped.is_none() && exit_code == Some(0),
         timed_out,
         cancelled,
         duration_ms: started_at.elapsed().as_millis() as u64,
@@ -290,18 +279,15 @@ async fn run_powershell_command(
         Err(stop) => return Ok(stop.into()),
     };
     command.current_dir(cwd);
-    if let Some(directory) = rtk_dir {
-        let mut path = directory.as_os_str().to_owned();
-        path.push(if cfg!(windows) { ";" } else { ":" });
-        path.push(std::env::var_os("PATH").unwrap_or_default());
-        command.env("PATH", path);
+    if let Some(stop) = configure_bundled_path(&mut command, rtk_dir, limit).await? {
+        return Ok(stop.into());
     }
     if rewritten.is_some() {
         configure_automatic_rtk(&mut command);
     }
     let mut result = run_process(
         command,
-        ProcessKind::Shell(if is_direct { "RTK" } else { "PowerShell" }),
+        if is_direct { "RTK" } else { "PowerShell" },
         &request.execution_id,
         stream,
         limit,
@@ -365,14 +351,49 @@ async fn run_posix_shell(
         _ => return Err("Invalid POSIX interpreter".to_owned()),
     }
     command.args(["-c", request.command.trim()]);
+    if let Some(stop) = configure_bundled_path(&mut command, None, limit).await? {
+        return Ok(stop.into());
+    }
     run_process(
         command,
-        ProcessKind::Shell(shell.as_str()),
+        shell.as_str(),
         &request.execution_id,
         stream,
         limit,
     )
     .await
+}
+
+async fn configure_bundled_path(
+    command: &mut Command,
+    rtk_dir: Option<&Path>,
+    limit: &mut ExecutionLimit,
+) -> Result<Option<StopReason>, String> {
+    let rg_dir = tokio::select! {
+        biased;
+        stop = limit.stop() => return Ok(Some(stop)),
+        directory = resolve_bundled_rg_directory() => directory,
+    };
+    let mut directories = Vec::new();
+    for directory in [rtk_dir, rg_dir.map(PathBuf::as_path)]
+        .into_iter()
+        .flatten()
+    {
+        if !directories.contains(&directory.to_owned()) {
+            directories.push(directory.to_owned());
+        }
+    }
+    if !directories.is_empty() {
+        directories.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
+        command.env(
+            "PATH",
+            std::env::join_paths(directories)
+                .map_err(|error| format!("Cannot prepare command PATH: {error}"))?,
+        );
+    }
+    Ok(None)
 }
 
 async fn resolve_script_directory(
@@ -418,105 +439,19 @@ async fn validate_working_directory(
     ))
 }
 
-async fn run_content_search(
-    request: &BuiltInBashExecutionRequest,
-    search: &BuiltInContentSearch,
-    stream: Option<&Channel<BuiltInBashStreamChunk>>,
-    limit: &mut ExecutionLimit,
-) -> Result<ProcessResult, String> {
-    let valid = |text: &str, max| {
-        !text.trim().is_empty()
-            && !text.contains('\0')
-            && text.encode_utf16().take(max + 1).count() <= max
-    };
-    if !valid(&search.pattern, 4096) || search.glob.as_ref().is_some_and(|glob| !valid(glob, 1024))
-    {
-        return Err("Invalid content search pattern or glob".to_string());
-    }
-    let cwd = request
-        .working_directory
-        .as_deref()
-        .ok_or("Content search requires a working directory")?;
-    let directory = tokio::select! {
-        biased;
-        stop = limit.stop() => return Ok(stop.into()),
-        directory = resolve_bundled_rg_directory() => directory.ok_or("Bundled ripgrep is unavailable")?,
-    };
-    let cwd = tokio::select! {
-        biased;
-        stop = limit.stop() => return Ok(stop.into()),
-        cwd = validate_working_directory(cwd, &search.allowed_working_directories, "Content search") => cwd?,
-    };
-    let mut command = Command::new(directory.join(if cfg!(windows) { "rg.exe" } else { "rg" }));
-    command
-        .current_dir(cwd)
-        .env_remove("RIPGREP_THREADS")
-        .stdin(Stdio::null())
-        .args([
-            "--no-config",
-            "--color=never",
-            "--no-heading",
-            "--with-filename",
-            "--line-number",
-            "--max-columns=500",
-            "--max-columns-preview",
-        ])
-        // rg caps hits per file. Leave room to observe one extra match and
-        // enforce the total across files at the stdout reader.
-        .arg(format!("--max-count={}", SEARCH_MATCH_LIMIT + 1));
-    if search.literal {
-        command.arg("--fixed-strings");
-    }
-    if search.ignore_case {
-        command.arg("--ignore-case");
-    }
-    if let Some(glob) = &search.glob {
-        command.arg("--glob").arg(glob);
-    }
-    command.args(["--", &search.pattern, "."]);
-    run_process(
-        command,
-        ProcessKind::ContentSearch,
-        &request.execution_id,
-        stream,
-        limit,
-    )
-    .await
-}
-
-#[derive(Clone, Copy)]
-enum ProcessKind {
-    Shell(&'static str),
-    ContentSearch,
-}
-
-impl ProcessKind {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Shell(name) => name,
-            Self::ContentSearch => "ripgrep",
-        }
-    }
-}
-
 async fn run_process(
     mut command: Command,
-    kind: ProcessKind,
+    program: &'static str,
     execution_id: &str,
     stream: Option<&Channel<BuiltInBashStreamChunk>>,
     limit: &mut ExecutionLimit,
 ) -> Result<ProcessResult, String> {
-    let program = kind.name();
-    let stdout_line_limit = match kind {
-        ProcessKind::ContentSearch => Some(SEARCH_MATCH_LIMIT),
-        ProcessKind::Shell(_) => None,
-    };
     let (mut stdout, mut stderr) = tokio::select! {
         biased;
         stop = limit.stop() => return Ok(stop.into()),
         pipes = async {
-            let (stdout, stdout_write) = ProcessOutput::pipe(stream.is_some(), stdout_line_limit).await?;
-            let (stderr, stderr_write) = ProcessOutput::pipe(stream.is_some(), None).await?;
+            let (stdout, stdout_write) = ProcessOutput::pipe(stream.is_some()).await?;
+            let (stderr, stderr_write) = ProcessOutput::pipe(stream.is_some()).await?;
             command.stdout(stdout_write).stderr(stderr_write);
             std::io::Result::Ok((stdout, stderr))
         } => pipes.map_err(|error| format!("Failed to create {program} output pipes: {error}"))?,
@@ -524,7 +459,7 @@ async fn run_process(
     if let Some(stop) = limit.stopped() {
         return Ok(stop.into());
     }
-    let mut process = ManagedProcess::spawn(command, kind)?;
+    let mut process = ManagedProcess::spawn(command, program)?;
     let mut status = None;
     let mut drain_limit = None;
     let mut drain_timer: Option<Pin<Box<Sleep>>> = None;
@@ -535,9 +470,7 @@ async fn run_process(
         // Waiting on the job wrapper would also wait for deliberately detached children.
         let mut root_exit = process.child.inner_mut().wait();
         loop {
-            if stdout.line_limit_exceeded()
-                || (status.is_some() && !stdout.is_open() && !stderr.is_open())
-            {
+            if status.is_some() && !stdout.is_open() && !stderr.is_open() {
                 break None;
             }
             let publish = stdout.has_pending_output() || stderr.has_pending_output();
@@ -565,17 +498,13 @@ async fn run_process(
             }
         }
     };
-    let mut stopped = stopped.or_else(|| limit.stopped());
-    let exit_code = if stopped.is_some() || (stdout.line_limit_exceeded() && status.is_none()) {
-        let exit = process.stop(program).await?.or(status);
-        stopped = stopped.or_else(|| limit.stopped());
-        if stopped.is_none() {
-            // The search already produced its requested result. Report success
-            // instead of the status from terminating the remaining scan.
-            Some(0)
-        } else {
-            exit.and_then(|status| status.code())
-        }
+    let stopped = stopped.or_else(|| limit.stopped());
+    let exit_code = if stopped.is_some() {
+        process
+            .stop(program)
+            .await?
+            .or(status)
+            .and_then(|status| status.code())
     } else {
         process.release();
         status.and_then(|status| status.code())
@@ -641,43 +570,35 @@ struct ManagedProcess {
 }
 
 impl ManagedProcess {
-    fn spawn(command: Command, kind: ProcessKind) -> Result<Self, String> {
+    fn spawn(command: Command, program: &'static str) -> Result<Self, String> {
         let mut command = CommandWrap::from(command);
         #[cfg(windows)]
         {
-            let is_shell = matches!(kind, ProcessKind::Shell(_));
-            if is_shell {
-                // Assign the job before the script can spawn descendants.
-                command.wrap(CreationFlags(CREATE_NO_WINDOW | CREATE_SUSPENDED));
-                command.wrap(JobObject);
-            } else {
-                // Pinned rg uses only pipes, fixed arguments and no external
-                // preprocessors or decompressors. It needs no Windows console.
-                command.wrap(CreationFlags(DETACHED_PROCESS));
-            }
+            // Assign the job before the script can spawn descendants.
+            command.wrap(CreationFlags(CREATE_NO_WINDOW | CREATE_SUSPENDED));
+            command.wrap(JobObject);
         }
         #[cfg(unix)]
         command.wrap(ProcessGroup::leader());
-        let child = command.spawn().map_err(|error| {
-            let program = kind.name();
-            format!("Failed to spawn {program}: {error}")
-        })?;
-        Self::from_child(child, kind)
+        let child = command
+            .spawn()
+            .map_err(|error| format!("Failed to spawn {program}: {error}"))?;
+        Self::from_child(child, program)
     }
 
-    fn from_child(child: Box<dyn ChildWrapper>, _kind: ProcessKind) -> Result<Self, String> {
+    fn from_child(child: Box<dyn ChildWrapper>, _program: &'static str) -> Result<Self, String> {
         let process = Self {
             child,
             terminate_on_drop: true,
         };
         #[cfg(windows)]
-        if matches!(_kind, ProcessKind::Shell(_)) {
+        {
             // JobObject leaves explicitly suspended children suspended after assignment.
             // The drop guard owns cleanup if resuming fails.
             resume_suspended_child(process.child.as_ref()).map_err(|error| {
                 format!(
                     "Failed to resume {} after assigning its job: {error}",
-                    _kind.name()
+                    _program
                 )
             })?;
         }
@@ -743,8 +664,7 @@ mod tests {
 
     #[tokio::test]
     async fn user_gets_bash_syntax_and_native_exit_status_when_git_bash_is_the_default() {
-        if super::super::default_shell().await.expect("default shell") != BuiltInCommandShell::Bash
-        {
+        if resolve_shell(None).await.expect("default shell").shell != BuiltInCommandShell::Bash {
             return;
         }
         let fixture = tempfile::tempdir().expect("working directory");
@@ -766,8 +686,7 @@ mod tests {
 
     #[tokio::test]
     async fn user_can_cancel_a_default_git_bash_command_after_its_first_output() {
-        if super::super::default_shell().await.expect("default shell") != BuiltInCommandShell::Bash
-        {
+        if resolve_shell(None).await.expect("default shell").shell != BuiltInCommandShell::Bash {
             return;
         }
         let fixture = tempfile::tempdir().expect("working directory");
@@ -874,11 +793,9 @@ mod tests {
             ERROR_ACCESS_DENIED.0
         );
 
-        let mut process = ManagedProcess::from_child(
-            Box::new(RestrictedProcess { child, handle }),
-            ProcessKind::Shell("fixture"),
-        )
-        .expect("fallback can resume the shell");
+        let mut process =
+            ManagedProcess::from_child(Box::new(RestrictedProcess { child, handle }), "fixture")
+                .expect("fallback can resume the shell");
         let exit = time::timeout(Duration::from_secs(5), process.child.inner_mut().wait())
             .await
             .expect("shell must finish")
@@ -906,10 +823,8 @@ mod tests {
         let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }
             .expect("handle without query rights");
         let handle = unsafe { OwnedHandle::from_raw_handle(handle.0) };
-        let result = ManagedProcess::from_child(
-            Box::new(RestrictedProcess { child, handle }),
-            ProcessKind::Shell("fixture"),
-        );
+        let result =
+            ManagedProcess::from_child(Box::new(RestrictedProcess { child, handle }), "fixture");
         let error = result
             .err()
             .expect("cannot resume through an unqueryable handle");
@@ -933,7 +848,6 @@ mod tests {
             timeout_ms: Some(30_000),
             compact_output: false,
             raw_output: false,
-            search: None,
         };
 
         let response = execute_bash(
@@ -980,7 +894,6 @@ mod tests {
             timeout_ms: Some(30_000),
             compact_output: false,
             raw_output: false,
-            search: None,
         };
 
         let response = execute_bash(request, &registry, None)
@@ -1031,7 +944,6 @@ mod tests {
             timeout_ms: Some(30_000),
             compact_output: false,
             raw_output: false,
-            search: None,
         };
         let failing_channel =
             Channel::new(|_body: InvokeResponseBody| Err(tauri::Error::FailedToReceiveMessage));
@@ -1056,7 +968,70 @@ mod tests {
             timeout_ms: None,
             compact_output: false,
             raw_output: false,
-            search: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn user_runs_bundled_rg_with_full_cli_options_through_each_installed_windows_shell() {
+        let fixture = tempfile::tempdir().unwrap();
+        std::fs::write(
+            fixture.path().join("first.txt"),
+            "before\nmatch 中文\nafter\n",
+        )
+        .unwrap();
+        std::fs::write(fixture.path().join("second.txt"), "match 中文\n").unwrap();
+        let bundled = resolve_bundled_rg_directory().await.unwrap().join("rg.exe");
+        for shell in [
+            BuiltInCommandShell::Bash,
+            BuiltInCommandShell::Pwsh,
+            BuiltInCommandShell::Powershell,
+        ] {
+            if resolve_shell(Some(shell)).await.is_err() {
+                continue;
+            }
+            let mut input = request(
+                "rg-command",
+                if shell == BuiltInCommandShell::Bash {
+                    "cygpath -w \"$(type -P rg.exe)\""
+                } else {
+                    "(Get-Command rg.exe -ErrorAction Stop).Source"
+                },
+            );
+            input.shell = Some(shell);
+            input.working_directory = Some(fixture.path().to_string_lossy().into_owned());
+            let located = execute_bash(input.clone(), &BashExecutionRegistry::new(), None)
+                .await
+                .unwrap();
+            assert!(located.success, "{}", located.combined_output);
+            assert_eq!(
+                std::fs::canonicalize(&located.stdout).unwrap(),
+                std::fs::canonicalize(&bundled).unwrap()
+            );
+            input.command =
+                "rg --no-config --color=never -n -H -A 1 -e match first.txt second.txt".into();
+            let result = execute_bash(input.clone(), &BashExecutionRegistry::new(), None)
+                .await
+                .unwrap();
+            assert!(result.success, "{shell:?}: {}", result.combined_output);
+            assert!(result.stdout.contains("first.txt:2:match 中文"));
+            assert!(result.stdout.contains("first.txt-3-after"));
+            assert!(result.stdout.contains("second.txt:1:match 中文"));
+            input.command = "rg --no-config --version".into();
+            let result = execute_bash(input.clone(), &BashExecutionRegistry::new(), None)
+                .await
+                .unwrap();
+            assert!(
+                result.stdout.starts_with("ripgrep 16.0.0"),
+                "{}",
+                result.combined_output
+            );
+            input.command = "rg --no-config missing first.txt".into();
+            let result = execute_bash(input, &BashExecutionRegistry::new(), None)
+                .await
+                .unwrap();
+            assert!(!result.success);
+            assert_eq!(result.exit_code, Some(1));
+            assert!(result.stdout.is_empty());
         }
     }
 
@@ -1087,125 +1062,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn user_cannot_select_a_script_shell_for_a_content_search() {
-        let request = serde_json::from_value(serde_json::json!({
-            "executionId": "ambiguous-bash",
-            "command": "rg -- text .",
-            "shell": "powershell",
-            "search": { "pattern": "text" },
-        }))
-        .expect("request payload");
-        assert_eq!(
-            execute_bash(request, &BashExecutionRegistry::new(), None)
-                .await
-                .expect_err("an ambiguous request cannot run"),
-            "Content search cannot select a script shell"
-        );
-    }
-
-    #[tokio::test]
-    async fn user_gets_numbered_text_matches_and_a_successful_empty_search() {
-        let home = tempfile::tempdir().expect("fixture directory");
-        std::fs::write(home.path().join("匹配.txt"), "first\n-flag; 中字\n").expect("fixture file");
-        std::fs::write(home.path().join("ignored.md"), "-flag; 中字\n").expect("excluded file");
-        let cwd = home.path().to_string_lossy().into_owned();
-        let registry = BashExecutionRegistry::new();
-        let mut search = request("content-search", "rg (content search)");
-        search.shell = None;
-        search.working_directory = Some(cwd.clone());
-        search.compact_output = true;
-        search.search = Some(BuiltInContentSearch {
-            pattern: "-flag; 中字".into(),
-            glob: Some("*.txt".into()),
-            literal: true,
-            ignore_case: false,
-            allowed_working_directories: vec![cwd],
-        });
-
-        let result = execute_bash(search.clone(), &registry, None)
-            .await
-            .expect("search result");
-        assert!(result.success, "{}", result.stderr);
-        assert_eq!(result.shell, "rg");
-        assert!(!result.compressed);
-        assert!(result.stdout.contains("匹配.txt:2:-flag; 中字"));
-        assert!(!result.stdout.contains("ignored.md"));
-
-        search.search.as_mut().expect("search parameters").pattern = "not-found".into();
-        let result = execute_bash(search.clone(), &registry, None)
-            .await
-            .expect("empty search result");
-        assert!(result.success);
-        assert_eq!(result.exit_code, Some(1));
-        assert!(result.stdout.is_empty());
-
-        let input = search.search.as_mut().expect("search parameters");
-        input.pattern = "[".into();
-        input.literal = false;
-        let result = execute_bash(search, &registry, None)
-            .await
-            .expect("invalid pattern result");
-        assert!(!result.success);
-        assert!(!result.stderr.is_empty());
-    }
-
-    #[tokio::test]
-    async fn user_gets_a_bounded_search_result_when_matches_span_multiple_files() {
-        let home = tempfile::tempdir().expect("fixture directory");
-        let matches = "match 中\n".repeat(100);
-        std::fs::write(home.path().join("one.txt"), matches).expect("fixture file");
-        let mut search = request("many-matches", "rg (content search)");
-        search.shell = None;
-        search.working_directory = Some(home.path().to_string_lossy().into_owned());
-        search.search = Some(BuiltInContentSearch {
-            pattern: "match 中".into(),
-            glob: None,
-            literal: true,
-            ignore_case: false,
-            allowed_working_directories: vec![],
-        });
-        let registry = BashExecutionRegistry::new();
-
-        let exact = execute_bash(search.clone(), &registry, None)
-            .await
-            .expect("search result at the limit");
-        assert!(exact.success, "{}", exact.stderr);
-        assert_eq!(exact.stdout.lines().count(), 100);
-        assert!(!exact.stdout.contains("[output truncated]"));
-
-        std::fs::write(home.path().join("two.txt"), "match 中\n").expect("another match");
-        let overflow = execute_bash(search, &registry, None)
-            .await
-            .expect("bounded search result");
-        assert!(overflow.success, "{}", overflow.stderr);
-        assert_eq!(overflow.exit_code, Some(0));
-        assert_eq!(
-            overflow
-                .stdout
-                .lines()
-                .filter(|line| line.ends_with(":match 中"))
-                .count(),
-            100
-        );
-        assert!(overflow.stdout.contains("[output truncated]"));
-    }
-
-    #[tokio::test]
-    async fn user_cannot_search_outside_the_configured_directory_via_a_parent_segment() {
-        let home = tempfile::tempdir().expect("fixture directory");
-        let allowed = home.path().join("project");
+    async fn user_cannot_run_commands_outside_the_configured_directory_via_a_parent_segment() {
+        let fixture = tempfile::tempdir().expect("fixture directory");
+        let allowed = fixture.path().join("project");
         std::fs::create_dir(&allowed).expect("allowed folder");
-        let mut search = request("outside-search", "rg (content search)");
-        search.shell = None;
-        search.working_directory = Some(allowed.join("..").to_string_lossy().into_owned());
-        search.search = Some(BuiltInContentSearch {
-            pattern: "test".into(),
-            glob: None,
-            literal: true,
-            ignore_case: false,
-            allowed_working_directories: vec![allowed.to_string_lossy().into_owned()],
-        });
-        let error = execute_bash(search, &BashExecutionRegistry::new(), None)
+        let mut input = request("outside-script", "rg --version");
+        input.working_directory = Some(allowed.join("..").to_string_lossy().into_owned());
+        input.allowed_working_directories = vec![allowed.to_string_lossy().into_owned()];
+        let error = execute_bash(input, &BashExecutionRegistry::new(), None)
             .await
             .expect_err("out of scope");
         assert!(error.contains("outside the configured directories"));

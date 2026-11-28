@@ -13,8 +13,8 @@ use tauri::{
 };
 
 #[tauri::command]
-pub async fn built_in_tools_default_shell() -> Result<built_in_tools::BuiltInCommandShell, String> {
-    built_in_tools::default_shell().await
+pub async fn built_in_tools_available_shells() -> Vec<built_in_tools::BuiltInCommandShell> {
+    built_in_tools::available_shells().await
 }
 
 /// 执行内置 Bash 工具请求。

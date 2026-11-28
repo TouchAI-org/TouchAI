@@ -5,11 +5,8 @@ export type { ParsedBashToolResult } from './builtin/bash/presentation';
 export { isEmptyBashOutputText, parseBashToolResult } from './builtin/bash/presentation';
 export type { BashShellPreference } from './builtin/bash/shellPreference';
 export {
-    BASH_SHELL_CHOICES,
     BASH_SHELL_SETTING_KEY,
-    getBashShellChoices,
     parseBashShellPreference,
-    resolveBashShellPreference,
     serializeBashShellPreference,
 } from './builtin/bash/shellPreference';
 export type { BrowserAutomationMode, BrowserAutomationToolConfig } from './builtin/browser/config';

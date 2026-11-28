@@ -8,12 +8,7 @@
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
-    import {
-        type BashShellPreference,
-        getBashShellChoices,
-        resolveBashShellPreference,
-        useToolSettingsApi,
-    } from '@/app/api/settings/tools';
+    import { type BashShellPreference, useToolSettingsApi } from '@/app/api/settings/tools';
     import { t } from '@/i18n';
     import { detectDesktopPlatform } from '@/utils/platform';
 
@@ -33,14 +28,17 @@
     const platform = detectDesktopPlatform();
     let disposed = false;
     const shellPreference = ref(settings.getBashShellPreference());
+    const availableShells = ref<Exclude<BashShellPreference, 'auto'>[]>([]);
     const shellReady = ref(false);
     const savingShell = ref(false);
     const shellError = ref('');
     const effectiveShellPreference = computed(() =>
-        resolveBashShellPreference(shellPreference.value, platform)
+        shellPreference.value !== 'auto' && availableShells.value.includes(shellPreference.value)
+            ? shellPreference.value
+            : 'auto'
     );
     const shellOptions = computed(() =>
-        getBashShellChoices(platform).map((value) => ({
+        (['auto', ...availableShells.value] as const).map((value) => ({
             value,
             label: t(
                 `settings.builtInTools.bash.shell.${
@@ -55,8 +53,12 @@
     });
     onMounted(async () => {
         try {
-            await settings.initialize();
+            const [, available] = await Promise.all([
+                settings.initialize(),
+                settings.availableBashShells(),
+            ]);
             if (disposed) return;
+            availableShells.value = available;
             shellPreference.value = settings.getBashShellPreference();
             shellReady.value = true;
         } catch (error) {
@@ -72,6 +74,7 @@
 
     async function updateShell(value: BashShellPreference) {
         if (disposed || props.disabled || !shellReady.value || savingShell.value) return;
+        if (value !== 'auto' && !availableShells.value.includes(value)) return;
         savingShell.value = true;
         shellPreference.value = value;
         shellError.value = '';

@@ -54,7 +54,6 @@ export type {
     BuiltInBashStreamChannel,
     BuiltInBashStreamChunk,
     BuiltInCommandShell,
-    BuiltInContentSearch,
     ClipboardPayload,
     ComputerUseDriverStatus,
     DiagnosticBundleFile,

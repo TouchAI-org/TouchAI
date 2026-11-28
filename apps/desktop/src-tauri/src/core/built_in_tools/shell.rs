@@ -16,6 +16,20 @@ struct WindowsShellCandidates {
 
 #[cfg(any(windows, test))]
 impl WindowsShellCandidates {
+    async fn available(&self) -> Vec<BuiltInCommandShell> {
+        let mut available = Vec::new();
+        for shell in [
+            BuiltInCommandShell::Bash,
+            BuiltInCommandShell::Pwsh,
+            BuiltInCommandShell::Powershell,
+        ] {
+            if self.resolve(Some(shell)).await.is_ok() {
+                available.push(shell);
+            }
+        }
+        available
+    }
+
     fn from_environment(get: impl Fn(&str) -> Option<OsString>) -> Self {
         let mut candidates = Self {
             bash: vec![],
@@ -114,6 +128,25 @@ struct UnixShellCandidates {
 
 #[cfg(any(unix, test))]
 impl UnixShellCandidates {
+    fn order(macos: bool) -> [BuiltInCommandShell; 4] {
+        use BuiltInCommandShell::{Bash, Pwsh, Sh, Zsh};
+        if macos {
+            [Zsh, Bash, Sh, Pwsh]
+        } else {
+            [Bash, Zsh, Sh, Pwsh]
+        }
+    }
+
+    async fn available(&self, macos: bool) -> Vec<BuiltInCommandShell> {
+        let mut available = Vec::new();
+        for shell in Self::order(macos) {
+            if self.resolve(Some(shell), macos).await.is_ok() {
+                available.push(shell);
+            }
+        }
+        available
+    }
+
     fn from_environment(get: impl Fn(&str) -> Option<OsString>, system: &[PathBuf]) -> Self {
         let mut directories: Vec<_> = get("PATH")
             .iter()
@@ -134,12 +167,7 @@ impl UnixShellCandidates {
         macos: bool,
     ) -> Result<ResolvedShell, String> {
         use BuiltInCommandShell::{Bash, Powershell, Pwsh, Sh, Zsh};
-        let order = if macos {
-            [Zsh, Bash, Sh, Pwsh]
-        } else {
-            [Bash, Zsh, Sh, Pwsh]
-        };
-        for shell in order {
+        for shell in Self::order(macos) {
             if requested.is_some_and(|requested| requested != shell) {
                 continue;
             }
@@ -188,6 +216,22 @@ pub async fn resolve_shell(
         .resolve(requested)
         .await;
     #[cfg(unix)]
+    unix_candidates()
+        .resolve(requested, cfg!(target_os = "macos"))
+        .await
+}
+
+pub async fn available_shells() -> Vec<BuiltInCommandShell> {
+    #[cfg(windows)]
+    return WindowsShellCandidates::from_environment(|name| std::env::var_os(name))
+        .available()
+        .await;
+    #[cfg(unix)]
+    unix_candidates().available(cfg!(target_os = "macos")).await
+}
+
+#[cfg(unix)]
+fn unix_candidates() -> UnixShellCandidates {
     UnixShellCandidates::from_environment(
         |name| std::env::var_os(name),
         &[
@@ -199,8 +243,6 @@ pub async fn resolve_shell(
         ]
         .map(PathBuf::from),
     )
-    .resolve(requested, cfg!(target_os = "macos"))
-    .await
 }
 
 #[cfg(test)]
@@ -230,11 +272,17 @@ mod tests {
     #[tokio::test]
     async fn user_gets_git_bash_then_modern_then_windows_powershell_as_installations_are_removed() {
         let (directory, candidates) = fixture();
+        let mut available = vec![
+            BuiltInCommandShell::Bash,
+            BuiltInCommandShell::Pwsh,
+            BuiltInCommandShell::Powershell,
+        ];
         for expected in [
             BuiltInCommandShell::Bash,
             BuiltInCommandShell::Pwsh,
             BuiltInCommandShell::Powershell,
         ] {
+            assert_eq!(candidates.available().await, available);
             let resolved = candidates
                 .resolve(None)
                 .await
@@ -242,7 +290,9 @@ mod tests {
             assert_eq!(resolved.shell, expected);
             assert!(resolved.program.starts_with(directory.path()));
             std::fs::remove_file(resolved.program).unwrap();
+            available.remove(0);
         }
+        assert!(candidates.available().await.is_empty());
         assert_eq!(
             candidates.resolve(None).await.err().as_deref(),
             Some("SCRIPT_SHELL_UNAVAILABLE")
@@ -333,12 +383,21 @@ mod tests {
             } else {
                 ["bash", "zsh", "sh", "pwsh"]
             };
-            for expected in order {
+            for (index, expected) in order.into_iter().enumerate() {
+                let available = candidates.available(macos).await;
+                assert_eq!(
+                    available
+                        .into_iter()
+                        .map(BuiltInCommandShell::as_str)
+                        .collect::<Vec<_>>(),
+                    order[index..]
+                );
                 let resolved = candidates.resolve(None, macos).await.unwrap();
                 assert_eq!(resolved.shell.as_str(), expected);
                 assert_eq!(resolved.program, directory.path().join(expected));
                 std::fs::remove_file(resolved.program).unwrap();
             }
+            assert!(candidates.available(macos).await.is_empty());
             assert_eq!(
                 candidates.resolve(None, macos).await.err().as_deref(),
                 Some("SCRIPT_SHELL_UNAVAILABLE")

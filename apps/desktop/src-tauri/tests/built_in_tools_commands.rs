@@ -16,25 +16,32 @@ use tauri::{
 use touchai_lib::testing;
 
 #[test]
-fn user_can_discover_the_default_interpreter_before_generating_a_script() {
+fn user_can_discover_available_interpreters_and_execute_each_advertised_choice() {
     let test_app = build_test_app(TestAppOptions::default()).expect("test app");
-    let shell: String = invoke_command_ok(
+    let shells: Vec<String> = invoke_command_ok(
         &test_app.main_webview,
-        "built_in_tools_default_shell",
+        "built_in_tools_available_shells",
         json!({}),
     );
-    assert!(matches!(
-        shell.as_str(),
-        "bash" | "zsh" | "sh" | "pwsh" | "powershell"
-    ));
-    let response: serde_json::Value = invoke_command_ok(
-        &test_app.main_webview,
-        "built_in_tools_execute_bash",
-        json!({ "request": { "executionId": "discovered-shell", "command": "echo ready", "shell": shell } }),
-    );
-    assert_eq!(response["shell"], shell);
-    assert_eq!(response["stdout"], "ready");
-    assert_eq!(response["success"], true);
+    assert!(!shells.is_empty(), "the test host has a system shell");
+    let mut unique = shells.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), shells.len());
+    for shell in shells {
+        assert!(matches!(
+            shell.as_str(),
+            "bash" | "zsh" | "sh" | "pwsh" | "powershell"
+        ));
+        let response: serde_json::Value = invoke_command_ok(
+            &test_app.main_webview,
+            "built_in_tools_execute_bash",
+            json!({ "request": { "executionId": "discovered-shell", "command": "echo ready", "shell": shell } }),
+        );
+        assert_eq!(response["shell"], shell);
+        assert_eq!(response["stdout"], "ready");
+        assert_eq!(response["success"], true);
+    }
 }
 
 #[test]

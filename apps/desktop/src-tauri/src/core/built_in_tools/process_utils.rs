@@ -115,12 +115,10 @@ pub struct ProcessOutput {
     reader: Option<PipeReader>,
     buffer: [u8; PIPE_READ_BYTES],
     capture: OutputCapture,
-    lines_remaining: Option<usize>,
-    line_limit_exceeded: bool,
 }
 
 impl ProcessOutput {
-    pub async fn pipe(streaming: bool, line_limit: Option<usize>) -> io::Result<(Self, Stdio)> {
+    pub async fn pipe(streaming: bool) -> io::Result<(Self, Stdio)> {
         #[cfg(windows)]
         let (reader, writer) = {
             let name = format!(r"\\.\pipe\TouchAI-command-{}", uuid::Uuid::new_v4());
@@ -144,8 +142,6 @@ impl ProcessOutput {
                 reader: Some(reader),
                 buffer: [0; PIPE_READ_BYTES],
                 capture: OutputCapture::new(streaming),
-                lines_remaining: line_limit,
-                line_limit_exceeded: false,
             },
             writer,
         ))
@@ -153,10 +149,6 @@ impl ProcessOutput {
 
     pub fn is_open(&self) -> bool {
         self.reader.is_some()
-    }
-
-    pub fn line_limit_exceeded(&self) -> bool {
-        self.line_limit_exceeded
     }
 
     pub async fn read(&mut self) -> Result<usize, String> {
@@ -167,22 +159,7 @@ impl ProcessOutput {
             .read(&mut self.buffer)
             .await
             .map_err(|error| format!("Failed to read command output: {error}"))?;
-        let mut end = read;
-        if let Some(remaining) = &mut self.lines_remaining {
-            for (index, &byte) in self.buffer[..read].iter().enumerate() {
-                // Stop on the first byte of an extra result, including when it
-                // lands in the next read. Exactly the limit is not truncated.
-                if *remaining == 0 {
-                    end = index;
-                    self.line_limit_exceeded = true;
-                    break;
-                }
-                if byte == b'\n' {
-                    *remaining -= 1;
-                }
-            }
-        }
-        self.capture.push(&self.buffer[..end], read == 0);
+        self.capture.push(&self.buffer[..read], read == 0);
         if read == 0 {
             self.reader = None;
         }
@@ -206,9 +183,7 @@ impl ProcessOutput {
     pub fn finish(self) -> String {
         let output = self.capture.retained.finish();
         let trimmed = output.trim();
-        if self.line_limit_exceeded {
-            format!("{trimmed}{}", TRUNCATED_STREAM_MARKER.trim_end())
-        } else if trimmed.len() == output.len() {
+        if trimmed.len() == output.len() {
             output
         } else {
             trimmed.to_owned()

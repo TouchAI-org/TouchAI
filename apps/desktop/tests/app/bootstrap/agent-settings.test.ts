@@ -2,8 +2,13 @@
 await import('@/app/composition/main');
 
 import { mockWindows } from '@tauri-apps/api/mocks';
-import { createAgentWindowFixture, network, response } from '@tests/utils/agentWindow';
-import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
+import {
+    createAgentWindowFixture,
+    network,
+    response,
+    toolResponse,
+} from '@tests/utils/agentWindow';
+import { emitTauriChannelMessage, getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
@@ -23,6 +28,94 @@ afterEach(async () => {
 });
 
 describe('given preferences belong to production main and views are bounded clients', () => {
+    it('user finishes the same task after the model receives a missing-shell error and chooses another interpreter', async () => {
+        vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows');
+        await fixture.window.capabilities.waitForAgent();
+        await fixture.window.settings.initialize();
+        fixture.database.exec(
+            `UPDATE built_in_tools SET config_json = '{"approvalMode":"never","defaultWorkingDirectory":"C:/fixture"}' WHERE tool_id = 'bash'`
+        );
+        mockTauriCommand('built_in_tools_available_shells', ['bash', 'powershell']);
+        const commands: Array<{ shell: string; command: string }> = [];
+        mockTauriCommand('built_in_tools_start_bash', (payload) => {
+            const { request, events } = payload as {
+                request: { executionId: string; shell: string; command: string };
+                events: unknown;
+            };
+            commands.push({ shell: request.shell, command: request.command });
+            emitTauriChannelMessage(
+                events,
+                request.shell === 'bash'
+                    ? {
+                          kind: 'failed',
+                          executionId: request.executionId,
+                          error: 'GIT_BASH_UNAVAILABLE',
+                      }
+                    : {
+                          kind: 'completed',
+                          executionId: request.executionId,
+                          response: {
+                              ...request,
+                              exitCode: 0,
+                              success: true,
+                              durationMs: 1,
+                              combinedOutput: 'recovered shell output',
+                          },
+                      }
+            );
+            return true;
+        });
+        network.replies.push(
+            toolResponse([
+                {
+                    id: 'first-shell',
+                    name: 'builtin__bash',
+                    arguments: JSON.stringify({
+                        command: 'printf ready',
+                        shell: 'bash',
+                        reason: 'Read the environment',
+                    }),
+                },
+            ]),
+            toolResponse([
+                {
+                    id: 'second-shell',
+                    name: 'builtin__bash',
+                    arguments: JSON.stringify({
+                        command: 'Write-Output ready',
+                        shell: 'powershell',
+                        reason: 'Use the available interpreter',
+                    }),
+                },
+            ]),
+            response('completed after choosing PowerShell')
+        );
+        const task = await fixture.window.api.startTask({
+            prompt: 'run the command with an available interpreter',
+        });
+        expect((await task.completion).response).toBe('completed after choosing PowerShell');
+        const recoveryRequest = network.requests[1]!.messages as Array<{
+            role: string;
+            content?: unknown;
+        }>;
+        expect(
+            JSON.stringify(recoveryRequest.filter((message) => message.role === 'tool'))
+        ).toContain('Git Bash');
+        expect(JSON.stringify(network.requests[2])).toContain('recovered shell output');
+        expect(commands).toEqual([
+            { shell: 'bash', command: 'printf ready' },
+            { shell: 'powershell', command: 'Write-Output ready' },
+        ]);
+        expect(fixture.window.api.getTaskSnapshot(task.taskId)?.status).toBe('completed');
+        expect(
+            fixture.window.api.getTaskSnapshot(task.taskId)!.sessionHistory.flatMap(selectToolCalls)
+        ).toEqual([
+            expect.objectContaining({ isError: true }),
+            expect.objectContaining({ isError: false }),
+        ]);
+    });
+
     it('user opens settings with an unknown saved shell and receives automatic selection', async () => {
         fixture.database
             .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
@@ -68,9 +161,7 @@ describe('given preferences belong to production main and views are bounded clie
                         .prepare("SELECT value FROM settings WHERE key = 'bash_shell'")
                         .get()
                 ).toEqual({ value: shell });
-                mockTauriCommand('built_in_tools_default_shell', () => {
-                    throw new Error('Unexpected automatic discovery');
-                });
+                mockTauriCommand('built_in_tools_available_shells', [shell]);
                 network.replies.push(response('ready with the selected shell'));
                 const task = await fixture.window.api.startTask({
                     prompt: 'use the selected shell',
