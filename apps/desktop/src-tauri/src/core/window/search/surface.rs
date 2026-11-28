@@ -971,18 +971,23 @@ fn refresh_host_if_needed(
     let expected_scale_factor = expected.payload.scale_factor;
     let expected_target_frame = expected.target_frame;
 
-    // A native drag changes only the host position. Keep that user-owned
-    // position as the new baseline instead of rebuilding the surface, which
-    // would hide it briefly and move it back to the centered target frame.
+    // On Windows, panel dragging never changes the host. A displaced viewport
+    // must be reconciled against the desktop, including position-only changes.
     let same_scale_factor = (expected_scale_factor - inspected.scale_factor).abs() < 0.000_001;
     let same_current_size = expected_physical_viewport.width == inspected.frame.width
         && expected_physical_viewport.height == inspected.frame.height;
     let same_target_size = expected_target_frame.width == inspected.target_frame.width
         && expected_target_frame.height == inspected.target_frame.height;
+    let accepted_position = !cfg!(target_os = "windows")
+        || (expected_physical_viewport.x == inspected.frame.x
+            && expected_physical_viewport.y == inspected.frame.y
+            && expected_target_frame.x == inspected.target_frame.x
+            && expected_target_frame.y == inspected.target_frame.y);
     if phase == SearchSurfacePhase::Visible
         && same_scale_factor
         && same_current_size
         && same_target_size
+        && accepted_position
     {
         if let Some(accepted) = state.active_preparation.as_mut() {
             accepted.payload.physical_viewport = inspected.frame;
@@ -990,7 +995,7 @@ fn refresh_host_if_needed(
             return HostRefreshOutcome::Current;
         }
     }
-    if same_scale_factor && same_current_size && same_target_size {
+    if same_scale_factor && same_current_size && same_target_size && accepted_position {
         let accepted = match phase {
             SearchSurfacePhase::Preparing | SearchSurfacePhase::Activating => {
                 state.pending_preparation.as_mut()
@@ -1019,10 +1024,15 @@ fn refresh_host_if_needed(
     state.active_preparation = None;
     HostRefreshOutcome::Refreshed {
         request,
-        target_frame: crate::core::window::search_host::preserve_host_origin(
-            inspected.frame,
-            inspected.target_frame,
-        ),
+        target_frame: if cfg!(target_os = "windows") {
+            inspected.target_frame
+        } else {
+            PhysicalHostFrame {
+                x: inspected.frame.x,
+                y: inspected.frame.y,
+                ..inspected.target_frame
+            }
+        },
     }
 }
 
@@ -1933,6 +1943,7 @@ mod tests {
         assert_eq!(state.protocol.preparation(), Some(preparation));
     }
 
+    #[cfg(not(target_os = "windows"))]
     #[test]
     fn host_position_change_rebases_preparation_without_refreshing() {
         let accepted_host = prepared_host(1920, 1920, 1.25);
@@ -1964,6 +1975,7 @@ mod tests {
         assert_eq!(pending.target_frame, host_frame(1920));
     }
 
+    #[cfg(not(target_os = "windows"))]
     #[test]
     fn visible_host_position_change_rebases_without_refreshing() {
         let mut state = visible_surface_state();
@@ -2030,6 +2042,29 @@ mod tests {
         assert_eq!(active.payload.physical_viewport, resized_host.frame);
         assert_eq!(active.payload.scale_factor, resized_host.scale_factor);
         assert_eq!(active.target_frame, resized_host.target_frame);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn user_gets_a_new_region_preparation_when_the_desktop_origin_changes() {
+        let mut state = visible_surface_state();
+        let inspected = PreparedSearchHost {
+            changed: true,
+            frame: host_frame(1920),
+            target_frame: PhysicalHostFrame {
+                x: -3840,
+                ..host_frame(1920)
+            },
+            scale_factor: 1.25,
+        };
+        match refresh_host_if_needed(&mut state, inspected) {
+            HostRefreshOutcome::Refreshed { target_frame, .. } => {
+                assert_eq!(target_frame, inspected.target_frame)
+            }
+            _ => panic!("changed desktop origin must refresh the native preparation"),
+        }
+        assert_eq!(state.protocol.phase(), SearchSurfacePhase::PreparingHost);
+        assert!(state.active_preparation.is_none());
     }
 
     #[test]
@@ -2118,8 +2153,22 @@ mod tests {
                 request,
                 target_frame,
             } => {
-                assert_eq!(target_frame.x, -1800);
-                assert_eq!(target_frame.y, 32);
+                assert_eq!(
+                    target_frame.x,
+                    if cfg!(target_os = "windows") {
+                        host_frame(1918).x
+                    } else {
+                        -1800
+                    }
+                );
+                assert_eq!(
+                    target_frame.y,
+                    if cfg!(target_os = "windows") {
+                        host_frame(1918).y
+                    } else {
+                        32
+                    }
+                );
                 assert_eq!(target_frame.width, 1918);
                 assert_eq!(target_frame.height, 1040);
                 request

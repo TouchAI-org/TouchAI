@@ -11,6 +11,26 @@ import {
 import { SEARCH_WINDOW_VISUAL_OUTSET } from '@/views/SearchView/searchWindowRegions';
 
 describe('search surface layout', () => {
+    it('user keeps a dragged panel at its own coordinates inside a stationary desktop viewport', () => {
+        expect(
+            resolveSurfacePanelStyle({
+                scaleFactor: 1.5,
+                maximized: false,
+                panelWidth: 750,
+                panelHeight: 300,
+                viewportWidth: 2560,
+                viewportHeight: 1080,
+                left: 210,
+                centerY: 480,
+            })
+        ).toMatchObject({
+            left: '210px',
+            top: '330px',
+            width: '750px',
+            height: '300px',
+            right: 'auto',
+        });
+    });
     it('user gets the visible work area on both axes after dragging across a scaled display edge', () => {
         expect(
             resolveVisibleSearchViewport({

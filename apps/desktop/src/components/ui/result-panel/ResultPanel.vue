@@ -7,7 +7,7 @@
         :class="
             floating
                 ? joined
-                    ? 'border-t border-hairline bg-popover py-2'
+                    ? 'composer-panel py-2'
                     : 'floating-card py-2'
                 : 'mt-1.5 flex-1 pt-1'
         "
@@ -248,13 +248,3 @@
     );
     onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 </script>
-
-<style scoped>
-    [data-slot='result-panel-viewport'] {
-        scrollbar-width: none;
-    }
-
-    [data-slot='result-panel-viewport']::-webkit-scrollbar {
-        display: none;
-    }
-</style>

@@ -36,6 +36,8 @@
                 },
                 scrollable: {
                     true: 'max-h-64 overflow-auto custom-scrollbar-thin',
+                    compact: 'max-h-40 overflow-auto custom-scrollbar-thin',
+                    short: 'max-h-20 overflow-auto custom-scrollbar-thin',
                     false: '',
                 },
             },
@@ -54,7 +56,7 @@
         text: string;
         variant?: NonNullable<CodeSurfaceVariants['variant']>;
         size?: NonNullable<CodeSurfaceVariants['size']>;
-        scrollable?: boolean;
+        scrollable?: NonNullable<CodeSurfaceVariants['scrollable']>;
         class?: HTMLAttributes['class'];
     }
 

@@ -24,6 +24,7 @@
      *           the language/copy header.
      *   flush   The body of a ui/ToolPanel: no border, no radius, the card owns
      *           the surface.
+     *   inset   A compact command on a neutral grey fill within a joined panel.
      *
      * Header and body share the card fill. The header is our own row — the
      * markdown renderer's header is hidden — so the language label, the copy
@@ -33,7 +34,8 @@
         variants: {
             variant: {
                 block: 'hairline overflow-hidden rounded-card border-code-border bg-card',
-                flush: 'bg-code-surface',
+                flush: 'bg-transparent',
+                inset: 'code-block--inset overflow-hidden rounded-control bg-surface-neutral-soft',
             },
         },
         defaultVariants: {
@@ -170,5 +172,9 @@
 
     .code-block__header + .code-block__body {
         padding-top: 0.2rem;
+    }
+
+    .code-block--inset .code-block__body {
+        padding: calc(var(--spacing) * 4);
     }
 </style>

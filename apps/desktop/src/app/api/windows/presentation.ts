@@ -39,7 +39,7 @@ export interface SearchWindowApi extends WindowChromeApi {
     outerPosition(): Promise<{ x: number; y: number }>;
     innerSize(): Promise<{ width: number; height: number }>;
     scaleFactor(): Promise<number>;
-    currentMonitor(): Promise<WindowMonitor | null>;
+    currentMonitor(physicalPoint?: { x: number; y: number }): Promise<WindowMonitor | null>;
     onMoved(
         listener: (event: { payload: { x: number; y: number } }) => void
     ): Promise<StopWindowListener>;

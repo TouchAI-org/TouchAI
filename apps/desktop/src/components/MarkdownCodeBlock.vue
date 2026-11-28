@@ -5,8 +5,12 @@
     import { Button } from '@components/ui/button';
     import { CodeBlock } from '@components/ui/code-block';
     import { Tooltip } from '@components/ui/tooltip';
-    import { CodeBlockNode, type CodeBlockNodeProps } from 'markstream-vue';
-    import { onUnmounted, ref } from 'vue';
+    import {
+        type CodeBlockMonacoOptions,
+        CodeBlockNode,
+        type CodeBlockNodeProps,
+    } from 'markstream-vue';
+    import { computed, onUnmounted, ref } from 'vue';
 
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import { log } from '@/app/api/diagnostics';
@@ -25,11 +29,27 @@
             showHeader?: boolean;
             showCopyButton?: boolean;
             showCollapseButton?: boolean;
+            monacoOptions?: CodeBlockMonacoOptions;
         }>(),
-        { showHeader: true, showCopyButton: true, showCollapseButton: true }
+        {
+            showHeader: true,
+            showCopyButton: true,
+            showCollapseButton: true,
+            monacoOptions: undefined,
+        }
     );
     const copied = ref(false);
     const collapsed = ref(false);
+    const expanded = ref(false);
+    const lineCount = computed(() => props.node.code.split('\n').length);
+    const longCode = computed(() => lineCount.value > 80);
+    const rendererOptions = computed<CodeBlockMonacoOptions>(() => ({
+        ...props.monacoOptions,
+        // Ordinary code follows the document. Only a labelled long preview is bounded.
+        MAX_HEIGHT:
+            (longCode.value && !expanded.value ? 40 : lineCount.value + 4) *
+            Number(props.monacoOptions?.lineHeight ?? 19),
+    }));
     let copyTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
 
@@ -76,6 +96,7 @@
         variant="block"
         :language="props.showHeader ? props.node.language?.trim() || 'plain' : ''"
         class="markdown-code-block"
+        :class="{ 'markdown-code-block--natural': !longCode || expanded }"
     >
         <template
             v-if="props.showHeader && (props.showCopyButton || props.showCollapseButton)"
@@ -130,9 +151,24 @@
             <CodeBlockNode
                 v-bind="$attrs"
                 :node="node"
+                :monaco-options="rendererOptions"
                 :show-header="false"
                 :show-copy-button="false"
             />
+            <div v-if="longCode" class="flex justify-end pt-2">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    :aria-expanded="expanded"
+                    @click="expanded = !expanded"
+                >
+                    {{
+                        expanded
+                            ? t('conversation.message.collapse')
+                            : t('conversation.message.expandMore')
+                    }}
+                </Button>
+            </div>
         </div>
         <span class="sr-only" role="status" aria-live="polite">
             {{ copied ? t('common.copied') : '' }}
@@ -164,6 +200,14 @@
     .markdown-code-block :deep(.code-pre-fallback) {
         padding: 0 !important;
         background: transparent !important;
+    }
+
+    /* A measured fixed height omits the native horizontal gutter and creates a
+       spurious vertical scrollbar. Natural flow includes that gutter itself. */
+    .markdown-code-block--natural :deep(.code-editor-container) {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
     }
 
     .code-block__actions {

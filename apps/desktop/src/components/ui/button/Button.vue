@@ -53,12 +53,13 @@
                 'outline-neutral':
                     'border border-border bg-surface-raised text-text-primary hover:bg-surface-hover',
                 secondary: 'bg-card text-text-primary hover:bg-card-hover',
-                filter: 'border border-border bg-surface-floating text-text-strong hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected',
+                filter: 'border border-border bg-surface-floating text-text-heading hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected',
+                soft: 'bg-surface-neutral-soft text-text-primary hover:bg-surface-neutral focus-visible:bg-surface-neutral focus-visible:underline underline-offset-4',
                 ghost: 'text-text-secondary hover:bg-surface-hover',
                 'ghost-neutral':
                     'text-text-tertiary hover:bg-surface-hover hover:text-text-primary',
                 chrome: 'text-search-control hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text',
-                logo: 'bg-transparent text-search-control focus-visible:text-search-text',
+                logo: 'bg-transparent text-search-control focus-visible:outline-none focus-visible:text-search-text',
                 'tag-close':
                     'shrink-0 rounded-xs text-text-tertiary hover:bg-surface-hover hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px',
                 link: 'text-link underline-offset-4 hover:text-link-hover hover:underline',
@@ -70,6 +71,7 @@
                 xs: 'h-7 rounded-md px-1.5 text-dense',
                 sm: 'h-8 rounded-md px-3 text-xs',
                 lg: 'h-10 rounded-md px-8',
+                pill: 'h-8 rounded-full px-3',
                 icon: 'h-9 w-9',
                 'icon-sm': 'h-7 w-7',
                 'icon-xs': 'size-5',

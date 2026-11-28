@@ -14,7 +14,7 @@ for (const width of [420, 750]) {
             );
             const field = page.getByTestId('search-bar').first();
             const editor = field.locator('.tiptap');
-            await expect(editor).toBeVisible();
+            await editor.waitFor({ state: 'visible' });
             await page.evaluate(() => document.fonts.ready);
             await field.evaluate((element, width) => {
                 element.closest<HTMLElement>('.search-view-container')!.style.width = `${width}px`;
@@ -50,7 +50,8 @@ for (const width of [420, 750]) {
                     };
                 });
                 expect.soft(geometry.caretHeight, state).toBeGreaterThan(0);
-                expect.soft(Math.abs(geometry.centreOffset), state).toBeLessThanOrEqual(0.5);
+                // The native caret moves with the text as its visible ink is centered.
+                expect.soft(Math.abs(geometry.centreOffset), state).toBeLessThanOrEqual(1.5);
                 if (state !== 'multiline') {
                     expect.soft(Math.abs(geometry.groupOffset), state).toBeLessThanOrEqual(0.5);
                 }

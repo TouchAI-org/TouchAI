@@ -10,6 +10,48 @@ import type { AttachmentReference, SessionMessage } from '@/app/api/agent/histor
 import { t } from '@/i18n';
 import UserMessage from '@/views/SearchView/components/ConversationPanel/components/UserMessage.vue';
 
+describe('given a sent user message timestamp', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('user sees the full local date as a tooltip on the short time', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 10, 28, 15));
+        const timestamp = new Date(2026, 10, 28, 8, 2).getTime();
+        const wrapper = mount(UserMessage, {
+            props: { message: { ...messageWith([]), content: 'Hello', timestamp } },
+        });
+        const time = wrapper.get('time');
+        expect(time.text()).toBe('8:02');
+        expect(time.attributes('datetime')).toBe(new Date(timestamp).toISOString());
+        expect(time.attributes('aria-description')).toBe('2026年11月28日 08:02');
+        expect(time.attributes('title')).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it('user sees the updated day when returning to a message after midnight', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 10, 28, 23, 59));
+        const wrapper = mount(UserMessage, {
+            props: { message: { ...messageWith([]), content: 'Hello', timestamp: Date.now() } },
+        });
+        vi.setSystemTime(new Date(2026, 10, 29, 0, 1));
+        await wrapper
+            .get('[data-testid="user-message-bubble"]')
+            .trigger('pointerenter', { pointerType: 'mouse' });
+        expect(wrapper.get('time').text()).toBe('昨天 23:59');
+        wrapper.unmount();
+    });
+
+    it('user can still copy a message when its timestamp is invalid', () => {
+        const wrapper = mount(UserMessage, {
+            props: { message: { ...messageWith([]), content: 'Hello', timestamp: NaN } },
+        });
+        expect(wrapper.find('time').exists()).toBe(false);
+        expect(wrapper.findComponent({ name: 'ActionButton' }).exists()).toBe(true);
+        wrapper.unmount();
+    });
+});
+
 vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
 vi.mock('@components/AppIcon.vue', () => ({
     default: {

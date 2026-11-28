@@ -15,6 +15,7 @@
             shortcut?: string;
             revealed: boolean;
             expand?: 'left' | 'right';
+            emphasizePressed?: boolean;
         }>(),
         { shortcut: '', expand: 'right' }
     );
@@ -101,14 +102,20 @@
         <Button
             variant="chrome"
             size="icon-sm"
-            class="relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0 hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface aria-pressed:bg-shortcut-surface"
-            :class="{ 'flex-row-reverse': expand === 'left' }"
+            class="group/shortcut relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0 hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface"
+            :class="[
+                expand === 'left' && 'flex-row-reverse',
+                emphasizePressed
+                    ? 'aria-pressed:bg-surface-selected'
+                    : 'aria-pressed:bg-shortcut-surface',
+            ]"
             :aria-keyshortcuts="keyshortcuts"
         >
             <motion.span
                 aria-hidden="true"
                 data-slot="shortcut-background"
                 class="pointer-events-none absolute inset-0 rounded-md bg-shortcut-surface"
+                :class="{ 'group-aria-pressed/shortcut:bg-surface-selected': emphasizePressed }"
                 :style="{ opacity: backgroundOpacity }"
             />
             <span
@@ -130,7 +137,16 @@
                     class="flex w-max shrink-0 items-center"
                     :class="expand === 'left' ? 'pl-1.5' : 'pr-1.5'"
                 >
-                    <Badge as="kbd" variant="shortcut">{{ shortcut }}</Badge>
+                    <Badge
+                        as="kbd"
+                        variant="shortcut"
+                        :class="{
+                            'group-aria-pressed/shortcut:bg-surface-active-strong':
+                                emphasizePressed,
+                        }"
+                    >
+                        {{ shortcut }}
+                    </Badge>
                 </span>
             </motion.span>
         </Button>

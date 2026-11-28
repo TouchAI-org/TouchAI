@@ -1,10 +1,18 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <div class="mb-4 flex flex-col items-end">
+    <div
+        class="mb-4 flex flex-col items-end"
+        @pointerdown="actionsFocused = false"
+        @pointerleave="actionsHovered = false"
+        @focusin="handleFocusIn"
+        @focusout="handleFocusOut"
+        @touchstart.passive="refreshTime"
+    >
         <div
             v-if="files.length || images.length"
             class="mb-1 flex w-fit max-w-4/5 flex-col items-end gap-2 font-serif"
+            @pointerenter="handlePointerEnter"
         >
             <AttachmentStack v-if="files.length" :items="files" />
             <AttachmentImages v-if="images.length" :items="images" />
@@ -12,7 +20,7 @@
         <div
             v-if="inlineParts.length || isQueued"
             :class="[
-                'max-w-4/5 rounded-lg px-4 py-2 break-words',
+                'max-w-4/5 rounded-message-bubble rounded-ee-message-tail px-4 py-2 break-words',
                 isQueued
                     ? 'border border-dashed border-message-muted bg-transparent'
                     : 'bg-message-bubble',
@@ -21,6 +29,7 @@
             :data-pending-delivery="message.pendingDelivery"
             :data-editing="isEditing ? 'true' : undefined"
             :data-queue-drag-handle="isQueued ? '' : undefined"
+            @pointerenter="handlePointerEnter"
         >
             <div class="font-serif text-reading leading-relaxed">
                 <!-- 文本内容 -->
@@ -123,14 +132,38 @@
             </template>
         </div>
 
-        <!-- 复制按钮 - 气泡外部右下角 -->
-        <div v-if="message.content && !isQueued" class="mt-1">
+        <motion.div
+            v-if="!isQueued && (inlineParts.length || attachmentItems.length)"
+            data-slot="user-message-actions"
+            class="mt-1 flex h-7 items-center gap-1 font-serif text-caption text-message-action"
+            :initial="false"
+            :animate="{ opacity: actionsVisible ? 1 : 0 }"
+            :transition="transitions.quick"
+            :style="{ pointerEvents: actionsVisible ? 'auto' : 'none' }"
+        >
+            <Tooltip
+                v-if="dateTime"
+                v-model:open="timeTooltipOpen"
+                as-child
+                :text="fullTime"
+                disable-closing-trigger
+            >
+                <time
+                    :datetime="dateTime"
+                    tabindex="0"
+                    class="cursor-default rounded-control px-1 tabular-nums outline-none focus-visible:text-message-action-hover"
+                    @click="handleTimeClick"
+                >
+                    {{ shortTime }}
+                </time>
+            </Tooltip>
             <ActionButton
+                v-if="message.content"
                 icon="copy"
                 :handler="handleCopy"
                 :aria-label="t('assistant.action.copyMessage')"
             />
-        </div>
+        </motion.div>
     </div>
 </template>
 
@@ -143,6 +176,8 @@
     import AttachmentStack from '@components/ui/attachment/AttachmentStack.vue';
     import { Button } from '@components/ui/button';
     import { Tooltip } from '@components/ui/tooltip';
+    import { useMotion } from '@composables/useMotion';
+    import { motion } from 'motion-v';
     import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import type { SessionMessage } from '@/app/api/agent/history';
@@ -151,6 +186,7 @@
     import { notify } from '@/app/api/windows/notifications';
     import { usePrivacyAnnotations } from '@/composables/usePrivacyAnnotations';
     import { t } from '@/i18n';
+    import { formatDateTime, formatMessageTime } from '@/i18n/format';
     import { usePrivacyStore } from '@/stores/privacy';
 
     import { buildUserMessageInlineParts } from './userMessageParts';
@@ -178,6 +214,47 @@
     const privacyAnnotations = computed(() =>
         settings.privacyFilterSettings.enabled ? reviewedAnnotations.value : []
     );
+
+    const { transitions } = useMotion();
+    const actionsHovered = ref(false);
+    const actionsFocused = ref(false);
+    const timeTooltipOpen = ref(false);
+    const actionsVisible = computed(() => actionsHovered.value || actionsFocused.value);
+    const displayDate = ref(new Date());
+    const shortTime = computed(() => formatMessageTime(props.message.timestamp, displayDate.value));
+    const fullTime = computed(() => formatDateTime(props.message.timestamp));
+    const dateTime = computed(() => {
+        const date = new Date(props.message.timestamp);
+        return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+    });
+
+    function refreshTime() {
+        displayDate.value = new Date();
+    }
+
+    function handlePointerEnter(event: PointerEvent) {
+        refreshTime();
+        if (event.pointerType !== 'touch') actionsHovered.value = true;
+    }
+
+    function handleFocusIn(event: FocusEvent) {
+        refreshTime();
+        actionsFocused.value =
+            event.target instanceof HTMLElement && event.target.matches(':focus-visible');
+    }
+
+    function handleFocusOut(event: FocusEvent) {
+        actionsFocused.value = (event.currentTarget as HTMLElement).contains(
+            event.relatedTarget as Node | null
+        );
+    }
+
+    function handleTimeClick(event: MouseEvent) {
+        if ('pointerType' in event && event.pointerType === 'touch') {
+            timeTooltipOpen.value = true;
+        }
+    }
+
     const attachmentItems = computed(() =>
         (props.message.attachments ?? []).map((attachment) => ({
             ...attachment,
@@ -332,6 +409,13 @@
 </script>
 
 <style scoped>
+    @media (hover: none) {
+        [data-slot='user-message-actions'] {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+    }
+
     .user-text[data-collapsed='true'] {
         mask-image: linear-gradient(to bottom, currentColor calc(100% - 2lh), transparent);
     }

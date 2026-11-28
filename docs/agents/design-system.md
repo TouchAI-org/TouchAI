@@ -68,12 +68,16 @@ applies when reading either codebase; the values stay in the product's warm pale
 One ladder, one meaning each. All of these live in `semantic.css` and are consumed
 through `ui/Card` rather than repeated per component.
 
-Warm white (`#fbfbfa`) is the base window, conversation and search/composer background,
-as well as cards, code blocks, attachments, floating panels and default form inputs.
-User message bubbles use tea (`#f3f2ee`) through `--color-message-bubble`, one step
-darker than the canvas. Filled form inputs use the same tea within white panels.
+Light paper (`#f7f6f2`) is the shared launcher, conversation and composer canvas.
+Warm white (`#fbfbfa`) separates cards, code blocks, attachments and floating panels
+from the canvas, and remains the base for settings and default form inputs.
+User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
+to remain distinct against the paper canvas. Filled form inputs use light tea
+(`#f3f2ee`) within white panels.
 Neutral grey remains a distinct functional surface: the quick-search footer uses
 `--color-search-footer` (`#eaeae7`) to separate shortcuts and status from results.
+Its lighter step, `--color-surface-neutral-soft` (`#f1f1ef`), separates inset commands
+and secondary pill actions from approval panels.
 Its fill reaches both sides and the bottom of the window; only the result viewport
 keeps an inset. The window owns the footer's outer corner clipping.
 Settings and conversation surfaces consume these same roles.
@@ -85,15 +89,23 @@ share the card fill and use a quieter 4% ink edge (`--color-code-border`);
 inline code uses the next tea step and dark code text.
 Hover, active and selected states follow the same ladder: `#efeee9` and `#eae9e4`.
 White card hover uses `#f7f7f4` for a quieter step within the same palette.
-Primary actions use charcoal with a white foreground; capability tags and keyboard
-hints stay neutral. Editing an input changes only its bottom focus edge, never its fill.
+Primary actions use charcoal with a white foreground. Read-only capability tags use
+the shared palette's clean 50-step tints through `--color-badge-*` roles. Their coloured
+foregrounds use the matching 700-step colour directly, preserving the hue and small-text
+contrast without mixing in neutral ink. Their 0.5px `--shadow-badge` edge uses 6% of that
+foreground. Default tags and keyboard hints stay neutral.
+Model tags and highlighted picker rows use the inset `--shadow-hairline` at half the
+strength of the content edge. Editing an input changes only its bottom focus edge,
+never its fill.
 Status colours are reserved for status, and charts share the central categorical
 palette. Components must not introduce local accent colours or independent ramps.
 
 Code areas use `ui/CodeBlock`: tool arguments, tool output, the bash command and
 output, and the approval command all render it. It is full-bleed inside
 `ui/ToolPanel`, shares the card fill, and has no inner radius, border or tint, so the
-header and the body are one flat surface. Bash keeps its original text log entry:
+header and the body are one flat surface. Pending composer approvals use its compact
+inset variant, described under Floating surfaces above the composer.
+Bash keeps its original text log entry:
 action, command summary and duration. Clicking the text reveals its shell, status,
 command and output in an expandable detail panel using `ui/Card` and `ui/CodeBlock`;
 do not turn the log entry into a tool card. Markdown fences are rendered by markstream
@@ -116,6 +128,42 @@ The remaining full-weight strokes are semantic: the window rim and the markdown 
 | Row selected | `--color-row-selected`                              | the session or model currently shown               |
 | Highlight    | `--color-highlight`, `--color-highlight-foreground` | search matches and `<mark>`                        |
 | Code         | `--color-code-surface`, `--color-code-foreground`   | every monospace block                              |
+
+### Scrollbars
+
+Every application-owned native scrollport uses the skin in
+`components/ui/scroll-area/scrollbars.css`, including settings, dialogs, pickers,
+textareas, tool output and Markdown tables. Its visible thumb is 3 CSS pixels,
+inside an 11px native hit area with 4px transparent insets. Tracks are transparent;
+only overflowing axes paint a thumb. Do not add a local scrollbar skin. The conversation
+message viewport is an explicit exception: `data-scrollbar="hidden"` hides its outer
+bar and removes the gutter while preserving native wheel, touch and keyboard scrolling.
+It uses the message navigation rail; nested code, tables and tool output retain the
+shared scrollbar. AskUser question lists use the same opt-out to keep their left and
+right insets equal while retaining wheel, touch and keyboard scrolling. The activity
+owner skips hidden bars.
+
+`ScrollbarHost` installs one activity owner per document. Motion for Vue fades the
+thumb in on hover, keyboard focus or scrolling; dragging keeps it visible. After
+activity ends it waits 300ms, then uses the shorter fade out. Visibility never
+changes the scrollbar geometry. Reduced motion removes the fade and forced colours
+retain a visible system-colour thumb. Touch scrolling reveals temporarily without
+retaining hover. Blur, hidden documents, removed nodes and disposal clear activity.
+
+Keep the browser's scroll, hit-testing and dragging implementation. Reka ScrollArea
+requires a replacement viewport and content wrapper; that would change the refs and
+layout owned by the virtualizer, contenteditable and Markdown renderer. The shared
+controller owns only presence, observes active nodes for removal, and performs no
+per-frame tree scans or thumb measurements.
+
+The same stylesheet enters code Shadow DOM. An inline build of the same Motion
+controller enters opaque widget frames without adding network resources or changing
+their sandbox/CSP. Widget motion preferences follow the owning window.
+
+Ordinary Markdown code follows its content height. Code over 80 lines has an explicit
+40-line preview and a Show more control; expansion retains the original copy action.
+The light-DOM code viewport owns both axes through streaming and highlighting, so a
+bounded preview's horizontal thumb remains reachable at its bottom edge.
 
 ### Focus and selection
 
@@ -207,7 +255,16 @@ data, so the DOM translator must not translate portaled filenames or source exce
 
 ### Conversation controls
 
-Holding Ctrl for 350ms reveals the toolbar's current configured shortcuts (Cmd also works
+The conversation starts 56px below the panel edge, below the 48px toolbar fade.
+Its viewport ends with 40px of padding; a settled message's 16px trailing gap makes
+the space before the full-width composer match the 56px above a short reply.
+The message rail and reading-width handles follow the same viewport insets.
+At normal and narrow widths the reading column has matching 24px side insets, aligned
+with the toolbar's outer icons. Prose, cards and the right edge of user bubbles share
+this column. Wider windows retain the centred, adjustable reading width. The message
+rail fits inside the right inset, including its hover expansion.
+
+Holding Ctrl for 250ms reveals the toolbar's current configured shortcuts (Cmd also works
 on macOS). Releasing earlier cancels the pending reveal; repeated keydown events do not
 restart the delay. The delay is an intent threshold, independent of animation speed.
 `ui/ShortcutButton` uses one reversible Motion timeline: its dedicated pale fill appears
@@ -225,7 +282,8 @@ padding. These roles are independent of the general hover surface.
 
 The conversation toolbar puts session actions at the leading edge and window controls
 at the trailing edge. Both use `ui/Button` with the neutral `chrome` variant. The middle
-remains a drag area. The header and return-to-latest fade use the reading canvas color.
+remains a drag area with the normal arrow cursor, including while pressed. The header
+and return-to-latest fade use the reading canvas color.
 Keyboard focus uses the same quiet shortcut surface and clearer icon colour, without
 an enclosing outline or ring around the toolbar actions.
 
@@ -235,7 +293,7 @@ there is no inner card radius, surrounding frame, shadow or outer margin.
 Both the compact launcher and conversation input use 14px left and 12px right padding
 and a 60px minimum row, with equal 8px top and bottom padding. The logo, text and
 caret share the row's vertical centre.
-Both use 22px system sans-serif input text
+Both use 20px system sans-serif input text
 on a 32px line and a 32px provider logo, centred inside the shared 36px circular logo
 button. Larger content fills the row while leaving room for pointer and focus states.
 Search logos use the shared hairline stroke around their circular edge, including
@@ -253,15 +311,16 @@ Enter and Space. Tab inside the editor remains reserved for file completion.
 The row grows with the draft until the editor reaches its existing seven-line scroll
 limit, keeping the model control aligned with the first line. The scroll limit derives
 from the editor's line height, so enlarging the type preserves seven visible lines.
-The editor uses symmetric 4px vertical padding so its native caret and first line
-share the logo's vertical centre. A multiline model control has a 2px top inset to
+The editor uses 3px top and 5px bottom padding to bring the system font's visible
+text into line with the logo without changing the row height. The inline model chip
+keeps its alignment with the logo. A multiline model control has a 2px top inset to
 follow the first line. Keep the native bar caret and use the softer
 `--color-search-caret` role; the browser does not expose a subpixel caret width.
 Placeholder and draft share the same font family, size and baseline. The placeholder
 uses `--font-weight-ultralight` (250); the draft uses normal weight (400) for reading
 and editing.
 The empty prompt uses a dedicated warm-grey `--color-search-placeholder` (`#6b6a65`,
-over 4.5:1 on the warm white canvas), while the draft uses `--color-search-text`.
+over 4.5:1 on the paper canvas), while the draft uses `--color-search-text`.
 Keep the placeholder role separate from metadata and inline completion text. The
 launcher prompt names its two supported uses, searching files and asking AI; the
 composer invites continuing the conversation. The trailing ellipsis marks the prompt
@@ -278,42 +337,123 @@ editor's line height so the badge aligns with the leading logo and draft. Long n
 truncate within the editor width; removing a model preserves the draft and supports
 pointer and keyboard activation.
 
+Keep the model atom in normal paint order: relative positioning lets its fill cover
+the native caret at the tag boundary. Caret regressions check painted pixels as well
+as selection geometry, since the range rectangle alone misses that occlusion.
+
 Maximize and restore animate the visible panel's screen position, width and height
-on one Motion timeline. Preserve the initial screen rectangle while the transparent
-Windows host expands; restore the panel before shrinking that host. All four edges
-move together, with no separate positioning phase and no scaling of text. Use the
-shared surface duration/easing, reverse from the current frame when interrupted,
-and honor reduced motion. Native bounds and clipping are committed at transition
-boundaries rather than every animation frame.
+on one Motion timeline inside a stationary Windows viewport. Reserve that viewport
+before native show; moving or resizing a visible HWND can expose the old composited
+frame even when the DOM already compensates its position. All four edges move
+together, with no separate positioning phase and no scaling of text. Use the shared
+surface duration/easing, reverse from the currently painted frame when interrupted,
+and honor reduced motion. Motion writes the frame's geometry without rerendering
+the conversation tree on every tick. Native clipping is reserved before an
+interaction and tightened afterwards, including cancellation and failure.
 
 ### Floating surfaces above the composer
 
-Quick search and skill search join the composer's top edge at full width, without a gap,
-side border, independent corner radius or shadow. `ui/ResultPanel` owns the `joined`
-variant: popover fill, top hairline and compact row spacing. The outer window owns the
-edges and clipping. Production and Storybook use the same placement and variant.
+Quick search and skill search join the composer's top edge in a centred 80% column,
+bounded by `max-w-composer-overlay`. `ui/ResultPanel` owns the `joined` variant,
+using `.composer-panel`: the shared `search-floating-surface` fill and
+`blur-search-floating` backdrop blur, a thin outline on the top and sides, no
+bottom border or shadow, and square bottom corners meeting the composer without a gap.
+Question and approval panels reuse this material, derived from the composer's paper colour.
+Opening a panel must not recolour the search input.
+`SearchBar` retains its top border.
+The joined panel's host overlaps that border by 1px, covering only the real panel's
+footprint. The exposed border on either side and the window outline remain visible,
+with no change to the input's geometry. Production and Storybook use the same placement
+and variant.
 
-The pending AskUser card uses the same floating shell above the composer. Its row reserves
-space below the toolbar and scrolls if the native window cannot fit the full request. The
-composer stays mounted and visible underneath, so the user can still read what they typed.
+In a conversation, `.composer-overlay` anchors all four panel types absolutely above
+the input. They occupy no conversation height, do not enter its content-height measurement,
+and never override a manually chosen window height. Skill and file pickers are capped
+to 80% of the space above the input. Questions and approvals grow with their content up
+to 75% of the visible window height, further limited by the space above the editor.
+An oversized request scrolls its details or options inside that cap while keeping the
+action footer visible. With no conversation,
+the request remains in the content flow so the compact window can reveal it.
+The composer stays mounted and visible underneath, so the user can still read what they typed.
 
-The AskUser card retains its `w-4/5 max-w-composer-overlay` centered column and
-`.floating-card` shell. Command approvals use two actions aligned right: quiet Cancel
-and the shared ink-filled `ui/Button` primary variant for Allow. Enter from the panel
+The AskUser card retains its `w-4/5 max-w-composer-overlay` centered column.
+Question and approval actions sit directly on the panel surface with shared `ui/Button`
+controls. Their footer has no separate fill, divider or shadow.
+Question and approval titles use the 16px base step at semibold and descriptions the
+14px small step, both in Source Han Serif. Question options, their descriptions, free-text
+answers, action labels and progress also use the 14px step; option letters and command
+shortcut keycaps use 12px. Both panels use the shared 32px-high pill action size.
+The shared 20px terminal icon sits in a 32px soft-neutral
+rounded-control tile, centred on the title's 24px line. Title and description share one text column 12px
+after the icon, including wrapped lines. The icon, command card and footer share the
+outer left edge.
+Command bodies use the short `ui/CodeSurface` scroll limit
+of 80px, leaving the complete command available by scrolling. The inset `ui/CodeBlock`
+uses the soft neutral-grey fill without an inner border or shadow and with 16px internal
+padding. The header, command surface and actions share a 24px outer gutter, with 20px
+above the title and below the footer.
+Flush code blocks inherit their owning card's fill so they cannot paint over its corners.
+Command approvals end in a compact right-aligned pair of 32px-high `ui/Button` pills:
+the neutral `soft` variant for Cancel and charcoal `primary` for Allow. The shared
+`pill` size keeps labels and shortcuts together without stretching the buttons across
+the panel. Both use `ShortcutChip` keycaps, with the inverted tone on the dark action.
+Keycaps are 20px high with a 28px minimum width and the shared small radius. The dark
+action uses `keycap-inverse`, a lighter neutral fill, and Return uses the shared Lucide
+icon so its size and optical centre do not depend on a font glyph.
+The footer's left side shows elapsed waiting time from the request's existing `createdAt`.
+Its leading 14px Lucide ring rotates through Motion for Vue using `motion-spinner-cycle`.
+It rests when the window or document is hidden and under reduced motion; the waiting
+text remains readable without extra live announcements.
+It updates once a second in an isolated view, pauses updates while hidden, catches up on
+reveal, and disposes its clock with the request. Time passing never resolves an approval.
+At narrow widths, long timer text may wrap before crowding the action group.
+Enter from the panel
 approves after the arming delay; Escape cancels. Tab/Shift+Tab and native button activation
 remain available. Held keys and outgoing requests cannot approve the next request.
-The compact quick-search rows and the
-AskUser option rows also share geometry: 32px inline rows, a 16px card gutter, an 8px
-row-fill inset and a 20px leading cell (file icon or option number/arrow). The full quick-search
+AskUser question headings, option edges and footers share a 24px card gutter. The
+actual question sits beside the shared Tabler message-circle-question icon in a 32px neutral tile,
+with its description aligned below the title; there is no generic Questions heading. Options have
+a static hairline and control radius, with a 24px `ui/Badge` option keycap showing
+A, B, C and so on. The keycap aligns with the title's 24px line and alone indicates
+selection, without an underline or trailing check. Selected keycaps use `control`
+and `option-key-selected`; their resting row retains the panel fill. Questions start 20px below the panel edge, with 16px between
+sections, 8px between options and 8px inside their horizontal edges. Stacked rows use
+10px vertical padding and a 4px title/description gap; inline rows are at least 40px
+high. Their scroll viewport has no visible scrollbar or reserved gutter, and the
+footer remains outside it, with 12px above and 20px below its actions. Page navigation
+and progress sit on the left with left/right arrows, Skip and Continue on the right.
+Skip shows bare `Esc` text; Continue shows a bare Return icon. Neither has a keycap
+background, including at narrow widths. Escape skips only the current question;
+held keys and active IME composition cannot skip another question. Direct confirmation
+prompts retain Escape to cancel. Tab/Shift+Tab and native button activation remain available.
+Question hover and empty input focus use `surface-sunken`; selected rows have no hover fill.
+The moving highlight owns unselected rows' focus fill without a second tint on top.
+Selected rows keep the panel fill while keyboard-focused; only their letter badge darkens.
+Given an unanswered question, choosing a single option records it without advancing;
+Continue or Enter on the selected option confirms it. Enter on an unselected option
+selects it first; Space toggles it. Ctrl/Cmd+Enter remains an alternative. Letter shortcuts select the displayed options,
+and numeric aliases remain available. Typing and IME composition in an editor never
+activate an option. A single choice and a free-text answer replace each other. Direct
+confirm prompts retain their immediate choice behavior; command approvals retain
+their existing arming and decision contract.
+Compact quick-search rows retain 32px inline rows, a 16px card gutter, an 8px
+row-fill inset and a 20px leading cell. The full quick-search
 panel keeps 48px rows because it is a page-level list, not a transient card; its
 surface, hover and selection roles still come from the same tokens.
+
+Settings notifications adapt Kobra's compact capsule presentation with the installed
+Vue Sonner queue, timers, stacking and dismissal. `ui/Sonner` owns their translucent
+popover fill, neutral text, status-coloured glyphs and internal close control. Motion
+for Vue reveals the message; reduced motion removes its blur. Both desktop and narrow
+viewports use the titlebar-safe offset, including enter/exit clipping. Long messages wrap
+within a 32rem limit and the window gutter; keyboard focus uses a fill, never a ring.
 
 ### Type voices
 
 Text uses one warm charcoal scale across prose, tools and controls: `text-heading`
 (`#21201c`), `text-primary` (`#30302e`), `text-secondary` (`#63635e`) and
 `text-tertiary` (`#6b6a65`). Markdown, code and search roles alias these values.
-The lightest text step clears 4.5:1 on the warm white canvas, content cards and the
+The lightest text step clears 4.5:1 on the paper canvas, content cards and the
 selected picker row;
 do not fade small durations or filenames with additional opacity. The brown brand
 ramp is retained for compatibility; controls and prose use the shared ink roles. Syntax highlighting keeps the
@@ -391,7 +531,7 @@ The warm-surface pass studies product components and documented application capt
   windows are platform architecture, not CSS material; they are not part of this pass.
 
 These references inform role ownership, type, state and elevation. TouchAI retains
-its warm white canvas, serif prose, full-width composer, compact attachments
+its light paper canvas, serif prose, full-width composer, compact attachments
 and text-form Bash log. Cindy's lower-opacity text steps are not copied: small
 TouchAI metadata must remain readable against selected rows. Reference captures
 and public source are research evidence, not a claim of testing those native apps.
@@ -424,19 +564,21 @@ date and model are not repeated there.
 Popover search fields stay transparent while hovered, focused and edited. Row fills
 belong to the results, not the editor.
 
-The session and model lists use `.popover-scrollport`: an 8px outer inset moves the
-native scrollbar away from the floating panel rim and retains the existing row
-alignment. Keep the bottom inset when the list reaches its
-maximum height; padding inside a flush scroll owner does not inset its scrollbar.
-Keep the thumb faint at rest and strengthen it on hover. The conversation's message
-navigation is separate: short, neutral ticks mark messages, with more contrast for
-messages in view and when pointed at or focused.
+The session and model lists use `.popover-scrollport` with `scrollbar-gutter:
+stable both-edges`. Their fixed `.popover-search-header` reserves the same native
+gutters with hidden overflow; the shared SearchField and ListRow own matching
+content padding. Native gutters keep the header and row fills aligned and centred,
+and preserve their width
+when filtering removes overflow. Do not add horizontal margins on top of the
+gutters: the shared thumb's transparent border supplies its inset from the panel
+edge. Keep `overflow-y-auto`, the 8px bottom inset and the shared activity-based
+scrollbar visibility.
+The conversation's message navigation is separate: short, neutral ticks mark
+messages, with more contrast for messages in view and when pointed at or focused.
 
-Native scrollbars use a 10px thin or 12px normal hit area, with a 3px transparent
-thumb border and track end gaps. The visible thumb is 4px or 6px wide and stays away
-from the scrollport edge. Code's horizontal scrollbar remains visible to signal
-overflow. This follows [Cindy's native scrollbar approach](https://github.com/makecindy/cindy/blob/b489b11772889dfcf416340a1985095646b06742/apps/desktop/src/renderer/styles/globals.css)
-without adding a custom drag implementation or an auto-hide timer.
+All lists use the shared [scrollbar contract](#scrollbars): a 3px visible thumb,
+11px native hit area and Motion-controlled activity. Native scrolling and dragging
+remain browser-owned.
 
 Neither state adds a right-hand column. A third badge for the same fact is drift.
 
@@ -448,6 +590,21 @@ Their node views retain that contract; attachment node views render the shared
 range selection, removal and undo remain editor responsibilities.
 
 ### Sent attachments
+
+Outgoing bubbles use `--radius-message-bubble` with a smaller logical bottom-end
+`--radius-message-tail`. Shape changes do not change their tea fill or text padding.
+Message-navigation ticks use a 2px stroke inside the existing hit area.
+
+Sent user messages have one right-aligned timestamp/action row beneath the bubble.
+Today shows the local clock time, yesterday adds the relative day, older messages add
+the month and day, and dates from a different year include the year. The short time
+uses the shared serif tooltip for the full local date/time. Hovering the bubble or
+attachments reveals the row with Motion; moving into its controls keeps it visible.
+The row reserves its height while hidden so messages never move. Keyboard focus also
+reveals it; pointer focus must not leave it visible after the pointer moves away.
+Devices without hover keep it visible and tapping the time opens its tooltip. Refresh
+the relative date on interaction, without a timer per message. Queue controls retain
+their delivery state.
 
 Keep the attachment block above the user message and aligned with its right edge.
 Files and images keep separate groups. Files use the `ui/AttachmentCard` surface,
@@ -540,7 +697,7 @@ evidence.
   Maximized and fullscreen windows
   reset ring, rim, radius, gutter and shadow together. Keep
   `--spacing-window-gutter` in sync with Rust's `WINDOW_SHADOW_GUTTER`.
-- **Material.** The reading canvas remains opaque warm white. CSS `backdrop-filter`
+- **Material.** The reading canvas remains opaque light paper. CSS `backdrop-filter`
   blurs content in the WebView; it is not macOS Liquid Glass or a native
   behind-window blur. Do not lower the entire conversation's opacity to imitate
   a native material. Native effects require their own platform and accessibility

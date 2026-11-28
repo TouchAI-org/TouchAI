@@ -17,6 +17,7 @@ import IconChevronUp from '~icons/lucide/chevron-up';
 import IconCheckCircle from '~icons/lucide/circle-check';
 import IconXCircle from '~icons/lucide/circle-x';
 import IconCopy from '~icons/lucide/copy';
+import IconEnter from '~icons/lucide/corner-down-left';
 import IconData from '~icons/lucide/database';
 import IconDownload from '~icons/lucide/download';
 import IconLinkExternal from '~icons/lucide/external-link';
@@ -59,14 +60,16 @@ import IconUndo from '~icons/lucide/undo';
 import IconWrench from '~icons/lucide/wrench';
 import IconX from '~icons/lucide/x';
 
+import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
+
 export const appIconMap = {
     'arrow-down': IconArrowDown,
     'arrow-big-up': IconArrowBigUp,
     'arrow-left': IconArrowLeft,
     'arrow-right': IconArrowRight,
     'check-circle': IconCheckCircle,
-    chart: IconChartColumn,
     check: IconCheck,
+    chart: IconChartColumn,
     'chevron-down': IconChevronDown,
     'chevron-right': IconChevronRight,
     'chevron-up': IconChevronUp,
@@ -79,6 +82,7 @@ export const appIconMap = {
     'document-text': IconFileBlank,
     download: IconDownload,
     edit: IconEdit,
+    enter: IconEnter,
     'exclamation-triangle': IconError,
     eye: IconShow,
     'eye-off': IconHide,
@@ -94,6 +98,7 @@ export const appIconMap = {
     inbox: IconInbox,
     'list-ul': IconMenu,
     'chat-history': IconChatHistory,
+    'message-circle-question': IconMessageCircleQuestion,
     maximize: IconMaximize,
     restore: IconWindowRestore,
     'information-circle': IconInfoCircle,

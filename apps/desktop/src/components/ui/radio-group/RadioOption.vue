@@ -40,7 +40,7 @@
         :data-testid="testId"
         class="shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
     >
-        <Badge as="button" tone="strong" :active="checked">{{ label }}</Badge>
+        <Badge as="button" :active="checked">{{ label }}</Badge>
     </RadioGroupItem>
     <label
         v-else

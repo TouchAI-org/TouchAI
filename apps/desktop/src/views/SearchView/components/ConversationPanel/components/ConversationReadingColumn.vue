@@ -148,7 +148,7 @@
         <div
             ref="frame"
             data-slot="reading-edges"
-            class="pointer-events-none absolute inset-x-22 top-18 bottom-5"
+            class="pointer-events-none absolute inset-x-22 top-14 bottom-10"
         >
             <div
                 v-if="editable"
@@ -216,8 +216,7 @@
             calc((100% - min(var(--column-width), var(--default-column-width))) / 2),
             calc(var(--spacing) * 22)
         );
-        padding-inline-start: max(calc(var(--spacing) * 10), var(--reading-gutter));
-        padding-inline-end: max(calc(var(--spacing) * 12), var(--reading-gutter));
+        padding-inline: max(calc(var(--spacing) * 6), var(--reading-gutter));
     }
 
     [data-slot='reading-indicator'] {

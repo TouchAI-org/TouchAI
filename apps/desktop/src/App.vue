@@ -1,5 +1,6 @@
 <script setup lang="ts">
     import AppUpdateRequiredGate from '@components/AppUpdateRequiredGate.vue';
+    import ScrollbarHost from '@components/ui/scroll-area/ScrollbarHost.vue';
     import NativeTooltipHost from '@components/ui/tooltip/NativeTooltipHost.vue';
     import { MotionConfig } from 'motion-v';
     import { storeToRefs } from 'pinia';
@@ -33,5 +34,6 @@
         <router-view />
         <AppUpdateRequiredGate />
         <NativeTooltipHost />
+        <ScrollbarHost />
     </MotionConfig>
 </template>

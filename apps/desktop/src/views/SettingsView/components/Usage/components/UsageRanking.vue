@@ -163,11 +163,10 @@
 
             <!--
                 高度固定为 4 行，不足 4 行用骨架补齐，这样并排的两侧永远等高。
-                滚动条不可见但可滚动：`no-scrollbar` 只隐藏滚动条，不禁止滚动。
             -->
             <div
                 v-else
-                :class="['no-scrollbar overflow-y-auto', loading ? 'opacity-60' : '']"
+                :class="['overflow-y-auto', loading ? 'opacity-60' : '']"
                 :style="{ height: boxHeight }"
             >
                 <Tooltip

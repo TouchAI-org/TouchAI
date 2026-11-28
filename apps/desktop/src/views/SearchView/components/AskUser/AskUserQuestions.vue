@@ -15,64 +15,61 @@
         <div
             ref="rootRef"
             tabindex="-1"
-            class="ask-user-questions-root floating-card relative min-w-0 overflow-hidden"
-            :class="floating ? 'w-full' : 'w-4/5 max-w-[700px]'"
+            class="ask-user-questions-root relative flex min-w-0 flex-col overflow-hidden font-serif"
+            :style="{ maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px` }"
+            :class="
+                floating ? 'composer-panel w-full' : 'floating-card w-4/5 max-w-composer-overlay'
+            "
             @keydown="handleRootKey"
         >
-            <!-- Header -->
-            <div
-                v-if="total > 1"
-                class="ask-content-x flex items-center pt-3 pb-1 text-[12px] text-muted-foreground"
-            >
-                <span>{{ safeIndex + 1 }} / {{ total }}</span>
-            </div>
-
             <!-- Morphing Q/A region -->
             <motion.div
                 :animate="{ height: contentHeight }"
                 :initial="false"
                 :transition="transitions.fast"
-                class="overflow-hidden"
+                data-scrollbar="hidden"
+                class="min-h-0 overflow-x-hidden overflow-y-auto"
             >
-                <div
-                    ref="contentMeasureRef"
-                    :class="[
-                        'ask-content-x',
-                        total > 1 ? '' : 'pt-3',
-                        showFooter ? 'pb-1' : 'pb-2.5',
-                    ]"
-                >
-                    <div :key="qId" class="flex flex-col gap-2">
-                        <!-- Question title -->
-                        <h3
-                            :id="`${uid}-${qId}-title`"
-                            class="pt-0.5 pb-0.5 text-[13px] leading-snug text-foreground"
-                            :style="{ fontWeight: fontWeights.semibold }"
-                        >
-                            {{ question?.title }}
-                        </h3>
-
-                        <!-- Optional subtitle / reason -->
-                        <p
-                            v-if="question?.subtitle"
-                            class="-mt-1 text-xs leading-relaxed text-muted-foreground"
-                        >
-                            {{ question.subtitle }}
-                        </p>
+                <div ref="contentMeasureRef" class="ask-content-x pt-5 pb-3">
+                    <div :key="qId" class="flex flex-col gap-4">
+                        <div data-slot="ask-user-heading" class="flex items-start gap-3">
+                            <span
+                                v-if="!submitOnSelect"
+                                class="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-neutral-soft text-text-secondary"
+                                aria-hidden="true"
+                            >
+                                <AppIcon name="message-circle-question" class="size-5" />
+                            </span>
+                            <div class="min-w-0 flex-1" :class="{ 'pt-1': !submitOnSelect }">
+                                <h3
+                                    :id="`${uid}-${qId}-title`"
+                                    class="text-base leading-6 font-semibold text-text-heading"
+                                >
+                                    {{ question?.title }}
+                                </h3>
+                                <p
+                                    v-if="question?.subtitle"
+                                    class="mt-2 text-sm leading-relaxed text-muted-foreground"
+                                >
+                                    {{ question.subtitle }}
+                                </p>
+                            </div>
+                        </div>
 
                         <!-- Optional command preview -->
-                        <pre
+                        <CodeSurface
                             v-if="question?.commandPreview"
-                            class="ask-command custom-scrollbar-thin -mt-0.5 max-h-[8rem] overflow-auto px-2 py-1.5 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-foreground"
-                            >{{ question.commandPreview }}</pre
-                        >
+                            variant="inset"
+                            scrollable="compact"
+                            :text="question.commandPreview"
+                        />
 
                         <!-- Options container -->
                         <div
                             ref="rowsContainerRef"
                             :role="isMulti ? 'group' : 'radiogroup'"
                             :aria-labelledby="`${uid}-${qId}-title`"
-                            class="ask-rows-extend relative flex flex-col gap-0.5"
+                            class="ask-rows-extend relative flex flex-col gap-2"
                             @mouseenter="handlers.onMouseEnter"
                             @mousemove="handlers.onMouseMove"
                             @mouseleave="handlers.onMouseLeave"
@@ -87,9 +84,10 @@
                                         otherText.length === 0
                                     "
                                     key="other-input"
+                                    data-slot="ask-user-input-highlight"
                                     aria-hidden
                                     :class="[
-                                        'pointer-events-none absolute bg-focus-surface',
+                                        'pointer-events-none absolute bg-surface-sunken',
                                         shape.bg,
                                     ]"
                                     :initial="{
@@ -119,8 +117,12 @@
                                 <motion.div
                                     v-if="activeRect"
                                     :key="`hover-${sessionRef}`"
+                                    data-slot="ask-user-hover-highlight"
                                     aria-hidden
-                                    :class="['pointer-events-none absolute bg-hover', shape.bg]"
+                                    :class="[
+                                        'pointer-events-none absolute bg-surface-sunken',
+                                        shape.bg,
+                                    ]"
                                     :initial="{
                                         opacity: 0,
                                         top: activeRect.top,
@@ -138,38 +140,6 @@
                                     :exit="{ opacity: 0, transition: transitions.quick }"
                                     :transition="{
                                         ...transitions.quick,
-                                        opacity: transitions.quick,
-                                    }"
-                                />
-                            </AnimatePresence>
-
-                            <!-- Selected-row backgrounds (merged contiguous) -->
-                            <AnimatePresence>
-                                <motion.div
-                                    v-for="group in selectedGroups"
-                                    :key="`selected-${group.id}`"
-                                    aria-hidden
-                                    :class="['pointer-events-none absolute bg-active', shape.bg]"
-                                    :initial="false"
-                                    :animate="{
-                                        top: itemRects[group.start]?.top ?? 0,
-                                        left: Math.min(
-                                            itemRects[group.start]?.left ?? 0,
-                                            itemRects[group.end]?.left ?? 0
-                                        ),
-                                        width: Math.max(
-                                            itemRects[group.start]?.width ?? 0,
-                                            itemRects[group.end]?.width ?? 0
-                                        ),
-                                        height:
-                                            (itemRects[group.end]?.top ?? 0) +
-                                            (itemRects[group.end]?.height ?? 0) -
-                                            (itemRects[group.start]?.top ?? 0),
-                                        opacity: isHoveringNonSelected ? 0.8 : 1,
-                                    }"
-                                    :exit="{ opacity: 0, transition: transitions.quick }"
-                                    :transition="{
-                                        ...transitions.fast,
                                         opacity: transitions.quick,
                                     }"
                                 />
@@ -201,24 +171,9 @@
                                             ? handleMultiToggle(optionKey(opt, i))
                                             : handleSingleSelect(optionKey(opt, i))
                                 "
-                                :on-key-down="
-                                    (e: KeyboardEvent) => {
-                                        if (
-                                            (e.key === ' ' || e.key === 'Enter') &&
-                                            !e.metaKey &&
-                                            !e.ctrlKey
-                                        ) {
-                                            e.preventDefault();
-                                            if (isMulti) handleMultiToggle(optionKey(opt, i));
-                                            else handleSingleSelect(optionKey(opt, i));
-                                        }
-                                    }
-                                "
+                                :on-key-down="(e: KeyboardEvent) => handleOptionKey(e, opt, i)"
                                 :aria-checked="selectedIds.includes(optionKey(opt, i))"
-                                :chip-content="i + 1"
-                                :chip-filled="selectedIds.includes(optionKey(opt, i))"
-                                :is-multi="isMulti"
-                                :show-arrow="!isMulti && activeIndex === i"
+                                :chip-content="optionLabel(i)"
                                 :body-layout="question?.layout === 'stacked' ? 'stacked' : 'inline'"
                             >
                                 <template v-if="question?.layout === 'stacked'">
@@ -230,7 +185,7 @@
                                     </span>
                                     <span
                                         v-if="opt.description"
-                                        class="truncate text-[12px] leading-snug text-muted-foreground"
+                                        class="truncate text-sm leading-snug text-text-tertiary"
                                     >
                                         {{ opt.description }}
                                     </span>
@@ -259,7 +214,7 @@
                                 :index="otherIndex"
                                 :register-item="registerItem"
                                 :role="null"
-                                :is-selected="otherText.length > 0"
+                                :is-selected="otherText.trim().length > 0"
                                 :tab-index="-1"
                                 :on-focus-visible="() => (focusedIndex = otherIndex)"
                                 :on-blur-any="
@@ -272,9 +227,8 @@
                                     question?.otherPlaceholder ??
                                     t('askUser.questions.otherPlaceholder')
                                 "
-                                :chip-content="otherIndex + 1"
-                                :chip-filled="otherText.length > 0"
-                                :is-multi="isMulti"
+                                :chip-content="optionLabel(otherIndex)"
+                                :body-layout="question?.layout === 'stacked' ? 'stacked' : 'inline'"
                                 :show-arrow="
                                     !isMulti &&
                                     (focusedIndex === otherIndex || activeIndex === otherIndex) &&
@@ -299,7 +253,7 @@
                                             question?.otherPlaceholder ??
                                             t('askUser.questions.otherPlaceholder')
                                         "
-                                        class="col-start-1 row-start-1 w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+                                        class="col-start-1 row-start-1 w-full bg-transparent text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground"
                                         :style="{ fontWeight: fontWeights.medium }"
                                         @input="
                                             (e) =>
@@ -316,7 +270,14 @@
                                         "
                                         @keydown="
                                             (e) => {
-                                                if (e.key === 'Enter' && !isMulti) {
+                                                if (
+                                                    e.key === 'Enter' &&
+                                                    !isMulti &&
+                                                    !e.ctrlKey &&
+                                                    !e.metaKey &&
+                                                    !e.isComposing &&
+                                                    !e.repeat
+                                                ) {
                                                     e.preventDefault();
                                                     handleOtherSubmit();
                                                 }
@@ -332,33 +293,36 @@
             </motion.div>
 
             <!-- Footer -->
-            <div v-if="showFooter" class="ask-footer-x pt-1 pb-2">
+            <div
+                v-if="showFooter"
+                data-slot="ask-user-footer"
+                class="ask-content-x shrink-0 pt-3 pb-5"
+            >
                 <div class="flex items-center justify-between gap-2">
-                    <!-- Left: Back button -->
-                    <div class="relative flex items-center gap-2">
-                        <AnimatePresence :initial="false">
-                            <motion.div
-                                v-if="showBack"
-                                key="back"
-                                layout="position"
-                                :initial="{ opacity: 0, scale: 0.98 }"
-                                :animate="{ opacity: 1, scale: 1 }"
-                                :exit="{ opacity: 0, scale: 0.98 }"
-                                :transition="{ ...transitions.quick, opacity: transitions.quick }"
+                    <div
+                        class="flex shrink-0 items-center gap-1 text-sm font-medium text-text-tertiary tabular-nums"
+                    >
+                        <template v-if="total > 1">
+                            <Button
+                                variant="chrome"
+                                size="icon-sm"
+                                :disabled="!showBack"
+                                @click="handleBack"
                             >
-                                <AskButton variant="ghost" @click="handleBack">
-                                    <template #default>
-                                        <span class="inline-flex items-center gap-1.5">
-                                            <AppIcon
-                                                name="arrow-left"
-                                                class="hidden h-3.5 w-3.5 sm:block"
-                                            />
-                                            {{ t('askUser.questions.back') }}
-                                        </span>
-                                    </template>
-                                </AskButton>
-                            </motion.div>
-                        </AnimatePresence>
+                                <AppIcon name="arrow-left" class="size-3.5" aria-hidden="true" />
+                                <span class="sr-only">{{ t('askUser.questions.back') }}</span>
+                            </Button>
+                            <span>{{ safeIndex + 1 }} / {{ total }}</span>
+                            <Button
+                                variant="chrome"
+                                size="icon-sm"
+                                :disabled="!hasAnswer || safeIndex >= total - 1"
+                                :aria-label="t('askUser.questions.next')"
+                                @click="handleContinue"
+                            >
+                                <AppIcon name="arrow-right" class="size-3.5" aria-hidden="true" />
+                            </Button>
+                        </template>
                     </div>
 
                     <!-- Right: Skip + Continue buttons -->
@@ -373,21 +337,21 @@
                                 :exit="{ opacity: 0, scale: 0.98 }"
                                 :transition="{ ...transitions.quick, opacity: transitions.quick }"
                             >
-                                <AskButton variant="ghost" @click="handleSkip">
-                                    <template #default>
-                                        <span class="inline-flex items-center gap-1.5">
-                                            {{ props.skipLabel || t('askUser.questions.skip') }}
-                                            <AppIcon
-                                                name="arrow-right"
-                                                class="hidden h-3.5 w-3.5 sm:block"
-                                            />
-                                        </span>
-                                    </template>
-                                </AskButton>
+                                <Button
+                                    variant="soft"
+                                    size="pill"
+                                    aria-keyshortcuts="Escape"
+                                    @click="handleSkip"
+                                >
+                                    {{ props.skipLabel || t('askUser.questions.skip') }}
+                                    <kbd class="font-serif text-xs font-normal" aria-hidden="true">
+                                        Esc
+                                    </kbd>
+                                </Button>
                             </motion.div>
 
                             <motion.div
-                                v-if="isMulti"
+                                v-if="!submitOnSelect || isMulti"
                                 key="continue"
                                 layout="position"
                                 :initial="{ opacity: 0, scale: 0.98 }"
@@ -395,29 +359,22 @@
                                 :exit="{ opacity: 0, scale: 0.98 }"
                                 :transition="{ ...transitions.quick, opacity: transitions.quick }"
                             >
-                                <AskButton
+                                <Button
                                     variant="primary"
-                                    :disabled="
-                                        selectedIds.length === 0 && otherText.trim().length === 0
-                                    "
-                                    @click="handleMultiNext"
+                                    size="pill"
+                                    data-slot="ask-user-continue"
+                                    aria-keyshortcuts="Enter"
+                                    :disabled="!hasAnswer"
+                                    @click="handleContinue"
                                 >
-                                    <template #default>
-                                        <span class="inline-flex items-center gap-1.5">
-                                            {{
-                                                question?.nextLabel ??
-                                                (safeIndex >= total - 1
-                                                    ? t('askUser.questions.finish')
-                                                    : t('askUser.questions.continue'))
-                                            }}
-                                            <span class="hidden sm:contents">
-                                                <ShortcutChip tone="inverted">
-                                                    {{ modifierSymbol }}↵
-                                                </ShortcutChip>
-                                            </span>
-                                        </span>
-                                    </template>
-                                </AskButton>
+                                    {{
+                                        question?.nextLabel ??
+                                        (safeIndex >= total - 1
+                                            ? t('askUser.questions.finish')
+                                            : t('askUser.questions.continue'))
+                                    }}
+                                    <AppIcon name="enter" class="size-3.5" aria-hidden="true" />
+                                </Button>
                             </motion.div>
                         </AnimatePresence>
                     </div>
@@ -433,15 +390,15 @@
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 
+    import { Button } from '@/components/ui/button';
+    import { CodeSurface } from '@/components/ui/code-surface';
     import { t } from '@/i18n';
 
     import { useProximityHover } from './composables/useProximityHover';
     import { fontWeights } from './lib/fontWeights';
     import { shape } from './lib/shape';
     const { transitions } = useMotion();
-    import AskButton from './parts/Button.vue';
     import Row from './parts/Row.vue';
-    import ShortcutChip from './parts/ShortcutChip.vue';
 
     // -- Types --
 
@@ -484,12 +441,17 @@
         skipLabel?: string;
         /** Rendered as a floating card above the composer, which stays visible. */
         floating?: boolean;
+        maxHeight?: number;
+        /** Confirmation prompts remain direct actions; questions wait for Continue. */
+        submitOnSelect?: boolean;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         defaultCurrentIndex: 0,
         skipLabel: undefined,
         floating: false,
+        maxHeight: undefined,
+        submitOnSelect: false,
     });
 
     const emit = defineEmits<{
@@ -550,6 +512,9 @@
     const allowOther = computed(() => !!question.value?.allowOther);
     const selectedIds = computed(() => currentAnswer.value?.selectedIds ?? []);
     const otherText = computed(() => currentAnswer.value?.otherText ?? '');
+    const hasAnswer = computed(
+        () => selectedIds.value.length > 0 || otherText.value.trim().length > 0
+    );
 
     const options = computed(() => question.value?.options ?? []);
     const otherIndex = computed(() => (allowOther.value ? options.value.length : -1));
@@ -559,15 +524,16 @@
         return o.id ?? `o-${i}`;
     }
 
+    function optionLabel(index: number): string {
+        return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
+    }
+
     // -- Refs & proximity hover --
 
     const rootRef = ref<HTMLDivElement | null>(null);
     const rowsContainerRef = ref<HTMLDivElement | null>(null);
     const otherInputRef = ref<HTMLInputElement | null>(null);
     const contentMeasureRef = ref<HTMLDivElement | null>(null);
-
-    const groupIdCounterRef = ref(0);
-    const prevGroupMapRef = ref(new Map<number, number>());
 
     const {
         activeIndex,
@@ -634,6 +600,29 @@
 
     // -- Answer actions --
 
+    function handleOptionKey(event: KeyboardEvent, option: AskUserOption, index: number): void {
+        if (
+            ![' ', 'Enter'].includes(event.key) ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.altKey ||
+            event.isComposing ||
+            event.defaultPrevented
+        )
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat || option.disabled) return;
+        const id = optionKey(option, index);
+        if (event.key === 'Enter' && !props.submitOnSelect && selectedIds.value.includes(id)) {
+            handleContinue();
+        } else if (isMulti.value) {
+            handleMultiToggle(id);
+        } else {
+            handleSingleSelect(id);
+        }
+    }
+
     function goNext(snapshot: Record<string, AskUserAnswer>): void {
         if (safeIndex.value >= total.value - 1) {
             emit('complete', snapshot);
@@ -647,17 +636,16 @@
         if (!question.value) return;
         const optIndex = options.value.findIndex((o, i) => optionKey(o, i) === optId);
         if (optIndex >= 0 && options.value[optIndex]?.disabled) return;
-        const text = answers.value[qId.value]?.otherText;
         const snapshot = writeAnswers((prev) => ({
             ...prev,
             [qId.value]: {
                 questionId: qId.value,
                 selectedIds: [optId],
-                otherText: text || undefined,
+                otherText: undefined,
                 skipped: false,
             },
         }));
-        goNext(snapshot);
+        if (props.submitOnSelect) goNext(snapshot);
     }
 
     function handleMultiToggle(optId: string): void {
@@ -687,7 +675,8 @@
             ...prev,
             [qId.value]: {
                 questionId: qId.value,
-                selectedIds: prev[qId.value]?.selectedIds ?? [],
+                selectedIds:
+                    !isMulti.value && text.trim() ? [] : (prev[qId.value]?.selectedIds ?? []),
                 otherText: text,
                 skipped: false,
             },
@@ -698,16 +687,7 @@
         if (!question.value) return;
         const text = (answers.value[qId.value]?.otherText ?? '').trim();
         if (!text) return;
-        const snapshot = writeAnswers((prev) => ({
-            ...prev,
-            [qId.value]: {
-                questionId: qId.value,
-                selectedIds: prev[qId.value]?.selectedIds ?? [],
-                otherText: text,
-                skipped: false,
-            },
-        }));
-        goNext(snapshot);
+        handleContinue();
     }
 
     function handleSkip(): void {
@@ -725,8 +705,18 @@
         goNext(snapshot);
     }
 
-    function handleMultiNext(): void {
-        goNext(answers.value);
+    function handleContinue(): void {
+        if (!question.value || !hasAnswer.value) return;
+        const snapshot = writeAnswers((prev) => ({
+            ...prev,
+            [qId.value]: {
+                questionId: qId.value,
+                selectedIds: prev[qId.value]?.selectedIds ?? [],
+                otherText: otherText.value.trim() || undefined,
+                skipped: false,
+            },
+        }));
+        goNext(snapshot);
     }
 
     function handleBack(): void {
@@ -736,18 +726,22 @@
         }
     }
 
-    // -- Keyboard shortcuts: 1-9 --
+    // Displayed letter shortcuts also retain the existing numeric aliases.
 
-    function handleNumberKey(e: KeyboardEvent): void {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
+    function handleOptionShortcut(e: KeyboardEvent): void {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.repeat || e.defaultPrevented)
+            return;
         if (!question.value) return;
         const target = e.target as HTMLElement | null;
         if (!target) return;
         const tag = target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return;
         const code = e.key;
-        if (code < '1' || code > '9') return;
-        const idx = parseInt(code, 10) - 1;
+        const idx = /^[a-z]$/i.test(code)
+            ? code.toUpperCase().charCodeAt(0) - 65
+            : /^[1-9]$/.test(code)
+              ? Number(code) - 1
+              : -1;
         if (idx >= 0 && idx < options.value.length) {
             e.preventDefault();
             const opt = options.value[idx];
@@ -762,11 +756,11 @@
     }
 
     onMounted(() => {
-        document.addEventListener('keydown', handleNumberKey);
+        document.addEventListener('keydown', handleOptionShortcut);
         document.addEventListener('keydown', handleNavKey);
     });
     onUnmounted(() => {
-        document.removeEventListener('keydown', handleNumberKey);
+        document.removeEventListener('keydown', handleOptionShortcut);
         document.removeEventListener('keydown', handleNavKey);
     });
 
@@ -822,79 +816,62 @@
         }
     }
 
-    // -- Cmd/Ctrl+Enter for multi-select continue, Escape for cancel --
+    // -- Enter confirms; Escape follows the visible Skip action --
 
     function handleRootKey(e: KeyboardEvent): void {
         if (e.key === 'Escape') {
+            if (e.isComposing || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
             e.preventDefault();
             e.stopPropagation();
-            emit('cancel');
+            if (e.repeat) return;
+            if (isSkippable.value && !props.submitOnSelect) handleSkip();
+            else emit('cancel');
             return;
         }
         if (e.key !== 'Enter') return;
-        const mod = e.metaKey || e.ctrlKey;
-        if (!mod || !isMulti.value) return;
+        if (e.defaultPrevented || e.isComposing || e.altKey) return;
+        if (e.repeat) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+        // Keep native button activation and free-text submission in their own controls.
+        const target = e.target as HTMLElement | null;
+        if (
+            !e.metaKey &&
+            !e.ctrlKey &&
+            target?.closest('button, input, textarea, [contenteditable="true"]')
+        )
+            return;
         e.preventDefault();
-        const hasAnswer = selectedIds.value.length > 0 || otherText.value.trim().length > 0;
-        if (hasAnswer) handleMultiNext();
+        e.stopPropagation();
+        handleContinue();
     }
 
-    // -- Selected-row grouping (merges contiguous selections) --
+    // Selected options use their key badge rather than a second row fill.
 
     const selectedIndices = computed(() => {
         const set = new Set<number>();
         options.value.forEach((opt, i) => {
             if (selectedIds.value.includes(optionKey(opt, i))) set.add(i);
         });
-        if (allowOther.value && otherText.value.length > 0) set.add(otherIndex.value);
+        if (allowOther.value && otherText.value.trim().length > 0) set.add(otherIndex.value);
         return set;
-    });
-
-    // Upstream pattern: stable group IDs require mutable ref update inside computed
-    const selectedGroups = computed(() => {
-        const runs: { start: number; end: number }[] = [];
-        const sorted = [...selectedIndices.value].sort((a, b) => a - b);
-        for (const idx of sorted) {
-            const last = runs[runs.length - 1];
-            if (last && idx === last.end + 1) last.end = idx;
-            else runs.push({ start: idx, end: idx });
-        }
-
-        const usedIds = new Set<number>();
-        const nextGroupMap = new Map<number, number>();
-        const groups = runs.map((run) => {
-            let stableId: number | null = null;
-            for (let i = run.start; i <= run.end; i++) {
-                const prev = prevGroupMapRef.value.get(i);
-                if (prev !== undefined && !usedIds.has(prev)) {
-                    stableId = prev;
-                    break;
-                }
-            }
-            const id = stableId ?? ++groupIdCounterRef.value;
-            usedIds.add(id);
-            for (let i = run.start; i <= run.end; i++) nextGroupMap.set(i, id);
-            return { ...run, id };
-        });
-        prevGroupMapRef.value = nextGroupMap; // eslint-disable-line vue/no-side-effects-in-computed-properties
-        return groups;
     });
 
     // -- Layout computations --
 
     const activeRect = computed(() =>
-        activeIndex.value !== null ? itemRects.value[activeIndex.value] : null
-    );
-    const isHoveringNonSelected = computed(
-        () => activeIndex.value !== null && !selectedIndices.value.has(activeIndex.value)
+        activeIndex.value !== null && !selectedIndices.value.has(activeIndex.value)
+            ? itemRects.value[activeIndex.value]
+            : null
     );
 
     const showBack = computed(() => total.value > 1 && safeIndex.value > 0);
     const showSkip = computed(() => isSkippable.value);
-    const showFooter = computed(() => showBack.value || showSkip.value || isMulti.value);
-
-    const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform ?? '');
-    const modifierSymbol = isMac ? '⌘' : '⌃';
+    const showFooter = computed(
+        () => !props.submitOnSelect || showBack.value || showSkip.value || isMulti.value
+    );
 
     defineExpose({ rootRef });
 </script>

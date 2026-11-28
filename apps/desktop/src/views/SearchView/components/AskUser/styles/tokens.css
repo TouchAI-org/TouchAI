@@ -12,20 +12,18 @@
     --card: var(--color-card);
     --border: var(--color-hairline);
     --accent: var(--color-row-active);
-    --hover: var(--color-row-hover);
+    --hover: var(--color-surface-sunken);
     --active: var(--color-row-active);
 
     /* Single source of truth for inner alignment.
        --ask-content-x: distance from card border to title/body text.
-       --ask-row-inset: how far the row highlight extends outward past the text.
-       Row text x = ask-content-x; highlight x = ask-content-x - ask-row-inset.
-       Both match ResultItem: 16px text inset, 8px row fill inset. */
-    --ask-content-x: 1rem;
-    --ask-row-inset: 0.5rem;
+       --ask-row-inset: padding inside each outlined option.
+       Title, option edges and footer share 24px insets. */
+    --ask-content-x: calc(var(--spacing) * 6);
+    --ask-row-inset: calc(var(--spacing) * 2);
 
     color: var(--foreground);
     font-family: var(--font-serif);
-    letter-spacing: -0.005em;
 }
 
 .ask-user-panel .ask-content-x {
@@ -37,18 +35,11 @@
     margin-right: var(--ask-content-x);
 }
 .ask-user-panel .ask-rows-extend {
-    margin-left: calc(var(--ask-row-inset) * -1);
-    margin-right: calc(var(--ask-row-inset) * -1);
+    margin-inline: 0;
 }
 .ask-user-panel .ask-row-pad {
     padding-left: var(--ask-row-inset);
     padding-right: var(--ask-row-inset);
-}
-.ask-user-panel .ask-footer-x {
-    /* Footer wrapper sits flush so AskButton's own px-3 lines its text up
-       with the title text (button px-3 == ask-content-x - 8px on default). */
-    padding-left: calc(var(--ask-content-x) - 0.75rem);
-    padding-right: calc(var(--ask-content-x) - 0.75rem);
 }
 
 .ask-user-panel .bg-card {
@@ -112,9 +103,4 @@
 }
 .ask-user-panel .group:active .group-active\:bg-foreground\/80 {
     background: color-mix(in srgb, var(--foreground) 80%, transparent);
-}
-
-.ask-user-panel .ask-command {
-    background: var(--color-card-sunken);
-    border-radius: var(--radius-control);
 }

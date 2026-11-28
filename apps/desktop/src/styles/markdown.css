@@ -135,15 +135,10 @@
         border-bottom-color: transparent !important;
     }
 
-    /* The upgraded renderer scrolls outside code-block-content, including its
-     * streaming fallback. Keep native scrollbar sizing/colors from overriding
-     * TouchAI's WebKit scrollbar skin in the desktop webview. */
     .touchai-markdown .code-block-content,
     .touchai-markdown .code-editor-container,
     .touchai-markdown .stream-diffs-shell,
     .touchai-markdown .code-pre-fallback {
-        scrollbar-width: auto;
-        scrollbar-color: auto;
         background-color: var(--touchai-code-body-bg);
     }
 
@@ -157,55 +152,6 @@
 
     .touchai-markdown .stream-diffs-shell {
         overflow: visible !important;
-    }
-
-    .touchai-markdown .code-block-content::-webkit-scrollbar,
-    .touchai-markdown .code-editor-container::-webkit-scrollbar,
-    .touchai-markdown .stream-diffs-shell::-webkit-scrollbar,
-    .touchai-markdown .code-pre-fallback::-webkit-scrollbar {
-        width: var(--spacing-scrollbar);
-        height: var(--spacing-scrollbar);
-    }
-
-    .touchai-markdown .code-block-content::-webkit-scrollbar-track,
-    .touchai-markdown .code-editor-container::-webkit-scrollbar-track,
-    .touchai-markdown .stream-diffs-shell::-webkit-scrollbar-track,
-    .touchai-markdown .code-pre-fallback::-webkit-scrollbar-track {
-        background: transparent;
-        margin: var(--spacing-scrollbar-inset);
-    }
-
-    .touchai-markdown .code-block-content::-webkit-scrollbar-thumb,
-    .touchai-markdown .code-editor-container::-webkit-scrollbar-thumb,
-    .touchai-markdown .stream-diffs-shell::-webkit-scrollbar-thumb,
-    .touchai-markdown .code-pre-fallback::-webkit-scrollbar-thumb {
-        background-color: var(--color-scrollbar-thumb);
-        background-clip: padding-box;
-        border: var(--spacing-scrollbar-inset) solid transparent;
-        border-radius: var(--radius-control);
-    }
-
-    .touchai-markdown .code-block-content::-webkit-scrollbar-thumb:hover,
-    .touchai-markdown .code-editor-container::-webkit-scrollbar-thumb:hover,
-    .touchai-markdown .stream-diffs-shell::-webkit-scrollbar-thumb:hover,
-    .touchai-markdown .code-pre-fallback::-webkit-scrollbar-thumb:hover {
-        background-color: var(--color-scrollbar-thumb-hover);
-    }
-
-    .touchai-markdown .code-block-content::-webkit-scrollbar-button,
-    .touchai-markdown .code-editor-container::-webkit-scrollbar-button,
-    .touchai-markdown .stream-diffs-shell::-webkit-scrollbar-button,
-    .touchai-markdown .code-pre-fallback::-webkit-scrollbar-button {
-        display: none;
-        width: 0;
-        height: 0;
-    }
-
-    .touchai-markdown .code-block-content::-webkit-scrollbar-corner,
-    .touchai-markdown .code-editor-container::-webkit-scrollbar-corner,
-    .touchai-markdown .stream-diffs-shell::-webkit-scrollbar-corner,
-    .touchai-markdown .code-pre-fallback::-webkit-scrollbar-corner {
-        background: transparent;
     }
 
     .touchai-markdown .code-block-content pre,

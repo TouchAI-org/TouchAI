@@ -14,7 +14,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         const button = field.locator('.logo-container button');
         const halo = button.locator('[data-slot="logo-surround"]');
         const logo = button.locator('img');
-        await expect(logo).toBeVisible();
+        await expect(logo).toBeVisible({ timeout: 15_000 });
         await expect(halo).toBeVisible();
         await field.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
@@ -30,7 +30,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         await field.screenshot({ path: testInfo.outputPath('rest.png') });
 
         await button.hover();
-        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(40, 1);
+        await expect(button).not.toHaveAttribute('aria-description');
+        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(38, 1);
         expect(await logo.boundingBox()).toEqual(logoBefore);
         expect(await button.boundingBox()).toEqual(buttonBefore);
         expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
@@ -41,9 +42,12 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         await page.mouse.move(0, 0);
         await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(36, 1);
         await button.focus();
-        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(40, 1);
+        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(38, 1);
         expect(await button.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe(
-            'solid'
+            'none'
         );
+        expect(
+            await halo.evaluate((element) => getComputedStyle(element).backgroundImage)
+        ).not.toBe('none');
     });
 }

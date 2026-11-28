@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [420, 1120]) {
+    test(`user given a ${width}px settings window when saving then sees a compact notification below the titlebar and can dismiss it by keyboard`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto('/iframe.html?id=ui-notifications--settings&viewMode=story');
+        await page.evaluate(() => document.fonts.ready);
+        await page.getByRole('button', { name: '保存成功', exact: true }).click();
+        const toast = page.locator('[data-sonner-toast][data-front="true"]');
+        await expect(toast).toContainText('设置已保存');
+        await toast.hover();
+        await expect
+            .poll(() => toast.evaluate((element) => element.getBoundingClientRect().y))
+            .toBeGreaterThanOrEqual(56);
+        const rect = (await toast.boundingBox())!;
+        expect(rect.width).toBeLessThan(300);
+        expect(rect.height).toBeLessThanOrEqual(40);
+        expect(rect.x + rect.width / 2).toBeCloseTo(width / 2, 0);
+        await page.screenshot({ path: testInfo.outputPath(`toast-${width}.png`) });
+        const close = toast.getByRole('button', { name: '关闭', exact: true });
+        await close.focus();
+        await close.press('Enter');
+        await expect(toast).toHaveCount(0);
+
+        await page.getByRole('button', { name: '保存失败', exact: true }).click();
+        const error = page.locator('[data-sonner-toast][data-front="true"]');
+        await expect(error).toContainText('现有设置已保留');
+        await error.hover();
+        const errorRect = (await error.boundingBox())!;
+        expect(errorRect.x).toBeGreaterThanOrEqual(24);
+        expect(errorRect.x + errorRect.width).toBeLessThanOrEqual(width - 24);
+        expect(await error.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+            true
+        );
+        await page.screenshot({ path: testInfo.outputPath(`toast-long-${width}.png`) });
+    });
+}
+
+test('user given stacked notifications when hovering then can read each message without its timer expiring', async ({
+    page,
+}) => {
+    await page.goto('/iframe.html?id=ui-notifications--settings&viewMode=story');
+    await page.clock.install();
+    await page.getByRole('button', { name: '保存成功', exact: true }).click();
+    await page.getByRole('button', { name: '备份提醒', exact: true }).click();
+    await page.locator('[data-sonner-toast][data-front="true"]').hover();
+    await expect(page.locator('[data-sonner-toast][data-expanded="true"]')).toHaveCount(2);
+    await page.clock.runFor(4000);
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(2);
+    const bounds = await page.locator('[data-sonner-toast]').evaluateAll((items) =>
+        items.map((element) => {
+            const rect = element.getBoundingClientRect();
+            return { top: rect.top, bottom: rect.bottom };
+        })
+    );
+    expect(bounds[1]!.top).toBeGreaterThanOrEqual(bounds[0]!.bottom);
+    await page.mouse.move(0, 500);
+    await page.clock.runFor(4000);
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
+test('user given reduced motion when a notification appears then reads it without a blur reveal', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/iframe.html?id=ui-notifications--settings&viewMode=story');
+    await page.getByRole('button', { name: '保存成功', exact: true }).click();
+    const toast = page.locator('[data-sonner-toast][data-front="true"]');
+    await expect(toast.getByText('设置已保存')).toHaveCSS('filter', 'blur(0px)');
+    await expect(toast).toHaveCSS('transition-duration', '0s');
+});

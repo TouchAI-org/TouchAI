@@ -31,7 +31,7 @@ export const SEARCH_CONVERSATION_AUTO_MAX_HEIGHT = 600;
 export const SEARCH_IMAGE_PREVIEW_MIN_HEIGHT = 420;
 
 /** Intentional modifier hold before showing hints, independent of animation speed. */
-export const SEARCH_SHORTCUT_REVEAL_DELAY_MS = 350;
+export const SEARCH_SHORTCUT_REVEAL_DELAY_MS = 250;
 
 /** Shared timing for the card, native position track, and QuickSearch handoff. */
 export const SEARCH_SURFACE_MOTION = {

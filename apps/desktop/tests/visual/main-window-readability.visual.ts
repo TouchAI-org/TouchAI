@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.setTimeout(60_000);
 
 for (const width of [420, 750]) {
-    test(`user given floating lists when scrolling then keeps the scrollbar inset at ${width}px`, async ({
+    test(`user given floating lists when scrolling then sees the shared quiet scrollbar at ${width}px`, async ({
         page,
     }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });
@@ -12,38 +12,109 @@ for (const width of [420, 750]) {
         );
         for (const panel of ['search-history', 'model-dropdown']) {
             const popover = page.locator(`[data-${panel}-popover="true"]`);
-            const list = popover.locator('.custom-scrollbar-thin');
+            const list = popover.locator('.popover-scrollport');
+            const expectSearchAlignment = async () => {
+                const alignment = await popover.evaluate((element) => {
+                    const field = element.querySelector('[data-slot="search-field"]')!;
+                    const row = element.querySelector('[data-slot="list-row"]')!;
+                    const fieldBounds = field.getBoundingClientRect();
+                    const rowBounds = row.getBoundingClientRect();
+                    const icon = field.querySelector('.app-icon')!.getBoundingClientRect();
+                    const input = field.querySelector('input')!.getBoundingClientRect();
+                    const rowStyle = getComputedStyle(row);
+                    return {
+                        left: fieldBounds.left - rowBounds.left,
+                        right: fieldBounds.right - rowBounds.right,
+                        leadingContent:
+                            icon.left - rowBounds.left - parseFloat(rowStyle.paddingLeft),
+                        trailingContent:
+                            rowBounds.right - input.right - parseFloat(rowStyle.paddingRight),
+                        vertical: icon.top + icon.height / 2 - input.top - input.height / 2,
+                    };
+                });
+                for (const [edge, difference] of Object.entries(alignment)) {
+                    expect
+                        .soft(Math.abs(difference), `${panel} search ${edge}`)
+                        .toBeLessThanOrEqual(1);
+                }
+            };
             await list.evaluate((element) => {
                 element.style.maxHeight = '128px';
             });
             await popover.scrollIntoViewIfNeeded();
+            await expectSearchAlignment();
             const geometry = await list.evaluate((element) => {
                 const bounds = element.getBoundingClientRect();
                 const panel = element.parentElement!.getBoundingClientRect();
+                const row = element
+                    .querySelector('[data-slot="list-row"]')!
+                    .getBoundingClientRect();
                 element.scrollTop = 40;
                 return {
                     right: panel.right - bounds.right,
-                    left: bounds.left - panel.left,
+                    rowLeft: row.left - panel.left,
+                    rowRight: panel.right - row.right,
+                    rowWidth: row.width,
                     bottom: panel.bottom - bounds.bottom,
                     scrolled: element.scrollTop > 0,
                 };
             });
-            expect.soft(geometry.right).toBeGreaterThanOrEqual(8);
-            expect.soft(geometry.left).toBeGreaterThanOrEqual(8);
+            expect.soft(geometry.rowLeft).toBeGreaterThanOrEqual(8);
+            expect.soft(geometry.rowLeft).toBeLessThanOrEqual(12);
+            expect.soft(Math.abs(geometry.rowLeft - geometry.rowRight)).toBeLessThanOrEqual(1);
             expect.soft(geometry.bottom).toBeGreaterThanOrEqual(8);
             expect.soft(geometry.scrolled).toBe(true);
-            const thumb = () =>
-                list.evaluate(
-                    (element) =>
-                        getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor
-                );
+            const scrollbar = () =>
+                list.evaluate((element) => ({
+                    width: getComputedStyle(element).scrollbarWidth,
+                    track: parseFloat(getComputedStyle(element, '::-webkit-scrollbar').width),
+                    inset: parseFloat(
+                        getComputedStyle(element, '::-webkit-scrollbar-thumb').borderLeftWidth
+                    ),
+                    fill: getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor,
+                }));
             await page.mouse.move(0, 0);
-            const resting = await thumb();
+            await expect.poll(async () => (await scrollbar()).fill).toMatch(/(?:0\)|transparent)$/);
+            const idle = await scrollbar();
+            expect(geometry.right + idle.inset).toBeGreaterThanOrEqual(4);
             await list.hover();
-            expect(await thumb()).not.toBe(resting);
+            await expect.poll(async () => (await scrollbar()).fill).not.toBe(idle.fill);
+            expect(idle.track - idle.inset * 2).toBe(3);
+            expect(idle.width).toBe('auto');
+            const scrollTop = await list.evaluate((element) => element.scrollTop);
+            await page.mouse.wheel(0, 40);
+            await expect
+                .poll(() => list.evaluate((element) => element.scrollTop))
+                .toBeGreaterThan(scrollTop);
             await page.mouse.move(0, 0);
             await popover.screenshot({
                 path: testInfo.outputPath(`${panel}.png`),
+                animations: 'disabled',
+            });
+
+            // A list that fits keeps the same row edges as its overflowing state.
+            await list.evaluate((element) => {
+                element.style.maxHeight = 'none';
+                element.parentElement!.style.maxHeight = 'none';
+            });
+            const fitting = await list.evaluate((element) => {
+                const panel = element.parentElement!.getBoundingClientRect();
+                const row = element
+                    .querySelector('[data-slot="list-row"]')!
+                    .getBoundingClientRect();
+                return {
+                    overflow: element.scrollHeight - element.clientHeight,
+                    left: row.left - panel.left,
+                    right: panel.right - row.right,
+                    width: row.width,
+                };
+            });
+            expect(fitting.overflow).toBeLessThanOrEqual(1);
+            expect.soft(Math.abs(fitting.left - fitting.right)).toBeLessThanOrEqual(1);
+            expect.soft(fitting.width).toBeCloseTo(geometry.rowWidth, 0);
+            await expectSearchAlignment();
+            await popover.screenshot({
+                path: testInfo.outputPath(`${panel}-fitting.png`),
                 animations: 'disabled',
             });
         }
@@ -76,7 +147,7 @@ for (const width of [420, 750]) {
             };
         });
         expect.soft(appearance.fill).toBe('rgb(251, 251, 250)');
-        expect.soft(appearance.canvas).toBe(appearance.fill);
+        expect.soft(appearance.canvas).toBe('rgb(247, 246, 242)');
         expect.soft(appearance.border).not.toBe(appearance.fill);
         expect.soft(appearance.border).not.toBe('rgba(0, 0, 0, 0)');
         expect.soft(appearance.borderWidth).toBeGreaterThan(0);
@@ -186,6 +257,7 @@ for (const width of [420, 750]) {
         expect(initial.borders.slice(1)).toEqual([0, 0, 0]);
         expect(initial.radius).toBe('0px');
         expect(initial.shadow).toBe('none');
+        expect(initial.fill).toBe('rgb(247, 246, 242)');
         expect(logo.x - cardBounds.x).toBeGreaterThan(draft.x - logo.x - logo.width);
         expect(draft.x).toBeGreaterThan(model.x + model.width);
         expect(

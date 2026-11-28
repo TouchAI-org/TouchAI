@@ -341,6 +341,8 @@
         if (!rail || event.pointerType !== 'mouse' || event.button !== 0) {
             return;
         }
+        if (event.clientY - rail.getBoundingClientRect().top >= rail.clientTop + rail.clientHeight)
+            return;
 
         // 手动拖拽优先级高于滚轮缓动
         cancelScrollAnimation();
@@ -485,16 +487,7 @@
         overflow-x: auto;
         overflow-y: hidden;
         list-style: none;
-        /* 隐藏滚动条但保留滚动能力；可滚性由两侧渐隐 + 滚轮/拖拽提示。 */
-        scrollbar-width: none;
-        -ms-overflow-style: none;
         overscroll-behavior-x: contain;
-    }
-
-    .web-search-sources__rail::-webkit-scrollbar {
-        display: none;
-        width: 0;
-        height: 0;
     }
 
     /*
@@ -514,7 +507,7 @@
         left: 0;
         background: linear-gradient(
             to right,
-            var(--ws-fade-bg, var(--color-background-primary)),
+            var(--ws-fade-bg, var(--color-search-surface)),
             transparent
         );
     }
@@ -523,7 +516,7 @@
         right: 0;
         background: linear-gradient(
             to left,
-            var(--ws-fade-bg, var(--color-background-primary)),
+            var(--ws-fade-bg, var(--color-search-surface)),
             transparent
         );
     }

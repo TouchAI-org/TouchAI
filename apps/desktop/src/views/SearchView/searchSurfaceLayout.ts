@@ -13,6 +13,11 @@ import { SEARCH_WINDOW_VISUAL_OUTSET } from './searchWindowRegions';
 export const SEARCH_PANEL_MIN_HEIGHT = 60;
 export const SEARCH_PANEL_HEIGHT_TOLERANCE = 0.5;
 
+/** Keep requests below three quarters of the visible card and above its editor. */
+export function resolveAskUserMaxHeight(windowHeight: number, editorHeight: number): number {
+    return Math.max(0, Math.min(windowHeight * 0.75, windowHeight - editorHeight - 1));
+}
+
 /** The work area intersected with the host, in client CSS coordinates. */
 export function resolveVisibleSearchViewport(input: {
     viewportWidth: number;
@@ -86,14 +91,17 @@ export interface SurfacePanelStyleInput {
     scaleFactor: number;
     maximized: boolean;
     panelHeight?: number;
+    panelWidth?: number;
+    viewportWidth?: number;
     viewportHeight?: number;
+    left?: number | null;
     centerY?: number | null;
     minTop?: number;
     maxBottom?: number;
 }
 
 /**
- * Resolve the panel box inside the bounded native host.
+ * Resolve the panel box inside the stationary native host.
  *
  * The host reserves vertical space once. Panel size and position share the same
  * renderer, so native movement notifications cannot split an animation frame.
@@ -125,11 +133,11 @@ export function resolveSurfacePanelStyle(input: SurfacePanelStyleInput) {
         )
     );
     return {
-        left: `${SEARCH_WINDOW_VISUAL_OUTSET}px`,
-        right: `${SEARCH_WINDOW_VISUAL_OUTSET}px`,
+        left: `${input.left ?? (input.panelWidth === undefined ? SEARCH_WINDOW_VISUAL_OUTSET : ((input.viewportWidth ?? 0) - input.panelWidth) / 2)}px`,
+        right: input.panelWidth === undefined ? `${SEARCH_WINDOW_VISUAL_OUTSET}px` : 'auto',
         top: `${top}px`,
         bottom: 'auto',
-        width: 'auto',
+        width: input.panelWidth === undefined ? 'auto' : `${input.panelWidth}px`,
         height: `${height}px`,
         maxHeight: 'none',
         minHeight: '0px',
