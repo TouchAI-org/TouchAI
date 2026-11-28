@@ -138,6 +138,7 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Gdi",
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ProcessSnapshotting",
@@ -155,6 +156,7 @@ windows = { version = "0.62", features = [
 ] }
 webview2-com = "0.39.1"
 windows-core = "0.62"
+winreg = "0.55"
 
 [target.'cfg(unix)'.dependencies]
 process-wrap = { version = "10.0.1", default-features = false, features = ["process-group", "tokio1"] }
