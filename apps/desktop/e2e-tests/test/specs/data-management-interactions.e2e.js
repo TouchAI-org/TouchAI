@@ -192,7 +192,7 @@ describe('user given every storage type reviews complete data settings', () => {
         }
     });
 
-    it('user when filtering a large log list then keeps search range and exclusions with bounded rendered rows', async () => {
+    it('user when filtering a large log list then keeps exclusions and bounded rows while an empty range blocks cleanup', async () => {
         const snapshot = project.snapshot();
         await openCleanup();
         await click('storage-row-diagnostic_logs-expand');
@@ -256,6 +256,7 @@ describe('user given every storage type reviews complete data settings', () => {
             '[data-testid="storage-range-activity-trigger"]'
         ).getText();
         const content = await waitForTestIdDisplayed('storage-range-activity-content');
+        await click('storage-range-activity-next-month');
         const days = await content.$$(
             '[data-reka-calendar-cell-trigger]:not([data-outside-view]):not([data-disabled])'
         );
@@ -266,9 +267,20 @@ describe('user given every storage type reviews complete data settings', () => {
         );
         await days[6].click();
         await content.waitForExist({ reverse: true });
-        await (await waitForTestIdDisplayed('storage-cleanup-confirm')).waitForEnabled();
+        await browser.waitUntil(async () =>
+            (await panel.getText()).includes('No items in this range')
+        );
+        assert.notEqual(
+            await $('[data-testid="storage-range-activity-trigger"]').getText(),
+            rangeBeforeDraft
+        );
+        assert.equal(
+            await (await waitForTestIdDisplayed('storage-cleanup-confirm')).isEnabled(),
+            false
+        );
         await click('storage-range-activity-trigger');
         await click('storage-range-activity-all');
+        await (await waitForTestIdDisplayed('storage-cleanup-confirm')).waitForEnabled();
         const viewport = await panel.$('[data-testid="storage-items-viewport"]');
         await browser.execute((element) => {
             element.scrollTop = element.scrollHeight - element.clientHeight;
