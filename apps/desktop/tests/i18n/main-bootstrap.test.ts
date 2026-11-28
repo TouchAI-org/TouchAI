@@ -23,6 +23,9 @@ vi.mock('@tauri-apps/plugin-opener', () => ({
     revealItemInDir: vi.fn(),
 }));
 
+// Load after the boundary mocks, before timed hooks and storage-readiness assertions.
+await import('@/app/composition/main');
+
 // A small route keeps this test on the real root/bootstrap without loading unrelated screens.
 const screen = defineComponent({
     setup() {
@@ -67,8 +70,6 @@ beforeEach(async () => {
     await router.replace('/bootstrap-fixture');
     windowListeners = observeListeners(window);
     documentListeners = observeListeners(document);
-    // Compile Vitest's lazy module graph during setup; the behavior budget covers storage readiness.
-    await import('@/app/composition/main');
 });
 afterEach(async () => {
     release?.();

@@ -106,8 +106,11 @@
         "*.{json,md,html,css,yml,yaml}": [
             "prettier --write --ignore-path .prettierignore"
         ],
-        "apps/desktop/src-tauri/**/*.rs": [
+        "apps/desktop/src-tauri/{*.rs,src/**/*.rs,tests/**/*.rs}": [
             "cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --"
+        ],
+        "apps/desktop/src-tauri/vendor/tauri-plugin-http/**/*.rs": [
+            "cargo fmt --manifest-path apps/desktop/src-tauri/vendor/tauri-plugin-http/Cargo.toml --"
         ],
         "{packages,tooling}/**/*.{js,mjs,ts}": [
             "eslint --fix",
