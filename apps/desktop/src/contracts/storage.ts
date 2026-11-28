@@ -152,12 +152,6 @@ export interface StorageItemsPage {
     trackedItems?: StorageItem[];
 }
 
-export interface StorageCompactionResult {
-    beforeBytes: number;
-    afterBytes: number;
-    releasedBytes: number;
-}
-
 export interface DataLocationInfo {
     currentPath: string;
     pendingPath: string | null;

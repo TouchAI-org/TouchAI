@@ -13,8 +13,8 @@ use crate::core::{
         location::{DataLocationInfo, DataLocationRuntime},
         operation::{OperationKind, OperationRuntime, OperationStatus},
         HistoryKind, PublishedAttachment, StorageCategory, StorageCleanupResult,
-        StorageCleanupSelection, StorageCompactionResult, StorageItemsPage, StorageItemsQuery,
-        StorageRuntime, StorageScanObserver, StorageScanProgress, StorageSummary,
+        StorageCleanupSelection, StorageItemsPage, StorageItemsQuery, StorageRuntime,
+        StorageScanObserver, StorageScanProgress, StorageSummary,
     },
     system::clipboard::ClipboardRuntime,
 };
@@ -174,28 +174,6 @@ pub async fn storage_list_items<R: Runtime>(
 ) -> Result<StorageItemsPage, String> {
     allow_settings(&window)?;
     storage.list_items(query, protected_paths(&app)?).await
-}
-
-#[tauri::command]
-pub async fn storage_cleanup<R: Runtime>(
-    app: AppHandle<R>,
-    window: WebviewWindow<R>,
-    storage: State<'_, StorageRuntime>,
-    categories: Vec<StorageCategory>,
-) -> Result<StorageCleanupResult, String> {
-    allow_settings(&window)?;
-    storage
-        .cleanup_with_snapshot(categories, move || protected_paths(&app))
-        .await
-}
-
-#[tauri::command]
-pub async fn storage_compact_database<R: Runtime>(
-    window: WebviewWindow<R>,
-    storage: State<'_, StorageRuntime>,
-) -> Result<StorageCompactionResult, String> {
-    allow_settings(&window)?;
-    storage.compact_database().await
 }
 
 #[tauri::command]

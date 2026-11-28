@@ -172,9 +172,6 @@ pub async fn database_backup_scope(
 }
 
 /// 导入数据库备份。
-///
-/// 这里保持同步命令签名，是为了与当前前端调用约定保持简单一致；
-/// 实际导入流程仍在异步运行时中执行。
 #[tauri::command]
 pub async fn database_import_backup<R: Runtime>(
     app: AppHandle<R>,

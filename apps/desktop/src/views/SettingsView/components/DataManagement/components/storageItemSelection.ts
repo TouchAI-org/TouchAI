@@ -11,7 +11,7 @@ export interface ItemSelection {
     count: number;
 }
 
-export function withinPeriod(item: StorageItem, period: StorageItemPeriod) {
+function withinPeriod(item: StorageItem, period: StorageItemPeriod) {
     return item.modifiedAt >= period.start && (period.end === null || item.modifiedAt < period.end);
 }
 

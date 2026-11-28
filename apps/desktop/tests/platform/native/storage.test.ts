@@ -5,7 +5,7 @@ import {
 } from '@tests/utils/tauri';
 import { describe, expect, it, vi } from 'vitest';
 
-import { storage, storage as storageService } from '@/platform/native/storage';
+import { storage } from '@/platform/native/storage';
 import { withStorageActivity } from '@/platform/native/storageActivity';
 
 const summary = {
@@ -64,7 +64,7 @@ describe('user manages application storage', () => {
     });
     it('user receives measured usage when refreshing storage', async () => {
         mockTauriCommand('storage_scan', summary);
-        expect(await storageService.scan()).toEqual(summary);
+        expect(await storage.scan()).toEqual(summary);
     });
 
     it('user receives scan measurements before completion and ignores measurements after completion', async () => {
@@ -77,7 +77,7 @@ describe('user manages application storage', () => {
                 })
         );
         const onProgress = vi.fn();
-        const pending = storageService.scan(onProgress);
+        const pending = storage.scan(onProgress);
         const payload = getLastTauriInvokeCall('storage_scan')?.payload as Record<string, unknown>;
         expect(payload?.progress).toBeDefined();
         const progress = { categories: [{ id: 'logs', bytes: 40, fileCount: 2 }], totalBytes: 40 };
@@ -89,8 +89,8 @@ describe('user manages application storage', () => {
         expect(onProgress).toHaveBeenCalledTimes(1);
     });
 
-    it('user keeps recordings and logs when requesting default safe cleanup', async () => {
-        mockTauriCommand('storage_cleanup', {
+    it('user keeps recordings and logs when selecting only unused files', async () => {
+        mockTauriCommand('storage_cleanup_selected', {
             removedFiles: 1,
             releasedBytes: 20,
             pendingBytes: 0,
@@ -98,15 +98,17 @@ describe('user manages application storage', () => {
             failures: [],
             summary,
         });
-        expect((await storageService.cleanup()).removedFiles).toBe(1);
-        expect(getLastTauriInvokeCall('storage_cleanup')?.payload).toEqual({
-            categories: ['attachments', 'clipboard', 'thumbnails', 'temporary'],
+        expect((await storage.cleanupSelected({ unused: true, categories: [] })).removedFiles).toBe(
+            1
+        );
+        expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
+            selection: { unused: true, categories: [] },
         });
     });
 
     it('user explicitly clears recorded history through native maintenance exclusion', async () => {
         mockTauriCommand('storage_clear_history', undefined);
-        await storageService.clearHistory('messages');
+        await storage.clearHistory('messages');
         expect(getLastTauriInvokeCall('storage_clear_history')?.payload).toEqual({
             kind: 'messages',
         });
@@ -123,7 +125,7 @@ describe('user manages application storage', () => {
         });
         expect(
             (
-                await storageService.cleanupSelected({
+                await storage.cleanupSelected({
                     unused: false,
                     categories: ['browser', 'assets'],
                 })
@@ -156,7 +158,7 @@ describe('user manages application storage', () => {
             failures: [],
             summary,
         });
-        await storageService.cleanupSelected({
+        await storage.cleanupSelected({
             unused: false,
             categories: ['attachments', 'browser'],
             parts: { attachments: ['images'], browser: ['browser_cache'] },

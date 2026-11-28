@@ -73,7 +73,7 @@ describe('given a draft contains an app-owned attachment', () => {
         mockTauriCommand('storage_release', () => {
             protectedByHost = false;
         });
-        mockTauriCommand('storage_cleanup', () => {
+        mockTauriCommand('storage_cleanup_selected', () => {
             if (protectedByHost) throw new Error('storage_busy');
             return result;
         });
@@ -81,10 +81,14 @@ describe('given a draft contains an app-owned attachment', () => {
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
-        await expect(storageService.cleanup()).rejects.toThrow('storage_busy');
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).rejects.toThrow('storage_busy');
         draft.removeAttachment('draft');
         await flushPromises();
-        await expect(storageService.cleanup()).resolves.toEqual(result);
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).resolves.toEqual(result);
     });
 
     it('user keeps an unsent attachment while browsing text-only history and can recover it before discarding the draft', async () => {
@@ -97,7 +101,7 @@ describe('given a draft contains an app-owned attachment', () => {
         mockTauriCommand('storage_release', () => {
             protectedByHost = false;
         });
-        mockTauriCommand('storage_cleanup', () => {
+        mockTauriCommand('storage_cleanup_selected', () => {
             if (protectedByHost) throw new Error('storage_busy');
             fileExists = false;
             return result;
@@ -127,7 +131,9 @@ describe('given a draft contains an app-owned attachment', () => {
         draft.attachments.value = older.nextSnapshot.attachments;
         await flushPromises();
         expect(draft.attachments.value).toEqual([]);
-        await expect(storageService.cleanup()).rejects.toThrow('storage_busy');
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).rejects.toThrow('storage_busy');
         const newer = navigateSessionInputHistory({
             entries,
             currentDraft: older.nextSnapshot,
@@ -139,10 +145,14 @@ describe('given a draft contains an app-owned attachment', () => {
         await flushPromises();
         expect(draft.attachments.value[0]?.path).toBe(attachment.path);
         expect(fileExists).toBe(true);
-        await expect(storageService.cleanup()).rejects.toThrow('storage_busy');
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).rejects.toThrow('storage_busy');
         draft.clearAttachments();
         await flushPromises();
-        await expect(storageService.cleanup()).resolves.toEqual(result);
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).resolves.toEqual(result);
     });
 
     it('user retries draft protection after temporary storage maintenance finishes', async () => {
@@ -159,7 +169,7 @@ describe('given a draft contains an app-owned attachment', () => {
             mockTauriCommand('storage_release', () => {
                 protectedByHost = false;
             });
-            mockTauriCommand('storage_cleanup', () => {
+            mockTauriCommand('storage_cleanup_selected', () => {
                 if (protectedByHost) throw new Error('storage_busy');
                 return result;
             });
@@ -168,12 +178,16 @@ describe('given a draft contains an app-owned attachment', () => {
             draft.attachments.value.push(attachment);
             await flushPromises();
             expect(attempts).toBe(1);
-            await expect(storageService.cleanup()).resolves.toEqual(result);
+            await expect(
+                storageService.cleanupSelected({ unused: true, categories: [] })
+            ).resolves.toEqual(result);
 
             await vi.advanceTimersByTimeAsync(1500);
             await flushPromises();
             expect(attempts).toBe(2);
-            await expect(storageService.cleanup()).rejects.toThrow('storage_busy');
+            await expect(
+                storageService.cleanupSelected({ unused: true, categories: [] })
+            ).rejects.toThrow('storage_busy');
 
             draft.clearAttachments();
             await flushPromises();
@@ -187,12 +201,14 @@ describe('given a draft contains an app-owned attachment', () => {
         mockTauriCommand('storage_hold', () => {
             throw new Error('storage_busy');
         });
-        mockTauriCommand('storage_cleanup', () => result);
+        mockTauriCommand('storage_cleanup_selected', () => result);
         scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
-        await expect(storageService.cleanup()).resolves.toEqual(result);
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).resolves.toEqual(result);
         draft.clearAttachments();
         await flushPromises();
     });
@@ -202,14 +218,16 @@ describe('given a draft contains an app-owned attachment', () => {
         mockTauriCommand('storage_release', () => {
             throw new Error('storage_io_failed');
         });
-        mockTauriCommand('storage_cleanup', () => result);
+        mockTauriCommand('storage_cleanup_selected', () => result);
         scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
         draft.clearAttachments();
         await flushPromises();
-        await expect(storageService.cleanup()).resolves.toEqual(result);
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).resolves.toEqual(result);
     });
 
     it('user leaves before protection resolves and the late response does not keep storage locked', async () => {
@@ -225,7 +243,7 @@ describe('given a draft contains an app-owned attachment', () => {
         mockTauriCommand('storage_release', () => {
             protectedByHost = false;
         });
-        mockTauriCommand('storage_cleanup', () => {
+        mockTauriCommand('storage_cleanup_selected', () => {
             if (protectedByHost) throw new Error('storage_busy');
             return result;
         });
@@ -236,6 +254,8 @@ describe('given a draft contains an app-owned attachment', () => {
         scope.stop();
         finish('retired-draft-lease');
         await flushPromises();
-        await expect(storageService.cleanup()).resolves.toEqual(result);
+        await expect(
+            storageService.cleanupSelected({ unused: true, categories: [] })
+        ).resolves.toEqual(result);
     });
 });

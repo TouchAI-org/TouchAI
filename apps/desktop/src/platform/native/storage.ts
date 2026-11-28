@@ -2,11 +2,8 @@ import { Channel } from '@tauri-apps/api/core';
 
 import {
     type DataLocationInfo,
-    SAFE_STORAGE_CATEGORIES,
-    type StorageCategory,
     type StorageCleanupResult,
     type StorageCleanupSelection,
-    type StorageCompactionResult,
     type StorageHistoryKind,
     type StorageItemsPage,
     type StorageItemsQuery,
@@ -23,12 +20,10 @@ export type {
     StorageCategoryUsage,
     StorageCleanupResult,
     StorageCleanupSelection,
-    StorageCompactionResult,
     StorageHistoryKind,
     StoragePublishedAttachment,
     StorageSummary,
 } from '@/contracts/storage';
-export { SAFE_STORAGE_CATEGORIES } from '@/contracts/storage';
 
 export const storage = {
     getLocation(): Promise<DataLocationInfo> {
@@ -55,11 +50,6 @@ export const storage = {
     clearItems(): Promise<void> {
         return invoke('storage_clear_items');
     },
-    cleanup(
-        categories: StorageCategory[] = [...SAFE_STORAGE_CATEGORIES]
-    ): Promise<StorageCleanupResult> {
-        return invoke('storage_cleanup', { categories });
-    },
     cleanupSelected(
         selection: StorageCleanupSelection,
         operationId?: string
@@ -68,9 +58,6 @@ export const storage = {
             selection,
             ...(operationId ? { operationId } : {}),
         });
-    },
-    compactDatabase(): Promise<StorageCompactionResult> {
-        return invoke('storage_compact_database');
     },
     clearHistory(kind: StorageHistoryKind): Promise<void> {
         return invoke('storage_clear_history', { kind });
