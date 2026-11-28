@@ -145,8 +145,12 @@ export function streamingResponse() {
         start(value) {
             controller = value;
         },
+        cancel() {
+            closed = true;
+        },
     });
     const send = (delta: Record<string, unknown>, finishReason: string | null) => {
+        if (closed) return;
         controller.enqueue(
             encoder.encode(
                 `data: ${JSON.stringify({

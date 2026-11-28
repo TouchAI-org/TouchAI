@@ -11,6 +11,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { agentApiKey } from '@/app/api/agent';
 import { useAgent } from '@/composables/agent/useAgent';
 
+// Compile the host after network mocks are installed, before timed fixture setup.
+await import('@/app/composition/main');
+
 let fixture: ReturnType<typeof createAgentWindowFixture> | undefined;
 let mounted: Awaited<ReturnType<typeof mountQueue>> | undefined;
 
@@ -32,8 +35,6 @@ afterEach(async () => {
 describe('given queued messages belong to the injected main agent', () => {
     beforeEach(async () => {
         mounted = await mountQueue();
-        // Queue scenarios begin with an initialized owner. The lazy host import
-        // and its Vite transforms belong to fixture setup, not message delivery.
         await fixture!.window.ready;
     });
 
