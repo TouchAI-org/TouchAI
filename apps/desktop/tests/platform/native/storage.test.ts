@@ -149,6 +149,23 @@ describe('user manages application storage', () => {
         });
     });
 
+    it('user given retired protection when finishing work then receives the error and can start fresh work', async () => {
+        mockTauriCommand('storage_hold', 'retired-activity');
+        mockTauriCommand('storage_release', () => {
+            throw 'storage_invalid_path';
+        });
+        await expect(withStorageActivity(async () => 'completed')).rejects.toBe(
+            'storage_invalid_path'
+        );
+
+        mockTauriCommand('storage_hold', 'replacement-activity');
+        mockTauriCommand('storage_release', undefined);
+        await expect(withStorageActivity(async () => 'fresh result')).resolves.toBe('fresh result');
+        expect(getLastTauriInvokeCall('storage_release')?.payload).toEqual({
+            activityId: 'replacement-activity',
+        });
+    });
+
     it('user given images in separate age bands when cleaning then passes the exact fine selection', async () => {
         mockTauriCommand('storage_cleanup_selected', {
             removedFiles: 2,

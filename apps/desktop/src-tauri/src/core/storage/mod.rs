@@ -462,7 +462,7 @@ impl StorageRuntime {
         let mut activities = self.activities.lock().await;
         if activities
             .get(id)
-            .is_some_and(|activity| activity.window != window)
+            .is_none_or(|activity| activity.window != window)
         {
             return Err("storage_invalid_path".into());
         }

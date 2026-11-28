@@ -30,11 +30,15 @@ async fn user_given_equivalent_pinned_paths_when_cleaning_then_keeps_the_retaine
 async fn user_given_a_replacement_renderer_when_old_retirement_finishes_then_keeps_its_storage_hold(
 ) {
     let (_root, database, storage) = fixture().await;
-    storage.hold("main").await.unwrap();
+    let retired = storage.hold("main").await.unwrap();
     let retirement = storage.abort_window("main");
     let replacement = storage.hold("main").await.unwrap();
     retirement.await;
 
+    assert_eq!(
+        storage.release("main", &retired).await.unwrap_err(),
+        "storage_invalid_path"
+    );
     assert_eq!(
         storage
             .cleanup(vec![StorageCategory::Temporary], Vec::new())
