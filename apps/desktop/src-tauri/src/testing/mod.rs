@@ -60,7 +60,10 @@ pub fn attach_test_database_runtime(
         tauri::async_runtime::block_on(DatabaseRuntime::initialize_for_tests(database_root))?;
     let storage =
         crate::core::storage::StorageRuntime::new(runtime.clone(), database_root.join("cache"));
-    Ok(builder.manage(runtime).manage(storage))
+    let operations = crate::core::storage::operation::OperationRuntime::open(
+        database_root.join("data-operation.json"),
+    )?;
+    Ok(builder.manage(runtime).manage(storage).manage(operations))
 }
 
 pub fn search_surface_policies<R: Runtime>(app: &App<R>) -> SearchSurfacePolicySnapshot {

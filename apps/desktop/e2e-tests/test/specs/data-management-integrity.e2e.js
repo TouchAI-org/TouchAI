@@ -605,6 +605,10 @@ describe('user given a realistic isolated project manages durable data across de
             await readFile(path.join(destination, 'keep.txt'), 'utf8'),
             'created after scheduling'
         );
+        const notice = await waitForTestIdDisplayed('progress-message');
+        assert.match(await notice.getText(), /Choose an empty folder/);
+        await (await waitForTestIdDisplayed('data-operation-action')).click();
+        await $('[role="dialog"]').waitForExist({ reverse: true });
         await invokeStorage('storage_cancel_move');
     });
 

@@ -183,7 +183,8 @@ fn database_tx_query_reports_missing_transactions() {
 }
 
 #[test]
-fn database_import_backup_rejects_requests_while_a_transaction_is_open() {
+fn user_given_an_open_transaction_when_importing_then_is_refused_and_can_continue_the_transaction()
+{
     let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let tx_id: String = invoke_command_ok(
@@ -206,6 +207,16 @@ fn database_import_backup_rejects_requests_while_a_transaction_is_open() {
     );
 
     assert_eq!(error, json!("当前仍有进行中的数据库事务，请稍后重试导入"));
+
+    let response: serde_json::Value = invoke_command_ok(
+        &test_app.main_webview,
+        "database_tx_query",
+        json!({
+            "txId": tx_id,
+            "request": { "sql": "SELECT 1 AS value", "method": "get" }
+        }),
+    );
+    assert_eq!(response["rows"], json!([{ "value": 1 }]));
 
     let rollback_response: () = invoke_command_ok(
         &test_app.main_webview,

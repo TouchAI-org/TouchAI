@@ -748,6 +748,7 @@ impl StorageRuntime {
             .await
     }
 
+    #[cfg(test)]
     pub async fn cleanup_with_snapshot<F>(
         &self,
         categories: Vec<StorageCategory>,
@@ -839,6 +840,7 @@ impl StorageRuntime {
         })
     }
 
+    #[cfg(test)]
     pub async fn compact_database(&self) -> Result<StorageCompactionResult, String> {
         let owner = self.clone();
         tokio::spawn(async move { owner.compact_owned().await })
@@ -846,6 +848,7 @@ impl StorageRuntime {
             .map_err(|_| "storage_io_failed".to_string())?
     }
 
+    #[cfg(test)]
     async fn compact_owned(&self) -> Result<StorageCompactionResult, String> {
         let _guard = self.exclusive().await?;
         let _database_guard = self.database.maintenance().await?;
