@@ -9,7 +9,7 @@
             maxWidth: 'var(--search-overlay-max-width, 20rem)',
         }"
     >
-        <div class="shrink-0 px-3 pt-2.5 pb-1">
+        <div class="popover-search-header">
             <SearchField
                 ref="searchInputRef"
                 :model-value="localSearchQuery"
@@ -20,7 +20,7 @@
 
         <div
             ref="historyListRef"
-            class="history-list popover-scrollport custom-scrollbar-thin max-h-80 min-h-0 overflow-y-auto"
+            class="history-list popover-scrollport max-h-80 min-h-0 overflow-y-auto"
         >
             <div
                 v-if="isWaitingForSearchResults"

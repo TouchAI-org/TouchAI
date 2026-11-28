@@ -210,6 +210,7 @@ describe('user answers a question with a controlled index', () => {
         const wrapper = mountQuestions(twoQuestions, { currentIndex: 0 });
 
         await wrapper.findAll('[role="radio"]')[0]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
 
         expect(wrapper.emitted('update:currentIndex')?.[0]?.[0]).toBe(1);
 

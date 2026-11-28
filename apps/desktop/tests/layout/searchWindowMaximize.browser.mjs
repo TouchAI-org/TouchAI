@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// The iframe is the native host. Only IPC, its placement and its events are simulated.
+// The iframe is the native host. IPC, placement, and native clipping are simulated.
 const root = fileURLToPath(new URL('../..', import.meta.url))
     .replaceAll('\\', '/')
     .replace(/\/$/, '');
@@ -17,12 +17,20 @@ const { chromium } = require('@playwright/test');
 const boundary = `
 const host=window.frameElement;
 let state={defaults:{width:750,height:60},currentWidth:Number(host.dataset.panelWidth),currentHeight:400,heightMode:'auto',monitorHost:true};
-let origin={x:300,y:40}, saved=null, moved=()=>{}, resized=()=>{};
+let origin={x:0,y:0}, saved=null, moved=()=>{}, resized=()=>{};
 const scale=window.devicePixelRatio;
 const noop=async()=>{};
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const frame=()=>({x:origin.x,y:origin.y,width:host.clientWidth,height:host.clientHeight});
 Object.defineProperties(window,{screenX:{get:()=>origin.x},screenY:{get:()=>origin.y}});
-const place=rect=>{origin={x:rect.x,y:rect.y};Object.assign(host.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',height:rect.height+'px'});window.dispatchEvent(new Event('resize'));};
+const place=async rect=>{
+ // The Tauri move notification can arrive before WebView's new viewport.
+ moved({payload:{x:rect.x*scale,y:rect.y*scale}});resized();
+ await delay(48);
+ origin={x:rect.x,y:rect.y};
+ Object.assign(host.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',height:rect.height+'px'});
+ window.dispatchEvent(new Event('resize'));
+};
 export const useSearchWindowApi=()=>({
  outerPosition:async()=>({x:origin.x*scale,y:origin.y*scale}),
  currentMonitor:async()=>({workArea:{position:{x:0,y:0},size:{width:1600*scale,height:1000*scale}},scaleFactor:scale}),
@@ -33,23 +41,33 @@ export const useSearchWindowApi=()=>({
    window.commits.push(p.placement);
    await new Promise(r=>setTimeout(r,48));
    if(window.failPlacement===p.placement)throw new Error('Placement unavailable');
-   if(p.placement==='work-area'){saved??=frame();place({x:0,y:0,width:1600,height:1000})}
-   if(p.placement==='restore'&&saved){place(saved);saved=null}
-   await new Promise(r=>setTimeout(r,80));
-   moved({payload:{x:origin.x*scale,y:origin.y*scale}});resized();
+   if(p.placement==='work-area'){saved??=frame();await place({x:0,y:0,width:1600,height:1000})}
+   if(p.placement==='restore'&&saved){await place(saved);saved=null}
+   await delay(48);
    state={...state,currentWidth:p.to.width,currentHeight:p.to.height};return state;
  }
 });`;
 const fixture = `<script setup>
 import {nextTick,onMounted,ref} from 'vue';
 import {useSearchWindowResize} from '${root}/src/views/SearchView/composables/useSearchWindowResize';
-const ready=ref(false),card=ref(null);
-const r=useSearchWindowResize({target:ref(null),card,sessionCount:ref(1),quickSearchOpen:ref(false),defaultSize:ref({width:Number(window.frameElement.dataset.panelWidth),height:60}),ready});
+const ready=ref(false),card=ref(null),frame=ref(null);
+let region=null;
+const r=useSearchWindowResize({target:ref(null),card,frame,sessionCount:ref(1),quickSearchOpen:ref(false),defaultSize:ref({width:Number(window.frameElement.dataset.panelWidth),height:60}),ready,preparePanelTransition:async()=>{
+ if(window.failPreparation){window.failPreparation=false;throw new Error("Region unavailable")}
+ // Region changes reserve the animation without moving the host.
+ region=r.nativeRegionViewport.value;
+}});
 window.commits=[];
-const read=()=>{const b=card.value.getBoundingClientRect(),h=window.frameElement.getBoundingClientRect();return {left:b.left+h.left,top:b.top+h.top,width:b.width,height:b.height}};
+const read=()=>{
+ const b=card.value.getBoundingClientRect(),h=window.frameElement.getBoundingClientRect();
+ const left=Math.max(0,b.left),top=Math.max(0,b.top);
+ const right=Math.min(b.right,h.width,region?.width??Infinity);
+ const bottom=Math.min(b.bottom,h.height,region?.height??Infinity);
+ return {left:left+h.left,top:top+h.top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)};
+};
 onMounted(()=>{ready.value=true});
 window.probe={read,async run(interrupt=false){await new Promise(r=>setTimeout(r,120));const samples=[read()];let running=true;const tick=()=>{samples.push(read());if(running)requestAnimationFrame(tick)};requestAnimationFrame(tick);try{const first=r.toggleMaximize();if(interrupt){await new Promise(r=>setTimeout(r,120));await r.toggleMaximize()}await first;await nextTick();await new Promise(r=>requestAnimationFrame(r));samples.push(read());return samples}finally{running=false}}};
-</script><template><section :style="r.panelStyle.value"><main ref="card" :style="{...r.cardStyle.value,height:r.effectiveWindowMaximized.value?'100%':r.cardHeight.value+'px'}">Window content</main></section></template>
+</script><template><section ref="frame" :style="r.panelStyle.value"><main ref="card" :style="{...r.cardStyle.value,height:r.effectiveWindowMaximized.value?'100%':r.cardHeight.value+'px'}">Window content</main></section></template>
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden}main{box-sizing:border-box;background:#fbfbfa;border:1px solid #e2e1de;border-radius:20px;overflow:hidden}</style>`;
 const entry = `${output}/maximize-entry.ts`;
 await writeFile(
@@ -112,6 +130,13 @@ function assertTransition(samples, from, to, reduced) {
             Math.max(...progress) - Math.min(...progress) < 0.03,
             `user sees all four edges move together: ${JSON.stringify({ sample, progress })}`
         );
+        edges(sample).forEach((edge, index) =>
+            assert.ok(
+                edge >= Math.min(start[index], end[index]) - 1 &&
+                    edge <= Math.max(start[index], end[index]) + 1,
+                'user sees no jump outside the animated bounds: ' + JSON.stringify(sample)
+            )
+        );
         if (progress.every((value) => value > 0.02 && value < 0.98)) intermediates++;
     }
     assert.ok(
@@ -134,7 +159,7 @@ try {
                 const errors = [];
                 page.on('pageerror', (error) => errors.push(error.message));
                 await page.setContent(
-                    `<iframe data-panel-width="${width}" style="position:absolute;left:300px;top:40px;width:${width + 192}px;height:920px;border:0"></iframe>`
+                    `<iframe data-panel-width="${width}" style="position:absolute;left:0px;top:0px;width:1600px;height:1000px;border:0"></iframe>`
                 );
                 const host = page.frames()[1];
                 await host.setContent(`<style>${css}</style><div id="app"></div>`);
@@ -143,11 +168,11 @@ try {
                 const initial = await host.evaluate(() => window.probe.read());
                 if (width === 750 && scale === 1 && !reduced) {
                     await host.evaluate(() => {
-                        window.failPlacement = 'work-area';
+                        window.failPreparation = true;
                     });
                     await assert.rejects(
                         host.evaluate(() => window.probe.run()),
-                        /Placement unavailable/
+                        /Region unavailable/
                     );
                     assert.deepEqual(await host.evaluate(() => window.probe.read()), initial);
                     await host.evaluate(() => {
@@ -163,11 +188,11 @@ try {
                 );
                 if (width === 750 && scale === 1 && !reduced) {
                     await host.evaluate(() => {
-                        window.failPlacement = 'restore';
+                        window.failPreparation = true;
                     });
                     await assert.rejects(
                         host.evaluate(() => window.probe.run()),
-                        /Placement unavailable/
+                        /Region unavailable/
                     );
                     assert.deepEqual(
                         await host.evaluate(() => window.probe.read()),
@@ -185,6 +210,11 @@ try {
                         Math.abs(edge - edges(initial)[index]) <= 1,
                         'user reverses an unfinished maximize back to its original position'
                     )
+                );
+                assert.deepEqual(
+                    await host.evaluate(() => window.commits),
+                    [],
+                    'user maximizes and restores without any native host placement'
                 );
                 assert.deepEqual(errors, []);
                 results.push({ width, scale, reduced, initial, expanded, restored, interrupted });

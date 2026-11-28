@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test';
+
+test.setTimeout(90_000);
+
+for (const width of [420, 750]) {
+    test(`user given a conversation at ${width}px when reading and scrolling then sees aligned edges without an outer scrollbar`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width: width + 48, height: 760 });
+        await page.goto(
+            '/iframe.html?id=views-searchview-conversation-layout--scrolling&viewMode=story'
+        );
+        const card = page.getByTestId('conversation-layout');
+        const viewport = card.locator('.reading-viewport');
+        const content = card.locator('[data-slot="message-scroller-content"]');
+        await expect(viewport).toBeVisible({ timeout: 45_000 });
+        await page.evaluate(() => document.fonts.ready);
+        await viewport.focus();
+        await page.keyboard.press('Home');
+        await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+        await card.screenshot({ path: testInfo.outputPath('conversation.png') });
+
+        const insets = await content.evaluate((element) => {
+            const frame = element.closest('[data-slot="reading-frame"]')!.getBoundingClientRect();
+            const box = element.getBoundingClientRect();
+            const bubble = element.querySelector('[data-testid="user-message-bubble"]')!;
+            return {
+                left: box.left - frame.left,
+                right: frame.right - box.right,
+                bubbleRight: frame.right - bubble.getBoundingClientRect().right,
+            };
+        });
+        for (const [edge, inset] of Object.entries(insets)) {
+            expect.soft(inset, edge).toBe(24);
+        }
+
+        const toolbar = card.locator('.toolbar-fade-overlay');
+        await toolbar.hover({ position: { x: width / 2, y: 20 } });
+        await expect.soft(toolbar).toHaveCSS('cursor', 'default');
+        await page.mouse.down();
+        await expect.soft(toolbar).toHaveCSS('cursor', 'default');
+        await page.mouse.up();
+
+        const expectHiddenScrollbar = async () => {
+            expect
+                .soft(
+                    await viewport.evaluate((el) => {
+                        const element = el as HTMLElement;
+                        return {
+                            display: getComputedStyle(element, '::-webkit-scrollbar').display,
+                            gutter: element.offsetWidth - element.clientWidth,
+                        };
+                    })
+                )
+                .toEqual({ display: 'none', gutter: 0 });
+        };
+        await viewport.hover({ position: { x: 60, y: 140 } });
+        await page.mouse.wheel(0, 160);
+        await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        await expectHiddenScrollbar();
+        await viewport.focus();
+        await page.keyboard.press('Home');
+        await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+        await page.keyboard.press('PageDown');
+        await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        await expectHiddenScrollbar();
+
+        const code = card.locator('.code-editor-container').first();
+        await code.scrollIntoViewIfNeeded();
+        await code.hover();
+        await expect
+            .poll(() =>
+                code.evaluate(
+                    (el) => getComputedStyle(el, '::-webkit-scrollbar-thumb').backgroundColor
+                )
+            )
+            .not.toMatch(/(?:\/ 0\)|rgba\([^)]*, 0\))$/);
+        const codeBar = await code.evaluate((el) => {
+            const track = getComputedStyle(el, '::-webkit-scrollbar');
+            const thumb = getComputedStyle(el, '::-webkit-scrollbar-thumb');
+            return {
+                display: track.display,
+                size: parseFloat(track.height) - parseFloat(thumb.borderTopWidth) * 2,
+            };
+        });
+        expect(codeBar).toEqual({ display: 'block', size: 3 });
+        await page.mouse.wheel(120, 0);
+        await expect.poll(() => code.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+        await expectHiddenScrollbar();
+
+        const rail = card.locator('[data-slot="message-scroller-rail"]');
+        const railBounds = (await rail.boundingBox())!;
+        const contentBounds = (await content.boundingBox())!;
+        expect.soft(railBounds.x).toBeGreaterThanOrEqual(contentBounds.x + contentBounds.width);
+        await rail.locator('button').first().hover();
+        const tick = rail.locator('[data-slot="message-scroller-tick"]').first();
+        await expect
+            .poll(async () => (await tick.boundingBox())!.x)
+            .toBeGreaterThanOrEqual(contentBounds.x + contentBounds.width);
+    });
+}

@@ -9,7 +9,7 @@
             maxWidth: 'var(--search-overlay-max-width, 20rem)',
         }"
     >
-        <div class="shrink-0 px-3 pt-2.5 pb-1">
+        <div class="popover-search-header">
             <SearchField
                 ref="searchInputRef"
                 :model-value="localSearchQuery"
@@ -20,7 +20,7 @@
 
         <div
             ref="dropdownListRef"
-            class="popover-scrollport custom-scrollbar-thin flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
+            class="popover-scrollport flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
         >
             <ListRow
                 v-for="(model, index) in models"
@@ -334,9 +334,14 @@
         justify-content: center;
         align-self: center;
     }
+    /* Row edges do not override the capability tags' own colour treatment. */
+    .model-dropdown-row:is([data-state='active'], [data-state='selected']) {
+        box-shadow: var(--shadow-hairline);
+    }
+
     .model-default-tag {
         background: var(--color-card);
-        box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+        box-shadow: var(--shadow-hairline);
         color: var(--color-text-secondary);
         font-family: var(--font-serif);
     }

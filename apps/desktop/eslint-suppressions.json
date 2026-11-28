@@ -84,24 +84,6 @@
             "count": 1
         }
     },
-    "src/components/ui/badge/Badge.vue": {
-        "no-restricted-syntax": {
-            "count": 5
-        },
-        "tailwindcss/no-arbitrary-value": {
-            "count": 2
-        }
-    },
-    "src/components/ui/bar-chart/BarChart.vue": {
-        "vue/no-restricted-class": {
-            "count": 16
-        }
-    },
-    "src/components/ui/button/Button.vue": {
-        "no-restricted-syntax": {
-            "count": 9
-        }
-    },
     "src/components/ui/dialog/DialogContent.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 1
@@ -138,40 +120,12 @@
             "count": 1
         }
     },
-    "src/views/SearchView/components/AskUser/AskUserQuestions.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 6
-        }
-    },
-    "src/views/SearchView/components/AskUser/parts/Button.vue": {
-        "no-restricted-syntax": {
-            "count": 3
-        },
-        "tailwindcss/no-arbitrary-value": {
-            "count": 7
-        }
-    },
-    "src/views/SearchView/components/AskUser/parts/ShortcutChip.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 2
-        }
-    },
     "src/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 2
         },
         "tailwindcss/no-custom-classname": {
             "count": 2
-        }
-    },
-    "src/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue": {
-        "tailwindcss/no-custom-classname": {
-            "count": 13
-        }
-    },
-    "src/views/SearchView/components/ConversationPanel/components/ConversationToolbar.vue": {
-        "tailwindcss/no-custom-classname": {
-            "count": 3
         }
     },
     "src/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue": {

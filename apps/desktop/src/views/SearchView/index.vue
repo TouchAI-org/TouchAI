@@ -346,9 +346,7 @@
             const { regions } = resolveSearchWindowRegionGeometry(
                 surface.getBoundingClientRect(),
                 overlayRegionElement.value?.getBoundingClientRect() ?? null,
-                isLogicalPanelResizing.value || effectiveWindowMaximized.value
-                    ? { width: window.innerWidth, height: window.innerHeight }
-                    : null
+                nativeRegionViewport.value
             );
             if (regions.length === 0) return null;
 
@@ -808,12 +806,14 @@
         fillConversationAvailableHeight,
         skillPickerMaxHeight,
         filePickerMaxHeight,
+        askUserMaxHeight,
         monitorHost: usesMonitorHost,
         panelBounds,
         overlayMaxViewportHeight,
         overlayMinViewportTop,
         overlayMinViewportLeft,
         overlayMaxViewportRight,
+        nativeRegionViewport,
         panelStyle,
         cardStyle,
         isSessionExpandAnimating,
@@ -834,7 +834,9 @@
         cancelLogicalPanelResize,
         prepareForNativeDrag,
         finishNativeDrag,
-        isLogicalPanelResizing,
+        beginPanelDrag,
+        movePanelDrag,
+        endPanelDrag,
     } = useSearchWindowResize({
         imagePreviewOpen,
         askUserOpen: computed(() => Boolean(askUserStore.current)),
@@ -848,6 +850,7 @@
         // keeps the committed host geometry stable so its radius and shadow
         // do not move while the session content is revealed.
         card: searchViewCard,
+        frame: pageContainer,
         overlayRequiredViewportHeight,
         intrinsicHeightMeasurementPending: quickSearchRevealPending,
         sessionCount: computed(() => sessionHistory.value.length),
@@ -919,6 +922,9 @@
         monitorHost: usesMonitorHost,
         prepareForNativeDrag,
         finishNativeDrag,
+        beginPanelDrag,
+        movePanelDrag,
+        endPanelDrag,
     });
 
     function handleSearchPanelDragStart() {
@@ -1421,8 +1427,8 @@
     }
 
     function measurePageContentHeight(content: HTMLElement) {
-        const approvalHeight = askUserArea.value?.scrollHeight ?? 0;
         if (!conversationPanel.value || !conversationContainer.value) {
+            const approvalHeight = askUserArea.value?.scrollHeight ?? 0;
             const picker = skillAutocompleteOpen.value
                 ? skillPickerPanel.value
                 : quickSearchOpen.value
@@ -1441,11 +1447,7 @@
         }
 
         const controlsHeight = Array.from(content.children).reduce((height, child) => {
-            if (
-                !(child instanceof HTMLElement) ||
-                child === conversationContainer.value ||
-                child === askUserArea.value
-            ) {
+            if (!(child instanceof HTMLElement) || child === conversationContainer.value) {
                 return height;
             }
             return height + child.getBoundingClientRect().height;
@@ -1453,8 +1455,7 @@
         return (
             conversationPanel.value.getContentHeight() +
             controlsHeight -
-            collapsingQuickSearchHeight() +
-            approvalHeight
+            collapsingQuickSearchHeight()
         );
     }
 
@@ -2339,7 +2340,6 @@
     }
 
     async function collapseBeforeClearing(isCurrent = () => !searchViewListenersDisposed) {
-        if (effectiveWindowMaximized.value) return true;
         try {
             const collapsed = await collapseSessionToIdle();
             if (!isCurrent()) return false;
@@ -3232,7 +3232,6 @@
                                 ref="conversationContainer"
                                 data-testid="conversation-panel-host"
                                 class="isolate min-h-0 w-full flex-1 overflow-hidden"
-                                :class="askUserStore.current ? 'min-h-16' : ''"
                             >
                                 <ConversationPanel
                                     ref="conversationPanel"
@@ -3262,11 +3261,16 @@
                                 />
                             </div>
                             <div
-                                v-if="searchViewContentReady && askUserStore.current"
+                                v-if="
+                                    searchViewContentReady &&
+                                    askUserStore.current &&
+                                    sessionHistory.length === 0
+                                "
                                 ref="askUserArea"
-                                class="custom-scrollbar-thin mx-auto min-h-0 w-4/5 max-w-composer-overlay overflow-y-auto px-1 pt-1 pb-2"
+                                class="relative z-20 mx-auto min-h-0 w-4/5 max-w-composer-overlay translate-y-px overflow-hidden"
+                                :style="{ maxHeight: `${askUserMaxHeight}px` }"
                             >
-                                <AskUserPanel floating />
+                                <AskUserPanel floating :max-height="askUserMaxHeight" />
                             </div>
                             <div
                                 v-if="viewReady"
@@ -3325,7 +3329,7 @@
                                             ref="pickerContainer"
                                             :class="
                                                 floatingPicker
-                                                    ? 'absolute inset-x-0 bottom-full z-20 w-full'
+                                                    ? 'composer-overlay'
                                                     : 'flex min-h-0 flex-1 flex-col justify-end'
                                             "
                                         >
@@ -3427,6 +3431,18 @@
                                         </div>
                                     </template>
                                 </SearchBar>
+                                <div
+                                    v-if="
+                                        searchViewContentReady &&
+                                        askUserStore.current &&
+                                        sessionHistory.length > 0
+                                    "
+                                    ref="askUserArea"
+                                    class="composer-overlay min-h-0 overflow-hidden"
+                                    :style="{ maxHeight: `${askUserMaxHeight}px` }"
+                                >
+                                    <AskUserPanel floating :max-height="askUserMaxHeight" />
+                                </div>
                             </div>
                         </div>
                         <SearchPanelResizeHandles

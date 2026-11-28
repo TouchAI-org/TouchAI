@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { nativeStartDraggingMock } = vi.hoisted(() => ({
     nativeStartDraggingMock: vi.fn(),
@@ -21,9 +21,18 @@ describe('ConversationToolbar dragging', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         nativeStartDraggingMock.mockResolvedValue(undefined);
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe() {}
+                disconnect() {}
+            }
+        );
     });
 
-    it('uses the search-panel drag strategy when one is provided', async () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('user given a conversation toolbar when dragging its blank area then moves the panel without starting a native drag', async () => {
         const startDragging = vi.fn().mockResolvedValue(undefined);
         const wrapper = mount(ConversationToolbar, {
             props: {
@@ -49,5 +58,6 @@ describe('ConversationToolbar dragging', () => {
         expect(startDragging).toHaveBeenCalledWith(expect.any(MouseEvent));
         expect(nativeStartDraggingMock).not.toHaveBeenCalled();
         expect(wrapper.emitted('dragEnd')).toHaveLength(1);
+        wrapper.unmount();
     });
 });

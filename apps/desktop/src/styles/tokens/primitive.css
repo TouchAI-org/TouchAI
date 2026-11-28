@@ -94,8 +94,10 @@
     --color-ui-600: #e0dfd9;
     --color-ui-700: #dbdad4;
     --color-ui-800: #d6d5ce;
+    --color-ui-gray-50: #f1f1ef;
     --color-ui-gray-100: #eaeae7;
     --color-annotation-100: #f2efec;
+    --color-ui-paper: #f7f6f2;
 
     /* Compatibility aliases still consumed by conversation chrome. */
     --color-chrome-gray-400: #9ca3af;

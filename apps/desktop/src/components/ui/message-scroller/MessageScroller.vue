@@ -45,6 +45,7 @@
         emptyLabel: string;
         busy?: boolean;
         navigation?: 'rail';
+        scrollbar?: 'auto' | 'hidden';
         viewportClass?: string;
         contentClass?: string;
         viewportStyle?: StyleValue;
@@ -60,6 +61,7 @@
         smooth: true,
         busy: false,
         navigation: undefined,
+        scrollbar: 'auto',
         viewportClass: '',
         contentClass: '',
         viewportStyle: undefined,
@@ -192,7 +194,7 @@
 
     const viewportClasses = computed(() =>
         cn(
-            'h-full overflow-y-auto overscroll-contain outline-none no-scrollbar',
+            'h-full overflow-y-auto overscroll-contain outline-none',
             props.viewportClass,
             props.navigation === 'rail' ? 'pr-12' : ''
         )
@@ -710,7 +712,7 @@
                 v-if="railVisible"
                 ref="rail"
                 :aria-label="navigationLabel"
-                class="absolute inset-y-3 right-4 z-10 grid w-7 content-center py-1"
+                class="absolute inset-y-3 right-1.5 z-10 grid w-4 content-center py-1"
                 :style="railStyle"
                 data-slot="message-scroller-rail"
             >
@@ -737,7 +739,7 @@
                 >
                     <motion.span
                         aria-hidden="true"
-                        class="block h-px w-2.5 origin-right rounded-full bg-current"
+                        class="block h-0.5 w-2.5 origin-right rounded-full bg-current"
                         :animate="{
                             scaleX: railTickScale(index),
                         }"
@@ -778,6 +780,7 @@
                     ref="viewport"
                     tabindex="0"
                     :aria-label="label"
+                    :data-scrollbar="scrollbar"
                     :class="viewportClasses"
                     :style="[{ overflowAnchor: 'none' }, viewportStyle]"
                     @scroll.passive="handleScroll"

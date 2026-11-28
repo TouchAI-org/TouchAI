@@ -1,6 +1,7 @@
 /* TouchAI motion: transitions-dev semantics, adapted for Vue and Reka presence. */
 :root {
     --motion-duration-scale: 1;
+    --scrollbar-hide-delay: 300ms;
     --duration-stagger-base: 40ms;
     --duration-micro-base: 80ms;
     --duration-quick-base: 150ms;

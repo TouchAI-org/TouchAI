@@ -168,7 +168,7 @@ describe('when a conversation is on screen', () => {
         });
     });
 
-    it('user gets the approval panel measured even after a manual height was chosen', () => {
+    it('user given a manually sized conversation when approval opens then keeps the chosen height', () => {
         expect(
             resolveSearchWindowHeightPolicy({
                 askUserOpen: true,
@@ -178,7 +178,7 @@ describe('when a conversation is on screen', () => {
         ).toEqual({
             hasManagedPanel: true,
             autoResizeEnabled: true,
-            respectManualOverride: false,
+            respectManualOverride: true,
             allowHeightOverride: true,
         });
     });

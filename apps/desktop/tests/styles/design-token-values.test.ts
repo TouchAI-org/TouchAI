@@ -225,9 +225,9 @@ describe('semantic tokens', () => {
         expect(resolved('--color-surface-raised')).toBe('#fbfbfa');
         expect(resolved('--color-card')).toBe('#fbfbfa');
         expect(resolved('--color-popover')).toBe('#fbfbfa');
-        expect(resolved('--color-conversation-composer')).toBe('#fbfbfa');
-        expect(resolved('--color-search-surface')).toBe('#fbfbfa');
-        expect(resolved('--color-message-bubble')).toBe('#f3f2ee');
+        expect(resolved('--color-conversation-composer')).toBe('#f7f6f2');
+        expect(resolved('--color-search-surface')).toBe('#f7f6f2');
+        expect(resolved('--color-message-bubble')).toBe('#eae9e4');
         expect(resolved('--color-search-footer')).toBe('#eaeae7');
     });
 

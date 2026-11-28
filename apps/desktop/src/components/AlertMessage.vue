@@ -21,6 +21,7 @@
 
 <script setup lang="ts">
     import { Sonner } from '@components/ui/sonner';
+    import ToastMessage from '@components/ui/sonner/ToastMessage.vue';
     import { getCurrentInstance, onUnmounted, ref } from 'vue';
     import { toast } from 'vue-sonner';
 
@@ -47,15 +48,15 @@
     });
 
     const show = (type: AlertProps['type'], message: string, duration: number = 3000): AlertId => {
-        const options = { duration };
+        const options = { duration, componentProps: { message } };
         const id =
             type === 'success'
-                ? toast.success(message, options)
+                ? toast.success(ToastMessage, options)
                 : type === 'error'
-                  ? toast.error(message, options)
+                  ? toast.error(ToastMessage, options)
                   : type === 'warning'
-                    ? toast.warning(message, options)
-                    : toast.info(message, options);
+                    ? toast.warning(ToastMessage, options)
+                    : toast.info(ToastMessage, options);
 
         return id;
     };

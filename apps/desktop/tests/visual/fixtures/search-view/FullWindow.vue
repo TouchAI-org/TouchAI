@@ -53,7 +53,8 @@
 
                         <div
                             ref="conversationViewport"
-                            class="custom-scrollbar-thin min-h-0 flex-1 overflow-y-auto px-8 pt-18 pb-5"
+                            data-scrollbar="hidden"
+                            class="min-h-0 flex-1 overflow-y-auto px-6 pt-14 pb-10"
                         >
                             <UserMessage :message="userMessage" />
 
@@ -108,7 +109,7 @@
                     </div>
                     <div class="relative w-full">
                         <div
-                            class="pointer-events-none absolute right-0 bottom-full left-0 flex h-20 items-end justify-center bg-linear-to-b from-transparent to-background pb-4"
+                            class="pointer-events-none absolute right-0 bottom-full left-0 flex h-20 items-end justify-center bg-linear-to-b from-transparent to-search-surface pb-4"
                         >
                             <Button
                                 variant="floating"
@@ -192,15 +193,19 @@
             <section v-if="mode === 'everything'">
                 <p class="mb-2 text-xs text-text-tertiary">主窗口 · 等待命令确认</p>
                 <div
-                    class="search-view-container search-view-surface-card search-surface-elevated relative flex flex-col overflow-hidden border-0 pt-5"
-                    :style="{ width: `${windowWidth}px`, maxWidth: '100%' }"
+                    class="search-view-container search-view-surface-card search-surface-elevated relative flex flex-col justify-end overflow-hidden border-0"
+                    :style="{ width: `${windowWidth}px`, height: '384px', maxWidth: '100%' }"
                 >
-                    <div
-                        class="custom-scrollbar-thin mx-auto min-h-0 w-4/5 max-w-composer-overlay overflow-y-auto px-1 pt-1 pb-2"
-                    >
-                        <AskUserPanel floating />
-                    </div>
-                    <SearchInputPreview conversation :disabled="Boolean(askUser.current)" />
+                    <SearchInputPreview conversation :disabled="Boolean(askUser.current)">
+                        <template #overlay>
+                            <div
+                                class="composer-overlay min-h-0 overflow-hidden"
+                                :style="{ maxHeight: `${requestMaxHeight}px` }"
+                            >
+                                <AskUserPanel floating :max-height="requestMaxHeight" />
+                            </div>
+                        </template>
+                    </SearchInputPreview>
                 </div>
             </section>
 
@@ -242,6 +247,7 @@
     import ModelDropdownPopup from '@/views/SearchView/components/ModelDropdownPopup/index.vue';
     import SessionHistoryPopover from '@/views/SearchView/components/SessionHistoryPopover/index.vue';
     import WebSearchCitation from '@/views/SearchView/components/WebSearch/WebSearchCitation.vue';
+    import { resolveAskUserMaxHeight } from '@/views/SearchView/searchSurfaceLayout';
     import type {
         ModelDropdownData,
         SessionHistoryData,
@@ -265,6 +271,7 @@
     }>();
     providePreviewCapabilities();
     setLocale(language);
+    const requestMaxHeight = resolveAskUserMaxHeight(384, 60);
     const conversationViewport = ref<HTMLElement | null>(null);
     const previewSurface = ref<HTMLElement | null>(null);
     let previousPreviewHeight = '';
@@ -325,7 +332,7 @@
         '- 工具结果合并为一张卡',
         '- 当前模型只剩整行底色',
         '- [x] 会话历史与模型选择共用行组件',
-        '- [ ] 能力标签收成中性色',
+        '- [ ] 能力标签保留浅色区分',
         '',
         '1. 统一 token',
         '2. 统一组件',

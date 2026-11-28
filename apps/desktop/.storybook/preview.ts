@@ -11,6 +11,7 @@
  */
 import '@styles/tailwind.css';
 
+import ScrollbarHost from '@components/ui/scroll-area/ScrollbarHost.vue';
 import NativeTooltipHost from '@components/ui/tooltip/NativeTooltipHost.vue';
 import type { Preview } from '@storybook/vue3-vite';
 
@@ -23,9 +24,9 @@ const preview: Preview = {
     },
     decorators: [
         () => ({
-            components: { NativeTooltipHost },
+            components: { NativeTooltipHost, ScrollbarHost },
             template:
-                '<div class="font-serif text-compact text-text-primary"><story /><NativeTooltipHost /></div>',
+                '<div class="font-serif text-compact text-text-primary"><story /><NativeTooltipHost /><ScrollbarHost /></div>',
         }),
     ],
 };

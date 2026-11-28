@@ -1,5 +1,5 @@
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window';
+import { currentMonitor, getCurrentWindow, monitorFromPoint } from '@tauri-apps/api/window';
 import { exit } from '@tauri-apps/plugin-process';
 
 import { native } from '@/platform/native';
@@ -35,8 +35,12 @@ export function createNativeWindowPresentation() {
                 return { width, height };
             },
             scaleFactor: () => current.scaleFactor(),
-            currentMonitor: async () => {
-                const monitor = await currentMonitor();
+            currentMonitor: async (physicalPoint?: { x: number; y: number }) => {
+                const pointedMonitor = physicalPoint
+                    ? await monitorFromPoint(physicalPoint.x, physicalPoint.y)
+                    : null;
+                // A removed display has no monitor at the old panel position.
+                const monitor = pointedMonitor ?? (await currentMonitor());
                 return monitor
                     ? {
                           position: { ...monitor.position },

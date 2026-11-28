@@ -81,7 +81,7 @@ function toRegion(
         return null;
     }
 
-    return { x, y, width, height, cornerRadius: expandedCornerRadius };
+    return { x, y, width, height, cornerRadius: expandedCornerRadius, inputInset: visualOutset };
 }
 
 export function resolveSearchWindowRegions(
@@ -122,11 +122,18 @@ export interface SearchWindowRegionGeometry {
 export function resolveSearchWindowRegionGeometry(
     surfaceRect: DOMRect,
     overlayRect: DOMRect | null,
-    interactionHost: { width: number; height: number } | null
+    interactionHost: { x?: number; y?: number; width: number; height: number } | null
 ): SearchWindowRegionGeometry {
     if (interactionHost) {
         return {
-            regions: resolveSearchWindowDragRegion(interactionHost.width, interactionHost.height),
+            regions: resolveSearchWindowDragRegion(
+                interactionHost.width,
+                interactionHost.height
+            ).map((region) => ({
+                ...region,
+                x: interactionHost.x ?? 0,
+                y: interactionHost.y ?? 0,
+            })),
         };
     }
 

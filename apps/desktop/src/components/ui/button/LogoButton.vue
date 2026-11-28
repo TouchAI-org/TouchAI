@@ -12,14 +12,14 @@
     const focused = ref(false);
     const { transitions } = useMotion();
     const expanded = computed(() => hovered.value || focused.value);
-    // The 36px surround grows to 40px without moving the 32px logo or its hit target.
-    const expandedScale = 10 / 9;
+    // Grow the 36px surround by 1px on each side; the logo and hit target stay fixed.
+    const expandedScale = 19 / 18;
 </script>
 
 <template>
     <Button
         variant="logo"
-        @pointerenter="hovered = true"
+        @pointerenter="hovered = $event.pointerType !== 'touch'"
         @pointerleave="hovered = false"
         @focus="focused = true"
         @blur="focused = false"

@@ -35,7 +35,7 @@ for (const width of [420, 750]) {
                     radius: parseFloat(style.borderTopLeftRadius),
                     borderWidth: parseFloat(style.borderTopWidth),
                     fill: style.backgroundColor,
-                    edgeContrast: Math.max((251 - r) * a, (251 - g) * a, (250 - b) * a),
+                    edgeContrast: Math.max((247 - r) * a, (246 - g) * a, (242 - b) * a),
                     edgeColor: colors,
                     rim: rim.backgroundImage,
                     rimPointerEvents: rim.pointerEvents,
@@ -57,7 +57,7 @@ for (const width of [420, 750]) {
             expect.soft(appearance.height).toBeGreaterThanOrEqual(60);
             expect.soft(appearance.radius).toBe(20);
             expect.soft(appearance.borderWidth).toBe(0);
-            expect.soft(appearance.fill).toBe('rgb(251, 251, 250)');
+            expect.soft(appearance.fill).toBe('rgb(247, 246, 242)');
             await expect(page.locator('[data-slot="result-panel-footer"]').first()).toHaveCSS(
                 'background-color',
                 'rgb(234, 234, 231)'

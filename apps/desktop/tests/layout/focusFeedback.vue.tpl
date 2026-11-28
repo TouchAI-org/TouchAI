@@ -18,7 +18,6 @@
     import ResultItem from '../../src/components/ui/result-panel/ResultItem.vue';
     import ResultShortcut from '../../src/components/ui/result-panel/ResultShortcut.vue';
     import { createWidgetRenderer } from '../../src/components/widgets/runtime';
-    import AskButton from '../../src/views/SearchView/components/AskUser/parts/Button.vue';
     import '../../src/views/SearchView/components/AskUser/styles/tokens.css';
     import '../../src/views/SearchView/components/SearchBar/tags/attachment';
     import { createSearchEditorExtensions } from '../../src/views/SearchView/components/SearchBar/utils/tiptap';
@@ -119,8 +118,8 @@
             <SearchableSelect v-model="selected" :options="choices" />
         </section>
         <section class="ask-user-panel">
-            <AskButton>Back</AskButton>
-            <AskButton variant="primary">Allow</AskButton>
+            <Button variant="chrome" size="sm">Back</Button>
+            <Button variant="primary" size="sm">Allow</Button>
         </section>
         <section class="search-bar-container"><EditorContent :editor="editor" /></section>
         <StreamCode

@@ -43,6 +43,7 @@
     --color-surface-active: var(--color-ui-300);
     --color-surface-active-strong: var(--color-ui-500);
     --color-surface-selected: var(--color-ui-400);
+    --color-surface-neutral-soft: var(--color-ui-gray-50);
     --color-surface-neutral: var(--color-ui-gray-100);
     --color-settings-surface: var(--color-ui-50);
     --color-privacy-mark: var(--color-annotation-100);
@@ -118,8 +119,10 @@
     --color-markdown-surface-soft: var(--color-card-sunken);
     --color-markdown-surface-border: var(--color-border-subtle);
 
-    /* Messages sit one tea step below the warm white canvas. */
-    --color-message-bubble: var(--color-ui-200);
+    /* A deeper tea surface separates messages from the light paper canvas. */
+    --color-message-bubble: var(--color-ui-400);
+    --radius-message-bubble: var(--radius-shell);
+    --radius-message-tail: var(--radius-sm);
     --color-message-foreground: var(--color-text-primary);
     --color-message-detail: var(--color-text-secondary);
     --color-message-muted: var(--color-text-tertiary);
@@ -161,6 +164,11 @@
     /* Elevated panels: session history and the model picker. */
     --color-popover: var(--color-ui-50);
     --color-popover-foreground: var(--color-text-primary);
+
+    --color-notification: color-mix(in srgb, var(--color-popover) 80%, transparent);
+    --radius-notification: var(--radius-shell);
+    --blur-notification: calc(var(--spacing) * 4);
+    --container-notification: 32rem;
 
     --color-tooltip: var(--color-surface-floating);
     --color-tooltip-foreground: var(--color-text-heading);
@@ -225,14 +233,19 @@
      * that paint their own background would cover a shadow-drawn edge.
      */
     --color-hairline: color-mix(in srgb, var(--color-ink-800) 8%, transparent);
+    --shadow-hairline: inset 0 0 0 0.5px color-mix(in srgb, var(--color-hairline) 50%, transparent);
 
     /* ── Chrome ──────────────────────────────────────────────────────────── */
 
     --color-selection-bg: var(--color-ui-600);
     /* Shared launcher results, controls, and keyboard hints. */
-    --color-search-surface: var(--color-background);
+    --color-search-surface: var(--color-ui-paper);
     --color-search-footer: var(--color-surface-neutral);
-    --color-search-floating-surface: color-mix(in srgb, var(--color-background) 95%, transparent);
+    --color-search-floating-surface: color-mix(
+        in srgb,
+        var(--color-search-surface) 95%,
+        transparent
+    );
     --blur-search-floating: 1px;
     --color-search-hover: var(--color-row-hover);
     --color-search-selected: var(--color-row-selected);
@@ -242,7 +255,7 @@
     --color-search-muted: var(--color-text-tertiary);
     --color-search-border: var(--color-hairline);
     --color-search-control: var(--color-text-secondary);
-    --color-conversation-composer: var(--color-background);
+    --color-conversation-composer: var(--color-search-surface);
     --container-composer-overlay: 700px;
     --color-message-rail-tick: color-mix(in srgb, var(--color-search-control) 22%, transparent);
     --color-message-rail-visible: color-mix(in srgb, var(--color-search-control) 58%, transparent);
@@ -250,17 +263,38 @@
     --color-search-match: var(--color-text-primary);
     --color-keycap: var(--color-ui-200);
     --color-keycap-foreground: var(--color-text-secondary);
-    --color-shortcut-surface: var(--color-ui-100);
-    --color-shortcut-keycap: var(--color-ui-200);
+    --color-keycap-inverse: color-mix(
+        in srgb,
+        var(--color-text-inverse) 16%,
+        var(--color-text-primary)
+    );
+    --color-shortcut-surface: var(--color-surface-sunken);
+    --color-shortcut-keycap: var(--color-surface-hover);
     --color-badge-surface: var(--color-ui-200);
     --color-badge-border: var(--color-border);
     --color-badge-foreground: var(--color-text-secondary);
+    --color-option-key-selected: var(--color-ink-600);
+    --color-option-key-selected-foreground: var(--color-ui-50);
+    /* Capability tags use unmixed palette colours for a clean tint and readable ink. */
+    --color-badge-blue: var(--color-blue-50);
+    --color-badge-blue-foreground: var(--color-blue-700);
+    --color-badge-green: var(--color-green-50);
+    --color-badge-green-foreground: var(--color-green-700);
+    --color-badge-purple: var(--color-purple-50);
+    --color-badge-purple-foreground: var(--color-purple-700);
+    --color-badge-orange: var(--color-orange-50);
+    --color-badge-orange-foreground: var(--color-orange-700);
+    --color-badge-indigo: var(--color-indigo-50);
+    --color-badge-indigo-foreground: var(--color-indigo-700);
+    --shadow-badge: inset 0 0 0 0.5px color-mix(in srgb, currentColor 6%, transparent);
     --color-scrollbar-thumb: var(--color-ink-600-a18);
     --color-scrollbar-thumb-hover: var(--color-ink-600-a38);
     --container-tooltip-available: var(--reka-tooltip-content-available-width);
-    --spacing-scrollbar: calc(var(--spacing) * 3);
-    --spacing-scrollbar-thin: calc(var(--spacing) * 2.5);
-    --spacing-scrollbar-inset: calc(var(--spacing) * 0.75);
+    --spacing-scrollbar-thumb: calc(var(--spacing) * 0.75);
+    --spacing-scrollbar-inset: var(--spacing);
+    --spacing-scrollbar-hit: calc(
+        var(--spacing-scrollbar-thumb) + var(--spacing-scrollbar-inset) * 2
+    );
 
     --spacing-settings-titlebar: calc(var(--spacing) * 9);
     --radius-window: var(--radius-shell);

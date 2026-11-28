@@ -11,10 +11,11 @@
         :role="role ?? undefined"
         :aria-checked="ariaCheckedAttr"
         :aria-label="ariaLabel"
+        :aria-keyshortcuts="String(chipContent)"
         :tabindex="tabIndex"
         :class="[
-            'ask-row-pad relative z-10 flex cursor-pointer items-center gap-2 outline-none select-none',
-            bodyLayout === 'stacked' ? 'min-h-11 py-1.5' : 'min-h-8 py-1',
+            'ask-row-pad hairline relative z-10 flex cursor-pointer gap-3 outline-none select-none',
+            bodyLayout === 'stacked' ? 'min-h-12 items-start py-2.5' : 'min-h-10 items-center py-2',
             shape.item,
         ]"
         @focus="handleFocus"
@@ -22,49 +23,40 @@
         @click="onClick"
         @keydown="onKeyDown"
     >
-        <span class="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
-            <span
-                aria-hidden
-                :class="[
-                    'absolute inline-flex h-5 w-5 items-center justify-center text-caption transition-opacity duration-(--duration-quick)',
-                    isMulti ? shape.bg : '',
-                    chipFilled ? 'text-foreground' : 'text-muted-foreground',
-                    showArrow ? 'opacity-0' : '',
-                ]"
-                :style="{ fontWeight: fontWeights.medium }"
-            >
-                <slot name="chip">{{ chipContent }}</slot>
-            </span>
-
-            <AnimatePresence>
-                <motion.span
-                    v-if="showArrow"
-                    :aria-hidden="!onArrowClick ? 'true' : 'false'"
-                    :role="onArrowClick ? 'button' : undefined"
-                    :class="[
-                        'absolute inset-0 inline-flex items-center justify-center text-text-tertiary',
-                        shape.bg,
-                        onArrowClick ? 'cursor-pointer' : '',
-                    ]"
-                    :initial="{ opacity: 0, scale: 0.96 }"
-                    :animate="{ opacity: 1, scale: 1 }"
-                    :exit="{ opacity: 0, scale: 0.96, transition: transitions.quick }"
-                    :transition="{ ...transitions.quick, opacity: transitions.quick }"
-                    @click="handleArrowClick"
-                >
-                    <AppIcon name="arrow-right" class="h-3.5 w-3.5" />
-                </motion.span>
-            </AnimatePresence>
-        </span>
+        <Badge variant="option" :active="isSelected" aria-hidden="true">
+            <slot name="chip">{{ chipContent }}</slot>
+        </Badge>
         <span
             :class="[
-                'min-w-0 flex-1 text-xs leading-snug',
-                bodyLayout === 'stacked'
-                    ? 'flex flex-col gap-0.5'
-                    : 'inline-flex items-center gap-0',
+                'min-w-0 flex-1 text-sm leading-6',
+                bodyLayout === 'stacked' ? 'flex flex-col gap-1' : 'inline-flex items-center gap-0',
             ]"
         >
             <slot />
+        </span>
+        <span
+            v-if="role === null"
+            class="inline-flex size-6 shrink-0 items-center justify-center text-text-secondary"
+        >
+            <AnimatePresence :initial="false">
+                <motion.span
+                    v-if="showArrow && onArrowClick"
+                    key="submit"
+                    :initial="{ opacity: 0 }"
+                    :animate="{ opacity: 1 }"
+                    :exit="{ opacity: 0 }"
+                    :transition="transitions.quick"
+                >
+                    <Button
+                        variant="chrome"
+                        size="icon-xs"
+                        :aria-label="t('askUser.questions.continue')"
+                        @click="handleArrowClick"
+                    >
+                        <AppIcon name="arrow-right" class="size-3.5" />
+                    </Button>
+                </motion.span>
+            </AnimatePresence>
         </span>
     </div>
 </template>
@@ -77,7 +69,10 @@
     import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
-    import { fontWeights } from '../lib/fontWeights';
+    import { Badge } from '@/components/ui/badge';
+    import { Button } from '@/components/ui/button';
+    import { t } from '@/i18n';
+
     import { shape } from '../lib/shape';
     const { transitions } = useMotion();
 
@@ -87,9 +82,7 @@
         role: 'radio' | 'checkbox' | null;
         isSelected: boolean;
         tabIndex: number;
-        isMulti: boolean;
         chipContent: string | number;
-        chipFilled: boolean;
         ariaLabel?: string;
         ariaChecked?: boolean;
         showArrow?: boolean;
@@ -132,3 +125,14 @@
         props.registerItem(props.index, null);
     });
 </script>
+
+<style scoped>
+    /* The moving fill owns unselected rows; selected rows keep the panel fill. */
+    .ask-row-pad:focus-visible {
+        background-image: none;
+    }
+
+    .ask-row-pad[data-state='checked']:focus-visible [data-slot='badge'] {
+        background-color: var(--color-control-hover);
+    }
+</style>
