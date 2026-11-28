@@ -7,12 +7,15 @@ import {
 import { mockTauriCommand } from '@tests/utils/tauri';
 import { afterEach, vi } from 'vitest';
 
+import type { AgentApi, StartedSessionTask, TaskViewSnapshot } from '@/app/api/agent/contracts';
 import { initializeAgentWindow } from '@/app/bootstrap/agent';
 import type { StartupCapabilities } from '@/app/bootstrap/capabilities';
+import { tt } from '@/i18n';
 
 const boundaryNetwork = vi.hoisted(() => ({
     replies: [] as Response[],
     requests: [] as Record<string, unknown>[],
+    requestObservers: new Set<() => void>(),
     discovery: [] as { url: string; headers: Headers; signal: AbortSignal | null | undefined }[],
     respondToGeneration: undefined as
         | ((url: string, init: RequestInit) => Promise<Response>)
@@ -33,6 +36,7 @@ vi.mock('@tauri-apps/plugin-http', () => ({
             if (network.respondToDiscovery) return network.respondToDiscovery(init.signal);
         } else {
             network.requests.push(JSON.parse(String(init.body)));
+            for (const observer of network.requestObservers) observer();
             if (network.respondToGeneration) return network.respondToGeneration(url, init);
         }
         const reply = network.replies.shift();
@@ -46,12 +50,69 @@ afterEach(() => {
     clearMocks();
     network.replies.length = 0;
     network.requests.length = 0;
+    network.requestObservers.clear();
     network.discovery.length = 0;
     window.location.hash = '';
     network.respondToDiscovery = undefined;
     network.respondToGeneration = undefined;
     vi.useRealTimers();
 });
+
+export function waitForGenerationRequests(count: number): Promise<void> {
+    if (network.requests.length >= count) return Promise.resolve();
+    return new Promise((resolve) => {
+        const arrived = () => {
+            if (network.requests.length < count) return;
+            network.requestObservers.delete(arrived);
+            resolve();
+        };
+        network.requestObservers.add(arrived);
+    });
+}
+
+export async function waitForTaskView<T>(
+    api: AgentApi,
+    task: StartedSessionTask,
+    select: (snapshot: TaskViewSnapshot) => T | undefined,
+    description: string
+): Promise<T> {
+    const view = Promise.withResolvers<T>();
+    const stop = api.subscribeTask(task.taskId, (snapshot) => {
+        const selected = select(snapshot);
+        if (selected !== undefined) view.resolve(selected);
+    });
+    try {
+        return await Promise.race([
+            view.promise,
+            task.completion.then(() => {
+                throw new Error(`Task completed without showing ${description}`);
+            }),
+        ]);
+    } finally {
+        stop();
+    }
+}
+
+export async function waitForVisibleRetry(api: AgentApi, task: StartedSessionTask): Promise<void> {
+    // The task view publishes through a timer. Pause the clock once the retry is visible.
+    vi.setTimerTickMode('nextTimerAsync');
+    try {
+        await waitForTaskView(
+            api,
+            task,
+            (snapshot) => {
+                const retryText = tt('重试中...({attempt}/{maxRetries})', {
+                    attempt: 1,
+                    maxRetries: 5,
+                });
+                return snapshot.sessionHistory.find((message) => message.statusText === retryText);
+            },
+            'a retry'
+        );
+    } finally {
+        vi.setTimerTickMode('manual');
+    }
+}
 
 export function responseFromDeltas(
     deltas: Record<string, unknown>[],

@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3.
 
-//! 内置 Bash 执行取消注册表。
+//! Cancellation for native work addressed by an IPC execution ID.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -9,45 +9,65 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
 const PENDING_CANCELLATION_TTL: Duration = Duration::from_secs(30);
+const MAX_PENDING_CANCELLATIONS: usize = 1024;
 
 #[derive(Default)]
-struct BuiltInProcessRegistryState {
-    current_registrations: HashMap<String, ProcessRegistration>,
+struct RegistryState {
+    current_registrations: HashMap<String, Registration>,
     next_registration: u64,
     pending_cancellations: HashMap<String, Instant>,
 }
 
-struct ProcessRegistration {
+struct Registration {
     id: u64,
     sender: Option<oneshot::Sender<()>>,
 }
 
-/// 维护"执行 ID -> 取消信号发送端"的映射。
-///
-/// 前端通过 execution_id 发起取消命令时，
-/// 原生层不直接持有子进程句柄，而是向正在等待中的执行任务发送一个取消信号，
-/// 由执行任务自己负责终止并回收子进程。
+/// Signals the owning execution, which is responsible for stopping its work.
 #[derive(Clone, Default)]
-pub struct BuiltInProcessExecutionRegistry {
-    state: Arc<Mutex<BuiltInProcessRegistryState>>,
+pub struct ExecutionCancellationRegistry {
+    state: Arc<Mutex<RegistryState>>,
 }
 
-pub type BashExecutionRegistry = BuiltInProcessExecutionRegistry;
+pub(crate) struct ExecutionRegistration<'a> {
+    registry: &'a ExecutionCancellationRegistry,
+    execution_id: String,
+    registration: u64,
+}
 
-impl BuiltInProcessExecutionRegistry {
+impl Drop for ExecutionRegistration<'_> {
+    fn drop(&mut self) {
+        self.registry
+            .complete(&self.execution_id, self.registration);
+    }
+}
+
+impl ExecutionCancellationRegistry {
     pub fn new() -> Self {
-        Self {
-            state: Arc::new(Mutex::new(BuiltInProcessRegistryState::default())),
-        }
+        Self::default()
     }
 
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub(crate) fn register_owned(
+        &self,
+        execution_id: String,
+    ) -> (oneshot::Receiver<()>, ExecutionRegistration<'_>) {
+        let (receiver, registration) = self.register(execution_id.clone());
+        (
+            receiver,
+            ExecutionRegistration {
+                registry: self,
+                execution_id,
+                registration,
+            },
+        )
+    }
+
     pub fn register(&self, execution_id: String) -> (oneshot::Receiver<()>, u64) {
         let (sender, receiver) = oneshot::channel();
         let mut state = self
             .state
             .lock()
-            .expect("BuiltInProcessExecutionRegistry poisoned");
+            .expect("ExecutionCancellationRegistry poisoned");
         prune_expired_pending_cancellations(&mut state);
         let registration = state.next_registration;
         state.next_registration = state.next_registration.wrapping_add(1);
@@ -65,7 +85,7 @@ impl BuiltInProcessExecutionRegistry {
         // 直接让旧执行收到取消信号，避免注册表里留下悬空项。
         if let Some(previous) = state.current_registrations.insert(
             execution_id,
-            ProcessRegistration {
+            Registration {
                 id: registration,
                 sender: current_sender,
             },
@@ -82,12 +102,11 @@ impl BuiltInProcessExecutionRegistry {
     ///
     /// 返回 `true` 表示该执行正在进行中，已立即发送取消信号；
     /// 返回 `false` 表示未找到活跃执行，已记录为待取消（覆盖先取消后注册的竞态）。
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub fn cancel(&self, execution_id: &str) -> bool {
         let mut state = self
             .state
             .lock()
-            .expect("BuiltInProcessExecutionRegistry poisoned");
+            .expect("ExecutionCancellationRegistry poisoned");
         prune_expired_pending_cancellations(&mut state);
 
         if let Some(sender) = state
@@ -99,6 +118,18 @@ impl BuiltInProcessExecutionRegistry {
             return true;
         }
 
+        if state.pending_cancellations.len() >= MAX_PENDING_CANCELLATIONS
+            && !state.pending_cancellations.contains_key(execution_id)
+        {
+            let oldest = state
+                .pending_cancellations
+                .iter()
+                .min_by_key(|(_, timestamp)| *timestamp)
+                .map(|(id, _)| id.clone());
+            if let Some(id) = oldest {
+                state.pending_cancellations.remove(&id);
+            }
+        }
         state
             .pending_cancellations
             .insert(execution_id.to_string(), Instant::now());
@@ -110,7 +141,7 @@ impl BuiltInProcessExecutionRegistry {
             let mut state = self
                 .state
                 .lock()
-                .expect("BuiltInProcessExecutionRegistry poisoned");
+                .expect("ExecutionCancellationRegistry poisoned");
             prune_expired_pending_cancellations(&mut state);
             state.pending_cancellations.clear();
             state
@@ -128,12 +159,11 @@ impl BuiltInProcessExecutionRegistry {
         count
     }
 
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub fn complete(&self, execution_id: &str, registration: u64) {
         let mut state = self
             .state
             .lock()
-            .expect("BuiltInProcessExecutionRegistry poisoned");
+            .expect("ExecutionCancellationRegistry poisoned");
         prune_expired_pending_cancellations(&mut state);
         if state
             .current_registrations
@@ -146,7 +176,7 @@ impl BuiltInProcessExecutionRegistry {
     }
 }
 
-fn prune_expired_pending_cancellations(state: &mut BuiltInProcessRegistryState) {
+fn prune_expired_pending_cancellations(state: &mut RegistryState) {
     let now = Instant::now();
     state
         .pending_cancellations
@@ -157,11 +187,31 @@ fn prune_expired_pending_cancellations(state: &mut BuiltInProcessRegistryState) 
 mod tests {
     use tokio::sync::oneshot::error::TryRecvError;
 
-    use super::BuiltInProcessExecutionRegistry;
+    use super::{ExecutionCancellationRegistry, MAX_PENDING_CANCELLATIONS};
+
+    #[test]
+    fn user_can_still_cancel_a_new_call_after_older_unmatched_cancels_are_evicted() {
+        let registry = ExecutionCancellationRegistry::new();
+        for index in 0..MAX_PENDING_CANCELLATIONS {
+            registry.cancel(&format!("unmatched-{index}"));
+        }
+        assert!(!registry.cancel("most-recent"));
+        let (mut signal, _registration) = registry.register_owned("most-recent".into());
+        assert!(signal.try_recv().is_ok());
+
+        let expired_count = (0..MAX_PENDING_CANCELLATIONS)
+            .filter(|index| {
+                let (mut signal, _registration) =
+                    registry.register_owned(format!("unmatched-{index}"));
+                signal.try_recv().is_err()
+            })
+            .count();
+        assert_eq!(expired_count, 1);
+    }
 
     #[test]
     fn user_cancelling_all_signals_every_registered_execution() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         let (mut first, _) = registry.register("first".to_string());
         let (mut second, _) = registry.register("second".to_string());
 
@@ -172,7 +222,7 @@ mod tests {
     }
     #[test]
     fn user_gets_a_cancel_already_waiting_when_it_arrives_before_the_execution_starts() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
 
         // The cancel IPC may overtake the execution registration; the signal must not be lost.
         assert!(!registry.cancel("late-start"));
@@ -183,7 +233,7 @@ mod tests {
 
     #[test]
     fn user_cancelling_a_running_execution_reports_it_as_found() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         let (mut receiver, _) = registry.register("running".to_string());
 
         assert!(registry.cancel("running"));
@@ -194,7 +244,7 @@ mod tests {
 
     #[test]
     fn user_reusing_an_execution_id_cancels_the_older_execution() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         let (mut first, _) = registry.register("same-id".to_string());
 
         let (mut second, _) = registry.register("same-id".to_string());
@@ -206,7 +256,7 @@ mod tests {
 
     #[test]
     fn user_can_cancel_newer_execution_after_older_same_id_completes() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         let (mut older, older_registration) = registry.register("same-id".to_string());
         let (mut newer, newer_registration) = registry.register("same-id".to_string());
 
@@ -220,7 +270,7 @@ mod tests {
 
     #[test]
     fn user_keeps_pending_cancellation_when_stale_execution_completes() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         let (mut older, older_registration) = registry.register("same-id".to_string());
         let (mut newer, _) = registry.register("same-id".to_string());
 
@@ -236,7 +286,7 @@ mod tests {
 
     #[test]
     fn user_gets_a_completed_execution_removed_from_the_registry() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         let (_receiver, registration) = registry.register("done".to_string());
 
         registry.complete("done", registration);
@@ -248,7 +298,7 @@ mod tests {
 
     #[test]
     fn user_completing_an_unknown_execution_is_harmless() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
 
         registry.complete("never-registered", 0);
 
@@ -257,7 +307,7 @@ mod tests {
 
     #[test]
     fn user_cancelling_everything_also_clears_pending_cancellations() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
         registry.cancel("pending-only");
 
         assert_eq!(registry.cancel_all(), 0);
@@ -268,7 +318,7 @@ mod tests {
     }
     #[test]
     fn user_completing_an_execution_also_drops_a_cancel_that_was_waiting_for_it() {
-        let registry = BuiltInProcessExecutionRegistry::new();
+        let registry = ExecutionCancellationRegistry::new();
 
         let (_old_receiver, registration) = registry.register("raced".to_string());
         assert!(registry.cancel("raced"));

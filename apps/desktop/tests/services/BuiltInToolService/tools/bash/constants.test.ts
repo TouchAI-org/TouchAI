@@ -9,38 +9,20 @@ import {
 } from '@/modules/tools/builtin/bash/constants';
 
 describe('user runs shell commands with a documented tool contract', () => {
-    it('user sees the tool description mention rg is available on PATH', () => {
-        expect(BASH_TOOL_DESCRIPTION).toContain('rg');
-        expect(BASH_TOOL_DESCRIPTION).toContain('ripgrep');
-        expect(BASH_TOOL_DESCRIPTION).toContain('PATH');
-    });
-
     it('user sees the model told to use rg for content search', () => {
         expect(BASH_TOOL_DESCRIPTION).toContain('content/code search');
+        expect(BASH_TOOL_DESCRIPTION).toContain('ripgrep');
+        expect(BASH_TOOL_INPUT_SCHEMA.properties).toHaveProperty('search');
     });
 
-    it('user sees common rg usage examples in the tool description', () => {
-        expect(BASH_TOOL_DESCRIPTION).toContain('rg "pattern"');
-        expect(BASH_TOOL_DESCRIPTION).toContain('-t ts');
-    });
-
-    it('user sees Select-String discouraged in favor of rg', () => {
-        expect(BASH_TOOL_DESCRIPTION).toContain('ALWAYS use');
-        expect(BASH_TOOL_DESCRIPTION).toContain('Select-String');
-    });
-
-    it('user sees the PowerShell shell environment described', () => {
+    it('user sees PowerShell syntax advice without an incorrect fixed platform', () => {
         expect(BASH_TOOL_DESCRIPTION).toContain('PowerShell');
-        expect(BASH_TOOL_DESCRIPTION).toContain('powershell.exe');
+        expect(BASH_TOOL_DESCRIPTION).not.toContain('Platform: Windows');
     });
 });
 
 describe('user sees the shell tool defaults', () => {
-    it('user sees output compaction off by default', () => {
-        expect(DEFAULT_BASH_TOOL_CONFIG.compactOutput).toBe(false);
-    });
-
-    it('user sees the default config shape', () => {
+    it('user sees output compaction enabled in the default settings', () => {
         expect(DEFAULT_BASH_TOOL_CONFIG).toEqual({
             approvalMode: 'high_risk',
             defaultWorkingDirectory: '',
@@ -48,7 +30,7 @@ describe('user sees the shell tool defaults', () => {
             // 与参考实现一致：前台命令默认 2 分钟上限。
             timeoutMs: 120000,
             maxOutputChars: 12000,
-            compactOutput: false,
+            compactOutput: true,
         });
     });
 });
@@ -89,19 +71,19 @@ describe('user sees the shell tool config validated', () => {
         }
     });
 
-    it('user sees output compaction off when the config omits it', () => {
+    it('user gets output compaction when the config omits it', () => {
         const result = bashToolConfigSchema.safeParse({});
         expect(result.success).toBe(true);
         if (result.success) {
-            expect(result.data.compactOutput).toBe(false);
+            expect(result.data.compactOutput).toBe(true);
         }
     });
 
-    it('user sees output compaction off when the config value has the wrong type', () => {
+    it('user gets the default output compaction when the config value is invalid', () => {
         const result = bashToolConfigSchema.safeParse({ compactOutput: 'yes' });
         expect(result.success).toBe(true);
         if (result.success) {
-            expect(result.data.compactOutput).toBe(false);
+            expect(result.data.compactOutput).toBe(true);
         }
     });
 

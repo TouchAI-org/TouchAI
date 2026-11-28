@@ -53,6 +53,8 @@ export type {
     BuiltInBashOutputDelta,
     BuiltInBashStreamChannel,
     BuiltInBashStreamChunk,
+    BuiltInCommandShell,
+    BuiltInContentSearch,
     ClipboardPayload,
     ComputerUseDriverStatus,
     DiagnosticBundleFile,

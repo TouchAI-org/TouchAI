@@ -50,6 +50,36 @@ describe('given a conversation being read for a new request', () => {
         expect((await readModel.getMessages(8))[0]?.parts[0]?.content).toBe('Other session');
     });
 
+    it('user restores model context with the saved tool attachment and keeps usage diagnostics in history', async () => {
+        database.exec(`
+            INSERT INTO messages(id, session_id, role) VALUES (3, 7, 'tool_call'), (4, 7, 'assistant');
+            INSERT INTO attachments(id, hash, type, original_name, origin_path)
+            VALUES (1, 'fixture-hash', 'file', 'notes.txt', '/stored/notes.txt');
+            INSERT INTO message_parts(message_id, type, content, data, sort_order) VALUES
+                (3, 'attachment', '', '{"attachmentId":1,"originPath":"/notes.txt","toolCallId":"call-1","toolKind":"builtin"}', 2),
+                (3, 'text', 'Reading notes', '{}', 0),
+                (3, 'tool_call', '', '{"toolCallId":"call-1","toolKind":"builtin","tool_id":"read","input":"{}","output":"Found notes"}', 1),
+                (4, 'llm_call', '', '{"timing":{"durationMs":40}}', 0);
+        `);
+
+        const rows = await createSessionReadModel().getMessages(7);
+        expect(rows.map(({ id }) => id)).toEqual([1, 3, 4]);
+        expect(rows[1]?.parts.map(({ type }) => type)).toEqual(['text', 'tool_call', 'attachment']);
+        expect(rows[1]?.attachments).toMatchObject([
+            {
+                id: 1,
+                original_name: 'notes.txt',
+                origin_path: '/notes.txt',
+                tool_call_id: 'call-1',
+                tool_kind: 'builtin',
+            },
+        ]);
+        expect(rows[2]?.parts).toEqual([]);
+        expect(
+            database.prepare("SELECT data FROM message_parts WHERE type = 'llm_call'").get()
+        ).toEqual({ data: '{"timing":{"durationMs":40}}' });
+    });
+
     it('user retries after a failed read and can recover the conversation', async () => {
         const readModel = createSessionReadModel();
         routeQueriesTo(database, {

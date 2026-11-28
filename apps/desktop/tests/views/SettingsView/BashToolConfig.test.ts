@@ -1,4 +1,8 @@
-import { createSettingsPanelFixture } from '@tests/utils/settingsPanel';
+import {
+    chooseSettingsOption,
+    createSettingsPanelFixture,
+    openSettingsSelect,
+} from '@tests/utils/settingsPanel';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
@@ -11,6 +15,9 @@ import BashToolConfigPanel from '@/views/SettingsView/components/BuiltInTools/co
 const { openMock } = vi.hoisted(() => ({ openMock: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openMock }));
 
+// Load after the fixture installs OS/network boundary mocks, before timed setup.
+await import('@/app/composition/main');
+
 const baseConfig: BashToolConfig = {
     approvalMode: 'high_risk',
     defaultWorkingDirectory: '',
@@ -21,10 +28,30 @@ const baseConfig: BashToolConfig = {
 };
 let fixture: Awaited<ReturnType<typeof createSettingsPanelFixture>>;
 let wrapper: VueWrapper | undefined;
+let rejectShellSave = false;
+let holdShellSave: Promise<void> | undefined;
 
 beforeEach(async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows');
     openMock.mockReset();
-    fixture = await createSettingsPanelFixture();
+    rejectShellSave = false;
+    holdShellSave = undefined;
+    fixture = await createSettingsPanelFixture({
+        query: {
+            beforeQuery: ({ sql, params }) => {
+                if (
+                    rejectShellSave &&
+                    /^(insert|update)/i.test(sql) &&
+                    params.includes('bash_shell')
+                ) {
+                    throw new Error('fixture shell preference write failed');
+                }
+                if (/^(insert|update)/i.test(sql) && params.includes('bash_shell'))
+                    return holdShellSave;
+            },
+        },
+    });
     setLocale('en-US');
 });
 afterEach(async () => {
@@ -66,6 +93,96 @@ function removeDirectoryButton(index: number) {
 }
 
 describe('given the real builtin configuration controls and a settings-only native picker', () => {
+    it('user imports a Unix-only preference on Windows and sees automatic without rewriting it', async () => {
+        await fixture.window.toolSettings!.updateBashShellPreference('zsh');
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic (Git Bash first)');
+        expect(fixture.saved('bash_shell')).toBe('zsh');
+    });
+    it('user opens shell settings for the first time and can choose automatic or any supported interpreter', async () => {
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic (Git Bash first)');
+        const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
+        expect(options.map((option) => option.text())).toEqual([
+            'Automatic (Git Bash first)',
+            'Git Bash',
+            'PowerShell 7',
+            'Windows PowerShell 5.1',
+        ]);
+    });
+
+    it.each([
+        ['bash', 'Git Bash'],
+        ['pwsh', 'PowerShell 7'],
+        ['powershell', 'Windows PowerShell 5.1'],
+    ])(
+        'user selects %s and retains the saved choice when reopening the panel',
+        async (value, label) => {
+            mountPanel();
+            await flushPromises();
+            await chooseSettingsOption(wrapper!.get('[role="combobox"]'), label);
+            await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe(value));
+            expect(wrapper!.emitted('update:modelValue')).toBeUndefined();
+            wrapper!.unmount();
+            mountPanel();
+            expect(wrapper!.get('[role="combobox"]').text()).toBe(label);
+        }
+    );
+
+    it('user sees the committed shell and an error after a failed save and can save again', async () => {
+        mountPanel();
+        await flushPromises();
+        rejectShellSave = true;
+        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'PowerShell 7');
+        await vi.waitFor(() =>
+            expect(wrapper!.get('[role="alert"]').text()).toContain('Could not save')
+        );
+        expect(wrapper!.get('[role="combobox"]').text()).toBe('Automatic (Git Bash first)');
+        expect(fixture.saved('bash_shell') ?? 'auto').toBe('auto');
+        rejectShellSave = false;
+        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Git Bash');
+        await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('bash'));
+        expect(wrapper!.find('[role="alert"]').exists()).toBe(false);
+    });
+
+    it('user switches back to automatic and saves that choice', async () => {
+        mountPanel();
+        await flushPromises();
+        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Git Bash');
+        await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('bash'));
+        await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Automatic (Git Bash first)');
+        await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('auto'));
+    });
+
+    it('user cannot submit another shell selection while the first choice is still saving', async () => {
+        const gate = Promise.withResolvers<void>();
+        holdShellSave = gate.promise;
+        mountPanel();
+        await flushPromises();
+        try {
+            await chooseSettingsOption(wrapper!.get('[role="combobox"]'), 'Git Bash');
+            expect(wrapper!.get<HTMLButtonElement>('[role="combobox"]').element.disabled).toBe(
+                true
+            );
+        } finally {
+            gate.resolve();
+        }
+        await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe('bash'));
+        await flushPromises();
+        expect(wrapper!.get<HTMLButtonElement>('[role="combobox"]').element.disabled).toBe(false);
+    });
+
+    it('user sees a shell preference changed in another settings client without reopening the panel', async () => {
+        mountPanel();
+        await flushPromises();
+        await fixture.window.toolSettings!.updateBashShellPreference('pwsh');
+        await vi.waitFor(() =>
+            expect(wrapper!.get('[role="combobox"]').text()).toBe('PowerShell 7')
+        );
+    });
+
     it('user changes approval mode and receives a complete configuration without changing other fields', async () => {
         mountPanel();
         await wrapper!
@@ -215,4 +332,50 @@ describe('given the real builtin configuration controls and a settings-only nati
 
 beforePresentation(async () => {
     (await createTestWindowPresentation('settings')).install();
+});
+
+describe.each([
+    ['MacIntel', 'Automatic (Zsh first)'],
+    ['Linux x86_64', 'Automatic (Bash first)'],
+])('given shell settings on %s', (platform, automatic) => {
+    beforeEach(() => {
+        vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
+    });
+
+    it('user opens the selector and sees platform-appropriate interpreter choices', async () => {
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.get('[role="combobox"]').text()).toBe(automatic);
+        const options = await openSettingsSelect(wrapper!.get('[role="combobox"]'));
+        expect(options.map((option) => option.text())).toEqual([
+            automatic,
+            'Bash',
+            'Zsh',
+            'sh',
+            'PowerShell 7',
+        ]);
+    });
+
+    it.each(['Zsh', 'sh'])(
+        'user saves %s and retains it when reopening settings',
+        async (label) => {
+            mountPanel();
+            await flushPromises();
+            await chooseSettingsOption(wrapper!.get('[role="combobox"]'), label);
+            await vi.waitFor(() => expect(fixture.saved('bash_shell')).toBe(label.toLowerCase()));
+            wrapper!.unmount();
+            mountPanel();
+            await flushPromises();
+            expect(wrapper!.get('[role="combobox"]').text()).toBe(label);
+        }
+    );
+
+    it('user imports a Windows-only choice and sees automatic without overwriting the saved preference', async () => {
+        await fixture.window.toolSettings!.updateBashShellPreference('powershell');
+        mountPanel();
+        await flushPromises();
+        expect(wrapper!.get('[role="combobox"]').text()).toBe(automatic);
+        expect(fixture.saved('bash_shell')).toBe('powershell');
+    });
 });

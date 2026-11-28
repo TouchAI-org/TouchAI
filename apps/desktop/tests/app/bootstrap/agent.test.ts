@@ -508,7 +508,13 @@ describe('given the agent entry used by production window startup', () => {
             );
             expect(JSON.stringify(network.requests[1])).toContain('configured document');
             expect(getTauriInvokeCalls('mcp_call_tool').map(({ payload }) => payload)).toEqual([
-                { serverId: 4, toolName: 'read_document', arguments: {}, timeoutMs: 30000 },
+                {
+                    serverId: 4,
+                    toolName: 'read_document',
+                    arguments: {},
+                    timeoutMs: 30000,
+                    executionId: expect.any(String),
+                },
             ]);
             await settings.mcp.disconnectServer(4);
             network.replies.push(response('disconnected answer'));

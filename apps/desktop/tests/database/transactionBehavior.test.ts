@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * 回归背景（真实事故）：一轮里模型并行发出多个工具调用，`runToolRound` 用
  * `Promise.all` 并发执行，每个都会写库。应用里的事务几乎都是「先读后写」
  * （`createToolPart` 取 `max(sort_order)` 再插入；`updateToolPart` /
- * `mergeMessagePartData` / `syncOutputParts` 先 SELECT 再 UPDATE）。
+ * `syncOutputParts` 先 SELECT 再 UPDATE）。
  *
  * WAL 下 `BEGIN DEFERRED` 会让第一条 SELECT 先拿到读快照，写的时候才升级；
  * 此时若别的连接已提交过写入，升级立刻返回 SQLITE_BUSY（code 5），

@@ -2,58 +2,12 @@
 
 import { db } from '@/database/index';
 import { findLatestContextCompaction } from '@/database/queries/messageParts';
-import { findContextMessageRows, findMessagesBySessionId } from '@/database/queries/messages';
+import { findContextMessageRows } from '@/database/queries/messages';
 
 import { readContextSummary } from '../contracts/context';
-import type {
-    SessionContext,
-    SessionReadModel,
-    StoredContextMessage,
-} from '../contracts/contextRead';
+import type { SessionContext, SessionReadModel } from '../contracts/contextRead';
 
 export type { SessionReadModel } from '../contracts/contextRead';
-
-function projectContextMessage(row: StoredContextMessage): StoredContextMessage {
-    return {
-        id: row.id,
-        role: row.role,
-        parts: row.parts.map(({ type, content, data, sort_order }) => ({
-            type,
-            content,
-            data,
-            sort_order,
-        })),
-        attachments: row.attachments.map(
-            ({
-                id,
-                hash,
-                type,
-                original_name,
-                origin_path,
-                mime_type,
-                size,
-                created_at,
-                message_id,
-                sort_order,
-                tool_call_id,
-                tool_kind,
-            }) => ({
-                id,
-                hash,
-                type,
-                original_name,
-                origin_path,
-                mime_type,
-                size,
-                created_at,
-                message_id,
-                sort_order,
-                tool_call_id,
-                tool_kind,
-            })
-        ),
-    };
-}
 
 /** One consistent read snapshot shared by capability checks and transport construction. */
 export function createSessionReadModel(): SessionReadModel {
@@ -87,16 +41,14 @@ export function createSessionReadModel(): SessionReadModel {
                             summary.systemMessageIds.every((id) => byId.get(id)?.role === 'system')
                         ) {
                             return {
-                                messages: [...retained, ...tail].map(projectContextMessage),
+                                messages: [...retained, ...tail],
                                 summary,
                                 summaryPartId: part!.id,
                             };
                         }
                     }
                     return {
-                        messages: (await findMessagesBySessionId(sessionId, tx)).map(
-                            projectContextMessage
-                        ),
+                        messages: await findContextMessageRows(sessionId, {}, tx),
                     };
                 },
                 { behavior: 'deferred' }

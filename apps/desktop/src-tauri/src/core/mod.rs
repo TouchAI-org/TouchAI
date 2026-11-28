@@ -10,6 +10,7 @@ pub mod built_in_tools;
 pub mod computer_use;
 pub mod database;
 pub mod download;
+pub(crate) mod execution_cancellation;
 pub mod mcp;
 pub mod observability;
 pub mod privacy_filter;

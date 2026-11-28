@@ -61,6 +61,8 @@ rust-temp/
 
 apps/desktop/src-tauri/target/**/*
 apps/desktop/src-tauri/gen/**/*
+# Preserve the upstream HTTP dependency; local source changes are documented alongside it.
+apps/desktop/src-tauri/vendor/tauri-plugin-http/
 apps/site/.astro/
 apps/site/dist/
 .claude/

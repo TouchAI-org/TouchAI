@@ -7,7 +7,7 @@ import {
     isAbsolute,
     resolve as resolvePath,
 } from '@/platform/files';
-import { type DirEntry, open, readDir, readTextFileLines, stat } from '@/platform/files';
+import { type DirEntry, open, readDir, stat } from '@/platform/files';
 import { normalizeOptionalString, truncateText } from '@/utils/text';
 
 import type {
@@ -33,6 +33,8 @@ import {
     READ_TOOL_NAME,
     readArgsSchema,
 } from './constants';
+
+const FILE_READ_CHUNK_BYTES = 64 * 1024;
 
 export function createReadOperations(input: {
     messages: ToolMessages;
@@ -76,12 +78,15 @@ export function createReadOperations(input: {
     }
 
     function truncateLine(text: string): string {
+        if (text.length <= MAX_LINE_LENGTH) return text;
+        const end =
+            (text.charCodeAt(MAX_LINE_LENGTH) & 0xfc00) === 0xdc00
+                ? MAX_LINE_LENGTH - 1
+                : MAX_LINE_LENGTH;
         const maxLineSuffix = t('builtInTools.read.lineTruncated', {
             maxChars: MAX_LINE_LENGTH,
         });
-        return text.length > MAX_LINE_LENGTH
-            ? `${text.slice(0, MAX_LINE_LENGTH)}${maxLineSuffix}`
-            : text;
+        return `${text.slice(0, end)}${maxLineSuffix}`;
     }
 
     function resolveMediaKind(path: string): Exclude<ReadTargetKind, 'directory' | 'file'> | null {
@@ -136,36 +141,13 @@ export function createReadOperations(input: {
         }
     }
 
-    async function sniffBinaryFile(path: string, fileSize: number): Promise<boolean> {
-        if (fileSize === 0) {
-            return false;
+    function isBinarySample(bytes: Uint8Array): boolean {
+        let nonPrintableCount = 0;
+        for (const value of bytes) {
+            if (value === 0) return true;
+            if (value < 9 || (value > 13 && value < 32)) nonPrintableCount++;
         }
-
-        const file = await open(path, { read: true });
-        try {
-            const sampleSize = Math.min(fileSize, MAX_BINARY_SNIFF_BYTES);
-            const buffer = new Uint8Array(sampleSize);
-            const bytesRead = await file.read(buffer);
-            if (!bytesRead) {
-                return false;
-            }
-
-            let nonPrintableCount = 0;
-            for (let index = 0; index < bytesRead; index += 1) {
-                const value = buffer[index]!;
-                if (value === 0) {
-                    return true;
-                }
-
-                if (value < 9 || (value > 13 && value < 32)) {
-                    nonPrintableCount += 1;
-                }
-            }
-
-            return nonPrintableCount / bytesRead > 0.3;
-        } finally {
-            await file.close();
-        }
+        return nonPrintableCount > bytes.length * 0.3;
     }
 
     async function readDirectoryContent(path: string, args: ReadToolArgs): Promise<string> {
@@ -197,6 +179,7 @@ export function createReadOperations(input: {
     async function readTextWindow(
         path: string,
         args: ReadToolArgs,
+        fileSize: number,
         signal?: AbortSignal
     ): Promise<{
         offset: number;
@@ -207,41 +190,81 @@ export function createReadOperations(input: {
     }> {
         const offset = args.offset ?? DEFAULT_READ_OFFSET;
         const limit = args.limit ?? DEFAULT_READ_LIMIT;
-        const startIndex = offset - 1;
-        const encoder = new TextEncoder();
-        const iterator = await readTextFileLines(path);
-
         const raw: string[] = [];
         let count = 0;
         let more = false;
         let cut = false;
-        let bytes = 0;
-
-        for await (const originalLine of iterator) {
+        const checkCancelled = () => {
             if (signal?.aborted) {
                 throw new Error(t('common.requestCancelled'));
             }
+        };
 
-            count += 1;
-            if (count <= startIndex) {
-                continue;
-            }
+        checkCancelled();
+        if (fileSize === 0) return { offset, raw, count, more, cut };
 
-            if (raw.length >= limit) {
-                more = true;
-                continue;
-            }
+        const decoder = new TextDecoder();
+        const encoder = new TextEncoder();
+        const buffer = new Uint8Array(Math.min(FILE_READ_CHUNK_BYTES, fileSize));
+        let bytes = 0;
+        let linePrefix = '';
+        let hasUnterminatedLine = false;
+        const finishLine = (terminated: boolean) => {
+            count++;
+            hasUnterminatedLine = false;
+            if (count < offset) return;
 
-            const line = truncateLine(originalLine);
+            const line = truncateLine(
+                terminated && linePrefix.endsWith('\r') ? linePrefix.slice(0, -1) : linePrefix
+            );
+            linePrefix = '';
             const nextSize = encoder.encode(line).length + (raw.length > 0 ? 1 : 0);
             if (bytes + nextSize > MAX_READ_BYTES) {
                 cut = true;
                 more = true;
-                break;
+                return;
             }
-
             raw.push(line);
             bytes += nextSize;
+        };
+
+        const file = await open(path, { read: true });
+        try {
+            let firstRead = true;
+            while (!more) {
+                checkCancelled();
+                const read = await file.read(buffer);
+                checkCancelled();
+                const input = buffer.subarray(0, read ?? 0);
+                if (firstRead && isBinarySample(input.subarray(0, MAX_BINARY_SNIFF_BYTES))) {
+                    throw new Error(t('builtInTools.read.binaryUnsupported', { path }));
+                }
+                firstRead = false;
+                const text = decoder.decode(input, { stream: Boolean(read) });
+                let cursor = 0;
+                while (cursor < text.length && !more) {
+                    if (raw.length === limit) {
+                        more = true;
+                        break;
+                    }
+                    const newline = text.indexOf('\n', cursor);
+                    const end = newline === -1 ? text.length : newline;
+                    if (count + 1 >= offset) {
+                        // Keep one extra character for truncation and one for a possible CRLF.
+                        const remaining = MAX_LINE_LENGTH + 2 - linePrefix.length;
+                        linePrefix += text.slice(cursor, Math.min(end, cursor + remaining));
+                    }
+                    if (newline === -1) hasUnterminatedLine = true;
+                    else finishLine(true);
+                    cursor = end + 1;
+                }
+                if (!read) {
+                    if (hasUnterminatedLine && !more) finishLine(false);
+                    break;
+                }
+            }
+        } finally {
+            await file.close();
         }
 
         return { offset, raw, count, more, cut };
@@ -281,7 +304,6 @@ export function createReadOperations(input: {
             output += `\n\n(${t('builtInTools.read.linesMore', {
                 start: window.offset,
                 end: lastLine,
-                total: window.count,
                 nextOffset,
             })})`;
         } else {
@@ -394,15 +416,10 @@ export function createReadOperations(input: {
             return buildMediaReadResult(path, kind);
         }
 
-        const isBinary = await sniffBinaryFile(path, info.size);
-        if (isBinary) {
-            throw new Error(t('builtInTools.read.binaryUnsupported', { path }));
-        }
-
         return {
             result: formatTextReadResult(
                 path,
-                await readTextWindow(path, parsedArgs, context.signal)
+                await readTextWindow(path, parsedArgs, info.size, context.signal)
             ),
         };
     }

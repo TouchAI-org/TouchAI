@@ -3,13 +3,14 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
+import { E2E_GLOBAL_SHORTCUT, E2E_INTERFACE_LANGUAGE } from './desktop.js';
 import { createModelProvider } from './model-provider.js';
 
 const databaseRoot = fileURLToPath(new URL('../../../src/database/', import.meta.url));
 let activeFixture;
 
 /** Apply the same declared SQL artifacts to a fresh, isolated test database. */
-export function seedAgentDatabase(databasePath, providerUrl) {
+export function seedAgentDatabase(databasePath, providerUrl, globalShortcut = E2E_GLOBAL_SHORTCUT) {
     if (fs.existsSync(databasePath)) throw new Error('Agent fixture requires a fresh database');
     fs.mkdirSync(path.dirname(databasePath), { recursive: true });
     const database = new DatabaseSync(databasePath);
@@ -38,6 +39,12 @@ export function seedAgentDatabase(databasePath, providerUrl) {
         database.exec(
             'BEGIN; UPDATE models SET is_default=0; UPDATE providers SET enabled=0; UPDATE built_in_tools SET enabled=0;'
         );
+        // Native shortcut registration happens before the renderer bridge is ready.
+        const setting = database.prepare(
+            'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value=excluded.value'
+        );
+        setting.run('global_shortcut', globalShortcut);
+        setting.run('language', E2E_INTERFACE_LANGUAGE);
         for (const [index, label] of ['Alpha', 'Beta'].entries()) {
             const id = database
                 .prepare(
@@ -65,11 +72,11 @@ export function seedAgentDatabase(databasePath, providerUrl) {
     }
 }
 
-export async function createAgentFixture(appRoot) {
+export async function createAgentFixture(appRoot, { globalShortcut } = {}) {
     const provider = await createModelProvider();
     const databasePath = path.join(appRoot, 'data', 'touchai.db');
     try {
-        seedAgentDatabase(databasePath, provider.baseUrl);
+        seedAgentDatabase(databasePath, provider.baseUrl, globalShortcut);
     } catch (error) {
         await provider.close();
         throw error;

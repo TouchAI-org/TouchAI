@@ -16,8 +16,8 @@ import {
     findAttachmentByHash,
     findLatestContextCompaction,
     findToolCallPartByCallId,
-    mergeMessagePartData,
     refreshSessionMetadata,
+    setToolCallPartOutput,
     syncOutputParts,
     updateMessage,
     updateSession,
@@ -28,7 +28,7 @@ import {
 } from '@database/queries';
 import { insertPreparedLlmCallParts } from '@database/queries/llmCallParts';
 import { findMessagePartById } from '@database/queries/messageParts';
-import { findContextMessageRows } from '@database/queries/messages';
+import { findContextMessageRow, findContextMessageRows } from '@database/queries/messages';
 import { getToolCallName, readToolCallData } from '@database/queries/toolParts';
 import type { MessageRole, TurnStatus } from '@database/schema';
 import { sessionTurnAttempts } from '@database/schema';
@@ -264,10 +264,13 @@ export class PersistenceProjector {
     }
 
     private async writeTurnStart(initialCheckpoint: PersistenceCheckpoint): Promise<void> {
-        // 同 persistToolResult：附件 I/O 在写事务外完成。
-        if (!this.userMessageId && this.attachments.length > 0) {
-            await this.host.prepareAttachments(this.attachments);
-        }
+        // Catalog reads and attachment I/O must not hold the SQLite write lock.
+        const [breakdown] = await Promise.all([
+            this.buildPromptBreakdownSnapshot(),
+            !this.userMessageId && this.attachments.length > 0
+                ? this.host.prepareAttachments(this.attachments)
+                : undefined,
+        ]);
 
         const result = await db.transaction(async (tx) => {
             await this.syncSessionIdentity(tx);
@@ -294,22 +297,16 @@ export class PersistenceProjector {
             if (this.pendingMessageId) {
                 await deletePendingMessage(this.pendingMessageId, tx);
             }
-            const turn = await this.ensureTurnRecord(tx, sessionId, userMessageId);
+            const turn = await this.ensureTurnRecord(
+                tx,
+                sessionId,
+                userMessageId,
+                breakdown ? JSON.stringify(breakdown) : undefined
+            );
             const attemptState = await this.ensureAttemptRecord(1, initialCheckpoint, tx, turn.id);
 
-            // prompt 分片统计：只算字符数，成本可忽略，但让 Context 页
-            // 不必在查询时重解析 8 段文本。
-            const breakdown = await this.buildPromptBreakdownSnapshot();
-            if (breakdown) {
-                await updateSessionTurnUsage({
-                    id: turn.id,
-                    usagePatch: { prompt_breakdown_json: JSON.stringify(breakdown) },
-                    database: tx,
-                });
-            }
-
             const source = await contextMessageSource(
-                (await findContextMessageRows(sessionId, { ids: [userMessageId] }, tx))[0]!
+                (await findContextMessageRow(sessionId, userMessageId, tx))!
             );
             return { sessionId, userMessageId, turn, attemptState, source };
         });
@@ -380,12 +377,9 @@ export class PersistenceProjector {
                         tokens_used: options.tokensUsed ?? null,
                         duration_ms: options.durationMs,
                     },
-                    tx
+                    tx,
+                    usagePatch
                 );
-
-                if (turn && Object.keys(usagePatch).length > 0) {
-                    await updateSessionTurnUsage({ id: turn.id, usagePatch, database: tx });
-                }
 
                 return { assistantMessageId, attemptState, turn };
             });
@@ -445,12 +439,9 @@ export class PersistenceProjector {
                         response_message_id: assistantMessageId,
                         duration_ms: this.getTurnDurationMs(),
                     },
-                    tx
+                    tx,
+                    usagePatch
                 );
-
-                if (turn && Object.keys(usagePatch).length > 0) {
-                    await updateSessionTurnUsage({ id: turn.id, usagePatch, database: tx });
-                }
 
                 return { assistantMessageId, attemptState, turn };
             });
@@ -513,12 +504,9 @@ export class PersistenceProjector {
                         response_message_id: assistantMessageId,
                         duration_ms: this.getTurnDurationMs(),
                     },
-                    tx
+                    tx,
+                    usagePatch
                 );
-
-                if (turn && Object.keys(usagePatch).length > 0) {
-                    await updateSessionTurnUsage({ id: turn.id, usagePatch, database: tx });
-                }
 
                 return { assistantMessageId, attemptState, turn };
             });
@@ -773,14 +761,9 @@ export class PersistenceProjector {
             return;
         }
 
-        await db.transaction(async (tx) => {
-            await updateSessionTurnAttempt({
-                id: this.attemptState!.entity.id,
-                attemptPatch: {
-                    delivery_manifest_json: deliveryManifestJson,
-                },
-                database: tx,
-            });
+        await updateSessionTurnAttempt({
+            id: this.attemptState.entity.id,
+            attemptPatch: { delivery_manifest_json: deliveryManifestJson },
         });
 
         this.attemptState = new AttemptState(
@@ -803,13 +786,11 @@ export class PersistenceProjector {
                 database: tx,
                 pendingPartDrafts,
             });
-            const row = (
-                await findContextMessageRows(
-                    await this.ensureSessionId(tx),
-                    { ids: [messageId] },
-                    tx
-                )
-            )[0]!;
+            const row = (await findContextMessageRow(
+                await this.ensureSessionId(tx),
+                messageId,
+                tx
+            ))!;
             return { messageId, source: await contextMessageSource(row) };
         });
         this.pendingOutputMessageId = result.messageId;
@@ -880,7 +861,7 @@ export class PersistenceProjector {
                     });
                 }
                 await deletePendingMessage(message.id, tx);
-                const row = (await findContextMessageRows(sessionId, { ids: [messageId] }, tx))[0];
+                const row = await findContextMessageRow(sessionId, messageId, tx);
                 if (row) sources.set(message.id, await contextMessageSource(row));
             }
             return { sessionId, turn, sources };
@@ -907,7 +888,7 @@ export class PersistenceProjector {
         }
     ): Promise<ContextMessageSource | undefined> {
         if (this.sessionId === null) return undefined;
-        const row = (await findContextMessageRows(this.sessionId, { ids: [messageId] }))[0];
+        const row = await findContextMessageRow(this.sessionId, messageId);
         if (!row || row.role !== 'tool_call') return undefined;
         const output = row.parts.filter(
             (part) => part.type === 'text' || part.type === 'reasoning'
@@ -1000,12 +981,12 @@ export class PersistenceProjector {
             )
                 return fail();
         }
-        const boundary = await findContextMessageRows(
+        const boundary = await findContextMessageRow(
             this.sessionId,
-            { ids: [summary.firstKeptMessageId] },
+            summary.firstKeptMessageId,
             database
         );
-        if (boundary.length !== 1) return fail();
+        if (!boundary) return fail();
         const sources = new Map(
             source.messages.map((message) => [message.id, message.fingerprint])
         );
@@ -1125,7 +1106,15 @@ export class PersistenceProjector {
         await this.host.prepareAttachments(attachments);
 
         await db.transaction(async (tx) => {
-            const part = await mergeMessagePartData(partId, { output: result }, tx);
+            const part = await setToolCallPartOutput(
+                {
+                    partId,
+                    messageId: options.toolCallMessageId,
+                    callId: toolCallId,
+                    output: result,
+                },
+                tx
+            );
             if (!part) {
                 throw new Error('TOOL_RESULT_TARGET_MISSING');
             }
@@ -1185,26 +1174,21 @@ export class PersistenceProjector {
     }
 
     async persistCheckpoint(checkpoint: PersistenceCheckpoint): Promise<void> {
-        if (!this.attemptState) {
-            return;
-        }
+        const attemptId = this.attemptState?.entity.id;
+        if (attemptId === undefined) return;
 
         const checkpointJson = serializeCheckpointBoundary(checkpoint);
-        await db.transaction(async (tx) => {
-            await updateSessionTurnAttempt({
-                id: this.attemptState!.entity.id,
-                attemptPatch: {
-                    checkpoint_json: checkpointJson,
-                },
-                database: tx,
-            });
+        // The single statement commits in SQLite before the query returns.
+        await updateSessionTurnAttempt({
+            id: attemptId,
+            attemptPatch: { checkpoint_json: checkpointJson },
         });
 
+        if (this.attemptState?.entity.id !== attemptId) return;
         this.attemptState = new AttemptState(
             {
                 ...this.attemptState.entity,
                 checkpoint_json: checkpointJson,
-                delivery_manifest_json: this.attemptState.entity.delivery_manifest_json,
             },
             this.attemptState.startedAtMs
         );
@@ -1383,7 +1367,8 @@ export class PersistenceProjector {
     private async ensureTurnRecord(
         database: DatabaseExecutor = db,
         sessionId?: number,
-        promptMessageId?: number | null
+        promptMessageId?: number | null,
+        promptBreakdownJson?: string
     ): Promise<SessionTurnEntity> {
         if (this.turn) {
             return this.turn;
@@ -1400,6 +1385,7 @@ export class PersistenceProjector {
                 task_id: this.taskId,
                 execution_mode: this.executionMode,
                 prompt_snapshot_json: this.promptSnapshotJson,
+                prompt_breakdown_json: promptBreakdownJson,
                 prompt_message_id: promptMessageId ?? this.userMessageId,
                 response_message_id: null,
                 status: 'streaming',
@@ -1495,7 +1481,8 @@ export class PersistenceProjector {
 
     private async patchTurn(
         patch: SessionTurnUpdateData,
-        database: DatabaseExecutor = db
+        database: DatabaseExecutor = db,
+        usagePatch?: SessionTurnUsagePatch
     ): Promise<SessionTurnEntity | null> {
         if (!this.turn) {
             const turn = await this.ensureTurnRecord(database);
@@ -1510,6 +1497,7 @@ export class PersistenceProjector {
             await updateSessionTurn({
                 id: this.turn.id,
                 turnPatch: patch,
+                usagePatch,
                 database,
             });
             return {

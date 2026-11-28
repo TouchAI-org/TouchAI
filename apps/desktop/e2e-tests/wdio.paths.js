@@ -49,9 +49,10 @@ export function resolveE2eAppBinaryPath(
 }
 
 export function resolveTauriBuildArgs(env = process.env) {
-    const args = ['tauri', 'build', '--debug', '--no-bundle'];
     const profile = resolveE2eCargoProfile(env);
+    if (profile === 'release') return ['tauri', 'build', '--no-bundle'];
 
+    const args = ['tauri', 'build', '--debug', '--no-bundle'];
     if (profile) {
         args.push('--', '--profile', profile);
     }

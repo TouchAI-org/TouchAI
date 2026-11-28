@@ -1,3 +1,4 @@
+import { awaitAbortable } from '@/utils/abort';
 import { normalizeOptionalString } from '@/utils/text';
 
 import type { WebSearchRequest, WebSearchResult } from '../helper';
@@ -14,11 +15,11 @@ export function buildDeepSeekToolsUrl(endpoint: string | null | undefined): stri
     const root = trimmed ? trimmed.replace(/\/v1$/i, '') : DEEPSEEK_API_ROOT;
     return `${root}/v1/tools/search`;
 }
-/**
- * Search / Fetch 是账号级限流，各自 5 QPS。按 4 QPS 排队，
- * 给同账号的其它客户端留余量，避免并行调用直接撞 429。
- */
-export const DEEPSEEK_MIN_REQUEST_INTERVAL_MS = 250;
+// Search allows 100 QPS per account. Use half to leave room for other clients.
+// https://api-docs.deepseek.com/guides/search/#rate-limits
+export const DEEPSEEK_MIN_REQUEST_INTERVAL_MS = 20;
+// Custom relays may enforce a lower limit than the official service.
+const DEEPSEEK_RELAY_REQUEST_INTERVAL_MS = 250;
 
 /** 官方建议重试：408 请求体超时、429 限流、5xx。其余属确定性失败，重试无意义。 */
 export function isRetryableDeepSeekError(error: unknown): boolean {
@@ -28,21 +29,26 @@ export function isRetryableDeepSeekError(error: unknown): boolean {
     return error.status === 408 || error.status === 429 || error.status >= 500;
 }
 
-function defaultSleep(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-        setTimeout(resolve, ms);
-    });
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return awaitAbortable(
+        () =>
+            new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, ms);
+            }),
+        signal
+    ).finally(() => clearTimeout(timer));
 }
 
 export interface RequestScheduler {
-    run<T>(operation: () => Promise<T>): Promise<T>;
+    run<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T>;
 }
 
 /** 「上一个请求开始后至少间隔 N 毫秒」正好对应官方 QPS 语义，比令牌桶更直接。 */
 export function createRequestScheduler(options: {
     minIntervalMs: number;
     now?: () => number;
-    sleep?: (ms: number) => Promise<void>;
+    sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }): RequestScheduler {
     const now = options.now ?? Date.now;
     const sleep = options.sleep ?? defaultSleep;
@@ -50,22 +56,28 @@ export function createRequestScheduler(options: {
     let nextAvailableAt = 0;
 
     return {
-        run<T>(operation: () => Promise<T>): Promise<T> {
-            const scheduled = tail.then(async () => {
+        run<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+            const admitted = tail.then(async () => {
+                signal?.throwIfAborted();
                 const wait = nextAvailableAt - now();
                 if (wait > 0) {
-                    await sleep(wait);
+                    await awaitAbortable(() => sleep(wait, signal), signal);
                 }
+                signal?.throwIfAborted();
                 nextAvailableAt = Math.max(now(), nextAvailableAt) + options.minIntervalMs;
-                return await operation();
+                return { response: operation() };
             });
 
-            tail = scheduled.then(
+            // Start in the reserved slot; wrapping the promise keeps responses out of the queue.
+            tail = admitted.then(
                 () => undefined,
                 () => undefined
             );
 
-            return scheduled;
+            return awaitAbortable(async () => {
+                const { response } = await admitted;
+                return response;
+            }, signal);
         },
     };
 }
@@ -93,7 +105,7 @@ export async function runWithDeepSeekRetry<T>(
     options: {
         attempts?: number;
         signal?: AbortSignal;
-        sleep?: (ms: number) => Promise<void>;
+        sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
         random?: () => number;
     } = {}
 ): Promise<T> {
@@ -102,20 +114,20 @@ export async function runWithDeepSeekRetry<T>(
 
     let lastError: unknown;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
+        options.signal?.throwIfAborted();
         try {
             return await operation();
         } catch (error) {
+            options.signal?.throwIfAborted();
             lastError = error;
             const isLastAttempt = attempt === attempts - 1;
-            if (isLastAttempt || !isRetryableDeepSeekError(error) || options.signal?.aborted) {
+            if (isLastAttempt || !isRetryableDeepSeekError(error)) {
                 break;
             }
-            if (!options.signal?.aborted) {
-                await sleep(deepSeekRetryDelayMs(attempt, error, options.random));
-            }
-            if (options.signal?.aborted) {
-                break;
-            }
+            await awaitAbortable(
+                () => sleep(deepSeekRetryDelayMs(attempt, error, options.random), options.signal),
+                options.signal
+            );
         }
     }
 
@@ -258,6 +270,9 @@ export function createDeepSeekSearchAdapter() {
     const deepSeekRequestScheduler = createRequestScheduler({
         minIntervalMs: DEEPSEEK_MIN_REQUEST_INTERVAL_MS,
     });
+    const relayRequestScheduler = createRequestScheduler({
+        minIntervalMs: DEEPSEEK_RELAY_REQUEST_INTERVAL_MS,
+    });
     return createSearchProviderAdapter({
         id: 'deepseek',
 
@@ -269,6 +284,10 @@ export function createDeepSeekSearchAdapter() {
             }
 
             const url = new URL(buildDeepSeekToolsUrl(config.endpoint));
+            const scheduler =
+                url.origin === DEEPSEEK_API_ROOT && url.pathname === '/v1/tools/search'
+                    ? deepSeekRequestScheduler
+                    : relayRequestScheduler;
             const body = JSON.stringify({
                 query: buildDeepSeekQuery(request),
                 count: resultLimit(request, 50),
@@ -279,15 +298,17 @@ export function createDeepSeekSearchAdapter() {
             // 重试放在调度器外层：每次重试重新排队，避免退避后立刻再撞 429。
             const payload = await runWithDeepSeekRetry(
                 () =>
-                    deepSeekRequestScheduler.run(() =>
-                        fetchJson(url, signal, {
-                            method: 'POST',
-                            headers: {
-                                Authorization: `Bearer ${apiKey}`,
-                                'Content-Type': 'application/json',
-                            },
-                            body,
-                        })
+                    scheduler.run(
+                        () =>
+                            fetchJson(url, signal, {
+                                method: 'POST',
+                                headers: {
+                                    Authorization: `Bearer ${apiKey}`,
+                                    'Content-Type': 'application/json',
+                                },
+                                body,
+                            }),
+                        signal
                     ),
                 { signal }
             ).catch((error: unknown) => {

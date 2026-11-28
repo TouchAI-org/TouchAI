@@ -674,6 +674,7 @@ describe('user uses MCP tools', () => {
     });
 
     it('user calls an MCP tool with the native argument shape', async () => {
+        const executionId = '037ed0de-6e20-4271-8a0e-5e8fdddff073';
         const response: McpToolCallResponse = {
             success: true,
             content: [{ type: 'text', text: 'ok' }],
@@ -683,12 +684,13 @@ describe('user uses MCP tools', () => {
 
         await expect(
             callAndExpectInvoke(
-                () => mcp.callTool(7, 'read_file', { path: 'README.md' }),
+                () => mcp.callTool(7, 'read_file', { path: 'README.md' }, { executionId }),
                 'mcp_call_tool',
                 {
                     serverId: 7,
                     toolName: 'read_file',
                     arguments: { path: 'README.md' },
+                    executionId,
                 }
             )
         ).resolves.toEqual(response);
@@ -749,9 +751,16 @@ describe('user uses MCP tools', () => {
             return next();
         });
 
-        await expect(mcp.callTool(7, 'read_file', { path: 'README.md' })).rejects.toThrow(
-            backendError
-        );
+        await expect(
+            mcp.callTool(
+                7,
+                'read_file',
+                { path: 'README.md' },
+                {
+                    executionId: '037ed0de-6e20-4271-8a0e-5e8fdddff073',
+                }
+            )
+        ).rejects.toThrow(backendError);
     });
 });
 

@@ -1,10 +1,15 @@
 import { inject, type InjectionKey } from 'vue';
 
-import type { BrowserSettingsConfig, SearchSettingsConfig } from '@/modules/tools/public';
+import type {
+    BashShellPreference,
+    BrowserSettingsConfig,
+    SearchSettingsConfig,
+} from '@/modules/tools/public';
 
 import type { BrowserSettingsApi } from './browser';
 
 export type {
+    BashShellPreference,
     BrowserDomainRule,
     BrowserFingerprintMode,
     BrowserFingerprintProfile,
@@ -19,14 +24,17 @@ export type {
     SearchSettingsConfig,
 } from '@/modules/tools/public';
 export {
+    BASH_SHELL_CHOICES,
     BROWSER_SETTINGS_KEY,
     BROWSER_SETTINGS_VERSION,
     DEFAULT_BROWSER_SETTINGS,
     DEFAULT_SEARCH_SETTINGS,
+    getBashShellChoices,
     getDefaultHomepageError,
     normalizeFingerprintWindowSize,
     parseBrowserSettingsConfig,
     parseSearchSettingsConfig,
+    resolveBashShellPreference,
     SEARCH_PROVIDER_API_KEY_REQUIREMENTS,
     SEARCH_PROVIDER_ENDPOINT_REQUIREMENTS,
     SEARCH_PROVIDER_IDS,
@@ -45,6 +53,8 @@ export interface ToolSettingsApi extends BrowserSettingsApi {
     refresh(): Promise<void>;
     getBrowserSettings(): BrowserSettingsConfig;
     getSearchSettings(): SearchSettingsConfig;
+    getBashShellPreference(): BashShellPreference;
+    updateBashShellPreference(value: BashShellPreference): Promise<void>;
     updateBrowserSettings(value: BrowserSettingsConfig): Promise<void>;
     updateSearchSettings(value: SearchSettingsConfig): Promise<void>;
     subscribe(listener: () => void): () => void;

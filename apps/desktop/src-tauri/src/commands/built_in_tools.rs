@@ -12,13 +12,17 @@ use tauri::{
     Runtime, State, Webview,
 };
 
+#[tauri::command]
+pub async fn built_in_tools_default_shell() -> Result<built_in_tools::BuiltInCommandShell, String> {
+    built_in_tools::default_shell().await
+}
+
 /// 执行内置 Bash 工具请求。
 ///
 /// 命令层保持薄封装，避免把参数校验、平台分支和进程生命周期管理
 /// 散落到 Tauri 注册入口；真正的执行流程统一收口到核心层。
 ///
-/// 执行前会自动释放嵌入的 rg / rtk 二进制并追加到 PATH，
-/// 使模型可以直接在 bash 中调用 `rg` / `rtk`。
+/// Bundled RTK is available on the child process PATH.
 #[tauri::command]
 pub async fn built_in_tools_execute_bash<R: Runtime>(
     request: BuiltInBashExecutionRequest,

@@ -156,18 +156,12 @@ describe('given the production model requests a tool that cannot be executed', (
         }
     });
 
-    it('user stops before another request when the rejected-call transaction fails and can retry after storage recovers', async () => {
-        routeQueriesTo(fixture.database, {
-            beforeCommit() {
-                if (
-                    fixture.database
-                        .prepare("SELECT 1 FROM message_parts WHERE type = 'tool_call'")
-                        .get()
-                ) {
-                    throw new Error('fixture rejected-call commit refusal');
-                }
-            },
-        });
+    it('user stops before another request when the rejected-call audit cannot be inserted and can retry after storage recovers', async () => {
+        fixture.database.exec(`
+            CREATE TEMP TRIGGER refuse_rejected_call BEFORE INSERT ON message_parts
+            WHEN NEW.type = 'tool_call'
+            BEGIN SELECT RAISE(ABORT, 'fixture rejected-call insert refusal'); END;
+        `);
         try {
             await expect(
                 run([{ id: 'call-1', name: 'ghost', arguments: '{}' }])
@@ -178,7 +172,7 @@ describe('given the production model requests a tool that cannot be executed', (
                     .prepare("SELECT * FROM message_parts WHERE type = 'tool_call'")
                     .all()
             ).toEqual([]);
-            routeQueriesTo(fixture.database);
+            fixture.database.exec('DROP TRIGGER refuse_rejected_call');
             network.replies.length = 0;
             await run([{ id: 'call-2', name: 'ghost', arguments: '{}' }]);
             expect(

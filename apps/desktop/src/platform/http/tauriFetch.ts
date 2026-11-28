@@ -2,6 +2,8 @@
 
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 
+import { combineAbortSignals } from '@/utils/abort';
+
 /**
  * 包装 ReadableStream，把上游 body 的读取交给下游 pull 驱动。
  *
@@ -15,11 +17,15 @@ import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
  * Tauri HTTP 插件的 fetch_cancel_body 在资源已释放后再次调用会抛出
  * "The resource id xxx is invalid" 错误，这里吞掉重复 cancel 的异常。
  */
-function wrapBodyStream(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+function wrapBodyStream(
+    body: ReadableStream<Uint8Array>,
+    dispose: () => void
+): ReadableStream<Uint8Array> {
     const reader = body.getReader();
     let settled = false;
 
     const releaseReader = (): void => {
+        dispose();
         try {
             reader.releaseLock();
         } catch {
@@ -76,15 +82,30 @@ export function createTauriFetch(): typeof fetch {
     return (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const url =
             typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-        const response = await tauriFetch(url, init);
+        // The plugin retains its abort listeners; isolate them from the task's lifetime.
+        const cancellation = combineAbortSignals([init?.signal ?? undefined]);
+        try {
+            const response = await tauriFetch(url, { ...init, signal: cancellation.signal });
+            // Abort may arrive after the native send finishes but before the plugin
+            // attaches its body listener. Release that late response before returning.
+            if (cancellation.signal.aborted) {
+                await response.body?.cancel(cancellation.signal.reason);
+                cancellation.signal.throwIfAborted();
+            }
+            if (!response.body) {
+                cancellation.dispose();
+                return response;
+            }
 
-        if (!response.body) return response;
-
-        const wrappedBody = wrapBodyStream(response.body);
-        return new Response(wrappedBody, {
-            status: response.status,
-            statusText: response.statusText,
-            headers: response.headers,
-        });
+            const wrappedBody = wrapBodyStream(response.body, cancellation.dispose);
+            return new Response(wrappedBody, {
+                status: response.status,
+                statusText: response.statusText,
+                headers: response.headers,
+            });
+        } catch (error) {
+            cancellation.dispose();
+            throw error;
+        }
     }) as typeof fetch;
 }

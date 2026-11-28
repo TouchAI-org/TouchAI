@@ -4,7 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 
 import { createTestAnalyticsWindow } from '../utils/analyticsWindow';
-import { installTauriMocks, resetTauriMocks } from '../utils/tauri';
+import { installTauriMocks, mockTauriCommand, resetTauriMocks } from '../utils/tauri';
 import {
     createTestWindowPresentation,
     disposeTestWindowPresentations,
@@ -31,6 +31,7 @@ for (const [name, value] of Object.entries(webStreamGlobals)) {
 
 beforeEach(async () => {
     installTauriMocks();
+    mockTauriCommand('built_in_tools_default_shell', 'powershell');
     (await createTestWindowPresentation()).install();
     Reflect.set(config.global.provide, productAnalyticsApiKey, createTestAnalyticsWindow().product);
 });

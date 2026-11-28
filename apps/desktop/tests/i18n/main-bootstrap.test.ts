@@ -67,6 +67,8 @@ beforeEach(async () => {
     await router.replace('/bootstrap-fixture');
     windowListeners = observeListeners(window);
     documentListeners = observeListeners(document);
+    // Compile Vitest's lazy module graph during setup; the behavior budget covers storage readiness.
+    await import('@/app/composition/main');
 });
 afterEach(async () => {
     release?.();
@@ -124,20 +126,20 @@ describe('given the actual application bootstrap owns main startup', () => {
         expect(root()?.textContent).toContain('speed:faster');
     });
     it('user sees a usable frame while tool registration is still waiting on storage', async () => {
-        let waiting = false;
+        const waiting = Promise.withResolvers<void>();
         const barrier = new Promise<void>((resolve) => {
             release = resolve;
         });
         routeQueriesTo(database, {
             beforeQuery({ sql }) {
                 if (sql.includes('built_in_tools')) {
-                    waiting = true;
+                    waiting.resolve();
                     return barrier;
                 }
             },
         });
         await start();
-        await expect.poll(() => waiting).toBe(true);
+        await waiting.promise;
         expect(root()).not.toBeNull();
         release!();
     });
@@ -243,6 +245,26 @@ describe('given links are handled by the actual application bootstrap', () => {
 });
 
 describe('given main starts optional model metadata after paint', () => {
+    it('user closes main before optional metadata readiness and no refresh starts afterwards', async () => {
+        const pending = Promise.withResolvers<void>();
+        const blocked = Promise.withResolvers<void>();
+        release = () => blocked.resolve();
+        routeQueriesTo(database, {
+            beforeQuery({ sql }) {
+                if (sql.startsWith('select count(*)') && sql.includes('"llm_metadata"')) {
+                    pending.resolve();
+                    return blocked.promise;
+                }
+            },
+        });
+        await start();
+        await pending.promise;
+        window.dispatchEvent(new Event('pagehide'));
+        release();
+        await flushPromises();
+        expect(network.discovery).toEqual([]);
+    });
+
     it('user receives bundled metadata when the existing cache is empty', async () => {
         database.exec('DELETE FROM llm_metadata_aliases; DELETE FROM llm_metadata');
         await start();

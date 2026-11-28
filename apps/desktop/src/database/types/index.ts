@@ -384,6 +384,7 @@ export interface SessionTurnCreateData {
     task_id: string;
     execution_mode?: 'foreground' | 'background';
     prompt_snapshot_json: string;
+    prompt_breakdown_json?: string | null;
     prompt_message_id?: number | null;
     response_message_id?: number | null;
     status?: DbTurnStatus;

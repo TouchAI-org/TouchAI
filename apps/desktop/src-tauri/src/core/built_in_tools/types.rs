@@ -10,11 +10,14 @@ use serde::{Deserialize, Serialize};
 pub struct BuiltInBashExecutionRequest {
     /// 本次执行的唯一标识，用于后续取消。
     pub execution_id: String,
-    /// 用户或上层工具网关要执行的 PowerShell 命令文本。
+    /// Script text, or a display string for a structured search.
     pub command: String,
+    pub shell: Option<BuiltInCommandShell>,
     /// 可选工作目录。留空时沿用当前进程工作目录。
     pub working_directory: Option<String>,
-    /// 可选超时，单位毫秒。
+    #[serde(default)]
+    pub allowed_working_directories: Vec<String>,
+    /// Execution budget in milliseconds, including preparation and drain; zero disables it.
     pub timeout_ms: Option<u64>,
     /// 是否启用输出压缩：执行前自动为命令添加压缩前缀以精简输出。
     #[serde(default)]
@@ -22,6 +25,42 @@ pub struct BuiltInBashExecutionRequest {
     /// 是否跳过压缩直接返回原始输出。为 true 时不走 rtk。
     #[serde(default)]
     pub raw_output: bool,
+    pub search: Option<BuiltInContentSearch>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BuiltInCommandShell {
+    Powershell,
+    Pwsh,
+    Bash,
+    Zsh,
+    Sh,
+}
+
+impl BuiltInCommandShell {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Bash => "bash",
+            Self::Pwsh => "pwsh",
+            Self::Powershell => "powershell",
+            Self::Zsh => "zsh",
+            Self::Sh => "sh",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuiltInContentSearch {
+    pub pattern: String,
+    pub glob: Option<String>,
+    #[serde(default)]
+    pub literal: bool,
+    #[serde(default)]
+    pub ignore_case: bool,
+    #[serde(default)]
+    pub allowed_working_directories: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,7 +106,7 @@ pub enum BuiltInBashStreamChannel {
 pub struct BuiltInBashExecutionResponse {
     /// 原始命令，便于审计和前端日志展示。
     pub command: String,
-    /// 当前实现固定为 PowerShell，方便前端按命令环境类型展示。
+    /// Interpreter or native operation used for this execution.
     pub shell: String,
     /// 实际使用的工作目录。
     pub working_directory: Option<String>,
@@ -81,9 +120,9 @@ pub struct BuiltInBashExecutionResponse {
     pub cancelled: bool,
     /// 总耗时，单位毫秒。
     pub duration_ms: u64,
-    /// 标准输出全文。
+    /// Standard output, with bounded head and tail retained for large output.
     pub stdout: String,
-    /// 标准错误全文。
+    /// Standard error, with bounded head and tail retained for large output.
     pub stderr: String,
     /// 为了避免前端重复拼接，原生层直接给出组合输出。
     pub combined_output: String,
@@ -95,6 +134,31 @@ pub struct BuiltInBashExecutionResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_can_request_unix_interpreters_by_their_advertised_names() {
+        for name in ["bash", "zsh", "sh", "pwsh"] {
+            let request: BuiltInBashExecutionRequest = serde_json::from_value(
+                serde_json::json!({"executionId": "unix", "command": "echo ready", "shell": name}),
+            )
+            .expect("supported shell identifier");
+            assert_eq!(serde_json::to_value(request.shell).unwrap(), name);
+            assert_eq!(request.shell.unwrap().as_str(), name);
+        }
+    }
+
+    #[test]
+    fn user_can_select_each_interpreter_using_its_advertised_name() {
+        for (name, expected) in [
+            ("bash", BuiltInCommandShell::Bash),
+            ("pwsh", BuiltInCommandShell::Pwsh),
+            ("powershell", BuiltInCommandShell::Powershell),
+        ] {
+            let request: BuiltInBashExecutionRequest = serde_json::from_value(serde_json::json!({"executionId": "selected", "command": "echo ready", "shell": name})).unwrap();
+            assert_eq!(request.shell, Some(expected));
+            assert_eq!(serde_json::to_value(expected).unwrap(), name);
+        }
+    }
 
     #[test]
     fn serializes_bash_chunk_events_with_camel_case_fields() {

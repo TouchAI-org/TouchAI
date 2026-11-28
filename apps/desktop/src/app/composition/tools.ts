@@ -30,11 +30,13 @@ import {
     SHOW_WIDGET_EXTERNAL_RESOURCE_SELECTOR,
 } from '@/modules/tools';
 import { createMcpAdministration, createMcpCatalog } from '@/modules/tools';
+import type { BashShellPreference } from '@/modules/tools/public';
 import { log } from '@/platform/diagnostics';
 
 export function assembleMainTools(input: {
     models: ToolModelCapabilities;
     settings: ToolSettingsCapabilities;
+    getBashShellPreference?(): BashShellPreference;
 }) {
     const messages = {
         t: (key: string, values?: Record<string, string | number>) =>
@@ -64,7 +66,11 @@ export function assembleMainTools(input: {
             },
         }),
         ...createAskUserTools(messages),
-        ...createBashTools({ messages, warn: log.warn }),
+        ...createBashTools({
+            messages,
+            warn: log.warn,
+            getShellPreference: input.getBashShellPreference,
+        }),
         ...createBrowserTools({ messages }),
         ...createComputerUseTools({
             control: computer,

@@ -1,7 +1,7 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-import { native } from '@/platform/native';
+import { observability } from '@/platform/native/observability';
 
 import { ATTR } from './attributes';
 import {
@@ -59,7 +59,7 @@ export function initObservability(): void {
     resolveWindowLabel();
 
     queue = new LogQueue({
-        send: (batch) => native.observability.ingest(batch),
+        send: (batch) => observability.ingest(batch),
         // 日志后端不可用时不能让业务路径抛出，也不重试，避免形成循环。
         onError: reportLoggingFailure,
     });
@@ -143,7 +143,7 @@ function installShutdownFlush(): void {
         void listen(QUIT_FLUSH_EVENT, async () => {
             await flushBeforeExit();
             try {
-                await native.observability.flushDone(resolveWindowLabel() ?? 'unknown');
+                await observability.flushDone(resolveWindowLabel() ?? 'unknown');
             } catch (error) {
                 reportLoggingFailure(error);
             }

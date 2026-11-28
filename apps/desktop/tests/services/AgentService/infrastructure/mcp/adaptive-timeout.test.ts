@@ -35,6 +35,7 @@ describe('given a captured server timeout and model execution metadata', () => {
             const input = await prepared();
             vi.useFakeTimers();
             mockTauriCommand('mcp_call_tool', () => new Promise(() => undefined));
+            mockTauriCommand('mcp_cancel_tool', true);
             const pending = input.snapshot
                 .execute(call(requested), { iteration: 0 })
                 .catch((error: unknown) => {
@@ -46,14 +47,24 @@ describe('given a captured server timeout and model execution metadata', () => {
                 finished = true;
             });
             await vi.advanceTimersByTimeAsync(0);
-            expect(getTauriInvokeCalls('mcp_call_tool').map(({ payload }) => payload)).toEqual([
-                { serverId: 1, toolName: 'read_file', arguments: {}, timeoutMs: effective },
-            ]);
+            const request = getTauriInvokeCalls('mcp_call_tool')[0]?.payload as {
+                executionId: string;
+            };
+            expect(request).toMatchObject({
+                serverId: 1,
+                toolName: 'read_file',
+                arguments: {},
+                timeoutMs: effective,
+            });
             await vi.advanceTimersByTimeAsync(effective + MCP_TIMEOUT_GUARD_GRACE_MS - 1);
             expect(finished).toBe(false);
             await vi.advanceTimersByTimeAsync(1);
             expect(await pending).toMatchObject({ isError: true, sideEffect: 'unknown' });
             expect((await pending).result).toContain(`${effective}ms`);
+            expect(typeof request.executionId).toBe('string');
+            expect(getTauriInvokeCalls('mcp_cancel_tool').map(({ payload }) => payload)).toEqual([
+                { executionId: request.executionId },
+            ]);
         }
     );
 
@@ -71,8 +82,10 @@ describe('given a captured server timeout and model execution metadata', () => {
                     toolName: 'read_file',
                     arguments: {},
                     timeoutMs: requested ?? 30000,
+                    executionId: expect.any(String),
                 },
             ]);
+            expect(getTauriInvokeCalls('mcp_cancel_tool')).toEqual([]);
         }
     );
 
@@ -85,7 +98,13 @@ describe('given a captured server timeout and model execution metadata', () => {
                 isError: false,
             });
             expect(getTauriInvokeCalls('mcp_call_tool').map(({ payload }) => payload)).toEqual([
-                { serverId: 1, toolName: 'read_file', arguments: {}, timeoutMs: undefined },
+                {
+                    serverId: 1,
+                    toolName: 'read_file',
+                    arguments: {},
+                    timeoutMs: undefined,
+                    executionId: expect.any(String),
+                },
             ]);
         }
     );
@@ -103,6 +122,7 @@ describe('given a captured server timeout and model execution metadata', () => {
                 return (error as ToolExecutionError).outcome;
             });
         expect(outcome.isError).toBe(true);
+        expect(getTauriInvokeCalls('mcp_cancel_tool')).toEqual([]);
         expect(outcome.result).toContain('工具执行超时（5000ms）');
     });
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
-import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, type SQL, sql } from 'drizzle-orm';
 
-import { db } from '../index';
+import { type DatabaseExecutor, db } from '../index';
 import { messageParts, messages, type ToolLogKind } from '../schema';
 import type {
     BuiltInToolLogEntity,
@@ -10,6 +10,7 @@ import type {
     McpToolLogUpdateData,
     MessagePartEntity,
 } from '../types';
+import { nextMessagePartSortOrder } from './messageParts';
 
 type ToolPartIdentity = 'id' | 'tool_call_id' | 'session_id' | 'message_id' | 'created_at';
 /** The JSON payload stored by tool_call parts, not a flattened message or log reference. */
@@ -22,7 +23,7 @@ export type ToolCallPartData = {
     | (Omit<BuiltInToolLogEntity, ToolPartIdentity> & { toolKind: 'builtin' })
 );
 
-export function readToolCallData(part: MessagePartEntity): ToolCallPartData {
+export function readToolCallData(part: Pick<MessagePartEntity, 'data'>): ToolCallPartData {
     return JSON.parse(part.data) as ToolCallPartData;
 }
 
@@ -42,6 +43,14 @@ function toolPayload(data: Record<string, unknown>): Record<string, unknown> {
 }
 
 export type ToolPartEntity = McpToolLogEntity | BuiltInToolLogEntity;
+
+const toolPartReturning = {
+    ...getTableColumns(messageParts),
+    session_id: sql<number | null>`(
+        SELECT ${messages.session_id} FROM ${messages} WHERE ${messages.id} = ${messageParts.message_id}
+    )`.as('session_id'),
+};
+
 export async function findToolParts(
     kind: ToolLogKind,
     condition?: SQL,
@@ -167,24 +176,38 @@ export async function createToolPart(
     kind: ToolLogKind,
     data: Record<string, unknown>
 ): Promise<ToolPartEntity> {
-    /**
-     * 串行化写入。
-     *
-     * 一轮里模型可能并行发出多个工具调用，而 `runToolRound` 用 `Promise.all`
-     * 并发执行它们 —— 每个都会走到这里。`message_parts` 上有唯一索引
-     * `(message_id, sort_order)`，两个并发事务各自读到同一个 `max(sort_order)`
-     * 就会算出同一个序号，后写的那条撞唯一索引、整个事务回滚，
-     * 表现就是「工具执行了、UI 也显示了，但重载后这个调用整条不见了」。
-     *
-     * 序号分配已经在事务内用 `INSERT ... SELECT MAX()` 做原子化；但 WAL + `BEGIN DEFERRED`
-     * 下事务内「先读后写」本身还会因读快照升级失败抛 SQLITE_BUSY
-     * （已在 `database/driver.ts` 把写事务默认改成 `BEGIN IMMEDIATE` 解决）。
-     * 这里保留队列：把同一个进程里的分配串起来，减少写锁争用，也让落库顺序可预期。
-     */
-    return enqueueToolPartWrite(() => createToolPartInner(kind, data));
+    return enqueueToolPartWrite(async () => {
+        const messageId = data.message_id as number | undefined;
+        if (messageId) return insertToolPart(kind, data, messageId, db);
+
+        const sessionId = data.session_id;
+        if (typeof sessionId !== 'number') throw new Error('A tool call must belong to a session');
+        return db.transaction(async (tx) => {
+            const parent = await tx
+                .insert(messages)
+                .values({ session_id: sessionId, role: 'tool_call' })
+                .returning({ id: messages.id })
+                .get();
+            if (!parent) throw new Error('Failed to create tool message');
+            return insertToolPart(kind, data, parent.id, tx);
+        });
+    });
 }
 
-/** 全局写入队列：保证 `sort_order` 分配不会并发。 */
+export function createToolPartAudit(
+    kind: ToolLogKind,
+    data: Record<string, unknown> & { message_id: number }
+): Promise<number> {
+    return enqueueToolPartWrite(async () => {
+        const row = await prepareToolPartInsert(kind, data, data.message_id, db)
+            .returning({ id: messageParts.id })
+            .get();
+        if (!row) throw new Error('Failed to persist tool part');
+        return row.id;
+    });
+}
+
+/** Serialize admissions in the order the current process receives them. */
 let toolPartWriteChain: Promise<unknown> = Promise.resolve();
 
 /** 仅供测试：把操作排进与 `createToolPart` 同一个队列。 */
@@ -198,121 +221,100 @@ export function enqueueToolPartWrite<T>(operation: () => Promise<T>): Promise<T>
     return scheduled;
 }
 
-async function createToolPartInner(
+async function insertToolPart(
     kind: ToolLogKind,
-    data: Record<string, unknown>
+    data: Record<string, unknown>,
+    messageId: number,
+    database: DatabaseExecutor
 ): Promise<ToolPartEntity> {
-    return db.transaction(async (tx) => {
-        let messageId = data.message_id as number | undefined;
-        if (!messageId) {
-            if (typeof data.session_id !== 'number')
-                throw new Error('A tool call must belong to a session');
-            const row = await tx
-                .insert(messages)
-                .values({ session_id: data.session_id, role: 'tool_call' })
-                .returning()
-                .get();
-            if (!row) throw new Error('Failed to create tool message');
-            messageId = row.id;
-        }
-        const { tool_call_id: callId, created_at: createdAt } = data;
-        const payload = toolPayload(data);
+    const inserted = await prepareToolPartInsert(kind, data, messageId, database)
+        .returning(toolPartReturning)
+        .get();
+    if (!inserted) throw new Error('Failed to persist tool part');
+    return toToolPartEntity(inserted, inserted.session_id);
+}
 
-        /**
-         * `sort_order` 必须原子分配。
-         *
-         * 一轮里的并行工具调用会并发走到这里。先 `select max()` 再 `insert`
-         * 会让两个并发事务读到同一个最大值，算出一模一样的 `sort_order`，
-         * 后写的那条撞上 `(message_id, sort_order)` 唯一索引并回滚整个事务，
-         * 结果就是「执行了但没入库」。
-         *
-         * 所以改成在一条 INSERT 里用子查询取 max，由 SQLite 在写锁内完成分配。
-         */
-        const inserted = await tx
-            .insert(messageParts)
-            .values({
-                message_id: messageId,
-                type: 'tool_call',
-                content: '',
-                sort_order: sql<number>`(
-                    SELECT COALESCE(MAX(${messageParts.sort_order}), -1) + 1
-                    FROM ${messageParts}
-                    WHERE ${messageParts.message_id} = ${messageId}
-                )`,
-                data: JSON.stringify({
-                    iteration: 1,
-                    output: null,
-                    status: 'pending',
-                    duration_ms: null,
-                    error_message: null,
-                    ...(kind === 'builtin'
-                        ? {
-                              approval_state: 'none',
-                              approval_summary: null,
-                              conversation_semantic_json: null,
-                              structured_payload_json: null,
-                          }
-                        : {}),
-                    ...payload,
-                    toolCallId: callId,
-                    toolKind: kind,
-                }),
-                ...(typeof createdAt === 'string' ? { created_at: createdAt } : {}),
-            })
-            .returning()
-            .get();
-        const part = inserted;
-        if (!part) throw new Error('Failed to persist tool part');
-        const parent = await tx.select().from(messages).where(eq(messages.id, messageId)).get();
-        return {
-            ...JSON.parse(part.data),
-            id: part.id,
-            tool_call_id: part.tool_call_id!,
-            session_id: parent!.session_id,
-            message_id: messageId,
-            created_at: part.created_at,
-        } as ToolPartEntity;
+function prepareToolPartInsert(
+    kind: ToolLogKind,
+    data: Record<string, unknown>,
+    messageId: number,
+    database: DatabaseExecutor
+) {
+    const { tool_call_id: callId, created_at: createdAt } = data;
+    return database.insert(messageParts).values({
+        message_id: messageId,
+        type: 'tool_call',
+        content: '',
+        sort_order: nextMessagePartSortOrder(messageId),
+        data: JSON.stringify({
+            iteration: 1,
+            output: null,
+            status: 'pending',
+            duration_ms: null,
+            error_message: null,
+            ...(kind === 'builtin'
+                ? {
+                      approval_state: 'none',
+                      approval_summary: null,
+                      conversation_semantic_json: null,
+                      structured_payload_json: null,
+                  }
+                : {}),
+            ...toolPayload(data),
+            toolCallId: callId,
+            toolKind: kind,
+        }),
+        ...(typeof createdAt === 'string' ? { created_at: createdAt } : {}),
     });
 }
+
+type ToolPartPatch = McpToolLogUpdateData | BuiltInToolLogUpdateData;
+
+function toolPartUpdate(kind: ToolLogKind, id: number, patch: ToolPartPatch) {
+    const set: SQL[] = [];
+    const remove: SQL[] = [];
+    for (const [key, value] of Object.entries({ ...toolPayload(patch), toolKind: kind })) {
+        const path = `$.${JSON.stringify(key)}`;
+        const json = JSON.stringify(value);
+        if (json === undefined) remove.push(sql`${path}`);
+        else set.push(sql`${path}, json(${json})`);
+    }
+    // A shallow patch keeps explicit nulls. JSON merge patch would delete them.
+    const source = remove.length
+        ? sql`json_remove(${messageParts.data}, ${sql.join(remove, sql`, `)})`
+        : messageParts.data;
+    return db
+        .update(messageParts)
+        .set({
+            data: sql`json_set(${source}, ${sql.join(set, sql`, `)})`,
+            updated_at: sql`datetime('now')`,
+        })
+        .where(
+            and(
+                eq(messageParts.id, id),
+                eq(messageParts.type, 'tool_call'),
+                eq(messageParts.tool_kind, kind)
+            )
+        );
+}
+
+/** The audit needs a committed acknowledgement without sending the saved payload back. */
+export async function saveToolPartAudit(
+    kind: ToolLogKind,
+    id: number,
+    patch: ToolPartPatch & { requestedName?: string }
+): Promise<boolean> {
+    const row = await toolPartUpdate(kind, id, patch).returning({ id: messageParts.id }).get();
+    return row !== undefined;
+}
+
 export async function updateToolPart(
     kind: ToolLogKind,
     id: number,
-    patch: McpToolLogUpdateData | BuiltInToolLogUpdateData
+    patch: ToolPartPatch
 ): Promise<ToolPartEntity | undefined> {
-    return db.transaction(async (tx) => {
-        const part = await tx
-            .select()
-            .from(messageParts)
-            .where(
-                and(
-                    eq(messageParts.id, id),
-                    eq(messageParts.type, 'tool_call'),
-                    eq(messageParts.tool_kind, kind)
-                )
-            )
-            .get();
-        if (!part) return undefined;
-        const updated = await tx
-            .update(messageParts)
-            .set({
-                data: JSON.stringify({
-                    ...JSON.parse(part.data),
-                    ...toolPayload({ ...patch }),
-                    toolKind: kind,
-                }),
-                updated_at: sql`datetime('now')`,
-            })
-            .where(eq(messageParts.id, id))
-            .returning()
-            .get();
-        if (!updated) return undefined;
-        const parent = await tx
-            .select()
-            .from(messages)
-            .where(eq(messages.id, updated.message_id))
-            .get();
-        return toToolPartEntity(updated, parent!.session_id);
-    });
+    const updated = await toolPartUpdate(kind, id, patch).returning(toolPartReturning).get();
+    return updated ? toToolPartEntity(updated, updated.session_id) : undefined;
 }
 export const toolData = (field: string) =>
     sql`json_extract(${messageParts.data}, ${'$."' + field + '"'})`;

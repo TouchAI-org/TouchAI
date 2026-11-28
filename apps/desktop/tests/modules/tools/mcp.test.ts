@@ -57,6 +57,67 @@ async function fixture() {
 }
 
 describe('given MCP catalogs feed the sole controlled tool registry', () => {
+    it('user sees connected servers in name order and each enabled catalog in tool order', async () => {
+        const { database, connections, tools } = await fixture();
+        try {
+            database.exec(`INSERT INTO mcp_servers (id, name, transport_type, url, enabled)
+                VALUES (2, 'Alpha', 'http', 'https://second.invalid/mcp', 1);`);
+            mockTauriCommand('mcp_list_tools', [
+                { name: 'zebra', input_schema: { type: 'object' } },
+                { name: 'apple', input_schema: { type: 'object' } },
+            ]);
+            await connections.connect(2);
+            expect((await tools.snapshot()).declarations.map(({ name }) => name)).toEqual([
+                'mcp__2__apple',
+                'mcp__2__zebra',
+                'mcp__1__read',
+            ]);
+        } finally {
+            tools.dispose();
+            await connections.dispose();
+        }
+    });
+
+    it('user does not receive a stale catalog when disconnecting while its database read is pending', async () => {
+        const { database, connections, tools } = await fixture();
+        let release!: () => void;
+        let observed!: () => void;
+        const readStarted = new Promise<void>((resolve) => {
+            observed = resolve;
+        });
+        let hold = true;
+        routeQueriesTo(database, {
+            aroundInvoke: async (call, next) => {
+                const result = await next();
+                const sql = (call.payload as { request?: { sql: string } }).request?.sql;
+                if (hold && call.cmd === 'database_query' && sql?.includes('from "mcp_tools"')) {
+                    hold = false;
+                    observed();
+                    await new Promise<void>((resolve) => {
+                        release = resolve;
+                    });
+                }
+                return result;
+            },
+        });
+        const pending = tools.snapshot();
+        try {
+            await readStarted;
+            await connections.disconnect(1);
+            release();
+            expect((await pending).declarations).toEqual([]);
+            await connections.connect(1);
+            expect((await tools.snapshot()).declarations.map(({ name }) => name)).toEqual([
+                'mcp__1__read',
+            ]);
+        } finally {
+            release?.();
+            await pending;
+            tools.dispose();
+            await connections.dispose();
+        }
+    });
+
     it('user retains disabled choices and executes through the advertised schema and timeout binding', async () => {
         const { database, connections, tools } = await fixture();
         try {
@@ -75,6 +136,7 @@ describe('given MCP catalogs feed the sole controlled tool registry', () => {
                     toolName: 'read',
                     arguments: { value: 'original' },
                     timeoutMs: 12000,
+                    executionId: expect.any(String),
                 },
             ]);
             expect(
@@ -108,7 +170,7 @@ describe('given MCP catalogs feed the sole controlled tool registry', () => {
         }
     });
 
-    it('user locally cancels an uncooperative remote effect without receiving late resources', async () => {
+    it('user stops an uncooperative remote effect and native receives the cancellation without late resources', async () => {
         const { connections, tools, resources } = await fixture();
         let admit!: () => void;
         let finish!: (value: unknown) => void;
@@ -121,6 +183,7 @@ describe('given MCP catalogs feed the sole controlled tool registry', () => {
                 finish = resolve;
             });
         });
+        mockTauriCommand('mcp_cancel_tool', true);
         try {
             const controller = new AbortController();
             const pending = (await tools.snapshot()).execute(
@@ -128,12 +191,19 @@ describe('given MCP catalogs feed the sole controlled tool registry', () => {
                 { iteration: 0, signal: controller.signal }
             );
             await admitted;
+            const request = getTauriInvokeCalls('mcp_call_tool')[0]?.payload as {
+                executionId: string;
+            };
             controller.abort();
             expect(await pending).toMatchObject({
                 isError: true,
                 sideEffect: 'unknown',
                 failureCode: 'request_cancelled',
             });
+            expect(typeof request.executionId).toBe('string');
+            expect(getTauriInvokeCalls('mcp_cancel_tool').map(({ payload }) => payload)).toEqual([
+                { executionId: request.executionId },
+            ]);
             finish({
                 success: true,
                 is_error: false,
@@ -160,6 +230,39 @@ describe('given MCP catalogs feed the sole controlled tool registry', () => {
                 'mcp__1__read',
             ]);
         } finally {
+            tools.dispose();
+            await connections.dispose();
+        }
+    });
+
+    it('user can run a tool on the replacement after the previous disconnect returns', async () => {
+        const { connections, tools } = await fixture();
+        let finishDisconnect!: () => void;
+        mockTauriCommand(
+            'mcp_disconnect_server',
+            () =>
+                new Promise<void>((resolve) => {
+                    finishDisconnect = resolve;
+                })
+        );
+        const disconnect = connections.disconnect(1);
+        try {
+            await connections.connect(1);
+            finishDisconnect();
+            await disconnect;
+
+            expect(connections.getStatus(1).status).toBe('connected');
+            expect(
+                await (
+                    await tools.snapshot()
+                ).execute(
+                    { id: 'replacement', name: 'mcp__1__read', arguments: '{}' },
+                    { iteration: 0 }
+                )
+            ).toMatchObject({ isError: false, result: 'fixture result' });
+        } finally {
+            finishDisconnect?.();
+            mockTauriCommand('mcp_disconnect_server', undefined);
             tools.dispose();
             await connections.dispose();
         }

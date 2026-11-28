@@ -1,3 +1,6 @@
+// Load after the fixture installs OS/network boundary mocks, before timed setup.
+await import('@/app/composition/main');
+
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { createAgentWindowFixture, network, response } from '@tests/utils/agentWindow';
 import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
@@ -20,6 +23,73 @@ afterEach(async () => {
 });
 
 describe('given preferences belong to production main and views are bounded clients', () => {
+    it('user opens settings with an unknown saved shell and receives automatic selection', async () => {
+        fixture.database
+            .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
+            .run('bash_shell', 'removed-interpreter');
+        await fixture.window.settings.initialize();
+        expect(fixture.window.toolSettings!.getBashShellPreference()).toBe('auto');
+        expect(
+            fixture.database.prepare("SELECT value FROM settings WHERE key = 'bash_shell'").get()
+        ).toEqual({ value: 'removed-interpreter' });
+    });
+
+    it('user submits an invalid shell choice and keeps the previous preference before saving a valid choice', async () => {
+        await fixture.window.settings.initialize();
+        await fixture.window.toolSettings!.updateBashShellPreference('bash');
+        expect(() =>
+            fixture.window.toolSettings!.updateBashShellPreference('invalid' as 'bash')
+        ).toThrowError(expect.objectContaining({ name: 'ZodError' }));
+        expect(fixture.window.toolSettings!.getBashShellPreference()).toBe('bash');
+        expect(
+            fixture.database.prepare("SELECT value FROM settings WHERE key = 'bash_shell'").get()
+        ).toEqual({ value: 'bash' });
+        await fixture.window.toolSettings!.updateBashShellPreference('pwsh');
+        expect(fixture.window.toolSettings!.getBashShellPreference()).toBe('pwsh');
+    });
+
+    it.each([
+        ['Win32', 'pwsh', 'PowerShell 7'],
+        ['MacIntel', 'zsh', 'Zsh'],
+        ['Linux x86_64', 'sh', 'sh'],
+    ] as const)(
+        'user selects a shell on %s and the next agent request advertises the committed interpreter',
+        async (platform, shell, name) => {
+            vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+            vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
+            await fixture.window.settings.initialize();
+            mockWindows('settings');
+            const client = initializeAgentWindow();
+            try {
+                await client.settings.initialize();
+                await client.toolSettings!.updateBashShellPreference(shell);
+                expect(
+                    fixture.database
+                        .prepare("SELECT value FROM settings WHERE key = 'bash_shell'")
+                        .get()
+                ).toEqual({ value: shell });
+                mockTauriCommand('built_in_tools_default_shell', () => {
+                    throw new Error('Unexpected automatic discovery');
+                });
+                network.replies.push(response('ready with the selected shell'));
+                const task = await fixture.window.api.startTask({
+                    prompt: 'use the selected shell',
+                });
+                expect((await task.completion).response).toBe('ready with the selected shell');
+                const declared = (
+                    network.requests[0]!.tools as {
+                        function: { name: string; description: string };
+                    }[]
+                ).find((tool) => tool.function.name === 'builtin__bash');
+                expect(declared?.function.description).toContain(
+                    `Default shell for this turn: ${name}`
+                );
+            } finally {
+                await client.dispose();
+            }
+        }
+    );
+
     it('user changes a preference in settings and an approved Agent tool sees the same committed value', async () => {
         await fixture.window.settings.initialize();
         mockWindows('settings');

@@ -124,7 +124,9 @@ export async function callE2eBridge(methodName, ...args) {
     }
 }
 
-export async function useIsolatedGlobalShortcut(appRoot) {
+export const E2E_GLOBAL_SHORTCUT = 'Ctrl+Alt+Shift+F12';
+
+export async function useIsolatedGlobalShortcut(appRoot, shortcut = E2E_GLOBAL_SHORTCUT) {
     assertVisible(
         typeof appRoot === 'string' && path.isAbsolute(appRoot),
         'Shortcut fixtures require an isolated E2E application root.'
@@ -142,7 +144,7 @@ export async function useIsolatedGlobalShortcut(appRoot) {
         'Shortcut fixtures must only change their own isolated E2E application.'
     );
 
-    await callE2eBridge('setGlobalShortcut', 'Ctrl+Alt+Shift+F12');
+    await callE2eBridge('setGlobalShortcut', shortcut);
 }
 
 export async function findElementByTestId(testId) {
