@@ -6324,6 +6324,8 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-http"
 version = "2.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c278945f30912c8c32728265c66d16ca1b139509c4874d00579f5c8c5276605a"
 dependencies = [
  "bytes",
  "cookie_store",
