@@ -41,8 +41,8 @@ impl DatabaseContractSource {
         ))
     }
 
-    pub(crate) fn resolve(_app: &tauri::App) -> Result<Self, String> {
-        if cfg!(debug_assertions) {
+    pub(crate) fn resolve() -> Result<Self, String> {
+        if cfg!(all(debug_assertions, not(feature = "ui-preview-webdriver"))) {
             return Self::from_root(resolve_project_database_contract_root()?);
         }
 
@@ -77,9 +77,9 @@ impl DatabaseContractSource {
 
 /// 解析当前构建应使用的数据库契约来源。
 pub(crate) fn resolve_database_contract(
-    app: &tauri::App,
+    _app: &tauri::App,
 ) -> Result<DatabaseContractSource, String> {
-    DatabaseContractSource::resolve(app)
+    DatabaseContractSource::resolve()
 }
 
 fn logical_database_asset_path(segments: &[&str]) -> String {

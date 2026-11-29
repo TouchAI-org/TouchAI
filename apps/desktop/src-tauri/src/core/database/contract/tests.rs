@@ -1,6 +1,39 @@
 use super::*;
 use sqlx::{Connection, SqliteConnection};
 
+#[cfg(feature = "ui-preview-webdriver")]
+#[tokio::test]
+async fn user_given_a_preview_recorded_from_another_checkout_when_loading_storage_then_uses_its_bundled_schema(
+) {
+    let contract = DatabaseContractSource::resolve().expect("preview database contract");
+    let mut connection = SqliteConnection::connect(":memory:")
+        .await
+        .expect("private preview database");
+    migrate_database(&mut connection, &contract)
+        .await
+        .expect("preview migrations");
+    sqlx::query("INSERT INTO session_turns(task_id,prompt_snapshot_json,model_name,provider_name) VALUES('preview','{}','Retained model','Retained provider')")
+        .execute(&mut connection)
+        .await
+        .expect("preview retains historical names");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(
+        contract
+            .read_text(&["artifacts", "storage", "rollup.sql"])
+            .expect("matching storage SQL"),
+    ))
+    .execute(&mut connection)
+    .await
+    .expect("preview usage refresh");
+    let names: (String, String) = sqlx::query_as(
+        "SELECT model_name,provider_name FROM session_turns WHERE task_id='preview'",
+    )
+    .fetch_one(&mut connection)
+    .await
+    .expect("retained history");
+    assert_eq!(names, ("Retained model".into(), "Retained provider".into()));
+    connection.close().await.expect("closed preview fixture");
+}
+
 fn current_contract() -> DatabaseContractSource {
     DatabaseContractSource::from_root(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
