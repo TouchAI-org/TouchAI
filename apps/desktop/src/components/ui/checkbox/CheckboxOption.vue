@@ -49,7 +49,7 @@
 <template>
     <label
         :for="controlId"
-        class="flex items-center text-compact text-text-strong"
+        class="flex items-center text-compact text-text-heading"
         :class="[
             disabled ? 'cursor-default opacity-50' : 'cursor-pointer hover:bg-surface-hover',
             layoutClass,
@@ -82,7 +82,7 @@
         </span>
         <span
             v-if="trailing"
-            class="shrink-0 text-caption whitespace-nowrap text-text-strong tabular-nums"
+            class="shrink-0 text-caption whitespace-nowrap text-text-heading tabular-nums"
         >
             {{ trailing }}
         </span>

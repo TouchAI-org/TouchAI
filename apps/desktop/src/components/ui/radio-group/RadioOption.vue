@@ -45,7 +45,7 @@
     <label
         v-else
         :for="controlId"
-        class="flex items-center justify-between gap-3 rounded-sm py-1.5 text-compact text-text-strong"
+        class="flex items-center justify-between gap-3 rounded-sm py-1.5 text-compact text-text-heading"
         :class="[
             disabled ? 'cursor-default opacity-50' : 'cursor-pointer hover:bg-surface-hover',
             nested ? 'pr-4 pl-11' : 'pr-2 pl-4',
@@ -76,7 +76,7 @@
         </span>
         <span
             v-if="trailing"
-            class="shrink-0 text-caption whitespace-nowrap text-text-strong tabular-nums"
+            class="shrink-0 text-caption whitespace-nowrap text-text-heading tabular-nums"
         >
             {{ trailing }}
         </span>

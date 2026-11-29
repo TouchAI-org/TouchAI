@@ -2,7 +2,6 @@
 
 <script setup lang="ts">
     import { Tooltip } from '@components/ui/tooltip';
-
     /**
      * Donut chart.
      *
@@ -485,9 +484,7 @@
                         type="button"
                         class="flex w-full min-w-0 items-center gap-2.5 rounded-action px-2 py-1.5 text-left transition-colors"
                         :class="
-                            activeKey === item.key
-                                ? 'bg-surface-active'
-                                : 'hover:bg-surface-hover'
+                            activeKey === item.key ? 'bg-surface-active' : 'hover:bg-surface-hover'
                         "
                         v-bind="legendBindings(item.key)"
                     >
@@ -502,7 +499,9 @@
                         >
                             {{ item.label }}
                         </span>
-                        <span class="shrink-0 font-serif text-caption text-text-tertiary tabular-nums">
+                        <span
+                            class="shrink-0 font-serif text-caption text-text-tertiary tabular-nums"
+                        >
                             {{ valueText(item.key, item.value) }}
                         </span>
                         <span

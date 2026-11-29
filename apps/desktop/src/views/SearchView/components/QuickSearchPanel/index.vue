@@ -238,7 +238,11 @@
     }
 
     function assignItemRef(element: Element | ComponentPublicInstance | null, index: number) {
-        const dom = element instanceof Element ? element : element?.$el;
+        const component = element as
+            | (ComponentPublicInstance & { triggerElement?: HTMLElement | null })
+            | null;
+        const dom =
+            element instanceof Element ? element : (component?.triggerElement ?? component?.$el);
         if (dom instanceof HTMLElement) itemRefs.value[index] = dom;
     }
 

@@ -5,6 +5,10 @@ import { ResultItem, ResultPanel } from '@/components/ui/result-panel';
 
 enableAutoUnmount(afterEach);
 
+function rowButton(wrapper: ReturnType<typeof mount>) {
+    return wrapper.get('button[data-slot="result-item"]');
+}
+
 describe('given a transient picker shares the composer surface', () => {
     it('user sees the floating panel on the shared card recipe', () => {
         const wrapper = mount(ResultPanel, { props: { floating: true } });
@@ -225,9 +229,9 @@ describe('given a result row receives a label and caller-owned action', () => {
         expect(wrapper.text()).toContain('Summary');
         expect(wrapper.text()).toContain('A concise summary');
         expect(wrapper.get('[aria-label="Document"]').text()).toBe('D');
-        await wrapper.trigger('click');
+        await rowButton(wrapper).trigger('click');
         expect(wrapper.emitted('click')).toHaveLength(1);
-        await wrapper.trigger('contextmenu');
+        await rowButton(wrapper).trigger('contextmenu');
         expect(wrapper.emitted('contextmenu')).toHaveLength(1);
     });
 
@@ -236,8 +240,8 @@ describe('given a result row receives a label and caller-owned action', () => {
             props: { label: 'Unavailable', disabled: true },
         });
         expect(wrapper.text()).toBe('Unavailable');
-        expect(wrapper.attributes('disabled')).toBeDefined();
-        await wrapper.trigger('click');
+        expect(rowButton(wrapper).attributes('disabled')).toBeDefined();
+        await rowButton(wrapper).trigger('click');
         expect(wrapper.emitted('click')).toBeUndefined();
     });
 
@@ -248,7 +252,7 @@ describe('given a result row receives a label and caller-owned action', () => {
         expect(wrapper.text()).toContain('D:/Reports/Report.md');
         await wrapper.setProps({ layout: 'grid' });
         expect(wrapper.text()).toBe('Report');
-        await wrapper.trigger('click');
+        await rowButton(wrapper).trigger('click');
         expect(wrapper.emitted('click')).toHaveLength(1);
         await wrapper.setProps({ layout: 'list' });
         expect(wrapper.text()).toContain('D:/Reports/Report.md');

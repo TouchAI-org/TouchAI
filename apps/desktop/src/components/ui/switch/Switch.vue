@@ -25,26 +25,23 @@
      *
      * Legacy tone names share the control palette; size remains independent.
      */
-    const switchRootVariants = cva(
-        'focus-visible:data-[state=checked]:bg-primary-hover focus-visible:data-[state=unchecked]:bg-primary/30',
-        {
-            variants: {
-                size: {
-                    sm: 't-toggle-track relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full',
-                    md: 't-toggle-track relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full',
-                    lg: 't-toggle-track relative inline-flex h-5 w-9 items-center rounded-full',
-                },
-                tone: {
-                    default: '',
-                    subtle: '',
-                },
+    const switchRootVariants = cva('', {
+        variants: {
+            size: {
+                sm: 't-toggle-track relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full',
+                md: 't-toggle-track relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full',
+                lg: 't-toggle-track relative inline-flex h-5 w-9 items-center rounded-full',
             },
-            defaultVariants: {
-                size: 'sm',
-                tone: 'default',
+            tone: {
+                default: '',
+                subtle: '',
             },
-        }
-    );
+        },
+        defaultVariants: {
+            size: 'sm',
+            tone: 'default',
+        },
+    });
 
     const switchThumbVariants = cva('t-toggle-thumb rounded-full bg-control-foreground', {
         variants: {
