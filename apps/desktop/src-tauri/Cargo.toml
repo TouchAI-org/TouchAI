@@ -67,7 +67,7 @@ uuid = { version = "1", features = ["v4"] }
 tauri-plugin-fs-pro = "2.4.0"
 tauri-plugin-fs = "2"
 tauri-plugin-process = "2"
-tauri-plugin-http = "2"
+tauri-plugin-http = "~2.9.0"
 tauri-plugin-shell = "2"
 raw-window-handle = "0.6"
 tokio = { version = "1", features = ["full"] }
@@ -124,6 +124,7 @@ opt-level = "z"
 codegen-units = 1
 
 [target.'cfg(windows)'.dependencies]
+process-wrap = { version = "10.0.1", default-features = false, features = ["creation-flags", "job-object", "tokio1"] }
 windows = { version = "0.62", features = [
     "Data_Xml_Dom",
     "Foundation",
@@ -135,6 +136,10 @@ windows = { version = "0.62", features = [
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ProcessSnapshotting",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Kernel",
     "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
@@ -148,6 +153,9 @@ windows = { version = "0.62", features = [
 webview2-com = "0.39.1"
 windows-core = "0.62"
 winreg = "0.55"
+
+[target.'cfg(unix)'.dependencies]
+process-wrap = { version = "10.0.1", default-features = false, features = ["process-group", "tokio1"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"

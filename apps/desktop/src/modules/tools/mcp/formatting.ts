@@ -239,10 +239,12 @@ export function createMcpFormatting(
         promise: Promise<T>,
         timeoutMs: number,
         signal?: AbortSignal,
-        reportedTimeoutMs: number = timeoutMs
+        reportedTimeoutMs: number = timeoutMs,
+        onInterrupt?: () => void
     ): Promise<T> {
         if (signal?.aborted) {
             void promise.catch(() => undefined);
+            onInterrupt?.();
             return Promise.reject(new Error(t('agent.mcp.requestCancelled')));
         }
 
@@ -263,7 +265,12 @@ export function createMcpFormatting(
             };
 
             let timer: ReturnType<typeof setTimeout> | undefined;
-            const onAbort = () => settle(reject, new Error(t('agent.mcp.requestCancelled')));
+            const interrupt = (error: Error) => {
+                if (settled) return;
+                settle(reject, error);
+                onInterrupt?.();
+            };
+            const onAbort = () => interrupt(new Error(t('agent.mcp.requestCancelled')));
 
             // 清理所有竞争资源：定时器和中止监听器
             const cleanup = () => {
@@ -282,8 +289,7 @@ export function createMcpFormatting(
             if (timeoutMs > 0 && timeoutMs <= MAX_TIMER_MS) {
                 timer = setTimeout(
                     () =>
-                        settle(
-                            reject,
+                        interrupt(
                             new Error(t('agent.mcp.toolTimeout', { timeoutMs: reportedTimeoutMs }))
                         ),
                     timeoutMs
@@ -294,7 +300,7 @@ export function createMcpFormatting(
             if (signal && !signal.aborted) {
                 signal.addEventListener('abort', onAbort, { once: true });
             } else if (signal?.aborted) {
-                settle(reject, new Error(t('agent.mcp.requestCancelled')));
+                onAbort();
             }
         });
     }

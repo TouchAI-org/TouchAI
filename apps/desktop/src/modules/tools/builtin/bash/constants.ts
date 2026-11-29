@@ -7,6 +7,7 @@ import {
     optionalTrimmedStringSchema,
     z,
 } from '../../execution/schema';
+import type { BashShellPreference } from './shellPreference';
 
 export const BASH_TOOL_NAME = 'Bash';
 
@@ -50,6 +51,7 @@ export interface BashCommandContext {
     command: string;
     workingDirectory: string;
     rawOutput: boolean;
+    shell?: Exclude<BashShellPreference, 'auto'>;
 }
 
 /**
@@ -62,11 +64,12 @@ export const DEFAULT_BASH_TOOL_CONFIG: BashToolConfig = {
     // 与参考实现保持一致的前台默认值：2 分钟。
     timeoutMs: BASH_TOOL_TIMEOUT_MAX_MS,
     maxOutputChars: 12000,
-    compactOutput: false,
+    compactOutput: true,
 };
 
 export const bashCommandContextSchema = z.object({
     command: nonEmptyTrimmedStringSchema,
+    shell: z.enum(['bash', 'zsh', 'sh', 'pwsh', 'powershell']).optional(),
     workingDirectory: optionalTrimmedStringSchema,
     rawOutput: z.boolean().optional(),
 });
@@ -133,24 +136,26 @@ export const HIGH_RISK_RULES: Array<{ pattern: RegExp; reason: string }> = [
  */
 export const BASH_TOOL_DESCRIPTION = [
     'Execute terminal commands in the real local environment.',
-    'Platform: Windows.',
-    'Shell: Windows PowerShell (`powershell.exe` run with `-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command`).',
-    'Use PowerShell syntax, cmdlets, and Windows paths instead of bash/sh syntax.',
+    'The default interpreter is selected from the user settings before command generation. Use the syntax of the default shell advertised for this turn.',
+    'Select `shell` explicitly when a script requires a different supported interpreter. An unavailable explicit interpreter fails; commands are never retried in another shell. Bash, Zsh and sh run without automatic RTK rewriting.',
     'For multiline text in PowerShell, prefer here-strings such as `@\'...\'@` or `@"..."@` instead of `\\n` escape sequences.',
-    '`rg` (ripgrep) is available on PATH. For content/code search, ALWAYS use `rg` instead of `Select-String`, `findstr`, or reading files manually — ripgrep is faster, respects .gitignore, and supports regex.',
-    'Common rg examples: `rg "pattern" src/`, `rg -t ts "pattern"`, `rg --json "pattern" src/`, `rg -g "*.ts" "pattern"`.',
+    'For content/code search, use the bundled `rg` (ripgrep) in `command` with any CLI options required. It is available on PATH in each shell. Existing command timeouts and output limits apply.',
 ].join(' ');
 
 /**
  * 暴露给模型的 Bash 工具输入 schema。
  */
+export const BASH_SHELL_INPUT_SCHEMA = {
+    type: 'string' as const,
+    description:
+        'Available script interpreter; omit to use the default advertised for this turn. pwsh is PowerShell 7, powershell is Windows PowerShell 5.1. sh uses POSIX syntax.',
+};
 export const BASH_TOOL_INPUT_SCHEMA: AiToolDefinition['input_schema'] = {
     type: 'object',
     properties: {
         command: {
             type: 'string',
-            description:
-                'The Windows PowerShell command to execute. Use PowerShell syntax. For multiline text, prefer here-strings instead of `\\n` escape sequences.',
+            description: 'The script to execute using the selected shell.',
         },
         reason: {
             type: 'string',
@@ -164,7 +169,7 @@ export const BASH_TOOL_INPUT_SCHEMA: AiToolDefinition['input_schema'] = {
         rawOutput: {
             type: 'boolean',
             description:
-                'Default false: command output is compressed to essential information. Set to true if the compressed output is missing information you need — this returns the raw, unfiltered result (WILL RERUN).',
+                'Skip automatic RTK compression for this PowerShell call. Use for scripts containing only native cmdlets such as Write-Output, or when exact output matters. If the command ran before, this runs it again. Output limits still apply.',
             default: false,
         },
     },

@@ -2,13 +2,15 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import CustomSelect from '@components/CustomSelect.vue';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
-    import { onUnmounted } from 'vue';
+    import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
-    import { useToolSettingsApi } from '@/app/api/settings/tools';
+    import { type BashShellPreference, useToolSettingsApi } from '@/app/api/settings/tools';
     import { t } from '@/i18n';
+    import { detectDesktopPlatform } from '@/utils/platform';
 
     import type { BashApprovalMode, BashToolConfig } from '../types';
     interface Props {
@@ -23,10 +25,72 @@
     const props = defineProps<Props>();
     const emit = defineEmits<Emits>();
     const settings = useToolSettingsApi();
+    const platform = detectDesktopPlatform();
     let disposed = false;
+    const shellPreference = ref(settings.getBashShellPreference());
+    const availableShells = ref<Exclude<BashShellPreference, 'auto'>[]>([]);
+    const shellReady = ref(false);
+    const savingShell = ref(false);
+    const shellError = ref('');
+    const effectiveShellPreference = computed(() =>
+        shellPreference.value !== 'auto' && availableShells.value.includes(shellPreference.value)
+            ? shellPreference.value
+            : 'auto'
+    );
+    const shellOptions = computed(() =>
+        (['auto', ...availableShells.value] as const).map((value) => ({
+            value,
+            label: t(
+                `settings.builtInTools.bash.shell.${
+                    value === 'bash' && platform === 'windows' ? 'gitBash' : value
+                }`
+            ),
+        }))
+    );
+    const unsubscribeShell = settings.subscribe(() => {
+        if (!disposed && !savingShell.value)
+            shellPreference.value = settings.getBashShellPreference();
+    });
+    onMounted(async () => {
+        try {
+            const [, available] = await Promise.all([
+                settings.initialize(),
+                settings.availableBashShells(),
+            ]);
+            if (disposed) return;
+            availableShells.value = available;
+            shellPreference.value = settings.getBashShellPreference();
+            shellReady.value = true;
+        } catch (error) {
+            if (disposed) return;
+            log.error('[BashToolConfig] Failed to load shell preference:', error);
+            shellError.value = t('settings.builtInTools.bash.shellLoadFailed');
+        }
+    });
     onUnmounted(() => {
         disposed = true;
+        unsubscribeShell();
     });
+
+    async function updateShell(value: BashShellPreference) {
+        if (disposed || props.disabled || !shellReady.value || savingShell.value) return;
+        if (value !== 'auto' && !availableShells.value.includes(value)) return;
+        savingShell.value = true;
+        shellPreference.value = value;
+        shellError.value = '';
+        try {
+            await settings.updateBashShellPreference(value);
+        } catch (error) {
+            if (disposed) return;
+            log.error('[BashToolConfig] Failed to save shell preference:', error);
+            shellError.value = t('settings.builtInTools.bash.shellSaveFailed');
+        } finally {
+            if (!disposed) {
+                shellPreference.value = settings.getBashShellPreference();
+                savingShell.value = false;
+            }
+        }
+    }
 
     const approvalModeOptions: Array<{
         value: BashApprovalMode;
@@ -163,6 +227,25 @@
             </div>
 
             <div class="mt-5 space-y-4">
+                <div class="space-y-1.5">
+                    <label
+                        for="bash-default-shell"
+                        class="block text-sm font-medium text-text-secondary"
+                    >
+                        {{ t('settings.builtInTools.bash.defaultShell') }}
+                    </label>
+                    <CustomSelect
+                        id="bash-default-shell"
+                        trigger-test-id="bash-default-shell"
+                        :model-value="effectiveShellPreference"
+                        :options="shellOptions"
+                        :disabled="disabled || !shellReady || savingShell"
+                        @update:model-value="updateShell"
+                    />
+                    <p v-if="shellError" role="alert" class="text-sm text-text-danger">
+                        {{ shellError }}
+                    </p>
+                </div>
                 <div>
                     <label class="block text-sm font-medium text-neutral-700">
                         {{ t('settings.builtInTools.bash.defaultWorkingDirectory') }}
@@ -226,7 +309,6 @@
                                 type="text"
                                 spellcheck="false"
                                 class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
-                                placeholder="D:\\Project\\TouchAI"
                             />
                             <button
                                 type="button"

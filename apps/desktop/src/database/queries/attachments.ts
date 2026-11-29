@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { type DatabaseExecutor, db } from '../index';
 import { attachments, messageParts, messages } from '../schema';
 import type { AttachmentCreateData, AttachmentEntity, MessageAttachmentCreateData } from '../types';
+import { nextMessagePartSortOrder } from './messageParts';
 
 export interface MessageAttachmentRow extends AttachmentEntity {
     message_id: number;
@@ -58,12 +59,6 @@ export async function createMessageAttachment(
     data: MessageAttachmentCreateData,
     database: DatabaseExecutor = db
 ): Promise<void> {
-    if (database === db) return db.transaction((tx) => createMessageAttachment(data, tx));
-    const maximum = await database
-        .select({ value: sql<number>`coalesce(max(${messageParts.sort_order}), -1)`.as('value') })
-        .from(messageParts)
-        .where(eq(messageParts.message_id, data.message_id))
-        .get();
     await database
         .insert(messageParts)
         .values({
@@ -76,7 +71,7 @@ export async function createMessageAttachment(
                 ...(data.tool_call_id ? { toolCallId: data.tool_call_id } : {}),
                 ...(data.tool_kind ? { toolKind: data.tool_kind } : {}),
             }),
-            sort_order: (maximum?.value ?? -1) + 1,
+            sort_order: nextMessagePartSortOrder(data.message_id),
             ...(data.created_at ? { created_at: data.created_at } : {}),
         })
         .run();

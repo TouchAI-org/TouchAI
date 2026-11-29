@@ -66,6 +66,18 @@ function streamedFinishReasons(body) {
 }
 
 describe('user runs isolated native agent regressions', () => {
+    it('user starts with the selected isolated shortcut when another fixture owns the default', async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'touchai-agent-shortcut-'));
+        cleanups.push(() => fs.rmSync(directory, { recursive: true, force: true }));
+        const fixture = await createAgentFixture(directory, {
+            globalShortcut: 'Ctrl+Alt+Shift+F11',
+        });
+        cleanups.push(() => fixture.close());
+        expect(fixture.query("SELECT value FROM settings WHERE key='global_shortcut'")).toEqual([
+            { value: 'Ctrl+Alt+Shift+F11' },
+        ]);
+    });
+
     it('user gets a current isolated database when the native fixture starts', async () => {
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'touchai-agent-fixture-'));
         cleanups.push(() => fs.rmSync(directory, { recursive: true, force: true }));

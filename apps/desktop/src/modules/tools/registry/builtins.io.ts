@@ -2,8 +2,11 @@ import {
     createBuiltInTool,
     findAllBuiltInTools,
     findBuiltInToolByToolId,
+    findEnabledBuiltInTools,
     touchBuiltInToolLastUsed,
 } from '@database/queries/builtInTools';
+
+import type { BuiltInToolEntity } from '@/database/types';
 
 import type { ToolInvocationScope, ToolRegistration } from '../contracts';
 import type {
@@ -55,6 +58,18 @@ function executionContext(scope: ToolInvocationScope): BaseBuiltInToolExecutionC
 /** Descriptors and their configuration live in this single Desktop registry. */
 export function createBuiltinRegistrations(input: BuiltInToolGroup) {
     const descriptors = [...input];
+    const configsByBatch = new WeakMap<object, Promise<Map<string, BuiltInToolEntity>>>();
+    async function configForTurn(id: BuiltInToolId, batch?: object) {
+        if (!batch) return findBuiltInToolByToolId(id);
+        let configs = configsByBatch.get(batch);
+        if (!configs) {
+            configs = findEnabledBuiltInTools().then(
+                (rows) => new Map(rows.map((row) => [row.tool_id, row]))
+            );
+            configsByBatch.set(batch, configs);
+        }
+        return (await configs).get(id);
+    }
     const ids = new Set<string>();
     for (const descriptor of descriptors) {
         if (ids.has(descriptor.id))
@@ -67,8 +82,8 @@ export function createBuiltinRegistrations(input: BuiltInToolGroup) {
         ...(descriptor.id === 'upgrade_model' || descriptor.id === 'activate_skill'
             ? { controlIntent: descriptor.id }
             : {}),
-        async prepare(preparation) {
-            const row = await findBuiltInToolByToolId(descriptor.id);
+        async prepare(preparation, batch) {
+            const row = await configForTurn(descriptor.id, batch);
             if (row?.enabled !== 1) return null;
             const config = structuredClone(descriptor.parseConfig(row.config_json));
             const tool = await descriptor.prepareForTurn(config, preparation);

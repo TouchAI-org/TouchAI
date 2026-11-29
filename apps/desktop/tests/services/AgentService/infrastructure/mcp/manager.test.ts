@@ -92,6 +92,7 @@ describe('given saved MCP servers and native connections', () => {
                 toolName: 'read_file',
                 arguments: { path: 'README.md' },
                 timeoutMs: 30000,
+                executionId: expect.any(String),
             },
         ]);
     });

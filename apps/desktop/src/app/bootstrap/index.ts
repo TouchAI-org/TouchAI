@@ -152,9 +152,10 @@ function setupLinkInterceptor(): void {
 /** Optional startup work does not delay paint; its lifetime ends with main. */
 function scheduleModelMetadataRefresh(
     api: ModelMetadataApi,
-    initialized: Promise<unknown>
+    initialized: Promise<boolean>
 ): () => void {
     const lifetime = new AbortController();
+    let timer: number | undefined;
     const runRefresh = () => {
         if (lifetime.signal.aborted) return;
         void api.refresh({ signal: lifetime.signal }).catch((error) => {
@@ -162,9 +163,15 @@ function scheduleModelMetadataRefresh(
                 log.warn('[Bootstrap] Failed to refresh model metadata:', error);
         });
     };
+    const start = () => {
+        if (lifetime.signal.aborted) return;
+        runRefresh();
+        timer = window.setInterval(runRefresh, MODEL_METADATA_REFRESH_INTERVAL_MS);
+    };
     // A failed optional seed is already reported by the startup capability.
-    void initialized.then(runRefresh, runRefresh);
-    const timer = window.setInterval(runRefresh, MODEL_METADATA_REFRESH_INTERVAL_MS);
+    void initialized.then((enabled) => {
+        if (enabled) start();
+    }, start);
     return () => {
         lifetime.abort();
         window.clearInterval(timer);
@@ -317,9 +324,11 @@ export async function initializeApp() {
     if (!settingsWindow && getCurrentWindowLabel() === 'main') {
         // 后台能力：工具补种、Bash 预热、元数据同步。
         // 启动阶段不 await；首帧后的请求由能力就绪门按需等待。
-        const metadataInitialization = isE2eTestMode().then((testMode) =>
-            testMode ? undefined : agentWindow.initializeModelMetadata()
-        );
+        const metadataInitialization = isE2eTestMode().then(async (testMode) => {
+            if (testMode) return false;
+            await agentWindow.initializeModelMetadata();
+            return true;
+        });
         agentWindow.capabilities.register('model-metadata', metadataInitialization);
 
         if (getCurrentWindowLabel() === 'main') {

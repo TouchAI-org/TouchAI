@@ -219,14 +219,33 @@ pub async fn mcp_call_tool(
     tool_name: String,
     arguments: serde_json::Value,
     timeout_ms: Option<u64>,
+    execution_id: String,
     traceparent: Option<String>,
 ) -> Result<McpToolCallResponse, String> {
+    let execution_id =
+        uuid::Uuid::parse_str(&execution_id).map_err(|_| "Invalid MCP execution ID".to_string())?;
     with_traceparent(
         traceparent,
         "mcp.call_tool",
-        client_manager.call_tool(server_id, tool_name, arguments, timeout_ms),
+        client_manager.call_tool(
+            server_id,
+            tool_name,
+            arguments,
+            timeout_ms,
+            execution_id.to_string(),
+        ),
     )
     .await
+}
+
+#[tauri::command]
+pub fn mcp_cancel_tool(
+    client_manager: State<'_, McpClientManager>,
+    execution_id: String,
+) -> Result<bool, String> {
+    let execution_id =
+        uuid::Uuid::parse_str(&execution_id).map_err(|_| "Invalid MCP execution ID".to_string())?;
+    Ok(client_manager.cancel_tool(&execution_id.to_string()))
 }
 
 #[tauri::command]

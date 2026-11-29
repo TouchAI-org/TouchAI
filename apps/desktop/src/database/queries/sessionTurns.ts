@@ -48,13 +48,19 @@ export const createSessionTurn = async (
 export const updateSessionTurn = async ({
     id,
     turnPatch,
+    usagePatch,
     database = db,
 }: {
     id: number;
     turnPatch: SessionTurnUpdateData;
+    usagePatch?: SessionTurnUsagePatch;
     database?: DatabaseExecutor;
 }): Promise<void> => {
-    await database.update(sessionTurns).set(turnPatch).where(eq(sessionTurns.id, id)).run();
+    await database
+        .update(sessionTurns)
+        .set({ ...turnPatch, ...usagePatch })
+        .where(eq(sessionTurns.id, id))
+        .run();
 };
 
 export const appendSessionTurnInputSnapshot = async ({

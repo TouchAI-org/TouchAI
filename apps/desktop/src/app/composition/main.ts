@@ -3,6 +3,7 @@ import type { AgentEvent, AgentHost, AgentStartInput } from '@touchai/agent-core
 
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
 import type { PrivacyApi } from '@/app/api/privacy';
+import type { ToolSettingsApi } from '@/app/api/settings/tools';
 import { createAgentAnalytics } from '@/app/workflows/agent/analytics';
 import { createAgentHistoryQueries } from '@/app/workflows/agent/history';
 import { createMainAgentWorkflow } from '@/app/workflows/agent/host';
@@ -109,6 +110,7 @@ export function assembleDesktopMainAgent(input: {
     analytics: AnalyticsSink;
     beforeStart(): Promise<void>;
     settings: Pick<SettingsApi, 'initialize' | 'readEffectiveValue' | 'mutate'>;
+    toolSettings: Pick<ToolSettingsApi, 'getBashShellPreference'>;
 }) {
     requireMainExecutionHost();
     const dataManagement = assembleDataManagement();
@@ -120,6 +122,7 @@ export function assembleDesktopMainAgent(input: {
         mutate: input.settings.mutate.bind(input.settings),
     });
     const tools = assembleMainTools({
+        getBashShellPreference: input.toolSettings.getBashShellPreference.bind(input.toolSettings),
         models: { resolve: bindings.resolveTarget, isAvailable: bindings.isAvailable },
         settings: {
             async read(key) {

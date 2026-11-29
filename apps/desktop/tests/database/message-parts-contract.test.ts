@@ -135,11 +135,13 @@ describe('when conversations are stored as ordered message parts', () => {
         expect(
             await findToolParts('builtin', eq(messageParts.tool_call_id, 'call-renamed'))
         ).toHaveLength(1);
-        const writes = getTauriInvokeCalls('database_tx_query')
+        const writes = getTauriInvokeCalls()
+            .filter(({ cmd }) => cmd === 'database_query' || cmd === 'database_tx_query')
             .map((call) => (call.payload as { request: { sql: string } }).request.sql)
             .filter((sql) => /^(insert|update)/i.test(sql));
+        expect(writes.length).toBeGreaterThan(0);
         for (const sql of writes) {
-            const assignment = sql.split(/returning/i)[0]!;
+            const assignment = sql.split(/\b(?:where|returning)\b/i)[0]!;
             expect(assignment).not.toMatch(/"(tool_call_id|tool_kind|attachment_id)"/);
         }
     });
@@ -153,21 +155,26 @@ describe('when conversations are stored as ordered message parts', () => {
             tool_call_id: 'owned-call',
             tool_id: 'shell',
             input: '{}',
+            error_message: 'previous error',
             created_at: '2026-10-01 00:00:00',
         });
         const patch = {
             status: 'success' as const,
-            output: 'Done',
+            output: '{"text":"Done"}',
+            error_message: null,
             message_id: 2,
             created_at: '2026-10-02 00:00:00',
         };
         const updated = await updateToolPart('builtin', created.id, patch);
         expect(updated).toMatchObject({
             id: created.id,
+            session_id: 1,
             message_id: 1,
             created_at: '2026-10-01 00:00:00',
+            input: '{}',
             status: 'success',
-            output: 'Done',
+            output: '{"text":"Done"}',
+            error_message: null,
         });
     });
 

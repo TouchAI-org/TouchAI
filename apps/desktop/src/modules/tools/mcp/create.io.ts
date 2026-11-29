@@ -6,8 +6,8 @@ import {
     updateMcpServer,
 } from '@database/queries/mcpServers';
 import {
-    findEnabledMcpToolsByServerId,
-    findMcpToolByServerIdAndName,
+    findEnabledMcpServerForTool,
+    findEnabledMcpToolsByServerIds,
     findMcpToolsByServerId,
 } from '@database/queries/mcpTools';
 import { mcpTools } from '@database/schema';
@@ -53,7 +53,7 @@ export function createMcpConnections(input: McpConnectionsOptions) {
     const statuses = new Map<number, { status: McpConnectionStatus; error: string | null }>();
     const generations = new Map<number, number>();
     const implementations = new Map<number, string>();
-    const ownedConnections = new Set<number>();
+    const ownedConnections = new Map<number, symbol>();
     const effects = new Set<AbortController>();
     const listeners = new Set<(event: McpConnectionEvent) => void>();
     let disposed = false;
@@ -141,7 +141,7 @@ export function createMcpConnections(input: McpConnectionsOptions) {
         const server = structuredClone(stored);
         invalidate(serverId);
         updateStatus(serverId, 'connecting');
-        ownedConnections.add(serverId);
+        ownedConnections.set(serverId, Symbol());
         try {
             await mcp.connectServer(
                 {
@@ -194,11 +194,22 @@ export function createMcpConnections(input: McpConnectionsOptions) {
     async function disconnect(serverId: number): Promise<void> {
         requireLive();
         invalidate(serverId);
-        await mcp.disconnectServer(serverId);
-        ownedConnections.delete(serverId);
+        const owner = ownedConnections.get(serverId);
+        const implementation = implementations.get(serverId);
+        // Prevent a new binding from preparing against the connection being closed.
         implementations.delete(serverId);
-        await persistError(serverId, null);
+        try {
+            await mcp.disconnectServer(serverId);
+        } catch (error) {
+            if (!disposed && implementation && ownedConnections.get(serverId) === owner) {
+                implementations.set(serverId, implementation);
+            }
+            throw error;
+        }
+        if (disposed || ownedConnections.get(serverId) !== owner) return;
+        ownedConnections.delete(serverId);
         updateStatus(serverId, 'disconnected');
+        await persistError(serverId, null);
     }
     async function refresh(serverId?: number): Promise<McpConnectionEvent[]> {
         requireLive();
@@ -230,11 +241,9 @@ export function createMcpConnections(input: McpConnectionsOptions) {
             generation(server.id) !== capturedGeneration
         )
             return false;
-        const current = await findMcpServerById(server.id);
-        const tool = await findMcpToolByServerIdAndName(server.id, name);
+        const current = await findEnabledMcpServerForTool(server.id, name);
         return (
-            current?.enabled === 1 &&
-            tool?.enabled === 1 &&
+            current !== undefined &&
             implementationKey(current) === implementationKey(server) &&
             implementations.get(server.id) === implementationKey(server) &&
             !disposed &&
@@ -270,11 +279,17 @@ export function createMcpConnections(input: McpConnectionsOptions) {
         try {
             if (disposed || controller.signal.aborted)
                 throw new Error(t('agent.mcp.requestCancelled'));
+            const executionId = crypto.randomUUID();
             const response = await formatting.raceWithTimeoutAndSignal(
-                mcp.callTool(server.id, name, args, nativeTimeout),
+                mcp.callTool(server.id, name, args, { executionId, timeoutMs: nativeTimeout }),
                 nativeTimeout === undefined ? timeout : nativeTimeout + MCP_TIMEOUT_GUARD_GRACE_MS,
                 controller.signal,
-                timeout
+                timeout,
+                () => {
+                    void mcp.cancelTool(executionId).catch((error) => {
+                        report('[MCP] Tool cancellation failed', error);
+                    });
+                }
             );
             if (disposed || controller.signal.aborted)
                 throw new Error(t('agent.mcp.requestCancelled'));
@@ -331,6 +346,7 @@ export function createMcpConnections(input: McpConnectionsOptions) {
         async prepareTools(): Promise<readonly McpToolRegistration[]> {
             requireLive();
             const registrations: McpToolRegistration[] = [];
+            const connected = [];
             for (const source of await findEnabledMcpServers()) {
                 if (
                     status(source.id) !== 'connected' ||
@@ -339,15 +355,26 @@ export function createMcpConnections(input: McpConnectionsOptions) {
                     continue;
                 const server = structuredClone(source);
                 const capturedGeneration = generation(server.id);
-                const tools = await findEnabledMcpToolsByServerId(server.id);
-                requireLive();
+                connected.push({ server, capturedGeneration });
+            }
+            const catalog = await findEnabledMcpToolsByServerIds(
+                connected.map(({ server }) => server.id)
+            );
+            requireLive();
+            const byServer = new Map<number, typeof catalog>();
+            for (const tool of catalog) {
+                const tools = byServer.get(tool.server_id);
+                if (tools) tools.push(tool);
+                else byServer.set(tool.server_id, [tool]);
+            }
+            for (const { server, capturedGeneration } of connected) {
                 if (
                     status(server.id) !== 'connected' ||
                     generation(server.id) !== capturedGeneration ||
                     implementations.get(server.id) !== implementationKey(server)
                 )
                     continue;
-                for (const tool of tools) {
+                for (const tool of byServer.get(server.id) ?? []) {
                     const name = `mcp__${server.id}__${tool.name}`;
                     const originalName = tool.name;
                     const declaration: ToolDeclaration = {
@@ -383,7 +410,7 @@ export function createMcpConnections(input: McpConnectionsOptions) {
             for (const controller of effects) controller.abort();
             listeners.clear();
             const pending = Promise.allSettled(
-                [...ownedConnections].map((id) => mcp.disconnectServer(id))
+                [...ownedConnections.keys()].map((id) => mcp.disconnectServer(id))
             ).then((results) => {
                 const failed = results.find((result) => result.status === 'rejected');
                 if (failed?.status === 'rejected') throw failed.reason;

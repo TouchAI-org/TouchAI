@@ -107,6 +107,15 @@ export const createMessageParts = async (
     await database.insert(messageParts).values(parts).run();
 };
 
+/** Use inside an INSERT so SQLite chooses the position under the same write lock. */
+export function nextMessagePartSortOrder(messageId: number) {
+    return sql<number>`(
+        SELECT coalesce(max(${messageParts.sort_order}), -1) + 1
+        FROM ${messageParts}
+        WHERE ${messageParts.message_id} = ${messageId}
+    )`;
+}
+
 /**
  * 在消息末尾追加一条片段，sort_order 由当前最大序号推导。
  *
@@ -117,20 +126,12 @@ export const appendMessagePart = async (
     part: Omit<MessagePartCreateData, 'message_id' | 'sort_order'>,
     database: DatabaseExecutor = db
 ): Promise<MessagePartEntity> => {
-    if (database === db) return db.transaction((tx) => appendMessagePart(messageId, part, tx));
-    const maximum = await database
-        .select({
-            value: sql<number>`coalesce(max(${messageParts.sort_order}), -1)`.as('value'),
-        })
-        .from(messageParts)
-        .where(eq(messageParts.message_id, messageId))
-        .get();
     const inserted = await database
         .insert(messageParts)
         .values({
             ...part,
             message_id: messageId,
-            sort_order: (maximum?.value ?? -1) + 1,
+            sort_order: nextMessagePartSortOrder(messageId),
         })
         .returning()
         .get();
@@ -142,36 +143,35 @@ export const appendMessagePart = async (
     return inserted;
 };
 
-/**
- * 合并片段 data 的 JSON 字段；调用方负责事务边界。
- */
-export const mergeMessagePartData = async (
-    partId: number,
-    patch: Record<string, unknown>,
-    database: DatabaseExecutor = db
-): Promise<MessagePartEntity | undefined> => {
-    if (database === db) return db.transaction((tx) => mergeMessagePartData(partId, patch, tx));
-    const part = await database
-        .select()
-        .from(messageParts)
-        .where(eq(messageParts.id, partId))
-        .get();
-    if (!part) {
-        return undefined;
-    }
-
-    const data = JSON.stringify({
-        ...(JSON.parse(part.data) as Record<string, unknown>),
-        ...patch,
-    });
-    await database
+/** Update the canonical output without reading or rewriting the audit fields in JS. */
+export function setToolCallPartOutput(
+    target: { partId: number; messageId: number | null; callId?: string | null; output: string },
+    database: DatabaseExecutor
+) {
+    return database
         .update(messageParts)
-        .set({ data, updated_at: sql`datetime('now')` })
-        .where(eq(messageParts.id, partId))
-        .run();
-
-    return { ...part, data };
-};
+        .set({
+            data: sql`json_set(${messageParts.data}, '$.output', ${target.output})`,
+            updated_at: sql`datetime('now')`,
+        })
+        .where(
+            and(
+                eq(messageParts.id, target.partId),
+                eq(messageParts.type, 'tool_call'),
+                target.messageId === null
+                    ? undefined
+                    : eq(messageParts.message_id, target.messageId),
+                target.callId ? eq(messageParts.tool_call_id, target.callId) : undefined,
+                sql`json_type(${messageParts.data}) = 'object'`
+            )
+        )
+        .returning({
+            message_id: messageParts.message_id,
+            tool_call_id: messageParts.tool_call_id,
+            tool_kind: messageParts.tool_kind,
+        })
+        .get();
+}
 
 /**
  * 正文仅存于 parts；摘要等 SQL 读路径按原始顺序派生，不再保存第二份全文。

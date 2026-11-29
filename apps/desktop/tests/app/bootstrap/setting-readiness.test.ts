@@ -12,14 +12,14 @@ afterEach(async () => {
 });
 
 function pausedPreferences() {
-    let reading = false;
+    const reading = Promise.withResolvers<void>();
     const waiting = new Promise<void>((resolve) => {
         releaseRead = resolve;
     });
     fixture = createAgentWindowFixture('main', undefined, {
         beforeQuery({ sql }) {
             if (sql.startsWith('select') && sql.includes('from "settings"')) {
-                reading = true;
+                reading.resolve();
                 return waiting;
             }
         },
@@ -30,7 +30,7 @@ function pausedPreferences() {
     fixture.database
         .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
         .run('start_minimized', 'false');
-    return { ...fixture, reading: () => reading };
+    return { ...fixture, reading: reading.promise };
 }
 
 describe('given the production Agent waits for its existing preference owner', () => {
@@ -44,7 +44,12 @@ describe('given the production Agent waits for its existing preference owner', (
             response('the saved preference is active')
         );
         const pending = main.window.api.startTask({ prompt: 'read my saved scroll preference' });
-        await expect.poll(main.reading).toBe(true);
+        await Promise.race([
+            main.reading,
+            pending.then(() => {
+                throw new Error('Task started before its saved preferences were read');
+            }),
+        ]);
         expect(network.requests).toEqual([]);
         expect(main.window.api.listActiveTasks()).toEqual([]);
 
@@ -63,7 +68,7 @@ describe('given the production Agent waits for its existing preference owner', (
             signal: cancellation.signal,
         });
         const failure = expect(pending).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' });
-        await expect.poll(main.reading).toBe(true);
+        await main.reading;
         cancellation.abort();
         await failure;
         releaseRead!();

@@ -7,7 +7,9 @@ import {
     deleteMcpTool,
     deleteMcpToolsByServerId,
     findAllMcpTools,
+    findEnabledMcpServerForTool,
     findEnabledMcpToolsByServerId,
+    findEnabledMcpToolsByServerIds,
     findMcpToolById,
     findMcpToolByServerIdAndName,
     findMcpToolsByServerId,
@@ -77,6 +79,46 @@ afterEach(() => {
 });
 
 describe('user sees the tools a server exposes', () => {
+    it('user prepares multiple connected catalogs and receives only their enabled tools in stable order', async () => {
+        const database = openDatabase();
+        routeQueriesTo(database);
+        seed(database);
+        database.exec(`INSERT INTO mcp_servers (id, name, transport_type, enabled)
+            VALUES (3, 'offline', 'http', 1);
+            INSERT INTO mcp_tools (server_id, name, input_schema, enabled)
+            VALUES (3, 'hidden', '{}', 1), (1, 'another', '{}', 1);`);
+        expect(
+            (await findEnabledMcpToolsByServerIds([2, 1])).map(({ server_id, name }) => [
+                server_id,
+                name,
+            ])
+        ).toEqual([
+            [1, 'another'],
+            [1, 'read_file'],
+            [2, 'query'],
+        ]);
+        expect(await findEnabledMcpToolsByServerIds([])).toEqual([]);
+        expect(await findEnabledMcpToolsByServerIds([99])).toEqual([]);
+    });
+
+    it('user authorizes a tool only while both the server and that tool remain enabled', async () => {
+        const database = openDatabase();
+        routeQueriesTo(database);
+        seed(database);
+        expect(await findEnabledMcpServerForTool(1, 'read_file')).toMatchObject({
+            id: 1,
+            name: 'filesystem',
+        });
+        expect(await findEnabledMcpServerForTool(1, 'write_file')).toBeUndefined();
+        expect(await findEnabledMcpServerForTool(1, 'query')).toBeUndefined();
+        database.exec('UPDATE mcp_servers SET enabled = 0 WHERE id = 1');
+        expect(await findEnabledMcpServerForTool(1, 'read_file')).toBeUndefined();
+        database.exec(
+            'UPDATE mcp_servers SET enabled = 1 WHERE id = 1; DELETE FROM mcp_tools WHERE id = 1'
+        );
+        expect(await findEnabledMcpServerForTool(1, 'read_file')).toBeUndefined();
+    });
+
     it('user gets every tool across all servers', async () => {
         const database = openDatabase();
         routeQueriesTo(database);

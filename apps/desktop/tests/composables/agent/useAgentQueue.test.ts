@@ -3,12 +3,16 @@ import {
     network,
     response,
     streamingResponse,
+    waitForGenerationRequests,
 } from '@tests/utils/agentWindow';
 import { mountComposable } from '@tests/utils/composables';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { agentApiKey } from '@/app/api/agent';
 import { useAgent } from '@/composables/agent/useAgent';
+
+// Compile the host after network mocks are installed, before timed fixture setup.
+await import('@/app/composition/main');
 
 let fixture: ReturnType<typeof createAgentWindowFixture> | undefined;
 let mounted: Awaited<ReturnType<typeof mountQueue>> | undefined;
@@ -29,9 +33,13 @@ afterEach(async () => {
 });
 
 describe('given queued messages belong to the injected main agent', () => {
-    it('user edits and reorders queued messages and receives the edited replies in that order', async () => {
+    beforeEach(async () => {
         mounted = await mountQueue();
-        const agent = mounted.result;
+        await fixture!.window.ready;
+    });
+
+    it('user edits and reorders queued messages and receives the edited replies in that order', async () => {
+        const agent = mounted!.result;
         const channel = streamingResponse();
         network.replies.push(
             channel.response,
@@ -39,7 +47,7 @@ describe('given queued messages belong to the injected main agent', () => {
             response('Edited answer')
         );
         const sending = agent.sendRequest('Initial prompt');
-        await expect.poll(() => network.requests.length).toBe(1);
+        await waitForGenerationRequests(1);
         const first = agent.enqueueUserMessage({ prompt: 'First queued' }, 'queue')!;
         const second = agent.enqueueUserMessage({ prompt: 'Second queued' }, 'queue')!;
         expect(agent.beginPendingMessageEdit(first.id)).toBe(true);
@@ -59,7 +67,7 @@ describe('given queued messages belong to the injected main agent', () => {
         channel.delta({ role: 'assistant', content: 'Initial answer' });
         channel.finish();
         await sending;
-        await expect.poll(() => network.requests.length).toBe(3);
+        await waitForGenerationRequests(3);
         await expect.poll(() => fixture!.window.api.listActiveTasks().length).toBe(0);
         expect(JSON.stringify(network.requests[1]?.messages)).toContain('Second queued');
         expect(JSON.stringify(network.requests[1]?.messages)).not.toContain('Edited first queued');
@@ -75,12 +83,11 @@ describe('given queued messages belong to the injected main agent', () => {
     });
 
     it('user promotes a queued message and removes another without interrupting the current reply', async () => {
-        mounted = await mountQueue();
-        const agent = mounted.result;
+        const agent = mounted!.result;
         const channel = streamingResponse();
         network.replies.push(channel.response);
         const sending = agent.sendRequest('Initial prompt');
-        await expect.poll(() => network.requests.length).toBe(1);
+        await waitForGenerationRequests(1);
         const first = agent.enqueueUserMessage({ prompt: 'Promote me' }, 'queue')!;
         const second = agent.enqueueUserMessage({ prompt: 'Remove me' }, 'queue')!;
         expect(agent.promotePendingUserMessage(first.id)).toBe(true);
@@ -99,12 +106,11 @@ describe('given queued messages belong to the injected main agent', () => {
     });
 
     it('user cancels while editing a queued prompt and reopening keeps it held until the edit is released', async () => {
-        mounted = await mountQueue();
-        const agent = mounted.result;
+        const agent = mounted!.result;
         const channel = streamingResponse();
         network.replies.push(channel.response);
         const sending = agent.sendRequest('Initial prompt');
-        await expect.poll(() => network.requests.length).toBe(1);
+        await waitForGenerationRequests(1);
         const pending = agent.enqueueUserMessage({ prompt: 'Continue later' }, 'queue')!;
         expect(agent.beginPendingMessageEdit(pending.id)).toBe(true);
         agent.cancel();
@@ -118,7 +124,7 @@ describe('given queued messages belong to the injected main agent', () => {
         await agent.openSession(sessionId);
         expect(network.requests).toHaveLength(1);
         expect(agent.endPendingMessageEdit(pending.id)).toBe(true);
-        await expect.poll(() => network.requests.length).toBe(2);
+        await waitForGenerationRequests(2);
         await expect.poll(() => fixture!.window.api.listActiveTasks().length).toBe(0);
         expect(JSON.stringify(network.requests[1]?.messages)).toContain(
             'Edited after cancellation'
@@ -130,12 +136,11 @@ describe('given queued messages belong to the injected main agent', () => {
     });
 
     it('user leaves a queued edit and releasing it clears the original message hold', async () => {
-        mounted = await mountQueue();
-        const agent = mounted.result;
+        const agent = mounted!.result;
         const channel = streamingResponse();
         network.replies.push(channel.response, response('Released answer'));
         const sending = agent.sendRequest('Initial prompt');
-        await expect.poll(() => network.requests.length).toBe(1);
+        await waitForGenerationRequests(1);
         const pending = agent.enqueueUserMessage({ prompt: 'Held for editing' }, 'queue')!;
         expect(agent.beginPendingMessageEdit(pending.id)).toBe(true);
         const sessionId = agent.currentSessionId.value!;
@@ -144,7 +149,7 @@ describe('given queued messages belong to the injected main agent', () => {
         channel.delta({ role: 'assistant', content: 'Initial answer' });
         channel.finish();
         await sending;
-        await expect.poll(() => network.requests.length).toBe(2);
+        await waitForGenerationRequests(2);
         await expect.poll(() => fixture!.window.api.listActiveTasks().length).toBe(0);
         expect(agent.currentSessionId.value).toBeNull();
         expect(agent.sessionHistory.value).toEqual([]);
@@ -153,8 +158,7 @@ describe('given queued messages belong to the injected main agent', () => {
     });
 
     it('user attempts queue commands without an open conversation and receives no phantom message', async () => {
-        mounted = await mountQueue();
-        const agent = mounted.result;
+        const agent = mounted!.result;
         expect(agent.enqueueUserMessage({ prompt: 'orphan' }, 'queue')).toBeNull();
         expect(agent.removePendingUserMessage('missing')).toBe(false);
         expect(agent.updatePendingUserMessage('missing', { prompt: 'edited' })).toBe(false);

@@ -1,5 +1,3 @@
-#![cfg(target_os = "windows")]
-
 mod common;
 
 use common::{build_test_app, invoke_command_ok, TestAppOptions};
@@ -18,7 +16,37 @@ use tauri::{
 use touchai_lib::testing;
 
 #[test]
-fn built_in_tools_execute_bash_accepts_missing_stream_arg() {
+fn user_can_discover_available_interpreters_and_execute_each_advertised_choice() {
+    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+    let shells: Vec<String> = invoke_command_ok(
+        &test_app.main_webview,
+        "built_in_tools_available_shells",
+        json!({}),
+    );
+    assert!(!shells.is_empty(), "the test host has a system shell");
+    let mut unique = shells.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), shells.len());
+    for shell in shells {
+        assert!(matches!(
+            shell.as_str(),
+            "bash" | "zsh" | "sh" | "pwsh" | "powershell"
+        ));
+        let response: serde_json::Value = invoke_command_ok(
+            &test_app.main_webview,
+            "built_in_tools_execute_bash",
+            json!({ "request": { "executionId": "discovered-shell", "command": "echo ready", "shell": shell } }),
+        );
+        assert_eq!(response["shell"], shell);
+        assert_eq!(response["stdout"], "ready");
+        assert_eq!(response["success"], true);
+    }
+}
+
+#[test]
+#[cfg(windows)]
+fn user_gets_powershell_output_when_no_stream_is_requested() {
     let test_app = build_test_app(TestAppOptions::default()).expect("test app");
 
     let response: serde_json::Value = invoke_command_ok(
@@ -28,6 +56,7 @@ fn built_in_tools_execute_bash_accepts_missing_stream_arg() {
             "request": {
                 "executionId": "exec-command-smoke",
                 "command": "Write-Output 'alpha'",
+                "shell": "powershell",
                 "timeoutMs": 5000
             }
         }),
@@ -40,7 +69,7 @@ fn built_in_tools_execute_bash_accepts_missing_stream_arg() {
 }
 
 #[test]
-fn built_in_tools_start_bash_returns_before_completion_and_streams_events() {
+fn user_gets_streamed_output_after_execution_is_accepted() {
     const EVENTS_CALLBACK_ID: u32 = 42;
 
     let captured_events = Arc::new(Mutex::new(Vec::<serde_json::Value>::new()));
@@ -73,13 +102,20 @@ fn built_in_tools_start_bash_returns_before_completion_and_streams_events() {
         .build()
         .expect("main webview");
 
+    let (shell, command) = if cfg!(windows) {
+        ("powershell", "Write-Output 'stream-1'; Start-Sleep -Milliseconds 200; Write-Output 'stream-2'; Start-Sleep -Milliseconds 200; Write-Output 'stream-3'")
+    } else {
+        ("sh", "printf 'stream-1\\n'; sleep 0.2; printf 'stream-2\\n'; sleep 0.2; printf 'stream-3\\n'")
+    };
+
     let response: bool = invoke_command_raw(
         &main_webview,
         "built_in_tools_start_bash",
         json!({
             "request": {
                 "executionId": "exec-start-stream",
-                "command": "Write-Output 'stream-1'; Start-Sleep -Milliseconds 200; Write-Output 'stream-2'; Start-Sleep -Milliseconds 200; Write-Output 'stream-3'",
+                "command": command,
+                "shell": shell,
                 "timeoutMs": 5000
             },
             "events": format!("__CHANNEL__:{EVENTS_CALLBACK_ID}")
@@ -133,6 +169,7 @@ fn built_in_tools_start_bash_returns_before_completion_and_streams_events() {
 
     let completed_response = &completed_events[completed_position]["payload"]["response"];
     assert_eq!(completed_response["success"], json!(true));
+    assert_eq!(completed_response["shell"], shell);
     let completed_stdout = completed_response["stdout"]
         .as_str()
         .expect("completed stdout should be a string")

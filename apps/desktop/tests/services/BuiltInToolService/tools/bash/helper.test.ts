@@ -1,6 +1,6 @@
 import { createBashToolsFixture } from '@tests/utils/bashTools';
 import { toolMessages } from '@tests/utils/toolMessages';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale } from '@/i18n';
 import { createBashOperations } from '@/modules/tools';
@@ -17,6 +17,11 @@ const {
 } = createBashToolsFixture();
 
 const desktopDirMock = vi.hoisted(() => vi.fn());
+
+beforeEach(() => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows');
+});
 
 vi.mock('@tauri-apps/api/path', () => ({
     desktopDir: desktopDirMock,
@@ -38,7 +43,7 @@ afterEach(() => {
 describe('user has shell tool settings that are read', () => {
     it('user sees the default config when no settings are stored', () => {
         const config = parseBashToolConfig(null);
-        expect(config.compactOutput).toBe(false);
+        expect(config.compactOutput).toBe(true);
         expect(config.approvalMode).toBe('high_risk');
         expect(config.timeoutMs).toBe(DEFAULT_BASH_TOOL_CONFIG.timeoutMs);
     });
@@ -58,14 +63,14 @@ describe('user has shell tool settings that are read', () => {
         expect(config.compactOutput).toBe(false);
     });
 
-    it('user sees output compaction off when the stored settings omit it', () => {
+    it('user gets output compaction when the stored settings omit it', () => {
         const config = parseBashToolConfig(JSON.stringify({ approvalMode: 'always' }));
-        expect(config.compactOutput).toBe(false);
+        expect(config.compactOutput).toBe(true);
     });
 
     it('user sees defaults restored from unreadable stored settings', () => {
         const config = parseBashToolConfig('not-json');
-        expect(config.compactOutput).toBe(false);
+        expect(config.compactOutput).toBe(true);
         expect(config).toEqual(DEFAULT_BASH_TOOL_CONFIG);
     });
 });
@@ -200,6 +205,56 @@ describe('user sees shell commands resolve a working directory', () => {
     });
 });
 
+describe.each(['MacIntel', 'Linux x86_64'])('given POSIX paths on %s', (platform) => {
+    it.each(['/work/Desktop\\', '/'])(
+        'user keeps the exact default POSIX directory when the OS returns %s',
+        async (directory) => {
+            vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+            vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
+            desktopDirMock.mockResolvedValue(directory);
+            const operations = await loadBashHelper();
+            await expect(
+                operations.resolveCommandContext({ command: 'pwd' }, DEFAULT_BASH_TOOL_CONFIG)
+            ).resolves.toMatchObject({ workingDirectory: directory });
+        }
+    );
+    it.each(['/work/project', '/work/Project\\child', '/work/Project-copy'])(
+        'user rejects a distinct directory %s outside the allowed project',
+        async (workingDirectory) => {
+            vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+            vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
+            const operations = await loadBashHelper();
+            await expect(
+                operations.resolveCommandContext(
+                    { command: 'pwd', workingDirectory },
+                    {
+                        ...DEFAULT_BASH_TOOL_CONFIG,
+                        allowedWorkingDirectories: ['/work/Project'],
+                    }
+                )
+            ).rejects.toThrow(
+                toolMessages.t('builtInTools.bash.error.workingDirectoryOutsideAllowlist', {
+                    workingDirectory,
+                })
+            );
+        }
+    );
+    it('user allows a child of a POSIX root directory', async () => {
+        vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform);
+        const operations = await loadBashHelper();
+        await expect(
+            operations.resolveCommandContext(
+                { command: 'pwd', workingDirectory: '/work/Project/child' },
+                {
+                    ...DEFAULT_BASH_TOOL_CONFIG,
+                    allowedWorkingDirectories: ['/'],
+                }
+            )
+        ).resolves.toMatchObject({ workingDirectory: '/work/Project/child' });
+    });
+});
+
 describe('given shell output exceeds the presentation limit', () => {
     it.each([
         ['short', 100, false],
@@ -225,10 +280,36 @@ describe('given shell output exceeds the presentation limit', () => {
                 { command: 'dir', workingDirectory: 'D:/project', rawOutput: false },
                 Number(limit)
             );
-            expect(text).toContain(String(output).slice(0, Number(limit)));
+            expect(text).toContain(String(output).slice(0, Number(limit) / 2));
             expect(text.includes('150')).toBe(Boolean(truncated));
         }
     );
+
+    it('user can see the final error after verbose stdout is shortened', () => {
+        const stdout = `Beginning\n${'🙂'.repeat(500)}`;
+        const stderr = 'Cannot open the report 🙂';
+        const text = formatBashToolResult(
+            {
+                command: 'run-report',
+                shell: 'powershell',
+                workingDirectory: 'D:/project',
+                exitCode: 1,
+                success: false,
+                timedOut: false,
+                cancelled: false,
+                durationMs: 10,
+                stdout,
+                stderr,
+                combinedOutput: `STDOUT:\n${stdout}\n\nSTDERR:\n${stderr}`,
+            },
+            { command: 'run-report', workingDirectory: 'D:/project', rawOutput: true },
+            101
+        );
+
+        expect(text).toContain('Beginning');
+        expect(text).toContain(`STDERR:\n${stderr}`);
+        expect(text).not.toMatch(/[\uD800-\uDFFF]/u);
+    });
 });
 
 describe('user reads the result of a shell command', () => {

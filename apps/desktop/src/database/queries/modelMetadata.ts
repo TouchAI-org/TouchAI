@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, getTableColumns, sql } from 'drizzle-orm';
 
 import { type DatabaseExecutor, db } from '../index';
 import {
@@ -224,6 +224,22 @@ function chunked<T>(items: readonly T[], size: number): T[][] {
     return chunks;
 }
 
+/** Keep bulk data out of the SQL tree; defaults still come from the Drizzle schema. */
+function metadataInsertSelection(
+    table: typeof llmMetadata | typeof llmMetadataAliases,
+    rows: readonly (NewLlmMetadata | NewLlmMetadataAlias)[]
+) {
+    const fields = Object.entries(getTableColumns(table)).map(([key, column]) => {
+        const path = `$.${key}`;
+        const value = sql`json_extract(entry.value, ${path})`;
+        return column.default === undefined || column.default === null
+            ? value
+            : sql`CASE WHEN json_type(entry.value, ${path}) IS NULL THEN ${column.default} ELSE ${value} END`;
+    });
+    // WHERE disambiguates SQLite's INSERT SELECT ... ON CONFLICT grammar.
+    return sql`SELECT ${sql.join(fields, sql`, `)} FROM json_each(${JSON.stringify(rows)}) AS entry WHERE true`;
+}
+
 export async function replaceModelMetadataCache(
     {
         metadataList,
@@ -242,12 +258,11 @@ export async function replaceModelMetadataCache(
         await tx.delete(llmMetadataAliases).run();
         await tx.delete(llmMetadata).run();
 
-        // 分批写入：SQLite 对单条语句的参数个数有上限（默认 32766），
-        // 目录有 2000+ 行 × 十几列，一次性写入会直接超限。
+        // Bound each IPC payload without constructing a parameter node for every cell.
         for (const chunk of chunked(metadataList, 200)) {
             await tx
                 .insert(llmMetadata)
-                .values(chunk)
+                .select(metadataInsertSelection(llmMetadata, chunk))
                 .onConflictDoNothing({ target: llmMetadata.model_id })
                 .run();
         }
@@ -255,7 +270,7 @@ export async function replaceModelMetadataCache(
         for (const chunk of chunked(aliasList, 500)) {
             await tx
                 .insert(llmMetadataAliases)
-                .values(chunk)
+                .select(metadataInsertSelection(llmMetadataAliases, chunk))
                 .onConflictDoNothing({ target: llmMetadataAliases.alias })
                 .run();
         }

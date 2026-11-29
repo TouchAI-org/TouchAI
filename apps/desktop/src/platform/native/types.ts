@@ -35,10 +35,15 @@ export interface PopupConfig {
     height: number;
 }
 
+export type BuiltInCommandShell = 'bash' | 'zsh' | 'sh' | 'pwsh' | 'powershell';
+
 export interface BuiltInBashExecutionRequest {
     executionId: string;
     command: string;
+    shell?: BuiltInCommandShell;
     workingDirectory?: string | null;
+    allowedWorkingDirectories?: string[];
+    /** Execution budget including preparation and output drain. Zero disables the deadline. */
     timeoutMs?: number | null;
     compactOutput?: boolean;
     rawOutput?: boolean;
@@ -56,6 +61,7 @@ export interface BuiltInBashEventChunk {
     kind: 'chunk';
     executionId: string;
     stream: BuiltInBashStreamChannel;
+    /** Bounded output from a publication window, possibly with a truncation marker. */
     chunk: string;
 }
 

@@ -877,6 +877,16 @@ const zhCNMessages = {
     'settings.builtInTools.upgradeModel.selectedModelProviderDisabled':
         '当前已选模型所属服务商未启用',
     'settings.builtInTools.bash.executionAndApproval': '执行与审批',
+    'settings.builtInTools.bash.defaultShell': '默认 Shell',
+    'settings.builtInTools.bash.shell.auto': '自动',
+    'settings.builtInTools.bash.shell.gitBash': 'Git Bash',
+    'settings.builtInTools.bash.shell.bash': 'Bash',
+    'settings.builtInTools.bash.shell.zsh': 'Zsh',
+    'settings.builtInTools.bash.shell.sh': 'sh',
+    'settings.builtInTools.bash.shell.pwsh': 'PowerShell 7',
+    'settings.builtInTools.bash.shell.powershell': 'Windows PowerShell 5.1',
+    'settings.builtInTools.bash.shellLoadFailed': '无法读取默认 Shell，请重新打开设置。',
+    'settings.builtInTools.bash.shellSaveFailed': '无法保存默认 Shell，请重试。',
     'settings.builtInTools.bash.approvalMode.auto': '自动',
     'settings.builtInTools.bash.approvalMode.askEachTime': '每次询问',
     'settings.builtInTools.bash.approvalMode.fullAccess': '完全访问',
@@ -1247,6 +1257,11 @@ const zhCNMessages = {
     'agent.mcp.imageResult': '[图片：{mimeType}]',
     'agent.mcp.resourceResult': '[资源：{uri}]',
     'builtInTools.bash.error.timeout': '命令执行超时',
+    'builtInTools.bash.gitBashApproval': '运行 Git Bash 脚本前需要确认。',
+    'builtInTools.bash.shellApproval': '运行 {shell} 脚本前需要确认。',
+    'builtInTools.bash.error.shellUnavailable':
+        '找不到 {shell}，命令未执行。请选择其他可用解释器，并使用对应语法重新调用。',
+    'builtInTools.bash.error.noShellAvailable': '未找到可用的解释器，命令未执行。',
     'builtInTools.bash.error.exitCode': '命令执行失败，退出码 {exitCode}',
     'builtInTools.bash.error.defaultWorkingDirectoryRequired': 'Bash 工具需要默认工作目录。',
     'builtInTools.bash.error.workingDirectoryOutsideAllowlist':
@@ -1259,8 +1274,7 @@ const zhCNMessages = {
     'builtInTools.read.directoryCount': '共 {count} 项',
     'builtInTools.read.outputCapped':
         '输出已限制为 {limit}。已显示第 {start}-{end} 行。使用 offset={nextOffset} 继续。',
-    'builtInTools.read.linesMore':
-        '已显示第 {start}-{end} 行，共 {total} 行。使用 offset={nextOffset} 继续。',
+    'builtInTools.read.linesMore': '已显示第 {start}-{end} 行。使用 offset={nextOffset} 继续。',
     'builtInTools.read.endOfFile': '文件结束，共 {total} 行',
     'builtInTools.read.imageAttached': '图片已附加到工具结果。',
     'builtInTools.read.pdfAttached': 'PDF 已附加到工具结果。',
@@ -2419,6 +2433,18 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'settings.builtInTools.upgradeModel.selectedModelProviderDisabled':
         "Selected model's provider is disabled",
     'settings.builtInTools.bash.executionAndApproval': 'Execution and approval',
+    'settings.builtInTools.bash.defaultShell': 'Default shell',
+    'settings.builtInTools.bash.shell.auto': 'Automatic',
+    'settings.builtInTools.bash.shell.gitBash': 'Git Bash',
+    'settings.builtInTools.bash.shell.bash': 'Bash',
+    'settings.builtInTools.bash.shell.zsh': 'Zsh',
+    'settings.builtInTools.bash.shell.sh': 'sh',
+    'settings.builtInTools.bash.shell.pwsh': 'PowerShell 7',
+    'settings.builtInTools.bash.shell.powershell': 'Windows PowerShell 5.1',
+    'settings.builtInTools.bash.shellLoadFailed':
+        'Could not load the default shell. Reopen settings to retry.',
+    'settings.builtInTools.bash.shellSaveFailed':
+        'Could not save the default shell. Please try again.',
     'settings.builtInTools.bash.approvalMode.auto': 'Automatic',
     'settings.builtInTools.bash.approvalMode.askEachTime': 'Ask every time',
     'settings.builtInTools.bash.approvalMode.fullAccess': 'Full access',
@@ -2807,6 +2833,12 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'agent.mcp.imageResult': '[Image: {mimeType}]',
     'agent.mcp.resourceResult': '[Resource: {uri}]',
     'builtInTools.bash.error.timeout': 'Command execution timed out',
+    'builtInTools.bash.gitBashApproval': 'Confirm before running a Git Bash script.',
+    'builtInTools.bash.shellApproval': 'Confirm before running a {shell} script.',
+    'builtInTools.bash.error.shellUnavailable':
+        '{shell} is unavailable. The command was not run. Select another available interpreter and submit a new command using its syntax.',
+    'builtInTools.bash.error.noShellAvailable':
+        'No supported interpreter is available. The command was not run.',
     'builtInTools.bash.error.exitCode': 'Command failed with exit code {exitCode}',
     'builtInTools.bash.error.defaultWorkingDirectoryRequired':
         'Bash tool requires a default working directory.',
@@ -2822,7 +2854,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'builtInTools.read.outputCapped':
         'Output capped at {limit}. Showing lines {start}-{end}. Use offset={nextOffset} to continue.',
     'builtInTools.read.linesMore':
-        'Showing lines {start}-{end} of {total}. Use offset={nextOffset} to continue.',
+        'Showing lines {start}-{end}. Use offset={nextOffset} to continue.',
     'builtInTools.read.endOfFile': 'End of file - total {total} lines',
     'builtInTools.read.imageAttached': 'Image attached in tool result.',
     'builtInTools.read.pdfAttached': 'PDF attached in tool result.',

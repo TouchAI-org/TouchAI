@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     createModelProvider,
@@ -11,6 +11,7 @@ let provider;
 afterEach(async () => {
     await provider?.close();
     provider = undefined;
+    vi.restoreAllMocks();
 });
 
 function chatPath(path = 'alpha') {
@@ -36,6 +37,49 @@ function streamedText(body) {
 }
 
 describe('user scripts the model the agent talks to', () => {
+    it('user starts a fixture when the OS assigns a fetch-blocked port then receives the scripted response from a reachable listener', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+            new TypeError('fetch failed', { cause: new Error('bad port') })
+        );
+        provider = await createModelProvider();
+        await provider.respond('reachable fixture', { answer: 'ready' });
+        const response = await chat({
+            stream: true,
+            messages: [{ role: 'user', content: 'reachable fixture' }],
+        });
+        expect(response.status).toBe(200);
+        expect(streamedText(await response.text())).toBe('ready');
+        await provider.assertHealthy();
+    });
+
+    it('user starts a fixture with a failed control service then receives the original failure before a replay can begin', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+            new TypeError('fetch failed', { cause: new Error('connection refused') })
+        );
+        await expect(
+            createModelProvider().then((created) => {
+                provider = created;
+                return created;
+            })
+        ).rejects.toMatchObject({
+            cause: { message: 'connection refused' },
+        });
+    });
+
+    it('user starts a fixture when repeated port assignments are blocked then receives a bounded startup failure', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(
+            new TypeError('fetch failed', { cause: new Error('bad port') })
+        );
+        await expect(
+            createModelProvider().then((created) => {
+                provider = created;
+                return created;
+            })
+        ).rejects.toMatchObject({
+            cause: { message: 'bad port' },
+        });
+    });
+
     it('user receives the scripted answer and sees the request recorded for that prompt', async () => {
         provider = await createModelProvider();
         await provider.respond('hello agent', { answer: 'hello from the scripted model' });

@@ -7,6 +7,7 @@ import {
 import { mountComposable } from '@tests/utils/composables';
 import { emitTauriChannelMessage, mockTauriCommand } from '@tests/utils/tauri';
 import { describe, expect, it } from 'vitest';
+import { watch } from 'vue';
 import { z } from 'zod';
 
 import { agentApiKey } from '@/app/api/agent';
@@ -25,10 +26,10 @@ const shellChannel = z.object({
 describe('given a main-owned task streams native shell output', () => {
     it('user sees running output in the conversation and unmounting leaves the task able to commit', async () => {
         const fixture = createAgentWindowFixture();
-        let channel: z.infer<typeof shellChannel> | undefined;
+        const channel = Promise.withResolvers<z.infer<typeof shellChannel>>();
         let index = 0;
         mockTauriCommand('built_in_tools_start_bash', (payload) => {
-            channel = shellChannel.parse(payload);
+            channel.resolve(shellChannel.parse(payload));
             return true;
         });
         network.replies.push(
@@ -54,27 +55,50 @@ describe('given a main-owned task streams native shell output', () => {
                 prompt: 'run the safe shell command',
             });
             mounted.result.attachTaskView(started.taskId);
-            await expect.poll(() => channel).toBeTruthy();
-            const stream = channel!;
+            const stream = await Promise.race([
+                channel.promise,
+                started.completion.then(() => {
+                    throw new Error('Task completed without starting the shell');
+                }),
+            ]);
             for (const chunk of ['alpha\n', 'beta']) {
-                emitTauriChannelMessage(
-                    stream.events,
-                    {
-                        kind: 'chunk',
-                        executionId: stream.request.executionId,
-                        stream: 'stdout',
-                        chunk,
+                const visible = Promise.withResolvers<void>();
+                const stop = watch(
+                    () =>
+                        mounted.result.sessionHistory.value
+                            .flatMap(selectToolCalls)
+                            .find((tool) => tool.id === 'live-shell')
+                            ?.result?.includes(chunk.trim()),
+                    (shown) => {
+                        if (shown) visible.resolve();
                     },
-                    index++
+                    { immediate: true }
                 );
-                await expect
-                    .poll(
-                        () =>
-                            mounted.result.sessionHistory.value
-                                .flatMap(selectToolCalls)
-                                .find((tool) => tool.id === 'live-shell')?.result
-                    )
-                    .toContain(chunk.trim());
+                try {
+                    emitTauriChannelMessage(
+                        stream.events,
+                        {
+                            kind: 'chunk',
+                            executionId: stream.request.executionId,
+                            stream: 'stdout',
+                            chunk,
+                        },
+                        index++
+                    );
+                    await Promise.race([
+                        visible.promise,
+                        started.completion.then(() => {
+                            throw new Error('Task completed without showing the running output');
+                        }),
+                    ]);
+                } finally {
+                    stop();
+                }
+                expect(
+                    mounted.result.sessionHistory.value
+                        .flatMap(selectToolCalls)
+                        .find((tool) => tool.id === 'live-shell')?.result
+                ).toContain(chunk.trim());
                 expect(mounted.result.isLoading.value).toBe(true);
             }
             mounted.unmount();

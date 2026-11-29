@@ -66,6 +66,7 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
               owner = module.assembleDesktopMainAgent({
                   analytics: analytics.sink,
                   settings: preferences.api,
+                  toolSettings: preferences.toolSettings!,
                   privacy: privacy.api,
                   beforeStart: async () => {
                       await preferences.api.initialize();

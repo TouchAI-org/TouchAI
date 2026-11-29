@@ -35,6 +35,7 @@ struct BundledTarget {
 fn main() {
     generate_database_embedded_assets().expect("failed to generate embedded database assets");
     prepare_bundled("rtk").expect("failed to prepare bundled rtk");
+    prepare_bundled("rg").expect("failed to prepare bundled ripgrep");
 
     #[cfg(target_os = "windows")]
     configure_windows_common_controls_manifest()

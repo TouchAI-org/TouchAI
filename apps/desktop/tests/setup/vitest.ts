@@ -4,7 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 
 import { createTestAnalyticsWindow } from '../utils/analyticsWindow';
-import { installTauriMocks, resetTauriMocks } from '../utils/tauri';
+import { installTauriMocks, mockTauriCommand, resetTauriMocks } from '../utils/tauri';
 import {
     createTestWindowPresentation,
     disposeTestWindowPresentations,
@@ -53,6 +53,7 @@ installFrameClockFallback();
 
 beforeEach(async () => {
     installTauriMocks();
+    mockTauriCommand('built_in_tools_available_shells', ['powershell']);
     (await createTestWindowPresentation()).install();
     Reflect.set(config.global.provide, productAnalyticsApiKey, createTestAnalyticsWindow().product);
 });

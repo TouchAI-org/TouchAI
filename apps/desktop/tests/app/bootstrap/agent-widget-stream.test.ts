@@ -3,6 +3,7 @@ import {
     network,
     response,
     streamingResponse,
+    waitForTaskView,
 } from '@tests/utils/agentWindow';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -19,10 +20,21 @@ async function fixture() {
     await input.window.capabilities.waitForAgent();
     await input.window.settings.initialize();
     const channel = streamingResponse();
-    network.replies.push(channel.response);
-    vi.useFakeTimers();
+    const requested = Promise.withResolvers<void>();
+    network.respondToGeneration = async () => {
+        requested.resolve();
+        return channel.response;
+    };
     const started = await input.window.api.startTask({ prompt: 'Show a widget' });
-    await vi.waitFor(() => expect(network.requests).toHaveLength(1));
+    await Promise.race([
+        requested.promise,
+        started.completion.then(() => {
+            throw new Error('Task completed without requesting the widget');
+        }),
+    ]);
+    network.respondToGeneration = undefined;
+    expect(network.requests).toHaveLength(1);
+    vi.useFakeTimers();
     const prefix = `{"is_read_widget_skill":true,"widgetId":"widget-1","widget_code":${JSON.stringify(firstHtml).slice(0, -1)}`;
     const send = (argumentsDelta: string, initial = false) =>
         channel.delta({
@@ -38,9 +50,17 @@ async function fixture() {
             ],
         });
     send(prefix, true);
-    await vi.waitFor(() =>
-        expect(widget(input.window.api.getTaskSnapshot(started.taskId))?.html).toBe(firstHtml)
-    );
+    vi.setTimerTickMode('nextTimerAsync');
+    try {
+        await waitForTaskView(
+            input.window.api,
+            started,
+            (snapshot) => (widget(snapshot)?.html === firstHtml ? true : undefined),
+            'the initial widget draft'
+        );
+    } finally {
+        vi.setTimerTickMode('manual');
+    }
     return {
         ...input,
         channel,
