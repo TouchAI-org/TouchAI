@@ -228,7 +228,9 @@ export interface AppUpdateInfo {
     version: string;
     fileName: string;
     notes: string | null;
+    /** Planned bytes Velopack transfers before applying local patches. */
     sizeBytes: number | null;
+    downloadKind?: 'delta' | 'full' | null;
 }
 
 export interface AppUpdateInstallAnalytics {
