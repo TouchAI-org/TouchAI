@@ -44,7 +44,10 @@
                         height: mode === 'conversation' ? '660px' : undefined,
                     }"
                 >
-                    <div class="isolate flex min-h-0 flex-1 flex-col">
+                    <div
+                        data-tooltip-boundary="conversation"
+                        class="isolate flex min-h-0 flex-1 flex-col"
+                    >
                         <ConversationToolbar
                             is-pinned
                             :history-open="false"
