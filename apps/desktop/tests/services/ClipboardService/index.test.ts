@@ -5,6 +5,7 @@ import {
     openMigratedDatabase,
     routeQueriesTo,
 } from '@tests/database/sqliteHarness';
+import { installAttachmentStorage } from '@tests/utils/attachmentStorage';
 import { mockTauriCommand } from '@tests/utils/tauri';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterEach } from 'vitest';
@@ -72,7 +73,7 @@ describe('user pastes into the search box', () => {
         files.clear();
         database = openMigratedDatabase();
         routeQueriesTo(database);
-        mockTauriCommand('get_app_directory_path', '/fixture/cache');
+        installAttachmentStorage(files);
         host = initializeSearchWindow('main');
         clipboardService = host.clipboard!;
     });

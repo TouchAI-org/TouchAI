@@ -46,7 +46,7 @@ describe('user configures product analytics', () => {
 
         expect(wrapper.text()).toContain('Privacy and product analytics');
         expect(wrapper.get('[data-testid="settings-analytics-share"]').text()).toContain(
-            'Share product usage statistics linked to a random installation id. The receiver may associate your IP address and coarse location with events for abuse prevention and geographic usage analysis. When off, no analytics events are sent; existing pseudonymous installation and observation metadata stays on this device and may be included in later events after sharing is enabled.'
+            'Share feature usage and performance statistics, without conversation or file contents. Turn off to stop sending.'
         );
         const toggle = wrapper.get('[data-testid="settings-analytics-toggle"]');
         expect((toggle.element as HTMLButtonElement).disabled).toBe(false);
@@ -122,7 +122,7 @@ describe('user configures product analytics', () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="settings-analytics-share"]').text()).toContain(
-            'Share product usage statistics linked to a random installation id. The receiver may associate your IP address and coarse location with events for abuse prevention and geographic usage analysis. When off, no analytics events are sent; existing pseudonymous installation and observation metadata stays on this device and may be included in later events after sharing is enabled.'
+            'Share feature usage and performance statistics, without conversation or file contents. Turn off to stop sending.'
         );
         expect(wrapper.text()).not.toContain('analytics endpoint');
         const toggle = wrapper.get('[data-testid="settings-analytics-toggle"]');

@@ -11,6 +11,7 @@ import { modelMetadataApiKey } from '@/app/api/models/metadata';
 import { privacyApiKey } from '@/app/api/privacy';
 import { dataManagementApiKey } from '@/app/api/settings/dataManagement';
 import { settingsApiKey } from '@/app/api/settings/preferences';
+import { storageApiKey } from '@/app/api/settings/storage';
 import { toolSettingsApiKey } from '@/app/api/settings/tools';
 import { toolsAdministrationApiKey } from '@/app/api/tools/administration';
 import { computerAdministrationApiKey } from '@/app/api/tools/computer';
@@ -49,6 +50,8 @@ export async function createSettingsPanelFixture(
     presentation.provide(app);
     app.provide(settingsApiKey, client.settings);
     app.provide(privacyApiKey, client.privacy);
+    const storage = client.storage;
+    app.provide(storageApiKey, storage);
     app.provide(productAnalyticsApiKey, client.productAnalytics);
     app.provide(analyticsPreferencesApiKey, client.analyticsPreferences!);
     app.provide(dataManagementApiKey, client.dataManagement!);
@@ -80,6 +83,7 @@ export async function createSettingsPanelFixture(
                 provide: {
                     [settingsApiKey as symbol]: client.settings,
                     [privacyApiKey as symbol]: client.privacy,
+                    [storageApiKey as symbol]: storage,
                     [productAnalyticsApiKey as symbol]: client.productAnalytics,
                     [analyticsPreferencesApiKey as symbol]: client.analyticsPreferences!,
                     [dataManagementApiKey as symbol]: client.dataManagement!,

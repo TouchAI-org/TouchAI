@@ -118,9 +118,9 @@ describe('given browser configuration is edited through production main and a se
         expect(panel.text()).toContain('Allowlist domains');
         expect(panel.text()).toContain('Blocklist domains');
         expect(panel.text()).toContain('Advanced');
-        expect(panel.get('[data-testid="browser-fingerprint-profile-row"]').classes()).toContain(
-            'sm:grid-cols-[minmax(0,1fr)_320px]'
-        );
+        expect(
+            panel.get('[data-testid="browser-fingerprint-profile-row"] [role="combobox"]').text()
+        ).toContain('Off');
         await chooseSettingsOption(select(panel, 'mode'), 'Headless mode');
         await settleSave();
         expect(saved().headless).toBe(true);

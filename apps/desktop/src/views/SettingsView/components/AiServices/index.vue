@@ -5,6 +5,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import LoadingState from '@components/LoadingState.vue';
+    import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
     import { useAlert } from '@composables/useAlert.ts';
     import { useContextMenu } from '@composables/useContextMenu.ts';
@@ -42,6 +43,7 @@
     import { useModelMetadataApi } from '@/app/api/models/metadata';
     import { AppEvent, eventService } from '@/app/api/settings/events';
     import { locale, t } from '@/i18n';
+    import { formatDateTime } from '@/i18n/format';
 
     defineOptions({
         name: 'SettingsAiServicesSection',
@@ -80,6 +82,8 @@
         persistRefreshedModels,
     } = useModelAdministrationApi();
     const lifetime = new AbortController();
+    const metadataUpdatedAt = ref<string | null>(null);
+    const updatingMetadata = ref(false);
 
     const contentScrollRef = ref<HTMLElement | null>(null);
     const modelListRef = ref<InstanceType<typeof ModelList> | null>(null);
@@ -787,10 +791,20 @@
         }
     };
 
-    async function refreshMetadataInBackground() {
+    const metadataUpdatedText = computed(() => {
+        if (!metadataUpdatedAt.value) return t('settings.dataManagement.lastUpdatedNone');
+        const date = new Date(metadataUpdatedAt.value);
+        return t('settings.dataManagement.lastUpdated', {
+            time: Number.isNaN(date.getTime()) ? metadataUpdatedAt.value : formatDateTime(date),
+        });
+    });
+
+    async function refreshMetadata(manual = false) {
+        if (lifetime.signal.aborted || updatingMetadata.value) return;
+        updatingMetadata.value = true;
         try {
             const missing = await metadata.isMissing({ signal: lifetime.signal });
-            const result = await metadata.refresh({ signal: lifetime.signal });
+            const result = await metadata.refresh({ force: manual, signal: lifetime.signal });
 
             if (lifetime.signal.aborted) return;
             if (result.status === 'updated') {
@@ -808,14 +822,29 @@
             } else if (missing) {
                 log.warn('[AiServicesView] llm-metadata is still empty');
             }
+            const updatedAt = await metadata.readLastUpdatedAt({ signal: lifetime.signal });
+            if (lifetime.signal.aborted) return;
+            metadataUpdatedAt.value = updatedAt;
+            if (manual) {
+                alert.success(
+                    t(
+                        result.status === 'unchanged'
+                            ? 'settings.dataManagement.modelDatabaseAlreadyUpToDate'
+                            : 'settings.dataManagement.modelDatabaseUpdated'
+                    )
+                );
+            }
         } catch (error) {
-            if (!lifetime.signal.aborted)
-                log.error('[AiServicesView] Failed to check or update llm-metadata:', error);
+            if (lifetime.signal.aborted) return;
+            log.error('[AiServicesView] Failed to check or update llm-metadata:', error);
+            if (manual) alert.error(t('settings.dataManagement.updateModelDatabaseFailed'));
+        } finally {
+            if (!lifetime.signal.aborted) updatingMetadata.value = false;
         }
     }
 
     onMounted(async () => {
-        void refreshMetadataInBackground();
+        void refreshMetadata();
         const unlisten = await eventService.on(AppEvent.AI_MODELS_UPDATED, async (payload) => {
             // Local actions already patch state; reloading would reset the list and scroll.
             if (payload.sourceId === instanceId) return;
@@ -947,6 +976,25 @@
                         @set-default="handleSetDefaultModel"
                         @refresh="handleRefreshModels"
                     />
+
+                    <section class="space-y-4" data-settings-search-target="model-database">
+                        <h2 class="settings-section-title">
+                            {{ t('settings.dataManagement.modelDatabase') }}
+                        </h2>
+                        <SettingsRow
+                            control-width="auto"
+                            :label="t('settings.dataManagement.modelDatabaseDescription')"
+                            :description="metadataUpdatedText"
+                        >
+                            <Button
+                                variant="outline-neutral"
+                                :disabled="updatingMetadata"
+                                @click="refreshMetadata(true)"
+                            >
+                                {{ t('common.update') }}
+                            </Button>
+                        </SettingsRow>
+                    </section>
                 </div>
             </div>
         </div>

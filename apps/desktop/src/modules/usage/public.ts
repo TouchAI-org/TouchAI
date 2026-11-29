@@ -22,6 +22,7 @@ export {
     getModelRanking,
     getSessionRanking,
     getToolUsageStats,
+    getUsageBaselineTrend,
     getUsageByModel,
     getUsageByProvider,
     getUsageComposition,

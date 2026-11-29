@@ -3,7 +3,11 @@ import type { SQLInputValue } from 'node:sqlite';
 import { interceptTauriInvoke } from '@tests/utils/tauri';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { canUseUsageArchive, getUsageTrendFromArchive } from '@/app/api/usage/queries';
+import {
+    canUseUsageArchive,
+    getUsageBaselineTrend,
+    getUsageTrendFromArchive,
+} from '@/app/api/usage/queries';
 
 import { openMigratedDatabase } from './sqliteHarness';
 
@@ -56,6 +60,77 @@ afterEach(() => {
 });
 
 describe('user opens the usage chart after old data was pruned', () => {
+    it.each(['baseline', 'archive'] as const)(
+        'user has two models from one provider in the %s then provider breakdown combines their usage',
+        async (source) => {
+            const database = openDatabase();
+            routeQueriesTo(database);
+            database.exec(`
+                INSERT INTO usage_daily_rollups
+                    (day, model_name, provider_name, request_count, input_tokens, output_tokens,
+                     cache_read_tokens, cache_write_tokens, total_cost_micros)
+                VALUES ('2026-01-01', 'First model', 'Shared provider', 1, 100, 50, 0, 0, 1000),
+                       ('2026-01-01', 'Second model', 'Shared provider', 2, 200, 100, 0, 0, 2000);
+                INSERT INTO statistics(key, value)
+                SELECT 'usage_rollup_baseline', json_group_array(json_object(
+                    'day', day, 'model_name', model_name, 'provider_name', provider_name,
+                    'request_count', request_count, 'input_tokens', input_tokens,
+                    'output_tokens', output_tokens, 'total_cost_micros', total_cost_micros
+                )) FROM usage_daily_rollups;
+            `);
+            const query = source === 'baseline' ? getUsageBaselineTrend : getUsageTrendFromArchive;
+            const providerTrend = await query('provider');
+            expect(providerTrend.points[0]?.segments).toEqual([
+                {
+                    groupId: null,
+                    name: 'Shared provider',
+                    requests: 3,
+                    tokens: 450,
+                    costMicros: 3000,
+                },
+            ]);
+            const modelTrend = await query();
+            expect(modelTrend.points[0]?.segments.map((segment) => segment.name)).toEqual([
+                'Second model',
+                'First model',
+            ]);
+        }
+    );
+
+    it('user gets frozen baseline days as their own trend points', async () => {
+        const database = openDatabase();
+        routeQueriesTo(database);
+        database.exec(`
+            INSERT INTO statistics (key, value)
+            VALUES ('usage_rollup_baseline', json('[{
+                "day":"2026-01-01","model_name":"gpt-4o","provider_name":"openai",
+                "request_count":3,"success_count":2,"input_tokens":100,"output_tokens":50,
+                "cache_read_tokens":10,"cache_write_tokens":0,"reasoning_tokens":0,
+                "total_cost_micros":2500,"unpriced_count":0,"sum_ttft_ms":0,
+                "sum_duration_ms":0,"ttft_sample_count":0
+            }]'));
+        `);
+
+        const trend = await getUsageBaselineTrend();
+
+        expect(trend.bucket).toBe('day');
+        expect(trend.points).toEqual([
+            expect.objectContaining({
+                key: '2026-01-01',
+                requests: 3,
+                tokens: 160,
+                costMicros: 2500,
+            }),
+        ]);
+    });
+
+    it('user gets no baseline points when no baseline exists', async () => {
+        const database = openDatabase();
+        routeQueriesTo(database);
+
+        await expect(getUsageBaselineTrend()).resolves.toEqual({ bucket: 'day', points: [] });
+    });
+
     it('user gets the archived days with their request and token totals', async () => {
         const database = openDatabase();
         routeQueriesTo(database);

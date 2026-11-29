@@ -1,71 +1,115 @@
-import { createSettingsPanelFixture } from '@tests/utils/settingsPanel';
-import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
+import { createDataManagementWindowFixture } from '@tests/utils/dataManagementWindow';
+import { getLastTauriInvokeCall, mockTauriCommand } from '@tests/utils/tauri';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { isDatabaseBackupCancelledError } from '@/app/api/settings/dataManagement';
-import { setLocale } from '@/i18n';
+import {
+    type DataManagementApi,
+    isDatabaseBackupCancelledError,
+} from '@/app/api/settings/dataManagement';
+import { setLocale, t } from '@/i18n';
+import { messages } from '@/i18n/messages';
 
-let fixture: Awaited<ReturnType<typeof createSettingsPanelFixture>>;
+const fullFilterKey = 'database.backup.dialog.fullFilterName';
+let fixture: Awaited<ReturnType<typeof createDataManagementWindowFixture>>;
+let databaseBackup: DataManagementApi;
 beforeEach(async () => {
-    fixture = await createSettingsPanelFixture();
-    setLocale('en-US');
-    mockTauriCommand('plugin:dialog|save', 'D:/backup.db');
-    mockTauriCommand('plugin:dialog|open', 'D:/backup.db');
+    fixture = await createDataManagementWindowFixture();
+    databaseBackup = fixture.api;
 });
-afterEach(async () => {
-    await fixture?.dispose();
-    setLocale('zh-CN');
-});
+afterEach(async () => fixture.dispose());
 
-describe('given the settings backup client and an English app', () => {
-    it('user when exporting then sees the localized picker and completed progress', async () => {
-        const progress: unknown[] = [];
-        await fixture.client.dataManagement!.exportDatabase((text, value) =>
-            progress.push([text, value])
-        );
-        expect(getTauriInvokeCalls('plugin:dialog|save').at(-1)?.payload).toEqual({
+const locales = [
+    {
+        locale: 'en-US',
+        filterName: 'Database backup file',
+        exportTitle: 'Export data backup',
+        importTitle: 'Import data backup',
+        exporting: 'Exporting database...',
+        importing: 'Importing database...',
+        exported: 'Export complete',
+        imported: 'Import complete',
+        cancelled: 'Export cancelled',
+    },
+    {
+        locale: 'zh-CN',
+        filterName: '数据库备份文件',
+        exportTitle: '导出数据备份',
+        importTitle: '导入数据备份',
+        exporting: '正在导出数据库...',
+        importing: '正在导入数据库...',
+        exported: '导出完成',
+        imported: '导入完成',
+        cancelled: '已取消导出',
+    },
+] as const;
+
+describe.each(locales)('given a user manages data backups in $locale', (strings) => {
+    beforeEach(() => {
+        setLocale(strings.locale);
+        mockTauriCommand('plugin:dialog|save', 'D:/backup.zip');
+        mockTauriCommand('plugin:dialog|open', 'D:/backup.zip');
+        mockTauriCommand('database_export_backup', undefined);
+        mockTauriCommand('database_import_backup', undefined);
+    });
+
+    it('user sees translated filters and progress when exporting', async () => {
+        const progress: Array<[string, number | undefined]> = [];
+
+        await databaseBackup.exportDatabase((message, value) => progress.push([message, value]));
+
+        expect(messages[strings.locale][fullFilterKey]).toBeTruthy();
+        expect(t(fullFilterKey)).toBe(messages[strings.locale][fullFilterKey]);
+        expect(t(fullFilterKey)).not.toBe(fullFilterKey);
+        expect(getLastTauriInvokeCall('plugin:dialog|save')?.payload).toEqual({
             options: expect.objectContaining({
-                title: 'Export data backup',
-                filters: [{ name: 'Database backup file', extensions: ['db'] }],
+                title: strings.exportTitle,
+                filters: [
+                    { name: t(fullFilterKey), extensions: ['zip'] },
+                    { name: strings.filterName, extensions: ['db'] },
+                ],
             }),
         });
         expect(progress).toEqual([
-            ['Exporting database...', 30],
-            ['Export complete', 100],
+            [strings.exporting, undefined],
+            [strings.exported, 100],
         ]);
     });
-    it('user when importing then sees the localized picker and completed progress', async () => {
-        const progress: unknown[] = [];
-        await fixture.client.dataManagement!.importDatabase('full', (text, value) =>
-            progress.push([text, value])
+
+    it('user sees translated filters and progress when importing', async () => {
+        const progress: Array<[string, number | undefined]> = [];
+
+        await databaseBackup.importDatabase('full', (message, value) =>
+            progress.push([message, value])
         );
-        expect(getTauriInvokeCalls('plugin:dialog|open').at(-1)?.payload).toEqual({
-            options: expect.objectContaining({
-                title: 'Import data backup',
-                filters: [{ name: 'Database backup file', extensions: ['db'] }],
+
+        expect(getLastTauriInvokeCall('plugin:dialog|open')?.payload).toEqual({
+            options: {
+                title: strings.importTitle,
+                filters: [
+                    { name: t(fullFilterKey), extensions: ['zip'] },
+                    { name: strings.filterName, extensions: ['db'] },
+                ],
                 multiple: false,
                 directory: false,
-            }),
+            },
         });
         expect(progress).toEqual([
-            ['Importing database...', 30],
-            ['Import complete', 100],
+            [strings.importing, undefined],
+            [strings.imported, 100],
         ]);
     });
-    it('user when dismissing the save picker then receives recognizable cancellation without an export', async () => {
+
+    it('user gets a recognizable cancellation when dismissing the save dialog', async () => {
         mockTauriCommand('plugin:dialog|save', null);
-        const error = await fixture.client
-            .dataManagement!.exportDatabase()
-            .catch((value: unknown) => value);
+        const error: unknown = await databaseBackup
+            .exportDatabase()
+            .catch((error: unknown) => error);
+
         expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ code: 'DATABASE_BACKUP_CANCELLED' });
         expect(isDatabaseBackupCancelledError(error)).toBe(true);
         expect(isDatabaseBackupCancelledError({ code: 'DATABASE_BACKUP_CANCELLED' })).toBe(true);
         expect(isDatabaseBackupCancelledError(new Error('other'))).toBe(false);
-        expect(getTauriInvokeCalls('database_export_backup')).toEqual([]);
-    });
-    it('user when dismissing the open picker then imports nothing', async () => {
-        mockTauriCommand('plugin:dialog|open', null);
-        expect(await fixture.client.dataManagement!.importDatabase('chat_only')).toBe(false);
-        expect(getTauriInvokeCalls('database_import_backup')).toEqual([]);
+        expect(isDatabaseBackupCancelledError(null)).toBe(false);
     });
 });

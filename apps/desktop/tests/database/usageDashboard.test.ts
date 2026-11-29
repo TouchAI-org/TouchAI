@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     getToolUsageStats,
+    getUsageBaselineTrend,
     getUsageByModel,
     getUsageByProvider,
     getUsageDashboardSnapshot,
@@ -213,6 +217,70 @@ describe('when the user looks at the usage trend over a few days', () => {
 });
 
 describe('when the user opens the usage dashboard', () => {
+    it('user clears call details after the snapshot then sees each request counted once', async () => {
+        const database = openMigratedDatabase();
+        seed(database);
+        seedTurn(database, {
+            id: 1,
+            modelId: 1,
+            createdAt: '2026-05-01 09:10:00',
+            inputTokens: 150,
+        });
+        database.exec(`INSERT INTO statistics(key, value) VALUES('usage_rollup_baseline', '[{
+            "day":"2026-05-01","model_name":"Old model","provider_name":"OpenAI",
+            "request_count":1,"success_count":1,"input_tokens":100,"output_tokens":0,
+            "cache_read_tokens":0,"cache_write_tokens":0,"reasoning_tokens":0,
+            "total_cost_micros":0,"unpriced_count":0,"sum_ttft_ms":0,
+            "sum_duration_ms":0,"ttft_sample_count":0
+        }]')`);
+        routeQueriesTo(database, {
+            aroundInvoke: async (call, next) => {
+                const result = await next();
+                if (call.cmd === 'database_tx_commit') {
+                    for (const artifact of ['rollup', 'clear_turns']) {
+                        database.exec(
+                            readFileSync(
+                                resolve(`src/database/artifacts/storage/${artifact}.sql`),
+                                'utf8'
+                            )
+                        );
+                    }
+                }
+                return result;
+            },
+        });
+
+        const snapshot = await getUsageDashboardSnapshot(WIDE, [], 'provider', true);
+        const points = [...snapshot.trend.points, ...(snapshot.baselineTrend?.points ?? [])];
+        expect(points.reduce((total, point) => total + point.tokens, 0)).toBe(250);
+        expect(points.reduce((total, point) => total + point.requests, 0)).toBe(2);
+        expect(snapshot.baselineTrend?.points[0]?.segments[0]?.name).toBe('OpenAI');
+        expect((await getUsageBaselineTrend('provider')).points[0]?.tokens).toBe(250);
+        expect(database.prepare('SELECT count(*) AS total FROM session_turns').get()?.total).toBe(
+            0
+        );
+    });
+
+    it.each([false, true])(
+        'user filters a dashboard with archived usage then excludes unrelated totals with archive requested %s',
+        async (includeArchive) => {
+            const database = openMigratedDatabase();
+            routeQueriesTo(database);
+            seed(database);
+            database.exec(
+                `INSERT INTO statistics(key, value) VALUES('usage_rollup_baseline', '[{"day":"2026-05-01","model_name":"Old","provider_name":"Other","input_tokens":100}]')`
+            );
+            const snapshot = await getUsageDashboardSnapshot(
+                { ...WIDE, modelIds: [1] },
+                [],
+                'model',
+                includeArchive
+            );
+            expect(snapshot.baselineTrend).toBeNull();
+            expect(snapshot.archiveTrend).toBeNull();
+        }
+    );
+
     it('user gets the summary, the running turns and the trend from one snapshot', async () => {
         const database = openMigratedDatabase();
         routeQueriesTo(database);

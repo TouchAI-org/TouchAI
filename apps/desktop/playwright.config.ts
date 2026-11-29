@@ -59,6 +59,11 @@ export default defineConfig({
             name: 'chromium',
             use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1, headless: true },
         },
+        {
+            name: 'webkit',
+            testMatch: '**/dialog-layout.visual.ts',
+            use: { ...devices['Desktop Safari'], deviceScaleFactor: 1, headless: true },
+        },
     ],
     webServer: {
         command: 'pnpm exec storybook dev --ci --port 6006 --no-open',

@@ -2,6 +2,8 @@
 
 import { and, asc, count, eq, gte, inArray, lt, notInArray, sql } from 'drizzle-orm';
 
+import { storage } from '@/platform/native/storage';
+
 import { type DatabaseExecutor, db } from '../index';
 import { attachments, messageParts, messages } from '../schema';
 import type { MessageCreateData, MessageEntity, MessagePartEntity } from '../types';
@@ -230,5 +232,5 @@ export const countMessages = async (): Promise<number> => {
  * @returns 无。
  */
 export const deleteAllMessages = async (): Promise<void> => {
-    await db.delete(messages).run();
+    await storage.clearHistory('messages');
 };

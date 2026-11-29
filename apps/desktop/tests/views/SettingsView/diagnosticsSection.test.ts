@@ -1,13 +1,13 @@
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setLocale } from '@/i18n';
+import { setLocale, t } from '@/i18n';
 import DiagnosticsSection from '@/views/SettingsView/components/DataManagement/components/DiagnosticsSection.vue';
 
-enableAutoUnmount(afterEach);
+let wrapper: VueWrapper | undefined;
 
 const mocks = vi.hoisted(() => ({
     preview: {
@@ -29,8 +29,6 @@ const mocks = vi.hoisted(() => ({
     dismissCrashes: vi.fn(),
     save: vi.fn(),
     confirm: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
 }));
 
 vi.mock('@/platform/native', () => ({
@@ -51,10 +49,6 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
 
 vi.mock('@composables/useConfirm', () => ({
     useConfirm: () => ({ confirm: mocks.confirm }),
-}));
-
-vi.mock('@composables/useAlert', () => ({
-    useAlert: () => ({ success: mocks.success, error: mocks.error }),
 }));
 
 vi.mock('@components/SettingsRow.vue', () => ({
@@ -95,25 +89,23 @@ describe('user exports and controls diagnostics', () => {
     });
 
     afterEach(() => {
+        wrapper?.unmount();
+        wrapper = undefined;
         setLocale('zh-CN');
         document.body.innerHTML = '';
     });
 
-    it('user sees crash records and can dismiss them', async () => {
-        const wrapper = mount(DiagnosticsSection);
+    it('user reviews diagnostics and sees crash counts without a duplicate cleanup action', async () => {
+        wrapper = mount(DiagnosticsSection);
         await flushPromises();
 
         expect(wrapper.text()).toContain('1 records');
         const dismiss = wrapper.findAll('button').find((button) => button.text() === 'Dismiss');
-        await dismiss!.trigger('click');
-        await flushPromises();
-
-        expect(mocks.dismissCrashes).toHaveBeenCalledOnce();
-        expect(mocks.previewBundle).toHaveBeenCalledTimes(2);
+        expect(dismiss).toBeUndefined();
     });
 
     it('user receives a time-limited debug mode toggle', async () => {
-        const wrapper = mount(DiagnosticsSection);
+        wrapper = mount(DiagnosticsSection);
         await flushPromises();
 
         await wrapper.get('[data-testid="diagnostic-switch"]').trigger('click');
@@ -123,8 +115,18 @@ describe('user exports and controls diagnostics', () => {
         expect(wrapper.text()).toMatch(/(29|30):\d{2}/);
     });
 
+    it('user deletes crash records in storage then sees the updated diagnostic count', async () => {
+        wrapper = mount(DiagnosticsSection, { props: { refreshToken: 0 } });
+        await flushPromises();
+        expect(wrapper.text()).toContain('1 records');
+        mocks.previewBundle.mockResolvedValue({ ...mocks.preview, files: [] });
+        await wrapper.setProps({ refreshToken: 1 });
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('1 records');
+    });
+
     it('user confirms the file list before exporting diagnostics', async () => {
-        const wrapper = mount(DiagnosticsSection);
+        wrapper = mount(DiagnosticsSection);
         await flushPromises();
 
         const exportButton = wrapper.get('[data-testid="settings-diagnostics-export"]');
@@ -139,7 +141,16 @@ describe('user exports and controls diagnostics', () => {
         );
         expect(mocks.save).toHaveBeenCalledOnce();
         expect(mocks.exportBundle).toHaveBeenCalledWith('/tmp/TouchAI-diagnostics.zip');
-        expect(mocks.success).toHaveBeenCalled();
+        expect(document.body.querySelector('[data-testid="progress-message"]')?.textContent).toBe(
+            t('settings.diagnostics.exportSuccess')
+        );
+        (
+            document.body.querySelector(
+                '[data-testid="data-operation-action"]'
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+        expect(document.body.querySelector('[data-testid="progress-message"]')).toBeNull();
     });
 });
 

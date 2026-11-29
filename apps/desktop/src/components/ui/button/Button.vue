@@ -29,7 +29,7 @@
      *
      * layout 不对外暴露为业务概念：调用点只写 variant，由 resolveLayout 推导。
      */
-    const buttonVariants = cva('', {
+    const buttonVariants = cva('outline-none', {
         variants: {
             layout: {
                 default:
@@ -50,6 +50,7 @@
                     'border border-neutral-200/80 bg-white text-neutral-700 hover:border-neutral-300/80 hover:bg-neutral-50 focus-visible:border-border-strong focus-visible:bg-surface-hover',
                 secondary:
                     'bg-gray-100 text-gray-900 hover:bg-gray-200 focus-visible:bg-surface-active-strong',
+                filter: 'border border-border bg-surface-floating text-text-strong hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected focus-visible:bg-surface-hover',
                 ghost: 'text-gray-600 hover:bg-gray-100 focus-visible:bg-surface-hover focus-visible:text-text-primary',
                 'ghost-neutral':
                     'text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:bg-surface-hover focus-visible:text-text-primary',
@@ -57,6 +58,7 @@
             },
             size: {
                 default: 'h-9 px-4 py-2',
+                xs: 'h-7 rounded-md px-1.5 text-dense',
                 sm: 'h-8 rounded-md px-3 text-xs',
                 lg: 'h-10 rounded-md px-8',
                 icon: 'h-9 w-9',

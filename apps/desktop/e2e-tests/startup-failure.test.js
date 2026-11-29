@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -296,6 +304,23 @@ function runDialogObserver(executable, pidFile, timeoutMilliseconds) {
     return { child, done };
 }
 
+function seedPrivacyRecords(root) {
+    const recordsPath = path.join(root, 'data', 'privacy-filter', 'records.json');
+    const records = [
+        { id: 'expired', createdAt: 0 },
+        { id: 'current', createdAt: Date.now() },
+    ].map((record) => ({
+        ...record,
+        mode: 'rules',
+        outcome: 'protected',
+        maskedCount: 1,
+        categories: [{ kind: 'email', count: 1 }],
+    }));
+    mkdirSync(path.dirname(recordsPath), { recursive: true });
+    writeFileSync(recordsPath, JSON.stringify({ version: 1, records }));
+    return recordsPath;
+}
+
 test('user gets control back and cleanup succeeds when a failed parent leaves a descendant holding its pipes', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'touchai-startup-descendant-'));
     const result = await runStartupFailure(process.execPath, root, [descendantFixture]);
@@ -345,6 +370,75 @@ test('user gets the owning error and a nonzero exit when the database cannot ope
     assert.match(diagnostics, /Failed to initialize database runtime/);
     assert.match(diagnostics, /Failed to connect sqlite pool/);
     assert.ok(statSync(database).isDirectory(), 'the failing database path must be preserved');
+});
+
+for (const relocated of [false, true]) {
+    test(`user given a ${relocated ? 'moved' : 'default'} data location retains current privacy records when startup reaches a database failure`, async (t) => {
+        const binary = process.env.TOUCHAI_STARTUP_TEST_BINARY;
+        assert.ok(binary, 'TOUCHAI_STARTUP_TEST_BINARY must point to the built app');
+
+        const fixture = mkdtempSync(path.join(os.tmpdir(), 'touchai-startup-privacy-'));
+        const root = path.join(fixture, 'default');
+        const active = relocated ? path.join(fixture, 'moved') : root;
+        const originalRecords = seedPrivacyRecords(root);
+        const originalContents = readFileSync(originalRecords, 'utf8');
+        const recordsPath = relocated ? seedPrivacyRecords(active) : originalRecords;
+        const database = path.join(active, 'data', 'touchai.db');
+        writeFileSync(database, 'invalid SQLite database');
+        if (relocated) {
+            writeFileSync(path.join(root, 'data-location.json'), JSON.stringify({ active }));
+        }
+
+        const result = await runStartupFailure(binary, root);
+        t.after(async () => {
+            await killProcessTree(result.child);
+            await removeRoot(fixture);
+        });
+        const diagnostics = `${result.stdout}\n${result.stderr}`;
+
+        assert.equal(result.error, undefined, diagnostics);
+        assert.equal(result.timedOut, false, diagnostics);
+        assert.equal(result.signal, null, diagnostics);
+        assert.equal(result.status, 1, diagnostics);
+        assert.match(diagnostics, /Failed to initialize database runtime/);
+        assert.match(diagnostics, /Failed to connect sqlite pool/);
+        assert.deepEqual(
+            JSON.parse(readFileSync(recordsPath, 'utf8')).records.map((record) => record.id),
+            ['current'],
+            'startup must load and prune privacy records at the final data location'
+        );
+        assert.equal(readFileSync(database, 'utf8'), 'invalid SQLite database');
+        if (relocated) {
+            assert.equal(readFileSync(originalRecords, 'utf8'), originalContents);
+        }
+    });
+}
+
+test('user given an unreadable data location exits with the owning error before privacy records are opened', async (t) => {
+    const binary = process.env.TOUCHAI_STARTUP_TEST_BINARY;
+    assert.ok(binary, 'TOUCHAI_STARTUP_TEST_BINARY must point to the built app');
+
+    const root = mkdtempSync(path.join(os.tmpdir(), 'touchai-startup-location-'));
+    const recordsPath = seedPrivacyRecords(root);
+    const originalContents = readFileSync(recordsPath, 'utf8');
+    const locationConfig = path.join(root, 'data-location.json');
+    writeFileSync(locationConfig, '{ invalid location');
+
+    const result = await runStartupFailure(binary, root);
+    t.after(async () => {
+        await killProcessTree(result.child);
+        await removeRoot(root);
+    });
+    const diagnostics = `${result.stdout}\n${result.stderr}`;
+
+    assert.equal(result.error, undefined, diagnostics);
+    assert.equal(result.timedOut, false, diagnostics);
+    assert.equal(result.signal, null, diagnostics);
+    assert.equal(result.status, 1, diagnostics);
+    assert.match(diagnostics, /Failed to resolve data location: storage_invalid_path/);
+    assert.doesNotMatch(diagnostics, /panicked|state\(\) called before manage\(\)/);
+    assert.equal(readFileSync(locationConfig, 'utf8'), '{ invalid location');
+    assert.equal(readFileSync(recordsPath, 'utf8'), originalContents);
 });
 
 test(

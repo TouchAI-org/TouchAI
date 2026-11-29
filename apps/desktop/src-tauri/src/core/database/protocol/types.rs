@@ -55,11 +55,125 @@ impl DatabaseTransactionBehavior {
 }
 
 /// 备份导入模式。
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DatabaseImportMode {
     ChatOnly,
+    SettingsOnly,
+    Selected(DatabaseBackupSelection),
+    #[default]
     Full,
+}
+
+impl DatabaseImportMode {
+    pub fn selection(self) -> DatabaseBackupSelection {
+        match self {
+            Self::Selected(selection) => selection,
+            _ => DatabaseBackupSelection {
+                preferences: self != Self::ChatOnly,
+                models: self != Self::ChatOnly,
+                tools: self != Self::ChatOnly,
+                mcp: self != Self::ChatOnly,
+                browser: self != Self::ChatOnly,
+                web_search: self != Self::ChatOnly,
+                computer_use: self != Self::ChatOnly,
+                conversations: self != Self::SettingsOnly,
+                search_history: self != Self::SettingsOnly,
+            },
+        }
+    }
+
+    pub fn validate(self) -> Result<(), String> {
+        let selection = self.selection();
+        if selection.preferences
+            || selection.models
+            || selection.tools
+            || selection.mcp
+            || selection.browser
+            || selection.web_search
+            || selection.computer_use
+            || selection.conversations
+            || selection.search_history
+        {
+            Ok(())
+        } else {
+            Err("database_backup_scope_unavailable".into())
+        }
+    }
+
+    pub fn contains(self, requested: Self) -> bool {
+        let available = self.selection();
+        let requested = requested.selection();
+        (!requested.preferences || available.preferences)
+            && (!requested.models || available.models)
+            && (!requested.tools || available.tools)
+            && (!requested.mcp || available.mcp)
+            && (!requested.browser || available.browser)
+            && (!requested.web_search || available.web_search)
+            && (!requested.computer_use || available.computer_use)
+            && (!requested.conversations || available.conversations)
+            && (!requested.search_history || available.search_history)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseBackupSelection {
+    pub preferences: bool,
+    pub models: bool,
+    pub tools: bool,
+    pub mcp: bool,
+    pub browser: bool,
+    pub web_search: bool,
+    pub computer_use: bool,
+    pub conversations: bool,
+    pub search_history: bool,
+}
+
+impl<'de> Deserialize<'de> for DatabaseBackupSelection {
+    fn deserialize<Deserializer>(deserializer: Deserializer) -> Result<Self, Deserializer::Error>
+    where
+        Deserializer: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct SelectionInput {
+            preferences: bool,
+            models: bool,
+            tools: bool,
+            conversations: bool,
+            search_history: bool,
+            mcp: Option<bool>,
+            browser: Option<bool>,
+            web_search: Option<bool>,
+            computer_use: Option<bool>,
+        }
+
+        let input = SelectionInput::deserialize(deserializer)?;
+        let (mcp, browser, web_search, computer_use) = match (
+            input.mcp,
+            input.browser,
+            input.web_search,
+            input.computer_use,
+        ) {
+            (None, None, None, None) => (input.tools, input.tools, input.tools, input.tools),
+            (Some(mcp), Some(browser), Some(web_search), Some(computer_use)) => {
+                (mcp, browser, web_search, computer_use)
+            }
+            _ => return Err(serde::de::Error::custom("Incomplete backup tool selection")),
+        };
+        Ok(Self {
+            preferences: input.preferences,
+            models: input.models,
+            tools: input.tools,
+            mcp,
+            browser,
+            web_search,
+            computer_use,
+            conversations: input.conversations,
+            search_history: input.search_history,
+        })
+    }
 }
 
 /// 备份导入请求。

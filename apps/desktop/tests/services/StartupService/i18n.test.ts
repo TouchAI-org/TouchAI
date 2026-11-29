@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { serializeImportSuccessStartupPayload } from '@/app/workflows/data-management/startup';
+import { backupSelection } from '@/config/backupSelection';
 import { setLocale } from '@/i18n';
 
 import { createAgentWindowFixture } from '../../utils/agentWindow';
@@ -27,6 +28,14 @@ describe('given an import notice saved before restart', () => {
             'Data imported successfully (Overwrite settings and import conversation data incrementally)',
         ],
         ['en-US', 'chat_only', 'Data imported successfully (Import conversation data only)'],
+        ['en-US', 'settings_only', 'Data imported successfully (Restore settings only)'],
+        ['zh-CN', 'settings_only', '数据导入成功（仅恢复设置）'],
+        [
+            'en-US',
+            { selected: backupSelection('settings_only') },
+            'Data imported successfully (Restore selected content)',
+        ],
+        ['zh-CN', { selected: backupSelection('settings_only') }, '数据导入成功（恢复所选内容）'],
         ['zh-CN', 'chat_only', '数据导入成功（仅导入对话数据）'],
     ] as const)('user reads the %s %s notice after starting main', async (locale, mode, body) => {
         const fixture = createAgentWindowFixture();
@@ -55,7 +64,7 @@ describe('given an import notice saved before restart', () => {
 
     it.each([
         JSON.stringify({ type: 'import-success', version: 99, importMode: 'full' }),
-        JSON.stringify({ type: 'import-success', version: 1, importMode: 'settings_only' }),
+        JSON.stringify({ type: 'import-success', version: 1, importMode: 'future_scope' }),
         '数据导入成功（覆盖设置，差量导入对话数据）',
     ])(
         'user reads an unsupported or legacy notice as saved when restarting main: %s',

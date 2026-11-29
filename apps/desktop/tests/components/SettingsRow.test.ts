@@ -22,7 +22,7 @@ const mountRow = (props: Record<string, unknown> = {}, options: Record<string, u
         ...options,
     });
 
-const rootOf = (wrapper: ReturnType<typeof mountRow>) => wrapper.get('div');
+const rootOf = (wrapper: ReturnType<typeof mountRow>) => wrapper.get('.grid');
 
 describe('user reads a settings row', () => {
     describe('user sees the row keep its look', () => {
@@ -45,17 +45,17 @@ describe('user reads a settings row', () => {
 
     describe('user sees the row width follow its control', () => {
         it.each([
-            ['auto', 'sm:grid-cols-[minmax(0,1fr)_auto]'],
-            ['180', 'sm:grid-cols-[minmax(0,1fr)_180px]'],
-            ['220', 'sm:grid-cols-[minmax(0,1fr)_220px]'],
-            ['320', 'sm:grid-cols-[minmax(0,1fr)_320px]'],
-            ['360', 'sm:grid-cols-[minmax(0,1fr)_360px]'],
+            ['auto', '@md:grid-cols-[minmax(0,1fr)_auto]'],
+            ['180', '@md:grid-cols-[minmax(0,1fr)_180px]'],
+            ['220', '@md:grid-cols-[minmax(0,1fr)_220px]'],
+            ['320', '@lg:grid-cols-[minmax(0,1fr)_320px]'],
+            ['360', '@xl:grid-cols-[minmax(0,1fr)_360px]'],
         ])('user controlwidth=%s 输出 %s', (width, expected) => {
             expect(rootOf(mountRow({ controlWidth: width })).classes()).toContain(expected);
         });
 
         it('user gets the input-width column when no width is given', () => {
-            expect(rootOf(mountRow()).classes()).toContain('sm:grid-cols-[minmax(0,1fr)_320px]');
+            expect(rootOf(mountRow()).classes()).toContain('@lg:grid-cols-[minmax(0,1fr)_320px]');
         });
     });
 
@@ -68,7 +68,7 @@ describe('user reads a settings row', () => {
                 'gap-4',
                 'px-5',
                 'py-4',
-                'sm:items-center',
+                '@md:items-center',
             ]) {
                 expect(classes).toContain(expected);
             }
@@ -115,17 +115,18 @@ describe('user reads a settings row', () => {
                     attrs: { 'data-settings-search-target': 'start-on-boot' },
                 }
             );
-            expect(rootOf(wrapper).attributes('data-settings-search-target')).toBe('start-on-boot');
+            expect(wrapper.attributes('data-settings-search-target')).toBe('start-on-boot');
         });
 
         it('user reaches the row through the test hook', () => {
             const wrapper = mountRow({}, { attrs: { 'data-testid': 'some-row' } });
-            expect(rootOf(wrapper).attributes('data-testid')).toBe('some-row');
+            expect(wrapper.attributes('data-testid')).toBe('some-row');
         });
 
         it('user keeps the call-site class on the row', () => {
             const wrapper = mountRow({ class: 'custom-row' });
-            expect(rootOf(wrapper).classes()).toContain('custom-row');
+            expect(wrapper.classes()).toContain('custom-row');
+            expect(wrapper.classes()).toContain('@container');
             expect(rootOf(wrapper).classes()).toContain('grid');
         });
 

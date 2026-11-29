@@ -240,8 +240,8 @@ fn browser_url_policy_accepts_only_web_urls_and_about_blank() {
 }
 
 #[test]
-fn browser_start_rejects_unsafe_startup_url_before_browser_discovery() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_an_unsafe_startup_url_when_starting_the_browser_then_is_refused_before_discovery() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     for startup_url in [
         "--user-data-dir=G:\\TouchAI\\unsafe-profile",
@@ -397,8 +397,8 @@ fn browser_status_defaults_to_idle() {
 }
 
 #[test]
-fn browser_connect_existing_rejects_non_loopback_endpoint_before_network_access() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_a_non_loopback_endpoint_when_connecting_then_is_refused_before_network_access() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let error = invoke_command_err(
         &test_app.main_webview,
@@ -419,8 +419,8 @@ fn browser_connect_existing_rejects_non_loopback_endpoint_before_network_access(
 }
 
 #[test]
-fn browser_connect_existing_rejects_unknown_fields() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_unknown_connection_fields_when_connecting_then_is_refused() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let error = invoke_command_err(
         &test_app.main_webview,
@@ -442,8 +442,8 @@ fn browser_connect_existing_rejects_unknown_fields() {
 }
 
 #[test]
-fn browser_navigation_rejects_unsafe_url_before_connection_check() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_an_unsafe_url_when_navigating_then_is_refused_before_connection_check() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     for unsafe_url in [
         "--remote-debugging-address=0.0.0.0",
@@ -471,8 +471,8 @@ fn browser_navigation_rejects_unsafe_url_before_connection_check() {
 }
 
 #[test]
-fn browser_navigation_and_tab_requests_reject_unknown_fields() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_unknown_navigation_fields_when_changing_tabs_then_is_refused() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let navigate_error = invoke_command_err(
         &test_app.main_webview,
@@ -510,8 +510,8 @@ fn browser_navigation_and_tab_requests_reject_unknown_fields() {
 }
 
 #[test]
-fn browser_observe_rejects_unsupported_operations_and_unknown_fields() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_unsupported_observation_requests_when_observing_then_is_refused() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let missing_operation_error = invoke_command_err(
         &test_app.main_webview,
@@ -690,8 +690,8 @@ fn browser_act_rejects_operation_alias_and_unknown_actions_at_serde_boundary() {
 }
 
 #[test]
-fn browser_start_failure_sets_error_status() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_a_missing_browser_when_starting_then_sees_the_error_status() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let error = invoke_command_err(
         &test_app.main_webview,
@@ -716,8 +716,8 @@ fn browser_start_failure_sets_error_status() {
 }
 
 #[test]
-fn browser_stop_resets_runtime_to_idle() {
-    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+fn user_given_a_failed_browser_start_when_stopping_then_returns_to_idle() {
+    let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 
     let _ = invoke_command_err(
         &test_app.main_webview,

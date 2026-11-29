@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, ref } from 'vue';
 
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
+import { type StorageApi, storageApiKey } from '@/app/api/settings/storage';
 import { initializeSearchWindow } from '@/app/bootstrap/search';
 import { setLocale } from '@/i18n';
 import type { Index } from '@/modules/attachments';
@@ -13,6 +14,9 @@ beforeEach(() => {
     host = initializeSearchWindow('main');
     app = createApp({ render: () => null });
     app.provide(clipboardDraftApiKey, host.clipboard!);
+    app.provide(storageApiKey, {
+        acquireActivity: async () => async () => {},
+    } as unknown as StorageApi);
 });
 afterEach(() => {
     host.dispose();

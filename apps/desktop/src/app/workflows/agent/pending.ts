@@ -13,12 +13,14 @@ import {
 } from '@/modules/attachments';
 import { loadSelectedSkills } from '@/modules/skills';
 import { log } from '@/platform/diagnostics';
+import { withStorageActivity } from '@/platform/native/storageActivity';
 import { sendWindowNotification } from '@/platform/windows/notifications';
 
 import { buildUserPromptMessage } from './transport';
 
 export function createPendingMessagePersistence() {
     return new PendingMessagePersistence({
+        withStorageActivity,
         prepare: ensurePersistedAttachmentIndex,
         hydrate: hydratePersistedAttachmentByHash,
         diagnostics: log,

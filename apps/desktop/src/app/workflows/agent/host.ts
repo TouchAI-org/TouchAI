@@ -130,6 +130,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
     const createObservations = input.createObservations.bind(input);
     const releaseActivity = input.releaseActivity.bind(input);
     const sessions = Object.freeze({
+        storage: input.sessions.storage,
         pendingMessages: input.sessions.pendingMessages ?? createPendingMessagePersistence(),
         beforeStart: input.sessions.beforeStart.bind(input.sessions),
         loadHistory: input.sessions.loadHistory.bind(input.sessions),
@@ -363,6 +364,8 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                 id: configured.summary.modelDbId,
                                 provider_id: configured.summary.providerId,
                                 model_id: configured.summary.modelId,
+                                name: configured.summary.modelName,
+                                provider_name: configured.summary.providerName,
                             },
                             sessionId: options.sessionId ?? null,
                             taskId: scope.taskId,

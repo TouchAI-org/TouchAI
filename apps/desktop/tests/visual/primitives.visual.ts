@@ -37,6 +37,10 @@ const FIXED_NOW = new Date('2026-10-26T12:00:00Z');
  */
 const PORTALLED_STORIES = new Set([
     'primitives-dialog--open',
+    'primitives-dialogstatus--progress',
+    'primitives-dialogstatus--completed',
+    'primitives-dialogstatus--error',
+    'primitives-dialogstatus--confirmation',
     'primitives-tooltip--open',
     'primitives-popover--open',
     'primitives-select--open',
@@ -61,30 +65,37 @@ test.describe('user reviews component primitives', () => {
         );
 
         expect(stories.length, 'no stories were discovered').toBeGreaterThan(0);
+        test.setTimeout(stories.length * 15_000);
 
         for (const story of stories) {
-            await page.setViewportSize(DEFAULT_VIEWPORT);
-            // Before `goto`, so the story's first render already sees the pinned clock.
-            await page.clock.setFixedTime(FIXED_NOW);
-            await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
+            await test.step(
+                story.id,
+                async () => {
+                    await page.setViewportSize(DEFAULT_VIEWPORT);
+                    // Before `goto`, so the story's first render already sees the pinned clock.
+                    await page.clock.setFixedTime(FIXED_NOW);
+                    await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
 
-            // Storybook renders the story asynchronously; comparing before this
-            // selector appears captures a blank page.
-            await page.waitForSelector('#storybook-root > *', { state: 'attached' });
-            await page.waitForFunction(() => document.fonts.status === 'loaded');
-            // Portalled content is positioned in a layout pass after mount, so a
-            // screenshot immediately after `fonts.status` can catch it mid-place.
-            await page.waitForTimeout(300);
+                    // Storybook renders the story asynchronously; comparing before this
+                    // selector appears captures a blank page.
+                    await page.waitForSelector('#storybook-root > *', { state: 'attached' });
+                    await page.waitForFunction(() => document.fonts.status === 'loaded');
+                    // Portalled content is positioned in a layout pass after mount, so a
+                    // screenshot immediately after `fonts.status` can catch it mid-place.
+                    await page.waitForTimeout(300);
 
-            const target = PORTALLED_STORIES.has(story.id)
-                ? page.locator('body')
-                : page.locator('#storybook-root');
+                    const target = PORTALLED_STORIES.has(story.id)
+                        ? page.locator('body')
+                        : page.locator('#storybook-root');
 
-            // Soft, so one moved baseline does not abort the loop and hide every later
-            // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
-            // request with two regressions reported only the first — the second went
-            // unmentioned until the first was fixed.
-            await expect.soft(target).toHaveScreenshot(`${story.id}.png`);
+                    // Soft, so one moved baseline does not abort the loop and hide every later
+                    // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
+                    // request with two regressions reported only the first — the second went
+                    // unmentioned until the first was fixed.
+                    await expect.soft(target).toHaveScreenshot(`${story.id}.png`);
+                },
+                { timeout: 15_000 }
+            );
         }
     });
 });

@@ -4,6 +4,7 @@ import type { DataManagementApi } from '@/app/workflows/data-management/contract
 import { DataManagementError } from '@/app/workflows/data-management/contracts';
 
 export type {
+    BackupSelection,
     DataManagementApi,
     DataStats,
     ImportMode,
@@ -12,7 +13,9 @@ export type {
 export {
     DataManagementError,
     isDatabaseBackupCancelledError,
+    isDatabaseBackupCommittedError,
 } from '@/app/workflows/data-management/contracts';
+export { backupMode, backupSelection } from '@/config/backupSelection';
 export const dataManagementApiKey: InjectionKey<DataManagementApi> = Symbol(
     'touchai.settings.data-management'
 );

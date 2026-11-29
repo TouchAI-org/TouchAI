@@ -17,6 +17,7 @@ import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
 import { dataManagementApiKey } from '@/app/api/settings/dataManagement';
 import { settingsApiKey } from '@/app/api/settings/preferences';
+import { storageApiKey } from '@/app/api/settings/storage';
 import { toolSettingsApiKey } from '@/app/api/settings/tools';
 import { toolsAdministrationApiKey } from '@/app/api/tools/administration';
 import { computerAdministrationApiKey } from '@/app/api/tools/computer';
@@ -266,6 +267,7 @@ export async function initializeApp() {
         app.provide(mainToolsStartupApiKey, { autoConnectMcp: agentWindow.autoConnectMcp });
     }
     if (getCurrentWindowLabel() === 'main' || getCurrentWindowLabel() === 'settings') {
+        app.provide(storageApiKey, agentWindow.storage);
         app.provide(modelDiscoveryApiKey, agentWindow.models);
         app.provide(modelMetadataApiKey, agentWindow.metadata);
         app.provide(mcpApiKey, agentWindow.mcp);

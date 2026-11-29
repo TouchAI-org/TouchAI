@@ -12,11 +12,6 @@
             "count": 13
         }
     },
-    "src/components/ConfirmDialog.vue": {
-        "vue/no-restricted-class": {
-            "count": 9
-        }
-    },
     "src/components/ContextMenu.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 1
@@ -33,11 +28,6 @@
     "src/components/CustomSelect.vue": {
         "vue/no-restricted-class": {
             "count": 9
-        }
-    },
-    "src/components/DialogShell.vue": {
-        "vue/no-restricted-class": {
-            "count": 2
         }
     },
     "src/components/EmptyState.vue": {
@@ -122,7 +112,7 @@
             "count": 2
         },
         "vue/no-restricted-class": {
-            "count": 7
+            "count": 3
         }
     },
     "src/components/ui/dropdown-menu/DropdownMenuContent.vue": {
@@ -383,27 +373,6 @@
     "src/views/SettingsView/components/BuiltInTools/index.vue": {
         "vue/no-restricted-class": {
             "count": 2
-        }
-    },
-    "src/views/SettingsView/components/DataManagement/components/ImportModeDialog.vue": {
-        "vue/no-restricted-class": {
-            "count": 13
-        }
-    },
-    "src/views/SettingsView/components/DataManagement/components/ProgressDialog.vue": {
-        "no-restricted-syntax": {
-            "count": 2
-        },
-        "vue/no-restricted-class": {
-            "count": 7
-        }
-    },
-    "src/views/SettingsView/components/DataManagement/index.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 2
-        },
-        "vue/no-restricted-class": {
-            "count": 26
         }
     },
     "src/views/SettingsView/components/General/GeneralShortcutSettings.vue": {

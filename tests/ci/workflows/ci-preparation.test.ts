@@ -321,6 +321,8 @@ describe('user runs desktop E2E from one freshly built application', () => {
             'agent-core.e2e.js',
             'agent-tools.e2e.js',
             'data-management.e2e.js',
+            'data-management-integrity.e2e.js',
+            'data-management-interactions.e2e.js',
         ]);
         expect(wdio).toContain('autoSaveBaseline: updateVisualBaselines');
         expect(wdio).toContain('compareOptions');

@@ -4,6 +4,8 @@ import { Cron } from 'croner';
 
 import type { EventTrigger, ScheduledTask, ScheduleTrigger } from './types';
 
+const STORAGE_ADMISSION_RETRY_MS = 1_000;
+
 interface ScheduleBinding {
     state: 'pending' | 'armed' | 'disposed';
     version: number;
@@ -224,10 +226,8 @@ export class TaskScheduler {
             return;
         }
 
-        if (
-            expectedScheduleVersion !== undefined &&
-            !this.isCurrentScheduleVersion(taskId, expectedScheduleVersion)
-        ) {
+        const version = expectedScheduleVersion ?? this.scheduleVersions.get(taskId);
+        if (version !== undefined && !this.isCurrentScheduleVersion(taskId, version)) {
             return;
         }
 
@@ -241,10 +241,12 @@ export class TaskScheduler {
         this.runningTasks.add(taskId);
 
         const startedAt = Date.now();
+        const previousRunAt = task.lastRunAt;
         task.lastRunAt = startedAt;
         task.updatedAt = startedAt;
         await this.saveTask(task);
 
+        let admissionRejected = false;
         try {
             await this.host.run({
                 prompt: task.prompt,
@@ -252,7 +254,12 @@ export class TaskScheduler {
                 providerId: task.providerId,
             });
         } catch (error) {
-            this.host.diagnostics.error(`[TaskScheduler] Failed to execute task ${taskId}:`, error);
+            admissionRejected = (error instanceof Error ? error.message : error) === 'storage_busy';
+            if (!admissionRejected)
+                this.host.diagnostics.error(
+                    `[TaskScheduler] Failed to execute task ${taskId}:`,
+                    error
+                );
         } finally {
             this.runningTasks.delete(taskId);
         }
@@ -262,14 +269,24 @@ export class TaskScheduler {
             return;
         }
 
-        if (
-            expectedScheduleVersion !== undefined &&
-            !this.isCurrentScheduleVersion(taskId, expectedScheduleVersion)
-        ) {
+        if (version !== undefined && !this.isCurrentScheduleVersion(taskId, version)) {
             return;
         }
 
-        if (latestTask.trigger.type === 'once') {
+        if (admissionRejected) {
+            latestTask.lastRunAt = previousRunAt;
+            if (
+                latestTask.trigger.type === 'once' &&
+                version !== undefined &&
+                this.scheduleBindings.has(taskId)
+            ) {
+                latestTask.nextRunAt = Date.now() + STORAGE_ADMISSION_RETRY_MS;
+                const timeoutHandle = setTimeout(() => {
+                    void this.executeTask(taskId, version);
+                }, STORAGE_ADMISSION_RETRY_MS);
+                this.attachResource(taskId, version, () => clearTimeout(timeoutHandle));
+            }
+        } else if (latestTask.trigger.type === 'once') {
             latestTask.enabled = false;
             latestTask.nextRunAt = null;
             this.clearTaskResources(taskId);

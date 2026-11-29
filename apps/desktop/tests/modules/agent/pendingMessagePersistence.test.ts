@@ -50,10 +50,45 @@ describe('when the app restarts with durable pending messages', () => {
         database = openMigratedDatabase();
         routeQueriesTo(database);
         seedSession(database);
+        mockTauriCommand('storage_hold', 'pending-fixture');
+        mockTauriCommand('storage_release', undefined);
     });
 
     afterEach(() => {
         closeTestDatabases();
+    });
+
+    it('user cannot clean files during a queued write and can clean again after it commits or fails', async () => {
+        let protectedWrites = 0;
+        let failCommit = false;
+        mockTauriCommand('storage_hold', () => {
+            protectedWrites++;
+            return 'queued-write';
+        });
+        mockTauriCommand('storage_release', () => {
+            protectedWrites--;
+        });
+        routeQueriesTo(database, {
+            beforeCommit() {
+                expect(protectedWrites).toBeGreaterThan(0);
+                if (failCommit) throw new Error('commit unavailable');
+            },
+        });
+        const persistence = createPendingMessagePersistence();
+        persistence.enqueue(1, queuedMessage('protected', 'first prompt'));
+        await persistence.flush(1);
+        expect(protectedWrites).toBe(0);
+        failCommit = true;
+        persistence.update(1, queuedMessage('protected', 'second prompt'));
+        await expect(persistence.flush(1)).rejects.toThrow('commit unavailable');
+        expect(protectedWrites).toBe(0);
+        expect(database.prepare('SELECT prompt FROM session_pending_messages').get()?.prompt).toBe(
+            'first prompt'
+        );
+        failCommit = false;
+        await persistence.flush(1);
+        expect(protectedWrites).toBe(0);
+        expect((await persistence.load(1))[0]?.prompt).toBe('second prompt');
     });
 
     it('user gets the queued prompts and their payload restored in order', async () => {

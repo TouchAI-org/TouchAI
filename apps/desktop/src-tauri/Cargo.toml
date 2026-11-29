@@ -155,6 +155,7 @@ windows-core = "0.62"
 winreg = "0.55"
 
 [target.'cfg(unix)'.dependencies]
+libc = "0.2"
 process-wrap = { version = "10.0.1", default-features = false, features = ["process-group", "tokio1"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
