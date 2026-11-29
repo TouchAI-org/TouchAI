@@ -54,7 +54,7 @@
                 ghost: 'text-gray-600 hover:bg-gray-100 focus-visible:bg-surface-hover focus-visible:text-text-primary',
                 'ghost-neutral':
                     'text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:bg-surface-hover focus-visible:text-text-primary',
-                link: 'text-text-strong underline-offset-4 hover:underline focus-visible:underline',
+                link: 'text-primary-600 underline-offset-4 hover:underline focus-visible:underline',
             },
             size: {
                 default: 'h-9 px-4 py-2',

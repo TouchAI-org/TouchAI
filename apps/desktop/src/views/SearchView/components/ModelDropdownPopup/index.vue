@@ -104,7 +104,7 @@
                             <span>{{ emptySettingsPrompt.prefix }}</span>
                             <button
                                 type="button"
-                                class="cursor-pointer font-medium text-text-strong underline decoration-neutral-300 underline-offset-2 transition-colors hover:text-text-primary"
+                                class="cursor-pointer font-medium text-primary-600 underline decoration-primary-300 underline-offset-2 transition-colors hover:text-primary-700"
                                 @click="openSettingsFromEmptyState"
                             >
                                 {{ t('popup.modelDropdown.settingsCenter') }}

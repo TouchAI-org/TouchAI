@@ -121,7 +121,7 @@
             :key="item.id"
             :class="[
                 'flex cursor-pointer items-center gap-3 px-4 py-3 font-serif text-sm text-gray-700 transition-colors',
-                'hover:bg-primary-50 hover:text-text-strong',
+                'hover:bg-primary-50 hover:text-primary-700',
                 index === 0 ? 'rounded-t-window' : '',
                 index === menuItems.length - 1 ? 'rounded-b-window' : 'border-b border-gray-100',
             ]"

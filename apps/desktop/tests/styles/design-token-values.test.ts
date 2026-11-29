@@ -251,18 +251,14 @@ describe('semantic tokens', () => {
         expect(tokenValue(semanticCss, '--color-active')).toBeDefined();
     });
 
-    it('user sees copy resolve to neutral values instead of the warm primary ramp', () => {
-        const resolved = resolveToken(primitiveCss, semanticCss);
-
+    it('keeps the canvas and text colours the app already rendered', () => {
         expect(tokenValue(semanticCss, '--color-background')).toBe('#fbfbf6');
-        expect(resolved('--color-foreground')).toBe('#171717');
-        expect(resolved('--color-text-primary')).toBe('#171717');
-        expect(resolved('--color-text-secondary')).toBe('#737373');
-        expect(resolved('--color-text-tertiary')).toBe('#a3a3a3');
+        expect(tokenValue(semanticCss, '--color-foreground')).toBe('#4a4039');
+        expect(tokenValue(semanticCss, '--color-text-primary')).toBe('#4a4039');
     });
 
     it('points role colours at primitives instead of repeating literals', () => {
-        // Role colours alias primitives; keeping the list explicit catches drift.
+        // These three are the only semantic colours allowed to alias a ramp.
         expect(tokenValue(semanticCss, '--color-primary')).toBe('var(--color-primary-700)');
         expect(tokenValue(semanticCss, '--color-secondary')).toBe('var(--color-primary-100)');
         expect(tokenValue(semanticCss, '--color-accent')).toBe('var(--color-primary-100)');

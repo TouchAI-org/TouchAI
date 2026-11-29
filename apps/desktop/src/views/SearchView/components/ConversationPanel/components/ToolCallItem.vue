@@ -628,7 +628,7 @@
     .tool-call-icon {
         width: 1em;
         height: 1em;
-        color: var(--color-text-secondary);
+        color: var(--color-primary-600);
         flex-shrink: 0;
     }
 
@@ -669,7 +669,7 @@
         padding: 0.05rem 0.35rem;
         border-radius: 999px;
         background: var(--color-primary-100);
-        color: var(--color-text-secondary);
+        color: var(--color-primary-600);
         font-size: 10px;
         line-height: 1.3;
     }
@@ -716,13 +716,13 @@
 
     .tool-call-status--completed {
         background: var(--color-primary-50);
-        color: var(--color-text-secondary);
+        color: var(--color-primary-600);
         border-color: rgba(219, 213, 207, 0.95);
     }
 
     .tool-call-status--rejected {
         background: rgba(255, 247, 237, 0.95);
-        color: var(--color-text-danger);
+        color: rgb(154, 52, 18);
         border-color: rgba(251, 191, 36, 0.55);
     }
 
@@ -778,7 +778,7 @@
         font-size: 13px;
         line-height: 1.3;
         font-weight: 600;
-        color: var(--color-text-primary);
+        color: var(--color-primary-700);
     }
 
     .tool-call-block {
@@ -789,7 +789,7 @@
         font-family: var(--font-mono);
         font-size: 12px;
         line-height: 1.6;
-        color: var(--color-text-primary);
+        color: var(--color-primary-700);
         white-space: pre-wrap;
         word-break: break-word;
         max-height: 16rem;

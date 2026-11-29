@@ -726,7 +726,7 @@
                     type="button"
                     class="relative flex w-full items-center justify-end outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="
-                        visibleItemIds.has(item.id) ? 'text-text-tertiary' : 'text-scrollbar-thumb'
+                        visibleItemIds.has(item.id) ? 'text-primary-500' : 'text-scrollbar-thumb'
                     "
                     :style="{ height: `${railItemSize}px` }"
                     :aria-label="item.ariaLabel ?? item.label"

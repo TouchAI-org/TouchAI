@@ -233,8 +233,8 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
+  "text-primary-600",
   "text-sm",
-  "text-text-strong",
   "underline-offset-4",
   "whitespace-nowrap",
 ]

@@ -7,7 +7,7 @@
  * 项目现在已经在 styles/tailwind.css 的 @theme 里定义了同名的 --color-* token，
  * 理论上可以删掉这里的一部分。但不能直接删：本文件的取值与全局 token 并不相同，
  * 例如：
- *   --foreground  这里是 var(--color-text-primary)
+ *   --foreground  这里是 var(--color-primary-700)，全局是 #4a4039
  *   --card        这里是 transparent，全局 --color-card 不存在
  *   --hover / --active  全局没有对应 token
  * 另外 .ask-user-panel .bg-hover / .bg-active 这类作用域限定规则也不由 Tailwind
@@ -26,7 +26,7 @@
 
 .ask-user-panel {
     --background: #ffffff;
-    --foreground: var(--color-text-primary);
+    --foreground: var(--color-primary-700);
     --muted-foreground: var(--color-primary-400);
     --card: transparent;
     --border: var(--color-primary-200);

@@ -452,13 +452,13 @@
                     </span>
                     <span
                         v-if="centerLabel"
-                        class="mt-1 block w-full truncate text-2xs leading-4 text-text-tertiary"
+                        class="mt-1 block w-full truncate text-2xs leading-4 text-metric-detail"
                     >
                         {{ centerLabel }}
                     </span>
                     <span
                         v-if="centerMeta"
-                        class="block w-full truncate text-2xs leading-4 text-text-tertiary tabular-nums"
+                        class="block w-full truncate text-2xs leading-4 text-metric-detail tabular-nums"
                     >
                         {{ centerMeta }}
                     </span>
