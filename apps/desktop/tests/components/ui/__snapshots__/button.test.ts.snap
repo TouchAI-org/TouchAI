@@ -1,15 +1,42 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`user sees a button > user sees every button variant unchanged > user size=default 1`] = `
+exports[`user sees a button > user given a floating navigation action when focusing then sees the shared raised control 1`] = `
 [
-  "bg-primary-500",
+  "bg-popover",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:text-text-primary",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-primary-600",
+  "hairline",
+  "hover:bg-card",
+  "hover:text-text-primary",
+  "inline-flex",
+  "items-center",
+  "justify-center",
+  "outline-none",
+  "rounded-full",
+  "shadow-floating-control",
+  "t-press",
+  "text-sm",
+  "text-text-secondary",
+  "w-9",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user sees a button > user sees every button variant unchanged > user size=default 1`] = `
+[
+  "bg-control",
+  "disabled:opacity-50",
+  "disabled:pointer-events-none",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
+  "font-medium",
+  "gap-2",
+  "h-9",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -18,30 +45,33 @@ exports[`user sees a button > user sees every button variant unchanged > user si
   "py-2",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-sm",
-  "text-white",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees every button variant unchanged > user size=icon 1`] = `
 [
-  "bg-primary-500",
+  "bg-control",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
   "outline-none",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-sm",
-  "text-white",
+  "underline-offset-4",
   "w-9",
   "whitespace-nowrap",
 ]
@@ -49,14 +79,15 @@ exports[`user sees a button > user sees every button variant unchanged > user si
 
 exports[`user sees a button > user sees every button variant unchanged > user size=lg 1`] = `
 [
-  "bg-primary-500",
+  "bg-control",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-10",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -64,22 +95,24 @@ exports[`user sees a button > user sees every button variant unchanged > user si
   "px-8",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-sm",
-  "text-white",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees every button variant unchanged > user size=sm 1`] = `
 [
-  "bg-primary-500",
+  "bg-control",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-8",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -87,22 +120,24 @@ exports[`user sees a button > user sees every button variant unchanged > user si
   "px-3",
   "rounded-md",
   "t-press",
-  "text-white",
+  "text-control-foreground",
   "text-xs",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees every button variant unchanged > user size=xs 1`] = `
 [
-  "bg-primary-500",
+  "bg-control",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-7",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -110,22 +145,24 @@ exports[`user sees a button > user sees every button variant unchanged > user si
   "px-1.5",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-dense",
-  "text-white",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees every button variant unchanged > user variant=default 1`] = `
 [
-  "bg-primary-500",
+  "bg-control",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -134,22 +171,24 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-sm",
-  "text-white",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees every button variant unchanged > user variant=destructive 1`] = `
 [
-  "bg-red-500",
+  "bg-control-danger",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-danger-hover",
+  "focus-visible:bg-control-danger-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-red-600",
+  "hover:bg-control-danger-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -158,8 +197,9 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-sm",
-  "text-white",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
@@ -173,7 +213,6 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "border-border",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-surface-hover",
   "font-medium",
   "gap-2",
   "h-9",
@@ -187,7 +226,7 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "rounded-md",
   "t-press",
   "text-sm",
-  "text-text-strong",
+  "text-text-heading",
   "whitespace-nowrap",
 ]
 `;
@@ -196,12 +235,10 @@ exports[`user sees a button > user sees every button variant unchanged > user va
 [
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-surface-hover",
-  "focus-visible:text-text-primary",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-gray-100",
+  "hover:bg-surface-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -210,8 +247,8 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
-  "text-gray-600",
   "text-sm",
+  "text-text-secondary",
   "whitespace-nowrap",
 ]
 `;
@@ -220,10 +257,10 @@ exports[`user sees a button > user sees every button variant unchanged > user va
 [
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-9",
+  "hover:text-link-hover",
   "hover:underline",
   "inline-flex",
   "items-center",
@@ -233,7 +270,7 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
-  "text-primary-600",
+  "text-link",
   "text-sm",
   "underline-offset-4",
   "whitespace-nowrap",
@@ -242,17 +279,15 @@ exports[`user sees a button > user sees every button variant unchanged > user va
 
 exports[`user sees a button > user sees every button variant unchanged > user variant=outline 1`] = `
 [
-  "bg-white",
+  "bg-surface-raised",
   "border",
-  "border-gray-200",
+  "border-border",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-surface-hover",
-  "focus-visible:border-border-strong",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:border-gray-300",
+  "hover:bg-surface-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -261,22 +296,47 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
-  "text-gray-600",
   "text-sm",
+  "text-text-primary",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user sees a button > user sees every button variant unchanged > user variant=primary 1`] = `
+[
+  "bg-text-primary",
+  "disabled:opacity-50",
+  "disabled:pointer-events-none",
+  "focus-visible:bg-text-heading",
+  "focus-visible:underline",
+  "font-medium",
+  "gap-2",
+  "h-9",
+  "hover:bg-text-heading",
+  "inline-flex",
+  "items-center",
+  "justify-center",
+  "outline-none",
+  "px-4",
+  "py-2",
+  "rounded-md",
+  "t-press",
+  "text-sm",
+  "text-text-inverse",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees every button variant unchanged > user variant=secondary 1`] = `
 [
-  "bg-gray-100",
+  "bg-card",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-surface-active-strong",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-gray-200",
+  "hover:bg-card-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -285,22 +345,23 @@ exports[`user sees a button > user sees every button variant unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
-  "text-gray-900",
   "text-sm",
+  "text-text-primary",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees the existing buttons unchanged > user sees the default button unchanged 1`] = `
 [
-  "bg-primary-500",
+  "bg-control",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -309,8 +370,9 @@ exports[`user sees a button > user sees the existing buttons unchanged > user se
   "py-2",
   "rounded-md",
   "t-press",
+  "text-control-foreground",
   "text-sm",
-  "text-white",
+  "underline-offset-4",
   "whitespace-nowrap",
 ]
 `;
@@ -319,20 +381,18 @@ exports[`user sees a button > user sees the existing buttons unchanged > user va
 [
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-surface-hover",
-  "focus-visible:text-text-primary",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:bg-gray-100",
+  "hover:bg-surface-hover",
   "inline-flex",
   "items-center",
   "justify-center",
   "outline-none",
   "rounded-md",
   "t-press",
-  "text-gray-600",
   "text-sm",
+  "text-text-secondary",
   "w-9",
   "whitespace-nowrap",
 ]
@@ -340,17 +400,15 @@ exports[`user sees a button > user sees the existing buttons unchanged > user va
 
 exports[`user sees a button > user sees the existing buttons unchanged > user variant=outline 的 class 稳定 1`] = `
 [
-  "bg-white",
+  "bg-surface-raised",
   "border",
-  "border-gray-200",
+  "border-border",
   "disabled:opacity-50",
   "disabled:pointer-events-none",
-  "focus-visible:bg-surface-hover",
-  "focus-visible:border-border-strong",
   "font-medium",
   "gap-2",
   "h-9",
-  "hover:border-gray-300",
+  "hover:bg-surface-hover",
   "inline-flex",
   "items-center",
   "justify-center",
@@ -359,28 +417,30 @@ exports[`user sees a button > user sees the existing buttons unchanged > user va
   "py-2",
   "rounded-md",
   "t-press",
-  "text-gray-600",
   "text-sm",
+  "text-text-primary",
   "whitespace-nowrap",
 ]
 `;
 
 exports[`user sees a button > user sees the settings buttons unchanged > user variant=danger 等价于 settings-button-danger 1`] = `
 [
-  "bg-red-600",
+  "bg-control-danger",
   "disabled:cursor-not-allowed",
   "disabled:opacity-50",
-  "focus-visible:bg-danger-hover",
+  "focus-visible:bg-control-danger-hover",
+  "focus-visible:underline",
   "font-medium",
-  "hover:bg-red-700",
+  "hover:bg-control-danger-hover",
   "outline-none",
   "px-3.5",
   "py-1.5",
   "rounded-action",
   "shadow-none",
+  "text-control-foreground",
   "text-dense",
-  "text-white",
   "transition-colors",
+  "underline-offset-4",
 ]
 `;
 
@@ -389,16 +449,14 @@ exports[`user sees a button > user sees the settings buttons unchanged > user va
   "disabled:cursor-not-allowed",
   "disabled:opacity-50",
   "flex",
-  "focus-visible:bg-surface-hover",
-  "focus-visible:text-text-primary",
   "h-8",
-  "hover:bg-neutral-100",
-  "hover:text-neutral-700",
+  "hover:bg-surface-hover",
+  "hover:text-text-primary",
   "items-center",
   "justify-center",
   "outline-none",
   "rounded-action",
-  "text-neutral-400",
+  "text-text-tertiary",
   "transition-colors",
   "w-8",
 ]
@@ -406,42 +464,41 @@ exports[`user sees a button > user sees the settings buttons unchanged > user va
 
 exports[`user sees a button > user sees the settings buttons unchanged > user variant=outline-neutral 等价于 settings-button-secondary 1`] = `
 [
-  "bg-white",
+  "bg-surface-raised",
   "border",
-  "border-neutral-200/80",
+  "border-border",
   "disabled:cursor-not-allowed",
   "disabled:opacity-50",
-  "focus-visible:bg-surface-hover",
-  "focus-visible:border-border-strong",
   "font-medium",
-  "hover:bg-neutral-50",
-  "hover:border-neutral-300/80",
+  "hover:bg-surface-hover",
   "outline-none",
   "px-3.5",
   "py-1.5",
   "rounded-action",
   "shadow-none",
   "text-dense",
-  "text-neutral-700",
+  "text-text-primary",
   "transition-colors",
 ]
 `;
 
 exports[`user sees a button > user sees the settings buttons unchanged > user variant=strong 等价于 settings-button-primary 1`] = `
 [
-  "bg-primary-700",
+  "bg-control",
   "disabled:cursor-not-allowed",
   "disabled:opacity-50",
-  "focus-visible:bg-primary-hover",
+  "focus-visible:bg-control-hover",
+  "focus-visible:underline",
   "font-medium",
-  "hover:bg-primary-600",
+  "hover:bg-control-hover",
   "outline-none",
   "px-3.5",
   "py-1.5",
   "rounded-action",
   "shadow-none",
+  "text-control-foreground",
   "text-dense",
-  "text-white",
   "transition-colors",
+  "underline-offset-4",
 ]
 `;

@@ -9,7 +9,7 @@ exports[`given a selection checkbox > user opens details without changing select
   "px-4",
   "py-2",
   "text-compact",
-  "text-text-strong",
+  "text-text-heading",
 ]
 `;
 

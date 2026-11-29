@@ -5,8 +5,8 @@
     import CustomSelect from '@components/CustomSelect.vue';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
-    import { computed, onMounted, onUnmounted, ref } from 'vue';
     import { Tooltip } from '@components/ui/tooltip';
+    import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import { type BashShellPreference, useToolSettingsApi } from '@/app/api/settings/tools';

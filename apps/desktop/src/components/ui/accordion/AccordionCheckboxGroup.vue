@@ -30,7 +30,7 @@
         :disabled="disabled"
         :aria-label="label"
         role="group"
-        class="text-compact text-text-strong"
+        class="text-compact text-text-heading"
         :class="appearance === 'row' ? '' : 'space-y-2'"
     >
         <div
@@ -55,7 +55,7 @@
                 <AccordionTrigger
                     :aria-label="label"
                     :data-testid="testId ? `${testId}-expand` : undefined"
-                    class="flex w-full cursor-pointer items-center gap-3 rounded-sm text-left text-text-strong outline-none focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center gap-3 rounded-sm text-left text-text-heading outline-none focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
                     :class="
                         appearance === 'row'
                             ? 'justify-start'
@@ -74,7 +74,7 @@
                     </span>
                     <span
                         v-if="trailing"
-                        class="shrink-0 text-caption whitespace-nowrap text-text-strong tabular-nums"
+                        class="shrink-0 text-caption whitespace-nowrap text-text-heading tabular-nums"
                     >
                         {{ trailing }}
                     </span>

@@ -287,7 +287,9 @@ describe('given the privacy settings page', () => {
         );
         const chart = overview.get('[role="application"]');
         await chart.trigger('keydown', { key: 'ArrowRight' });
-        expect(overview.get('[data-testid="bar-chart-tooltip"]').text()).toMatch(/已脱敏\s*1/);
+        expect(
+            new DOMWrapper(document.body).get('[data-testid="bar-chart-tooltip"]').text()
+        ).toMatch(/已脱敏\s*1/);
     });
 
     it.each([

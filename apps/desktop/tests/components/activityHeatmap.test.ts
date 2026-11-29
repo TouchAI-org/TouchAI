@@ -173,7 +173,7 @@ describe('user inspects a day with the pointer', () => {
 
         await cell(wrapper, '2026-01-02').trigger('pointerenter');
 
-        expect(bubble(wrapper).text()).toContain('1.2k tokens ($0.04)');
+        expect(bubble().text()).toContain('1.2k tokens ($0.04)');
     });
 
     it('user sees no extra detail line for a day the caller has none for', async () => {

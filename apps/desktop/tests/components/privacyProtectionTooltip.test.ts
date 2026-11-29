@@ -88,6 +88,7 @@ describe('given an actually protected text value', () => {
         const Conversation = defineComponent({
             setup() {
                 const closed = ref(false);
+                const open = ref(true);
                 return () =>
                     h(
                         'main',
@@ -98,7 +99,13 @@ describe('given an actually protected text value', () => {
                         },
                         closed.value
                             ? 'Conversation closed'
-                            : h(PrivacyProtectionTooltip, { annotation })
+                            : h(PrivacyProtectionTooltip, {
+                                  annotation,
+                                  open: open.value,
+                                  'onUpdate:open': (value: boolean) => {
+                                      open.value = value;
+                                  },
+                              })
                     );
             },
         });

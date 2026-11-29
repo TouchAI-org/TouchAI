@@ -27,7 +27,7 @@
 <template>
     <div
         :data-testid="testId ? `${testId}-row` : undefined"
-        class="flex items-start gap-3 py-2 text-compact text-text-strong"
+        class="flex items-start gap-3 py-2 text-compact text-text-heading"
         :class="[nested ? 'pr-4 pl-11' : 'px-4', disabled ? '' : 'hover:bg-surface-hover']"
     >
         <div class="flex h-6 shrink-0 items-center">
