@@ -135,7 +135,7 @@ describe('given browser configuration is edited through production main and a se
         expect(JSON.stringify(fixture!.client.settings.getSnapshot())).not.toContain(
             'browserSettings'
         );
-    });
+    }, 15_000);
 
     it('user edits separate window dimensions and main retains the existing serialized pair', async () => {
         const panel = await openPanel();

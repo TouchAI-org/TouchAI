@@ -85,6 +85,10 @@ function mountRow(
     return { wrapper, ...measureDescription(wrapper, width, contentWidth) };
 }
 
+function rowButton(wrapper: VueWrapper) {
+    return wrapper.get('button[data-slot="result-item"]');
+}
+
 function revealTiming(element: HTMLElement) {
     const [animation] = element.getAnimations();
     expect(animation).toBeDefined();
@@ -106,13 +110,13 @@ describe('given a result description extends beyond its available line', () => {
         await wrapper.setProps({ highlighted: true });
         revealTiming(element);
         const [animation] = element.getAnimations();
-        await wrapper.trigger('mouseenter');
-        await wrapper.trigger('mouseleave');
+        await rowButton(wrapper).trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseleave');
         expect(element.getAnimations()).toEqual([animation]);
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         await wrapper.setProps({ highlighted: false });
         expect(element.getAnimations()).toEqual([animation]);
-        await wrapper.trigger('mouseleave');
+        await rowButton(wrapper).trigger('mouseleave');
         expect(element.getAnimations()).toEqual([]);
     });
 
@@ -125,7 +129,7 @@ describe('given a result description extends beyond its available line', () => {
             const { wrapper, element } = mountRow({ description });
             const label = wrapper.get('[data-slot="result-item-label"]').element;
             expect(element.getAnimations()).toEqual([]);
-            await wrapper.trigger('mouseenter');
+            await rowButton(wrapper).trigger('mouseenter');
 
             const timing = revealTiming(element);
             expect(timing.delay).toBeGreaterThanOrEqual(500);
@@ -143,21 +147,21 @@ describe('given a result description extends beyond its available line', () => {
             expect(element.textContent?.trim()).toBe(description);
             expect(wrapper.get('[data-slot="result-item-label"]').element).toBe(label);
             expect(wrapper.get('.text-text-tertiary').element).toBe(element);
-            await wrapper.trigger('click');
+            await rowButton(wrapper).trigger('click');
             expect(wrapper.emitted('click')).toHaveLength(1);
         }
     );
 
     it('user returns to the beginning on leave and reveals the current overflow on reentry', async () => {
         const { wrapper, element, size } = mountRow();
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         const firstDuration = Number(revealTiming(element).duration);
-        await wrapper.trigger('mouseleave');
+        await rowButton(wrapper).trigger('mouseleave');
         expect(element.getAnimations()).toEqual([]);
         expect(element.style.overflow).toBe('');
 
         size.width = 320;
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         expect(Number(revealTiming(element).duration)).toBe(firstDuration / 2);
         const keyframes = (element.getAnimations()[0]!.effect as KeyframeEffect).getKeyframes();
         expect(keyframes[keyframes.length - 1]).toEqual({
@@ -167,7 +171,7 @@ describe('given a result description extends beyond its available line', () => {
 
     it('user sees replacement text from its beginning when the description changes during hover', async () => {
         const { wrapper, element } = mountRow();
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         revealTiming(element);
         await wrapper.setProps({ description: 'A new description' });
         expect(element.getAnimations()).toEqual([]);
@@ -177,7 +181,7 @@ describe('given a result description extends beyond its available line', () => {
 
     it('user leaves no active reveal after dismissing the result', async () => {
         const { wrapper, element } = mountRow();
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         revealTiming(element);
         wrapper.unmount();
         expect(element.getAnimations()).toEqual([]);
@@ -193,7 +197,7 @@ describe('given a result does not need a description reveal', () => {
         'user sees stationary text when the line measures %s and the text measures %s',
         async (width, contentWidth) => {
             const { wrapper, element } = mountRow({}, width, contentWidth);
-            await wrapper.trigger('mouseenter');
+            await rowButton(wrapper).trigger('mouseenter');
             expect(element.getAnimations()).toEqual([]);
             expect(element.style.overflow).toBe('');
         }
@@ -201,7 +205,7 @@ describe('given a result does not need a description reveal', () => {
 
     it('user keeps the stable two-line tile label when switching layouts during a reveal', async () => {
         const { wrapper, element } = mountRow();
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         revealTiming(element);
         await wrapper.setProps({ layout: 'grid' });
         expect(element.getAnimations()).toEqual([]);
@@ -211,7 +215,7 @@ describe('given a result does not need a description reveal', () => {
             expect.arrayContaining(['line-clamp-2', 'h-10', 'text-center', 'leading-5'])
         );
         const className = label.attributes('class');
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         expect(wrapper.get('[data-slot="result-item-label"]').element).toBe(label.element);
         expect(label.attributes('class')).toBe(className);
         expect(wrapper.find('.text-text-tertiary').exists()).toBe(false);
@@ -221,10 +225,10 @@ describe('given a result does not need a description reveal', () => {
 describe('given motion or interaction is unavailable', () => {
     it('user sees stationary text while the result is disabled, including disabling during hover', async () => {
         const { wrapper, element } = mountRow({ disabled: true });
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         expect(element.getAnimations()).toEqual([]);
         await wrapper.setProps({ disabled: false });
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         revealTiming(element);
         await wrapper.setProps({ disabled: true });
         expect(element.getAnimations()).toEqual([]);
@@ -234,10 +238,10 @@ describe('given motion or interaction is unavailable', () => {
     it('user gets no reveal with reduced motion and can reveal again after changing the preference', async () => {
         systemReduced = true;
         const { wrapper, element } = mountRow();
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         expect(element.getAnimations()).toEqual([]);
         mediaListeners.forEach((listener) => listener({ matches: false } as MediaQueryListEvent));
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         revealTiming(element);
         mediaListeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent));
         expect(element.getAnimations()).toEqual([]);
@@ -255,11 +259,11 @@ describe('given motion or interaction is unavailable', () => {
             })
         );
         const { element } = measureDescription(wrapper);
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         const slower = revealTiming(element);
-        await wrapper.trigger('mouseleave');
+        await rowButton(wrapper).trigger('mouseleave');
         speed.value = 'standard';
-        await wrapper.trigger('mouseenter');
+        await rowButton(wrapper).trigger('mouseenter');
         const standard = revealTiming(element);
         expect(Number(slower.duration)).toBeCloseTo(Number(standard.duration) * 1.2);
         expect(slower.delay).toBeCloseTo(Number(standard.delay) * 1.2);

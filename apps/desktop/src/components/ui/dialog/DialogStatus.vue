@@ -31,14 +31,14 @@
 <template>
     <div class="flex min-w-0 flex-col items-center text-center">
         <div
-            class="mb-4 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text-strong"
+            class="mb-4 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text-heading"
             aria-hidden="true"
         >
             <AppIcon :name="icon" class="size-6" :class="{ 'animate-spin': spinning }" />
         </div>
         <component
             :is="alert ? AlertDialogTitle : DialogTitle"
-            class="font-serif text-base font-semibold text-text-strong"
+            class="font-serif text-base font-semibold text-text-heading"
         >
             {{ title }}
         </component>

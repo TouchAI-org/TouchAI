@@ -23,26 +23,25 @@ exports[`given a library date range picker inside the design system > user opens
   "t-control",
   "text-compact",
   "text-left",
-  "text-text-strong",
+  "text-text-heading",
   "w-full",
 ]
 `;
 
 exports[`given a library date range picker inside the design system > user opens a saved range then sees localized dates and styled calendar controls with an accessible name 2`] = `
 [
-  "bg-white",
-  "border",
-  "border-stone-200/90",
+  "bg-popover",
   "flex",
   "flex-col",
   "font-serif",
+  "hairline",
   "max-h-(--reka-popper-available-height)",
   "overflow-hidden",
   "p-2",
-  "rounded-lg",
-  "shadow-lg",
+  "rounded-panel",
+  "shadow-popover",
   "text-compact",
-  "text-text-strong",
+  "text-text-heading",
   "w-72",
   "z-50",
 ]
@@ -80,7 +79,7 @@ exports[`given a library date range picker inside the design system > user opens
   "rounded-sm",
   "t-control",
   "text-compact",
-  "text-text-strong",
+  "text-text-heading",
   "w-full",
 ]
 `;

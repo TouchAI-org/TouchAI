@@ -370,13 +370,13 @@ describe('desktop window shell', () => {
     it('user gets a drop shadow with transparent room around a floating window', () => {
         expect(tokenValue(primitiveCss, '--spacing-window-gutter')).toBe('24px');
         expect(tailwindCss).toMatch(
-            /\.window-frame\s*\{\s*padding:\s*var\(--spacing-window-gutter\);/s
+            /\.window-frame\s*\{[^}]*--window-frame-gutter:\s*var\(--spacing-window-gutter\);[^}]*padding:\s*var\(--window-frame-gutter\);/s
         );
         expect(tailwindCss).toMatch(
             /\.window-shell-floating\s*\{[^}]*box-shadow:\s*var\(--shadow-window-ambient\);/s
         );
         expect(tailwindCss).toMatch(
-            /:root\[data-window-maximized='true'\]\s+\.window-frame\s*\{\s*@apply p-0;/s
+            /:root\[data-window-maximized='true'\]\s+\.window-frame\s*\{\s*--window-frame-gutter:\s*0px;/s
         );
         expect(tailwindCss).toMatch(
             /:root\[data-window-maximized='true'\]\s+\.window-shell-floating,\s*:root\[data-window-maximized='true'\]\s+\.window-shell-floating::after\s*\{\s*box-shadow:\s*none;/s

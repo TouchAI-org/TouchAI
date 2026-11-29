@@ -89,7 +89,11 @@ async function selection(enabled = 1) {
     return panel();
 }
 function nextDefault(wrapper: ReturnType<typeof mount>) {
-    return wrapper.get(`button[aria-description="${t('settings.ai.setDefaultModel')}"]`);
+    const button = wrapper
+        .findAll('button')
+        .find((candidate) => candidate.text() === t('settings.ai.setDefaultAction'));
+    if (!button) throw new Error(`Missing control: ${t('settings.ai.setDefaultAction')}`);
+    return button;
 }
 function defaultId() {
     return fixture.database.prepare('SELECT id FROM models WHERE is_default = 1').get()?.id;

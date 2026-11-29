@@ -1,6 +1,7 @@
 <template>
     <Tooltip as-child :text="tooltipText" :when-truncated="tooltipTarget">
         <button
+            ref="triggerElement"
             type="button"
             data-slot="result-item"
             :disabled="disabled"
@@ -154,6 +155,7 @@
     });
 
     const descriptionElement = ref<HTMLElement | null>(null);
+    const triggerElement = ref<HTMLButtonElement | null>(null);
     const hovered = ref(false);
     const { reducedMotion, duration } = useMotion();
     const revealActive = computed(
@@ -220,4 +222,6 @@
         { flush: 'sync' }
     );
     onBeforeUnmount(stopDescriptionReveal);
+
+    defineExpose({ triggerElement });
 </script>

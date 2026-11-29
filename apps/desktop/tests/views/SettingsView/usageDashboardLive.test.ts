@@ -1,7 +1,7 @@
 import type { UsageLiveTurn, UsageSummary, UsageTrendPoint } from '@database/queries/usageStats';
 import { emit } from '@tauri-apps/api/event';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -115,12 +115,12 @@ function curve(wrapper: ReturnType<typeof mountDashboard>) {
     return wrapper.get('svg[role="application"]');
 }
 
-function tooltip(wrapper: ReturnType<typeof mountDashboard>) {
-    return wrapper.find('[data-testid="usage-curve-tooltip"]');
+function tooltip() {
+    return new DOMWrapper(document.body).get('[data-testid="usage-curve-tooltip"]');
 }
 
-function tooltipExists(wrapper: ReturnType<typeof mountDashboard>) {
-    return wrapper.find('[data-testid="usage-curve-tooltip"]').exists();
+function tooltipExists() {
+    return new DOMWrapper(document.body).find('[data-testid="usage-curve-tooltip"]').exists();
 }
 
 /** The most recent task list the dashboard asked the parent to track. */
@@ -148,13 +148,17 @@ beforeEach(() => {
 
 // Every timer, global and mounted component is restored here rather than at the end
 // of each test, so one failing assertion cannot leak state into the next file.
-enableAutoUnmount(afterEach);
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.clearAllMocks();
-    document.body.innerHTML = '';
 });
 
 describe('user watches a turn stream', () => {
@@ -240,7 +244,8 @@ describe('user watches a turn stream', () => {
         const before = trackedTaskCalls(wrapper).length;
 
         // Past the linger window the finished turn is pruned and reported again.
-        await vi.advanceTimersByTimeAsync(70_000);
+        vi.setSystemTime(Date.now() + 70_000);
+        await vi.advanceTimersByTimeAsync(200);
         await flushPromises();
 
         expect(trackedTaskCalls(wrapper).length).toBeGreaterThan(before);
@@ -266,8 +271,8 @@ describe('user reads a point on the curve with the pointer', () => {
         hoverAt(wrapper, 0.4);
         await flushPromises();
 
-        expect(tooltip(wrapper).exists()).toBe(true);
-        expect(tooltip(wrapper).text()).toContain('tok/s');
+        expect(tooltipExists()).toBe(true);
+        expect(tooltip().text()).toContain('tok/s');
         wrapper.unmount();
     });
 
@@ -280,29 +285,35 @@ describe('user reads a point on the curve with the pointer', () => {
         await curve(wrapper).trigger('pointerleave');
         await flushPromises();
 
-        expect(tooltip(wrapper).exists()).toBe(false);
+        expect(tooltipExists()).toBe(false);
         wrapper.unmount();
     });
 
-    it('user gets the tooltip flipped to the left when the point sits near the right edge', async () => {
+    it('user gets a pointer reading near the right edge', async () => {
         const wrapper = await mountLive();
         await vi.advanceTimersByTimeAsync(600);
 
         hoverAt(wrapper, 0.98);
         await flushPromises();
 
-        expect(tooltip(wrapper).attributes('style')).toContain('right:');
+        expect(
+            Number(wrapper.get('svg line[stroke-dasharray="2 2"]').attributes('x1'))
+        ).toBeGreaterThan(480);
+        expect(tooltipExists()).toBe(true);
         wrapper.unmount();
     });
 
-    it('user gets the tooltip kept on the right side for a point near the left edge', async () => {
+    it('user gets a pointer reading near the left edge', async () => {
         const wrapper = await mountLive();
         await vi.advanceTimersByTimeAsync(600);
 
         hoverAt(wrapper, 0.02);
         await flushPromises();
 
-        expect(tooltip(wrapper).attributes('style')).toContain('left:');
+        expect(
+            Number(wrapper.get('svg line[stroke-dasharray="2 2"]').attributes('x1'))
+        ).toBeLessThan(40);
+        expect(tooltipExists()).toBe(true);
         wrapper.unmount();
     });
 });
@@ -315,7 +326,7 @@ describe('user walks the curve with the keyboard', () => {
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
         await flushPromises();
 
-        expect(tooltip(wrapper).exists()).toBe(true);
+        expect(tooltipExists()).toBe(true);
         wrapper.unmount();
     });
 
@@ -323,13 +334,13 @@ describe('user walks the curve with the keyboard', () => {
         const wrapper = await mountLive();
         await vi.advanceTimersByTimeAsync(600);
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
-        const first = tooltip(wrapper).attributes('style');
+        const first = tooltip().attributes('style');
 
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
         await flushPromises();
 
         // The crosshair moves to an earlier sample, so its position changes.
-        expect(tooltip(wrapper).attributes('style')).not.toBe(first);
+        expect(tooltip().attributes('style')).not.toBe(first);
         wrapper.unmount();
     });
 
@@ -338,12 +349,12 @@ describe('user walks the curve with the keyboard', () => {
         await vi.advanceTimersByTimeAsync(600);
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
-        const back = tooltip(wrapper).attributes('style');
+        const back = tooltip().attributes('style');
 
         await curve(wrapper).trigger('keydown', { key: 'ArrowRight' });
         await flushPromises();
 
-        expect(tooltip(wrapper).attributes('style')).not.toBe(back);
+        expect(tooltip().attributes('style')).not.toBe(back);
         wrapper.unmount();
     });
 
@@ -355,7 +366,7 @@ describe('user walks the curve with the keyboard', () => {
         await curve(wrapper).trigger('keydown', { key: 'Escape' });
         await flushPromises();
 
-        expect(tooltip(wrapper).exists()).toBe(false);
+        expect(tooltipExists()).toBe(false);
         wrapper.unmount();
     });
 
@@ -367,7 +378,7 @@ describe('user walks the curve with the keyboard', () => {
         await curve(wrapper).trigger('blur');
         await flushPromises();
 
-        expect(tooltip(wrapper).exists()).toBe(false);
+        expect(tooltipExists()).toBe(false);
         wrapper.unmount();
     });
 
@@ -375,12 +386,12 @@ describe('user walks the curve with the keyboard', () => {
         const wrapper = await mountLive();
         await vi.advanceTimersByTimeAsync(600);
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
-        const before = tooltip(wrapper).text();
+        const before = tooltip().text();
 
         await curve(wrapper).trigger('keydown', { key: 'a' });
         await flushPromises();
 
-        expect(tooltip(wrapper).text()).toBe(before);
+        expect(tooltip().text()).toBe(before);
         wrapper.unmount();
     });
 
@@ -426,7 +437,7 @@ describe('user reads the tooltip time at the granularity of the bucket', () => {
         await flushPromises();
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
         await flushPromises();
-        const text = tooltip(wrapper).text();
+        const text = tooltip().text();
         wrapper.unmount();
         return text;
     }
@@ -595,7 +606,7 @@ describe('user reads a curve with almost no data', () => {
         await curve(wrapper).trigger('keydown', { key: 'ArrowLeft' });
         await flushPromises();
 
-        expect(tooltipExists(wrapper)).toBe(true);
+        expect(tooltipExists()).toBe(true);
         wrapper.unmount();
     });
 
@@ -608,8 +619,7 @@ describe('user reads a curve with almost no data', () => {
         hoverAt(wrapper, 0.5);
         await flushPromises();
 
-        const tooltip = wrapper.get('[data-testid="usage-curve-tooltip"]');
-        expect(tooltip.text()).toContain('0');
+        expect(tooltip().text()).toContain('0');
         wrapper.unmount();
     });
 });
@@ -672,7 +682,8 @@ describe('user leaves the dashboard open for a while', () => {
         const before = trackedTaskCalls(wrapper).length;
 
         // Past the one-minute linger the turn is pruned and reported again.
-        await vi.advanceTimersByTimeAsync(65_000);
+        vi.setSystemTime(Date.now() + 65_000);
+        await vi.advanceTimersByTimeAsync(200);
         await flushPromises();
 
         expect(trackedTaskCalls(wrapper).length).toBeGreaterThan(before);

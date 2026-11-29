@@ -71,6 +71,12 @@ function createModel(overrides = {}) {
     };
 }
 
+function findSetDefaultButton(wrapper: ReturnType<typeof mount>, label: string) {
+    const button = wrapper.findAll('button').find((candidate) => candidate.text() === label);
+    if (!button) throw new Error(`Missing set-default action: ${label}`);
+    return button;
+}
+
 describe('user reads a model card', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -105,9 +111,7 @@ describe('user reads a model card', () => {
         });
 
         expect(wrapper.find('input[type="radio"]').exists()).toBe(false);
-        expect(wrapper.get('button[aria-description="Set as default model"]').text()).toBe(
-            'Set as default'
-        );
+        expect(findSetDefaultButton(wrapper, 'Set as default').exists()).toBe(true);
         expect(wrapper.get('button[aria-description="Edit"]').attributes('aria-label')).toBe(
             'Edit'
         );
@@ -134,7 +138,7 @@ describe('user reads a model card', () => {
             },
         });
 
-        await wrapper.get('button[aria-description="设为默认模型"]').trigger('click');
+        await findSetDefaultButton(wrapper, '设为默认').trigger('click');
 
         expect(wrapper.emitted('set-default')).toEqual([[]]);
     });
@@ -154,7 +158,9 @@ describe('user reads a model card', () => {
         expect(badge.classes()).toContain('absolute');
         expect(badge.classes()).toContain('top-0');
         expect(badge.classes()).toContain('right-0');
-        expect(wrapper.find('button[aria-description="设为默认模型"]').exists()).toBe(false);
+        expect(wrapper.findAll('button').some((button) => button.text() === '设为默认')).toBe(
+            false
+        );
         expect(wrapper.emitted('set-default')).toBeUndefined();
 
         setLocale('en-US');
@@ -166,7 +172,7 @@ describe('user reads a model card', () => {
 
         expect(wrapper.find('[data-testid="default-model-badge"]').exists()).toBe(false);
 
-        const setDefaultButton = wrapper.get('button[aria-description="Set as default model"]');
+        const setDefaultButton = findSetDefaultButton(wrapper, 'Set as default');
 
         expect(setDefaultButton.text()).toBe('Set as default');
         expect(setDefaultButton.attributes('disabled')).toBeUndefined();
@@ -208,9 +214,7 @@ describe('user reads a model card', () => {
         localizer.translateNow();
 
         expect(wrapper.get('h4').text()).toBe('设置');
-        expect(wrapper.get('button[aria-description="Set as default model"]').text()).toBe(
-            'Set as default'
-        );
+        expect(findSetDefaultButton(wrapper, 'Set as default').exists()).toBe(true);
         expect(wrapper.get('h4').attributes('data-no-i18n')).toBe('true');
 
         wrapper.unmount();
