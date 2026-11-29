@@ -115,6 +115,24 @@ describe('ConversationPanel intrinsic session measurement', () => {
         expect(wrapper.get('[data-slot="message-scroller"] section').classes()).toContain('h-full');
         wrapper.unmount();
     });
+
+    it('user reads a message with hover content while the composer stays outside its collision boundary', () => {
+        const wrapper = mount(ConversationPanel, {
+            props: {
+                startDragging: vi.fn().mockResolvedValue(undefined),
+                messages: [],
+                isLoading: false,
+                error: null,
+                isPinned: false,
+                historyOpen: false,
+            },
+        });
+
+        expect(wrapper.get('[data-slot="reading-frame"]').attributes('data-tooltip-boundary')).toBe(
+            'conversation'
+        );
+        wrapper.unmount();
+    });
 });
 
 describe('ConversationPanel queued message reordering', () => {

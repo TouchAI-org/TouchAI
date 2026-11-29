@@ -138,6 +138,7 @@
 <template>
     <div
         data-slot="reading-frame"
+        data-tooltip-boundary="conversation"
         class="relative h-full min-h-0 w-full"
         :style="{
             '--column-width': `${preferred}px`,

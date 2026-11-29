@@ -235,6 +235,8 @@ below the same title bar and account for the floating window gutter. Content por
 escape scrolling ancestors, wrap long paths and constrain their height. Nested control
 state stays intact: tooltip state uses `data-tooltip-state`, leaving `data-state` to
 switches and other controls. `aria-description` preserves each hint for assistive tools.
+Conversation hover surfaces use the reading frame as their collision boundary, so source
+previews flip above links near the bottom instead of covering the composer.
 
 A single listener set dismisses open and pending hints on window blur, hiding, leaving
 the window, navigation, resizing, scrolling outside the hint or Escape. Hidden triggers
