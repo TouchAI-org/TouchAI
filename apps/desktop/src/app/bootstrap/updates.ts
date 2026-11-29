@@ -183,7 +183,14 @@ export function createUpdatesWindow(input: {
         if (!parsed.success || disposed) return;
         const request = parsed.data;
         const now = Date.now();
-        if (request.createdAt > now || now - request.createdAt >= TIMEOUT) return;
+        if (request.createdAt > now || now - request.createdAt >= TIMEOUT) {
+            await emitWindowEvent(
+                'settings',
+                REPLY,
+                failure(request.requestId, 'UPDATES_UNCONFIRMED')
+            ).catch(warn);
+            return;
+        }
         for (const [id, entry] of served)
             if (entry.done && entry.expiresAt <= now) served.delete(id);
         const signature = JSON.stringify(request);
