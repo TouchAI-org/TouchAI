@@ -100,6 +100,38 @@ describe('given production windows share one main update owner', () => {
         await fixture.window.dispose();
     });
 
+    it('user keeps waiting for a long download after the ordinary request timeout', async () => {
+        vi.useFakeTimers();
+        const fixture = await openWindows();
+        const downloaded = deferred<typeof update>();
+        mockTauriCommand('updater_check_for_updates', result);
+        mockTauriCommand('updater_download_update', () => downloaded.promise);
+        await fixture.settings.updates.checkNow('manual');
+
+        const download = fixture.settings.updates.download();
+        const outcome = download.then(
+            (value): boolean | Error => value,
+            (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)))
+        );
+        await flushPromises();
+
+        await vi.advanceTimersByTimeAsync(60_001);
+        let settled: boolean | Error | undefined;
+        void outcome.then((value) => {
+            settled = value;
+        });
+        await flushPromises();
+        expect(settled).toBeUndefined();
+
+        downloaded.resolve(update);
+        await expect(outcome).resolves.toBe(true);
+        expect(fixture.settings.updates.getState().status).toBe('downloaded');
+
+        await fixture.settings.dispose();
+        await fixture.window.dispose();
+        vi.useRealTimers();
+    });
+
     it('user closes main during a check and its late reply cannot save a detached completion or start a replacement owner', async () => {
         vi.useFakeTimers();
         const fixture = await openWindows();

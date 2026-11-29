@@ -22,6 +22,7 @@
         busy: boolean;
         downloadProgress?: number | null;
         packageSizeBytes?: number | null;
+        downloadKind?: 'delta' | 'full' | null;
         error?: string | null;
     }>();
 
@@ -83,7 +84,13 @@
             unit,
             maximumFractionDigits: 1,
         }).format(props.packageSizeBytes / divisor);
-        return `${datedLabel} ${t('settings.general.update.packageSize', { size })}`;
+        const sizeLabel =
+            props.downloadKind === 'delta'
+                ? t('settings.general.update.deltaSize', { size })
+                : props.downloadKind === 'full'
+                  ? t('settings.general.update.fullSize', { size })
+                  : t('settings.general.update.packageSize', { size });
+        return `${datedLabel} ${sizeLabel}`;
     });
 </script>
 
@@ -112,10 +119,11 @@
                 </span>
             </header>
 
-            <div class="flex min-h-0 flex-col bg-surface-raised">
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-raised">
                 <div
                     v-if="hasUpdate || releaseSections.length > 0 || error"
-                    class="settings-scrollbar max-h-112 min-h-0 overflow-y-auto overscroll-contain px-7 py-6"
+                    class="settings-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 py-6"
+                    data-testid="settings-update-dialog-scroll"
                 >
                     <div
                         v-if="hasUpdate || releaseSections.length > 0"

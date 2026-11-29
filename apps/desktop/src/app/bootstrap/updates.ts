@@ -25,6 +25,7 @@ const commandSchema = z.discriminatedUnion('operation', [
     z.strictObject({ operation: z.literal('auto-check'), enabled: z.boolean() }),
 ]);
 type Command = z.infer<typeof commandSchema>;
+const LONG_RUNNING_OPERATIONS = new Set<Command['operation']>(['download', 'install']);
 const requestSchema = z.strictObject({
     requestId: z.uuid(),
     createdAt: z.number().int().nonnegative(),
@@ -36,6 +37,7 @@ const info = z.strictObject({
     fileName: z.string(),
     notes: z.string().nullable(),
     sizeBytes: z.number().nullable(),
+    downloadKind: z.enum(['delta', 'full']).nullable().optional(),
 });
 const release = z.strictObject({
     version: z.string(),
@@ -264,16 +266,15 @@ export function createUpdatesWindow(input: {
         return new Promise<boolean>((resolve, reject) => {
             const finish = (reply: Reply) => {
                 if (!pending.delete(requestId)) return;
-                clearTimeout(timer);
+                if (timer !== null) clearTimeout(timer);
                 if (reply.ok) {
                     accept(reply.snapshot, command.operation === 'snapshot');
                     resolve(reply.result);
                 } else reject(new Error(reply.code));
             };
-            const timer = setTimeout(
-                () => finish(failure(requestId, 'UPDATES_UNCONFIRMED')),
-                TIMEOUT
-            );
+            const timer = LONG_RUNNING_OPERATIONS.has(command.operation)
+                ? null
+                : setTimeout(() => finish(failure(requestId, 'UPDATES_UNCONFIRMED')), TIMEOUT);
             pending.set(requestId, finish);
             void ready
                 .then(async () => {

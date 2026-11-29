@@ -382,6 +382,7 @@
             :package-size-bytes="
                 hasUpdateDetails ? (visibleUpdate?.sizeBytes ?? directDownload?.sizeBytes) : null
             "
+            :download-kind="hasUpdateDetails ? (visibleUpdate?.downloadKind ?? null) : null"
             :action-text="primaryDetailsActionText"
             :busy="isBusy"
             :download-progress="isDownloading ? (updateState.downloadProgress ?? 0) : null"
