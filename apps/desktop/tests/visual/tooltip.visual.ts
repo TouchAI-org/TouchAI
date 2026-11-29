@@ -106,6 +106,13 @@ test('user given a source preview when moving into it then can read and open its
     await tip.hover();
     await expect(tip).toBeVisible();
     await expect
+        .poll(async () => {
+            const preview = await tip.boundingBox();
+            const composer = await page.getByTestId('search-bar').boundingBox();
+            return Boolean(preview && composer && preview.y + preview.height <= composer.y - 1);
+        })
+        .toBe(true);
+    await expect
         .poll(() =>
             tip.evaluate((element) => {
                 const bounds = document
