@@ -171,6 +171,18 @@ function pointerEvent(type: string, pointerType: 'mouse' | 'touch', target: HTML
     target.dispatchEvent(event);
 }
 
+function dragScrollbar(target: HTMLElement): void {
+    for (const type of ['pointerdown', 'pointermove']) {
+        target.dispatchEvent(
+            new PointerEvent(type, {
+                bubbles: true,
+                buttons: 1,
+                pointerType: 'mouse',
+            })
+        );
+    }
+}
+
 beforeEach(() => {
     resizeCallbacks = [];
     animationFrames = [];
@@ -666,6 +678,28 @@ describe('user follows streamed output', () => {
         expect(viewport.scrollTop).toBe(800);
     });
 
+    it('user keeps following through repeated streamed growth', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        for (const scrollHeight of [1_080, 1_160, 1_240, 1_320, 1_400]) {
+            setScrollHeight(viewport, scrollHeight);
+            triggerResize();
+            await settleLayout();
+            expect(viewport.scrollTop).toBe(scrollHeight - 400);
+        }
+
+        expect(scroller.getState().following).toBe(true);
+    });
+
     it('user sees a wrapped streamed line pinned before the next paint', async () => {
         const wrapper = mountScroller({ followOutput: true });
         const viewport = viewportOf(wrapper);
@@ -738,6 +772,7 @@ describe('user follows streamed output', () => {
         const scrollTo = stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 100;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
@@ -758,6 +793,7 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 100;
         viewport.dispatchEvent(new Event('scroll'));
         setScrollHeight(viewport, 1_200);
@@ -766,6 +802,56 @@ describe('user follows streamed output', () => {
 
         expect(viewport.scrollTop).toBe(100);
         expect(wrapper.emitted('followChange')).toContainEqual([false]);
+    });
+
+    it('user keeps following when virtualization compensates the position upward without a layout change', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        // A finished detail above collapses while the answer grows by the same
+        // amount, so the virtualizer keeps its anchor by moving the position up.
+        viewport.scrollTop = 480;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+        expect(viewport.scrollTop).toBe(600);
+
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(800);
+    });
+
+    it('user keeps following when a finished detail above the reply collapses', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 1_000,
+            scrollHeight: 1_400,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_200,
+            clientHeight: 400,
+        });
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(800);
     });
 
     it.each([1, 8, 20, 64])(
@@ -778,6 +864,7 @@ describe('user follows streamed output', () => {
             stubScrollTo(viewport);
             await settleLayout();
 
+            dragScrollbar(viewport);
             viewport.scrollTop -= distance;
             viewport.dispatchEvent(new Event('scroll'));
             expect(scroller.getState().following).toBe(false);
@@ -1053,6 +1140,7 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 500;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
@@ -1096,6 +1184,35 @@ describe('user follows streamed output', () => {
         expect(viewport.scrollTop).toBe(1_000);
     });
 
+    it('user keeps following when measured streamed growth is followed by browser compensation', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        // The layout observer can publish the new height before the browser or
+        // virtualizer dispatches the scroll compensation for that same growth.
+        setScrollHeight(viewport, 1_400);
+        scroller.recalculate();
+        viewport.scrollTop = 660;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+
+        setScrollHeight(viewport, 1_600);
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(1_200);
+    });
+
     it('user resumes following after returning to the live edge', async () => {
         const wrapper = mountScroller({ followOutput: true });
         const viewport = viewportOf(wrapper);
@@ -1107,6 +1224,7 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 100;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
@@ -1117,6 +1235,37 @@ describe('user follows streamed output', () => {
 
         expect(wrapper.emitted('followChange')).toContainEqual([false]);
         expect(wrapper.emitted('followChange')).toContainEqual([true]);
+    });
+
+    it('user keeps following immediately after a scrollbar drag returns to the live edge', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        dragScrollbar(viewport);
+        viewport.scrollTop = 500;
+        viewport.dispatchEvent(new Event('scroll'));
+        expect(scroller.getState().following).toBe(false);
+
+        viewport.scrollTop = 600;
+        viewport.dispatchEvent(new Event('scroll'));
+        expect(scroller.getState().following).toBe(true);
+
+        // The virtualizer compensates for a detail above collapsing. The drag
+        // gesture that ended at the live edge must not pause follow again.
+        viewport.scrollTop = 480;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+        expect(viewport.scrollTop).toBe(600);
     });
 
     it('user is taken to the latest output when follow mode is enabled', async () => {

@@ -566,6 +566,8 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
     let surfaceLifecycleEpoch = 0;
     let blurReconcileTimer: ReturnType<typeof setTimeout> | null = null;
     let blurReconcileEpoch = 0;
+    let blurReconcileAfterTransition = false;
+    let stopBlurTransitionWatch: (() => void) | null = null;
     let previousDragging = isDragging.value;
     const sessionStatusReminderCoordinator = createSessionStatusReminderCoordinator({
         isSearchSurfaceForegrounded: () =>
@@ -898,6 +900,7 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
 
     function cancelPendingBlurReconcile() {
         blurReconcileEpoch += 1;
+        blurReconcileAfterTransition = false;
         if (blurReconcileTimer === null) return;
         clearTimeout(blurReconcileTimer);
         blurReconcileTimer = null;
@@ -910,8 +913,7 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         interactionContext.setAppFocused(true);
         handleReminderSurfaceVisible();
     };
-    const handleWindowBlur = () => {
-        interactionContext.setWindowFocused(false);
+    function scheduleWindowBlurReconcile(): void {
         cancelPendingBlurReconcile();
         const epoch = blurReconcileEpoch;
         const isCurrent = () => !disposed && epoch === blurReconcileEpoch;
@@ -933,20 +935,22 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                     // confirmed app-blur state. Pinned surfaces still
                     // dismiss their overlays but remain visible.
                     return Promise.resolve(reconcileSearchOverlays?.(false)).then(() => {
-                        if (
-                            isCurrent() &&
-                            !pinnedForPolicy.value &&
-                            !isDragging.value &&
-                            !isSurfaceTransitioning?.value
-                        ) {
-                            return searchWindow.reconcileSearchWindowBlur();
+                        if (!isCurrent() || pinnedForPolicy.value || isDragging.value) return;
+                        if (isSurfaceTransitioning?.value) {
+                            blurReconcileAfterTransition = true;
+                            return;
                         }
+                        return searchWindow.reconcileSearchWindowBlur();
                     });
                 })
                 .catch((error) => {
                     log.error('[SearchView] Failed to dismiss overlays after window blur:', error);
                 });
         }, WEBVIEW_BLUR_RECONCILE_DELAY_MS);
+    }
+    const handleWindowBlur = () => {
+        interactionContext.setWindowFocused(false);
+        scheduleWindowBlurReconcile();
     };
     const handleVisibilityChange = () => {
         const isVisible = document.visibilityState !== 'hidden';
@@ -966,6 +970,17 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         window.addEventListener('focus', handleWindowFocus);
         window.addEventListener('blur', handleWindowBlur);
         document.addEventListener('visibilitychange', handleVisibilityChange);
+        if (isSurfaceTransitioning) {
+            stopBlurTransitionWatch = watch(
+                isSurfaceTransitioning,
+                (transitioning) => {
+                    if (transitioning || !blurReconcileAfterTransition) return;
+                    blurReconcileAfterTransition = false;
+                    scheduleWindowBlurReconcile();
+                },
+                { flush: 'sync' }
+            );
+        }
 
         stopPinnedWatch = watch(
             [isPinned, pinnedForPolicy, isDragging],
@@ -1048,6 +1063,8 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         window.removeEventListener('focus', handleWindowFocus);
         window.removeEventListener('blur', handleWindowBlur);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
+        stopBlurTransitionWatch?.();
+        stopBlurTransitionWatch = null;
         stopReadyWatch?.();
         stopReadyWatch = null;
         stopPinnedWatch?.();

@@ -191,17 +191,14 @@ describe('user acts on a finished answer', () => {
         expect(actionButton(wrapper, 'refresh')).toBeUndefined();
     });
 
-    it('user gets the whole answer copied and told it worked', async () => {
+    it('user gets the whole answer copied without a system notification', async () => {
         const wrapper = render({ isStreaming: false, content: 'The full answer' });
 
         await actionButton(wrapper, 'copy')!.trigger('click');
         await flushPromises();
 
         expect(clipboardWriteTextMock).toHaveBeenCalledWith('The full answer');
-        expect(notifyMock.mock.calls[0]?.[0]).toMatchObject({
-            title: 'TouchAI',
-            body: '已复制到剪贴板',
-        });
+        expect(notifyMock).not.toHaveBeenCalled();
     });
 
     it('user is told the copy failed when the clipboard rejects', async () => {
@@ -214,7 +211,6 @@ describe('user acts on a finished answer', () => {
 
         const body = notifyMock.mock.calls[0]?.[0]?.body as string;
         expect(body).toBe('复制失败');
-        expect(body).not.toBe('已复制到剪贴板');
         consoleError.mockRestore();
     });
 

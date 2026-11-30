@@ -283,7 +283,7 @@ describe('user reads a markdown answer', () => {
         expect(wrapper.attributes('translate')).toBe('no');
     });
 
-    it('user uses keyed localized notifications for inline code copy', async () => {
+    it('user gets inline code copied without a system notification', async () => {
         setLocale('en-US');
         const telemetry = installProductAnalytics();
         const write = deferred<void>();
@@ -303,7 +303,7 @@ describe('user reads a markdown answer', () => {
         expect(telemetry.events).toEqual([]);
         write.resolve();
         await flushPromises();
-        expect(notifyMock).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+        expect(notifyMock).not.toHaveBeenCalled();
         expect(telemetry.events[0]?.attributes).toMatchObject({
             action: 'copy_code',
             result: 'success',
