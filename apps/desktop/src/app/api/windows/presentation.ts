@@ -19,6 +19,15 @@ import type {
 
 export type * from './contracts';
 export type StopWindowListener = () => void;
+export type SettingsResizeDirection =
+    | 'East'
+    | 'North'
+    | 'NorthEast'
+    | 'NorthWest'
+    | 'South'
+    | 'SouthEast'
+    | 'SouthWest'
+    | 'West';
 
 export interface WindowChromeApi {
     minimize(): Promise<void>;
@@ -76,6 +85,7 @@ export interface SearchWindowApi extends WindowChromeApi {
 }
 export interface SettingsWindowApi extends WindowChromeApi {
     getShortcutStatus(): Promise<[boolean, string | null]>;
+    startResizeDragging(direction: SettingsResizeDirection): Promise<void>;
 }
 export interface TrayWindowApi {
     showSearch(): Promise<void>;

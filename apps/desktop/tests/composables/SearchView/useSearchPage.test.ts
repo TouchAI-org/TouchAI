@@ -859,6 +859,45 @@ describe('useSearchPageLifecycle', () => {
         mounted.unmount();
     });
 
+    it('user sees the search surface hide once a blur deferred by surface animation settles', async () => {
+        const controller = createController();
+        const interactionContext = createSearchInteractionContext();
+        const isSurfaceTransitioning = ref(true);
+        const documentHasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+        const mounted = await mountComposable(() =>
+            useSearchPageLifecycle({
+                controller: controller as never,
+                viewReady: ref(true),
+                isDragging: ref(false),
+                isPinned: ref(false),
+                isSurfaceTransitioning,
+                interactionContext,
+                syncWindowPinState: vi.fn().mockResolvedValue(false),
+                clearSession: vi.fn(),
+            })
+        );
+
+        await flushLifecycle();
+        nativeMock.window.reconcileSearchWindowBlur.mockClear();
+
+        window.dispatchEvent(new Event('blur'));
+        await vi.advanceTimersByTimeAsync(50);
+        await flushLifecycle();
+
+        expect(nativeMock.window.reconcileSearchWindowBlur).not.toHaveBeenCalled();
+
+        isSurfaceTransitioning.value = false;
+        await flushLifecycle();
+        await vi.advanceTimersByTimeAsync(50);
+        await flushLifecycle();
+
+        expect(nativeMock.window.reconcileSearchWindowBlur).toHaveBeenCalledTimes(1);
+
+        documentHasFocus.mockRestore();
+        mounted.unmount();
+    });
+
     it('sends background reminders through native notifications and tray status dots', async () => {
         const controller = createController();
         const interactionContext = createSearchInteractionContext();

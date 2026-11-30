@@ -201,7 +201,7 @@ describe('user configures keyboard shortcuts', () => {
             ['全局唤起', '会话管理', '输入请求', '窗口控制']
         );
 
-        expect(wrapper.text()).toContain('全局呼出快捷键');
+        expect(wrapper.text()).toContain('唤起快捷键');
         expect(wrapper.text()).not.toContain('Ctrl+Space');
         expect(wrapper.find('[data-testid="settings-shortcut-suggestions"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="settings-global-shortcut-preset-menu"]').exists()).toBe(
@@ -231,22 +231,17 @@ describe('user configures keyboard shortcuts', () => {
             ).value
         ).toBe('Ctrl+,');
         expect(
-            (
-                wrapper.get('[data-testid="settings-search-shortcut-input-search.request.cancel"]')
-                    .element as HTMLInputElement
-            ).value
+            wrapper
+                .get('[data-testid="settings-search-shortcut-input-search.request.cancel"]')
+                .text()
         ).toBe('Esc');
         expect(
-            (
-                wrapper.get('[data-testid="settings-search-shortcut-input-search.submit.queue"]')
-                    .element as HTMLInputElement
-            ).value
+            wrapper.get('[data-testid="settings-search-shortcut-input-search.submit.queue"]').text()
         ).toBe('Enter');
         expect(
-            (
-                wrapper.get('[data-testid="settings-search-shortcut-input-search.submit.priority"]')
-                    .element as HTMLInputElement
-            ).value
+            wrapper
+                .get('[data-testid="settings-search-shortcut-input-search.submit.priority"]')
+                .text()
         ).toBe('Ctrl+Enter');
         expect(
             wrapper
@@ -722,17 +717,19 @@ describe('user configures keyboard shortcuts', () => {
 
         await flushPromises();
 
-        const input = wrapper.get('[data-testid="settings-search-shortcut-input-search.newLine"]');
-        expect(input.attributes('aria-description')).toBe('暂不支持修改该快捷键');
-        expect(input.attributes('tabindex')).toBe('-1');
+        const row = wrapper.get('[data-testid="settings-search-shortcut-input-search.newLine"]');
+        expect(row.element.tagName).toBe('DIV');
+        expect(row.text()).toBe('Shift+Enter');
+        expect(row.attributes('aria-description')).toBe('暂不支持修改该快捷键');
+        expect(row.attributes('tabindex')).toBe('-1');
 
-        await input.trigger('focus');
+        await row.trigger('focus');
         await flushPromises();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2' }));
         await flushPromises();
 
         expect(settingsStoreMock.updateSearchKeybindings).not.toHaveBeenCalled();
-        expect((input.element as HTMLInputElement).value).toBe('Shift+Enter');
+        expect(row.text()).toBe('Shift+Enter');
     });
 
     it('user sees submit shortcut rows follow the pair chosen in General', async () => {
@@ -743,16 +740,12 @@ describe('user configures keyboard shortcuts', () => {
         await flushPromises();
 
         expect(
-            (
-                wrapper.get('[data-testid="settings-search-shortcut-input-search.submit.queue"]')
-                    .element as HTMLInputElement
-            ).value
+            wrapper.get('[data-testid="settings-search-shortcut-input-search.submit.queue"]').text()
         ).toBe('Ctrl+Enter');
         expect(
-            (
-                wrapper.get('[data-testid="settings-search-shortcut-input-search.submit.priority"]')
-                    .element as HTMLInputElement
-            ).value
+            wrapper
+                .get('[data-testid="settings-search-shortcut-input-search.submit.priority"]')
+                .text()
         ).toBe('Enter');
     });
 
@@ -762,16 +755,16 @@ describe('user configures keyboard shortcuts', () => {
 
         await flushPromises();
 
-        const queueInput = wrapper.get(
+        const queueRow = wrapper.get(
             '[data-testid="settings-search-shortcut-input-search.submit.queue"]'
         );
-        const priorityInput = wrapper.get(
+        const priorityRow = wrapper.get(
             '[data-testid="settings-search-shortcut-input-search.submit.priority"]'
         );
-        expect(queueInput.attributes('aria-description')).toBe('在“通用”中修改');
-        expect(priorityInput.attributes('aria-description')).toBe('在“通用”中修改');
-        expect(queueInput.attributes('tabindex')).toBe('-1');
-        expect(priorityInput.attributes('tabindex')).toBe('-1');
+        expect(queueRow.attributes('aria-description')).toBe('在“通用”中修改');
+        expect(priorityRow.attributes('aria-description')).toBe('在“通用”中修改');
+        expect(queueRow.attributes('tabindex')).toBe('-1');
+        expect(priorityRow.attributes('tabindex')).toBe('-1');
         expect(
             wrapper
                 .find('[data-testid="settings-search-shortcut-action-search.submit.queue"]')
@@ -783,7 +776,7 @@ describe('user configures keyboard shortcuts', () => {
                 .exists()
         ).toBe(false);
 
-        await queueInput.trigger('focus');
+        await queueRow.trigger('focus');
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', code: 'F2' }));
         await flushPromises();
 

@@ -442,7 +442,6 @@
     async function handleCopy(): Promise<boolean> {
         try {
             await runResultAction('copy_answer', () => writeClipboardText(props.message.content));
-            notify({ title: 'TouchAI', body: t('notification.copy.copiedToClipboard') });
             return true;
         } catch (error) {
             log.error('[AssistantMessage] Failed to copy:', error);

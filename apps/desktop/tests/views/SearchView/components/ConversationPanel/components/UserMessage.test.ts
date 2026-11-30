@@ -2,7 +2,8 @@ import { useTestPrivacyWindow } from '@tests/utils/privacyWindow';
 
 useTestPrivacyWindow();
 
-import { mount } from '@vue/test-utils';
+import { mockTauriCommand } from '@tests/utils/tauri';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -52,7 +53,10 @@ describe('given a sent user message timestamp', () => {
     });
 });
 
-vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
+const clipboardWriteTextMock = vi.hoisted(() => vi.fn());
+const notifyMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/app/api/windows/notifications', () => ({ notify: notifyMock }));
 vi.mock('@components/AppIcon.vue', () => ({
     default: {
         name: 'AppIconStub',
@@ -79,6 +83,30 @@ function messageWith(attachments: AttachmentReference[]): SessionMessage {
         attachments,
     };
 }
+
+describe('a sent user message', () => {
+    afterEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('user gets the message copied without a system notification', async () => {
+        mockTauriCommand('write_clipboard_text', (payload) =>
+            clipboardWriteTextMock((payload as { text: string }).text)
+        );
+        clipboardWriteTextMock.mockResolvedValue(undefined);
+        const wrapper = mount(UserMessage, {
+            props: { message: { ...messageWith([]), content: 'Copy this message' } },
+        });
+
+        await wrapper.get('[data-copy-button]').trigger('click');
+        await flushPromises();
+
+        expect(clipboardWriteTextMock).toHaveBeenCalledWith('Copy this message');
+        expect(wrapper.find('[data-copy-state="copied"]').exists()).toBe(true);
+        expect(notifyMock).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+});
 
 describe('a saved message with attachments', () => {
     it('user given multiple files when activating the stack then can expand and collapse the named attachments', async () => {

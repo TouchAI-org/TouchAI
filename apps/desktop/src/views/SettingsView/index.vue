@@ -19,7 +19,11 @@
     import { log } from '@/app/api/diagnostics';
     import { AppEvent, eventService } from '@/app/api/settings/events';
     import { useUpdatesApi } from '@/app/api/updates';
-    import { type StopWindowListener, useSettingsWindowApi } from '@/app/api/windows/presentation';
+    import {
+        type SettingsResizeDirection,
+        type StopWindowListener,
+        useSettingsWindowApi,
+    } from '@/app/api/windows/presentation';
     import { locale, t } from '@/i18n';
 
     import GeneralView from './components/General/index.vue';
@@ -211,6 +215,36 @@
     }
 
     const currentWindow = useSettingsWindowApi();
+    const settingsResizeHandles: ReadonlyArray<{
+        id: string;
+        direction: SettingsResizeDirection;
+    }> = [
+        { id: 'north', direction: 'North' },
+        { id: 'east', direction: 'East' },
+        { id: 'south', direction: 'South' },
+        { id: 'west', direction: 'West' },
+        { id: 'north-east', direction: 'NorthEast' },
+        { id: 'south-east', direction: 'SouthEast' },
+        { id: 'south-west', direction: 'SouthWest' },
+        { id: 'north-west', direction: 'NorthWest' },
+    ];
+
+    async function startSettingsWindowResize(
+        event: PointerEvent,
+        direction: SettingsResizeDirection
+    ) {
+        if (event.button !== 0 || event.isPrimary === false) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        try {
+            await currentWindow.startResizeDragging(direction);
+        } catch (error) {
+            log.warn('[SettingsView] Failed to start native window resize:', error);
+        }
+    }
 
     const cancelPendingSearch = () => {
         pendingSearchResult = null;
@@ -444,6 +478,16 @@
         data-window-surface="settings"
     >
         <div
+            v-for="handle in settingsResizeHandles"
+            :key="handle.id"
+            :data-testid="`settings-resize-handle-${handle.id}`"
+            :data-settings-resize-direction="handle.direction"
+            aria-hidden="true"
+            class="pointer-events-auto absolute z-40 touch-none select-none"
+            @pointerdown="startSettingsWindowResize($event, handle.direction)"
+        />
+
+        <div
             class="window-shell window-shell-floating relative h-full w-full bg-canvas-sunken font-serif text-compact"
             data-testid="settings-window-shell"
         >
@@ -533,5 +577,77 @@
     :global(:root[data-window-maximized='true']) .settings-shell-clip {
         --settings-shell-edge: 0px;
         border-radius: 0;
+    }
+
+    [data-settings-resize-direction='North'] {
+        top: calc(var(--window-frame-gutter) - 4px);
+        right: var(--window-frame-gutter);
+        left: var(--window-frame-gutter);
+        height: 8px;
+        cursor: ns-resize;
+    }
+
+    [data-settings-resize-direction='South'] {
+        right: var(--window-frame-gutter);
+        bottom: calc(var(--window-frame-gutter) - 4px);
+        left: var(--window-frame-gutter);
+        height: 8px;
+        cursor: ns-resize;
+    }
+
+    [data-settings-resize-direction='West'] {
+        top: var(--window-frame-gutter);
+        bottom: var(--window-frame-gutter);
+        left: calc(var(--window-frame-gutter) - 4px);
+        width: 8px;
+        cursor: ew-resize;
+    }
+
+    [data-settings-resize-direction='East'] {
+        top: var(--window-frame-gutter);
+        right: calc(var(--window-frame-gutter) - 4px);
+        bottom: var(--window-frame-gutter);
+        width: 8px;
+        cursor: ew-resize;
+    }
+
+    [data-settings-resize-direction='NorthWest'],
+    [data-settings-resize-direction='NorthEast'],
+    [data-settings-resize-direction='SouthWest'],
+    [data-settings-resize-direction='SouthEast'] {
+        width: 14px;
+        height: 14px;
+    }
+
+    [data-settings-resize-direction='NorthWest'] {
+        top: calc(var(--window-frame-gutter) - 7px);
+        left: calc(var(--window-frame-gutter) - 7px);
+        cursor: nwse-resize;
+    }
+
+    [data-settings-resize-direction='NorthEast'] {
+        top: calc(var(--window-frame-gutter) - 7px);
+        right: calc(var(--window-frame-gutter) - 7px);
+        cursor: nesw-resize;
+    }
+
+    [data-settings-resize-direction='SouthWest'] {
+        bottom: calc(var(--window-frame-gutter) - 7px);
+        left: calc(var(--window-frame-gutter) - 7px);
+        cursor: nesw-resize;
+    }
+
+    [data-settings-resize-direction='SouthEast'] {
+        right: calc(var(--window-frame-gutter) - 7px);
+        bottom: calc(var(--window-frame-gutter) - 7px);
+        cursor: nwse-resize;
+    }
+
+    :global(:root[data-window-maximized='true'] [data-settings-resize-direction]) {
+        display: none;
+    }
+
+    :global(:root[data-platform='macos'] [data-settings-resize-direction]) {
+        display: none;
     }
 </style>

@@ -476,42 +476,48 @@
             >
                 <div class="relative w-full">
                     <Tooltip
+                        v-if="row.kind === 'fixed'"
                         as-child
                         :text="
-                            row.kind === 'fixed'
-                                ? (row.fixedHint ??
-                                  t('settings.general.searchShortcuts.fixedUnavailable'))
-                                : undefined
+                            row.fixedHint ?? t('settings.general.searchShortcuts.fixedUnavailable')
                         "
                     >
-                        <input
-                            :value="row.displayValue"
+                        <div
                             :data-testid="`settings-search-shortcut-input-${row.id}`"
-                            type="text"
-                            readonly
-                            :class="[
-                                'shortcut-capture-input w-full rounded-control border px-9 py-2 text-center text-[12px] shadow-none [box-shadow:none] transition-colors select-none focus:shadow-none focus:[box-shadow:none] focus:outline-none',
-                                row.hasError
-                                    ? 'border-border-danger bg-status-danger-surface text-status-danger'
-                                    : row.isCapturing
-                                      ? 'border-transparent border-b-focus bg-surface-sunken text-text-heading'
-                                      : 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active',
-                                isSaving
-                                    ? 'cursor-wait opacity-50'
-                                    : row.shortcutAction
-                                      ? 'cursor-pointer'
-                                      : 'cursor-default',
-                            ]"
-                            :disabled="isSaving"
-                            :placeholder="t('settings.general.shortcutPlaceholder')"
-                            :tabindex="row.kind === 'fixed' ? -1 : 0"
-                            @mousedown="focusSearchShortcutInput($event, row)"
-                            @select="clearCaptureSelection"
-                            @dragstart.prevent
-                            @focus="startSearchShortcutCapture(row)"
-                            @blur="stopSearchShortcutCapture(row)"
-                        />
+                            tabindex="-1"
+                            class="flex min-h-9 w-full items-center justify-center rounded-control border border-transparent bg-surface-sunken px-9 py-2 text-center text-xs text-text-heading select-none focus:outline-none"
+                        >
+                            {{ row.displayValue }}
+                        </div>
                     </Tooltip>
+                    <input
+                        v-else
+                        :value="row.displayValue"
+                        :data-testid="`settings-search-shortcut-input-${row.id}`"
+                        type="text"
+                        readonly
+                        :class="[
+                            'shortcut-capture-input w-full rounded-control border px-9 py-2 text-center text-xs shadow-none [box-shadow:none] transition-colors select-none focus:shadow-none focus:[box-shadow:none] focus:outline-none',
+                            row.hasError
+                                ? 'border-border-danger bg-status-danger-surface text-status-danger'
+                                : row.isCapturing
+                                  ? 'border-transparent border-b-focus bg-surface-sunken text-text-heading'
+                                  : 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active',
+                            isSaving
+                                ? 'cursor-wait opacity-50'
+                                : row.shortcutAction
+                                  ? 'cursor-pointer'
+                                  : 'cursor-default',
+                        ]"
+                        :disabled="isSaving"
+                        :placeholder="t('settings.general.shortcutPlaceholder')"
+                        tabindex="0"
+                        @mousedown="focusSearchShortcutInput($event, row)"
+                        @select="clearCaptureSelection"
+                        @dragstart.prevent
+                        @focus="startSearchShortcutCapture(row)"
+                        @blur="stopSearchShortcutCapture(row)"
+                    />
                     <Tooltip v-if="row.shortcutAction" as-child :text="row.shortcutActionLabel">
                         <button
                             type="button"
