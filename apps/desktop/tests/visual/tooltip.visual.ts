@@ -140,6 +140,57 @@ test('user given a source preview when moving into it then can read and open its
     await source.close();
 });
 
+test('user given a hovered source link when its preview opens then sees one underline cover its icon and title', async ({
+    page,
+}, testInfo) => {
+    await page.setViewportSize({ width: 468, height: 750 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-main-window-showcase--narrow-conversation&viewMode=story'
+    );
+    const citation = page.locator('[data-slot="web-search-citation"] a').first();
+    const inlineLink = citation.locator('xpath=..');
+    await citation.waitFor();
+    await citation.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    await citation.hover();
+    const tip = page.locator('[data-slot="tooltip-content"]');
+    await expect(tip).toBeVisible();
+
+    const appearance = await inlineLink.evaluate((element) => {
+        const anchor = element.querySelector('a')!;
+        const icon = element.querySelector('.inline-link__icon')!;
+        const logo = icon.querySelector(':scope > *')!;
+        const range = document.createRange();
+        range.selectNodeContents(anchor);
+        const text = range.getBoundingClientRect();
+        const logoBounds = logo.getBoundingClientRect();
+        const linkStyle = getComputedStyle(element);
+        return {
+            anchorState: anchor.getAttribute('data-state'),
+            underlineSize: linkStyle.backgroundSize,
+            underlineImage: linkStyle.backgroundImage,
+            verticalCenterDelta:
+                logoBounds.top + logoBounds.height / 2 - (text.top + text.height / 2),
+        };
+    });
+
+    expect(appearance.anchorState).toBe('open');
+    expect(appearance.underlineSize).toBe('100% 1px');
+    expect(appearance.underlineImage).toContain('linear-gradient');
+    expect(
+        Math.abs(appearance.verticalCenterDelta),
+        JSON.stringify(appearance)
+    ).toBeLessThanOrEqual(1);
+    await tip.hover();
+    await expect
+        .poll(() => inlineLink.evaluate((element) => getComputedStyle(element).backgroundSize))
+        .toBe('100% 1px');
+    await page.screenshot({
+        path: testInfo.outputPath('source-link-hover.png'),
+        animations: 'disabled',
+    });
+});
+
 test('user given the shared tooltip when reading its hint then sees the unified compact surface', async ({
     page,
 }) => {

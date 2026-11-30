@@ -124,6 +124,15 @@
 </template>
 
 <style scoped>
+    .code-block {
+        --code-block-icon-size: calc(var(--spacing) * 3.5);
+        --code-block-column-gap: calc(var(--spacing) * 2);
+        --code-block-leading-width: max(
+            var(--code-block-icon-size),
+            calc(var(--code-block-line-digits, 1) * var(--spacing) * 2.5)
+        );
+    }
+
     .code-block__header {
         display: flex;
         align-items: center;
@@ -136,13 +145,13 @@
         display: inline-flex;
         min-width: 0;
         align-items: center;
-        gap: calc(var(--spacing) * 2);
+        gap: var(--code-block-column-gap);
     }
 
     .code-block__language-icon {
         display: inline-flex;
-        width: calc(var(--spacing) * 3.5);
-        height: calc(var(--spacing) * 3.5);
+        width: var(--code-block-leading-width);
+        height: var(--code-block-icon-size);
         flex-shrink: 0;
         align-items: center;
         justify-content: center;
@@ -150,7 +159,7 @@
 
     .code-block__language-icon :deep(svg) {
         display: block;
-        width: 100%;
+        width: var(--code-block-icon-size);
         height: 100%;
     }
 

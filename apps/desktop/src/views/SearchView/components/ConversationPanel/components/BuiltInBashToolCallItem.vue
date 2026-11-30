@@ -6,7 +6,7 @@
             type="button"
             class="tool-call-log-button"
             :aria-expanded="isExpanded"
-            @click="toggleExpanded"
+            @click="handleSummaryClick"
         >
             <span class="tool-call-log-line">
                 <span class="tool-call-log-verb">{{ verbText }}</span>
@@ -18,24 +18,21 @@
                 >
                     {{ ` ${summaryText}` }}
                 </span>
-                <span
-                    v-if="displayDurationText"
-                    class="tool-call-log-duration"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ ` (${displayDurationText})` }}
+                <span v-if="displayDurationText" class="tool-call-log-tail">
+                    <span class="tool-call-log-duration" data-no-i18n="true" translate="no">
+                        {{ `(${displayDurationText})` }}
+                    </span>
                 </span>
             </span>
         </button>
 
-        <MotionCollapse :open="isExpanded" lazy>
+        <MotionCollapse ref="detail" :open="isExpanded" lazy>
             <div class="mt-3">
                 <Card padding="none" class="tool-call-bash-panel">
                     <div class="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
                         <span class="inline-flex min-w-0 items-center gap-2">
                             <span
-                                class="tool-call-bash-shell-text truncate font-serif text-compact leading-tight text-text-secondary lowercase"
+                                class="tool-call-bash-shell-text truncate font-serif text-caption leading-tight text-text-secondary lowercase"
                                 :data-no-i18n="isBashShellPayload ? 'true' : undefined"
                                 :translate="isBashShellPayload ? 'no' : undefined"
                             >
@@ -75,7 +72,7 @@
                             type="button"
                             :aria-expanded="isCommandExpanded"
                             class="tool-call-bash-command-toggle"
-                            @click.stop="toggleCommandExpanded"
+                            @click.stop="handleCommandClick"
                         >
                             <code
                                 :class="
@@ -132,12 +129,22 @@
     import { StatusPill } from '@components/ui/status-pill';
     import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
-    import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import {
+        computed,
+        nextTick,
+        onBeforeUnmount,
+        onMounted,
+        ref,
+        useTemplateRef,
+        watch,
+    } from 'vue';
 
     import type { ToolCallInfo } from '@/app/api/agent/history';
     import { isEmptyBashOutputText, parseBashToolResult } from '@/app/api/tools/results';
     import { t } from '@/i18n';
     import { formatCompactDuration, parseMillisecondDurationLabel } from '@/utils/duration';
+
+    import { useLiveOutputDisclosure } from '../outputDisclosure';
 
     const ROOT_CLASS =
         'tool-call-bash-wrapper tool-call-log-wrapper paragraph-node touchai-markdown touchai-markdown--default';
@@ -168,9 +175,7 @@
     const props = defineProps<Props>();
     const { windowVisible } = useMotion();
 
-    const isExpanded = ref(false);
     const isCommandExpanded = ref(false);
-    const manualOverride = ref(false);
     const durationNow = ref(Date.now());
     const codeSurfaceRef = ref<{ element: HTMLPreElement | null } | null>(null);
     /** The scroll owner lives inside ui/CodeSurface, so read its exposed element. */
@@ -306,19 +311,10 @@
         () => props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval'
     );
 
-    watch(
-        isAutoExpandedStatus,
-        (isExecuting) => {
-            if (manualOverride.value) {
-                return;
-            }
-
-            isExpanded.value = isExecuting;
-            if (!isExecuting) {
-                isCommandExpanded.value = false;
-            }
-        },
-        { immediate: true }
+    const detail = useTemplateRef<InstanceType<typeof MotionCollapse>>('detail');
+    const { isExpanded, toggleExpanded } = useLiveOutputDisclosure(
+        () => isAutoExpandedStatus.value,
+        () => detail.value?.$el
     );
 
     function isDocumentHidden(): boolean {
@@ -377,6 +373,8 @@
     watch(isExpanded, (expanded) => {
         if (expanded) {
             void syncExpandedOutput();
+        } else {
+            isCommandExpanded.value = false;
         }
     });
 
@@ -449,16 +447,28 @@
         return `${prefix}completed`;
     }
 
-    function toggleExpanded() {
-        manualOverride.value = true;
-        isExpanded.value = !isExpanded.value;
-        if (!isExpanded.value) {
-            isCommandExpanded.value = false;
-        }
+    function hasSelectionWithin(target: EventTarget | null): boolean {
+        const selection = window.getSelection();
+        return Boolean(
+            selection &&
+            !selection.isCollapsed &&
+            target instanceof Node &&
+            selection.containsNode(target, true)
+        );
+    }
+
+    function handleSummaryClick(event: MouseEvent) {
+        if (hasSelectionWithin(event.currentTarget)) return;
+        toggleExpanded();
     }
 
     function toggleCommandExpanded() {
         isCommandExpanded.value = !isCommandExpanded.value;
+    }
+
+    function handleCommandClick(event: MouseEvent) {
+        if (hasSelectionWithin(event.currentTarget)) return;
+        toggleCommandExpanded();
     }
 
     function stopDurationTimer() {
@@ -623,11 +633,11 @@
     }
 
     .tool-call-log-line {
-        display: block;
+        display: flex;
         min-width: 0;
+        align-items: baseline;
         overflow: hidden;
         color: var(--color-text-secondary);
-        text-overflow: ellipsis;
         white-space: nowrap;
         transition: color var(--duration-quick) var(--ease-smooth-out);
     }
@@ -646,6 +656,12 @@
     .tool-call-log-duration {
         color: var(--color-text-tertiary);
         transition: color var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .tool-call-log-content {
+        cursor: text;
+        user-select: text;
+        -webkit-user-select: text;
     }
 
     .tool-call-bash-wrapper:hover .tool-call-log-content,
@@ -694,8 +710,9 @@
         white-space: pre-wrap;
         word-break: break-word;
         color: var(--color-code-foreground);
-        user-select: none;
-        -webkit-user-select: none;
+        cursor: text;
+        user-select: text;
+        -webkit-user-select: text;
     }
 
     .tool-call-bash-command--collapsed {
@@ -750,8 +767,9 @@
     .tool-call-bash-output {
         max-height: 14rem;
         color: var(--color-text-secondary);
-        user-select: none;
-        -webkit-user-select: none;
+        cursor: text;
+        user-select: text;
+        -webkit-user-select: text;
     }
 
     .tool-call-bash-output--empty {

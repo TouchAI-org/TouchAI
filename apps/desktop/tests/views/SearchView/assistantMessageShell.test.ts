@@ -76,6 +76,10 @@ function render(message: Partial<SessionMessage>) {
                     template:
                         '<button :data-icon="icon" :aria-label="ariaLabel" @click="handler" />',
                 },
+                UiCopyButton: {
+                    props: ['copy', 'copyLabel', 'copiedLabel'],
+                    template: '<button data-icon="copy" :aria-label="copyLabel" @click="copy" />',
+                },
             },
         },
     });

@@ -56,14 +56,14 @@
             :navigation-label="t('conversation.scroller.navigation')"
             :empty-label="t('conversation.scroller.message')"
             class="h-full"
-            viewport-class="reading-viewport bg-search-surface pt-14 pb-10"
+            :viewport-class="conversationViewportClass"
             content-class="mx-auto flow-root min-h-0 w-full max-w-(--column-width)"
             :item-scroll-target="scrollToMessageById"
             :item-ranges="railItemRange"
             :rail-inset-top="56"
             @follow-change="handleFollowChange"
             @state-change="handleScrollerStateChange"
-            @content-resize="emit('contentResize', $event)"
+            @content-resize="handleContentResize"
         >
             <div
                 v-for="message in messagesWithoutVirtualization"
@@ -215,6 +215,7 @@
         resolveDesiredOffset,
         resolveNavigationCorrection,
     } from './navigationAnchor';
+    import { provideOutputGrowth } from './outputDisclosure';
     import { buildConversationDisplayMessages, toPendingSessionMessage } from './pendingMessages';
 
     defineOptions({
@@ -229,6 +230,8 @@
         error: Error | null;
         isPinned: boolean;
         isMaximized?: boolean;
+        /** Folded content needed to fill the card; Infinity until the auto-sized window settles. */
+        autoCollapseContentHeight?: number;
         historyOpen: boolean;
         toolbarDisabled?: boolean;
         startDragging: (event: MouseEvent) => Promise<void>;
@@ -237,6 +240,7 @@
     const props = withDefaults(defineProps<Props>(), {
         pendingMessages: () => [],
         editingPendingMessageId: null,
+        autoCollapseContentHeight: undefined,
         toolbarDisabled: false,
         isMaximized: false,
     });
@@ -268,7 +272,15 @@
     const scrollViewport = ref<HTMLElement | null>(null);
     const viewportHeight = ref(0);
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
-    const virtualizeMessages = computed(() => displayMessages.value.length >= 12);
+    const outputGrowth = provideOutputGrowth(
+        () => props.messages[0]?.id,
+        () => props.autoCollapseContentHeight,
+        getContentHeight
+    );
+    // Switching lists remounts the cards, which would fold held details before the window is full.
+    const virtualizeMessages = computed(
+        () => !outputGrowth.holding.value && displayMessages.value.length >= 12
+    );
     const displayMessages = computed<SessionMessage[]>(() =>
         buildConversationDisplayMessages(props.messages, props.pendingMessages)
     );
@@ -292,6 +304,22 @@
     });
     const messagesWithoutVirtualization = computed(() =>
         virtualizeMessages.value ? [] : conversationMessages.value
+    );
+    const waitingForFirstReply = computed(() => {
+        if (!props.isLoading) return false;
+        const messages = conversationMessages.value;
+        const lastMessage = messages[messages.length - 1];
+        return (
+            lastMessage?.role === 'assistant' &&
+            Boolean(lastMessage.isStreaming) &&
+            lastMessage.parts.length === 0 &&
+            !lastMessage.statusText
+        );
+    });
+    const conversationViewportClass = computed(() =>
+        waitingForFirstReply.value
+            ? 'reading-viewport bg-search-surface pt-18 pb-0'
+            : 'reading-viewport bg-search-surface pt-14 pb-10'
     );
     const navigationTarget = ref<NavigationTarget | null>(null);
     const navigationMountedIndexes = computed(() => {
@@ -463,6 +491,11 @@
 
     function getContentHeight() {
         return conversationScroller.value?.getContentHeight() ?? 0;
+    }
+
+    function handleContentResize(height: number) {
+        outputGrowth.considerHeight(height);
+        emit('contentResize', height);
     }
 
     defineExpose({

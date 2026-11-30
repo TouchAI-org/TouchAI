@@ -1,4 +1,6 @@
 <script setup lang="ts">
+    import { computed, ref } from 'vue';
+
     import { createTextPart, type SessionMessage } from '@/app/api/agent/history';
     import { Button } from '@/components/ui/button';
     import { setLocale } from '@/i18n';
@@ -13,6 +15,7 @@
     const props = defineProps<{
         width?: number;
         short?: boolean;
+        waiting?: boolean;
         request?: 'approval' | 'questions';
     }>();
     providePreviewCapabilities();
@@ -93,6 +96,19 @@
         },
     ];
     const noop = async () => {};
+    const firstReply = ref('');
+    const visibleMessages = computed<SessionMessage[]>(() => {
+        if (!props.waiting) return props.short ? shortMessages : messages;
+        return [
+            { ...messages[0]!, content: 'tauri可以跑WASM吗' },
+            {
+                ...messages[1]!,
+                content: firstReply.value,
+                parts: firstReply.value ? [createTextPart(firstReply.value)] : [],
+                isStreaming: true,
+            },
+        ];
+    });
 </script>
 
 <template>
@@ -100,23 +116,27 @@
         <div
             data-testid="conversation-layout"
             class="search-view-container search-view-surface-card search-surface-elevated relative flex flex-col overflow-hidden border-0"
-            :style="{ width: `${width ?? 750}px`, height: '660px', maxWidth: '100%' }"
+            :style="{
+                width: `${width ?? 750}px`,
+                height: waiting ? 'auto' : '660px',
+                maxWidth: '100%',
+            }"
         >
             <div data-testid="conversation-panel-host" class="isolate min-h-0 flex-1">
                 <ConversationPanel
-                    :messages="short ? shortMessages : messages"
-                    :is-loading="false"
+                    :messages="visibleMessages"
+                    :is-loading="Boolean(waiting)"
                     :error="null"
                     :is-pinned="false"
                     :history-open="false"
                     :start-dragging="noop"
                 />
             </div>
-            <SearchInputPreview conversation :disabled="askUser.current?.kind === 'approval'">
+            <SearchInputPreview conversation>
                 <template #overlay>
                     <div
                         v-if="askUser.current"
-                        class="composer-overlay min-h-0 overflow-hidden"
+                        class="composer-overlay"
                         :style="{ maxHeight: `${requestMaxHeight}px` }"
                     >
                         <AskUserPanel floating :max-height="requestMaxHeight" />
@@ -125,5 +145,6 @@
             </SearchInputPreview>
         </div>
         <Button v-if="request" class="mt-4" @click="openRequest">显示请求</Button>
+        <Button v-if="waiting" class="mt-4" @click="firstReply = '可以。'">显示首行回复</Button>
     </div>
 </template>

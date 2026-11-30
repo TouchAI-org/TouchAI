@@ -28,6 +28,14 @@ for (const width of [420, 750]) {
         await page.mouse.move(4, 50);
         await expect(row).toHaveCSS('opacity', '0');
 
+        await page.mouse.move(
+            initialRow!.x + initialRow!.width / 2,
+            initialRow!.y + initialRow!.height / 2
+        );
+        await expect(row).toHaveCSS('opacity', '1');
+        await page.mouse.move(4, 400);
+        await expect(row).toHaveCSS('opacity', '0');
+
         await bubble.hover();
         await expect(row).toHaveCSS('opacity', '1');
         await expect(time).toHaveText('8:02');

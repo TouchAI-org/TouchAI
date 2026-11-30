@@ -31,6 +31,24 @@
 </template>
 
 <style>
+    /*
+     * useAlert mounts a second notification renderer directly under body. Put the
+     * settings offset on the root so that detached renderer inherits the same
+     * titlebar-safe position without duplicating timers or renderer state.
+     */
+    :root[data-window-surface='settings'] {
+        --window-notification-top: calc(
+            var(--spacing-window-gutter) + var(--spacing-settings-titlebar) +
+                var(--spacing-notification-titlebar-clearance)
+        );
+    }
+
+    :root[data-window-surface='settings'][data-window-maximized='true'] {
+        --window-notification-top: calc(
+            var(--spacing-settings-titlebar) + var(--spacing-notification-titlebar-clearance)
+        );
+    }
+
     .notification-stack[data-sonner-toaster][data-x-position='center'] {
         width: var(--width);
         left: 50%;

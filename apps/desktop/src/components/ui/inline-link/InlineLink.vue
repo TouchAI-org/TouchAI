@@ -1,21 +1,32 @@
 <template>
     <!-- Whitespace beside the joiner would let the icon separate from the title. -->
     <!-- prettier-ignore -->
-    <span class="inline-link" data-slot="inline-link"><span class="inline-link__icon" aria-hidden="true"><slot name="icon" /></span>&#8288;<slot /></span>
+    <span class="inline-link" data-slot="inline-link"><span class="inline-link__icon" aria-hidden="true"><span class="inline-link__glyph"><slot name="icon" /></span></span>&#8288;<slot /></span>
 </template>
 
 <style scoped>
     .inline-link {
         display: inline;
+        background-image: linear-gradient(var(--color-link-underline), var(--color-link-underline));
+        background-repeat: no-repeat;
+        background-position: left calc(100% - 0.12em);
+        background-size: 100% 0;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+        transition: background-size var(--duration-quick) var(--ease-smooth-out);
     }
 
     .inline-link__icon {
         display: inline-block;
-        margin-inline-end: 0.3em;
-        overflow: hidden;
-        vertical-align: -0.1em;
+        padding-inline-end: 0.3em;
+        vertical-align: middle;
         line-height: 0;
         pointer-events: none;
+    }
+
+    .inline-link__glyph {
+        display: flex;
+        transform: translateY(calc(var(--spacing) * -0.5));
     }
 
     /* Keep the renderer's sanitized anchor and formatted children intact. */
@@ -26,31 +37,29 @@
         border-radius: 0;
         background: transparent;
         color: var(--color-link);
+        cursor: pointer;
         font: inherit;
         line-height: inherit;
         white-space: normal;
         overflow-wrap: anywhere;
-        text-decoration: underline;
-        text-decoration-color: transparent;
-        text-decoration-thickness: 1px;
-        text-underline-offset: 0.16em;
+        text-decoration: none;
         box-shadow: none;
-        transition:
-            color var(--duration-quick) var(--ease-smooth-out),
-            text-decoration-color var(--duration-quick) var(--ease-smooth-out);
+        transition: color var(--duration-quick) var(--ease-smooth-out);
     }
 
     .inline-link :deep(a)::after {
         display: none;
     }
 
-    .inline-link :deep(a:hover) {
-        color: var(--color-link-hover);
-        text-decoration-color: var(--color-link-underline);
+    .inline-link:hover,
+    .inline-link:has(:deep(a:focus-visible)),
+    .inline-link:has(:deep([data-state='open'])) {
+        background-size: 100% 1px;
     }
 
-    .inline-link :deep(a:focus-visible) {
+    .inline-link:hover :deep(a),
+    .inline-link:has(:deep(a:focus-visible)) :deep(a),
+    .inline-link:has(:deep([data-state='open'])) :deep(a) {
         color: var(--color-link-hover);
-        text-decoration-color: currentColor;
     }
 </style>

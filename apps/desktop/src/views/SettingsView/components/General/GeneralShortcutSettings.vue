@@ -284,10 +284,7 @@
                     data-testid="settings-general-row-label"
                     class="text-compact leading-6 font-normal text-text-heading"
                 >
-                    <div>{{ t('settings.general.activationShortcut') }}</div>
-                    <div class="text-[12px] leading-5 text-text-tertiary">
-                        {{ t('settings.general.activationShortcutDescription') }}
-                    </div>
+                    {{ t('settings.general.activationShortcut') }}
                 </label>
                 <div class="min-w-0 justify-self-end">
                     <div

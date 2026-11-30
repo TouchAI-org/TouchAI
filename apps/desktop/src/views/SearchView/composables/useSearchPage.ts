@@ -500,7 +500,6 @@ interface UseSearchPageLifecycleOptions {
     isDragging: Ref<boolean>;
     isPinned: Ref<boolean>;
     pinnedForPolicy?: Readonly<Ref<boolean>>;
-    isMaximized?: Readonly<Ref<boolean>>;
     searchKeybindings?: Readonly<Ref<SearchKeybindings>>;
     /** Native host resize can transiently blur WebView2 during a CSS handoff. */
     isSurfaceTransitioning?: Readonly<Ref<boolean>>;
@@ -532,7 +531,6 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         isDragging,
         isPinned,
         pinnedForPolicy = isPinned,
-        isMaximized,
         searchKeybindings,
         isSurfaceTransitioning,
         interactionContext,
@@ -932,14 +930,13 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                     // hiding the bounded search surface. WebView2 can lose focus
                     // without delivering that native event when the host is being
                     // resized, so keep a renderer-side fallback for the same
-                    // confirmed app-blur state. Pinned/maximized surfaces still
+                    // confirmed app-blur state. Pinned surfaces still
                     // dismiss their overlays but remain visible.
                     return Promise.resolve(reconcileSearchOverlays?.(false)).then(() => {
                         if (
                             isCurrent() &&
                             !pinnedForPolicy.value &&
                             !isDragging.value &&
-                            !isMaximized?.value &&
                             !isSurfaceTransitioning?.value
                         ) {
                             return searchWindow.reconcileSearchWindowBlur();
@@ -971,19 +968,18 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
         stopPinnedWatch = watch(
-            [isPinned, pinnedForPolicy, isDragging, () => Boolean(isMaximized?.value)],
-            ([nextPinned, nextPinnedForPolicy, dragging, maximized]) => {
+            [isPinned, pinnedForPolicy, isDragging],
+            ([nextPinned, nextPinnedForPolicy, dragging]) => {
                 const wasDragging = previousDragging;
                 previousDragging = dragging;
                 interactionContext.state.isPinned = nextPinned;
-                const shouldHideOnAppBlur = !nextPinnedForPolicy && !dragging && !maximized;
+                const shouldHideOnAppBlur = !nextPinnedForPolicy && !dragging;
                 const policyOperation = requestBlurPolicy(shouldHideOnAppBlur);
 
                 const interactionEndedWhileUnfocused =
                     wasDragging &&
                     !dragging &&
                     !nextPinnedForPolicy &&
-                    !maximized &&
                     interactionContext.state.windowVisible &&
                     (!interactionContext.state.windowFocused ||
                         !interactionContext.state.appFocused);
@@ -1002,7 +998,6 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                                 epoch === blurReconcileEpoch &&
                                 !pinnedForPolicy.value &&
                                 !isDragging.value &&
-                                !isMaximized?.value &&
                                 interactionContext.state.windowVisible &&
                                 (!interactionContext.state.windowFocused ||
                                     !interactionContext.state.appFocused)

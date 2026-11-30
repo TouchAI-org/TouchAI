@@ -445,6 +445,7 @@
 
         <nav
             v-show="!searchQuery.trim()"
+            data-scrollbar="hidden"
             class="settings-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1"
         >
             <Tooltip

@@ -288,6 +288,8 @@
     let quickSearchRevealEpoch = 0;
     let quickSearchHandoffClosePromise: Promise<void> | null = null;
     let sessionExpansion: AbortController | null = null;
+    let compactSubmitExpansion: AbortController | null = null;
+    const conversationStartedCompact = ref(false);
     const conversationPanel = ref<ConversationPanelHandle>();
     const conversationContainer = ref<HTMLElement | null>(null);
     const pageContainer = ref<HTMLElement | null>(null);
@@ -398,8 +400,7 @@
         setWindowPinned,
         toggleWindowPin,
     } = useSearchWindowPin({
-        shouldHideOnAppBlur: (pinned) =>
-            !pinned && !isDragging.value && !effectiveWindowMaximized.value,
+        shouldHideOnAppBlur: (pinned) => !pinned && !isDragging.value,
     });
     type E2eAskUserRequest =
         | { kind: 'confirm'; options: AskUserConfirmOptions }
@@ -788,6 +789,18 @@
         finishPendingMessageEdit(false);
     });
 
+    // Only a first message from this compact submission opts in. Opening history also
+    // expands the surface, but must retain the usual disclosure behavior.
+    watch(
+        () => sessionHistory.value[0]?.id,
+        (first) => {
+            conversationStartedCompact.value = Boolean(
+                first && compactSubmitExpansion && compactSubmitExpansion === sessionExpansion
+            );
+            compactSubmitExpansion = null;
+        }
+    );
+
     onBeforeUnmount(() => {
         finishPendingMessageEdit(false);
     });
@@ -804,6 +817,7 @@
         effectiveWindowMaximized,
         settledWindowMaximized,
         fillConversationAvailableHeight,
+        autoCollapseContentHeight,
         skillPickerMaxHeight,
         filePickerMaxHeight,
         askUserMaxHeight,
@@ -1255,7 +1269,6 @@
         isDragging,
         isPinned,
         pinnedForPolicy,
-        isMaximized: effectiveWindowMaximized,
         searchKeybindings,
         isSurfaceTransitioning: isSessionExpandAnimating,
         interactionContext: searchInteractionContext,
@@ -1562,6 +1575,7 @@
         const quickSearchWasOpen = quickSearchOpen.value;
         const shouldExpand = sessionHistory.value.length === 0 && !effectiveWindowMaximized.value;
         const expansion = shouldExpand || quickSearchWasOpen ? beginSessionExpansion() : null;
+        if (shouldExpand) compactSubmitExpansion = expansion;
 
         if (quickSearchWasOpen) {
             quickSearchHandoffLifecycle.dispatch('begin');
@@ -2982,9 +2996,9 @@
     );
 
     watch(
-        [isLoading, pendingToolApproval],
-        ([loading, approval]) => {
-            if (!viewReady.value || (!loading && !approval)) {
+        isLoading,
+        (loading) => {
+            if (!viewReady.value || !loading || pendingToolApproval.value) {
                 return;
             }
 
@@ -3008,7 +3022,7 @@
                 }
                 lastBridgedApproval = identity;
                 controller.closeQuickSearch();
-                void hideAllOverlays().catch((error) => {
+                void hideAllOverlays(false).catch((error) => {
                     log.error('[SearchView] failed to hide overlays before approval prompt', error);
                 });
                 askUserStore.enqueueApproval(
@@ -3242,6 +3256,11 @@
                                     :error="error"
                                     :is-pinned="isPinned"
                                     :is-maximized="isMaximized"
+                                    :auto-collapse-content-height="
+                                        conversationStartedCompact
+                                            ? autoCollapseContentHeight
+                                            : undefined
+                                    "
                                     :history-open="sessionHistoryOverlayOpen"
                                     :start-dragging="startSearchPanelDragging"
                                     @pin-change="handlePinChange"
@@ -3267,7 +3286,8 @@
                                     sessionHistory.length === 0
                                 "
                                 ref="askUserArea"
-                                class="relative z-20 mx-auto min-h-0 w-4/5 max-w-composer-overlay translate-y-px overflow-hidden"
+                                class="composer-overlay"
+                                data-in-flow
                                 :style="{ maxHeight: `${askUserMaxHeight}px` }"
                             >
                                 <AskUserPanel floating :max-height="askUserMaxHeight" />
@@ -3285,7 +3305,6 @@
                                 <SearchBar
                                     ref="searchBar"
                                     :conversation="sessionHistory.length > 0"
-                                    :disabled="Boolean(pendingToolApproval)"
                                     :query-text="queryText"
                                     :attachments="attachments"
                                     :complete-file="completeFile"
@@ -3438,7 +3457,7 @@
                                         sessionHistory.length > 0
                                     "
                                     ref="askUserArea"
-                                    class="composer-overlay min-h-0 overflow-hidden"
+                                    class="composer-overlay"
                                     :style="{ maxHeight: `${askUserMaxHeight}px` }"
                                 >
                                     <AskUserPanel floating :max-height="askUserMaxHeight" />

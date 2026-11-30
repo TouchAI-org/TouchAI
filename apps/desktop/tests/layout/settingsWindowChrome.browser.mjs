@@ -21,6 +21,8 @@ const titlebar = await readFile(
 const titlebarStyle = titlebar.match(/<style scoped>([\s\S]+?)<\/style>/)?.[1] ?? '';
 const titlebarClass = titlebar.match(/<header\s+class="([^"]+)"/)[1];
 const closeClass = titlebar.match(/data-testid="settings-window-close"[\s\S]+?class="([^"]+)"/)[1];
+const sonner = await readFile(`${root}/src/components/ui/sonner/Sonner.vue`, 'utf8');
+const sonnerStyle = sonner.match(/<style>([\s\S]+?)<\/style>/)?.[1] ?? '';
 const clipClass = view.match(/class="([^"]+)"\s+data-testid="settings-shell-clip"/)[1];
 const frameStyle = view
     .match(/<style scoped>([\s\S]+?)<\/style>/)[1]
@@ -95,6 +97,77 @@ function assertWarmBoundary(edge, rim, content) {
 }
 
 try {
+    for (const [name, width, height] of [
+        ['narrow', 420, 700],
+        ['desktop', 1120, 700],
+    ]) {
+        await test(`user given a ${name} settings window when a detached notification host shows a message then the notification stays below the titlebar`, async () => {
+            const page = await browser.newPage({ viewport: { width, height } });
+            try {
+                await page.setContent(`<style>${css}${frameStyle}${titlebarStyle}${sonnerStyle}</style>
+                    <div class="${frameClass}" data-window-surface="settings">
+                        <div class="${shellClass}" data-testid="settings-window-shell">
+                            <div class="${clipClass}">
+                                <div class="${frameContentClass}">
+                                    <header class="${titlebarClass}"><button aria-label="Close" class="${closeClass}">&#215;</button></header>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <ol class="notification-stack" data-sonner-toaster data-x-position="center" data-y-position="top"
+                        style="--offset-top:var(--window-notification-top,56px);--mobile-offset-top:var(--window-notification-top,56px);--mobile-offset-right:16px;--mobile-offset-left:16px;--width:min(var(--container-notification),calc(100vw - var(--spacing) * 12));height:1px"></ol>`);
+                await page.evaluate(() => {
+                    document.documentElement.dataset.windowSurface = 'settings';
+                });
+
+                const measure = () =>
+                    page.evaluate(() => {
+                        const titlebar = document.querySelector('header').getBoundingClientRect();
+                        const toaster = document
+                            .querySelector('[data-sonner-toaster]')
+                            .getBoundingClientRect();
+                        return {
+                            notificationTop: toaster.top,
+                            notificationLeft: toaster.left,
+                            notificationRight: toaster.right,
+                            titlebarBottom: titlebar.bottom,
+                            offset: getComputedStyle(document.documentElement)
+                                .getPropertyValue('--window-notification-top')
+                                .trim(),
+                        };
+                    });
+
+                const restored = await measure();
+                assert.notEqual(
+                    restored.offset,
+                    '',
+                    'A detached host must inherit the window offset'
+                );
+                assert.ok(
+                    restored.notificationTop >= restored.titlebarBottom + 11.5,
+                    `The notification must keep a visual gap below the titlebar: ${JSON.stringify(restored)}`
+                );
+                assert.ok(restored.notificationLeft >= 23.5);
+                assert.ok(restored.notificationRight <= width - 23.5);
+
+                await page.evaluate(() => {
+                    document.documentElement.dataset.windowMaximized = 'true';
+                });
+                const maximized = await measure();
+                assert.ok(
+                    maximized.notificationTop >= maximized.titlebarBottom + 11.5,
+                    `The maximized notification must keep its titlebar clearance: ${JSON.stringify(maximized)}`
+                );
+                assert.equal(
+                    Math.round(maximized.notificationTop),
+                    Math.round(maximized.titlebarBottom + 12),
+                    `The maximized titlebar clearance stays on the shared spacing rhythm: ${JSON.stringify(maximized)}`
+                );
+            } finally {
+                await page.close();
+            }
+        });
+    }
     for (const [name, width, height] of [
         ['minimum', 968, 608],
         ['default', 1168, 748],

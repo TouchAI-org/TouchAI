@@ -18,7 +18,7 @@
     // Both fills remain stable while editing; focus.css owns the bottom edge.
     // t-control owns motion timing, and caller geometry merges through cn().
     const inputVariants = cva(
-        't-control flex h-9 w-full rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none [box-shadow:none] placeholder:text-text-tertiary focus:shadow-none focus:[box-shadow:none] disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+        't-control flex h-9 w-full appearance-none rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none outline-none [box-shadow:none] placeholder:text-text-tertiary focus:shadow-none focus:[box-shadow:none] disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
         {
             variants: {
                 variant: {

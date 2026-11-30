@@ -415,6 +415,12 @@ describe('desktop window shell', () => {
         );
     });
 
+    it('user opening a panel above the input sees four diffuse neutral shadow layers', () => {
+        const shadow = tokenValue(semanticCss, '--shadow-composer-panel');
+        expect(shadow?.match(/var\(--color-ink-800\)/g)).toHaveLength(4);
+        expect(shadow).toContain('0 -18px 56px -20px');
+    });
+
     it('user gets the same native window token on the tray menu', () => {
         const trayView = readAppFile('src/views/TrayView/index.vue');
 

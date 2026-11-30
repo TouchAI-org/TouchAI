@@ -52,8 +52,11 @@
 
                 <div
                     v-if="isRequestStateMessage || (message.isStreaming && !askUserStore.current)"
-                    class="mt-5 mb-2 flex min-h-6 items-center gap-2 font-serif text-compact leading-6 text-text-tertiary"
-                    :class="{ invisible: isCompacting && !isRequestStateMessage }"
+                    class="flex items-center gap-2 font-serif text-compact leading-6 text-text-tertiary"
+                    :class="[
+                        waitingForFirstPart ? 'mb-6 min-h-0' : 'mt-5 mb-2 min-h-6',
+                        { invisible: isCompacting && !isRequestStateMessage },
+                    ]"
                     :aria-hidden="(isCompacting && !isRequestStateMessage) || undefined"
                     data-request-status
                 >
@@ -74,10 +77,12 @@
                 </div>
 
                 <div v-if="showMessageActions" class="mt-3 flex items-center gap-1">
-                    <ActionButton
-                        icon="copy"
-                        :handler="handleCopy"
-                        :aria-label="t('assistant.action.copyMessage')"
+                    <CopyButton
+                        appearance="message"
+                        :copy="handleCopy"
+                        :copy-label="t('assistant.action.copyMessage')"
+                        :copied-label="t('common.copied')"
+                        icon-class="size-3.5"
                     />
                     <ActionButton
                         icon="refresh"
@@ -92,6 +97,7 @@
 
 <script setup lang="ts">
     import ActionButton from '@components/ActionButton.vue';
+    import { CopyButton } from '@components/ui/copy-button';
     import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 
@@ -422,17 +428,26 @@
             ) &&
             !props.message.approvals?.some((approval) => approval.status === 'pending')
     );
+    const waitingForFirstPart = computed(
+        () =>
+            props.message.isStreaming &&
+            !isRequestStateMessage.value &&
+            !props.message.statusText &&
+            renderedParts.value.length === 0
+    );
     const showMessageActions = computed(() => {
         return !props.message.isStreaming && !isRequestStateMessage.value;
     });
 
-    async function handleCopy() {
+    async function handleCopy(): Promise<boolean> {
         try {
             await runResultAction('copy_answer', () => writeClipboardText(props.message.content));
             notify({ title: 'TouchAI', body: t('notification.copy.copiedToClipboard') });
+            return true;
         } catch (error) {
             log.error('[AssistantMessage] Failed to copy:', error);
             notify({ title: 'TouchAI', body: t('common.copyFailed') });
+            return false;
         }
     }
 

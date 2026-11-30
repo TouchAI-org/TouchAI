@@ -15,9 +15,28 @@ for (const width of [420, 750]) {
         await choice.focus();
         await choice.press('Space');
         await expect(choice).toHaveAttribute('aria-checked', 'true');
+        await choice.evaluate((element) => (element as HTMLElement).blur());
+        await expect(choice.locator('[data-slot="badge"]')).toHaveCSS(
+            'background-color',
+            'rgb(48, 48, 46)'
+        );
         await expect(page.getByRole('button', { name: /完成/ })).toBeEnabled();
         await page.evaluate(() => document.fonts.ready);
         const panel = page.locator('.ask-user-questions-root');
+        await expect(panel.locator('[data-slot="ask-user-heading"] h3')).toHaveCSS(
+            'font-size',
+            '15px'
+        );
+        await expect(panel.locator('[role="group"] > [role="checkbox"]').first()).toHaveCSS(
+            'font-size',
+            '13px'
+        );
+        await expect(
+            panel
+                .locator('[role="group"] > [role="checkbox"]')
+                .first()
+                .locator('[data-slot="ask-user-option-description"]')
+        ).toHaveCSS('font-size', '13px');
         const spacing = await panel.evaluate((element) => {
             const bounds = element.getBoundingClientRect();
             const rows = element.querySelector('[role="group"]')!.getBoundingClientRect();
@@ -142,6 +161,9 @@ for (const width of [420, 750]) {
         expect(size.total).toBeGreaterThan(size.visible);
         await expect(dialog.getByRole('button', { name: '取消' })).toBeVisible();
         await expect(dialog.getByRole('button', { name: '允许' })).toBeVisible();
+        await expect(dialog.locator('h3')).toHaveCSS('font-size', '15px');
+        await expect(dialog.locator('p')).toHaveCSS('font-size', '13px');
+        await expect(dialog.getByRole('button', { name: '允许' })).toHaveCSS('font-size', '13px');
         const approve = (await dialog.getByRole('button', { name: '允许' }).boundingBox())!;
         const input = (await page.getByTestId('search-bar').boundingBox())!;
         expect(approve.y + approve.height).toBeLessThanOrEqual(input.y);
@@ -156,6 +178,62 @@ for (const width of [420, 750]) {
         await dialog.focus();
         await page.keyboard.press('Enter');
         await expect(page.locator('output')).toHaveText('approved');
+    });
+}
+
+for (const width of [420, 750]) {
+    test(`user given long option descriptions at ${width}px sees aligned keys and every word`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width: width + 48, height: 620 });
+        await page.goto(
+            `/iframe.html?id=views-searchview-compact-controls--long-options&viewMode=story&args=width:${width}`
+        );
+        const panel = page.locator('.ask-user-questions-root');
+        await expect(panel).toBeVisible({ timeout: 30_000 });
+        await page.evaluate(() => document.fonts.ready);
+        const rows = panel.locator('[role="radio"]');
+        await expect(rows).toHaveCount(2);
+        const geometry = await rows.evaluateAll((elements) =>
+            elements.map((row) => {
+                const badge = row.querySelector('[data-slot="badge"]')!.getBoundingClientRect();
+                const title = row
+                    .querySelector('[data-slot="ask-user-option-title"]')!
+                    .getBoundingClientRect();
+                return {
+                    badgeLeft: badge.left,
+                    badgeTopFromRow: badge.top - row.getBoundingClientRect().top,
+                    titleCenter: title.top + title.height / 2,
+                    badgeCenter: badge.top + badge.height / 2,
+                };
+            })
+        );
+        expect(geometry[1]!.badgeLeft).toBeCloseTo(geometry[0]!.badgeLeft, 1);
+        expect(geometry[1]!.badgeTopFromRow).toBeCloseTo(geometry[0]!.badgeTopFromRow, 1);
+        for (const row of geometry) {
+            expect(Math.abs(row.badgeCenter - row.titleCenter)).toBeLessThanOrEqual(0.5);
+        }
+
+        const descriptions = rows.locator('[data-slot="ask-user-option-description"]');
+        await expect(descriptions.nth(0)).toContainText('可直接查看和交付的完整结果。');
+        await expect(descriptions.nth(1)).toContainText('完整过程记录和严格质量门槛的项目。');
+        const clipped = await descriptions.evaluateAll((elements) =>
+            elements.map((element) => ({
+                horizontal: element.scrollWidth > element.clientWidth,
+                vertical: element.scrollHeight > element.clientHeight,
+                textOverflow: getComputedStyle(element).textOverflow,
+                whiteSpace: getComputedStyle(element).whiteSpace,
+            }))
+        );
+        expect(clipped).toEqual([
+            { horizontal: false, vertical: false, textOverflow: 'clip', whiteSpace: 'normal' },
+            { horizontal: false, vertical: false, textOverflow: 'clip', whiteSpace: 'normal' },
+        ]);
+        await rows.first().click();
+        await expect(rows.first()).toHaveAttribute('aria-checked', 'true');
+        await page
+            .getByTestId('compact-controls')
+            .screenshot({ path: testInfo.outputPath(`long-options-${width}.png`) });
     });
 }
 

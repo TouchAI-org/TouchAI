@@ -5,6 +5,7 @@ import UserMessage from '@/views/SearchView/components/ConversationPanel/compone
 
 import lake from './photos/alpine-lake.jpg?url&no-inline';
 import forest from './photos/forest.jpg?url&no-inline';
+import { providePreviewCapabilities } from './previewDeps';
 
 function message(imageCount: number, content = '看看这几张参考图。'): SessionMessage {
     return {
@@ -29,6 +30,7 @@ const meta = {
     component: UserMessage,
     decorators: [
         () => ({
+            setup: providePreviewCapabilities,
             template: '<div class="max-w-3xl bg-background p-8"><story /></div>',
         }),
     ],

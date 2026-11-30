@@ -217,7 +217,7 @@ describe('user picks an option from a custom dropdown', () => {
 
         await openList(wrapper);
 
-        expect(listOptions(wrapper)[0]!.classes()).toContain('bg-surface-hover');
+        expect(listOptions(wrapper)[0]!.classes()).toContain('bg-row-selected');
         expect(listOptions(wrapper)[1]!.classes()).toContain('text-text-heading');
 
         wrapper.unmount();

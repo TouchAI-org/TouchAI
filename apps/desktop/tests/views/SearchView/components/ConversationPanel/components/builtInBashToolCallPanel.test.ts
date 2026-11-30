@@ -68,6 +68,7 @@ async function expandPanel(wrapper: ReturnType<typeof mountItem>) {
 
 afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
 });
 
 describe('user reviews a bash call in the conversation log', () => {
@@ -413,6 +414,27 @@ describe('user reads the command itself', () => {
         await nextTick();
 
         expect(toggle.attributes('aria-expanded')).toBe('false');
+    });
+
+    it('user keeps the summary and command expanded while selecting their text', async () => {
+        const wrapper = mountItem();
+        await nextTick();
+        await expandPanel(wrapper);
+        const summary = wrapper.get('.tool-call-log-button');
+        const toggle = wrapper.get('.tool-call-bash-command-toggle');
+        await toggle.trigger('click');
+
+        const selectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue({
+            isCollapsed: false,
+            containsNode: () => true,
+        } as unknown as Selection);
+
+        await summary.trigger('click');
+        await toggle.trigger('click');
+
+        expect(summary.attributes('aria-expanded')).toBe('true');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        selectionSpy.mockRestore();
     });
 
     it('user gets the command folded away when they collapse the whole panel', async () => {

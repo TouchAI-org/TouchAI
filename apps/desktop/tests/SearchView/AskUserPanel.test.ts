@@ -184,6 +184,31 @@ describe('when a tool needs the user to approve a command', () => {
         wrapper.unmount();
     });
 
+    it('user given an approval without clicking first sees it focused and can approve with Enter after the arming delay', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(
+            createApprovalPayload('focused-approval', { keyboardApproveDelayMs: 450 }),
+            resolve
+        );
+
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+        const dialog = wrapper.get('[role="alertdialog"]');
+        expect(document.activeElement).toBe(dialog.element);
+
+        await dialog.trigger('keydown', { key: 'Enter' });
+        expect(resolve).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(450);
+        await settle();
+        await dialog.trigger('keydown', { key: 'Enter' });
+        expect(resolve).toHaveBeenCalledWith(true);
+
+        wrapper.unmount();
+    });
+
     it('user gets the command run when choosing to approve it', async () => {
         const store = useAskUserStore();
         const resolve = vi.fn();
