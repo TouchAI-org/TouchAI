@@ -72,6 +72,16 @@ describe('user sees an input', () => {
         });
     });
 
+    describe('user enters a numeric value', () => {
+        it('user sees the shared field instead of browser number controls', () => {
+            const wrapper = mountInput({ type: 'number' });
+
+            expect(wrapper.get('input').attributes('type')).toBe('number');
+            expect(wrapper.classes()).toContain('appearance-none');
+            expect(wrapper.classes()).toContain('outline-none');
+        });
+    });
+
     describe('user sees the input keep its call-site style', () => {
         it('user gets the call-site padding instead of the filled padding', () => {
             const classes = mountInput({

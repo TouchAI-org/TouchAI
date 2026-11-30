@@ -170,6 +170,7 @@
     let unlistenSettingsOpened: StopWindowListener | null = null;
     let unlistenShowUpdates: StopWindowListener | null = null;
     let unmounted = false;
+    let previousWindowSurfaceAttribute: string | undefined;
     const contentScrollRef = ref<HTMLElement | null>(null);
     const contentElementRef = ref<HTMLElement | null>(null);
     const activeViewRef = ref<ComponentPublicInstance | null>(null);
@@ -374,6 +375,8 @@
     }
 
     onMounted(() => {
+        previousWindowSurfaceAttribute = document.documentElement.dataset.windowSurface;
+        document.documentElement.dataset.windowSurface = 'settings';
         syncNativeWindowTitle();
         checkForUpdatesOnOpen();
         if (new URLSearchParams(window.location.hash.split('?')[1]).get('section') === 'updates') {
@@ -416,6 +419,13 @@
 
     onBeforeUnmount(() => {
         unmounted = true;
+        if (document.documentElement.dataset.windowSurface === 'settings') {
+            if (previousWindowSurfaceAttribute === undefined) {
+                delete document.documentElement.dataset.windowSurface;
+            } else {
+                document.documentElement.dataset.windowSurface = previousWindowSurfaceAttribute;
+            }
+        }
         sectionPreloader.dispose();
         cancelPendingSearch();
         unlistenSettingsOpened?.();
@@ -431,6 +441,7 @@
     <div
         class="settings-window-frame window-frame relative h-screen w-screen overflow-hidden bg-transparent"
         data-testid="settings-view"
+        data-window-surface="settings"
     >
         <div
             class="window-shell window-shell-floating relative h-full w-full bg-canvas-sunken font-serif text-compact"
@@ -464,6 +475,9 @@
                         >
                             <div
                                 :ref="setContentScrollElement"
+                                :data-scrollbar="
+                                    activeContentSection.scrollable ? 'hidden' : undefined
+                                "
                                 :class="[
                                     't-page h-full w-full',
                                     activeContentSection.scrollable
@@ -504,12 +518,6 @@
 </template>
 
 <style scoped>
-    .settings-window-frame {
-        --window-notification-top: calc(
-            var(--window-frame-gutter) + var(--spacing-settings-titlebar) + var(--spacing) * 3
-        );
-    }
-
     .settings-shell-clip {
         --settings-shell-edge: 1px;
         inset: var(--settings-shell-edge);

@@ -132,7 +132,20 @@
     }
 
     .composer-overlay {
-        @apply absolute bottom-full left-1/2 z-20 w-4/5 max-w-composer-overlay -translate-x-1/2 translate-y-px;
+        @apply relative z-20 mx-auto min-h-0 w-4/5 max-w-composer-overlay translate-y-px;
+    }
+
+    .composer-overlay:not([data-in-flow]) {
+        @apply absolute inset-x-0 bottom-full;
+    }
+
+    /* Clip only the shadow at the join. Clipping the host would also isolate the panel's backdrop blur. */
+    .composer-overlay:has(.composer-panel)::before {
+        content: '';
+        @apply pointer-events-none absolute inset-0;
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+        box-shadow: var(--shadow-composer-panel);
+        clip-path: inset(-100vmax -100vmax 0);
     }
 
     /* One material for skills, files, questions and approvals above the composer. */
@@ -169,8 +182,9 @@
      * the third is named here so the hover state also has one definition.
      */
     .tool-call-log-line {
-        display: block;
+        display: flex;
         min-width: 0;
+        align-items: baseline;
         margin: 0;
         overflow: hidden;
         color: var(--color-text-tertiary);
@@ -180,7 +194,6 @@
         font-weight: inherit;
         line-height: inherit;
         letter-spacing: inherit;
-        text-overflow: ellipsis;
         white-space: nowrap;
         user-select: none;
         -webkit-user-select: none;
@@ -193,12 +206,14 @@
     }
 
     .tool-call-log-verb {
+        flex: 0 0 auto;
         color: inherit;
         font-size: 0.9em;
     }
 
     .tool-call-log-icon {
         display: inline-flex;
+        flex: 0 0 auto;
         align-items: center;
         justify-content: center;
         color: inherit;
@@ -210,6 +225,28 @@
         color: var(--color-text-tertiary);
         font-size: 0.9em;
         transition: color var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .tool-call-log-content {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tool-call-log-tail {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: baseline;
+        gap: 0.35rem;
+        margin-left: 0.35rem;
+        white-space: nowrap;
+    }
+
+    .tool-call-log-duration {
+        flex: 0 0 auto;
+        white-space: nowrap;
     }
 
     .tool-call-log-wrapper:hover .tool-call-log-content,
@@ -356,11 +393,11 @@
     }
 
     .settings-card {
-        @apply rounded-card border border-border bg-surface-raised p-4 shadow-none;
+        @apply rounded-card border border-hairline bg-message-bubble p-4 shadow-none;
     }
 
     .settings-row-group {
-        @apply overflow-hidden rounded-card border border-border bg-surface-raised shadow-none;
+        @apply overflow-hidden rounded-card border border-hairline bg-message-bubble shadow-none;
     }
 
     .settings-side-panel {

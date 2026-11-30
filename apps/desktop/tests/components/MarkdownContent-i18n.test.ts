@@ -72,6 +72,14 @@ describe('user reads a markdown answer', () => {
         expect(renderer.props('codeBlockMonacoOptions')!.unsafeCSS).toContain('pre[data-file]');
     }, 15_000);
 
+    it.each(['default', 'reasoning'] as const)('user can select text in %s markdown', (variant) => {
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Selectable prose', variant },
+        });
+
+        expect(wrapper.classes()).toContain('select-text');
+    });
+
     it.each(['default', 'reasoning'] as const)(
         'user disables soft wrapping for streaming and finalized code/diff blocks in %s messages',
         async (variant) => {
@@ -106,10 +114,10 @@ describe('user reads a markdown answer', () => {
         const renderer = wrapper.findComponent(MarkdownRender);
         const styles = renderer.props('codeBlockMonacoOptions')!.unsafeCSS;
 
-        expect(styles).toContain('[data-code]::-webkit-scrollbar-thumb');
+        expect(styles).toContain('*::-webkit-scrollbar-thumb');
         expect(styles).toContain('var(--color-scrollbar-thumb)');
         expect(styles).toContain('var(--color-scrollbar-thumb-hover)');
-        expect(styles).toContain('[data-code]::-webkit-scrollbar-button');
+        expect(styles).toContain('*::-webkit-scrollbar-button');
         expect(styles).toContain('display: none');
     });
 

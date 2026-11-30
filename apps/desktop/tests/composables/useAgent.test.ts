@@ -6,6 +6,7 @@ import {
 } from '@tests/utils/agentWindow';
 import { mountComposable } from '@tests/utils/composables';
 import { describe, expect, it, vi } from 'vitest';
+import { watch } from 'vue';
 
 import { agentApiKey } from '@/app/api/agent';
 import { useAgent } from '@/composables/agent/useAgent';
@@ -18,6 +19,40 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 }));
 
 describe('given a conversation uses the real main execution host', () => {
+    it('user sees completed history stay visible while sending a follow-up', async () => {
+        const fixture = createAgentWindowFixture();
+        await fixture.window.ready;
+        network.replies.push(response('First answer'), response('Follow-up answer'));
+        const mounted = await mountComposable(
+            () => useAgent(),
+            (app) => app.provide(agentApiKey, fixture.window.api)
+        );
+        try {
+            await mounted.result.sendRequest('First prompt');
+            await expect.poll(() => mounted.result.sessionHistory.value.length).toBeGreaterThan(0);
+
+            const observedLengths: number[] = [];
+            const stop = watch(
+                () => mounted.result.sessionHistory.value.length,
+                (length) => observedLengths.push(length),
+                { flush: 'sync' }
+            );
+            try {
+                await mounted.result.sendRequest('Follow-up prompt');
+            } finally {
+                stop();
+            }
+
+            expect(observedLengths).not.toContain(0);
+            expect(mounted.result.sessionHistory.value.map((message) => message.content)).toEqual(
+                expect.arrayContaining(['First prompt', 'First answer', 'Follow-up prompt'])
+            );
+        } finally {
+            mounted.unmount();
+            await fixture.window.dispose();
+        }
+    });
+
     it('user sees a running request failure in the conversation without a duplicate desktop notification', async () => {
         const fixture = createAgentWindowFixture();
         fixture.database.exec('UPDATE models SET context_limit = 128');

@@ -50,6 +50,20 @@
     border-bottom-color: var(--color-focus);
 }
 
+/* Numeric fields keep their keyboard, range and stepper semantics without
+ * painting the browser's native control chrome. */
+:where(input[type='number']) {
+    appearance: none;
+    -moz-appearance: textfield;
+}
+
+:where(input[type='number'])::-webkit-inner-spin-button,
+:where(input[type='number'])::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
 :where(input[type='checkbox'], input[type='radio']) {
     accent-color: var(--color-control, var(--color-text-primary));
 }

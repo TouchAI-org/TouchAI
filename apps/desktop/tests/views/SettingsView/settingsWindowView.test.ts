@@ -237,6 +237,7 @@ describe('user opens the settings window', () => {
 
     afterEach(async () => {
         await updatesBoundary.dispose();
+        delete document.documentElement.dataset.windowSurface;
         Reflect.deleteProperty(config.global.provide, updatesApiKey);
         vi.useRealTimers();
     });
@@ -269,6 +270,10 @@ describe('user opens the settings window', () => {
     it('user sees the settings shell immediately without a full-window loading gate', async () => {
         const wrapper = mountSettingsWindow();
 
+        expect(wrapper.get('[data-testid="settings-view"]').attributes('data-window-surface')).toBe(
+            'settings'
+        );
+        expect(document.documentElement.dataset.windowSurface).toBe('settings');
         expect(wrapper.find('[data-testid="settings-loading-screen"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="settings-shell-frame"]').classes()).not.toContain(
             'opacity-0'
@@ -293,6 +298,10 @@ describe('user opens the settings window', () => {
         expect(wrapper.get('[data-testid="settings-content-shell"]').find('button').exists()).toBe(
             false
         );
+        expect(wrapper.get('.t-page').attributes('data-scrollbar')).toBe('hidden');
+
+        wrapper.unmount();
+        expect(document.documentElement.dataset.windowSurface).toBeUndefined();
     });
 
     it('user given the settings window when inspecting a control in the body or a portal then its hint has room only below the title bar', async () => {

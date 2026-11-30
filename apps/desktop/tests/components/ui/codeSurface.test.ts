@@ -23,6 +23,7 @@ describe('user sees a code surface', () => {
         expect(wrapper.element.tagName).toBe('PRE');
         expect(wrapper.attributes('data-slot')).toBe('code-surface');
         expect(wrapper.text()).toBe('const value = 1;');
+        expect(wrapper.classes()).toContain('select-text');
         expect(wrapper.classes().sort()).toMatchSnapshot();
         for (const expected of ['font-mono', 'text-dense', 'bg-code-surface']) {
             expect(wrapper.classes()).toContain(expected);

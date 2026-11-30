@@ -954,6 +954,22 @@ describe('useSearchWindowResize', () => {
         mounted.unmount();
     });
 
+    it('user waits for the growing window to reach its cap before finished output can fold', async () => {
+        const card = createAnimatedCard(60);
+        const { mounted } = await mount({ card: ref(card.element), sessionCount: ref(2) });
+        try {
+            await flushLifecycle();
+            await mounted.result.playSessionExpandAnimation(660);
+            expect(mounted.result.currentHeight.value).toBe(660);
+            expect(mounted.result.autoCollapseContentHeight.value).toBe(Infinity);
+            card.animations[0]!.finish();
+            await flushLifecycle();
+            expect(mounted.result.autoCollapseContentHeight.value).toBe(600);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
     it('user keeps conversation content until the collapse finishes', async () => {
         const card = createAnimatedCard(60);
         const { mounted } = await mount({ card: ref(card.element) });

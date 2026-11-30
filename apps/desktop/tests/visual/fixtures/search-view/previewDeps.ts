@@ -3,6 +3,12 @@ import { onScopeDispose, provide } from 'vue';
 
 import { type ProductAnalytics, productAnalyticsApiKey } from '@/app/api/analytics/product';
 import {
+    DEFAULT_PRIVACY_FILTER_SETTINGS,
+    DEFAULT_PRIVACY_MODEL_ID,
+    type PrivacyApi,
+    privacyApiKey,
+} from '@/app/api/privacy';
+import {
     type FileSearchItem,
     type FileSearchResult,
     filterSkillCandidates,
@@ -234,6 +240,16 @@ export function providePreviewCapabilities(): void {
 
     provide(searchApiKey, search);
     provide(settingsApiKey, settings);
+    provide<Partial<PrivacyApi>>(privacyApiKey, {
+        getPrivacyFilterSettings: () => DEFAULT_PRIVACY_FILTER_SETTINGS,
+        getPrivacyFilterModelId: () => DEFAULT_PRIVACY_MODEL_ID,
+        getPrivacyFilterFailureAction: () => 'fallback-rules',
+        getReviewSnapshot: () => ({ generation: 0, annotations: [] }),
+        subscribeSettings: () => noop,
+        subscribeReview: () => noop,
+        selectPrivacyAnnotations: () => [],
+        selectRestoredPrivacyAnnotations: () => [],
+    });
     provide(productAnalyticsApiKey, analytics);
     provide<Pick<SearchWindowApi, 'openSettingsWindow'>>(searchWindowApiKey, {
         openSettingsWindow: noop,

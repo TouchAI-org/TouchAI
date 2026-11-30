@@ -72,6 +72,10 @@
             :value="'Editable line\n'.repeat(30)"
         />
         <div ref="widget" data-testid="widget" />
+        <MarkdownContent
+            data-testid="short-code"
+            :content="'```powershell\nwinget install Ollama.Ollama\nollama run qwen2.5:0.5b    # 或 qwen3:0.6b\n```'"
+        />
         <MarkdownContent data-testid="normal-code" :content="code(45)" :final="final" />
         <MarkdownContent data-testid="long-code" :content="code(120)" />
         <MarkdownContent

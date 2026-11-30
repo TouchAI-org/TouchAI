@@ -183,7 +183,6 @@ pub struct SearchSurfaceProtocolSnapshot {
 struct FocusLostDecisionInput {
     hide_on_app_blur: bool,
     main_visible: bool,
-    main_maximized: bool,
     app_focused: bool,
 }
 
@@ -375,10 +374,6 @@ fn should_hide_on_focus_lost(input: FocusLostDecisionInput) -> bool {
     if input.app_focused {
         return false;
     }
-    if input.main_maximized {
-        return false;
-    }
-
     true
 }
 
@@ -1207,7 +1202,6 @@ pub(crate) fn handle_focus_lost_on_main_thread<R: Runtime>(
     let decision_input = FocusLostDecisionInput {
         hide_on_app_blur: runtime.should_hide_on_app_blur(),
         main_visible: super::visibility::is_visible(&main_window),
-        main_maximized: main_window.is_maximized().unwrap_or(false),
         app_focused: main_hwnd_family_is_foreground(&main_window),
     };
     let should_hide = should_hide_on_focus_lost(decision_input);
@@ -1367,13 +1361,12 @@ mod tests {
         FocusLostDecisionInput {
             hide_on_app_blur: true,
             main_visible: true,
-            main_maximized: false,
             app_focused: false,
         }
     }
 
     #[test]
-    fn main_blur_hides_surface_when_app_focus_is_lost() {
+    fn user_sees_the_surface_hidden_when_the_app_loses_focus() {
         let should_hide = should_hide_on_focus_lost(decision_input());
 
         assert!(should_hide);
@@ -1417,14 +1410,6 @@ mod tests {
         assert!(!foreground_belongs_to_main_hwnd_family(
             false, false, false, false,
         ));
-    }
-
-    #[test]
-    fn user_keeps_expanded_surfaces_visible_when_focus_is_lost() {
-        assert!(!should_hide_on_focus_lost(FocusLostDecisionInput {
-            main_maximized: true,
-            ..decision_input()
-        }));
     }
 
     #[test]

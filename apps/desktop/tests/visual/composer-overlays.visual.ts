@@ -1,6 +1,6 @@
 import { expect, type Locator, test } from '@playwright/test';
 
-test.setTimeout(60_000);
+test.setTimeout(120_000);
 
 for (const width of [420, 750]) {
     for (const kind of ['approval', 'questions']) {
@@ -47,9 +47,10 @@ for (const width of [420, 750]) {
     }
 }
 
-test('user given a skill picker when reviewing approval or questions then sees the same paper material and backdrop blur', async ({
+test('user switching between composer panels sees the same lifted paper above a clean join with the input', async ({
     page,
-}) => {
+}, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const material = (element: Locator) =>
         element.evaluate((node) => {
             const style = getComputedStyle(node);
@@ -57,7 +58,6 @@ test('user given a skill picker when reviewing approval or questions then sees t
                 colour: style.backgroundColor,
                 blur: style.backdropFilter,
                 border: style.borderTopColor,
-                shadow: style.boxShadow,
             };
         });
     await page.goto('/iframe.html?id=views-searchview-compact-controls--skills&viewMode=story');
@@ -69,14 +69,58 @@ test('user given a skill picker when reviewing approval or questions then sees t
     const expected = await material(skills);
     const inputMaterial = await material(page.getByTestId('search-bar'));
     expect(expected.blur).not.toBe('none');
-    expect(expected.shadow).toBe('none');
-    for (const mode of ['approval', 'questions']) {
-        await page.goto(
-            `/iframe.html?id=views-searchview-compact-controls--${mode}&viewMode=story`
-        );
+    for (const mode of ['skills', 'files', 'approval', 'questions']) {
+        if (mode !== 'skills') {
+            await page.goto(
+                `/iframe.html?id=views-searchview-compact-controls--${mode}&viewMode=story`
+            );
+        }
+        if (mode === 'files') {
+            await expect(editor).toContainText('@touchai-visual-fixture');
+            await editor.press('Control+End');
+        }
         const panel = page.locator('.composer-panel');
         await expect(panel).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
         expect(await material(panel)).toEqual(expected);
         expect(await material(page.getByTestId('search-bar'))).toEqual(inputMaterial);
+        const frame = page.getByTestId('compact-controls');
+        const bounds = (await panel.boundingBox())!;
+        const x = Math.round(bounds.x + bounds.width / 2);
+        const strip = (y: number) => page.screenshot({ clip: { x, y, width: 32, height: 8 } });
+        const above = Math.floor(bounds.y) - 8;
+        const below = Math.ceil(bounds.y + bounds.height);
+        const lifted = await strip(above);
+        const join = await strip(below);
+        await frame.screenshot({ path: testInfo.outputPath(`panel-${mode}.png`) });
+        await frame.evaluate((node) => node.style.setProperty('--shadow-composer-panel', 'none'));
+        expect
+            .soft(lifted.equals(await strip(above)), `${mode}: visible shadow above the panel`)
+            .toBe(false);
+        expect.soft(join.equals(await strip(below)), `${mode}: no shadow on the input`).toBe(true);
     }
+});
+
+test('user given a pending approval without clicking sees the dialog focused and can approve with Enter', async ({
+    page,
+}) => {
+    await page.goto('/iframe.html?id=views-searchview-compact-controls--approval&viewMode=story');
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    await expect(dialog).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('output')).toHaveText('approved');
+});
+
+test('user given a pending approval can click the composer and keep typing a draft', async ({
+    page,
+}) => {
+    await page.goto('/iframe.html?id=views-searchview-compact-controls--approval&viewMode=story');
+    const editor = page.getByTestId('search-bar').locator('.tiptap');
+    await expect(editor).toBeVisible({ timeout: 30_000 });
+
+    await editor.click();
+    await editor.pressSequentially('Draft stays editable');
+    await expect(editor).toContainText('Draft stays editable');
 });

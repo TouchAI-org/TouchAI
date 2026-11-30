@@ -3,16 +3,15 @@
 
 /* Applied inside stream-diffs' Shadow DOM through its supported unsafeCSS option.
  * This is trusted static application CSS, never Markdown or model-generated input.
- * Restrict the old Monaco gutter geometry to files; preserve native diff gutters.
  */
-pre[data-file] [data-column-number] {
-    box-sizing: border-box;
-    width: 64px;
-    padding-inline: 0 26px;
+pre[data-file] {
+    --diffs-min-number-column-width: var(--code-block-leading-width);
 }
 
-pre[data-file] [data-line-number-content] {
-    min-width: 38px;
+pre[data-file]:not([data-disable-line-numbers]) [data-column-number] {
+    border-inline-end: 0;
+    padding-inline: 0 var(--code-block-column-gap);
+    text-align: center;
 }
 
 pre[data-file] [data-line] {

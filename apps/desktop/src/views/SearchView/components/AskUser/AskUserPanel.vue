@@ -11,7 +11,7 @@
             :key="current.id"
             data-testid="ask-user-panel"
             class="ask-user-panel w-full"
-            :class="floating ? '' : 'flex-shrink-0'"
+            :class="floating ? 'overflow-hidden' : 'flex-shrink-0'"
             :initial="{ height: 0, opacity: 0 }"
             :animate="{ height: 'auto', opacity: 1 }"
             :exit="{ height: 0, opacity: 0, transition: transitions.quick }"

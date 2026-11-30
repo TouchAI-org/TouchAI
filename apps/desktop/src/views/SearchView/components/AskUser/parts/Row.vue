@@ -28,7 +28,7 @@
         </Badge>
         <span
             :class="[
-                'min-w-0 flex-1 text-sm leading-6',
+                'min-w-0 flex-1 text-compact leading-6',
                 bodyLayout === 'stacked' ? 'flex flex-col gap-1' : 'inline-flex items-center gap-0',
             ]"
         >

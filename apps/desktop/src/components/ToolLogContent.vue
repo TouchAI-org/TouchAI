@@ -1,9 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
-    import { Button } from '@components/ui/button';
-    import { Tooltip, TooltipTrigger } from '@components/ui/tooltip';
+    import { CopyButton } from '@components/ui/copy-button';
     import { computed, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -55,11 +53,13 @@
         Boolean(props.error && !formattedOutput.value.includes(props.error))
     );
 
-    async function copyText(value: string) {
+    async function copyText(value: string): Promise<boolean> {
         try {
             await writeClipboardText(value);
+            return true;
         } catch (error) {
             log.error('[ToolLogContent] Failed to copy log content:', error);
+            return false;
         }
     }
 </script>
@@ -92,24 +92,18 @@
                     >
                         {{ showRawInput ? t('toolLog.showCommand') : t('toolLog.rawJson') }}
                     </button>
-                    <Tooltip :text="t('toolLog.copyInput')">
-                        <TooltipTrigger as-child>
-                            <Button
-                                variant="ghost-neutral"
-                                class="h-7 w-7 rounded-md"
-                                :aria-label="t('toolLog.copyInput')"
-                                @click="copyText(formattedInput)"
-                            >
-                                <AppIcon name="copy" class="h-4 w-4" />
-                            </Button>
-                        </TooltipTrigger>
-                    </Tooltip>
+                    <CopyButton
+                        appearance="log"
+                        :copy="() => copyText(formattedInput)"
+                        :copy-label="t('toolLog.copyInput')"
+                        :copied-label="t('common.copied')"
+                    />
                 </div>
             </div>
             <div v-if="workingDirectory" class="mb-2 text-caption leading-5 text-text-tertiary">
                 {{ t('toolLog.workingDirectory') }}
                 <code
-                    class="font-mono break-all text-text-primary"
+                    class="font-mono break-all text-text-primary select-text"
                     data-testid="tool-log-working-directory"
                     data-no-i18n="true"
                     translate="no"
@@ -141,18 +135,13 @@
                 <span v-if="exitCode" class="text-caption text-text-tertiary">
                     {{ t('toolLog.exitCode') }} {{ exitCode }}
                 </span>
-                <Tooltip :text="t('toolLog.copyOutput')">
-                    <TooltipTrigger as-child>
-                        <Button
-                            variant="ghost-neutral"
-                            class="ml-auto h-7 w-7 rounded-md"
-                            :aria-label="t('toolLog.copyOutput')"
-                            @click="copyText(formattedOutput)"
-                        >
-                            <AppIcon name="copy" class="h-4 w-4" />
-                        </Button>
-                    </TooltipTrigger>
-                </Tooltip>
+                <CopyButton
+                    appearance="log"
+                    button-class="ml-auto"
+                    :copy="() => copyText(formattedOutput)"
+                    :copy-label="t('toolLog.copyOutput')"
+                    :copied-label="t('common.copied')"
+                />
             </div>
             <pre
                 data-testid="tool-log-code-block"

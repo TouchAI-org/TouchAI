@@ -1,0 +1,185 @@
+import { useTestPrivacyWindow } from '@tests/utils/privacyWindow';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { createPinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+
+import type { SessionMessage } from '@/app/api/agent/history';
+import { MessageScroller } from '@/components/ui/message-scroller';
+import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
+
+useTestPrivacyWindow();
+enableAutoUnmount(afterEach);
+
+const notifySize = new Map<Element, () => void>();
+beforeEach(() => {
+    notifySize.clear();
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(private notify: () => void) {}
+            observe(target: Element) {
+                notifySize.set(target, this.notify);
+            }
+            unobserve(target: Element) {
+                notifySize.delete(target);
+            }
+            disconnect() {
+                for (const [el, cb] of notifySize) if (cb === this.notify) notifySize.delete(el);
+            }
+        }
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+vi.mock('@/stores/settings', async () => {
+    const { ref } = await import('vue');
+    return {
+        useSettingsStore: () => ({
+            outputScrollBehavior: ref('follow_output'),
+            initialize: async () => {},
+        }),
+    };
+});
+
+function turn(id: string, thinking: boolean, running: boolean): SessionMessage[] {
+    return [
+        { id, role: 'user', content: 'Check this', parts: [], timestamp: 1 },
+        {
+            id: `${id}-reply`,
+            role: 'assistant',
+            content: '',
+            isStreaming: true,
+            timestamp: 2,
+            parts: [
+                {
+                    id: 'thought',
+                    type: 'reasoning',
+                    content: 'Checking the result',
+                    isStreaming: thinking,
+                },
+                {
+                    id: 'command',
+                    type: 'tool_call',
+                    toolCall: {
+                        id: 'command',
+                        name: 'Bash',
+                        namespacedName: 'builtin__bash',
+                        source: 'builtin',
+                        sourceLabel: 'Bash',
+                        arguments: { command: 'echo result' },
+                        status: running ? 'executing' : 'completed',
+                        result: 'result',
+                    },
+                },
+            ],
+        },
+    ];
+}
+
+async function start() {
+    const panel = mount(ConversationPanel, {
+        props: {
+            messages: turn('first', true, true),
+            autoCollapseContentHeight: 600,
+            isLoading: true,
+            isPinned: false,
+            historyOpen: false,
+            error: null,
+            startDragging: async () => {},
+        },
+        global: {
+            plugins: [createPinia()],
+            stubs: {
+                ConversationToolbar: true,
+                MarkdownContent: true,
+                AppIcon: true,
+                UserMessage: true,
+            },
+        },
+    });
+    await flushPromises();
+    const thought = () => panel.get('.reasoning-trigger');
+    const bash = () => panel.get('.tool-call-log-button');
+    const open = () =>
+        [thought(), bash()].map((button) => button.attributes('aria-expanded') === 'true');
+    const trace = panel.get('.reasoning-trace').element;
+    const terminal = panel.get('.tool-call-bash-wrapper .t-acc-panel').element;
+    const size = (height: number) => new DOMRect(0, 0, 700, height);
+    let traceHeight = 200;
+    vi.spyOn(trace, 'getBoundingClientRect').mockImplementation(() =>
+        size(open()[0] ? traceHeight : 0)
+    );
+    vi.spyOn(terminal, 'getBoundingClientRect').mockImplementation(() => size(open()[1] ? 160 : 0));
+    const body = panel.get('[role="log"]').element;
+    let foldedHeight = 130;
+    vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() =>
+        size(
+            foldedHeight +
+                trace.getBoundingClientRect().height +
+                terminal.getBoundingClientRect().height
+        )
+    );
+    async function growTo(height: number) {
+        foldedHeight = height;
+        panel.getComponent(MessageScroller).vm.recalculate();
+        await nextTick();
+    }
+    async function replaceTraceWithAnswer(pixels: number) {
+        foldedHeight += pixels;
+        traceHeight -= pixels;
+        notifySize.get(trace)?.();
+        await nextTick();
+    }
+    return { panel, thought, bash, open, growTo, replaceTraceWithAnswer };
+}
+
+describe('given a conversation growing from the compact search bar', () => {
+    it('user keeps finished output open until the combined folded conversation fills the window', async () => {
+        const { panel, open, growTo } = await start();
+        await growTo(130);
+        await panel.setProps({ messages: turn('first', false, true) });
+        expect(open()).toEqual([true, true]);
+
+        // Either detail alone could fold and leave 600px, but folding both would not.
+        await growTo(550);
+        await panel.setProps({ messages: turn('first', false, false) });
+        expect(open()).toEqual([true, true]);
+        await growTo(599);
+        expect(open()).toEqual([true, true]);
+        await growTo(599.75);
+        expect(open()).toEqual([false, false]);
+
+        await panel.setProps({ messages: turn('first', true, true) });
+        await growTo(150);
+        await panel.setProps({ messages: turn('first', false, false) });
+        expect(open()).toEqual([false, false]);
+    });
+
+    it('user keeps an explicit choice and gets a fresh growth period in the next new conversation', async () => {
+        const { panel, thought, bash, open, growTo } = await start();
+        await thought().trigger('click');
+        await thought().trigger('click');
+        await bash().trigger('click');
+        await panel.setProps({ messages: turn('first', false, false) });
+        await growTo(650);
+        expect(open()).toEqual([true, false]);
+        await growTo(130);
+        await panel.setProps({ messages: turn('second', true, true) });
+        await panel.setProps({ messages: turn('second', false, false) });
+        expect(open()).toEqual([true, true]);
+        await panel.setProps({ autoCollapseContentHeight: undefined });
+        expect(open()).toEqual([false, false]);
+        await panel.setProps({ messages: turn('saved', false, false) });
+        expect(open()).toEqual([false, false]);
+    });
+
+    it('user sees finished details fold when answer text replaces their height without resizing the conversation', async () => {
+        const { panel, open, growTo, replaceTraceWithAnswer } = await start();
+        await growTo(550);
+        await panel.setProps({ messages: turn('first', false, false) });
+        expect(open()).toEqual([true, true]);
+        await replaceTraceWithAnswer(50);
+        expect(open()).toEqual([false, false]);
+    });
+});

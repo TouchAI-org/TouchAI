@@ -266,7 +266,6 @@ describe('useSearchPageLifecycle', () => {
         const interactionContext = createSearchInteractionContext();
         const isDragging = ref(false);
         const isPinned = ref(false);
-        const isMaximized = ref(false);
         const syncWindowPinState = vi.fn().mockResolvedValue(false);
 
         const mounted = await mountComposable(() =>
@@ -275,7 +274,6 @@ describe('useSearchPageLifecycle', () => {
                 viewReady: ref(true),
                 isDragging,
                 isPinned,
-                isMaximized,
                 interactionContext,
                 syncWindowPinState,
                 clearSession: vi.fn(),
@@ -604,19 +602,17 @@ describe('useSearchPageLifecycle', () => {
         }
     );
 
-    it.each(['refocus', 'shown', 'unmount', 'pin', 'drag', 'maximize'] as const)(
+    it.each(['refocus', 'shown', 'unmount', 'pin', 'drag'] as const)(
         'ignores a pending interaction-end hide after %s',
         async (action) => {
             const isDragging = ref(false);
             const isPinned = ref(false);
-            const isMaximized = ref(false);
             const mounted = await mountComposable(() =>
                 useSearchPageLifecycle({
                     controller: createController() as never,
                     viewReady: ref(true),
                     isDragging,
                     isPinned,
-                    isMaximized,
                     interactionContext: createSearchInteractionContext(),
                     syncWindowPinState: vi.fn().mockResolvedValue(false),
                     clearSession: vi.fn(),
@@ -641,7 +637,6 @@ describe('useSearchPageLifecycle', () => {
             else if (action === 'unmount') mounted.unmount();
             else if (action === 'pin') isPinned.value = true;
             else if (action === 'drag') isDragging.value = true;
-            else isMaximized.value = true;
             finishPolicy();
             await flushLifecycle();
             if (action !== 'unmount') mounted.unmount();
@@ -661,7 +656,6 @@ describe('useSearchPageLifecycle', () => {
                 viewReady: ref(true),
                 isDragging,
                 isPinned: ref(false),
-                isMaximized: ref(false),
                 interactionContext,
                 syncWindowPinState: vi.fn().mockResolvedValue(false),
                 clearSession: vi.fn(),

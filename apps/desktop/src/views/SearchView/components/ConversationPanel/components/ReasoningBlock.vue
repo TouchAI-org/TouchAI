@@ -3,10 +3,20 @@
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { useMotion } from '@composables/useMotion';
-    import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+    import {
+        computed,
+        nextTick,
+        onMounted,
+        onUnmounted,
+        ref,
+        useId,
+        useTemplateRef,
+        watch,
+    } from 'vue';
 
     import { t } from '@/i18n';
 
+    import { useLiveOutputDisclosure } from '../outputDisclosure';
     import { buildReasoningPreview } from './reasoningPreview';
 
     const props = defineProps<{
@@ -20,7 +30,11 @@
     const { windowVisible } = useMotion();
     const preview = computed(() => buildReasoningPreview(props.content));
     const reasoningContentRef = ref<HTMLElement | null>(null);
-    const isExpanded = ref(props.isStreaming);
+    const trace = useTemplateRef<HTMLElement>('trace');
+    const { isExpanded, toggleExpanded } = useLiveOutputDisclosure(
+        () => props.isStreaming,
+        () => trace.value
+    );
     const now = ref(Date.now());
     const fallbackStartedAt = ref(props.startedAt ?? now.value);
     const shouldFollowContent = ref(true);
@@ -134,23 +148,17 @@
         }
     }
 
-    function toggleExpanded() {
-        isExpanded.value = !isExpanded.value;
-        if (isExpanded.value) {
-            void syncExpandedContent();
-        }
-    }
+    watch(isExpanded, (expanded) => {
+        if (expanded) void syncExpandedContent();
+    });
 
-    // 每轮思考独立折叠；流式期间默认展开，但仍允许用户手动收起。
     watch(
         () => [props.isStreaming, props.startedAt, props.endedAt] as const,
-        ([streaming, startedAt]) => {
+        ([, startedAt]) => {
             if (startedAt !== undefined) {
                 fallbackStartedAt.value = startedAt;
             }
-            isExpanded.value = streaming;
             startElapsedTimer();
-            void syncExpandedContent();
         },
         { immediate: true }
     );
@@ -212,6 +220,7 @@
 
         <div
             :id="contentId"
+            ref="trace"
             class="reasoning-trace"
             :class="{ 'reasoning-trace-expanded': isExpanded }"
             :aria-hidden="!isExpanded"

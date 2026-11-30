@@ -4,6 +4,57 @@ test.setTimeout(60_000);
 
 const showcase = '/iframe.html?id=views-searchview-main-window-showcase--everything&viewMode=story';
 
+test('user given a long search summary sees the engine and duration stay visible', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 468, height: 900 });
+    await page.goto(showcase);
+    const card = page.getByTestId('conversation-window-preview').locator(':scope > div');
+    await card.evaluate((element) => {
+        element.style.width = '420px';
+    });
+
+    const line = card.locator('.web-search-sources .tool-call-log-line');
+    await line.scrollIntoViewIfNeeded();
+    const content = line.locator('.tool-call-log-content');
+    await content.evaluate((element) => {
+        element.textContent = ` ${'A deliberately long search summary '.repeat(20)}`;
+    });
+
+    const layout = await line.evaluate((element) => {
+        const summary = element.querySelector<HTMLElement>('.tool-call-log-content')!;
+        const tail = element.querySelector<HTMLElement>('.tool-call-log-tail')!;
+        const engine = element.querySelector<HTMLElement>('.web-search-sources__engine')!;
+        const duration = element.querySelector<HTMLElement>('.tool-call-log-duration')!;
+        const lineRect = element.getBoundingClientRect();
+        const summaryRect = summary.getBoundingClientRect();
+        const tailRect = tail.getBoundingClientRect();
+        const engineRect = engine.getBoundingClientRect();
+        const durationRect = duration.getBoundingClientRect();
+        return {
+            summaryClipped: summary.scrollWidth > summary.clientWidth,
+            summaryTextOverflow: getComputedStyle(summary).textOverflow,
+            engineVisible: engineRect.width > 0,
+            durationVisible: durationRect.width > 0,
+            summaryEndsBeforeTail: summaryRect.right <= tailRect.left + 0.5,
+            tailInsideLine: tailRect.right <= lineRect.right + 0.5,
+            engineInsideLine: engineRect.right <= lineRect.right + 0.5,
+            durationInsideLine: durationRect.right <= lineRect.right + 0.5,
+        };
+    });
+
+    expect(layout).toEqual({
+        summaryClipped: true,
+        summaryTextOverflow: 'ellipsis',
+        engineVisible: true,
+        durationVisible: true,
+        summaryEndsBeforeTail: true,
+        tailInsideLine: true,
+        engineInsideLine: true,
+        durationInsideLine: true,
+    });
+});
+
 for (const width of [420, 750]) {
     test(`user given a ${width}px conversation preview when editing then keeps the input flush to the window`, async ({
         page,
@@ -90,6 +141,52 @@ for (const width of [420, 750]) {
             path: testInfo.outputPath('code-header.png'),
             animations: 'disabled',
         });
+    });
+
+    test(`user reading numbered code at ${width}px sees line numbers under the language icon and code under its label`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/iframe.html?id=primitives-scrollbars--all-surfaces&viewMode=story');
+        for (const [example, numbers] of [
+            ['short-code', [1, 2]],
+            ['long-code', [1, 10, 120]],
+        ] as const) {
+            const block = page.getByTestId(example);
+            await block.scrollIntoViewIfNeeded();
+            if (example === 'long-code') {
+                await block.getByRole('button', { name: 'Show more' }).click();
+            }
+            const icon = block.locator('.code-block__language-icon svg');
+            await expect(icon).toBeVisible();
+            await page.evaluate(() => document.fonts.ready);
+            const bounds = (await icon.boundingBox())!;
+            const label = (await block.locator('.code-block__language').boundingBox())!;
+            for (const number of numbers) {
+                const text = block.locator(
+                    `[data-column-number="${number}"] [data-line-number-content]`
+                );
+                await expect(text).toHaveText(String(number));
+                const center = await text.evaluate((element) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(element);
+                    const rect = range.getBoundingClientRect();
+                    return rect.left + rect.width / 2;
+                });
+                const iconCenter = bounds.x + bounds.width / 2;
+                expect.soft(Math.abs(center - iconCenter)).toBeLessThanOrEqual(1);
+            }
+            const firstLine = block.locator('pre[data-file] [data-line]').first();
+            const codeStart = await firstLine.evaluate((line) => {
+                const range = document.createRange();
+                range.selectNodeContents(line);
+                return range.getBoundingClientRect().left;
+            });
+            expect.soft(Math.abs(codeStart - label.x)).toBeLessThanOrEqual(1);
+            if (example === 'short-code') {
+                await block.screenshot({ path: testInfo.outputPath(`powershell-${width}.png`) });
+            }
+        }
     });
 
     test(`user given inline formulas at ${width}px when reading mixed text then shares the surrounding text baseline`, async ({

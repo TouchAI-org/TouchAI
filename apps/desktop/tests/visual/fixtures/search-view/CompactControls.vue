@@ -81,7 +81,6 @@
             </div>
             <SearchInputPreview
                 conversation
-                :disabled="mode === 'approval'"
                 :initial-query="
                     mode === 'skills' ? '/' : mode === 'files' ? '@touchai-visual-fixture' : ''
                 "
@@ -89,7 +88,7 @@
                 <template #overlay>
                     <div
                         v-if="mode === 'approval'"
-                        class="composer-overlay min-h-0 overflow-hidden"
+                        class="composer-overlay"
                         :style="{ maxHeight: `${requestMaxHeight}px` }"
                     >
                         <AskUserApproval
@@ -118,7 +117,7 @@
                     </div>
                     <div
                         v-if="mode === 'questions'"
-                        class="ask-user-panel composer-overlay min-h-0 overflow-hidden"
+                        class="ask-user-panel composer-overlay"
                         :style="{ maxHeight: `${requestMaxHeight}px` }"
                     >
                         <AskUserQuestions

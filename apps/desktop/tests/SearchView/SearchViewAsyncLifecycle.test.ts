@@ -24,6 +24,7 @@ useTestPrivacyApi();
 
 const {
     askUserState,
+    conversationFocus,
     controllerMock,
     clipboardState,
     currentWindowMock,
@@ -45,6 +46,7 @@ const {
         enqueueApproval: vi.fn(),
         enqueueQuestion: vi.fn(),
     },
+    conversationFocus: vi.fn(),
     controllerMock: {
         closeQuickSearch: vi.fn(),
         focusSearchInput: vi.fn(),
@@ -379,6 +381,7 @@ vi.mock('@/views/SearchView/composables/useSearchWindowResize', async () => {
                 effectiveWindowMaximized: resizeState.windowMaximized.effective,
                 settledWindowMaximized: resizeState.windowMaximized.settled,
                 fillConversationAvailableHeight: ref(false),
+                autoCollapseContentHeight: ref(600),
                 skillPickerMaxHeight: ref(299.5),
                 askUserMaxHeight: ref(450),
                 monitorHost: ref(false),
@@ -591,6 +594,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
                         props: {
                             queryText: { type: String, default: '' },
                             modelOverride: { type: Object, required: true },
+                            disabled: Boolean,
                         },
                         emits: [
                             'update:queryText',
@@ -625,9 +629,10 @@ describe('SearchView async overlay and listener lifecycle', () => {
                     SessionHistoryPopover: overlayContent,
                     ConversationPanel: defineComponent({
                         name: 'ConversationPanel',
+                        props: { autoCollapseContentHeight: { type: Number, default: undefined } },
                         emits: ['contentResize', 'pendingAction', 'newSession'],
                         setup(_, { expose }) {
-                            expose({ getContentHeight: () => 340, focus: vi.fn() });
+                            expose({ getContentHeight: () => 340, focus: conversationFocus });
                             return () => h('div', 'Conversation');
                         },
                     }),
@@ -938,6 +943,36 @@ describe('SearchView async overlay and listener lifecycle', () => {
             'call-approval',
             'decision-2'
         );
+    });
+
+    it('user given a loaded conversation when approval arrives keeps the composer editable and leaves approval to own focus', async () => {
+        const wrapper = mountSearchView();
+        await flushPromises();
+        requestFlowState.current!.sessionHistory.value = [
+            { id: 'prior', role: 'assistant', content: 'previous reply', parts: [], timestamp: 1 },
+        ];
+        await flushPromises();
+        conversationFocus.mockClear();
+
+        requestFlowState.current!.pendingToolApproval.value = {
+            callId: 'call-approval',
+            messageId: 'message-1',
+            title: 'Run command',
+            description: 'Review the command',
+            command: 'printf test',
+            riskLabel: 'Low',
+            reason: 'Test',
+            approveLabel: 'Run',
+            rejectLabel: 'Cancel',
+            enterHint: 'Enter to approve',
+            escHint: 'Esc to reject',
+            keyboardApproveAt: Date.now() + 450,
+            decisionId: 'decision-1',
+        } satisfies PendingToolApproval;
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: 'SearchBar' }).props('disabled')).toBe(false);
+        expect(conversationFocus).not.toHaveBeenCalled();
     });
 
     it('user gets the replacement question prompt when a reused call id has a new decision', async () => {
@@ -1701,6 +1736,30 @@ describe('SearchView async overlay and listener lifecycle', () => {
         request.resolve();
         await submit;
     });
+
+    it.each([false, true])(
+        'user starts with maximized=%s and gets growth protection only from the compact bar, never for history',
+        async (maximized) => {
+            const wrapper = mountSearchView();
+            resizeState.windowMaximized!.effective.value = maximized;
+            const flow = requestFlowState.current!;
+            const history = (id: string): SessionMessage[] => [
+                { id, role: 'user', content: 'hello', parts: [], timestamp: 1 },
+            ];
+            flow.handleSubmit.mockImplementationOnce(async () => {
+                flow.sessionHistory.value = history('new');
+            });
+            await keyboardState.options!.handleSubmit!('hello');
+            const contentLimit = () =>
+                wrapper
+                    .getComponent({ name: 'ConversationPanel' })
+                    .props('autoCollapseContentHeight');
+            expect(contentLimit()).toBe(maximized ? undefined : 600);
+            flow.sessionHistory.value = history('saved');
+            await nextTick();
+            expect(contentLimit()).toBeUndefined();
+        }
+    );
 
     it.each(['hide', 'unmount'] as const)(
         'user does not get a late expansion when %s cancels a pending content mount',

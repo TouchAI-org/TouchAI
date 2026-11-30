@@ -47,7 +47,7 @@ describe('given a sent user message timestamp', () => {
             props: { message: { ...messageWith([]), content: 'Hello', timestamp: NaN } },
         });
         expect(wrapper.find('time').exists()).toBe(false);
-        expect(wrapper.findComponent({ name: 'ActionButton' }).exists()).toBe(true);
+        expect(wrapper.findComponent({ name: 'UiCopyButton' }).exists()).toBe(true);
         wrapper.unmount();
     });
 });
@@ -497,7 +497,7 @@ describe('UserMessage pending delivery', () => {
         expect(bubble.classes()).toContain('bg-transparent');
         expect(wrapper.get('.user-text').classes()).toContain('text-message-muted');
         expect(wrapper.get('.user-text').classes()).not.toContain('text-message-foreground');
-        expect(wrapper.findComponent({ name: 'ActionButton' }).exists()).toBe(false);
+        expect(wrapper.findComponent({ name: 'UiCopyButton' }).exists()).toBe(false);
 
         wrapper.unmount();
     });
@@ -648,7 +648,7 @@ describe('UserMessage pending delivery', () => {
         expect(wrapper.find('[data-testid="pending-message-send-now"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="pending-message-edit"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="pending-message-remove"]').exists()).toBe(false);
-        expect(wrapper.findComponent({ name: 'ActionButton' }).exists()).toBe(true);
+        expect(wrapper.findComponent({ name: 'UiCopyButton' }).exists()).toBe(true);
 
         wrapper.unmount();
     });

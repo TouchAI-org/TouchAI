@@ -1,10 +1,30 @@
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import type { LinkNodeProps } from 'markstream-vue';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import WebSearchCitationLink from '@/views/SearchView/components/WebSearch/WebSearchCitationLink.vue';
 
-function link(href: string) {
+const { logErrorMock, openExternalLinkMock } = vi.hoisted(() => ({
+    logErrorMock: vi.fn(),
+    openExternalLinkMock: vi.fn(),
+}));
+
+vi.mock('@/app/api/diagnostics', () => ({
+    log: { error: logErrorMock },
+}));
+
+vi.mock('@/app/api/windows/external', () => ({
+    openExternalLink: openExternalLinkMock,
+}));
+
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
+
+function link(href: string, attachTo?: HTMLElement) {
     const children = [
         {
             type: 'strong',
@@ -22,6 +42,7 @@ function link(href: string) {
         children,
     };
     return mount(WebSearchCitationLink, {
+        attachTo,
         props: {
             indexKey: 'link',
             node,
@@ -30,6 +51,17 @@ function link(href: string) {
 }
 
 describe('user reads ordinary links alongside citations', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        logErrorMock.mockReset();
+        openExternalLinkMock.mockReset().mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        window.getSelection()?.removeAllRanges();
+    });
+
     it('user given an external link when reading then sees an icon and formatted title', () => {
         const wrapper = link('https://example.com/docs');
 
@@ -38,6 +70,57 @@ describe('user reads ordinary links alongside citations', () => {
         expect(wrapper.get('a').text()).toBe('Official documentation');
         expect(wrapper.get('a strong').text()).toBe('Official');
         expect(wrapper.get('a').attributes('rel')).toContain('noopener');
+    });
+
+    it('user given an external link when hovering then sees its destination preview', async () => {
+        const wrapper = link('https://example.com/docs', document.body);
+
+        await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
+        await vi.advanceTimersByTimeAsync(400);
+        await flushPromises();
+
+        expect(wrapper.get('[data-slot="inline-link"] a').attributes('data-state')).toBe('open');
+        const preview = document.querySelector('[data-slot="tooltip-content"]');
+        expect(preview).not.toBeNull();
+        expect(preview?.textContent).toContain('example.com');
+        expect(preview?.textContent).toContain('Official documentation');
+        expect(preview?.querySelector('a')?.href).toBe('https://example.com/docs');
+    });
+
+    it('user given an external link when clicking it then opens the system browser', async () => {
+        const wrapper = link('https://example.com/docs');
+
+        await wrapper.get('a').trigger('click');
+
+        expect(openExternalLinkMock).toHaveBeenCalledWith('https://example.com/docs');
+        expect(openExternalLinkMock).toHaveBeenCalledOnce();
+    });
+
+    it('user given selected link text when clicking then keeps the selection without opening', async () => {
+        const wrapper = link('https://example.com/docs', document.body);
+        const anchor = wrapper.get('a').element;
+        const range = document.createRange();
+        range.selectNodeContents(anchor);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+
+        anchor.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+        expect(openExternalLinkMock).not.toHaveBeenCalled();
+        expect(selection.isCollapsed).toBe(false);
+    });
+
+    it('user given an unavailable system browser when clicking then the answer remains usable', async () => {
+        openExternalLinkMock.mockRejectedValueOnce(new Error('opener unavailable'));
+        const wrapper = link('https://example.com/docs');
+
+        await wrapper.get('a').trigger('click');
+        await flushPromises();
+
+        expect(logErrorMock).toHaveBeenCalled();
+        expect(wrapper.get('a').attributes('href')).toBe('https://example.com/docs');
     });
 
     it('user given a local anchor when reading then retains the original destination', () => {

@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import { Tooltip } from '@components/ui/tooltip';
+    import type { ReferenceElement } from 'reka-ui';
     import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
     import { CONVERSATION_WIDTH, normalizeConversationWidth } from '@/config/conversationWidth';
@@ -29,6 +30,7 @@
         edge: Edge;
     } | null>(null);
     const indicatorY = ref<number | null>(null);
+    const references = shallowRef<Partial<Record<Edge, ReferenceElement>>>({});
     let observer: ResizeObserver | undefined;
 
     onMounted(() => {
@@ -49,8 +51,19 @@
         return Math.min(lastStep, normalizeConversationWidth(width));
     }
 
-    function trackPointer(event: PointerEvent) {
+    function trackPointer(event: PointerEvent, edge: Edge) {
+        const target = event.currentTarget;
+        if (!(target instanceof HTMLElement)) return;
         indicatorY.value = event.offsetY;
+        const x = event.clientX;
+        const y = event.clientY;
+        references.value = {
+            ...references.value,
+            [edge]: {
+                contextElement: target,
+                getBoundingClientRect: () => new DOMRect(x, y, 0, 0),
+            },
+        };
     }
 
     function beginDrag(event: PointerEvent, edge: Edge) {
@@ -66,13 +79,13 @@
             startWidth: visibleWidth.value,
             edge,
         };
-        trackPointer(event);
+        trackPointer(event, edge);
     }
 
-    function preview(event: PointerEvent) {
+    function preview(event: PointerEvent, edge: Edge) {
         const active = drag.value;
         if (active && active.pointer !== event.pointerId) return;
-        trackPointer(event);
+        trackPointer(event, edge);
         if (!active) return;
         const delta = (event.clientX - active.startX) * (active.edge === 'left' ? -2 : 2);
         draft.value =
@@ -93,7 +106,7 @@
     function finish(event: PointerEvent) {
         const active = drag.value;
         if (!active || active.pointer !== event.pointerId) return;
-        preview(event);
+        preview(event, active.edge);
         const width = draft.value;
         cancelDrag();
         if (width !== null && width !== active.startWidth) commit(width);
@@ -161,6 +174,8 @@
                     :key="edge"
                     as-child
                     :text="t('conversation.width.handleHint')"
+                    :reference="references[edge]"
+                    :side="edge === 'left' ? 'left' : 'right'"
                 >
                     <div
                         class="group pointer-events-auto absolute inset-y-0 w-2.5 cursor-col-resize touch-none outline-none select-none"
@@ -181,7 +196,7 @@
                         :aria-valuenow="visibleWidth"
                         :aria-valuetext="t('conversation.width.pixels', { width: visibleWidth })"
                         @pointerdown="beginDrag($event, edge)"
-                        @pointermove="preview"
+                        @pointermove="preview($event, edge)"
                         @pointerup="finish"
                         @pointercancel="drag?.pointer === $event.pointerId && cancelDrag()"
                         @lostpointercapture="drag?.pointer === $event.pointerId && cancelDrag()"

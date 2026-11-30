@@ -172,6 +172,22 @@ describe('user reviews a bash command in the conversation', () => {
         );
     });
 
+    it('user given a long command sees its duration outside the clipped summary', () => {
+        const wrapper = mount(BuiltInBashToolCallItem, {
+            props: {
+                toolCall: createToolCall({ result: createBashResult('done', '2000ms') }),
+                verbText: '已执行',
+                summaryText: 'Write-Output "a deliberately long command summary" '.repeat(8),
+                durationText: '2s',
+            },
+        });
+
+        const content = wrapper.get('.tool-call-log-content');
+        const tail = wrapper.get('.tool-call-log-tail');
+        expect(content.element.nextElementSibling).toBe(tail.element);
+        expect(tail.get('.tool-call-log-duration').text()).toBe('(2s)');
+    });
+
     it('user auto-collapses after execution finishes when the user has not overridden the state', async () => {
         const wrapper = mount(BuiltInBashToolCallItem, {
             props: {

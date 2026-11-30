@@ -22,7 +22,7 @@
      * outside Vue, so it reads the same `--color-code-*` tokens directly.
      */
     const codeSurfaceVariants = cva(
-        'm-0 font-mono break-words whitespace-pre-wrap text-code-foreground',
+        'm-0 font-mono break-words whitespace-pre-wrap text-code-foreground select-text',
         {
             variants: {
                 variant: {

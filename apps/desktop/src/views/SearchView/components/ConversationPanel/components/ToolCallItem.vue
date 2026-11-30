@@ -59,13 +59,10 @@
                 >
                     {{ ` ${builtinSummaryText}` }}
                 </span>
-                <span
-                    v-if="builtinDurationText"
-                    class="tool-call-log-duration"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ ` (${builtinDurationText})` }}
+                <span v-if="builtinDurationText" class="tool-call-log-tail">
+                    <span class="tool-call-log-duration" data-no-i18n="true" translate="no">
+                        {{ `(${builtinDurationText})` }}
+                    </span>
                 </span>
             </div>
         </template>

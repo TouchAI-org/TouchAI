@@ -4,6 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
     import { CodeBlock } from '@components/ui/code-block';
+    import { CopyButton } from '@components/ui/copy-button';
     import { Tooltip } from '@components/ui/tooltip';
     import {
         type CodeBlockMonacoOptions,
@@ -38,7 +39,6 @@
             monacoOptions: undefined,
         }
     );
-    const copied = ref(false);
     const collapsed = ref(false);
     const expanded = ref(false);
     const lineCount = computed(() => props.node.code.split('\n').length);
@@ -50,28 +50,23 @@
             (longCode.value && !expanded.value ? 40 : lineCount.value + 4) *
             Number(props.monacoOptions?.lineHeight ?? 19),
     }));
-    let copyTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
 
-    async function copyCode() {
+    async function copyCode(): Promise<boolean> {
         try {
             await runResultAction('copy_code', () => writeClipboardText(props.node.code));
-            if (disposed) return;
-            copied.value = true;
-            clearTimeout(copyTimer);
-            copyTimer = setTimeout(() => {
-                copied.value = false;
-            }, 1000);
+            if (disposed) return false;
             notify({ title: 'TouchAI', body: t('common.copied') });
+            return true;
         } catch (error) {
             log.error('[MarkdownCodeBlock] Failed to copy code:', error);
             if (!disposed) notify({ title: 'TouchAI', body: t('common.copyFailed') });
+            return false;
         }
     }
 
     onUnmounted(() => {
         disposed = true;
-        clearTimeout(copyTimer);
     });
 </script>
 
@@ -81,15 +76,14 @@
             :node="{ ...node, privacyAnnotations: node.privacyAnnotations }"
             :show-header="showHeader"
         />
-        <Button
+        <CopyButton
             v-if="showHeader && showCopyButton"
-            variant="ghost-neutral"
-            class="absolute top-1.5 right-2"
-            :aria-label="copied ? t('common.copied') : t('common.copy')"
-            @click="copyCode"
-        >
-            <AppIcon :name="copied ? 'check-circle' : 'copy'" class="h-4 w-4" />
-        </Button>
+            appearance="plain"
+            button-class="absolute top-1.5 right-2"
+            :copy="copyCode"
+            :copy-label="t('common.copy')"
+            :copied-label="t('common.copied')"
+        />
     </div>
     <CodeBlock
         v-else
@@ -97,26 +91,21 @@
         :language="props.showHeader ? props.node.language?.trim() || 'plain' : ''"
         class="markdown-code-block"
         :class="{ 'markdown-code-block--natural': !longCode || expanded }"
+        :style="{ '--code-block-line-digits': node.diff ? undefined : String(lineCount).length }"
     >
         <template
             v-if="props.showHeader && (props.showCopyButton || props.showCollapseButton)"
             #actions
         >
             <div class="code-block__actions">
-                <Tooltip
+                <CopyButton
                     v-if="props.showCopyButton"
-                    as-child
-                    :text="copied ? t('common.copied') : t('common.copy')"
-                >
-                    <Button
-                        variant="chrome"
-                        size="icon-sm"
-                        :aria-label="copied ? t('common.copied') : t('common.copy')"
-                        @click="copyCode"
-                    >
-                        <AppIcon :name="copied ? 'check-circle' : 'copy'" class="size-3.5" />
-                    </Button>
-                </Tooltip>
+                    appearance="code"
+                    :copy="copyCode"
+                    :copy-label="t('common.copy')"
+                    :copied-label="t('common.copied')"
+                    icon-class="size-3.5"
+                />
                 <Tooltip
                     v-if="props.showCollapseButton"
                     as-child
@@ -170,9 +159,6 @@
                 </Button>
             </div>
         </div>
-        <span class="sr-only" role="status" aria-live="polite">
-            {{ copied ? t('common.copied') : '' }}
-        </span>
     </CodeBlock>
 </template>
 

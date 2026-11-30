@@ -7,6 +7,7 @@ $env:TOUCHAI_LAYOUT_OUTPUT = 'G:/TouchAI/tmp/search-layout'
 $env:TEMP = $env:TOUCHAI_LAYOUT_OUTPUT
 $env:TMP = $env:TEMP
 node tests/layout/searchWindowHeight.browser.mjs
+node tests/layout/searchWindowHeight.browser.mjs --output-growth
 node tests/layout/searchSurfaceGeometry.browser.mjs
 node tests/layout/searchWindowMaximize.browser.mjs
 node tests/layout/focusFeedback.browser.mjs

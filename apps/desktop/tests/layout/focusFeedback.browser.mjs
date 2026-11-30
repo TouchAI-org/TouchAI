@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { FONT_EXPECTED_SHA256, sha256OfFile } from '../../e2e-tests/e2e-font.js';
+import { widgetScrollbarsPlugin } from '../../scripts/widget-scrollbars-plugin.ts';
 
 // #804: Given real product controls, pointer/keyboard focus must never draw an
 // enclosing outline or ring. Keyboard focus stays visible and controls still work.
@@ -57,6 +58,7 @@ const result = await build({
         },
         icons({ compiler: 'vue3' }),
         tailwind(),
+        widgetScrollbarsPlugin(),
         vue(),
     ],
     resolve: {
@@ -117,6 +119,7 @@ async function styles(locator) {
             outlineStyle: s.outlineStyle,
             outlineWidth: s.outlineWidth,
             boxShadow: s.boxShadow,
+            appearance: s.appearance,
             background: s.backgroundColor,
             backgroundImage: s.backgroundImage,
             color: s.color,
@@ -224,6 +227,37 @@ try {
                             );
                             for (const edge of ['borderTop', 'borderRight', 'borderLeft'])
                                 assert.equal(after[edge], before[edge], `Focus preserves ${edge}`);
+                        }
+                        if (name === 'number-input') {
+                            assert.equal(
+                                await locator.getAttribute('type'),
+                                'number',
+                                'Numeric keyboard semantics are preserved'
+                            );
+                            assert.equal(
+                                await locator.getAttribute('min'),
+                                '0',
+                                'The numeric range is preserved'
+                            );
+                            assert.equal(after.appearance, 'none', 'Native styling is suppressed');
+                            for (const pseudo of [
+                                '::-webkit-inner-spin-button',
+                                '::-webkit-outer-spin-button',
+                            ]) {
+                                assert.equal(
+                                    await locator.evaluate(
+                                        (el, selector) => getComputedStyle(el, selector).appearance,
+                                        pseudo
+                                    ),
+                                    'none',
+                                    'Native number buttons are suppressed'
+                                );
+                            }
+                            assert.notEqual(
+                                after.borderBottom,
+                                before.borderBottom,
+                                'Numeric input retains keyboard focus feedback'
+                            );
                         }
                         const next = await locator.boundingBox();
                         assert.equal(next.width, bounds.width);

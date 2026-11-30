@@ -111,6 +111,14 @@
         </div>
         <Switch v-model="enabled" data-case="switch" aria-label="Tool enabled" />
         <Input data-case="input" aria-label="Value" model-value="Existing value" />
+        <Input
+            data-case="number-input"
+            aria-label="Timeout"
+            model-value="6"
+            type="number"
+            min="0"
+            max="120000"
+        />
         <section data-picker="custom">
             <CustomSelect v-model="selected" :options="choices" />
         </section>

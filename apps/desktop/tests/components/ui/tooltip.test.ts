@@ -40,6 +40,19 @@ describe('user hovers for a tooltip', () => {
         expect(trigger.element.tagName).toBe('BUTTON');
     });
 
+    it('user can place a hint beside the trigger', () => {
+        const wrapper = mount({
+            components: { Tooltip },
+            template: `
+                <Tooltip as-child text="提示" side="right" :open="true">
+                    <button type="button">hover me</button>
+                </Tooltip>
+            `,
+        });
+
+        expect(wrapper.findComponent({ name: 'UiTooltipContent' }).props('side')).toBe('right');
+    });
+
     it('user content 携带项目既有的卡片样式', async () => {
         const wrapper = mount(
             {

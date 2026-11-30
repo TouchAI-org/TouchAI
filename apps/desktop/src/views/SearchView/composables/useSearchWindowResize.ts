@@ -348,6 +348,27 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const contentReady = computed(
         () => options.ready.value && searchWindowResizeConstraintsReady.value
     );
+    const autoPanelMaxHeight = computed(() =>
+        Math.min(
+            availablePanelHeight.value,
+            resolveAutoSessionPanelHeight({ searchBarHeight: options.defaultSize.value.height })
+        )
+    );
+    const autoCollapseContentHeight = computed(() => {
+        if (effectiveWindowMaximized.value || fillConversationAvailableHeight.value)
+            return undefined;
+        // The host accepts its target before the visible card finishes growing. Neither that
+        // target nor a temporary preview/picker counts as reaching the conversation's ceiling.
+        if (
+            measurementHold.value ||
+            options.imagePreviewOpen?.value ||
+            isLogicalPanelResizing.value ||
+            isSurfaceAnimating.value ||
+            currentHeight.value < autoPanelMaxHeight.value
+        )
+            return Infinity;
+        return Math.max(0, autoPanelMaxHeight.value - inputAreaHeight.value);
+    });
     const filePickerMaxHeight = computed(() => {
         if (options.floatingPicker?.value) {
             const capacity = effectiveWindowMaximized.value
@@ -774,9 +795,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             compactHeight: options.defaultSize.value.height,
             maxHeight: options.imagePreviewOpen?.value
                 ? Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT)
-                : resolveAutoSessionPanelHeight({
-                      searchBarHeight: options.defaultSize.value.height,
-                  }),
+                : autoPanelMaxHeight.value,
         });
 
         // The Windows host already contains overlays. Other platforms still size the native window.
@@ -1000,11 +1019,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         const target =
             height === undefined
                 ? measureTargetHeight()
-                : Math.min(
-                      availablePanelHeight.value,
-                      resolveAutoSessionPanelHeight({ searchBarHeight: compactHeight }),
-                      Math.max(compactHeight, Math.ceil(height))
-                  );
+                : Math.min(autoPanelMaxHeight.value, Math.max(compactHeight, Math.ceil(height)));
         if (target === null) return;
 
         await commitPanelHeight(target, { respectManualOverride: false });
@@ -1705,6 +1720,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         effectiveWindowMaximized,
         settledWindowMaximized,
         fillConversationAvailableHeight,
+        autoCollapseContentHeight,
         skillPickerMaxHeight,
         filePickerMaxHeight,
         askUserMaxHeight,

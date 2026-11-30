@@ -76,6 +76,7 @@ describe('user navigates the settings sections', () => {
         expect(wrapper.text()).toContain('服务商与模型');
         expect(wrapper.find('[data-testid="settings-sidebar-logo"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="settings-sidebar-brand"]').text()).toContain('设置');
+        expect(wrapper.get('nav').attributes('data-scrollbar')).toBe('hidden');
         expect(wrapper.text()).not.toContain('关于');
         expect(wrapper.text()).not.toContain('Provider、模型、默认模型和密钥');
     });

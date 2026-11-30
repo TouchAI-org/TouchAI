@@ -162,6 +162,7 @@ describe('user changes general settings', () => {
 
         expect(wrapper.get('h1').text()).toBe('通用');
         expect(wrapper.text()).toContain('启动与窗口');
+        expect(wrapper.text()).not.toContain('控制应用启动行为和搜索窗口默认尺寸');
         expect(wrapper.text()).toContain('开机自启动');
         expect(wrapper.text()).toContain('启动时最小化');
         expect(wrapper.text()).toContain('窗口尺寸');

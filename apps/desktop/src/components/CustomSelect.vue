@@ -207,7 +207,7 @@
                 :class="{
                     'flex items-center pr-2 focus-within:bg-surface-active hover:bg-surface-hover':
                         $slots['option-actions'],
-                    'bg-surface-selected': $slots['option-actions'] && option.value === modelValue,
+                    'bg-row-selected': $slots['option-actions'] && option.value === modelValue,
                 }"
             >
                 <SelectItem
@@ -217,9 +217,10 @@
                     :data-testid="
                         optionTestIdPrefix ? `${optionTestIdPrefix}${option.value}` : undefined
                     "
-                    class="flex w-full px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover"
+                    class="flex w-full px-3 py-2 text-left text-sm transition-colors"
                     :class="{
-                        'bg-surface-hover text-text-primary': option.value === modelValue,
+                        'bg-row-selected text-text-primary data-[highlighted]:bg-row-selected':
+                            option.value === modelValue,
                         'text-text-heading': option.value !== modelValue,
                         'min-w-0 flex-1 bg-transparent hover:bg-transparent data-[highlighted]:bg-transparent':
                             $slots['option-actions'],

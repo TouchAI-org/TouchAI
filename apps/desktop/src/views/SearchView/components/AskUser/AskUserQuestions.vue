@@ -43,13 +43,13 @@
                             <div class="min-w-0 flex-1" :class="{ 'pt-1': !submitOnSelect }">
                                 <h3
                                     :id="`${uid}-${qId}-title`"
-                                    class="text-base leading-6 font-semibold text-text-heading"
+                                    class="text-reading leading-6 font-semibold text-text-heading"
                                 >
                                     {{ question?.title }}
                                 </h3>
                                 <p
                                     v-if="question?.subtitle"
-                                    class="mt-2 text-sm leading-relaxed text-muted-foreground"
+                                    class="mt-2 text-compact leading-relaxed text-muted-foreground"
                                 >
                                     {{ question.subtitle }}
                                 </p>
@@ -178,6 +178,7 @@
                             >
                                 <template v-if="question?.layout === 'stacked'">
                                     <span
+                                        data-slot="ask-user-option-title"
                                         class="text-foreground transition-colors duration-(--duration-quick)"
                                         :style="{ fontWeight: fontWeights.medium }"
                                     >
@@ -185,7 +186,8 @@
                                     </span>
                                     <span
                                         v-if="opt.description"
-                                        class="truncate text-sm leading-snug text-text-tertiary"
+                                        data-slot="ask-user-option-description"
+                                        class="text-compact leading-snug break-words whitespace-normal text-text-tertiary"
                                     >
                                         {{ opt.description }}
                                     </span>
@@ -253,7 +255,7 @@
                                             question?.otherPlaceholder ??
                                             t('askUser.questions.otherPlaceholder')
                                         "
-                                        class="col-start-1 row-start-1 w-full bg-transparent text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground"
+                                        class="col-start-1 row-start-1 w-full bg-transparent text-compact leading-6 text-foreground outline-none placeholder:text-muted-foreground"
                                         :style="{ fontWeight: fontWeights.medium }"
                                         @input="
                                             (e) =>
@@ -300,7 +302,7 @@
             >
                 <div class="flex items-center justify-between gap-2">
                     <div
-                        class="flex shrink-0 items-center gap-1 text-sm font-medium text-text-tertiary tabular-nums"
+                        class="flex shrink-0 items-center gap-1 text-compact font-medium text-text-tertiary tabular-nums"
                     >
                         <template v-if="total > 1">
                             <Button
@@ -340,6 +342,7 @@
                                 <Button
                                     variant="soft"
                                     size="pill"
+                                    class="text-compact"
                                     aria-keyshortcuts="Escape"
                                     @click="handleSkip"
                                 >
@@ -362,6 +365,7 @@
                                 <Button
                                     variant="primary"
                                     size="pill"
+                                    class="text-compact"
                                     data-slot="ask-user-continue"
                                     aria-keyshortcuts="Enter"
                                     :disabled="!hasAnswer"

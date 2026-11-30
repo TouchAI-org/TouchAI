@@ -15,6 +15,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
     .replaceAll('\\', '/')
     .replace(/\/$/, '');
 const base = process.env.TOUCHAI_LAYOUT_OUTPUT;
+const outputGrowthOnly = process.argv.includes('--output-growth');
 assert.ok(base, 'Set TOUCHAI_LAYOUT_OUTPUT to an external scratch directory');
 const require = createRequire(`${root}/package.json`);
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
@@ -41,6 +42,13 @@ const fixture =
     fixtureSource
         .replaceAll('../../src', root + '/src')
         .replace('/* __SURFACE_STYLE__ */', surfaceStyle)
+        .replace(
+            '/* __CONVERSATION_RESIZE__ */',
+            view.slice(
+                view.indexOf('    function handleConversationContentResize()'),
+                view.indexOf('    function handleSkillInputActiveChange(')
+            )
+        )
         .replace('/* __CONTENT_STYLES__ */', contentStyles)
         .replace('/* __MEASURE_CONTENT__ */', contentMeasurement) + template;
 
@@ -61,9 +69,10 @@ const modules = {
     'probe:fixture.vue': fixture,
     'probe:quicksearch': `import{defineComponent,h}from'vue';export default defineComponent({setup(_,{expose}){expose({getContentHeight:()=>520});return()=>h('div',{style:{height:'520px'}},'Search results')}});`,
     'probe:searchbar': `import{defineComponent,h}from'vue';export default defineComponent({props:{conversation:Boolean},setup(_,{slots}){return()=>[h('div',{'data-testid':'search-bar',style:{height:'60px',background:'var(--color-background-primary)'}},'Input'),slots.results?.({skillPicker:null,selectSkill:()=>{}})]}});`,
-    'probe:presentation': `let s=${JSON.stringify(nativeState)};window.commits=[];const noop=async()=>{};const unlisten=async()=>()=>{};const api={outerPosition:async()=>({x:0,y:0}),innerSize:async()=>({width:846,height:1000}),scaleFactor:async()=>1,onMoved:unlisten,onResized:unlisten,onScaleChanged:unlisten,isMaximized:async()=>false,maximize:noop,unmaximize:noop,currentMonitor:async()=>({workArea:{position:{x:0,y:0},size:{width:1920,height:1000}},scaleFactor:1}),getSearchWindowState:async()=>s,setSearchWindowDefaults:noop,setSearchWindowMinSize:noop,setSearchWindowAllowHeightOverride:noop,resetSearchWindowBounds:async()=>{s.currentHeight=60},commitSearchPanelResize:async p=>{window.commits.push({t:performance.now(),height:p.to.height});if(window.rejectResizes)throw new Error('resize unavailable');await new Promise(r=>setTimeout(r,24));if(p.auto&&p.respectManualOverride!==false&&s.heightMode==='manual_override')return s;return s={...s,currentWidth:p.to.width,currentHeight:p.to.height,heightMode:p.auto?'auto':'manual_override'}},resizeWindowHeight:noop};export const useSearchWindowApi=()=>api;`,
+    'probe:presentation': `let s=${JSON.stringify(nativeState)};s.currentWidth=s.defaults.width=window.probeWidth;window.commits=[];const noop=async()=>{};const unlisten=async()=>()=>{};const api={outerPosition:async()=>({x:0,y:0}),innerSize:async()=>({width:innerWidth,height:innerHeight}),scaleFactor:async()=>1,onMoved:unlisten,onResized:unlisten,onScaleChanged:unlisten,isMaximized:async()=>false,maximize:noop,unmaximize:noop,currentMonitor:async()=>({workArea:{position:{x:0,y:0},size:{width:1920,height:1000}},scaleFactor:1}),getSearchWindowState:async()=>s,setSearchWindowDefaults:noop,setSearchWindowMinSize:noop,setSearchWindowAllowHeightOverride:noop,resetSearchWindowBounds:async()=>{s.currentHeight=60},commitSearchPanelResize:async p=>{window.commits.push({t:performance.now(),height:p.to.height});if(window.rejectResizes)throw new Error('resize unavailable');await new Promise(r=>setTimeout(r,24));if(p.auto&&p.respectManualOverride!==false&&s.heightMode==='manual_override')return s;return s={...s,currentWidth:p.to.width,currentHeight:p.to.height,heightMode:p.auto?'auto':'manual_override'}},resizeWindowHeight:noop};export const useSearchWindowApi=()=>api;`,
     'probe:analytics': `export const useProductAnalyticsApi=()=>({runResultAction:async(_action,run)=>run()});`,
     'probe:settings': `import{ref}from'vue';const state={outputScrollBehavior:ref('follow_output'),initialize:async()=>{}};export const useSettingsStore=()=>state;`,
+    'probe:privacy': `export const usePrivacyStore=()=>({privacyFilterSettings:{enabled:false}});`,
     'probe:log': `export const log=console;`,
     'probe:notification': `export const notify=async()=>{};`,
     'probe:clipboard': `export const writeClipboardText=async()=>{};`,
@@ -73,6 +82,7 @@ const aliases = {
     '@/app/api/windows/presentation': 'probe:presentation',
     '@/app/api/analytics/product': 'probe:analytics',
     '@/stores/settings': 'probe:settings',
+    '@/stores/privacy': 'probe:privacy',
     '@/app/api/diagnostics': 'probe:log',
     '@/app/api/windows/notifications': 'probe:notification',
     '@/app/api/windows/clipboard': 'probe:clipboard',
@@ -86,8 +96,7 @@ const plugin = {
         if (source === `${base}/probe-entry.ts`) return `${base}/probe-entry.ts`;
         if (aliases[source]) return aliases[source];
         if (source.startsWith('probe:')) return source;
-        if (/\/(ToolCallItem|WidgetFrame|ToolApprovalHistoryCard)\.vue$/.test(source))
-            return 'probe:empty';
+        if (/\/(WidgetFrame|ToolApprovalHistoryCard)\.vue$/.test(source)) return 'probe:empty';
     },
     load(id) {
         return modules[id] ?? null;
@@ -98,6 +107,7 @@ const result = await build({
     root,
     define: { 'process.env.NODE_ENV': '"production"' },
     plugins: createSearchWindowHeightPlugins(plugin, root),
+    worker: { format: 'es' },
     logLevel: 'warn',
     resolve: {
         dedupe: ['vue', 'motion-v', 'pinia'],
@@ -111,11 +121,12 @@ const result = await build({
     build: {
         write: false,
         minify: false,
-        lib: { entry: `${base}/probe-entry.ts`, name: 'HeightProbe', formats: ['iife'] },
+        lib: { entry: `${base}/probe-entry.ts`, formats: ['es'] },
     },
 });
 const output = (Array.isArray(result) ? result[0] : result).output;
-const bundle = output.find((f) => f.type === 'chunk').code;
+const entry = output.find((f) => f.type === 'chunk' && f.isEntry);
+const chunks = new Map(output.filter((f) => f.type === 'chunk').map((f) => [f.fileName, f.code]));
 const css = output
     .filter((f) => f.type === 'asset' && f.fileName.endsWith('.css'))
     .map((f) => f.source)
@@ -146,6 +157,16 @@ try {
             });
             const errors = [];
             page.on('pageerror', (error) => errors.push(error.message));
+            await page.addInitScript((width) => {
+                window.probeWidth = width;
+            }, width);
+            await page.route('https://layout.test/bundle/**', (route) => {
+                const name = new URL(route.request().url()).pathname.slice('/bundle/'.length);
+                const body = chunks.get(name);
+                return body === undefined
+                    ? route.abort()
+                    : route.fulfill({ body, contentType: 'text/javascript' });
+            });
             await page.route('https://layout.test/font.woff2', (route) =>
                 route.fulfill({
                     body: font,
@@ -161,8 +182,53 @@ try {
                 `<style>${css} @font-face{font-family:'TouchAI Source Han Serif SC';src:url('https://layout.test/font.woff2') format('woff2-variations');font-weight:200 900;}</style><div id="probe"></div>`
             );
             await page.evaluate(() => document.fonts.load('15px "TouchAI Source Han Serif SC"'));
-            await page.addScriptTag({ content: bundle });
+            await page.addScriptTag({
+                type: 'module',
+                url: `https://layout.test/bundle/${entry.fileName}`,
+            });
+            assert.deepEqual(errors, [], 'the search window loads before measuring its layout');
             const start = await page.evaluate(() => window.probe.start());
+            if (outputGrowthOnly) {
+                const growth = await page.evaluate(() => window.probe.outputGrowth());
+                results.push({ width, viewportHeight, reducedMotion, growth });
+                assert.equal(growth.short.width, width, 'the card uses the requested width');
+                assert.deepEqual(
+                    growth.shortDone.open,
+                    [true],
+                    'user keeps the first finished thought open'
+                );
+                assert.ok(Math.abs(growth.short.height - growth.shortDone.height) <= 1);
+                assert.deepEqual(
+                    growth.bothDone.open,
+                    [true, true],
+                    'user keeps both details when only expanded output fills the window'
+                );
+                assert.ok(growth.tall.height > growth.short.height);
+                assert.deepEqual(
+                    growth.full.open,
+                    [false, false],
+                    'user sees finished details fold once the answer fills the window'
+                );
+                assert.ok(growth.beforeBurst.height < growth.afterBurst.height);
+                assert.deepEqual(growth.afterBurst.open, [false]);
+                assert.ok(
+                    growth.heightAtFold !== null &&
+                        Math.abs(growth.heightAtFold - growth.afterBurst.height) <= 1,
+                    `user sees the window finish growing before a burst of text folds the thought: ${JSON.stringify(growth)}`
+                );
+                assert.ok(
+                    growth.minimumDuringFold >= growth.full.height - 1 &&
+                        Math.abs(growth.bothDone.height - growth.full.height) <= 1,
+                    `user keeps the window at its cap throughout folding: ${JSON.stringify(growth)}`
+                );
+                assert.deepEqual(
+                    errors,
+                    [],
+                    'user streams and folds output without renderer failures'
+                );
+                await page.close();
+                continue;
+            }
             await page.keyboard.press('Enter');
             const conversationFocus = await page.evaluate(() => {
                 window.probe.focusConversation();
@@ -209,7 +275,10 @@ try {
             });
             const approval = await page.evaluate(() => window.probe.approval());
             assert.deepEqual(errors, [], 'user opens a conversation without renderer failures');
-            assert.ok(approval.focused, 'user can answer an approval from the keyboard');
+            assert.ok(
+                approval.approvedFromKeyboard,
+                'user can answer an approval from the keyboard'
+            );
             assert.ok(
                 approval.samples.every(
                     (sample) =>
@@ -313,8 +382,11 @@ try {
     }
 } finally {
     await browser.close();
-    await writeFile(`${base}/height-layout-results.json`, JSON.stringify(results, null, 2));
+    await writeFile(
+        `${base}/${outputGrowthOnly ? 'output-growth' : 'height-layout'}-results.json`,
+        JSON.stringify(results, null, 2)
+    );
 }
 console.log(
-    `PASS: ${results.length} viewport/width/motion combinations; approval bounds, cancellation, streaming and reopen geometry`
+    `PASS: ${results.length} viewport/width/motion combinations; ${outputGrowthOnly ? 'compact conversation output growth and folding' : 'approval bounds, cancellation, streaming and reopen geometry'}`
 );

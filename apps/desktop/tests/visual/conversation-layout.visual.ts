@@ -3,6 +3,45 @@ import { expect, test } from '@playwright/test';
 test.setTimeout(90_000);
 
 for (const width of [420, 750]) {
+    test(`user waiting for the first reply at ${width}px sees balanced space above the bubble and below the loading dots`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width: width + 48, height: 580 });
+        await page.goto(
+            `/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=width:${width}`
+        );
+        const card = page.getByTestId('conversation-layout');
+        const bubble = card.getByTestId('user-message-bubble');
+        const status = card.locator('[data-request-status]');
+        await expect(status).toBeVisible({ timeout: 45_000 });
+        await expect(card.getByTestId('search-bar').locator('.tiptap')).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const bubbleBox = (await bubble.boundingBox())!;
+        const statusBox = (await status.boundingBox())!;
+        const dot = (await status.locator('.dot').first().boundingBox())!;
+        const toolbar = (await card.locator('.toolbar-fade-overlay').boundingBox())!;
+        const leadingIcon = (await card
+            .locator('.toolbar-fade-overlay svg')
+            .first()
+            .boundingBox())!;
+        const composer = (await card.getByTestId('search-bar').boundingBox())!;
+        const upperGap = bubbleBox.y - (toolbar.y + toolbar.height);
+        const lowerGap = composer.y - (dot.y + dot.height);
+        await card.screenshot({ path: testInfo.outputPath(`waiting-${width}.png`) });
+        await testInfo.attach('visible-gaps', {
+            body: JSON.stringify({ upperGap, lowerGap }),
+            contentType: 'application/json',
+        });
+        expect(Math.abs(upperGap - 24)).toBeLessThanOrEqual(1);
+        expect(Math.abs(lowerGap - 24)).toBeLessThanOrEqual(1);
+        expect(Math.abs(statusBox.x - leadingIcon.x)).toBeLessThanOrEqual(1);
+
+        await page.getByRole('button', { name: '显示首行回复' }).click();
+        const answer = card.getByRole('paragraph').filter({ hasText: '可以。' }).first();
+        await expect(answer).toBeVisible();
+        await card.screenshot({ path: testInfo.outputPath(`answered-${width}.png`) });
+    });
+
     test(`user given a conversation at ${width}px when reading and scrolling then sees aligned edges without an outer scrollbar`, async ({
         page,
     }, testInfo) => {

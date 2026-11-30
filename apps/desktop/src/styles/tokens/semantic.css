@@ -221,6 +221,11 @@
     --shadow-popover:
         0 1px 3px color-mix(in srgb, var(--color-ink-800) 6%, transparent),
         0 6px 16px -8px color-mix(in srgb, var(--color-ink-800) 18%, transparent);
+    --shadow-composer-panel:
+        0 -1px 3px color-mix(in srgb, var(--color-ink-800) 1.5%, transparent),
+        0 -4px 14px -6px color-mix(in srgb, var(--color-ink-800) 3%, transparent),
+        0 -10px 32px -12px color-mix(in srgb, var(--color-ink-800) 3.5%, transparent),
+        0 -18px 56px -20px color-mix(in srgb, var(--color-ink-800) 4%, transparent);
     --shadow-floating-control: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
     --shadow-hover-preview: var(--shadow-preview-soft);
     --shadow-preview-compact: var(--shadow-preview-outlined);
@@ -272,7 +277,7 @@
     --color-badge-surface: var(--color-ui-200);
     --color-badge-border: var(--color-border);
     --color-badge-foreground: var(--color-text-secondary);
-    --color-option-key-selected: var(--color-ink-600);
+    --color-option-key-selected: var(--color-ink-700);
     --color-option-key-selected-foreground: var(--color-ui-50);
     /* Capability tags use unmixed palette colours for a clean tint and readable ink. */
     --color-badge-blue: var(--color-blue-50);
@@ -296,6 +301,7 @@
     );
 
     --spacing-settings-titlebar: calc(var(--spacing) * 9);
+    --spacing-notification-titlebar-clearance: calc(var(--spacing) * 3);
     --radius-window: var(--radius-shell);
 
     --shadow-window-stroke: var(--shadow-window-ring);

@@ -55,6 +55,9 @@ variant can be extended before hand-rolling markup.
 - **Primitives consume tokens.** No hard-coded palette classes.
 - **Class snapshots are the contract.** They live under
   `apps/desktop/tests/components/ui/`; a snapshot change is a visual change.
+- **Copy controls use `ui/copy-button`.** Show the success state only after the
+  clipboard write resolves. Morph between copy and check with the shared 150ms
+  fade/scale transition, then restore the copy icon after two seconds.
 
 ## Main window patterns
 
@@ -175,6 +178,12 @@ change the thumb fill when focused. Text fields retain their fill and caret, wit
 only the existing bottom edge changing to `--color-focus`. Normal control borders,
 validation errors, window edges and elevation remain separate from focus.
 
+Conversation prose, reasoning text and literal command/output text are selectable.
+Use `select-text` on the text owner and keep title bars, buttons, labels, status
+chrome and other controls non-selectable. A selectable command or summary nested in
+a toggle must ignore the click that ends a text selection so it does not collapse
+the panel.
+
 `styles/focus.css` owns the document-wide reset and shared keyboard treatment.
 Import the same stylesheet into code Shadow DOM styling and isolated widget base
 styles; document selectors cannot reach those boundaries. Widgets copy the same
@@ -257,9 +266,14 @@ data, so the DOM translator must not translate portaled filenames or source exce
 
 ### Conversation controls
 
-The conversation starts 56px below the panel edge, below the 48px toolbar fade.
+The conversation starts 56px below the 48px toolbar fade.
 Its viewport ends with 40px of padding; a settled message's 16px trailing gap makes
 the space before the full-width composer match the 56px above a short reply.
+While waiting for the first reply, measure the upper inset from the toolbar's bottom
+edge to the user bubble and the lower inset from the visible dots to the composer.
+Both visible gaps use a balanced 24px rhythm, slightly above the regular conversation
+leading so the waiting state remains deliberate. The dots occupy the first reply line
+until content arrives.
 The message rail and reading-width handles follow the same viewport insets.
 At normal and narrow widths the reading column has matching 24px side insets, aligned
 with the toolbar's outer icons. Prose, cards and the right edge of user bubbles share
@@ -358,8 +372,10 @@ interaction and tightened afterwards, including cancellation and failure.
 Quick search and skill search join the composer's top edge in a centred 80% column,
 bounded by `max-w-composer-overlay`. `ui/ResultPanel` owns the `joined` variant,
 using `.composer-panel`: the shared `search-floating-surface` fill and
-`blur-search-floating` backdrop blur, a thin outline on the top and sides, no
-bottom border or shadow, and square bottom corners meeting the composer without a gap.
+`blur-search-floating` backdrop blur, a thin outline on the top and sides, and
+square bottom corners meeting the composer without a gap. The shared host paints
+`shadow-composer-panel` above and beside the panel. Only the shadow is clipped at
+the bottom join, so it neither darkens the input nor interferes with the backdrop blur.
 Question and approval panels reuse this material, derived from the composer's paper colour.
 Opening a panel must not recolour the search input.
 `SearchBar` retains its top border.
@@ -381,10 +397,11 @@ The composer stays mounted and visible underneath, so the user can still read wh
 The AskUser card retains its `w-4/5 max-w-composer-overlay` centered column.
 Question and approval actions sit directly on the panel surface with shared `ui/Button`
 controls. Their footer has no separate fill, divider or shadow.
-Question and approval titles use the 16px base step at semibold and descriptions the
-14px small step, both in Source Han Serif. Question options, their descriptions, free-text
-answers, action labels and progress also use the 14px step; option letters and command
-shortcut keycaps use 12px. Both panels use the shared 32px-high pill action size.
+Question and approval titles use the 15px reading step at semibold and descriptions the
+13px compact step, both in Source Han Serif. Question options, their descriptions,
+free-text answers, action labels and progress also use the 13px compact step.
+Option letters and command shortcut keycaps use 12px. Both panels use the shared
+32px-high pill action size.
 The shared 20px terminal icon sits in a 32px soft-neutral
 rounded-control tile, centred on the title's 24px line. Title and description share one text column 12px
 after the icon, including wrapped lines. The icon, command card and footer share the
@@ -421,7 +438,8 @@ selection, without an underline or trailing check. Selected keycaps use `control
 and `option-key-selected`; their resting row retains the panel fill. Questions start 20px below the panel edge, with 16px between
 sections, 8px between options and 8px inside their horizontal edges. Stacked rows use
 10px vertical padding and a 4px title/description gap; inline rows are at least 40px
-high. Their scroll viewport has no visible scrollbar or reserved gutter, and the
+high. Stacked descriptions wrap to their full length instead of truncating, while the
+24px option key stays centred on the title line. Their scroll viewport has no visible scrollbar or reserved gutter, and the
 footer remains outside it, with 12px above and 20px below its actions. Page navigation
 and progress sit on the left with left/right arrows, Skip and Continue on the right.
 Skip shows bare `Esc` text; Continue shows a bare Return icon. Neither has a keycap
@@ -449,6 +467,9 @@ popover fill, neutral text, status-coloured glyphs and internal close control. M
 for Vue reveals the message; reduced motion removes its blur. Both desktop and narrow
 viewports use the titlebar-safe offset, including enter/exit clipping. Long messages wrap
 within a 32rem limit and the window gutter; keyboard focus uses a fill, never a ring.
+The singleton renderer created by `useAlert` mounts under `body`, so Settings puts the
+offset on the document root while its surface is present; keep it there rather than on
+the in-tree Settings wrapper so detached and embedded hosts share the same position.
 
 ### Type voices
 
@@ -600,8 +621,8 @@ Message-navigation ticks use a 2px stroke inside the existing hit area.
 Sent user messages have one right-aligned timestamp/action row beneath the bubble.
 Today shows the local clock time, yesterday adds the relative day, older messages add
 the month and day, and dates from a different year include the year. The short time
-uses the shared serif tooltip for the full local date/time. Hovering the bubble or
-attachments reveals the row with Motion; moving into its controls keeps it visible.
+uses the shared serif tooltip for the full local date/time. Hovering the bubble,
+attachments or the time/copy row itself reveals the controls with Motion.
 The row reserves its height while hidden so messages never move. Keyboard focus also
 reveals it; pointer focus must not leave it visible after the pointer moves away.
 Devices without hover keep it visible and tapping the time opens its tooltip. Refresh
@@ -648,9 +669,10 @@ its expanded header places compression beside the shell and status/time at the r
 ### Links and content rhythm
 
 Web citations and ordinary external links use `ui/InlineLink`: a small site icon and a
-readable title. The icon sits in the inline text flow, aligned to the first line's
-baseline; never absolutely position it against the line box. A word joiner keeps
-it with the title's first word. Hover and keyboard focus add a quiet underline.
+readable title. The icon sits in the inline text flow, vertically centred against the
+first line of readable text; never absolutely position it against the line box. A word
+joiner keeps it with the title's first word. Hover, keyboard focus and an open source
+preview paint one quiet underline across the icon, gap and title.
 Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization
@@ -714,7 +736,7 @@ evidence.
   pickers and `SearchOverlayHost`, with controlled drafts, attachments and model
   overrides. Browser-only catalog reads use deterministic fixtures; the input UI
   is not mocked. Keep ordinary conversation and pending approval separate, and
-  disable the pending-approval composer as the app does. Dedicated 750px and 420px
+  keep the composer editable while approval owns keyboard focus. Dedicated 750px and 420px
   conversation stories provide a bounded viewport without screenshot-only CSS.
   Retain the production conversation host's isolated stacking context around its
   toolbar and scroller, so the toolbar cannot paint over the window's rim.

@@ -47,6 +47,7 @@ function render(message: Partial<SessionMessage>) {
             stubs: {
                 AppIcon: { props: ['name'], template: '<svg :data-icon="name" />' },
                 ActionButton: true,
+                UiCopyButton: true,
             },
         },
     });
