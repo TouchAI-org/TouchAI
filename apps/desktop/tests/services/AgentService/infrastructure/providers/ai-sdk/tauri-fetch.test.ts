@@ -1,3 +1,4 @@
+import { compatibleResponse, createCompatibleProvider } from '@tests/utils/provider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTauriFetch } from '@/platform/http';
@@ -129,5 +130,45 @@ describe('createTauriFetch readable stream forwarding', () => {
         const response = await fetchImpl('https://example.test/empty');
 
         expect(response.body).toBeNull();
+    });
+});
+
+describe('given outbound requests through the desktop HTTP transport', () => {
+    beforeEach(() => {
+        tauriFetchMock.mockReset();
+    });
+
+    it('user sees model traffic identified as the TouchAI desktop client when the SDK supplies its own user agent', async () => {
+        tauriFetchMock.mockResolvedValue(compatibleResponse());
+        const connection = createCompatibleProvider(
+            createTauriFetch('TouchAI/stable/1.2.3/desktop')
+        );
+
+        try {
+            await expect(
+                connection.request({
+                    model: 'fixture',
+                    messages: [{ role: 'user', content: 'hello' }],
+                })
+            ).resolves.toMatchObject({ content: 'fixture answer' });
+        } finally {
+            connection.dispose();
+        }
+
+        const headers = new Headers(tauriFetchMock.mock.calls[0]?.[1]?.headers);
+        expect(headers.get('user-agent')).toBe('TouchAI/stable/1.2.3/desktop');
+    });
+
+    it('user keeps the browser identity for web tools when no app identity is configured', async () => {
+        tauriFetchMock.mockResolvedValue(mockResponse(null));
+
+        await createTauriFetch()('https://example.test/page', {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 Chrome/140.0.0.0',
+            },
+        });
+
+        const headers = new Headers(tauriFetchMock.mock.calls[0]?.[1]?.headers);
+        expect(headers.get('user-agent')).toBe('Mozilla/5.0 Chrome/140.0.0.0');
     });
 });
