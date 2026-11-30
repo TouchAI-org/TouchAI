@@ -54,6 +54,7 @@ function stubRailMetrics(
     const rail = wrapper.find('[data-slot="web-search-sources"]').element as HTMLElement;
     Object.defineProperty(rail, 'scrollWidth', { configurable: true, value: metrics.scrollWidth });
     Object.defineProperty(rail, 'clientWidth', { configurable: true, value: metrics.clientWidth });
+    Object.defineProperty(rail, 'clientHeight', { configurable: true, value: 100 });
     rail.setPointerCapture = vi.fn();
     rail.releasePointerCapture = vi.fn();
     return rail;
@@ -72,7 +73,8 @@ function mountCard(props: Record<string, unknown> = {}) {
  */
 async function openCard(wrapper: ReturnType<typeof mount>) {
     expect(wrapper.find('.web-search-sources__trigger').exists()).toBe(true);
-    expect(wrapper.find('[data-slot="web-search-sources"]').exists()).toBe(true);
+    const rail = wrapper.get('[data-slot="web-search-sources"]');
+    expect(rail.attributes('data-scrollbar')).toBe('hidden');
 }
 
 beforeEach(() => {

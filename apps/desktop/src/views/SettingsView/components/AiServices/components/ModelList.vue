@@ -4,6 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
+    import RefreshButton from '@components/ui/button/RefreshButton.vue';
     import { Input } from '@components/ui/input';
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
@@ -280,29 +281,29 @@
                 </div>
             </div>
 
-            <div class="flex flex-shrink-0 gap-2">
+            <div class="flex flex-shrink-0 gap-1">
                 <Tooltip as-child :text="t('settings.ai.refreshModelsTitle')">
-                    <button
-                        class="flex-shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors"
-                        :class="{
-                            'border-border bg-surface-raised text-text-secondary hover:border-border hover:text-text-heading':
-                                !refreshing,
-                            'cursor-not-allowed border-border bg-surface-sunken text-text-tertiary':
-                                refreshing,
-                        }"
-                        :disabled="refreshing"
+                    <RefreshButton
+                        data-testid="settings-model-refresh"
+                        :label="
+                            refreshing
+                                ? t('settings.ai.refreshing')
+                                : t('settings.ai.refreshModelsTitle')
+                        "
+                        :loading="refreshing"
                         @click="handleRefresh"
-                    >
-                        <span v-if="refreshing" class="inline-flex items-center gap-1.5">
-                            <AppIcon name="refresh" class="h-4 w-4 animate-spin" />
-                            {{ t('settings.ai.refreshing') }}
-                        </span>
-                        <span v-else>{{ t('settings.ai.refresh') }}</span>
-                    </button>
+                    />
                 </Tooltip>
-                <Button variant="strong" class="flex-shrink-0 px-3 py-1.5" @click="startCreate">
-                    {{ t('settings.ai.addModelTitle') }}
-                </Button>
+                <Tooltip as-child :text="t('settings.ai.addModelTitle')">
+                    <Button
+                        variant="ghost-neutral"
+                        data-testid="settings-model-add"
+                        :aria-label="t('settings.ai.addModelTitle')"
+                        @click="startCreate"
+                    >
+                        <AppIcon name="plus" class="h-4 w-4" />
+                    </Button>
+                </Tooltip>
             </div>
         </div>
 

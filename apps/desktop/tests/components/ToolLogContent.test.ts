@@ -42,7 +42,11 @@ describe('user reads a tool log entry', () => {
         expect(inputSection.get('[data-testid="tool-log-working-directory"]').text()).toBe(
             'D:/actual'
         );
+        expect(inputSection.get('[data-testid="tool-log-working-directory"]').classes()).toContain(
+            'select-text'
+        );
         expect(inputSection.get('pre').text()).toBe('Get-ChildItem -Force');
+        expect(inputSection.get('pre').classes()).toContain('select-text');
         expect(outputSection.text()).toContain('退出码 0');
         expect(inputSection.text()).toContain('powershell');
         expect(outputSection.get('pre').text()).toBe('file content');

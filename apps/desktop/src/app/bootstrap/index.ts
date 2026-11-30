@@ -47,6 +47,7 @@ import { initObservability } from '@/platform/diagnostics';
 import { initializeFontLoader } from '@/platform/windows/font';
 import router from '@/router';
 import { useSettingsStore } from '@/stores/settings';
+import { closestAnchor, selectionIntersectsElement } from '@/utils/externalLinks';
 
 import { initializeWindowPresentation } from './windowPresentation';
 
@@ -114,10 +115,15 @@ function isInternalLink(url: string): boolean {
 }
 
 function setupLinkInterceptor(): void {
-    const handleLinkClick = (event: MouseEvent): void => {
-        const target = event.target as HTMLElement;
-        const anchor = target.closest('a');
+    const handleLinkMouseDown = (event: MouseEvent): void => {
+        const anchor = closestAnchor(event.target);
+        if (anchor && selectionIntersectsElement(anchor)) {
+            event.preventDefault();
+        }
+    };
 
+    const handleLinkClick = (event: MouseEvent): void => {
+        const anchor = closestAnchor(event.target);
         if (!anchor) {
             return;
         }
@@ -137,7 +143,12 @@ function setupLinkInterceptor(): void {
 
         event.preventDefault();
         event.stopPropagation();
-        void openUrl(href);
+        if (selectionIntersectsElement(anchor)) {
+            return;
+        }
+        void openUrl(href).catch((error: unknown) => {
+            log.error('[Bootstrap] Failed to open external link:', error);
+        });
     };
 
     const originalOpen = window.open;
@@ -145,13 +156,16 @@ function setupLinkInterceptor(): void {
         const urlString = url?.toString() || '';
 
         if (!isInternalLink(urlString)) {
-            void openUrl(urlString);
+            void openUrl(urlString).catch((error: unknown) => {
+                log.error('[Bootstrap] Failed to open external link:', error);
+            });
             return null;
         }
 
         return originalOpen.call(window, url, target, features);
     };
 
+    document.addEventListener('mousedown', handleLinkMouseDown, true);
     document.addEventListener('click', handleLinkClick, true);
 }
 

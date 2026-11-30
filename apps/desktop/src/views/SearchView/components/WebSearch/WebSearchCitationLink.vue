@@ -1,23 +1,25 @@
 <!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 <template>
     <WebSearchCitation v-if="matchedSource" :source="matchedSource" />
-    <InlineLink v-else-if="isExternalHttpUrl(node.href)">
-        <template #icon>
-            <SourceFavicon :source="{ url: node.href }" :size="12" />
-        </template>
-        <LinkNode :node="node" :index-key="indexKey" :custom-id="customId" />
-    </InlineLink>
+    <WebSearchHoverCard v-else-if="isExternalHttpUrl(node.href)" :source="previewSource">
+        <LinkNode
+            :node="node"
+            :index-key="indexKey"
+            :custom-id="customId"
+            :show-tooltip="false"
+            draggable="false"
+        />
+    </WebSearchHoverCard>
     <LinkNode v-else :node="node" :index-key="indexKey" :custom-id="customId" />
 </template>
 
 <script setup lang="ts">
-    import { InlineLink } from '@components/ui/inline-link';
     import { LinkNode, type LinkNodeProps } from 'markstream-vue';
     import { computed, inject } from 'vue';
 
     import { isExternalHttpUrl, WEB_SEARCH_CITATIONS_KEY } from './citations';
-    import SourceFavicon from './SourceFavicon.vue';
     import WebSearchCitation from './WebSearchCitation.vue';
+    import WebSearchHoverCard from './WebSearchHoverCard.vue';
 
     /** 与 `markstream-vue` 的 `link` 自定义节点契约一致。 */
     interface Props {
@@ -37,4 +39,11 @@
         }
         return registry.findByUrl(props.node.href);
     });
+
+    const previewSource = computed(() => ({
+        id: `markdown-link:${props.node.href}`,
+        index: 0,
+        title: props.node.title?.trim() || props.node.text?.trim() || props.node.href,
+        url: props.node.href,
+    }));
 </script>

@@ -108,7 +108,7 @@
     },
     "src/views/SettingsView/components/General/GeneralShortcutSettings.vue": {
         "tailwindcss/no-arbitrary-value": {
-            "count": 5
+            "count": 4
         },
         "tailwindcss/no-custom-classname": {
             "count": 1

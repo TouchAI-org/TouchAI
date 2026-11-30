@@ -189,7 +189,7 @@
 
     const containerClass = computed(() => {
         if (props.variant === 'reasoning') {
-            return 'touchai-markdown touchai-markdown--reasoning';
+            return 'touchai-markdown touchai-markdown--reasoning select-text';
         }
         return 'touchai-markdown touchai-markdown--default select-text';
     });

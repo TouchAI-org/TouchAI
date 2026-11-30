@@ -57,6 +57,7 @@ describe('user reads a source link', () => {
         expect(preview?.textContent).toContain(source.title);
         expect(preview?.textContent).toContain(source.snippet);
         expect(preview?.querySelector('a')?.href).toBe(source.url);
+        expect(preview?.classList.contains('web-search-citation__preview')).toBe(true);
     });
     it('user given an open source preview when the window loses focus then sees the preview disappear', async () => {
         const wrapper = mount(WebSearchCitation, { props: { source }, attachTo: document.body });

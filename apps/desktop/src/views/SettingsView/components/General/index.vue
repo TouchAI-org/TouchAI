@@ -211,14 +211,9 @@
             </header>
 
             <section class="space-y-4">
-                <div>
-                    <h2 class="settings-section-title">
-                        {{ t('settings.general.startupAndWindow') }}
-                    </h2>
-                    <p class="settings-section-description">
-                        {{ t('settings.general.startupAndWindowDescription') }}
-                    </p>
-                </div>
+                <h2 class="settings-section-title">
+                    {{ t('settings.general.startupAndWindow') }}
+                </h2>
 
                 <div
                     data-testid="settings-general-card-launch"

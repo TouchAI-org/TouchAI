@@ -158,6 +158,19 @@ describe('user reads the search line without a translated payload', () => {
         expect(wrapper.get('.tool-call-log-verb').text()).toBe('已搜索');
         expect(wrapper.find('.tool-call-log-content').exists()).toBe(false);
     });
+
+    it('user given a long summary sees the engine and duration kept outside it', () => {
+        const wrapper = mountCard({
+            summaryText: 'A deliberately long search summary '.repeat(12),
+            providerName: 'Firecrawl',
+        });
+
+        const content = wrapper.get('.tool-call-log-content');
+        const tail = wrapper.get('.tool-call-log-tail');
+        expect(content.element.nextElementSibling).toBe(tail.element);
+        expect(tail.get('.web-search-sources__engine').text()).toBe('Firecrawl');
+        expect(tail.get('.tool-call-log-duration').text()).toBe('(611ms)');
+    });
 });
 
 describe('user keeps a running search readable', () => {

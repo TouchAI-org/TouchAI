@@ -7,6 +7,7 @@
     });
 
     import {
+        type TooltipContentProps,
         TooltipProvider,
         TooltipRoot,
         type TooltipRootEmits,
@@ -35,6 +36,8 @@
         contentClass?: string;
         /** 展开延迟（毫秒） */
         delay?: number;
+        /** Preferred side of the trigger. */
+        side?: TooltipContentProps['side'];
     }
 
     const props = withDefaults(defineProps<Props>(), {
@@ -43,6 +46,7 @@
         contentClass: '',
         delay: 300,
         ignoreNonKeyboardFocus: true,
+        side: 'top',
     });
 
     const emits = defineEmits<TooltipRootEmits>();
@@ -55,6 +59,7 @@
         delete delegated.delay;
         delete delegated.asChild;
         delete delegated.whenTruncated;
+        delete delegated.side;
         if (props.asChild && !props.text) delegated.disabled = true;
         return delegated;
     });
@@ -76,7 +81,7 @@
                     <slot />
                 </TooltipTrigger>
                 <slot v-else />
-                <TooltipContent v-if="text" :class="contentClass">
+                <TooltipContent v-if="text" :side="side" :class="contentClass">
                     {{ text }}
                 </TooltipContent>
                 <slot v-else name="content" />

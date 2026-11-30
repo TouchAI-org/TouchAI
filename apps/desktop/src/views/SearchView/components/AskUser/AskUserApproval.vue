@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import { onMounted, ref, useId } from 'vue';
+    import { nextTick, onMounted, ref, useId } from 'vue';
 
     import type { ToolApprovalDecisionRequest } from '@/app/api/tools/decisions';
     import { Button } from '@/components/ui/button';
@@ -50,7 +50,9 @@
         }
     }
 
-    onMounted(() => root.value?.focus({ preventScroll: true }));
+    onMounted(() => {
+        void nextTick(() => root.value?.focus({ preventScroll: true }));
+    });
 </script>
 
 <template>
@@ -73,13 +75,16 @@
                     <AppIcon name="terminal" class="size-5" />
                 </span>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
-                    <h3 :id="titleId" class="text-base leading-6 font-semibold text-text-heading">
+                    <h3
+                        :id="titleId"
+                        class="text-reading leading-6 font-semibold text-text-heading"
+                    >
                         {{ request.title || t('askUser.approval.fallbackTitle') }}
                     </h3>
                     <p
                         v-if="request.description || request.reason"
                         :id="descriptionId"
-                        class="text-sm leading-relaxed text-text-secondary"
+                        class="text-compact leading-relaxed text-text-secondary"
                     >
                         {{ request.description?.trim() || request.reason?.trim() }}
                     </p>
@@ -97,6 +102,7 @@
                 <Button
                     variant="soft"
                     size="pill"
+                    class="text-compact"
                     data-action="reject"
                     aria-keyshortcuts="Escape"
                     @click="decide(false)"
@@ -107,6 +113,7 @@
                 <Button
                     variant="primary"
                     size="pill"
+                    class="text-compact"
                     data-action="approve"
                     aria-keyshortcuts="Enter"
                     :disabled="!armed"

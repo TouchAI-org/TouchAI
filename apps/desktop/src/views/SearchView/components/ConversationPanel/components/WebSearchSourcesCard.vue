@@ -21,22 +21,24 @@
                 >
                     {{ ` ${displaySummary}` }}
                 </span>
-                <StatusPill
-                    v-if="providerName"
-                    tone="neutral"
-                    class="web-search-sources__engine"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ providerName }}
-                </StatusPill>
-                <span
-                    v-if="durationText"
-                    class="tool-call-log-duration"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ ` (${durationText})` }}
+                <span v-if="providerName || durationText" class="tool-call-log-tail">
+                    <StatusPill
+                        v-if="providerName"
+                        tone="neutral"
+                        class="web-search-sources__engine"
+                        data-no-i18n="true"
+                        translate="no"
+                    >
+                        {{ providerName }}
+                    </StatusPill>
+                    <span
+                        v-if="durationText"
+                        class="tool-call-log-duration"
+                        data-no-i18n="true"
+                        translate="no"
+                    >
+                        {{ `(${durationText})` }}
+                    </span>
                 </span>
             </span>
         </button>
@@ -49,6 +51,7 @@
             <div class="web-search-sources__viewport">
                 <ol
                     ref="railRef"
+                    data-scrollbar="hidden"
                     :class="
                         dragging
                             ? 'web-search-sources__rail web-search-sources__rail--dragging'
@@ -470,8 +473,7 @@
      * 这里只补上日志行里的对齐间距。
      */
     .web-search-sources__engine {
-        margin-left: 0.4rem;
-        vertical-align: 0.1em;
+        flex: 0 0 auto;
     }
 
     .web-search-sources__viewport {

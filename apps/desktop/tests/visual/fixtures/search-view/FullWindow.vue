@@ -96,10 +96,12 @@
                                 />
 
                                 <div class="mt-1 flex items-center gap-1">
-                                    <ActionButton
-                                        icon="copy"
-                                        :handler="noop"
-                                        aria-label="复制回复"
+                                    <CopyButton
+                                        appearance="message"
+                                        :copy="previewCopy"
+                                        copy-label="复制回复"
+                                        copied-label="已复制"
+                                        icon-class="size-3.5"
                                     />
                                     <ActionButton
                                         icon="refresh"
@@ -199,10 +201,10 @@
                     class="search-view-container search-view-surface-card search-surface-elevated relative flex flex-col justify-end overflow-hidden border-0"
                     :style="{ width: `${windowWidth}px`, height: '384px', maxWidth: '100%' }"
                 >
-                    <SearchInputPreview conversation :disabled="Boolean(askUser.current)">
+                    <SearchInputPreview conversation>
                         <template #overlay>
                             <div
-                                class="composer-overlay min-h-0 overflow-hidden"
+                                class="composer-overlay"
                                 :style="{ maxHeight: `${requestMaxHeight}px` }"
                             >
                                 <AskUserPanel floating :max-height="requestMaxHeight" />
@@ -231,6 +233,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { Button } from '@components/ui/button';
+    import { CopyButton } from '@components/ui/copy-button';
     import StatusDivider from '@components/ui/status-divider/StatusDivider.vue';
     import { nextTick, provide, ref } from 'vue';
 
@@ -595,5 +598,9 @@
 
     async function noop() {
         // Preview only.
+    }
+
+    async function previewCopy() {
+        return true;
     }
 </script>

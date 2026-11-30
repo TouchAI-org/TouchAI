@@ -139,7 +139,7 @@
             :initial="false"
             :animate="{ opacity: actionsVisible ? 1 : 0 }"
             :transition="transitions.quick"
-            :style="{ pointerEvents: actionsVisible ? 'auto' : 'none' }"
+            @pointerenter="handlePointerEnter"
         >
             <Tooltip
                 v-if="dateTime"
@@ -157,24 +157,26 @@
                     {{ shortTime }}
                 </time>
             </Tooltip>
-            <ActionButton
+            <CopyButton
                 v-if="message.content"
-                icon="copy"
-                :handler="handleCopy"
-                :aria-label="t('assistant.action.copyMessage')"
+                appearance="message"
+                :copy="handleCopy"
+                :copy-label="t('assistant.action.copyMessage')"
+                :copied-label="t('common.copied')"
+                icon-class="size-3.5"
             />
         </motion.div>
     </div>
 </template>
 
 <script setup lang="ts">
-    import ActionButton from '@components/ActionButton.vue';
     import AppIcon from '@components/AppIcon.vue';
     import PrivacyAnnotatedText from '@components/PrivacyAnnotatedText.vue';
     import SkillLabel from '@components/SkillLabel.vue';
     import AttachmentImages from '@components/ui/attachment/AttachmentImages.vue';
     import AttachmentStack from '@components/ui/attachment/AttachmentStack.vue';
     import { Button } from '@components/ui/button';
+    import { CopyButton } from '@components/ui/copy-button';
     import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
     import { motion } from 'motion-v';
@@ -397,13 +399,15 @@
         );
     });
 
-    async function handleCopy() {
+    async function handleCopy(): Promise<boolean> {
         try {
             await writeClipboardText(props.message.content);
             notify({ title: 'TouchAI', body: t('notification.copy.copiedToClipboard') });
+            return true;
         } catch (error) {
             log.error('[UserMessage] Failed to copy:', error);
             notify({ title: 'TouchAI', body: t('common.copyFailed') });
+            return false;
         }
     }
 </script>
@@ -412,7 +416,6 @@
     @media (hover: none) {
         [data-slot='user-message-actions'] {
             opacity: 1 !important;
-            pointer-events: auto !important;
         }
     }
 
