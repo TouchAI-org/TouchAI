@@ -70,7 +70,7 @@ describe('when a tool needs the user to approve a command', () => {
         const store = useAskUserStore();
         store.enqueueApproval(createApprovalPayload('call-1'), vi.fn());
 
-        const wrapper = mount(AskUserPanel);
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
 
         expect(wrapper.text()).toContain('Run shell command');
@@ -92,7 +92,7 @@ describe('when a tool needs the user to approve a command', () => {
         const resolve = vi.fn();
         store.enqueueApproval(createApprovalPayload('waiting'), resolve);
 
-        const wrapper = mount(AskUserPanel);
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
         expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 0s');
         vi.advanceTimersByTime(65_000);
@@ -184,10 +184,15 @@ describe('when a tool needs the user to approve a command', () => {
         wrapper.unmount();
     });
 
-    it('user given an approval without clicking first sees it focused and can approve with Enter after the arming delay', async () => {
+    it('user given an approval without clicking first keeps typing in the composer and can approve with Enter after the arming delay', async () => {
         vi.useFakeTimers();
         const store = useAskUserStore();
         const resolve = vi.fn();
+        const composer = document.createElement('div');
+        composer.contentEditable = 'true';
+        composer.tabIndex = 0;
+        document.body.appendChild(composer);
+        composer.focus();
         store.enqueueApproval(
             createApprovalPayload('focused-approval', { keyboardApproveDelayMs: 450 }),
             resolve
@@ -195,15 +200,23 @@ describe('when a tool needs the user to approve a command', () => {
 
         const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
-        const dialog = wrapper.get('[role="alertdialog"]');
-        expect(document.activeElement).toBe(dialog.element);
+        expect(wrapper.find('[role="alertdialog"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(composer);
 
-        await dialog.trigger('keydown', { key: 'Enter' });
+        const earlyEnter = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        composer.dispatchEvent(earlyEnter);
         expect(resolve).not.toHaveBeenCalled();
+        expect(earlyEnter.defaultPrevented).toBe(true);
 
         vi.advanceTimersByTime(450);
         await settle();
-        await dialog.trigger('keydown', { key: 'Enter' });
+        composer.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+        );
         expect(resolve).toHaveBeenCalledWith(true);
 
         wrapper.unmount();
@@ -256,7 +269,7 @@ describe('when a tool needs the user to approve a command', () => {
             resolve
         );
 
-        const wrapper = mount(AskUserPanel);
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
 
         await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Escape' });
@@ -298,7 +311,7 @@ describe('when a tool needs the user to approve a command', () => {
             createApprovalPayload('second', { keyboardApproveDelayMs: 0 }),
             second
         );
-        const wrapper = mount(AskUserPanel);
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
         await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Enter' });
         await settle();

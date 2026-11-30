@@ -1,13 +1,14 @@
 <!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 <template>
     <span
+        ref="root"
         data-slot="web-search-hover-card"
         @mousedown.capture="handleMouseDown"
         @pointerdown.capture="handleMouseDown"
         @click.capture="handleClick"
     >
-        <HoverCardRoot :open-delay="300" :close-delay="100">
-            <InlineLink>
+        <HoverCardRoot v-model:open="isOpen" :open-delay="700" :close-delay="300">
+            <InlineLink :data-preview-active="isOpen ? '' : undefined">
                 <template #icon><SourceFavicon :source="source" :size="12" /></template>
                 <HoverCardTrigger as-child>
                     <slot />
@@ -42,7 +43,7 @@
     import { InlineLink } from '@components/ui/inline-link';
     import { HoverTooltipContent } from '@components/ui/tooltip';
     import { HoverCardRoot, HoverCardTrigger } from 'reka-ui';
-    import { computed } from 'vue';
+    import { computed, onMounted, onUpdated, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import { webSearchHostname, type WebSearchSource } from '@/app/api/tools/results';
@@ -54,6 +55,15 @@
 
     const props = defineProps<{ source: WebSearchSource }>();
     const hostname = computed(() => webSearchHostname(props.source.url));
+    const isOpen = ref(false);
+    const root = ref<HTMLElement | null>(null);
+
+    function removeNativeLinkTitle(): void {
+        root.value?.querySelector<HTMLAnchorElement>('a.link-node')?.removeAttribute('title');
+    }
+
+    onMounted(removeNativeLinkTitle);
+    onUpdated(removeNativeLinkTitle);
 
     function clickedExternalUrl(target: EventTarget | null): string | null {
         const href = closestAnchor(target)?.getAttribute('href')?.trim() ?? '';

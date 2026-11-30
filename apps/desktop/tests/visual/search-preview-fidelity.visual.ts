@@ -4,6 +4,39 @@ test.setTimeout(60_000);
 
 const showcase = '/iframe.html?id=views-searchview-main-window-showcase--everything&viewMode=story';
 
+test('user given a short tool summary sees its duration follow the text', async ({ page }) => {
+    await page.setViewportSize({ width: 750, height: 900 });
+    await page.goto(showcase);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const selector of ['.tool-call-bash-wrapper', '.web-search-sources']) {
+        const line = page.locator(`${selector} .tool-call-log-line`).first();
+        await line.scrollIntoViewIfNeeded();
+        const content = line.locator('.tool-call-log-content');
+        await content.evaluate((element) => {
+            element.textContent = 'short summary';
+        });
+
+        const layout = await line.evaluate((element) => {
+            const summary = element.querySelector<HTMLElement>('.tool-call-log-content')!;
+            const tail = element.querySelector<HTMLElement>('.tool-call-log-tail')!;
+            const lineRect = element.getBoundingClientRect();
+            const summaryRect = summary.getBoundingClientRect();
+            const tailRect = tail.getBoundingClientRect();
+            return {
+                contentGrows: Number.parseFloat(getComputedStyle(summary).flexGrow) > 0,
+                gap: tailRect.left - summaryRect.right,
+                emptySpaceAfterTail: lineRect.right - tailRect.right,
+            };
+        });
+
+        expect(layout.contentGrows).toBe(false);
+        expect(layout.gap).toBeGreaterThanOrEqual(4);
+        expect(layout.gap).toBeLessThanOrEqual(8);
+        expect(layout.emptySpaceAfterTail).toBeGreaterThan(16);
+    }
+});
+
 test('user given a long search summary sees the engine and duration stay visible', async ({
     page,
 }) => {
@@ -213,7 +246,7 @@ for (const width of [420, 750]) {
                 };
                 const prose = probe();
                 const math = probe();
-                element.before(prose);
+                element.after(prose);
                 element.querySelector('.katex-base')!.append(math);
                 const delta = math.getBoundingClientRect().top - prose.getBoundingClientRect().top;
                 prose.remove();
@@ -298,8 +331,7 @@ test('user given file and skill search previews when selecting a result then ins
     expect(Math.abs(pickerBounds.y + pickerBounds.height - composerBounds.y)).toBeLessThanOrEqual(
         1
     );
-    expect(Math.abs(pickerBounds.x - composerBounds.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(pickerBounds.width - composerBounds.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pickerBounds.width - composerBounds.width * 0.8)).toBeLessThanOrEqual(1);
     expect(
         Math.abs(
             pickerBounds.x + pickerBounds.width / 2 - composerBounds.x - composerBounds.width / 2

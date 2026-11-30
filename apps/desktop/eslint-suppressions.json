@@ -101,11 +101,6 @@
             "count": 2
         }
     },
-    "src/views/SettingsView/components/BuiltInTools/index.vue": {
-        "vue/no-restricted-class": {
-            "count": 2
-        }
-    },
     "src/views/SettingsView/components/General/GeneralShortcutSettings.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 4
@@ -144,11 +139,6 @@
     },
     "src/views/SettingsView/components/McpTools/components/McpToolLogViewer.vue": {
         "tailwindcss/no-arbitrary-value": {
-            "count": 1
-        }
-    },
-    "src/views/SettingsView/components/McpTools/index.vue": {
-        "vue/no-restricted-class": {
             "count": 1
         }
     },

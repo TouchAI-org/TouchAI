@@ -187,7 +187,7 @@
     <div class="reasoning-section w-full">
         <button
             type="button"
-            class="reasoning-trigger"
+            class="reasoning-trigger cursor-pointer"
             :class="{ 'reasoning-trigger-preview': !isExpanded && preview }"
             :aria-expanded="isExpanded"
             :aria-controls="contentId"

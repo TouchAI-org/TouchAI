@@ -32,7 +32,7 @@
                     />
                 </span>
                 <span v-if="isComputerUseBuiltinTool" class="tool-call-log-content">
-                    {{ ` ${builtinVerbText}` }}
+                    {{ builtinVerbText }}
                 </span>
                 <span v-else-if="!isBrowserBuiltinTool" class="tool-call-log-verb">
                     {{ builtinVerbText }}
@@ -40,7 +40,7 @@
                 <span
                     v-if="activatedSkillName"
                     data-slot="tool-call-activated-skill"
-                    class="tool-call-log-content ml-1 inline-flex max-w-full items-baseline gap-1 align-baseline text-sm"
+                    class="tool-call-log-content inline-flex max-w-full items-baseline gap-1 align-baseline text-sm"
                 >
                     <AppIcon
                         name="skill"
@@ -57,7 +57,7 @@
                     :data-no-i18n="isBuiltinSummaryPayload ? 'true' : undefined"
                     :translate="isBuiltinSummaryPayload ? 'no' : undefined"
                 >
-                    {{ ` ${builtinSummaryText}` }}
+                    {{ builtinSummaryText }}
                 </span>
                 <span v-if="builtinDurationText" class="tool-call-log-tail">
                     <span class="tool-call-log-duration" data-no-i18n="true" translate="no">

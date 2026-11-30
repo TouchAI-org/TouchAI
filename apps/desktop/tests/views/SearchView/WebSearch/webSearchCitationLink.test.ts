@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import type { LinkNodeProps } from 'markstream-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 
 import WebSearchCitationLink from '@/views/SearchView/components/WebSearch/WebSearchCitationLink.vue';
 
@@ -24,7 +25,11 @@ enableAutoUnmount((dispose) =>
     })
 );
 
-function link(href: string, attachTo?: HTMLElement) {
+function link(
+    href: string,
+    attachTo?: HTMLElement,
+    provides?: Record<string, ReturnType<typeof ref>>
+) {
     const children = [
         {
             type: 'strong',
@@ -43,6 +48,7 @@ function link(href: string, attachTo?: HTMLElement) {
     };
     return mount(WebSearchCitationLink, {
         attachTo,
+        global: provides ? { provide: provides } : undefined,
         props: {
             indexKey: 'link',
             node,
@@ -76,15 +82,32 @@ describe('user reads ordinary links alongside citations', () => {
         const wrapper = link('https://example.com/docs', document.body);
 
         await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
-        await vi.advanceTimersByTimeAsync(400);
+        await vi.advanceTimersByTimeAsync(699);
+        expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+        await vi.advanceTimersByTimeAsync(1);
         await flushPromises();
 
         expect(wrapper.get('[data-slot="inline-link"] a').attributes('data-state')).toBe('open');
+        expect(wrapper.get('[data-slot="inline-link"]').attributes('data-preview-active')).toBe('');
         const preview = document.querySelector('[data-slot="tooltip-content"]');
         expect(preview).not.toBeNull();
         expect(preview?.textContent).toContain('example.com');
         expect(preview?.textContent).toContain('Official documentation');
         expect(preview?.querySelector('a')?.href).toBe('https://example.com/docs');
+    });
+
+    it('user given renderer-wide native hints when reading an external link then sees only its rich preview', async () => {
+        const wrapper = link('https://example.com/docs', document.body, {
+            markstreamShowTooltips: ref(true),
+        });
+
+        await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
+        await vi.advanceTimersByTimeAsync(800);
+        await flushPromises();
+
+        expect(wrapper.get('a').attributes('title')).toBeUndefined();
+        expect(document.querySelector('[data-singleton-tooltip]')).toBeNull();
+        expect(document.querySelectorAll('[data-slot="tooltip-content"]')).toHaveLength(1);
     });
 
     it('user given an external link when clicking it then opens the system browser', async () => {

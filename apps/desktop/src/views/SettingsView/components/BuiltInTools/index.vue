@@ -228,7 +228,7 @@
 <template>
     <AlertMessage ref="alertMessage" />
 
-    <div class="flex h-full bg-white">
+    <div class="flex h-full bg-settings-surface">
         <div
             class="settings-side-panel"
             :style="panelStyle"
@@ -276,7 +276,7 @@
 
                 <div
                     ref="tabContentRef"
-                    class="settings-scrollbar settings-scroll-fade min-h-0 flex-1 overflow-y-auto bg-white"
+                    class="settings-scrollbar settings-scroll-fade min-h-0 flex-1 overflow-y-auto bg-settings-surface"
                     :style="scrollFadeStyle"
                 >
                     <BuiltInToolConfig

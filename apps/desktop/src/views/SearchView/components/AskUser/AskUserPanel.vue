@@ -29,7 +29,6 @@
             />
             <AskUserQuestions
                 v-else
-                ref="questionsBodyRef"
                 :questions="mappedQuestions"
                 :submit-on-select="current.kind === 'confirm'"
                 :floating="floating"
@@ -49,7 +48,7 @@
 
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
-    import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+    import { computed, onUnmounted, ref, watch } from 'vue';
 
     import type { AskUserAnswer as StoreAnswer } from '@/app/api/tools/decisions';
     import { t } from '@/i18n';
@@ -78,8 +77,6 @@
 
     const store = useAskUserStore();
     const current = computed(() => store.current);
-
-    const questionsBodyRef = ref<InstanceType<typeof AskUserQuestions> | null>(null);
 
     // Controlled answers — used to inject "selected by arming delay" disabled state for approval.
     const controlledAnswers = ref<Record<string, AskUserAnswer>>({});
@@ -222,24 +219,9 @@
             } else {
                 approvalArmed.value = true;
             }
-            // Focus first row once mounted.
-            nextTick(() => {
-                nextTick(() => focusFirstRow());
-            });
         },
         { immediate: true }
     );
-
-    function focusFirstRow(): void {
-        const root = (questionsBodyRef.value as { rootRef?: HTMLElement } | null)?.rootRef;
-        if (!root) return;
-        const firstRow = root.querySelector('[data-proximity-index="0"]') as HTMLElement | null;
-        if (firstRow) {
-            firstRow.focus({ preventScroll: true });
-        } else {
-            root.focus({ preventScroll: true });
-        }
-    }
 
     onUnmounted(() => {
         clearArmTimer();

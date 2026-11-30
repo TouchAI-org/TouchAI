@@ -229,7 +229,8 @@
 
     .tool-call-log-content {
         min-width: 0;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
+        margin-inline-start: 0.35rem;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -393,11 +394,11 @@
     }
 
     .settings-card {
-        @apply rounded-card border border-hairline bg-message-bubble p-4 shadow-none;
+        @apply rounded-card border border-hairline bg-surface-raised p-4 shadow-none;
     }
 
     .settings-row-group {
-        @apply overflow-hidden rounded-card border border-hairline bg-message-bubble shadow-none;
+        @apply overflow-hidden rounded-card border border-hairline bg-surface-raised shadow-none;
     }
 
     .settings-side-panel {
