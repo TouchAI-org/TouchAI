@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][double]$ClientX,
     [Parameter(Mandatory)][double]$ClientY,
     [Parameter(Mandatory)][double]$Distance,
-    [Parameter(Mandatory)][double]$Scale
+    [Parameter(Mandatory)][double]$Scale,
+    [string]$WindowTitle
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,8 +38,36 @@ public static class TouchAITestPointer {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr parameter);
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowTextLength(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int maximumLength);
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint count, Input[] inputs, int size);
+    public delegate bool EnumWindowsCallback(IntPtr window, IntPtr parameter);
+
+    public static IntPtr FindProcessWindow(uint processId, string windowTitle) {
+        IntPtr match = IntPtr.Zero;
+        EnumWindows((window, parameter) => {
+            uint windowProcessId;
+            GetWindowThreadProcessId(window, out windowProcessId);
+            if (windowProcessId != processId || !IsWindowVisible(window)) return true;
+
+            int length = GetWindowTextLength(window);
+            if (length == 0) return true;
+            var text = new System.Text.StringBuilder(length + 1);
+            GetWindowText(window, text, text.Capacity);
+            if (string.Equals(text.ToString(), windowTitle, StringComparison.Ordinal)) match = window;
+            return match == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return match;
+    }
 
     public static void Button(uint flags) {
         var input = new Input { Type = 0, Data = new InputData { Mouse = new Mouse { Flags = flags } } };
@@ -49,8 +78,20 @@ public static class TouchAITestPointer {
 '@
 
 [TouchAITestPointer]::SetProcessDPIAware() | Out-Null
-$testWindow = $testProcesses[0].MainWindowHandle
-if ($testWindow -eq [IntPtr]::Zero) { throw 'The E2E application has no main window.' }
+$testWindow = if ($WindowTitle) {
+    [TouchAITestPointer]::FindProcessWindow([uint32]$testProcesses[0].Id, $WindowTitle)
+} else {
+    $testProcesses[0].MainWindowHandle
+}
+if ($testWindow -eq [IntPtr]::Zero) {
+    if ($WindowTitle) { throw "Could not find the requested E2E window: $WindowTitle" }
+    throw 'The E2E application has no main window.'
+}
+$testWindowProcessId = [uint32]0
+[TouchAITestPointer]::GetWindowThreadProcessId($testWindow, [ref]$testWindowProcessId) | Out-Null
+if ($testWindowProcessId -ne [uint32]$testProcesses[0].Id) {
+    throw 'The requested E2E window does not belong to the test application.'
+}
 [TouchAITestPointer]::SetForegroundWindow($testWindow) | Out-Null
 if ([TouchAITestPointer]::GetForegroundWindow() -ne $testWindow) {
     throw 'The E2E application could not receive foreground input.'

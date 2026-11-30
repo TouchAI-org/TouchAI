@@ -30,6 +30,7 @@
     const PREVIEW_DESCRIPTION_LENGTH = 88;
     const END_TOLERANCE = 5;
     const PROGRAMMATIC_SCROLL_SETTLE_MS = 320;
+    const POINTER_SCROLL_INTENT_MS = 250;
     const RAIL_ITEM_SIZE = 14;
     const RAIL_VERTICAL_PADDING = 8;
     const RAIL_WAVE_SCALES = [1.5, 1.28, 1.12, 1.02] as const;
@@ -211,8 +212,10 @@
     let lastEmittedState = '';
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
+    let lastObservedScrollTop: number | null = null;
     let touchStartScrollTop = 0;
     let touchOwnsNestedScroll = false;
+    let pointerScrollIntentUntil = 0;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -362,6 +365,7 @@
     function measure(updateFollowing = false): void {
         const state = readState(updateFollowing);
         measuredState = state;
+        lastObservedScrollTop = state.scrollTop;
         updateActiveItem(state);
         railHeight.value = rail.value?.clientHeight ?? 0;
         emitState(state);
@@ -517,24 +521,45 @@
         const element = viewport.value;
         if (!element) return;
         // Virtualization and content growth also dispatch scroll. Only a position
-        // change within the same layout can revoke following without user input.
+        // change from an explicit gesture can revoke following.
         const layoutChanged =
             measuredState?.scrollHeight !== element.scrollHeight ||
             measuredState?.clientHeight !== element.clientHeight;
-        const positionChanged = measuredState?.scrollTop !== element.scrollTop;
-        const scrolledDown = element.scrollTop > (measuredState?.scrollTop ?? element.scrollTop);
-        // Returning to the live edge reads only the distance to the end, so growth
-        // in the same frame must not swallow it. Revoking still needs the guard
-        // below, because compensation moves the position down without user input.
-        const resuming = !following.value && scrolledDown;
-        if (!programmaticScroll && (resuming || (positionChanged && !layoutChanged))) {
-            if (scrolledDown) {
+        const previousScrollTop = lastObservedScrollTop ?? element.scrollTop;
+        const positionChanged = previousScrollTop !== element.scrollTop;
+        const scrolledDown = element.scrollTop > previousScrollTop;
+        lastObservedScrollTop = element.scrollTop;
+        if (!programmaticScroll) {
+            if (following.value) {
+                // Virtualizers move the position to keep their anchor and collapsing
+                // details resize the transcript. Neither is a user pause.
+                if (positionChanged && !scrolledDown && hasPointerScrollIntent()) {
+                    setFollowing(false);
+                }
+            } else if (scrolledDown) {
+                // Returning to the live edge reads only the distance to the end, so
+                // growth in the same frame must not swallow it.
                 readState(true);
-            } else {
-                setFollowing(false);
+                // A drag that just reached the end must not make the next
+                // virtualizer compensation look like another upward gesture.
+                if (following.value) pointerScrollIntentUntil = 0;
             }
         }
-        scheduleMeasure(false, layoutChanged);
+        const compensating = !programmaticScroll && positionChanged && !hasPointerScrollIntent();
+        const keepFollowing = following.value && (layoutChanged || compensating);
+        if (keepFollowing && !programmaticScroll) scrollToEndIfNeeded('auto');
+        lastObservedScrollTop = element.scrollTop;
+        scheduleMeasure(false, keepFollowing);
+    }
+
+    function hasPointerScrollIntent(): boolean {
+        return Date.now() <= pointerScrollIntentUntil;
+    }
+
+    function handleViewportPointerIntent(event: PointerEvent): void {
+        if (event.buttons === 0) return;
+        pointerScrollIntentUntil = Date.now() + POINTER_SCROLL_INTENT_MS;
+        interruptProgrammaticScroll();
     }
 
     function nestedScrollportOwns(target: EventTarget | null, direction: -1 | 0 | 1): boolean {
@@ -824,6 +849,7 @@
                     @wheel.passive="handleWheel"
                     @touchstart.passive="handleTouchStart"
                     @touchmove.passive="handleTouchMove"
+                    @pointermove.passive="handleViewportPointerIntent"
                     @keydown="handleViewportKeyboard"
                 >
                     <div

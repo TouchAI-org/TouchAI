@@ -110,9 +110,6 @@
         }
     },
     "src/views/SettingsView/components/General/SearchShortcutSettings.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 1
-        },
         "tailwindcss/no-custom-classname": {
             "count": 1
         }

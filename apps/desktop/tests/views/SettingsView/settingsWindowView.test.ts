@@ -46,6 +46,7 @@ const windowApiMock = vi.hoisted(() => ({
         minimize: vi.fn().mockResolvedValue(undefined),
         onResized: vi.fn().mockResolvedValue(() => undefined),
         startDragging: vi.fn().mockResolvedValue(undefined),
+        startResizeDragging: vi.fn().mockResolvedValue(undefined),
         unmaximize: vi.fn().mockResolvedValue(undefined),
     },
 }));
@@ -232,6 +233,7 @@ describe('user opens the settings window', () => {
         windowApiMock.currentWindow.onResized.mockClear();
         windowApiMock.currentWindow.onResized.mockResolvedValue(() => undefined);
         windowApiMock.currentWindow.startDragging.mockClear();
+        windowApiMock.currentWindow.startResizeDragging.mockClear();
         windowApiMock.currentWindow.unmaximize.mockClear();
     });
 
@@ -365,6 +367,39 @@ describe('user opens the settings window', () => {
         await content.trigger('mousedown', { button: 0, clientX: 400, clientY: 20 });
 
         expect(windowApiMock.currentWindow.startDragging).not.toHaveBeenCalled();
+    });
+
+    it('user resizes the settings window from the visible edges and corners', async () => {
+        const wrapper = mountSettingsWindow();
+
+        await vi.runAllTimersAsync();
+        await flushPromises();
+
+        const directions = [
+            ['north', 'North'],
+            ['north-east', 'NorthEast'],
+            ['east', 'East'],
+            ['south-east', 'SouthEast'],
+            ['south', 'South'],
+            ['south-west', 'SouthWest'],
+            ['west', 'West'],
+            ['north-west', 'NorthWest'],
+        ] as const;
+
+        expect(wrapper.findAll('[data-testid^="settings-resize-handle-"]')).toHaveLength(
+            directions.length
+        );
+
+        for (const [edge, direction] of directions) {
+            wrapper
+                .get(`[data-testid="settings-resize-handle-${edge}"]`)
+                .element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+            await flushPromises();
+
+            expect(windowApiMock.currentWindow.startResizeDragging).toHaveBeenLastCalledWith(
+                direction
+            );
+        }
     });
 
     it('user does not add an artificial delay before showing settings', async () => {

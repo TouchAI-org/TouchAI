@@ -56,7 +56,6 @@
         try {
             await runResultAction('copy_code', () => writeClipboardText(props.node.code));
             if (disposed) return false;
-            notify({ title: 'TouchAI', body: t('common.copied') });
             return true;
         } catch (error) {
             log.error('[MarkdownCodeBlock] Failed to copy code:', error);

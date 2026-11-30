@@ -67,7 +67,11 @@ export function createNativeWindowPresentation() {
             setSearchSurfaceShortcuts: (entries: { actionId: string; shortcut: string }[]) =>
                 native.shortcut.setSearchSurfaceShortcuts(entries),
         },
-        settings: { getShortcutStatus: () => native.shortcut.getShortcutStatus() },
+        settings: {
+            getShortcutStatus: () => native.shortcut.getShortcutStatus(),
+            startResizeDragging: (direction: Parameters<typeof current.startResizeDragging>[0]) =>
+                current.startResizeDragging(direction),
+        },
         tray: {
             showSearch: () => native.window.showSearchWindow(),
             openSettings: () => native.window.openSettingsWindow(),

@@ -89,7 +89,7 @@ describe('user copies a rendered code block', () => {
             }),
         ]);
         expect(telemetry.released).toEqual(['operation-1']);
-        expect(sendNotification).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+        expect(sendNotification).not.toHaveBeenCalled();
     });
 
     it('user sees a copy failure when the native clipboard rejects the write', async () => {
@@ -123,7 +123,7 @@ describe('user copies a rendered code block', () => {
             }
             expect(telemetry.events[0]?.attributes.result).toBe('success');
             expect(telemetry.released).toEqual(['operation-1']);
-            expect(sendNotification).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+            expect(sendNotification).not.toHaveBeenCalled();
         }
     );
 
@@ -185,7 +185,7 @@ describe('user copies a rendered code block', () => {
 
             expect(telemetry.events).toEqual([]);
             expect(telemetry.released).toEqual(['operation-1']);
-            expect(sendNotification).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+            expect(sendNotification).not.toHaveBeenCalled();
         }
     );
 });

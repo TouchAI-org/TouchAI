@@ -77,13 +77,13 @@ beforeEach(() => {
 });
 
 describe('user copies a piece of inline code by clicking it', () => {
-    it('user gets the inline code copied and told it worked', async () => {
+    it('user gets the inline code copied without a system notification', async () => {
         const wrapper = await mountContent();
 
         await click(appendCode(wrapper, 'pnpm test'));
 
         expect(clipboardWriteTextMock).toHaveBeenCalledWith('pnpm test');
-        expect(notifyMock).toHaveBeenCalledWith({ title: 'TouchAI', body: '已复制' });
+        expect(notifyMock).not.toHaveBeenCalled();
     });
 
     it('user gets the code copied without its surrounding whitespace', async () => {

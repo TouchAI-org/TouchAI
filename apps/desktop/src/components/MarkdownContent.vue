@@ -1257,10 +1257,6 @@
 
         try {
             await runResultAction('copy_code', () => writeClipboardText(text));
-            notify({
-                title: 'TouchAI',
-                body: t('common.copied'),
-            });
         } catch (error) {
             log.error('[MarkdownContent] Failed to copy inline code:', error);
             notify({
