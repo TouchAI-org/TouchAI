@@ -218,6 +218,54 @@ describe('user moves through the options with the arrow keys', () => {
     });
 });
 
+describe('user keeps writing in the composer while a question is open', () => {
+    it('user gets option letters typed instead of choosing an answer', async () => {
+        const composer = document.createElement('div');
+        composer.contentEditable = 'true';
+        composer.setAttribute('contenteditable', 'true');
+        composer.tabIndex = 0;
+        document.body.appendChild(composer);
+        composer.focus();
+        const wrapper = mountQuestions(twoQuestions);
+        const event = new KeyboardEvent('keydown', {
+            key: 'b',
+            bubbles: true,
+            cancelable: true,
+        });
+
+        composer.dispatchEvent(event);
+        await wrapper.vm.$nextTick();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.emitted('update:answers')).toBeUndefined();
+
+        wrapper.unmount();
+    });
+
+    it('user gets arrow keys kept for moving the caret instead of changing the question', async () => {
+        const composer = document.createElement('div');
+        composer.contentEditable = 'true';
+        composer.setAttribute('contenteditable', 'true');
+        composer.tabIndex = 0;
+        document.body.appendChild(composer);
+        composer.focus();
+        const wrapper = mountQuestions(twoQuestions, { currentIndex: 1 });
+        const event = new KeyboardEvent('keydown', {
+            key: 'ArrowLeft',
+            bubbles: true,
+            cancelable: true,
+        });
+
+        composer.dispatchEvent(event);
+        await wrapper.vm.$nextTick();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.emitted('update:currentIndex')).toBeUndefined();
+
+        wrapper.unmount();
+    });
+});
+
 describe('user reads a question with extra context', () => {
     it('user sees how far through the questions they are', () => {
         const wrapper = mountQuestions(twoQuestions);

@@ -17,6 +17,71 @@ describe('given a transient picker shares the composer surface', () => {
     });
 });
 
+describe('given search results own the pointer wheel', () => {
+    it('user given more results below when scrolling then keeps native list movement', () => {
+        const wrapper = mount(ResultPanel, {
+            attachTo: document.body,
+            slots: { default: '<button role="option">A choice</button>' },
+        });
+        const viewport = wrapper.get<HTMLElement>('[data-slot="result-panel-viewport"]').element;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 120 },
+            scrollHeight: { configurable: true, value: 480 },
+            scrollTop: { configurable: true, value: 80, writable: true },
+        });
+
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'deltaY', { value: 60 });
+        viewport.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.emitted('wheel')).toHaveLength(1);
+        expect(viewport.style.transform).toBe('');
+    });
+
+    it('user given the final result when scrolling farther then stays in the list with a horizontal nudge', () => {
+        const wrapper = mount(ResultPanel, {
+            attachTo: document.body,
+            slots: { default: '<button role="option">A choice</button>' },
+        });
+        const viewport = wrapper.get<HTMLElement>('[data-slot="result-panel-viewport"]').element;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 120 },
+            scrollHeight: { configurable: true, value: 480 },
+            scrollTop: { configurable: true, value: 360, writable: true },
+        });
+
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'deltaY', { value: 60 });
+        viewport.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(wrapper.emitted('wheel')).toHaveLength(1);
+        expect(viewport.classList).toContain('overscroll-contain');
+        expect(viewport.style.transform).toContain('translateX(-5px)');
+    });
+
+    it('user given the first result when scrolling upward then stays in the list with the opposite horizontal nudge', () => {
+        const wrapper = mount(ResultPanel, {
+            attachTo: document.body,
+            slots: { default: '<button role="option">A choice</button>' },
+        });
+        const viewport = wrapper.get<HTMLElement>('[data-slot="result-panel-viewport"]').element;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 120 },
+            scrollHeight: { configurable: true, value: 480 },
+            scrollTop: { configurable: true, value: 0, writable: true },
+        });
+
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'deltaY', { value: -60 });
+        viewport.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(viewport.style.transform).toContain('translateX(5px)');
+    });
+});
+
 describe('given a result surface receives content from its caller', () => {
     it('user given a growing result viewport after selecting the first choice then keeps that choice fully visible', async () => {
         class ResizeObserverStub {

@@ -19,7 +19,7 @@
                     :data-no-i18n="isSummaryPayload ? 'true' : undefined"
                     :translate="isSummaryPayload ? 'no' : undefined"
                 >
-                    {{ ` ${displaySummary}` }}
+                    {{ displaySummary }}
                 </span>
                 <span v-if="providerName || durationText" class="tool-call-log-tail">
                     <StatusPill

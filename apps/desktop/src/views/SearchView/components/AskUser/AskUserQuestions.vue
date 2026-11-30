@@ -739,7 +739,13 @@
         const target = e.target as HTMLElement | null;
         if (!target) return;
         const tag = target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return;
+        if (
+            tag === 'INPUT' ||
+            tag === 'TEXTAREA' ||
+            target.isContentEditable ||
+            target.closest('[contenteditable="true"]')
+        )
+            return;
         const code = e.key;
         const idx = /^[a-z]$/i.test(code)
             ? code.toUpperCase().charCodeAt(0) - 65
@@ -759,13 +765,41 @@
         }
     }
 
+    function handleWindowKey(e: KeyboardEvent): void {
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+
+        const target = e.target instanceof HTMLElement ? e.target : null;
+        const belongsToPanel = Boolean(target && rootRef.value?.contains(target));
+        const usesNativeControl = Boolean(
+            target?.closest('button, input, textarea, select, a[href], [contenteditable="true"]')
+        );
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.repeat) return;
+            if (isSkippable.value && !props.submitOnSelect) handleSkip();
+            else emit('cancel');
+            return;
+        }
+
+        if (e.key === 'Enter') {
+            if (belongsToPanel && usesNativeControl) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat) handleContinue();
+            return;
+        }
+
+        handleOptionShortcut(e);
+        if (!e.defaultPrevented) handleNavKey(e);
+    }
+
     onMounted(() => {
-        document.addEventListener('keydown', handleOptionShortcut);
-        document.addEventListener('keydown', handleNavKey);
+        window.addEventListener('keydown', handleWindowKey, true);
     });
     onUnmounted(() => {
-        document.removeEventListener('keydown', handleOptionShortcut);
-        document.removeEventListener('keydown', handleNavKey);
+        window.removeEventListener('keydown', handleWindowKey, true);
     });
 
     // -- Keyboard navigation (arrow keys, Home/End) --
@@ -787,11 +821,17 @@
     }
 
     function handleNavKey(e: KeyboardEvent): void {
-        const target = e.target as HTMLElement;
+        const target = e.target instanceof HTMLElement ? e.target : document.body;
         const isTextInput =
             target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+        const belongsToPanel = rootRef.value?.contains(target) ?? false;
+        const usesTextEditing = Boolean(
+            target.closest('input, textarea, select, [contenteditable="true"]')
+        );
 
-        if (isTextInput && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+
+        if (usesTextEditing && !belongsToPanel) return;
 
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             e.preventDefault();

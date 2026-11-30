@@ -75,6 +75,7 @@
 
     .touchai-markdown .link-node:hover {
         color: var(--color-link-hover);
+        text-decoration: none;
     }
 
     .touchai-markdown .inline-code-node,

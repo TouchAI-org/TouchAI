@@ -11,7 +11,7 @@
             <div class="tool-call-log-line">
                 <span :class="['tool-call-log-verb', verbClass]">{{ stateLabel }}</span>
                 <span class="tool-call-log-content" data-no-i18n="true" translate="no">
-                    {{ ` ${approval.command}` }}
+                    {{ approval.command }}
                 </span>
             </div>
         </div>

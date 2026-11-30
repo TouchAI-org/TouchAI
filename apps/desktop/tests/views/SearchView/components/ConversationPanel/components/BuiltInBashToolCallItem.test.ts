@@ -188,6 +188,20 @@ describe('user reviews a bash command in the conversation', () => {
         expect(tail.get('.tool-call-log-duration').text()).toBe('(2s)');
     });
 
+    it('user sees a pointer over the expandable command summary', () => {
+        const wrapper = mount(BuiltInBashToolCallItem, {
+            props: {
+                toolCall: createToolCall(),
+                verbText: 'Executed',
+                summaryText: 'Write-Output "done"',
+                durationText: null,
+            },
+        });
+
+        expect(wrapper.get('.tool-call-log-button').classes()).toContain('cursor-pointer');
+        expect(wrapper.get('.tool-call-log-content').classes()).toContain('cursor-pointer');
+    });
+
     it('user auto-collapses after execution finishes when the user has not overridden the state', async () => {
         const wrapper = mount(BuiltInBashToolCallItem, {
             props: {

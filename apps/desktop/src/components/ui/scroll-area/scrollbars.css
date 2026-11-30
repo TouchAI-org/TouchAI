@@ -77,7 +77,9 @@
     }
 
     /* The conversation uses its message rail instead of an outer scrollbar.
-     * Only the marked scrollport opts out; code and tables keep their own thumbs. */
+     * Auto-sized widget documents also opt out so their shell reserves no gutter.
+     * Only the marked scrollport opts out; nested code, tables and tool output keep
+     * their own thumbs. */
     [data-scrollbar='hidden'] {
         scrollbar-width: none !important;
         scrollbar-gutter: auto !important;

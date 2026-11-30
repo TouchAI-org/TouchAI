@@ -83,6 +83,7 @@ function mountScroller(
         followOutput?: boolean;
         smooth?: boolean;
         scrollerItems?: MessageScrollerItem[];
+        slotHtml?: string;
     } = {}
 ) {
     const scrollerItems = options.scrollerItems ?? items;
@@ -98,9 +99,13 @@ function mountScroller(
             smooth: options.smooth ?? false,
         },
         slots: {
-            default: scrollerItems
-                .map((item) => `<div data-message-scroller-item="${item.id}">${item.label}</div>`)
-                .join(''),
+            default:
+                options.slotHtml ??
+                scrollerItems
+                    .map(
+                        (item) => `<div data-message-scroller-item="${item.id}">${item.label}</div>`
+                    )
+                    .join(''),
         },
     });
 }
@@ -844,6 +849,103 @@ describe('user follows streamed output', () => {
 
         expect(scrollTo).not.toHaveBeenCalled();
         expect(viewport.scrollTop).toBe(590);
+    });
+
+    it('user scrolling a nested output region keeps following new conversation output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            slotHtml: '<div id="nested-output" style="overflow-y:auto"><p>Long output</p></div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const nestedOutput = wrapper.get<HTMLElement>('#nested-output').element;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        Object.defineProperties(nestedOutput, {
+            clientHeight: { configurable: true, value: 100 },
+            scrollHeight: { configurable: true, value: 300 },
+            scrollTop: { configurable: true, value: 100, writable: true },
+        });
+        const scrollTo = stubScrollTo(viewport);
+        await settleLayout();
+        scrollTo.mockClear();
+
+        nestedOutput.dispatchEvent(new WheelEvent('wheel', { deltaY: -20, bubbles: true }));
+        nestedOutput.scrollTop -= 20;
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
+    });
+
+    it('user moving a nested output region with the keyboard keeps following new conversation output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            slotHtml:
+                '<div id="nested-output" style="overflow-y:auto" tabindex="0">Long output</div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const nestedOutput = wrapper.get<HTMLElement>('#nested-output').element;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        Object.defineProperties(nestedOutput, {
+            clientHeight: { configurable: true, value: 100 },
+            scrollHeight: { configurable: true, value: 300 },
+            scrollTop: { configurable: true, value: 100, writable: true },
+        });
+        const scrollTo = stubScrollTo(viewport);
+        await settleLayout();
+        scrollTo.mockClear();
+
+        nestedOutput.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
+        );
+        nestedOutput.scrollTop -= 20;
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
+    });
+
+    it('user moving a nested output region by touch keeps following new conversation output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            slotHtml: '<div id="nested-output" style="overflow-y:auto">Long output</div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const nestedOutput = wrapper.get<HTMLElement>('#nested-output').element;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        Object.defineProperties(nestedOutput, {
+            clientHeight: { configurable: true, value: 100 },
+            scrollHeight: { configurable: true, value: 300 },
+            scrollTop: { configurable: true, value: 100, writable: true },
+        });
+        const scrollTo = stubScrollTo(viewport);
+        await settleLayout();
+        scrollTo.mockClear();
+
+        nestedOutput.dispatchEvent(new Event('touchstart', { bubbles: true }));
+        nestedOutput.scrollTop -= 20;
+        nestedOutput.dispatchEvent(new Event('touchmove', { bubbles: true }));
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
     });
 
     it.each([1, 8])(

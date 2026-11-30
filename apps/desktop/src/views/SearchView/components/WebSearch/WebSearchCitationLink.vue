@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
     import { LinkNode, type LinkNodeProps } from 'markstream-vue';
-    import { computed, inject } from 'vue';
+    import { computed, inject, provide, ref } from 'vue';
 
     import { isExternalHttpUrl, WEB_SEARCH_CITATIONS_KEY } from './citations';
     import WebSearchCitation from './WebSearchCitation.vue';
@@ -31,6 +31,7 @@
     const props = defineProps<Props>();
 
     const registry = inject(WEB_SEARCH_CITATIONS_KEY, null);
+    provide('markstreamShowTooltips', ref(false));
 
     /** Search citations keep their source preview; other links keep renderer sanitization. */
     const matchedSource = computed(() => {

@@ -36,7 +36,7 @@
             :role="listId ? 'listbox' : undefined"
             :aria-label="listLabel"
             :aria-busy="state?.kind === 'loading' || busy"
-            class="flex min-h-0 overflow-x-hidden overflow-y-auto"
+            class="flex min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
             :class="[
                 floating ? 'w-full px-2' : 'mx-1 rounded-lg bg-search-surface p-2',
                 layout === 'grid' ? 'items-start' : 'flex-col',
@@ -50,7 +50,7 @@
                     floating || viewportPadding === undefined ? undefined : `${viewportPadding}px`,
             }"
             @scroll.passive="emit('scroll', $event)"
-            @wheel="emit('wheel', $event)"
+            @wheel="handleWheel"
             @click.self="emit('blankClick')"
         >
             <div
@@ -92,7 +92,9 @@
 </template>
 
 <script setup lang="ts">
+    import { useMotion } from '@composables/useMotion';
     import { useScrollFade } from '@composables/useScrollFade';
+    import { animate } from 'motion-v';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -106,6 +108,8 @@
     import type { ResultPanelShortcut, ResultPanelState } from './types';
 
     defineOptions({ name: 'UiResultPanel' });
+
+    const BOUNDARY_BOUNCE_DISTANCE_PX = 5;
 
     const props = withDefaults(
         defineProps<{
@@ -156,6 +160,8 @@
     const panelElement = ref<HTMLElement | null>(null);
     const footerElement = ref<HTMLElement | null>(null);
     const viewport = ref<HTMLElement | null>(null);
+    const { reducedMotion } = useMotion();
+    let boundaryBounce: ReturnType<typeof animate> | null = null;
     const { scrollFadeStyle } = useScrollFade(
         computed(() => (props.floating ? viewport.value : null)),
         RESULT_SCROLL_FADE_SIZE
@@ -184,6 +190,61 @@
         if (!props.preserveFocus) return;
         event.preventDefault();
         event.stopPropagation();
+    }
+
+    function stopBoundaryBounce(resetTransform = true) {
+        boundaryBounce?.stop();
+        boundaryBounce = null;
+        const element = viewport.value;
+        if (!element || !resetTransform) return;
+        element.style.removeProperty('transform');
+        delete element.dataset.boundaryBounce;
+    }
+
+    function bounceAtBoundary(direction: -1 | 1) {
+        const element = viewport.value;
+        if (!element || reducedMotion.value) return;
+
+        stopBoundaryBounce();
+        const distance = direction * BOUNDARY_BOUNCE_DISTANCE_PX;
+        element.dataset.boundaryBounce = direction < 0 ? 'end' : 'start';
+        element.style.transform = `translateX(${distance}px)`;
+        boundaryBounce = animate(distance, 0, {
+            type: 'spring',
+            stiffness: 520,
+            damping: 32,
+            mass: 0.55,
+            onUpdate: (value) => {
+                element.style.transform = `translateX(${value}px)`;
+            },
+            onComplete: () => {
+                boundaryBounce = null;
+                element.style.removeProperty('transform');
+                delete element.dataset.boundaryBounce;
+            },
+        });
+    }
+
+    function handleWheel(event: WheelEvent) {
+        emit('wheel', event);
+        if (
+            event.defaultPrevented ||
+            event.ctrlKey ||
+            event.deltaY === 0 ||
+            Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ) {
+            return;
+        }
+
+        const element = viewport.value;
+        if (!element) return;
+        const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+        const atStart = element.scrollTop <= 0.5;
+        const atEnd = element.scrollTop >= maxScrollTop - 0.5;
+        if ((event.deltaY < 0 && atStart) || (event.deltaY > 0 && atEnd)) {
+            event.preventDefault();
+            bounceAtBoundary(event.deltaY > 0 ? -1 : 1);
+        }
     }
 
     function getContentHeight(): number {
@@ -246,5 +307,8 @@
         },
         { flush: 'post', immediate: true }
     );
-    onBeforeUnmount(() => viewportResizeObserver?.disconnect());
+    onBeforeUnmount(() => {
+        viewportResizeObserver?.disconnect();
+        stopBoundaryBounce(false);
+    });
 </script>

@@ -212,6 +212,7 @@
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
     let touchStartScrollTop = 0;
+    let touchOwnsNestedScroll = false;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -536,26 +537,62 @@
         scheduleMeasure(false, layoutChanged);
     }
 
+    function nestedScrollportOwns(target: EventTarget | null, direction: -1 | 0 | 1): boolean {
+        const viewportElement = viewport.value;
+        let element = target instanceof Element ? target : null;
+
+        while (element && element !== viewportElement) {
+            if (element instanceof HTMLElement) {
+                const overflowY = getComputedStyle(element).overflowY;
+                if (/(auto|scroll)/.test(overflowY)) {
+                    const maximum = Math.max(0, element.scrollHeight - element.clientHeight);
+                    const hasRoom =
+                        direction === 0 ||
+                        (direction < 0 && element.scrollTop > 0.5) ||
+                        (direction > 0 && element.scrollTop < maximum - 0.5);
+                    if (maximum > 1 && hasRoom) return true;
+                }
+            }
+            element = element.parentElement;
+        }
+
+        return false;
+    }
+
     function handleWheel(event: WheelEvent): void {
+        const direction = event.deltaY < 0 ? -1 : event.deltaY > 0 ? 1 : 0;
+        if (nestedScrollportOwns(event.target, direction)) return;
         interruptProgrammaticScroll();
         if (event.deltaY < 0) setFollowing(false);
         else if (event.deltaY > 0 && readState().atEnd) setFollowing(true);
     }
 
-    function handleTouchStart(): void {
+    function handleTouchStart(event: TouchEvent): void {
+        touchOwnsNestedScroll = nestedScrollportOwns(event.target, 0);
+        if (touchOwnsNestedScroll) return;
         interruptProgrammaticScroll();
         touchStartScrollTop = viewport.value?.scrollTop ?? 0;
     }
 
     function handleTouchMove(): void {
         const element = viewport.value;
-        if (element && element.scrollTop < touchStartScrollTop) {
+        if (!touchOwnsNestedScroll && element && element.scrollTop < touchStartScrollTop) {
             setFollowing(false);
         }
     }
 
     function handleViewportKeyboard(event: KeyboardEvent): void {
         const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+        const direction: -1 | 0 | 1 =
+            event.key === 'ArrowUp' ||
+            event.key === 'PageUp' ||
+            event.key === 'Home' ||
+            (event.key === ' ' && event.shiftKey)
+                ? -1
+                : ['ArrowDown', 'PageDown', 'End', ' '].includes(event.key)
+                  ? 1
+                  : 0;
+        if (nestedScrollportOwns(event.target, direction)) return;
         if (scrollKeys.includes(event.key)) {
             interruptProgrammaticScroll();
         }

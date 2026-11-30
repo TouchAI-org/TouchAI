@@ -51,6 +51,13 @@ async function revealScrollbar(frame: InstanceType<typeof JSDOM>, content: HTMLE
 afterEach(() => frames.splice(0).forEach((frame) => frame.window.close()));
 
 describe('given a generated widget is updated in its isolated execution frame', () => {
+    it('user gets widget edges aligned without an outer scrollbar gutter', () => {
+        const frame = createFrame();
+        const html = frame.window.document.documentElement;
+
+        expect(html.getAttribute('data-scrollbar')).toBe('hidden');
+    });
+
     it('user keeps scrolling an updated widget and its scrollbar remains visible', async () => {
         const frame = createFrame();
         render(frame, 'first', []);
