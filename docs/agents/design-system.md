@@ -161,7 +161,10 @@ per-frame tree scans or thumb measurements.
 
 The same stylesheet enters code Shadow DOM. An inline build of the same Motion
 controller enters opaque widget frames without adding network resources or changing
-their sandbox/CSP. Widget motion preferences follow the owning window.
+their sandbox/CSP. The opaque widget document root is an explicit exception: the
+parent iframe is measured from the widget content, so its outer scrollbar is hidden
+and reserves no gutter. Scrollports inside generated content keep the shared skin.
+Widget motion preferences follow the owning window.
 
 Ordinary Markdown code follows its content height. Code over 80 lines has an explicit
 40-line preview and a Show more control; expansion retains the original copy action.

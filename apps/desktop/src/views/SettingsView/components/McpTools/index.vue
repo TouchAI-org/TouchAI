@@ -377,7 +377,7 @@
 <template>
     <AlertMessage ref="alertMessage" />
 
-    <div class="flex h-full bg-white">
+    <div class="flex h-full bg-settings-surface">
         <!-- 左侧面板：服务器列表 -->
         <!-- 保留列表实例，让空状态按钮复用现有的新建流程。 -->
         <div

@@ -4,7 +4,7 @@
     <div :class="ROOT_CLASS">
         <button
             type="button"
-            class="tool-call-log-button"
+            class="tool-call-log-button cursor-pointer"
             :aria-expanded="isExpanded"
             @click="handleSummaryClick"
         >
@@ -12,11 +12,11 @@
                 <span class="tool-call-log-verb">{{ verbText }}</span>
                 <span
                     v-if="summaryText"
-                    class="tool-call-log-content"
+                    class="tool-call-log-content cursor-pointer"
                     data-no-i18n="true"
                     translate="no"
                 >
-                    {{ ` ${summaryText}` }}
+                    {{ summaryText }}
                 </span>
                 <span v-if="displayDurationText" class="tool-call-log-tail">
                     <span class="tool-call-log-duration" data-no-i18n="true" translate="no">
@@ -618,7 +618,7 @@
         border: 0;
         background: transparent;
         text-align: left;
-        cursor: default;
+        cursor: pointer;
         font: inherit;
         color: inherit;
     }
@@ -659,7 +659,7 @@
     }
 
     .tool-call-log-content {
-        cursor: text;
+        cursor: pointer;
         user-select: text;
         -webkit-user-select: text;
     }

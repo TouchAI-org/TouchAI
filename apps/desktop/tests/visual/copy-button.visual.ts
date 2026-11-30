@@ -7,6 +7,31 @@ test('user copying content sees the check morph in and the copy icon return afte
 
     const button = page.locator('[data-copy-button]');
     await expect(button).toBeVisible();
+    await button.evaluate((element) => {
+        const target = window as Window & {
+            __copyMotionSamples?: Array<{ opacity: number; transform: string }>;
+        };
+        target.__copyMotionSamples = [];
+        let startedAt: number | undefined;
+        const capture = (timestamp: number) => {
+            startedAt ??= timestamp;
+            const icon = element.querySelector<HTMLElement>('[data-copy-state="copied"]');
+            if (!icon) return;
+            const style = getComputedStyle(icon);
+            target.__copyMotionSamples?.push({
+                opacity: Number.parseFloat(style.opacity),
+                transform: style.transform,
+            });
+            if (timestamp - startedAt < 250) requestAnimationFrame(capture);
+        };
+
+        const observer = new MutationObserver(() => {
+            if (startedAt === undefined && element.querySelector('[data-copy-state="copied"]')) {
+                requestAnimationFrame(capture);
+            }
+        });
+        observer.observe(element, { childList: true, subtree: true });
+    });
     await button.click();
 
     await expect(button).toHaveAttribute('aria-label', 'Copied');
@@ -15,6 +40,19 @@ test('user copying content sees the check morph in and the copy icon return afte
     await expect(copiedIcon).toHaveCSS('opacity', '1');
     await expect(copiedIcon).toHaveCSS('color', 'rgb(21, 128, 61)');
     await page.screenshot({ path: testInfo.outputPath('copy-success.png') });
+
+    await page.waitForTimeout(500);
+    const motionSamples = await page.evaluate(() => {
+        const target = window as Window & {
+            __copyMotionSamples?: Array<{ opacity: number; transform: string }>;
+        };
+        return target.__copyMotionSamples ?? [];
+    });
+    expect(
+        motionSamples.some(
+            ({ opacity, transform }) => opacity < 1 || (transform !== 'none' && transform !== '')
+        )
+    ).toBe(true);
 
     await expect(button).toHaveAttribute('aria-label', 'Copy', { timeout: 3000 });
     await expect(button.locator('[data-copy-state="copy"]')).toBeVisible();

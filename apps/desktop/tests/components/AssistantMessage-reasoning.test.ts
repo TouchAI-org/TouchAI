@@ -542,6 +542,7 @@ describe('user reads the reasoning behind an answer', () => {
             ],
         });
         const buttons = wrapper.findAll('.reasoning-section button');
+        expect(buttons.every((button) => button.classes().includes('cursor-pointer'))).toBe(true);
         expect(buttons[0]!.find('.reasoning-label-content').text()).toBe('Thought');
         expect(buttons[1]!.find('.reasoning-label-content').text()).toBe('Thinking');
         expect(buttons[1]!.find('.reasoning-duration').text()).toBe('(1s)');

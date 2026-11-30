@@ -67,6 +67,16 @@ for (const width of [420, 750]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/iframe.html?id=primitives-scrollbars--all-surfaces&viewMode=story');
         const widget = page.frameLocator('[data-touchai-widget-frame]');
+        const widgetDocument = widget.locator('html');
+        await expect(widgetDocument).toHaveAttribute('data-scrollbar', 'hidden', {
+            timeout: 15_000,
+        });
+        expect(
+            await widgetDocument.evaluate((element) => ({
+                width: getComputedStyle(element, '::-webkit-scrollbar').width,
+                gutter: getComputedStyle(element).scrollbarGutter,
+            }))
+        ).toEqual({ width: '0px', gutter: 'auto' });
         const regions = [
             page.getByRole('textbox', { name: 'Draft' }),
             widget.locator('#widget-code'),

@@ -52,12 +52,14 @@
     }
 
     .inline-link:hover,
+    .inline-link[data-preview-active],
     .inline-link:has(:deep(a:focus-visible)),
     .inline-link:has(:deep([data-state='open'])) {
         background-size: 100% 1px;
     }
 
     .inline-link:hover :deep(a),
+    .inline-link[data-preview-active] :deep(a),
     .inline-link:has(:deep(a:focus-visible)) :deep(a),
     .inline-link:has(:deep([data-state='open'])) :deep(a) {
         color: var(--color-link-hover);

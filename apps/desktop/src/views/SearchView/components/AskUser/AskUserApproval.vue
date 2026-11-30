@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import { nextTick, onMounted, ref, useId } from 'vue';
+    import { onMounted, onUnmounted, ref, useId } from 'vue';
 
     import type { ToolApprovalDecisionRequest } from '@/app/api/tools/decisions';
     import { Button } from '@/components/ui/button';
@@ -33,9 +33,28 @@
         emit('decide', props.requestId, approved);
     }
 
+    function ownsKeyFromGlobalScope(event: KeyboardEvent): boolean {
+        const target = event.target;
+        if (!(target instanceof HTMLElement) || target === root.value) return true;
+        if (!root.value?.contains(target)) return true;
+
+        return !target.closest(
+            'button, input, textarea, select, a[href], [contenteditable="true"]'
+        );
+    }
+
     function handleKey(event: KeyboardEvent) {
-        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
-        if (!['Enter', 'Escape', ' '].includes(event.key)) return;
+        if (
+            event.defaultPrevented ||
+            event.isComposing ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+        )
+            return;
+        if (!['Enter', 'Escape'].includes(event.key)) return;
+        if (event.key === 'Enter' && !ownsKeyFromGlobalScope(event)) return;
+
         event.stopPropagation();
         if (event.repeat) {
             event.preventDefault();
@@ -44,14 +63,18 @@
         if (event.key === 'Escape') {
             event.preventDefault();
             decide(false);
-        } else if (event.key === 'Enter' && event.target === root.value) {
+        } else {
             event.preventDefault();
             decide(true);
         }
     }
 
     onMounted(() => {
-        void nextTick(() => root.value?.focus({ preventScroll: true }));
+        window.addEventListener('keydown', handleKey, true);
+    });
+
+    onUnmounted(() => {
+        window.removeEventListener('keydown', handleKey, true);
     });
 </script>
 
@@ -64,7 +87,6 @@
         :aria-describedby="request.description || request.reason ? descriptionId : undefined"
         class="composer-panel flex flex-col overflow-hidden font-serif outline-none"
         :style="{ maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px` }"
-        @keydown="handleKey"
     >
         <div class="custom-scrollbar-thin min-h-0 overflow-y-auto">
             <div class="flex items-start gap-3 px-6 pt-5 pb-4">
