@@ -143,7 +143,9 @@ message viewport is an explicit exception: `data-scrollbar="hidden"` hides its o
 bar and removes the gutter while preserving native wheel, touch and keyboard scrolling.
 It uses the message navigation rail; nested code, tables and tool output retain the
 shared scrollbar. AskUser question lists use the same opt-out to keep their left and
-right insets equal while retaining wheel, touch and keyboard scrolling. The activity
+right insets equal while retaining wheel, touch and keyboard scrolling. File and skill
+result panels also hide the viewport scrollbar so selected rows keep equal side insets
+in both compact and expanded layouts. The activity
 owner skips hidden bars.
 
 `ScrollbarHost` installs one activity owner per document. Motion for Vue fades the
@@ -183,8 +185,15 @@ validation errors, window edges and elevation remain separate from focus.
 
 Shortcut recorders capture key combinations, so they show focus through a fill
 instead of a text-field underline. Fixed shortcut values have no border.
+The settings sidebar uses the filled search field: the whole field changes fill on
+focus, with a visible caret and no bottom stroke. Popover search fields stay bare.
 In the search routing diagram, the provider menu fits its names and gives each
 compact row an inset on both sides; ordinary settings selects keep their field width.
+
+An expanded live thought follows the rendered Markdown until the reader scrolls up;
+returning to the end resumes following. Finished thoughts start at the first line
+on review unless the reader has already chosen a position. Folding a thought keeps
+that position; automatic scrolling does not count as reading.
 
 Conversation prose, reasoning text and literal command/output text are selectable.
 Use `select-text` on the text owner and keep title bars, buttons, labels, status

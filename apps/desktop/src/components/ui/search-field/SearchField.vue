@@ -13,14 +13,7 @@
 
     import { cn } from '@/lib/utils';
 
-    /*
-     * The search field at the top of a popover.
-     *
-     * The session history and the model picker carried byte-identical copies of
-     * this markup. It is deliberately not a box: no fill, no rule, no border.
-     * The icon, placeholder and caret identify the field; its background stays
-     * transparent during hover and focus in both panels.
-     */
+    // Popover fields are bare; the settings sidebar uses a fill to show focus.
     const SEARCH_FIELD_CLASS =
         'flex min-w-0 items-center gap-2 rounded-control px-3 py-2 font-serif transition-colors';
 
@@ -29,6 +22,7 @@
         placeholder?: string;
         class?: HTMLAttributes['class'];
         inputClass?: HTMLAttributes['class'];
+        variant?: 'bare' | 'filled';
     }
 
     const props = withDefaults(defineProps<Props>(), {
@@ -36,6 +30,7 @@
         placeholder: '',
         class: '',
         inputClass: '',
+        variant: 'bare',
     });
 
     const emit = defineEmits<{
@@ -70,17 +65,26 @@
 </script>
 
 <template>
-    <label data-slot="search-field" :class="cn(SEARCH_FIELD_CLASS, props.class)">
+    <label
+        data-slot="search-field"
+        :class="
+            cn(
+                SEARCH_FIELD_CLASS,
+                props.variant === 'filled' && 'bg-surface-sunken focus-within:bg-focus-surface',
+                props.class
+            )
+        "
+    >
         <AppIcon name="search" class="size-3.5 shrink-0 text-text-tertiary" />
         <input
             ref="inputElement"
+            type="text"
             v-bind="delegatedAttrs"
             :value="props.modelValue"
-            type="text"
             :placeholder="props.placeholder"
             :class="
                 cn(
-                    'min-w-0 flex-1 border-0 bg-transparent text-xs text-text-primary outline-none placeholder:text-text-tertiary',
+                    'min-w-0 flex-1 appearance-none border-0 bg-transparent text-xs text-text-primary outline-none placeholder:text-text-tertiary [&::-webkit-search-cancel-button]:appearance-none',
                     props.inputClass
                 )
             "

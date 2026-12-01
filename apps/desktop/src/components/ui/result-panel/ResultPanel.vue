@@ -32,6 +32,7 @@
             :id="listId"
             :ref="assignViewport"
             data-slot="result-panel-viewport"
+            data-scrollbar="hidden"
             :data-scroll-fade="floating ? '' : undefined"
             :role="listId ? 'listbox' : undefined"
             :aria-label="listLabel"
