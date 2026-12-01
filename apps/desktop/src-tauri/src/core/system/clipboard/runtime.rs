@@ -24,6 +24,7 @@ use super::{
     },
     image::{hash_value, push_unique, split_clipboard_file_paths, ClipboardImageCache},
     payload::{build_snapshot_id, ClipboardPayload, ClipboardPayloadFragment, ClipboardSnapshot},
+    write::copy_text,
 };
 
 const MAX_HTML_IMAGE_RESOLUTIONS: usize = 20;
@@ -203,14 +204,18 @@ impl ClipboardRuntime {
 
     /// 将文本写入系统剪贴板并刷新内部快照。
     pub fn write_text(&self, text: String) -> Result<(), String> {
-        self.inner
-            .context
-            .lock()
-            .map_err(|error| error.to_string())?
-            .set_text(text)
-            .map_err(|error| error.to_string())?;
-        self.refresh_latest_snapshot(ClipboardSnapshotReadMode::Observe)?;
-        Ok(())
+        copy_text(
+            text,
+            |text| {
+                self.inner
+                    .context
+                    .lock()
+                    .map_err(|error| error.to_string())?
+                    .set_text(text)
+                    .map_err(|error| error.to_string())
+            },
+            || self.refresh_latest_snapshot(ClipboardSnapshotReadMode::Observe),
+        )
     }
 
     /// 授权下一次窗口 focus 尝试快捷键 auto-paste。
