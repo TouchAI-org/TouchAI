@@ -459,6 +459,10 @@ high. Stacked descriptions wrap to their full length instead of truncating, whil
 24px option key stays centred on the title line. Their scroll viewport has no visible scrollbar or reserved gutter, and the
 footer remains outside it, with 12px above and 20px below its actions. Page navigation
 and progress sit on the left with left/right arrows, Skip and Continue on the right.
+The arrow buttons and Left/Right keys browse pages, including unanswered ones, without
+changing answers or submitting. With focus in the empty composer, Down focuses the
+first choice and Up the last. Drafts retain
+their caret keys, as does a typed custom answer when moving left or right.
 Skip shows bare `Esc` text; Continue shows a bare Return icon. Neither has a keycap
 background, including at narrow widths. Escape skips only the current question;
 held keys and active IME composition cannot skip another question. Direct confirmation
