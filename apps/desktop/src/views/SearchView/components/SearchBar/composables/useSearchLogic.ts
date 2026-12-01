@@ -372,9 +372,12 @@ export function useSearchInput(
             onFocus: ({ editor: focusedEditor }) =>
                 refreshAutocomplete(focusedEditor as Editor, true),
             editorProps: {
-                attributes: {
+                attributes: ({ doc }) => ({
                     class: 'tiptap',
-                },
+                    'data-composer-empty': String(
+                        doc.childCount === 1 && doc.firstChild?.content.size === 0
+                    ),
+                }),
                 handleKeyDown: (_view, event) => handleEditorKeyDown(event),
                 handleDOMEvents: {
                     compositionend() {

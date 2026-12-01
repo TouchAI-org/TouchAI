@@ -2,6 +2,69 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(60_000);
 
+test('user given an empty focused composer can navigate questions and choices without clicking the panel', async ({
+    page,
+}) => {
+    await page.goto(
+        '/iframe.html?id=views-searchview-compact-controls--reference-questions&viewMode=story'
+    );
+    const panel = page.locator('.ask-user-questions-root');
+    const composer = page.locator('[data-testid="search-editor-host"] [contenteditable="true"]');
+    const question = panel.getByRole('heading');
+    await expect(panel).toBeVisible({ timeout: 30_000 });
+    await expect(question).toHaveText('你希望使用哪种身份验证方式？');
+    await composer.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(question).toHaveText('需要支持哪些登录方式？');
+    await page.keyboard.press('ArrowLeft');
+    await expect(question).toHaveText('你希望使用哪种身份验证方式？');
+    await composer.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(panel.getByRole('textbox')).toBeFocused();
+    await composer.focus();
+    await page.keyboard.press('ArrowDown');
+    const first = panel.getByRole('radio', { name: 'Session Cookie' });
+    const second = panel.getByRole('radio', { name: 'JWT Bearer' });
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(second).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(first).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(question).toHaveText('需要支持哪些登录方式？');
+    await page.keyboard.press('ArrowRight');
+    await expect(question).toHaveText('登录状态需要保留多久？');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('output')).toBeEmpty();
+    await panel.getByRole('button', { name: '返回', exact: true }).click();
+    await panel.getByRole('button', { name: '返回', exact: true }).click();
+    await expect(first).toHaveAttribute('aria-checked', 'true');
+});
+
+test('user given a draft or a custom answer can move the caret without leaving the question', async ({
+    page,
+}) => {
+    await page.goto(
+        '/iframe.html?id=views-searchview-compact-controls--reference-questions&viewMode=story'
+    );
+    const panel = page.locator('.ask-user-questions-root');
+    const composer = page.locator('[data-testid="search-editor-host"] [contenteditable="true"]');
+    await composer.fill('ac');
+    await composer.press('End');
+    await composer.press('ArrowLeft');
+    await page.keyboard.type('b');
+    await expect(composer).toHaveText('abc');
+    const other = panel.getByRole('textbox');
+    await other.fill('xz');
+    await other.press('ArrowLeft');
+    await page.keyboard.type('y');
+    await other.press('ArrowRight');
+    await expect(other).toHaveValue('xyz');
+    await expect(panel.getByText('1 / 3', { exact: true })).toBeVisible();
+});
+
 for (const width of [420, 750]) {
     test(`user given a ${width}px question card when reviewing answers then selects by letter and confirms without losing earlier choices`, async ({
         page,
@@ -114,6 +177,8 @@ test('user given question shortcuts when pressing Escape or activating a footer 
     await firstChoice.focus();
     await firstChoice.press('Tab');
     await expect(panel.getByRole('textbox')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: '下一题', exact: true })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(skip).toBeFocused();
     await skip.press('Enter');
