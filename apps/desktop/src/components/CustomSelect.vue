@@ -185,10 +185,10 @@
         <SelectContent
             :data-testid="contentTestId || undefined"
             :disable-portal="disablePortal"
-            class="py-1"
+            :align="triggerVariant === 'icon' ? 'center' : 'start'"
             :class="
                 triggerVariant === 'icon'
-                    ? 'w-52 min-w-52'
+                    ? 'w-max max-w-[var(--reka-select-content-available-width)] min-w-36 rounded-card p-1'
                     : 'w-[var(--reka-select-trigger-width)] min-w-[var(--reka-select-trigger-width)]'
             "
             @keydown.capture="handleContentKeydown"
@@ -217,8 +217,10 @@
                     :data-testid="
                         optionTestIdPrefix ? `${optionTestIdPrefix}${option.value}` : undefined
                     "
-                    class="flex w-full px-3 py-2 text-left text-sm transition-colors"
+                    class="flex w-full text-left transition-colors"
                     :class="{
+                        'rounded-sm px-2 py-1 text-compact leading-5': triggerVariant === 'icon',
+                        'px-3 py-2 text-sm': triggerVariant === 'default',
                         'bg-row-selected text-text-primary data-[highlighted]:bg-row-selected':
                             option.value === modelValue,
                         'text-text-heading': option.value !== modelValue,
