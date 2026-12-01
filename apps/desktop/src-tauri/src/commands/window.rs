@@ -1,7 +1,7 @@
 //! 窗口命令。
 
 use crate::core::window::status_reminder::SessionStatusReminderNotificationPayload;
-use crate::core::window::tray::TrayStatusIndicator;
+use crate::core::window::tray::{TrayMenuLanguage, TrayStatusIndicator};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 #[derive(serde::Deserialize)]
@@ -200,6 +200,22 @@ pub async fn open_settings_window<R: Runtime>(app: AppHandle<R>) -> Result<(), S
 #[tauri::command]
 pub fn close_tray_menu<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     crate::core::window::tray::close_tray_menu(app)
+}
+
+#[tauri::command]
+pub fn set_tray_menu_language<R: Runtime>(
+    window: WebviewWindow<R>,
+    language: TrayMenuLanguage,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the settings owner can set the tray menu language".into());
+    }
+    #[cfg(windows)]
+    crate::core::window::tray::set_tray_menu_language(window.app_handle(), language)
+        .map_err(|error| error.to_string())?;
+    #[cfg(not(windows))]
+    let _ = language;
+    Ok(())
 }
 
 #[tauri::command]

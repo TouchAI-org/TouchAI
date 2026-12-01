@@ -4,25 +4,38 @@
 
 use log::warn;
 use std::sync::Mutex;
-#[cfg(target_os = "linux")]
-use tauri::menu::MenuBuilder;
-use tauri::{
-    image::Image,
-    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindowBuilder,
-};
+#[cfg(any(windows, target_os = "linux"))]
+mod language;
+#[cfg(windows)]
+pub(crate) use language::set_tray_menu_language;
+#[cfg(any(windows, target_os = "linux"))]
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+#[cfg(not(target_os = "linux"))]
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+use tauri::{image::Image, tray::TrayIconBuilder, AppHandle, Manager, Runtime};
+#[cfg(not(windows))]
+use tauri::{PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(not(windows))]
 const TRAY_MENU_ROUTE: &str = "#/tray-menu";
 /// Label of the tray menu window; shared with the analytics entry classification.
 pub(crate) const TRAY_MENU_WINDOW_LABEL: &str = "tray-menu";
 const TRAY_ID: &str = "touchai-main";
 const TRAY_TOOLTIP: &str = "TouchAI";
-#[cfg(target_os = "linux")]
+#[cfg(any(windows, target_os = "linux"))]
 const TRAY_MENU_SHOW: &str = "show-main-window";
-#[cfg(target_os = "linux")]
+#[cfg(any(windows, target_os = "linux"))]
 const TRAY_MENU_SETTINGS: &str = "open-settings";
-#[cfg(target_os = "linux")]
+#[cfg(any(windows, target_os = "linux"))]
 const TRAY_MENU_QUIT: &str = "quit";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum TrayMenuLanguage {
+    #[serde(rename = "zh-CN")]
+    Chinese,
+    #[serde(rename = "en-US")]
+    English,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,12 +47,16 @@ pub enum TrayStatusIndicator {
 
 pub struct TrayStatusRuntime {
     status: Mutex<Option<TrayStatusIndicator>>,
+    #[cfg(windows)]
+    language: Mutex<Option<TrayMenuLanguage>>,
 }
 
 impl TrayStatusRuntime {
     pub fn new() -> Self {
         Self {
             status: Mutex::new(None),
+            #[cfg(windows)]
+            language: Mutex::new(None),
         }
     }
 
@@ -62,80 +79,96 @@ struct TouchAiTray<R: Runtime> {
     _tray: tauri::tray::TrayIcon<R>,
 }
 
-pub fn create_tray<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
+#[cfg(any(windows, target_os = "linux"))]
+struct NativeTrayMenu<R: Runtime> {
+    menu: Menu<R>,
+    #[cfg(windows)]
+    commands: [MenuItem<R>; 3],
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+impl<R: Runtime> NativeTrayMenu<R> {
+    fn new(app: &AppHandle<R>, language: TrayMenuLanguage) -> tauri::Result<Self> {
+        let [show, settings, quit] = language.labels();
+        let item = |id, label| MenuItem::with_id(app, id, label, true, None::<&str>);
+        let show = item(TRAY_MENU_SHOW, show)?;
+        let settings = item(TRAY_MENU_SETTINGS, settings)?;
+        let quit = item(TRAY_MENU_QUIT, quit)?;
+        let separator = PredefinedMenuItem::separator(app)?;
+        let menu = Menu::with_items(app, &[&show, &settings, &separator, &quit])?;
+        Ok(Self {
+            menu,
+            #[cfg(windows)]
+            commands: [show, settings, quit],
+        })
+    }
+}
+
+pub(crate) fn prepare_tray<R: Runtime>(app: &AppHandle<R>) {
+    if let Err(error) = create_tray(app) {
+        warn!("Failed to create tray: {error}");
+    }
+    #[cfg(not(windows))]
+    if let Err(error) = preload_tray_menu(app) {
+        warn!("Failed to preload tray menu: {error}");
+    }
+}
+
+fn create_tray<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
     let status = app
         .try_state::<TrayStatusRuntime>()
         .and_then(|runtime| runtime.status());
-    let icon = load_tray_icon(status)?;
+    let builder = TrayIconBuilder::with_id(TRAY_ID)
+        .icon(load_tray_icon(status)?)
+        .tooltip(TRAY_TOOLTIP);
 
-    let tray = build_tray_builder(app, icon)?.build(app)?;
+    #[cfg(windows)]
+    let language = app.state::<TrayStatusRuntime>().menu_language();
+    #[cfg(target_os = "linux")]
+    let language = TrayMenuLanguage::Chinese;
+    #[cfg(any(windows, target_os = "linux"))]
+    let native = NativeTrayMenu::new(app, language)?;
+    #[cfg(any(windows, target_os = "linux"))]
+    let builder =
+        builder
+            .menu(&native.menu)
+            .on_menu_event(|app, event| match event.id().as_ref() {
+                TRAY_MENU_SHOW => show_main_window(app),
+                TRAY_MENU_SETTINGS => open_settings(app),
+                TRAY_MENU_QUIT => app.exit(0),
+                _ => {}
+            });
+
+    #[cfg(target_os = "linux")]
+    let builder = builder.temp_dir_path(resolve_linux_tray_icon_dir(app)?);
+    #[cfg(windows)]
+    let builder = builder.show_menu_on_left_click(false);
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.on_tray_icon_event(|tray, event| match event {
+        #[cfg(not(windows))]
+        TrayIconEvent::Click {
+            button: MouseButton::Right,
+            button_state: MouseButtonState::Up,
+            position,
+            ..
+        } => {
+            if let Err(error) = show_tray_menu(tray.app_handle(), position) {
+                warn!("Failed to show tray menu: {}", error);
+            }
+        }
+        TrayIconEvent::Click {
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } => show_main_window(tray.app_handle()),
+        _ => {}
+    });
+
+    let tray = builder.build(app)?;
     app.manage(TouchAiTray { _tray: tray });
-
+    #[cfg(windows)]
+    app.manage(native);
     Ok(())
-}
-
-#[cfg(target_os = "linux")]
-fn build_tray_builder<R: Runtime>(
-    app: &AppHandle<R>,
-    icon: Image<'static>,
-) -> Result<TrayIconBuilder<R>, Box<dyn std::error::Error>> {
-    let menu = MenuBuilder::new(app)
-        .text(TRAY_MENU_SHOW, "显示窗口")
-        .text(TRAY_MENU_SETTINGS, "设置")
-        .separator()
-        .text(TRAY_MENU_QUIT, "退出")
-        .build()?;
-
-    Ok(TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon)
-        .tooltip(TRAY_TOOLTIP)
-        .temp_dir_path(resolve_linux_tray_icon_dir(app)?)
-        .menu(&menu)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            TRAY_MENU_SHOW => show_main_window(app),
-            TRAY_MENU_SETTINGS => {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    if let Err(error) = crate::core::window::build_settings_window(&app).await {
-                        warn!("Failed to open settings from tray menu: {}", error);
-                    }
-                });
-            }
-            TRAY_MENU_QUIT => app.exit(0),
-            _ => {}
-        }))
-}
-
-#[cfg(not(target_os = "linux"))]
-fn build_tray_builder<R: Runtime>(
-    _app: &AppHandle<R>,
-    icon: Image<'static>,
-) -> Result<TrayIconBuilder<R>, Box<dyn std::error::Error>> {
-    Ok(TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon)
-        .tooltip(TRAY_TOOLTIP)
-        .on_tray_icon_event(|tray, event| match event {
-            TrayIconEvent::Click {
-                button: MouseButton::Right,
-                button_state: MouseButtonState::Up,
-                position,
-                ..
-            } => {
-                let app = tray.app_handle();
-                if let Err(error) = show_tray_menu(app, position) {
-                    warn!("Failed to show tray menu: {}", error);
-                }
-            }
-            TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } => {
-                let app = tray.app_handle();
-                show_main_window(app);
-            }
-            _ => {}
-        }))
 }
 
 #[cfg(target_os = "linux")]
@@ -145,6 +178,16 @@ fn resolve_linux_tray_icon_dir<R: Runtime>(
     let icon_dir = app.path().app_cache_dir()?.join("tray-icons");
     std::fs::create_dir_all(&icon_dir)?;
     Ok(icon_dir)
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn open_settings<R: Runtime>(app: &AppHandle<R>) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = crate::core::window::build_settings_window(&app).await {
+            warn!("Failed to open settings from tray menu: {error}");
+        }
+    });
 }
 
 pub fn set_tray_status_indicator<R: Runtime>(
@@ -181,6 +224,7 @@ pub fn close_tray_menu<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 }
 
 /// 预加载托盘菜单窗口（隐藏状态），加速首次右键响应
+#[cfg(not(windows))]
 pub fn preload_tray_menu<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
     if app.get_webview_window(TRAY_MENU_WINDOW_LABEL).is_some() {
         return Ok(());
@@ -269,6 +313,7 @@ fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+#[cfg(not(windows))]
 fn show_tray_menu<R: Runtime>(
     app: &AppHandle<R>,
     click_position: PhysicalPosition<f64>,
@@ -324,6 +369,60 @@ fn show_tray_menu<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::{load_tray_icon, tray_icon_bytes, TrayStatusIndicator};
+
+    #[cfg(windows)]
+    #[test]
+    fn user_sees_the_same_three_system_commands_in_the_new_language_without_restarting() {
+        use tauri::{menu::MenuItemKind, test::MockRuntime, Manager};
+
+        let app = tauri::test::mock_app();
+        let runtime = super::TrayStatusRuntime::new();
+        runtime.initialize_language(Some("en-US"));
+        app.manage(runtime);
+        super::prepare_tray(app.handle());
+        let installed = app.state::<super::NativeTrayMenu<MockRuntime>>();
+        let rows = || {
+            installed
+                .menu
+                .items()
+                .unwrap()
+                .into_iter()
+                .map(|item| match item {
+                    MenuItemKind::MenuItem(command) => {
+                        (command.id().as_ref().to_owned(), command.text().unwrap())
+                    }
+                    MenuItemKind::Predefined(_) => (String::new(), String::new()),
+                    _ => panic!("unexpected tray row"),
+                })
+                .collect::<Vec<_>>()
+        };
+        let expected = |show: &str, settings: &str, exit: &str| {
+            [
+                ("show-main-window", show),
+                ("open-settings", settings),
+                ("", ""),
+                ("quit", exit),
+            ]
+            .map(|(id, label)| (id.to_owned(), label.to_owned()))
+        };
+        assert_eq!(rows(), expected("Show", "Settings", "Exit"));
+        super::set_tray_menu_language(app.handle(), super::TrayMenuLanguage::Chinese).unwrap();
+        assert_eq!(rows(), expected("显示窗口", "设置", "退出"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn user_starting_windows_keeps_no_browser_window_for_the_tray() {
+        use tauri::Manager;
+
+        let app = tauri::test::mock_app();
+        app.manage(super::TrayStatusRuntime::new());
+        super::prepare_tray(app.handle());
+        assert!(app.tray_by_id(super::TRAY_ID).is_some());
+        assert!(app
+            .get_webview_window(super::TRAY_MENU_WINDOW_LABEL)
+            .is_none());
+    }
 
     #[test]
     fn tray_icon_bytes_switch_with_status() {

@@ -202,6 +202,17 @@ pub fn setup_app(app: &mut tauri::App) -> Result<(), String> {
         app_directory_path(crate::core::system::paths::AppDirectory::ComputerUse)?,
         app_directory_path(crate::core::system::paths::AppDirectory::AssetsBin)?,
     ));
+    #[cfg(windows)]
+    if let Some(tray) = app.try_state::<crate::core::window::tray::TrayStatusRuntime>() {
+        let saved = tauri::async_runtime::block_on(
+            sqlx::query_scalar::<_, String>("SELECT value FROM settings WHERE key = 'language'")
+                .fetch_optional(database_runtime.pool()),
+        );
+        match saved {
+            Ok(language) => tray.initialize_language(language.as_deref()),
+            Err(error) => warn!("Failed to load initial tray menu language: {error}"),
+        }
+    }
     app.manage(database_runtime.clone());
     info!("Database runtime initialized.");
 
@@ -281,13 +292,7 @@ pub fn setup_app(app: &mut tauri::App) -> Result<(), String> {
         }
     }
 
-    if let Err(error) = crate::core::window::tray::create_tray(app.handle()) {
-        warn!("Failed to create tray: {}", error);
-    }
-
-    if let Err(error) = crate::core::window::tray::preload_tray_menu(app.handle()) {
-        warn!("Failed to preload tray menu: {}", error);
-    }
+    crate::core::window::tray::prepare_tray(app.handle());
 
     if let Err(error) = crate::core::window::computer_use_glow::preload(app.handle()) {
         warn!("Failed to preload computer-use glow: {}", error);

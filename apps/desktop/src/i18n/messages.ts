@@ -1,5 +1,6 @@
 import type { AppLocale } from '../config/locales';
 import { skillsMessagesEnUS, skillsMessagesZhCN } from './skillsMessages';
+import trayMessages from './trayMessages.json';
 import { usageMessagesEnUS, usageMessagesZhCN } from './usageMessages';
 
 const zhCNMessages = {
@@ -1392,9 +1393,7 @@ const zhCNMessages = {
     'search.error.queueFailed': '未能排队，请重试',
     'notification.search.emptyResponseTitle': 'TouchAI - 空回复',
     'notification.search.requestFailedTitle': 'TouchAI - 请求失败',
-    'tray.show': '显示窗口',
-    'tray.settings': '设置',
-    'tray.exit': '退出',
+    ...trayMessages['zh-CN'],
     'search.results.navigate': '选择',
     'search.results.insert': '插入',
     'search.results.open': '打开',
@@ -3207,9 +3206,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'search.error.queueFailed': 'Message not queued. Try again.',
     'notification.search.emptyResponseTitle': 'TouchAI - Empty response',
     'notification.search.requestFailedTitle': 'TouchAI - Request failed',
-    'tray.show': 'Show',
-    'tray.settings': 'Settings',
-    'tray.exit': 'Exit',
+    ...trayMessages['en-US'],
     'search.results.navigate': 'Navigate',
     'search.results.insert': 'Insert',
     'search.results.open': 'Open',

@@ -1,3 +1,5 @@
+import type { AppLocale } from '@/config/locales';
+
 import { invoke } from './invoke';
 import type {
     ResizeWindowHeightParams,
@@ -44,6 +46,10 @@ export const window = {
 
     clearTrayStatusIndicator(): Promise<void> {
         return invoke('clear_tray_status_indicator');
+    },
+
+    setTrayMenuLanguage(language: AppLocale): Promise<void> {
+        return invoke('set_tray_menu_language', { language });
     },
 
     showSessionStatusReminderNotification(

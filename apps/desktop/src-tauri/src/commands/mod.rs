@@ -45,6 +45,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         window::get_search_window_renderer_epoch,
         window::mark_search_window_ready,
         window::set_tray_status_indicator,
+        window::set_tray_menu_language,
         window::clear_tray_status_indicator,
         window::show_session_status_reminder_notification,
         window::clear_session_status_reminder_notifications,

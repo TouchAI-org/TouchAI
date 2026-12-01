@@ -25,6 +25,7 @@ import { native } from '@/platform/native';
 import { createWindowChannel } from '@/platform/windows/channel';
 import { pickDirectory, pickFile } from '@/platform/windows/dialog';
 import { requireMainExecutionHost } from '@/platform/windows/execution';
+import { detectDesktopPlatform } from '@/utils/platform';
 
 function requirePreferenceKey(key: GeneralSettingKey): void {
     if (!getGeneralSettingDefinition(key)) {
@@ -53,7 +54,16 @@ export function assembleSettingsWindow(label: string | null) {
             setSearchWindowDefaults: async (size) => {
                 await native.window.setSearchWindowDefaults(size);
             },
-            applyLanguage: setLocale,
+            applyLanguage(language) {
+                setLocale(language);
+                if (label === 'main' && detectDesktopPlatform() === 'windows') {
+                    void native.window
+                        .setTrayMenuLanguage(language)
+                        .catch((error) =>
+                            log.warn('[TrayMenu] Failed to update menu language:', error)
+                        );
+                }
+            },
         },
         persistence: createSettingsPersistence(),
         messages,

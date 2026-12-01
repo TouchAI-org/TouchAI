@@ -243,6 +243,13 @@ footer is separated by the lighter results above it; do not paint it
 with `bg-card-sunken`. Its 24px horizontal padding lines the first keycap and the
 status text up with the row content, and it stays flush to the window bottom.
 
+### Windows tray menu
+
+On Windows, attach a Tauri `Menu` to the tray icon and let Windows draw it.
+Right-click opens Show, Settings and Exit, with a native separator before Exit;
+left-click opens the main window. A language change updates the existing menu
+items using `i18n/trayMessages.json`. The tray menu needs no WebView.
+
 ### Tooltips
 
 All desktop hints use `ui/Tooltip`, including settings, attachments, charts, source

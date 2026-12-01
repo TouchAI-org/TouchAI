@@ -256,6 +256,12 @@ describe('user works with app windows', () => {
             payload: undefined,
         },
         {
+            name: 'user switches the Windows tray menu to English',
+            call: () => windowCommands.setTrayMenuLanguage('en-US'),
+            cmd: 'set_tray_menu_language',
+            payload: { language: 'en-US' },
+        },
+        {
             name: 'user shows a session status reminder notification',
             call: () =>
                 windowCommands.showSessionStatusReminderNotification({
