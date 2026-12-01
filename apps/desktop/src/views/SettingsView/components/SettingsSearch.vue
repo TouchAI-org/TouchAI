@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import { Input } from '@components/ui/input';
+    import { SearchField } from '@components/ui/search-field';
     import { computed, nextTick, ref, useId, watch } from 'vue';
 
     import { t } from '@/i18n';
@@ -16,7 +16,6 @@
 
     const query = defineModel<string>({ default: '' });
     const activeIndex = ref(0);
-    // ui/Input 通过 defineExpose 暴露 focus()，不是原生 HTMLInputElement
     const inputRef = ref<{ focus: () => void } | null>(null);
     const resultsRef = ref<HTMLElement | null>(null);
     const privacy = usePrivacyStore();
@@ -90,11 +89,7 @@
         data-testid="settings-search"
     >
         <div class="relative mx-1 shrink-0">
-            <AppIcon
-                name="search"
-                class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-text-tertiary"
-            />
-            <Input
+            <SearchField
                 ref="inputRef"
                 v-model="query"
                 variant="filled"
@@ -110,7 +105,7 @@
                     searching && results.length ? `${listId}-${activeIndex}` : undefined
                 "
                 aria-autocomplete="list"
-                class="h-9 w-full pr-8 pl-8 text-[12px] [&::-webkit-search-cancel-button]:appearance-none"
+                class="h-9 w-full pr-8"
                 data-testid="settings-search-input"
                 @keydown="handleKeydown"
             />

@@ -151,7 +151,7 @@
     },
     "src/views/SettingsView/components/SettingsSearch.vue": {
         "tailwindcss/no-arbitrary-value": {
-            "count": 3
+            "count": 2
         }
     },
     "src/views/SettingsView/components/Usage/components/UsageChart.vue": {

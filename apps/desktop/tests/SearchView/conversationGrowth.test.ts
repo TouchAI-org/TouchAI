@@ -135,6 +135,20 @@ async function start() {
 }
 
 describe('given a conversation growing from the compact search bar', () => {
+    it('user sees the first line of an untouched thought when streaming ends and the card stays open', async () => {
+        const { panel, thought } = await start();
+        const viewport = panel.get('.reasoning-content').element as HTMLElement;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 160 },
+            scrollHeight: { configurable: true, value: 640 },
+        });
+        notifySize.get(viewport)?.();
+        expect(viewport.scrollTop).toBe(480);
+        await panel.setProps({ messages: turn('first', false, true) });
+        expect(thought().attributes('aria-expanded')).toBe('true');
+        expect(viewport.scrollTop).toBe(0);
+    });
+
     it('user keeps finished output open until the combined folded conversation fills the window', async () => {
         const { panel, open, growTo } = await start();
         await growTo(130);
