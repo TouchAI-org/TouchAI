@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
 import CompactControls from './CompactControls.vue';
+import imagePreview from './photos/alpine-lake.jpg?url&no-inline';
 
 const meta = {
     title: 'Views/SearchView/Compact controls',
@@ -84,4 +85,20 @@ export const ReferenceQuestions: Story = {
 export const Skills: Story = { args: { mode: 'skills' } };
 export const Files: Story = { args: { mode: 'files' } };
 export const Caret: Story = { args: { mode: 'caret' } };
+export const ImageDraft: Story = {
+    args: {
+        mode: 'caret',
+        height: 112,
+        initialAttachments: [
+            {
+                id: 'draft-image',
+                type: 'image',
+                name: '15666921975240585202.png',
+                path: 'draft-image.png',
+                originPath: 'draft-image.png',
+                preview: imagePreview,
+            },
+        ],
+    },
+};
 export const Code: Story = { args: { mode: 'code' } };

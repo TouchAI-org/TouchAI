@@ -61,7 +61,7 @@
                 chrome: 'text-search-control hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text',
                 logo: 'bg-transparent text-search-control focus-visible:outline-none focus-visible:text-search-text',
                 'tag-close':
-                    'shrink-0 rounded-xs text-text-tertiary hover:bg-surface-hover hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px',
+                    'shrink-0 cursor-pointer rounded-xs text-text-tertiary hover:bg-surface-hover hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px',
                 link: 'text-link underline-offset-4 hover:text-link-hover hover:underline',
                 floating:
                     'hairline rounded-full bg-popover text-text-secondary shadow-floating-control hover:bg-card hover:text-text-primary focus-visible:text-text-primary',

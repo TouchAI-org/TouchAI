@@ -21,7 +21,7 @@
         :data-attachment-id="node.attrs.attachmentId"
         :data-attachment-file="!isImage ? '' : undefined"
         contenteditable="false"
-        :aria-description="tooltipText"
+        :aria-description="tooltipText ?? fileName"
     >
         <AttachmentCard
             inline
@@ -30,19 +30,21 @@
             :preview="isImage ? node.attrs.preview : undefined"
             @mousedown.prevent.stop
             @preview="showPreview"
-        />
-        <button
-            v-if="isImage"
-            class="search-tag-close search-tag-close--attachment"
-            data-tag-close
-            type="button"
-            :aria-label="t('attachment.remove', { name: fileName })"
-            contenteditable="false"
-            @mousedown.prevent.stop
-            @click.stop="deleteNode"
         >
-            <AppIcon name="x" class="size-3" />
-        </button>
+            <template v-if="isImage" #action>
+                <Button
+                    variant="tag-close"
+                    size="icon-xs"
+                    data-tag-close
+                    type="button"
+                    :aria-label="t('attachment.remove', { name: fileName })"
+                    @mousedown.prevent.stop
+                    @click.stop="deleteNode"
+                >
+                    <AppIcon name="x" class="size-3" />
+                </Button>
+            </template>
+        </AttachmentCard>
     </NodeViewWrapper>
 </template>
 
@@ -53,6 +55,7 @@
     import { computed } from 'vue';
 
     import AttachmentCard from '@/components/ui/attachment/AttachmentCard.vue';
+    import { Button } from '@/components/ui/button';
     import { useImagePreview } from '@/components/ui/image-preview/useImagePreview';
     import { t } from '@/i18n';
 
@@ -105,37 +108,9 @@
 </script>
 
 <style scoped>
-    .search-tag-chip--attachment {
-        position: relative;
-        display: inline-flex;
-        max-width: 100%;
-        align-items: center;
-        margin: 0 var(--spacing);
-        padding: 0;
-        background: transparent;
-        vertical-align: middle;
-        line-height: 1;
-    }
     .search-tag-chip--unsupported {
         opacity: 0.5;
         filter: grayscale(1);
-    }
-    .search-tag-close--attachment {
-        position: absolute;
-        top: calc(var(--spacing) * -1);
-        right: calc(var(--spacing) * -1);
-        display: grid;
-        width: calc(var(--spacing) * 4);
-        height: calc(var(--spacing) * 4);
-        place-items: center;
-        border-radius: var(--radius-control);
-        background: var(--color-popover);
-        color: var(--color-text-secondary);
-        box-shadow: var(--shadow-floating-control);
-    }
-    .search-tag-close--attachment:focus-visible {
-        background: var(--color-focus-surface);
-        color: var(--color-text-primary);
     }
     .search-tag-chip--attachment.search-tag-range-selected,
     .search-tag-chip--attachment.ProseMirror-selectednode {

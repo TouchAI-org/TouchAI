@@ -53,52 +53,59 @@
         "
     >
         <Card
-            :as="canPreview ? 'button' : 'span'"
-            :type="canPreview ? 'button' : undefined"
+            as="span"
+            :as-child="!inline"
             :variant="thumbnail && canPreview ? 'ghost' : 'attachment'"
             padding="tight"
             data-attachment-card
             :data-inline="inline || undefined"
             :data-image-layout="thumbnail"
             :data-thumbnail-only="canPreview ? thumbnail : undefined"
-            :aria-haspopup="canPreview ? 'dialog' : undefined"
-            :aria-label="canPreview ? t('imagePreview.open', { name }) : undefined"
-            @click.stop="canPreview && emit('preview', $event)"
-            @mousedown="emit('mousedown', $event)"
         >
-            <span data-attachment-thumbnail>
-                <img
-                    v-if="canPreview"
-                    :src="preview"
-                    :alt="name"
-                    loading="lazy"
-                    decoding="async"
-                    data-no-i18n="true"
-                    translate="no"
-                    @error="failed = true"
-                />
-                <AppIcon v-else :name="icon" class="size-4" aria-hidden="true" />
-                <span
-                    v-if="canPreview && !thumbnail"
-                    data-attachment-preview-mark
-                    aria-hidden="true"
-                >
-                    <AppIcon name="eye" class="size-4" />
+            <component
+                :is="canPreview ? 'button' : 'span'"
+                data-attachment-content
+                :type="canPreview ? 'button' : undefined"
+                :aria-haspopup="canPreview ? 'dialog' : undefined"
+                :aria-label="canPreview ? t('imagePreview.open', { name }) : undefined"
+                @click.stop="canPreview && emit('preview', $event)"
+                @mousedown="emit('mousedown', $event)"
+            >
+                <span data-attachment-thumbnail>
+                    <img
+                        v-if="canPreview"
+                        :src="preview"
+                        :alt="name"
+                        loading="lazy"
+                        decoding="async"
+                        data-no-i18n="true"
+                        translate="no"
+                        @error="failed = true"
+                    />
+                    <AppIcon v-else :name="icon" class="size-4" aria-hidden="true" />
+                    <span
+                        v-if="canPreview && !thumbnail"
+                        data-attachment-preview-mark
+                        aria-hidden="true"
+                    >
+                        <AppIcon name="eye" class="size-4" />
+                    </span>
                 </span>
-            </span>
-            <span v-if="!thumbnail || !canPreview" class="min-w-0 flex-1 text-left">
-                <span
-                    class="block truncate text-compact leading-5"
-                    data-attachment-name
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ name }}
+                <span v-if="!thumbnail || !canPreview" class="min-w-0 flex-1 text-left">
+                    <span
+                        class="block truncate text-compact leading-5"
+                        data-attachment-name
+                        data-no-i18n="true"
+                        translate="no"
+                    >
+                        {{ name }}
+                    </span>
+                    <span v-if="sizeLabel" class="block text-caption leading-4 text-text-secondary">
+                        {{ sizeLabel }}
+                    </span>
                 </span>
-                <span v-if="sizeLabel" class="block text-caption leading-4 text-text-secondary">
-                    {{ sizeLabel }}
-                </span>
-            </span>
+            </component>
+            <slot v-if="inline" name="action" />
         </Card>
     </Tooltip>
 </template>
@@ -113,14 +120,14 @@
         font-family: var(--font-serif);
         vertical-align: middle;
     }
-    button[data-attachment-card] {
+    button[data-attachment-content] {
         cursor: zoom-in;
         transition: background-color var(--duration-quick) var(--ease-smooth-out);
     }
-    button[data-attachment-card]:hover {
+    button[data-attachment-content]:hover {
         background: var(--color-popover);
     }
-    button[data-attachment-card]:focus-visible {
+    button[data-attachment-content]:focus-visible {
         background-color: var(--color-focus-surface);
     }
     [data-attachment-thumbnail] {
@@ -150,15 +157,22 @@
         opacity: 0;
         transition: opacity var(--duration-quick) var(--ease-smooth-out);
     }
-    [data-attachment-card]:hover [data-attachment-preview-mark],
-    [data-attachment-card]:focus-visible [data-attachment-preview-mark] {
+    [data-attachment-content]:hover [data-attachment-preview-mark],
+    [data-attachment-content]:focus-visible [data-attachment-preview-mark] {
         opacity: 1;
     }
     [data-attachment-card][data-inline] {
         width: auto;
-        max-width: calc(var(--spacing) * 64);
+        max-width: min(100%, calc(var(--spacing) * 64));
         min-height: calc(var(--spacing) * 10);
         padding: var(--spacing) calc(var(--spacing) * 2);
+    }
+    [data-inline] > [data-attachment-content] {
+        display: inline-flex;
+        min-width: 0;
+        align-items: center;
+        gap: inherit;
+        border-radius: var(--radius-control);
     }
     [data-attachment-card][data-inline] [data-attachment-thumbnail] {
         width: calc(var(--spacing) * 7);

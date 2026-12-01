@@ -113,6 +113,7 @@ test('user given a draft image when previewing and closing then preserves the at
     await expect(viewer).toHaveCount(0);
     await expect(editor).toContainText('Keep my draft');
     await expect(editor.locator('[data-attachment-tag]')).toHaveCount(3);
+    await expect(page.getByRole('alertdialog')).toBeVisible();
 });
 
 test('user given command approval when tabbing then can cancel or allow with highlighted independent buttons', async ({
@@ -124,7 +125,7 @@ test('user given command approval when tabbing then can cancel or allow with hig
     const approval = page.getByRole('alertdialog');
     await approval.scrollIntoViewIfNeeded();
     const allow = approval.getByRole('button', { name: '允许', exact: true });
-    const cancel = approval.getByRole('button', { name: '取消', exact: true });
+    const cancel = approval.getByRole('button', { name: /^取消(?:\s|$)/ });
     await expect(approval.getByRole('radio')).toHaveCount(0);
     const allowBounds = (await allow.boundingBox())!;
     const cancelBounds = (await cancel.boundingBox())!;

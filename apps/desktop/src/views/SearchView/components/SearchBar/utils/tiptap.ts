@@ -9,6 +9,7 @@ import StarterKit from '@tiptap/starter-kit';
 
 import { type MessageKey, t } from '@/i18n';
 
+import { ATTACHMENT_TAG_NODE } from '../tags/attachment';
 import { MODEL_TAG_NODE } from '../tags/model';
 import {
     getAllSearchTags,
@@ -58,7 +59,7 @@ interface NodeSyncCallbacks {
 }
 
 const nodeSyncPluginKey = new PluginKey('nodeSync');
-const tagRangeSelectionPluginKey = new PluginKey('tagRangeSelection');
+const tagSelectionPluginKey = new PluginKey('tagSelection');
 
 /**
  * 创建节点同步 ProseMirror 插件。
@@ -126,24 +127,43 @@ const NodeSyncExtension = Extension.create<NodeSyncCallbacks>({
     },
 
     addProseMirrorPlugins() {
-        return [createNodeSyncPlugin(this.options), createTagRangeSelectionPlugin()];
+        return [createNodeSyncPlugin(this.options), createTagSelectionPlugin()];
     },
 });
 
-/**
- * 创建范围选区装饰插件。
- * 当用户拖拽选区跨越原子标签节点时，为被选中的标签添加视觉高亮样式，
- * 因为原子节点无法被浏览器原生 ::selection 样式覆盖。
- */
-function createTagRangeSelectionPlugin() {
+function attachmentCaretDecoration({ doc, selection }: EditorState) {
+    const { nodeBefore, nodeAfter } = selection.$from;
+    if (nodeBefore?.isText || nodeAfter?.isText) return null;
+    if (
+        nodeBefore?.type.name !== ATTACHMENT_TAG_NODE &&
+        nodeAfter?.type.name !== ATTACHMENT_TAG_NODE
+    )
+        return null;
+
+    // Beside a non-editable atom Chromium paints a line-height caret. A view-only text
+    // neighbour provides native font metrics without inserting a character into the draft.
+    return DecorationSet.create(doc, [
+        Decoration.widget(
+            selection.from,
+            (view) => {
+                const anchor = view.dom.ownerDocument.createElement('span');
+                anchor.setAttribute('aria-hidden', 'true');
+                anchor.textContent = '\u200b';
+                return anchor;
+            },
+            { key: 'attachment-caret', side: -1 }
+        ),
+    ]);
+}
+
+function createTagSelectionPlugin() {
     return new Plugin({
-        key: tagRangeSelectionPluginKey,
+        key: tagSelectionPluginKey,
         props: {
             decorations(state) {
                 const { doc, selection } = state;
-                if (selection.empty || selection instanceof NodeSelection) {
-                    return null;
-                }
+                if (selection.empty) return attachmentCaretDecoration(state);
+                if (selection instanceof NodeSelection) return null;
 
                 const decorations: Decoration[] = [];
                 doc.nodesBetween(selection.from, selection.to, (node, pos) => {
