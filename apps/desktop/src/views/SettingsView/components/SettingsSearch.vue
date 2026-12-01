@@ -126,7 +126,8 @@
             ref="resultsRef"
             role="listbox"
             :aria-label="t('settings.sidebar.searchResults')"
-            class="settings-scrollbar mt-2 min-h-0 space-y-1 overflow-y-auto pr-1"
+            class="settings-scrollbar mt-2 min-h-0 space-y-1 overflow-y-auto p-1"
+            data-scrollbar="hidden"
             data-testid="settings-search-results"
         >
             <button

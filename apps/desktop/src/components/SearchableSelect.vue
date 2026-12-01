@@ -350,9 +350,9 @@
         >
             <div
                 v-if="isOpen"
-                class="hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover shadow-popover"
+                class="hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 shadow-popover"
             >
-                <div class="border-b border-hairline p-2">
+                <div class="mb-1.5 border-b border-hairline pb-1.5">
                     <div class="relative">
                         <AppIcon
                             name="search"
@@ -369,7 +369,7 @@
                     </div>
                 </div>
 
-                <div class="custom-scrollbar-thin max-h-64 overflow-y-auto p-1">
+                <div class="max-h-64 overflow-y-auto" data-scrollbar="hidden">
                     <button
                         v-for="(option, index) in filteredOptions"
                         :key="`${option.value}:${index}`"
@@ -381,7 +381,7 @@
                             }
                         "
                         type="button"
-                        class="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors"
+                        class="flex w-full flex-col rounded-control px-3 py-2 text-left transition-colors"
                         :aria-selected="option.value === modelValue"
                         :class="[
                             index === highlightedIndex
