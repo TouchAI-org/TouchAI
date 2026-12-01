@@ -349,21 +349,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    .shortcut-capture-input {
-        caret-color: transparent;
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-    }
-
-    .shortcut-capture-input::selection {
-        background: transparent;
-    }
-
-    .shortcut-capture-input::-moz-selection {
-        background: transparent;
-    }
-</style>

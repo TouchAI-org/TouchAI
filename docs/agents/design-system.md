@@ -181,6 +181,11 @@ change the thumb fill when focused. Text fields retain their fill and caret, wit
 only the existing bottom edge changing to `--color-focus`. Normal control borders,
 validation errors, window edges and elevation remain separate from focus.
 
+Shortcut recorders capture key combinations, so they show focus through a fill
+instead of a text-field underline. Fixed shortcut values have no border.
+In the search routing diagram, the provider menu fits its names and gives each
+compact row an inset on both sides; ordinary settings selects keep their field width.
+
 Conversation prose, reasoning text and literal command/output text are selectable.
 Use `select-text` on the text owner and keep title bars, buttons, labels, status
 chrome and other controls non-selectable. A selectable command or summary nested in
