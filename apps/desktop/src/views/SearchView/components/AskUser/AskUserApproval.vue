@@ -52,6 +52,8 @@
             event.metaKey
         )
             return;
+        if (event.target instanceof Element && event.target.closest('[data-local-keyboard]'))
+            return;
         if (!['Enter', 'Escape'].includes(event.key)) return;
         if (event.key === 'Enter' && !ownsKeyFromGlobalScope(event)) return;
 

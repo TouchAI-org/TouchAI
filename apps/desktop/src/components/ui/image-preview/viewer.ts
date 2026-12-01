@@ -123,6 +123,7 @@ export function createImagePreview(options: {
     viewer.on('afterInit', () => {
         syncOffset();
         viewer.element?.setAttribute('aria-label', t('imagePreview.title'));
+        viewer.element?.setAttribute('data-local-keyboard', '');
         if (surface) observer?.observe(surface);
     });
     viewer.init();
