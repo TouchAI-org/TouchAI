@@ -21,6 +21,7 @@
     [role='option'],
     [role='menuitem'],
     [role='separator'],
+    .shortcut-capture-input,
     input[type='checkbox'],
     input[type='radio'],
     input[type='button'],
@@ -36,6 +37,7 @@
 
 :where(
     input:not(
+        .shortcut-capture-input,
         [type='checkbox'],
         [type='radio'],
         [type='range'],
@@ -48,6 +50,17 @@
     select
 ):focus-visible {
     border-bottom-color: var(--color-focus);
+}
+
+.shortcut-capture-input {
+    appearance: none;
+    caret-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.shortcut-capture-input::selection {
+    background: transparent;
 }
 
 /* Numeric fields keep their keyboard, range and stepper semantics without

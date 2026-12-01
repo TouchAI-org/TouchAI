@@ -485,7 +485,7 @@
                         <div
                             :data-testid="`settings-search-shortcut-input-${row.id}`"
                             tabindex="-1"
-                            class="flex min-h-9 w-full items-center justify-center rounded-control border border-transparent bg-surface-sunken px-9 py-2 text-center text-xs text-text-heading select-none focus:outline-none"
+                            class="flex min-h-9 w-full items-center justify-center rounded-control bg-surface-sunken px-9 py-2 text-center text-xs text-text-heading select-none"
                         >
                             {{ row.displayValue }}
                         </div>
@@ -501,7 +501,7 @@
                             row.hasError
                                 ? 'border-border-danger bg-status-danger-surface text-status-danger'
                                 : row.isCapturing
-                                  ? 'border-transparent border-b-focus bg-surface-sunken text-text-heading'
+                                  ? 'border-transparent bg-focus-surface text-text-heading'
                                   : 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active',
                             isSaving
                                 ? 'cursor-wait opacity-50'
@@ -540,21 +540,3 @@
         </div>
     </section>
 </template>
-
-<style scoped>
-    .shortcut-capture-input {
-        caret-color: transparent;
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-    }
-
-    .shortcut-capture-input::selection {
-        background: transparent;
-    }
-
-    .shortcut-capture-input::-moz-selection {
-        background: transparent;
-    }
-</style>
