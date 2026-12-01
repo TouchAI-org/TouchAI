@@ -6,10 +6,22 @@ import semanticScholar from '@/assets/logos/providers/semantic-scholar.png';
 import { setLocale } from '@/i18n';
 import SearchShortcutSettings from '@/views/SettingsView/components/General/SearchShortcutSettings.vue';
 import SearchRoutingDiagram from '@/views/SettingsView/components/Search/components/SearchRoutingDiagram.vue';
+import SettingsSearch from '@/views/SettingsView/components/SettingsSearch.vue';
 
 import { providePreviewCapabilities } from './search-view/previewDeps';
 
 export default { title: 'Views/Settings/Controls' } satisfies Meta;
+
+export const SidebarSearch: StoryObj = {
+    render: () => ({
+        components: { SettingsSearch },
+        setup() {
+            providePreviewCapabilities();
+        },
+        template:
+            '<div class="w-64 bg-canvas-sunken p-3"><SettingsSearch :collapsed="false" /></div>',
+    }),
+};
 
 export const Shortcuts: StoryObj = {
     render: () => ({

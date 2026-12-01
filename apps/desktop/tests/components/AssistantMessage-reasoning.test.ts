@@ -424,7 +424,7 @@ describe('user reads the reasoning behind an answer', () => {
         expect(wrapper.find('.reasoning-section .reasoning-duration').exists()).toBe(false);
     });
 
-    it('user opens a completed reasoning block at the bottom when it has not been manually scrolled', async () => {
+    it('user reads from the first line when opening a completed thought for the first time', async () => {
         const wrapper = render({
             isStreaming: false,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
@@ -447,10 +447,10 @@ describe('user reads the reasoning behind an answer', () => {
         await section.find('button').trigger('click');
         await nextTick();
 
-        expect(scrollTop).toBe(480);
+        expect(scrollTop).toBe(0);
     });
 
-    it('user stops following a completed reasoning block after a manual upward scroll', async () => {
+    it('user keeps their reading position when more text renders in a completed thought', async () => {
         const wrapper = render({
             isStreaming: false,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
@@ -476,7 +476,7 @@ describe('user reads the reasoning behind an answer', () => {
 
         await section.find('button').trigger('click');
         await nextTick();
-        expect(scrollTop).toBe(480);
+        expect(scrollTop).toBe(0);
 
         scrollTop = 120;
         await section.find('.reasoning-content').trigger('scroll');
@@ -493,7 +493,7 @@ describe('user reads the reasoning behind an answer', () => {
 
         expect(scrollTop).toBe(120);
     });
-    it('user does not treat collapsing an unopened block as a manual scroll', async () => {
+    it('user returns to their own reading position when reopening a thought', async () => {
         const wrapper = render({
             isStreaming: false,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
@@ -519,7 +519,8 @@ describe('user reads the reasoning behind an answer', () => {
 
         await section.find('button').trigger('click');
         await nextTick();
-        expect(scrollTop).toBe(480);
+        scrollTop = 125;
+        await section.find('.reasoning-content').trigger('scroll');
 
         await section.find('button').trigger('click');
         clientHeight = 0;
@@ -530,7 +531,7 @@ describe('user reads the reasoning behind an answer', () => {
         await section.find('button').trigger('click');
         await nextTick();
 
-        expect(scrollTop).toBe(480);
+        expect(scrollTop).toBe(125);
     });
     it('user sees thinking labels and gives each disclosure a unique target', () => {
         setLocale('en-US');

@@ -3,6 +3,29 @@ import { expect, test } from '@playwright/test';
 test.setTimeout(90_000);
 
 for (const width of [420, 750]) {
+    test(`user given the ${width}px settings sidebar can focus the search field without a native bottom line`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width, height: 620 });
+        await page.goto('/iframe.html?id=views-settings-controls--sidebar-search&viewMode=story');
+        const field = page.getByRole('combobox');
+        await field.waitFor();
+        const surface = page.locator('[data-slot="search-field"]');
+        const resting = await surface.evaluate((el) => getComputedStyle(el).backgroundColor);
+        await page.keyboard.press('Tab');
+        await expect(field).toBeFocused();
+        await expect(surface).not.toHaveCSS('background-color', resting);
+        await expect(field).toHaveAttribute('type', 'search');
+        await field.fill('API');
+        await expect(field).toHaveValue('API');
+        await expect(page.getByRole('listbox')).toBeVisible();
+        await page
+            .getByTestId('settings-search')
+            .screenshot({ path: testInfo.outputPath('sidebar-search.png') });
+        await expect(field).toHaveCSS('border-bottom-width', '0px');
+        await expect(field).toHaveCSS('outline-style', 'none');
+    });
+
     test(`user given a ${width}px routing diagram when choosing a provider then sees a compact inset menu with full names`, async ({
         page,
     }, testInfo) => {
