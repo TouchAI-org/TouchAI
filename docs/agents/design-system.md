@@ -376,6 +376,11 @@ Keep the model atom in normal paint order: relative positioning lets its fill co
 the native caret at the tag boundary. Caret regressions check painted pixels as well
 as selection geometry, since the range rectangle alone misses that occlusion.
 
+In a draft image card, the thumbnail and filename open the preview. The separate
+20px remove button sits after the filename inside the card, on the same centre line.
+On either side of an attachment, the native caret matches the height of typed text
+and leaves a small gap to the card. This spacing does not add text to the draft.
+
 Maximize and restore animate the visible panel's screen position, width and height
 on one Motion timeline inside a stationary Windows viewport. Reserve that viewport
 before native show; moving or resizing a visible HWND can expose the old composited

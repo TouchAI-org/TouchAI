@@ -135,34 +135,34 @@
     white-space: normal;
 }
 
+:deep([data-attachment-tag]) {
+    display: inline-grid;
+    max-width: 100%;
+    align-items: center;
+    font: inherit;
+    vertical-align: baseline;
+    margin: 0;
+    padding-inline: var(--spacing);
+}
+
+/* Use the surrounding font's baseline even when the thumbnail is taller than the text. */
+:deep([data-attachment-tag])::before {
+    content: '\200b';
+    line-height: normal;
+}
+
+:deep([data-attachment-tag])::before,
+:deep([data-attachment-tag] > [data-attachment-card]) {
+    grid-area: 1 / 1;
+}
+
 :deep(.search-tag-label) {
     display: block;
     line-height: 1;
     pointer-events: none;
 }
 
-:deep([data-tag-close]:not([data-model-tag] [data-tag-close])) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 0.875rem;
-    height: 0.875rem;
-    border-radius: 0.25rem;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    flex-shrink: 0;
-    font-size: 0.75rem;
-    line-height: 1;
-    padding: 0;
-    user-select: none;
-    transition:
-        background-color var(--duration-quick) var(--ease-smooth-out),
-        color var(--duration-quick) var(--ease-smooth-out),
-        scale var(--duration-quick) var(--ease-smooth-out);
-}
-
-/* 范围选中标签的高亮样式（由 createTagRangeSelectionPlugin 添加） */
+/* Range selections use the same fill as node selections. */
 :deep([data-search-tag]:not([data-model-tag]).search-tag-range-selected),
 :deep([data-search-tag][data-range-selected='true']) {
     background-color: var(--color-selection-bg);

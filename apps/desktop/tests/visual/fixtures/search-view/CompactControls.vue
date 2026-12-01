@@ -3,6 +3,7 @@
 
     import { computed, ref } from 'vue';
 
+    import type { Index } from '@/app/api/attachments/presentation';
     import { Card } from '@/components/ui/card';
     import { CodeBlock } from '@/components/ui/code-block';
     import { CodeSurface } from '@/components/ui/code-surface';
@@ -21,11 +22,13 @@
         width = 750,
         height = 384,
         questions = undefined,
+        initialAttachments = undefined,
     } = defineProps<{
         mode?: 'approval' | 'questions' | 'skills' | 'files' | 'caret' | 'code';
         width?: number;
         height?: number;
         questions?: AskUserQuestion[];
+        initialAttachments?: Index[];
     }>();
     providePreviewCapabilities();
     setLocale('zh-CN');
@@ -81,6 +84,7 @@
             </div>
             <SearchInputPreview
                 conversation
+                :initial-attachments="initialAttachments"
                 :initial-query="
                     mode === 'skills' ? '/' : mode === 'files' ? '@touchai-visual-fixture' : ''
                 "

@@ -782,6 +782,7 @@
             return;
 
         const target = e.target instanceof HTMLElement ? e.target : null;
+        if (target?.closest('[data-local-keyboard]')) return;
         const belongsToPanel = Boolean(target && rootRef.value?.contains(target));
         if (e.key === 'Escape') {
             e.preventDefault();
