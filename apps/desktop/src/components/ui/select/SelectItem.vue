@@ -25,7 +25,7 @@
         v-bind="forwarded"
         :class="
             cn(
-                'relative w-full cursor-pointer text-left transition-colors outline-none select-none',
+                'relative w-full cursor-pointer rounded-control text-left transition-colors outline-none select-none',
                 'data-[highlighted]:bg-row-hover',
                 'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
                 props.class
@@ -35,3 +35,10 @@
         <slot />
     </SelectItem>
 </template>
+
+<style scoped>
+    /* Reka already highlights the complete row, including any adjacent actions. */
+    [data-highlighted]:focus-visible {
+        background-image: none;
+    }
+</style>

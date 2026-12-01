@@ -188,7 +188,7 @@
             :align="triggerVariant === 'icon' ? 'center' : 'start'"
             :class="
                 triggerVariant === 'icon'
-                    ? 'w-max max-w-[var(--reka-select-content-available-width)] min-w-36 rounded-card p-1'
+                    ? 'w-max max-w-[var(--reka-select-content-available-width)] min-w-36'
                     : 'w-[var(--reka-select-trigger-width)] min-w-[var(--reka-select-trigger-width)]'
             "
             @keydown.capture="handleContentKeydown"
@@ -205,8 +205,9 @@
                 :role="$slots['option-actions'] ? 'group' : undefined"
                 :aria-label="$slots['option-actions'] ? option.label : undefined"
                 :class="{
-                    'flex items-center pr-2 focus-within:bg-surface-active hover:bg-surface-hover':
-                        $slots['option-actions'],
+                    'flex items-center rounded-control pr-2': $slots['option-actions'],
+                    'focus-within:bg-row-hover hover:bg-row-hover':
+                        $slots['option-actions'] && option.value !== modelValue,
                     'bg-row-selected': $slots['option-actions'] && option.value === modelValue,
                 }"
             >
@@ -219,12 +220,13 @@
                     "
                     class="flex w-full text-left transition-colors"
                     :class="{
-                        'rounded-sm px-2 py-1 text-compact leading-5': triggerVariant === 'icon',
+                        'px-2 py-1 text-compact leading-5': triggerVariant === 'icon',
                         'px-3 py-2 text-sm': triggerVariant === 'default',
-                        'bg-row-selected text-text-primary data-[highlighted]:bg-row-selected':
-                            option.value === modelValue,
+                        'text-text-primary': option.value === modelValue,
+                        'bg-row-selected data-[highlighted]:bg-row-selected':
+                            !$slots['option-actions'] && option.value === modelValue,
                         'text-text-heading': option.value !== modelValue,
-                        'min-w-0 flex-1 bg-transparent hover:bg-transparent data-[highlighted]:bg-transparent':
+                        'min-w-0 flex-1 data-[highlighted]:bg-transparent':
                             $slots['option-actions'],
                     }"
                 >

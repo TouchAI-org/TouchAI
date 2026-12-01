@@ -187,8 +187,10 @@ Shortcut recorders capture key combinations, so they show focus through a fill
 instead of a text-field underline. Fixed shortcut values have no border.
 The settings sidebar uses the filled search field: the whole field changes fill on
 focus, with a visible caret and no bottom stroke. Popover search fields stay bare.
-In the search routing diagram, the provider menu fits its names and gives each
-compact row an inset on both sides; ordinary settings selects keep their field width.
+Select menus keep a 6px inset on all four sides. Each choice uses the control radius;
+when a row includes actions, its fill spans the label and actions together. Long lists
+scroll inside this inset without reserving a scrollbar gutter. Ordinary settings
+selects keep their field width; the routing diagram's compact menu fits its names.
 
 An expanded live thought follows the rendered Markdown until the reader scrolls up;
 returning to the end resumes following. Finished thoughts start at the first line
@@ -511,8 +513,10 @@ change it. The search/composer editor uses the system `--font-sans` stack for it
 placeholder and draft, with weight 250 for the empty prompt and normal weight for
 user input.
 
-Code, commands and output use `--font-mono` to preserve literal alignment. Language
-labels above code are interface text and use the serif family.
+Inline code in replies and thoughts, including paths and filenames, uses the prose
+serif face and inherits the surrounding weight. Its fill and click-to-copy behavior
+distinguish it from ordinary text. Fenced code, command blocks and terminal output
+keep their monospace face to preserve alignment. Language labels use the serif family.
 Code headers use 13px labels and 14px language/action icons on one centre line;
 copy and collapse retain 28px button targets. Inline KaTeX keeps its own font and
 aligns to the prose baseline, including fractions and scripts, rather than centring
@@ -686,6 +690,8 @@ routing yields while it is open. A browser fixture emulates the reservation only
 Tool card headers put the server under the tool title. The trailing group contains a
 plain-text status, tabular duration and disclosure arrow. Bash retains its text log;
 its expanded header places compression beside the shell and status/time at the right.
+Rejected and cancelled approvals use the ordinary tool log text colour. Hovering a
+resolved decision does not repeat the approval prompt in a tooltip.
 
 ### Links and content rhythm
 

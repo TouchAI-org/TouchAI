@@ -78,28 +78,6 @@
         text-decoration: none;
     }
 
-    .touchai-markdown .inline-code-node,
-    .touchai-markdown .markstream-vue :not(pre) > code {
-        font-family: var(--font-mono);
-        font-size: 0.875em;
-        font-weight: 600;
-        color: var(--color-code-foreground) !important;
-        background-color: var(--color-card-sunken) !important;
-        border-radius: var(--radius-xs);
-        padding: 0.125rem 0.375rem;
-        border: 0;
-        cursor: pointer;
-        transition:
-            background-color var(--duration-quick) var(--ease-smooth-out),
-            color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .touchai-markdown .inline-code-node:hover,
-    .touchai-markdown .markstream-vue :not(pre) > code:hover {
-        background-color: var(--color-code-hover) !important;
-        color: var(--color-code-foreground) !important;
-    }
-
     .touchai-markdown .code-block-container {
         @apply overflow-hidden transition-colors;
         border: 0.5px solid var(--color-code-border);
@@ -309,12 +287,6 @@
     .touchai-markdown--reasoning .strong-node {
         color: var(--color-text-secondary);
     }
-
-    .touchai-markdown--reasoning .inline-code-node,
-    .touchai-markdown--reasoning .markstream-vue :not(pre) > code {
-        color: var(--color-code-foreground) !important;
-        background-color: var(--color-card-sunken) !important;
-    }
 }
 
 /* markstream-vue ships unlayered styles, so typography and spacing overrides must stay unlayered too. */
@@ -482,15 +454,23 @@
     color: var(--color-code-foreground) !important;
 }
 
-.touchai-markdown .markstream-vue :not(pre) > code {
-    font-family: var(--font-mono);
+.touchai-markdown .markstream-vue code:not(pre *, .code-block-container *) {
+    font-family: var(--font-serif);
     font-size: 0.875em;
-    font-weight: 600;
+    font-weight: inherit;
     color: var(--color-code-foreground) !important;
     background-color: var(--color-card-sunken) !important;
     border-radius: var(--radius-xs);
     padding: 0.125rem 0.375rem;
     border: 0;
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        color var(--duration-quick) var(--ease-smooth-out);
+}
+
+.touchai-markdown .markstream-vue code:not(pre *, .code-block-container *):hover {
+    background-color: var(--color-code-hover) !important;
 }
 
 .touchai-markdown .markstream-vue .mermaid-block-header {

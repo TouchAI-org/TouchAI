@@ -376,15 +376,6 @@
         font-weight: 600;
     }
 
-    .reasoning-content :deep(code) {
-        border-radius: var(--radius-xs);
-        background-color: var(--color-card-sunken);
-        padding: 0.15em 0.35em;
-        color: var(--color-text-secondary);
-        font-family: var(--font-mono);
-        font-size: 0.9em;
-    }
-
     .reasoning-content :deep(h1),
     .reasoning-content :deep(h2),
     .reasoning-content :deep(h3),
