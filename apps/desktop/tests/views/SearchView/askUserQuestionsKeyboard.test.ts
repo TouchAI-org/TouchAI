@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { t } from '@/i18n';
 import AskUserQuestions from '@/views/SearchView/components/AskUser/AskUserQuestions.vue';
 
 type AskUserQuestion = InstanceType<typeof AskUserQuestions>['$props']['questions'][number];
@@ -206,15 +207,72 @@ describe('user moves through the options with the arrow keys', () => {
         wrapper.unmount();
     });
 
-    it('user gets the question skipped when pressing right', async () => {
+    it('user can browse unanswered questions with the arrows without skipping or submitting them', async () => {
         const wrapper = mountQuestions(twoQuestions);
+        try {
+            pressOnBody({ key: 'ArrowRight' });
+            await wrapper.vm.$nextTick();
+            expect(wrapper.get('h3').text()).toBe('Second question');
+            pressOnBody({ key: 'ArrowRight' });
+            await wrapper.vm.$nextTick();
+            expect(wrapper.emitted('complete')).toBeUndefined();
+            pressOnBody({ key: 'ArrowLeft' });
+            await wrapper.vm.$nextTick();
+            expect(wrapper.get('h3').text()).toBe('First question');
+            expect(wrapper.emitted('update:answers')).toBeUndefined();
+            expect(wrapper.emitted('skip')).toBeUndefined();
+        } finally {
+            wrapper.unmount();
+        }
+    });
 
-        pressOnBody({ key: 'ArrowRight' });
-        await wrapper.vm.$nextTick();
+    it('user can click next before answering and revisit a later choice without changing it', async () => {
+        const wrapper = mountQuestions(twoQuestions);
+        try {
+            const next = wrapper.get(`button[aria-label="${t('askUser.questions.next')}"]`);
+            expect(next.element).toHaveProperty('disabled', false);
+            await next.trigger('click');
+            expect(wrapper.get('h3').text()).toBe('Second question');
+            expect(next.element).toHaveProperty('disabled', true);
+            await wrapper.get('[role="radio"]').trigger('click');
+            const back = wrapper
+                .findAll('button')
+                .find((b) => b.text() === t('askUser.questions.back'))!;
+            await back.trigger('click');
+            expect(wrapper.get('h3').text()).toBe('First question');
+            expect(back.element).toHaveProperty('disabled', true);
+            await next.trigger('click');
+            expect(wrapper.get('[role="radio"]').attributes('aria-checked')).toBe('true');
+            expect(wrapper.emitted('skip')).toBeUndefined();
+            expect(wrapper.emitted('complete')).toBeUndefined();
+        } finally {
+            wrapper.unmount();
+        }
+    });
 
-        expect(wrapper.emitted('skip')?.[0]?.[0]).toBe('q1');
-
-        wrapper.unmount();
+    it('user who browsed past a required question returns to it when finishing without an answer', async () => {
+        const wrapper = mountQuestions([
+            { ...twoQuestions[0]!, skippable: false },
+            twoQuestions[1]!,
+        ]);
+        try {
+            pressOnBody({ key: 'ArrowRight' });
+            await wrapper.vm.$nextTick();
+            expect(wrapper.get('h3').text()).toBe('Second question');
+            await wrapper.get('[role="radio"]').trigger('click');
+            await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
+            expect(wrapper.get('h3').text()).toBe('First question');
+            expect(wrapper.emitted('complete')).toBeUndefined();
+            await wrapper.get('[role="radio"]').trigger('click');
+            await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
+            await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
+            expect(wrapper.emitted('complete')?.[0]?.[0]).toMatchObject({
+                q1: { selectedIds: ['a'] },
+                q2: { selectedIds: ['x'] },
+            });
+        } finally {
+            wrapper.unmount();
+        }
     });
 });
 
@@ -242,10 +300,11 @@ describe('user keeps writing in the composer while a question is open', () => {
         wrapper.unmount();
     });
 
-    it('user gets arrow keys kept for moving the caret instead of changing the question', async () => {
+    it('user keeps the arrows for moving the caret while editing a draft', async () => {
         const composer = document.createElement('div');
         composer.contentEditable = 'true';
         composer.setAttribute('contenteditable', 'true');
+        composer.textContent = 'Draft';
         composer.tabIndex = 0;
         document.body.appendChild(composer);
         composer.focus();

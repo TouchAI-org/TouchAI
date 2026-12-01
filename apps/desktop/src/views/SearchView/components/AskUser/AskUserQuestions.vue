@@ -308,8 +308,9 @@
                             <Button
                                 variant="chrome"
                                 size="icon-sm"
+                                aria-keyshortcuts="ArrowLeft"
                                 :disabled="!showBack"
-                                @click="handleBack"
+                                @click="browseQuestion(safeIndex - 1)"
                             >
                                 <AppIcon name="arrow-left" class="size-3.5" aria-hidden="true" />
                                 <span class="sr-only">{{ t('askUser.questions.back') }}</span>
@@ -318,9 +319,10 @@
                             <Button
                                 variant="chrome"
                                 size="icon-sm"
-                                :disabled="!hasAnswer || safeIndex >= total - 1"
+                                aria-keyshortcuts="ArrowRight"
+                                :disabled="safeIndex >= total - 1"
                                 :aria-label="t('askUser.questions.next')"
-                                @click="handleContinue"
+                                @click="browseQuestion(safeIndex + 1)"
                             >
                                 <AppIcon name="arrow-right" class="size-3.5" aria-hidden="true" />
                             </Button>
@@ -505,10 +507,10 @@
         Math.max(0, Math.min(index.value, Math.max(0, total.value - 1)))
     );
     const question = computed(() => props.questions[safeIndex.value]);
-    const qId = computed(() => {
-        const q = question.value;
-        return q ? (q.id ?? `q-${safeIndex.value}`) : '';
-    });
+    const questionKey = (q: AskUserQuestion, i: number) => q.id ?? `q-${i}`;
+    const qId = computed(() =>
+        question.value ? questionKey(question.value, safeIndex.value) : ''
+    );
     const currentAnswer = computed(() => answers.value[qId.value]);
 
     const isMulti = computed(() => !!question.value?.multiSelect);
@@ -516,9 +518,10 @@
     const allowOther = computed(() => !!question.value?.allowOther);
     const selectedIds = computed(() => currentAnswer.value?.selectedIds ?? []);
     const otherText = computed(() => currentAnswer.value?.otherText ?? '');
-    const hasAnswer = computed(
-        () => selectedIds.value.length > 0 || otherText.value.trim().length > 0
-    );
+    function hasAnswerContent(answer?: AskUserAnswer): boolean {
+        return Boolean(answer?.selectedIds.length || answer?.otherText?.trim());
+    }
+    const hasAnswer = computed(() => hasAnswerContent(currentAnswer.value));
 
     const options = computed(() => question.value?.options ?? []);
     const otherIndex = computed(() => (allowOther.value ? options.value.length : -1));
@@ -628,12 +631,15 @@
     }
 
     function goNext(snapshot: Record<string, AskUserAnswer>): void {
-        if (safeIndex.value >= total.value - 1) {
-            emit('complete', snapshot);
-        } else {
-            markFocusRestore();
-            setIndex(safeIndex.value + 1);
+        if (safeIndex.value < total.value - 1) {
+            browseQuestion(safeIndex.value + 1);
+            return;
         }
+        const required = props.questions.findIndex(
+            (q, i) => q.skippable === false && !hasAnswerContent(snapshot[questionKey(q, i)])
+        );
+        if (required >= 0) browseQuestion(required);
+        else emit('complete', snapshot);
     }
 
     function handleSingleSelect(optId: string): void {
@@ -723,11 +729,10 @@
         goNext(snapshot);
     }
 
-    function handleBack(): void {
-        if (safeIndex.value > 0) {
-            markFocusRestore();
-            setIndex(safeIndex.value - 1);
-        }
+    function browseQuestion(next: number): void {
+        if (next < 0 || next >= total.value || next === safeIndex.value) return;
+        markFocusRestore();
+        setIndex(next);
     }
 
     // Displayed letter shortcuts also retain the existing numeric aliases.
@@ -736,8 +741,8 @@
         if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.repeat || e.defaultPrevented)
             return;
         if (!question.value) return;
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
+        const target = e.target;
+        if (!(target instanceof HTMLElement)) return;
         const tag = target.tagName;
         if (
             tag === 'INPUT' ||
@@ -766,14 +771,18 @@
     }
 
     function handleWindowKey(e: KeyboardEvent): void {
-        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (
+            e.defaultPrevented ||
+            e.isComposing ||
+            e.keyCode === 229 ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey
+        )
+            return;
 
         const target = e.target instanceof HTMLElement ? e.target : null;
         const belongsToPanel = Boolean(target && rootRef.value?.contains(target));
-        const usesNativeControl = Boolean(
-            target?.closest('button, input, textarea, select, a[href], [contenteditable="true"]')
-        );
-
         if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
@@ -784,7 +793,13 @@
         }
 
         if (e.key === 'Enter') {
-            if (belongsToPanel && usesNativeControl) return;
+            if (
+                belongsToPanel &&
+                target?.closest(
+                    'button, input, textarea, select, a[href], [contenteditable="true"], [role="radio"], [role="checkbox"]'
+                )
+            )
+                return;
             e.preventDefault();
             e.stopPropagation();
             if (!e.repeat) handleContinue();
@@ -821,43 +836,50 @@
     }
 
     function handleNavKey(e: KeyboardEvent): void {
-        const target = e.target instanceof HTMLElement ? e.target : document.body;
-        const isTextInput =
-            target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
-        const belongsToPanel = rootRef.value?.contains(target) ?? false;
-        const usesTextEditing = Boolean(
-            target.closest('input, textarea, select, [contenteditable="true"]')
-        );
+        const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+        const horizontal = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+        if (e.shiftKey || (!vertical && !horizontal && e.key !== 'Home' && e.key !== 'End')) return;
 
-        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        const target =
+            e.target instanceof HTMLElement && e.target !== document.body
+                ? e.target
+                : document.activeElement;
+        const field = target?.closest('input, textarea, select, [contenteditable="true"]');
+        if (field) {
+            if (field === otherInputRef.value) {
+                if (!vertical && (!horizontal || otherText.value.length > 0)) return;
+            } else if (
+                !field.matches('[data-composer-empty="true"]') ||
+                (!vertical && !horizontal)
+            ) {
+                return;
+            }
+        }
 
-        if (usesTextEditing && !belongsToPanel) return;
-
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (horizontal) {
+            if (total.value < 2) return;
             e.preventDefault();
             e.stopPropagation();
-            if (e.key === 'ArrowLeft') {
-                if (safeIndex.value > 0) handleBack();
-            } else if (isSkippable.value) {
-                handleSkip();
-            }
+            browseQuestion(safeIndex.value + (e.key === 'ArrowRight' ? 1 : -1));
             return;
         }
 
         if (rowCount.value === 0) return;
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
-            e.preventDefault();
-            e.stopPropagation();
-            let next: number;
-            if (e.key === 'Home') next = 0;
-            else if (e.key === 'End') next = rowCount.value - 1;
-            else {
-                const base = isTextInput ? otherIndex.value : (activeIndex.value ?? -1);
-                next = e.key === 'ArrowDown' ? base + 1 : base - 1;
-                next = (next + rowCount.value) % rowCount.value;
-            }
-            moveActive(next);
+        e.preventDefault();
+        e.stopPropagation();
+        if (!vertical) {
+            moveActive(e.key === 'Home' ? 0 : rowCount.value - 1);
+            return;
         }
+        const row = target?.closest<HTMLElement>('[data-proximity-index]');
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        const base =
+            row && rowsContainerRef.value?.contains(row)
+                ? Number(row.dataset.proximityIndex)
+                : step > 0
+                  ? -1
+                  : 0;
+        moveActive((base + step + rowCount.value) % rowCount.value);
     }
 
     // -- Enter confirms; Escape follows the visible Skip action --
