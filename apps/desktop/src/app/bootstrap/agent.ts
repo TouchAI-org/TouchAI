@@ -296,6 +296,7 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
     return Object.freeze({
         privacy: privacy.api,
         operations,
+        purposeAvailability: preferences.purposeAvailability,
         api,
         startup: startupNotices ? Object.freeze({ consume: startupNotices.consume }) : undefined,
         productAnalytics: analytics.product,
