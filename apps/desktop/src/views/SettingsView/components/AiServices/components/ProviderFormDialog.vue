@@ -20,9 +20,9 @@
         ProviderPatch,
     } from '@/app/api/models/administration';
     import {
+        getConfigurableProviderDrivers,
         getProviderDriverDefinition,
         previewProviderEndpoints,
-        providerDriverDefinitions,
     } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
 
@@ -69,11 +69,13 @@
         }
     }
 
-    const driverOptions = providerDriverDefinitions.map((definition) => ({
-        label: definition.label,
-        value: definition.driver,
-        iconSrc: providerLogos[definition.logo] || '',
-    }));
+    const driverOptions = computed(() =>
+        getConfigurableProviderDrivers().map((definition) => ({
+            label: definition.label,
+            value: definition.driver,
+            iconSrc: providerLogos[definition.logo] || '',
+        }))
+    );
 
     interface ProviderForm {
         name: string;

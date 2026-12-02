@@ -7,6 +7,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SessionMessage, ToolCallInfo, WidgetInfo } from '@/app/api/agent/history';
+import { modelOperationsKey } from '@/app/api/models/operations';
 import { setLocale } from '@/i18n';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
@@ -69,6 +70,7 @@ function render(message: Partial<SessionMessage>) {
             },
         },
         global: {
+            provide: { [modelOperationsKey as symbol]: { preview: async () => '/original.png' } },
             stubs: {
                 AppIcon: { props: ['name'], template: '<svg :data-icon="name" />' },
                 ActionButton: {
@@ -296,6 +298,35 @@ function widget(callId: string): WidgetInfo {
 }
 
 describe('user sees an answer whose parts are backed by richer records', () => {
+    it.each([true, false])(
+        'user sees an inline image between the surrounding paragraphs when streaming is %s',
+        async (isStreaming) => {
+            const wrapper = render({
+                isStreaming,
+                parts: [
+                    { id: '1', type: 'text', content: 'Before' },
+                    {
+                        id: '2',
+                        type: 'image',
+                        asset: {
+                            key: 'receipt',
+                            name: 'original.png',
+                            size: 20,
+                            mediaType: 'image/png',
+                        },
+                    },
+                    { id: '3', type: 'text', content: 'After' },
+                ],
+            });
+            await flushPromises();
+            expect(
+                wrapper
+                    .findAll('.markdown, figure img')
+                    .map((node) => node.attributes('src') ?? node.text())
+            ).toEqual(['Before', '/original.png', 'After']);
+        }
+    );
+
     it('user sees a tool call inside the answer', () => {
         const wrapper = render({
             parts: [{ id: 'p1', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],

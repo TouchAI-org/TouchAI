@@ -333,3 +333,18 @@ and occurrence. The empty upstream signature is retained as an empty reference.
 The destination must match before a replay can read bytes. A missing receipt or
 an incompatible model raises `UNSUPPORTED_INPUT`. A missing original remains
 visible as an unavailable image. Existing backup/import remaps both foreign keys.
+
+## UI acceptance scenarios
+
+- Given a purpose in AI Services, when a user picks an enabled compatible provider,
+  then they can discover models on demand or enter a remote ID and save the binding.
+  Reopening shows the saved selection. Clearing it affects only that purpose.
+- Given an operation-only provider, when a user configures it, then its driver is
+  available in the provider form and the chat default stays on a language model.
+- Given a conversation containing text, an image and more text, when the reply is
+  streaming or reopened from history, then the image appears between the two text
+  parts. Users can enlarge it, save the original or see that the file is missing.
+- Given the main search window at its minimum or default width, when a user opens
+  image generation from the keyboard, then they can submit a prompt, cancel, retry
+  or export the result. Closing restores the chat draft. Late results from a
+  cancelled request leave the current result intact.

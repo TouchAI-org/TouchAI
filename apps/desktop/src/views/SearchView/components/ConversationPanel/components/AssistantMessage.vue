@@ -28,6 +28,7 @@
                                 :privacy-annotations="part.privacyAnnotations"
                                 :final="!message.isStreaming"
                             />
+                            <GeneratedImage v-else-if="part.type === 'image'" :asset="part.asset" />
                             <ToolCallItem
                                 v-else-if="part.type === 'tool_call'"
                                 :tool-call="part.toolCall"
@@ -85,6 +86,7 @@
 
                 <div v-if="showMessageActions" class="mt-3 flex items-center gap-1">
                     <ActionButton
+                        v-if="message.content"
                         icon="copy"
                         :handler="handleCopy"
                         :aria-label="t('assistant.action.copyMessage')"
@@ -110,6 +112,7 @@
     import type {
         ContextCompactionMessagePart,
         SessionMessage,
+        SessionPart,
         ToolApprovalInfo,
         ToolCallInfo,
         WidgetInfo,
@@ -131,6 +134,7 @@
         type WebSearchCitationRegistry,
     } from '@/views/SearchView/components/WebSearch/citations';
 
+    import GeneratedImage from '../../GeneratedImage.vue';
     import ReasoningBlock from './ReasoningBlock.vue';
     import ToolApprovalHistoryCard from './ToolApprovalHistoryCard.vue';
     import ToolCallItem from './ToolCallItem.vue';
@@ -148,6 +152,7 @@
     }>();
 
     type RenderedPart =
+        | Extract<SessionPart, { type: 'image' }>
         | ContextCompactionMessagePart
         | {
               id: string;
@@ -338,7 +343,7 @@
         );
 
         for (const part of props.message.parts) {
-            if (part.type === 'context_compaction') {
+            if (part.type === 'context_compaction' || part.type === 'image') {
                 parts.push(part);
                 continue;
             }

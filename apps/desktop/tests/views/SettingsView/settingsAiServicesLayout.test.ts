@@ -1,7 +1,11 @@
 import { emit } from '@tauri-apps/api/event';
 import { network } from '@tests/utils/agentWindow';
 import { deferred, installProductAnalytics } from '@tests/utils/productAnalytics';
-import { createSettingsPanelFixture } from '@tests/utils/settingsPanel';
+import {
+    chooseSettingsOption,
+    createSettingsPanelFixture,
+    openSettingsSelect,
+} from '@tests/utils/settingsPanel';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
@@ -117,6 +121,101 @@ async function createProvider(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('given the real AI settings panel connected to production main', () => {
+    it('user can bind and reopen a remote embedding model and clear it independently of chat', async () => {
+        setLocale('en-US');
+        const wrapper = await panel();
+        const purpose = () => wrapper.get('[aria-label="Model purpose"]');
+        await chooseSettingsOption(purpose(), 'Embedding');
+        await chooseSettingsOption(wrapper.get('[aria-label="Provider"]'), 'Fixture');
+        await wrapper.get('[aria-label="Model ID"]').setValue('edge-embed-v2');
+        await wrapper.get('[data-testid="save-purpose"]').trigger('click');
+        await vi.waitFor(() =>
+            expect(fixture.saved('model.purpose.embedding')).toContain('edge-embed-v2')
+        );
+        await chooseSettingsOption(purpose(), 'Decision');
+        await chooseSettingsOption(purpose(), 'Embedding');
+        expect(wrapper.get<HTMLInputElement>('[aria-label="Model ID"]').element.value).toBe(
+            'edge-embed-v2'
+        );
+        expect(defaultId()).toBe(1);
+        await wrapper.get('[data-testid="clear-purpose"]').trigger('click');
+        await vi.waitFor(() => expect(fixture.saved('model.purpose.embedding')).toBe(''));
+    });
+
+    it('user sees only compatible providers and can discover a decision model without making it the chat default', async () => {
+        fixture.database.exec(
+            "INSERT INTO providers (id,name,driver,api_endpoint,logo,enabled) VALUES (7,'Jev service','typesafe','https://decision.invalid','',1)"
+        );
+        setLocale('en-US');
+        const wrapper = await panel();
+        const providers = await openSettingsSelect(wrapper.get('[aria-label="Provider"]'));
+        expect(providers.map((option) => option.text())).toEqual(['Jev service']);
+        providers[0]!.element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        await flushPromises();
+        network.respondToDiscovery = async () =>
+            Response.json({ models: [{ name: 'jev-1.14.0' }] });
+        await wrapper.get('[data-testid="discover-purpose"]').trigger('click');
+        await flushPromises();
+        await chooseSettingsOption(wrapper.get('[aria-label="Discovered models"]'), 'jev-1.14.0');
+        await wrapper.get('[data-testid="save-purpose"]').trigger('click');
+        await vi.waitFor(() =>
+            expect(fixture.saved('model.purpose.decision')).toContain('jev-1.14.0')
+        );
+        expect(defaultId()).toBe(1);
+        expect(
+            fixture.database.prepare('SELECT COUNT(*) AS n FROM models WHERE provider_id = 7').get()
+                ?.n
+        ).toBe(0);
+    });
+
+    it('user switching purposes during discovery keeps the new selection and can enter an ID after discovery fails', async () => {
+        setLocale('en-US');
+        const wrapper = await panel();
+        const purpose = wrapper.get('[aria-label="Model purpose"]');
+        await chooseSettingsOption(purpose, 'Embedding');
+        await chooseSettingsOption(wrapper.get('[aria-label="Provider"]'), 'Fixture');
+        const pending = deferred<Response>();
+        network.respondToDiscovery = () => pending.promise;
+        await wrapper.get('[data-testid="discover-purpose"]').trigger('click');
+        await vi.waitFor(() => expect(network.discovery.at(-1)?.url).toContain('fixture.invalid'));
+        await chooseSettingsOption(purpose, 'Image generation');
+        pending.resolve(Response.json({ data: [{ id: 'previous-embedding' }] }));
+        await flushPromises();
+        expect(wrapper.find('[aria-label="Discovered models"]').exists()).toBe(false);
+        await chooseSettingsOption(wrapper.get('[aria-label="Provider"]'), 'Fixture');
+        network.respondToDiscovery = async () => new Response(null, { status: 403 });
+        await wrapper.get('[data-testid="discover-purpose"]').trigger('click');
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Discovery failed'));
+        await wrapper.get('[aria-label="Model ID"]').setValue('canvas-v1');
+        await wrapper.get('[aria-label="Model ID"]').trigger('keydown.enter');
+        await vi.waitFor(() => expect(fixture.saved('model.purpose.image')).toContain('canvas-v1'));
+        expect(fixture.saved('model.purpose.embedding')).toBeFalsy();
+    });
+
+    it('user sees a changed endpoint and can bind the same model ID to the new destination', async () => {
+        setLocale('en-US');
+        const wrapper = await panel();
+        await chooseSettingsOption(wrapper.get('[aria-label="Model purpose"]'), 'Embedding');
+        await chooseSettingsOption(wrapper.get('[aria-label="Provider"]'), 'Fixture');
+        await wrapper.get('[aria-label="Model ID"]').setValue('edge-embed');
+        await wrapper.get('[data-testid="save-purpose"]').trigger('click');
+        await vi.waitFor(() =>
+            expect(fixture.saved('model.purpose.embedding')).toContain('edge-embed')
+        );
+        const previous = fixture.saved('model.purpose.embedding');
+        await wrapper
+            .get('[data-settings-search-target="provider-endpoint"] input')
+            .setValue('https://new.invalid/v1');
+        await vi.waitFor(() => expect(wrapper.text()).toContain(t('modelPurpose.changed')), {
+            timeout: 3000,
+        });
+        expect(fixture.saved('model.purpose.embedding')).toBe(previous);
+        await wrapper.get('[data-testid="save-purpose"]').trigger('click');
+        await vi.waitFor(() => expect(wrapper.text()).not.toContain(t('modelPurpose.changed')));
+        expect(fixture.saved('model.purpose.embedding')).toContain('edge-embed');
+        expect(fixture.saved('model.purpose.embedding')).not.toBe(previous);
+    });
+
     it('user given a builtin provider when opening settings then sees its name without custom edit controls', async () => {
         fixture.database.exec(
             "UPDATE providers SET name = '火山引擎', is_builtin = 1 WHERE id = 1"

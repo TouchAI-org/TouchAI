@@ -38,7 +38,10 @@
         ModelAdministrationError,
         useModelAdministrationApi,
     } from '@/app/api/models/administration';
-    import { getProviderDriverDefinition } from '@/app/api/models/catalog';
+    import {
+        getProviderDriverDefinition,
+        isProviderDriver as isLanguageDriver,
+    } from '@/app/api/models/catalog';
     import { useModelDiscoveryApi } from '@/app/api/models/discovery';
     import { useModelMetadataApi } from '@/app/api/models/metadata';
     import { AppEvent, eventService } from '@/app/api/settings/events';
@@ -51,6 +54,7 @@
 
     import BadgedLogo from './components/BadgedLogo.vue';
     import ModelList from './components/ModelList.vue';
+    import ModelPurposeSettings from './components/ModelPurposeSettings.vue';
     import ProviderConfig from './components/ProviderConfig.vue';
     import ProviderList from './components/ProviderList.vue';
     const {
@@ -395,6 +399,8 @@
         action?: 'disable' | 'delete'
     ) {
         if (error instanceof ModelAdministrationError) {
+            if (error.code === 'PROVIDER_HAS_DEFAULT_MODEL' && !action)
+                return t('modelPurpose.changeDefault');
             if (error.code === 'PROVIDER_HAS_DEFAULT_MODEL')
                 return t(
                     action === 'disable'
@@ -713,7 +719,13 @@
     const handleRefreshModels = async (
         options: boolean | RefreshModelsNotificationOptions = {}
     ) => {
-        if (lifetime.signal.aborted || !selectedProviderId.value) return;
+        if (
+            lifetime.signal.aborted ||
+            !selectedProviderId.value ||
+            !selectedProvider.value ||
+            !isLanguageDriver(selectedProvider.value.driver)
+        )
+            return;
 
         const notifications = resolveRefreshModelsNotifications(options);
         const currentProviderId = selectedProviderId.value;
@@ -962,7 +974,7 @@
                     />
 
                     <ModelList
-                        v-if="selectedProvider"
+                        v-if="selectedProvider && isLanguageDriver(selectedProvider.driver)"
                         ref="modelListRef"
                         :provider-id="selectedProvider.id"
                         :models="selectedProviderModels"
@@ -976,6 +988,8 @@
                         @set-default="handleSetDefaultModel"
                         @refresh="handleRefreshModels"
                     />
+
+                    <ModelPurposeSettings :providers="providers" />
 
                     <section class="space-y-4" data-settings-search-target="model-database">
                         <h2 class="settings-section-title">
