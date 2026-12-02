@@ -1,4 +1,4 @@
-import type { JsonObject, ProviderDriver } from '@touchai/models/contracts';
+import type { AiContentPart, JsonObject, ProviderDriver } from '@touchai/models/contracts';
 
 export type AttachmentTransportMode =
     | 'inline-image'
@@ -89,6 +89,7 @@ export interface AttachmentDeliveryManifest {
  * 单条消息内容在应用内部的统一片段表示。
  */
 export type AttachmentContentPart =
+    | Extract<AiContentPart, { type: 'asset' }>
     | { type: 'text'; text: string }
     | { type: 'reasoning'; text: string; providerOptions?: Record<string, JsonObject> }
     | {

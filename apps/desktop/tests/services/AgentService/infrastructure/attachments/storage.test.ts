@@ -280,3 +280,69 @@ describe('given a stored conversation is reopened', () => {
         expect(await hydratePersistedAttachments([])).toEqual([]);
     });
 });
+
+describe('assistant original publication and authorized replay', () => {
+    it('user reuses the same pixels twice and each occurrence recovers its own Google signature', async () => {
+        const { assistantProviderOptions, publishAssistantImage, createAssistantImageResolver } =
+            await import('@/app/workflows/agent/assistantMedia');
+        database.exec(
+            "INSERT INTO providers(id,name,driver,api_endpoint,logo) VALUES(44,'Images','google','https://fixture.test','')"
+        );
+        const profile = {
+            providerId: 44,
+            driver: 'google' as const,
+            apiEndpoint: 'https://fixture.test',
+            config: null,
+        };
+        const bytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+                'base64'
+            )
+        );
+        const signal = new AbortController().signal;
+        const publish = (signature: string) =>
+            publishAssistantImage(
+                {
+                    id: 'provider-file',
+                    mediaType: 'image/png',
+                    data: bytes,
+                    providerOptions: { google: { thoughtSignature: signature } },
+                },
+                profile,
+                'image-model',
+                signal
+            );
+        const one = await publish('first');
+        const two = await publish('second');
+        expect(one.key).toBe(two.key);
+        expect(one.name).not.toBe(two.name);
+        expect(records()).toHaveLength(1);
+        await expect(assistantProviderOptions(one, profile, 'image-model')).resolves.toEqual({
+            google: { thoughtSignature: 'first' },
+        });
+        await expect(assistantProviderOptions(two, profile, 'image-model')).resolves.toEqual({
+            google: { thoughtSignature: 'second' },
+        });
+        await expect(
+            assistantProviderOptions(
+                one,
+                { ...profile, apiEndpoint: 'https://changed.test' },
+                'image-model'
+            )
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_INPUT' });
+        const { DEFAULT_PRIVACY_FILTER_SETTINGS } = await import('@/modules/privacy/public');
+        let enabled = false;
+        const resolve = createAssistantImageResolver({
+            initialize: async () => {},
+            getPrivacyFilterSettings: () => ({ ...DEFAULT_PRIVACY_FILTER_SETTINGS, enabled }),
+        });
+        await expect(resolve(profile, one, { model: 'image-model', signal })).resolves.toEqual(
+            bytes
+        );
+        enabled = true;
+        await expect(resolve(profile, two, { model: 'image-model', signal })).rejects.toMatchObject(
+            { code: 'UNSUPPORTED_INPUT' }
+        );
+    });
+});

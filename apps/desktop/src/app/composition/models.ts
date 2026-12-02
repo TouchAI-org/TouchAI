@@ -1,5 +1,6 @@
 import { APP_USER_AGENT } from '@/config/product';
 import { createAttachmentRemoteRefs, createAttachmentRemoteRefStore } from '@/modules/attachments';
+import type { ModelsModuleHost } from '@/modules/models';
 import {
     createModelAdministration,
     createModelMetadata,
@@ -11,12 +12,16 @@ import { createTauriFetch } from '@/platform/http';
 
 import { createProviderRegistry } from './providers';
 
-export function assembleModels(userAgent = APP_USER_AGENT) {
+export function assembleModels(
+    userAgent = APP_USER_AGENT,
+    resolveAssistantImage?: ModelsModuleHost['resolveAssistantImage']
+) {
     const registry = createProviderRegistry();
     const fetch = createTauriFetch(userAgent);
     const connections = createModelsModule({
         createProvider: registry.createConnection,
         fetch,
+        resolveAssistantImage,
         readConnectionState,
         createResources: (options) =>
             createAttachmentRemoteRefs({

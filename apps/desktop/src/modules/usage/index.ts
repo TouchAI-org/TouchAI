@@ -19,4 +19,5 @@ export {
     rollupUsageDaily,
     runUsageMaintenance,
 } from './maintenance.io';
+export { recordOperationUsage } from './operation.io';
 export { readLiveOutputPrice } from './pricing.io';
