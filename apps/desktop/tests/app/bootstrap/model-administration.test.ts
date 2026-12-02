@@ -159,3 +159,31 @@ describe('given production model configuration ownership', () => {
         });
     });
 });
+
+describe('given a main window observing configured model purposes', () => {
+    it('user sees image generation appear and disappear when settings binds and clears a model', async () => {
+        const fixture = await main();
+        const observed: boolean[] = [];
+        const stop = fixture.window.purposeAvailability!.observe('image', (value) =>
+            observed.push(value)
+        );
+        const client = settings();
+        expect(client.purposeAvailability).toBeUndefined();
+        const { createPurposeBinding } = await import('@/app/api/models/operations');
+        const value = await createPurposeBinding(
+            {
+                providerId: 1,
+                driver: 'openai-compatible',
+                apiEndpoint: 'https://fixture.invalid/v1',
+            },
+            'raster'
+        );
+        const purposes = client.modelPurposes!;
+        await purposes.write('image', value);
+        await purposes.write('embedding', value);
+        await purposes.write('image', '');
+        stop();
+        await purposes.write('image', value);
+        expect(observed).toEqual([false, true, false]);
+    });
+});

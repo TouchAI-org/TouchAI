@@ -11,7 +11,7 @@ import type {
 } from '@touchai/models/contracts';
 import { inject, type InjectionKey } from 'vue';
 
-import type { ModelPurposeSettings } from '@/modules/models/public';
+import type { ModelPurpose, ModelPurposeSettings } from '@/modules/models/public';
 export type { ModelPurpose } from '@/modules/models/public';
 export {
     createPurposeBinding,
@@ -37,6 +37,12 @@ export const modelOperationsKey: InjectionKey<ModelOperationsApi> = Symbol(
 );
 export const modelPurposeSettingsKey: InjectionKey<ModelPurposeSettings> =
     Symbol('touchai.models.purposes');
+export interface ModelPurposeAvailability {
+    observe(purpose: ModelPurpose, changed: (configured: boolean) => void): () => void;
+}
+export const modelPurposeAvailabilityKey: InjectionKey<ModelPurposeAvailability> = Symbol(
+    'touchai.models.purposeAvailability'
+);
 export function useModelOperations() {
     const api = inject(modelOperationsKey);
     if (!api) throw new Error('MAIN_EXECUTION_HOST_REQUIRED');
