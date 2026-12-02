@@ -24,6 +24,7 @@ export enum AiErrorCode {
     UNSUPPORTED_OUTPUT = 'UNSUPPORTED_OUTPUT',
     UNSUPPORTED_OPERATION = 'UNSUPPORTED_OPERATION',
     INVALID_RESPONSE = 'INVALID_RESPONSE',
+    MEDIA_PUBLICATION_FAILED = 'MEDIA_PUBLICATION_FAILED',
     DECISION_REFUSED = 'DECISION_REFUSED',
     CONTEXT_TOO_LARGE = 'CONTEXT_TOO_LARGE',
     CONTEXT_COMPACTION_FAILED = 'CONTEXT_COMPACTION_FAILED',
@@ -75,6 +76,7 @@ const ERROR_MESSAGES: Record<AiErrorCode, SourceText> = {
     [AiErrorCode.UNSUPPORTED_INPUT]: '当前模型不支持图片/文件输入，请选择合适模型继续。',
     [AiErrorCode.UNSUPPORTED_OUTPUT]: '当前版本的 TouchAI 无法显示此模型输出。',
     [AiErrorCode.UNSUPPORTED_OPERATION]: '该连接不支持此模型操作。',
+    [AiErrorCode.MEDIA_PUBLICATION_FAILED]: '无法保存模型返回的原图。',
     [AiErrorCode.INVALID_RESPONSE]: '模型返回的数据无效。',
     [AiErrorCode.DECISION_REFUSED]: '决策模型拒绝回答。',
     [AiErrorCode.CONTEXT_TOO_LARGE]:

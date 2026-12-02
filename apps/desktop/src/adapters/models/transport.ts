@@ -26,6 +26,7 @@ export function prepareModelRequest(
     const resolveManifest = input.onAttachmentManifestResolved;
     return {
         model: input.model,
+        ...(input.acceptsMediaOutput ? { acceptsMediaOutput: true } : {}),
         messages: messages.map((message) => ({
             role: message.role,
             content: Array.isArray(message.content)

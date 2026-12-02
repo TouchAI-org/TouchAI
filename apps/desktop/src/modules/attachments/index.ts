@@ -16,11 +16,17 @@ export type { AttachmentInspection } from './inspect.io';
 export { inspectAttachment, inspectAttachments } from './inspect.io';
 export * from './manifest';
 export { buildAttachmentParts, materializeAttachmentParts } from './materialize.io';
+export {
+    previewOriginalImage,
+    publishOriginalImage,
+    readOriginalImage,
+    saveOriginalImage,
+} from './originals.io';
 export * from './planner';
 export * from './prompt';
 export type { AttachmentRemoteRefStore } from './remoteRefs';
 export { createAttachmentRemoteRefs } from './remoteRefs';
-export { createAttachmentRemoteRefStore } from './remoteRefs.io';
+export { createAssistantContinuationStore, createAttachmentRemoteRefStore } from './remoteRefs.io';
 export {
     createAttachment,
     createPersistedAttachmentFromData,

@@ -4,6 +4,7 @@ import {
     findModelByProviderAndModelId,
     findModelsWithProvider,
 } from '@database/queries/models';
+import { isLanguageProviderDriver } from '@touchai/models/catalog';
 
 import type { ModelOption, ModelReference } from './display';
 
@@ -39,16 +40,18 @@ function display(model: ModelWithProvider): ModelOption {
 
 export async function getActiveModel(): Promise<ModelOption | null> {
     const model = await findDefaultModelWithProvider();
-    return model ? display(model) : null;
+    return model && isLanguageProviderDriver(model.provider_driver) ? display(model) : null;
 }
 
 export async function listModelOptions(
     options: { providerId?: number } = {}
 ): Promise<ModelOption[]> {
-    return (await findModelsWithProvider(options)).map(display);
+    return (await findModelsWithProvider(options))
+        .filter((model) => isLanguageProviderDriver(model.provider_driver))
+        .map(display);
 }
 
 export async function findModelOption(reference: ModelReference): Promise<ModelOption | null> {
     const model = await findModelByProviderAndModelId(reference);
-    return model ? display(model) : null;
+    return model && isLanguageProviderDriver(model.provider_driver) ? display(model) : null;
 }

@@ -29,6 +29,7 @@ export interface PersistenceCall {
 }
 
 export type PersistedOutputPart =
+    | { type: 'attachment'; attachmentId: number; originPath: string }
     | { type: 'text'; content: string }
     | {
           type: 'reasoning';
@@ -88,11 +89,27 @@ export function normalizeOutputParts(raw: unknown): PersistedOutputPart[] {
         if (!value || typeof value !== 'object') return [];
         const part = value as {
             type?: unknown;
+            attachmentId?: unknown;
+            originPath?: unknown;
             content?: unknown;
             startedAt?: unknown;
             endedAt?: unknown;
             providerOptions?: unknown;
         };
+        if (
+            part.type === 'attachment' &&
+            typeof part.attachmentId === 'number' &&
+            Number.isSafeInteger(part.attachmentId) &&
+            part.attachmentId > 0 &&
+            typeof part.originPath === 'string'
+        )
+            return [
+                {
+                    type: 'attachment',
+                    attachmentId: part.attachmentId,
+                    originPath: part.originPath,
+                },
+            ];
         if (typeof part.content !== 'string') return [];
         if (part.type === 'text')
             return part.content ? [{ type: 'text', content: part.content }] : [];

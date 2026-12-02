@@ -280,3 +280,39 @@ Google language replay resolves each assistant image through `ModelsHost.resolve
 ## Release measurement
 
 Compare cold and warm time to first text, streaming P50/P95 and steady-state memory with `58303807c` on the same release device and WebView. The budget for each metric is at most a 5% regression. In PR 2, measure publication and replay of a full-size generated image. In PR 3, measure rendering and retained memory after the conversation closes.
+
+## Desktop acceptance scenarios
+
+- Given an enabled connection and a purpose binding, when an application requests a
+  decision, vectors, ranking or an image, then the main window uses the selected
+  destination and records the reported usage. Editing the destination, disabling
+  it or cancelling the request prevents subsequent network effects.
+- Given privacy protection, when an operation contains sensitive text or an
+  uninspectable binary, then transmission stops before the first provider request.
+- Given interleaved text and generated images, when a turn streams, checkpoints
+  or reloads from SQLite, then the same ordered references resolve to the original
+  bytes. A missing file or unavailable replay authorization produces an error.
+- Given a standalone image result, when the user saves it, then the exported file
+  contains the provider's original bytes. Dismissing the file picker keeps the result.
+
+### Desktop integration
+
+Settings keeps one scalar selection per purpose. Each selection binds an enabled
+provider and remote model ID to a digest of the selected endpoint and driver.
+The separate discovery query includes non-language models on request. An
+ID-only gateway accepts an explicitly entered model ID. Knowledge workflows
+can inject `ModelOperationsApi.embedding` and `rerank` from the main window.
+The host checks privacy before sending and checks the selection again before
+each fetch. A protected input that needs masking or contains binary data is
+blocked because changing it would change the resulting vector, decision or image.
+Standalone requests record reported tokens and duration in the existing
+`session_turns.kind` accounting path. Image counts are available in the result.
+
+Generated raster files use the existing content-addressed original store.
+Ordered `attachment` message parts refer to those files. Each occurrence has a
+host-generated filename. Google continuation signatures use the existing
+`attachment_remote_refs` index scoped to attachment, provider, endpoint, model
+and occurrence. The empty upstream signature is retained as an empty reference.
+The destination must match before a replay can read bytes. A missing receipt or
+an incompatible model raises `UNSUPPORTED_INPUT`. A missing original remains
+visible as an unavailable image. Existing backup/import remaps both foreign keys.

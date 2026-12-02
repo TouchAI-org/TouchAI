@@ -1,5 +1,9 @@
 import * as messages from '@/app/api/settings/messages';
 import {
+    createModelPurposeSettings,
+    modelPurposeSections,
+} from '@/app/workflows/settings/modelPurposes';
+import {
     createPrivacySettingsApi,
     privacySettingsSections,
 } from '@/app/workflows/settings/privacy';
@@ -58,7 +62,11 @@ export function assembleSettingsWindow(label: string | null) {
         persistence: createSettingsPersistence(),
         messages,
         diagnostics: log,
-        sections: [...toolSettingsSections(), ...privacySettingsSections()],
+        sections: [
+            ...toolSettingsSections(),
+            ...privacySettingsSections(),
+            ...modelPurposeSections(),
+        ],
         role: label === 'main' ? 'owner' : 'client',
     });
     const api = Object.freeze<SettingsApi>({
@@ -78,6 +86,7 @@ export function assembleSettingsWindow(label: string | null) {
     return Object.freeze({
         api,
         privacySettings: createPrivacySettingsApi(service),
+        modelPurposes: createModelPurposeSettings(service),
         toolSettings:
             label === 'settings' || label === 'main'
                 ? createToolSettingsApi(service, {

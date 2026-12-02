@@ -16,6 +16,7 @@ const requestSchema = z.discriminatedUnion('kind', [
         kind: z.literal('list'),
         ...requestFields,
         providerId: z.number().int().positive(),
+        includeNonLanguage: z.boolean().optional(),
     }),
     z.strictObject({ kind: z.literal('cancel'), ...requestFields }),
 ]);
@@ -28,6 +29,15 @@ const reasoningOption = z.discriminatedUnion('type', [
         max: z.number().optional(),
     }),
 ]);
+const capability = z.object({
+    input: z.array(z.string()).optional(),
+    output: z.array(z.string()).optional(),
+    contextLimit: z.number().optional(),
+    maxBatchSize: z.number().optional(),
+    dimensions: z.array(z.number()).optional(),
+    questionTypes: z.array(z.enum(['boolean', 'choice', 'score', 'box'])).optional(),
+    imageModes: z.array(z.enum(['generate', 'edit'])).optional(),
+});
 // Project the neutral discovery contract, never arbitrary upstream fields or profile data.
 const modelsSchema = z.array(
     z.object({
@@ -35,6 +45,15 @@ const modelsSchema = z.array(
         name: z.string(),
         capabilities: z
             .object({
+                operations: z
+                    .object({
+                        language: capability.optional(),
+                        decision: capability.optional(),
+                        embedding: capability.optional(),
+                        rerank: capability.optional(),
+                        image: capability.optional(),
+                    })
+                    .optional(),
                 contextLimit: z.number().optional(),
                 outputLimit: z.number().optional(),
                 modalities: z
@@ -79,7 +98,11 @@ function safeError(error: unknown): AiError {
 export function createModelDiscoveryWindow(input: {
     label: string | null;
     signal: AbortSignal;
-    discover?(providerId: number, signal: AbortSignal): Promise<ModelInfo[]>;
+    discover?(
+        providerId: number,
+        signal: AbortSignal,
+        includeNonLanguage?: boolean
+    ): Promise<ModelInfo[]>;
     warn(code: string): void;
 }) {
     const owned = new Map<string, AbortController>();
@@ -102,7 +125,8 @@ export function createModelDiscoveryWindow(input: {
     async function discover(
         providerId: number,
         requestId: string,
-        signal?: AbortSignal
+        signal?: AbortSignal,
+        includeNonLanguage?: boolean
     ): Promise<ModelInfo[]> {
         if (disposed) throw new AiError(AiErrorCode.REQUEST_CANCELLED);
         if (!input.discover || owned.size >= MAX_PENDING)
@@ -116,7 +140,7 @@ export function createModelDiscoveryWindow(input: {
         const combined = combineAbortSignals([input.signal, controller.signal, signal]);
         try {
             const models = await awaitAbortable(
-                () => input.discover!(providerId, combined.signal),
+                () => input.discover!(providerId, combined.signal, includeNonLanguage),
                 combined.signal
             );
             return modelsSchema.parse(models);
@@ -143,7 +167,12 @@ export function createModelDiscoveryWindow(input: {
             reply = {
                 requestId: message.requestId,
                 ok: true,
-                models: await discover(message.providerId, message.requestId),
+                models: await discover(
+                    message.providerId,
+                    message.requestId,
+                    undefined,
+                    message.includeNonLanguage
+                ),
             };
         } catch (error) {
             reply = { requestId: message.requestId, ok: false, code: safeError(error).code };
@@ -185,7 +214,13 @@ export function createModelDiscoveryWindow(input: {
                 throw new AiError(AiErrorCode.REQUEST_CANCELLED);
             if (!supported) throw new AiError(AiErrorCode.SERVICE_UNAVAILABLE);
             const requestId = crypto.randomUUID();
-            if (input.label === 'main') return discover(providerId, requestId, options?.signal);
+            if (input.label === 'main')
+                return discover(
+                    providerId,
+                    requestId,
+                    options?.signal,
+                    options?.includeNonLanguage
+                );
             if (pending.size >= MAX_PENDING) throw new AiError(AiErrorCode.SERVICE_UNAVAILABLE);
             return new Promise<ModelInfo[]>((resolve, reject) => {
                 let sent = false;
@@ -223,6 +258,7 @@ export function createModelDiscoveryWindow(input: {
                             requestId,
                             replyTo: 'settings',
                             providerId,
+                            ...(options?.includeNonLanguage ? { includeNonLanguage: true } : {}),
                         });
                     })
                     .catch((error) => finish({ error: safeError(error) }));
