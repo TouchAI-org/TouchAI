@@ -78,7 +78,12 @@ export function createModelAdministration() {
             write(async () => {
                 const providerPatch = providerPatchSchema.parse(input.providerPatch);
                 await requireProvider(input.id);
-                if (providerPatch.enabled === 0) await guardDefaultProvider(input.id);
+                if (
+                    providerPatch.enabled === 0 ||
+                    (providerPatch.driver && !isLanguageProviderDriver(providerPatch.driver))
+                ) {
+                    await guardDefaultProvider(input.id);
+                }
                 await updateProvider({ id: input.id, providerPatch });
             }),
         deleteProvider: ({ id }) =>

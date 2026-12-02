@@ -62,6 +62,18 @@ describe('given production model configuration ownership', () => {
         ).toEqual({ is_default: 1 });
     });
 
+    it('user keeps the chat default when editing its connection to a decision-only driver', async () => {
+        const fixture = await main();
+        const api = settings().modelAdministration!;
+        await expect(
+            api.updateProvider({ id: 1, providerPatch: { driver: 'typesafe' } })
+        ).rejects.toMatchObject({ code: 'PROVIDER_HAS_DEFAULT_MODEL' });
+        expect((await api.findProviderById({ id: 1 }))?.driver).toBe('openai-compatible');
+        expect(
+            fixture.database.prepare('SELECT id FROM models WHERE is_default = 1').get()?.id
+        ).toBe(1);
+    });
+
     it('user given a disabled provider when choosing its model as default then preserves the existing activation and native default transaction', async () => {
         const fixture = await main();
         fixture.database.exec(`INSERT INTO providers (id, name, driver, api_endpoint, logo, enabled)
