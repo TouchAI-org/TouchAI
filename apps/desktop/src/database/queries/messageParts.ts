@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import { type DatabaseExecutor, db } from '../index';
-import { messageParts, messages } from '../schema';
+import { attachments, messageParts, messages } from '../schema';
 import type { MessagePartCreateData, MessagePartEntity } from '../types';
 
 /** Derive plain text only at consumers that need it; parts remain the source of truth. */
@@ -206,7 +206,11 @@ export async function syncOutputParts(
             inArray(messageParts.type, ['text', 'reasoning']),
             and(
                 eq(messageParts.type, 'attachment'),
-                sql`json_extract(${messageParts.data}, '$.toolCallId') IS NULL`
+                sql`json_extract(${messageParts.data}, '$.toolCallId') IS NULL`,
+                // A legacy attachment also has no tool call. Only original-image occurrences
+                // published by the host belong to the replaceable assistant output.
+                sql`json_extract(${messageParts.data}, '$.originPath') GLOB 'image-????????-????-????-????-????????????.*'`,
+                sql`EXISTS (SELECT 1 FROM ${attachments} WHERE ${attachments.id} = ${messageParts.attachment_id} AND ${attachments.type} = 'image')`
             )
         )
     );

@@ -305,11 +305,15 @@ describe('progress snapshots share the historical attachment representation', ()
         const { database, projector, checkpoint } = fixture();
         await projector.recordTurnStart(checkpoint);
         database.exec(
-            "INSERT INTO attachments(id,hash,type,original_name,origin_path,mime_type,size) VALUES(33,'image-hash','image','image.png','image.png','image/png',3)"
+            "INSERT INTO attachments(id,hash,type,original_name,origin_path,mime_type,size) VALUES(33,'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','image','image-548a49cf-e722-4617-b2ba-ae720d35726f.png','image-548a49cf-e722-4617-b2ba-ae720d35726f.png','image/png',3)"
         );
         const parts = [
             { type: 'text' as const, content: 'before' },
-            { type: 'attachment' as const, attachmentId: 33, originPath: 'image.png' },
+            {
+                type: 'attachment' as const,
+                attachmentId: 33,
+                originPath: 'image-548a49cf-e722-4617-b2ba-ae720d35726f.png',
+            },
         ];
         await projector.persistOutputProgress(parts, { attemptGeneration: 1, step: 1 });
         await projector.persistAssistantMessage([...parts, { type: 'text', content: 'after' }]);
