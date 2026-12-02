@@ -1,0 +1,46 @@
+import type { ModelInfo, ProviderDriver } from '@touchai/models/contracts';
+
+import { sha256Text } from '@/utils/hash';
+
+export const modelPurposes = ['decision', 'embedding', 'rerank', 'image'] as const;
+export type ModelPurpose = (typeof modelPurposes)[number];
+const drivers: Record<ModelPurpose, readonly ProviderDriver[]> = {
+    decision: ['typesafe', 'openai'],
+    embedding: ['openai', 'openai-compatible', 'google'],
+    rerank: ['cohere'],
+    image: ['openai', 'openai-compatible', 'google'],
+};
+export function supportsPurpose(driver: ProviderDriver, purpose: ModelPurpose): boolean {
+    return drivers[purpose].includes(driver);
+}
+export function purposeModels(models: readonly ModelInfo[], purpose: ModelPurpose): ModelInfo[] {
+    return models.filter(
+        ({ capabilities }) => !capabilities?.operations || purpose in capabilities.operations
+    );
+}
+export interface BindingDestination {
+    providerId?: number;
+    driver: ProviderDriver;
+    apiEndpoint: string;
+}
+export function readPurposeBinding(value: string) {
+    const match = /^([1-9]\d*):([a-f0-9]{64}):(\S{1,512})$/u.exec(value);
+    return match && Number.isSafeInteger(Number(match[1]))
+        ? { providerId: Number(match[1]), model: match[3]! }
+        : null;
+}
+export async function createPurposeBinding(
+    profile: BindingDestination,
+    modelId: string
+): Promise<string> {
+    const destination = await sha256Text(
+        JSON.stringify([profile.driver, profile.apiEndpoint.trim()])
+    );
+    const value = `${profile.providerId}:${destination}:${modelId.trim()}`;
+    if (!readPurposeBinding(value)) throw new Error('INVALID_CONFIG');
+    return value;
+}
+export interface ModelPurposeSettings {
+    read(purpose: ModelPurpose): Promise<string>;
+    write(purpose: ModelPurpose, value: string): Promise<void>;
+}

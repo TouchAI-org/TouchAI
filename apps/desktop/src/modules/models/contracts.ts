@@ -18,6 +18,7 @@ export interface ConnectionProfile {
 
 export interface ProviderConnectionState extends ConnectionProfile {
     enabled: boolean;
+    name?: string;
 }
 
 export interface ModelSummary {
@@ -52,6 +53,7 @@ export interface ConnectionResources {
 
 export interface ConfiguredModelConnection {
     readonly connectionKey: string;
+    isCurrent?(): Promise<boolean>;
     readonly providerId?: number;
     provider: AiProvider;
     resourceKey(attachmentId: number): string | undefined;
@@ -71,6 +73,11 @@ export interface ModelsModuleHost {
         bindingUpdatedAt: string | null;
         isCurrentBinding(): Promise<boolean>;
     }): ConnectionResources;
+    resolveAssistantImage?(
+        profile: ConnectionProfile,
+        asset: Parameters<NonNullable<ModelsHost['resolveAssistantImage']>>[0],
+        context: { model: string; signal: AbortSignal }
+    ): Promise<Uint8Array>;
     diagnostics?(event: ModelDiagnostic): void;
 }
 

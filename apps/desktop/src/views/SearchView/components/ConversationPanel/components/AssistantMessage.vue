@@ -401,6 +401,7 @@
                 continue;
             }
 
+            if (part.type !== 'approval') continue;
             const approval = approvalMap.get(part.callId);
             if (approval) {
                 parts.push({

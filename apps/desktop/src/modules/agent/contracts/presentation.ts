@@ -93,6 +93,7 @@ export interface ConversationPresentation {
 }
 
 export interface AgentPresentationChunk {
+    asset?: { id: string; reference: import('@touchai/models/contracts').ModelAssetReference };
     content: string;
     reasoning?: string;
     reasoningState?: 'start' | 'end';

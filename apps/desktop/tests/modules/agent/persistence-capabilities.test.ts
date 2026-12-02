@@ -299,3 +299,30 @@ describe('user changes pending delivery before its transaction starts', () => {
         }
     );
 });
+
+describe('progress snapshots share the historical attachment representation', () => {
+    it('user completes a mixed reply after a progress write and reads one original between the text parts', async () => {
+        const { database, projector, checkpoint } = fixture();
+        await projector.recordTurnStart(checkpoint);
+        database.exec(
+            "INSERT INTO attachments(id,hash,type,original_name,origin_path,mime_type,size) VALUES(33,'image-hash','image','image.png','image.png','image/png',3)"
+        );
+        const parts = [
+            { type: 'text' as const, content: 'before' },
+            { type: 'attachment' as const, attachmentId: 33, originPath: 'image.png' },
+        ];
+        await projector.persistOutputProgress(parts, { attemptGeneration: 1, step: 1 });
+        await projector.persistAssistantMessage([...parts, { type: 'text', content: 'after' }]);
+        expect(
+            database
+                .prepare(
+                    "SELECT p.type,p.content,p.attachment_id FROM message_parts p JOIN messages m ON m.id=p.message_id WHERE m.role='assistant' ORDER BY p.sort_order"
+                )
+                .all()
+        ).toEqual([
+            { type: 'text', content: 'before', attachment_id: null },
+            { type: 'attachment', content: '', attachment_id: 33 },
+            { type: 'text', content: 'after', attachment_id: null },
+        ]);
+    });
+});

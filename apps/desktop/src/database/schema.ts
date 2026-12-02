@@ -353,6 +353,8 @@ export const providers = sqliteTable('providers', {
             'minimax',
             'zhipu',
             'mimo',
+            'cohere',
+            'typesafe',
         ],
     }).notNull(),
     api_endpoint: text('api_endpoint').notNull(),

@@ -625,6 +625,7 @@ export const zhToEnTextMap = {
     '当前版本的 TouchAI 无法显示此模型输出。':
         'This version of TouchAI cannot display this model output.',
     '该连接不支持此模型操作。': 'This connection does not support this model operation.',
+    '无法保存模型返回的原图。': 'Could not save the original image returned by the model.',
     '模型返回的数据无效。': 'The model returned invalid data.',
     '决策模型拒绝回答。': 'The decision model declined to answer.',
     该模型不支持图片: 'This model does not support images.',

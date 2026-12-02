@@ -313,6 +313,29 @@ async function ensureAttachmentRecordFromBytes(
     }
 }
 
+export async function createOriginalImageRecord(
+    name: string,
+    mimeType: string,
+    data: Uint8Array,
+    signal: AbortSignal
+) {
+    const { hash, size } = await publishBytes('image', data);
+    signal.throwIfAborted();
+    return ensureAttachmentRecord(
+        'image',
+        name,
+        name,
+        {
+            findByHash: (hash) => findAttachmentByHash(hash),
+            create: (input) => {
+                signal.throwIfAborted();
+                return createAttachmentRecord(input);
+            },
+        },
+        { hash, size, name, mimeType }
+    );
+}
+
 async function toAttachmentIndex(
     attachment: AttachmentEntity,
     overrides: {
