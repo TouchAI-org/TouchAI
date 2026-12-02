@@ -12,6 +12,34 @@ const anchor = {
 };
 
 describe('calculateSearchOverlayPosition', () => {
+    it.each([
+        { barTop: 472, side: 'top' },
+        { barTop: 128, side: 'bottom' },
+    ] as const)(
+        'user opens a compact picker at $barTop and it stays on the $side as results load and filter',
+        ({ barTop, side }) => {
+            const layout = {
+                anchor: { ...anchor, top: barTop, bottom: barTop + 60, height: 60 },
+                viewport: { width: 800, height: 800 },
+                minViewportTop: 40,
+                maxViewportHeight: 720,
+                preferMoreSpace: true,
+                allowFlip: false,
+            };
+            for (const height of [96, 360, 72]) {
+                const position = calculateSearchOverlayPosition({
+                    ...layout,
+                    overlay: { width: 320, height },
+                });
+                expect(position.side).toBe(side);
+                if (side === 'top') {
+                    expect(position.top + height).toBe(barTop - 8);
+                    expect(position.bottom).toBe(layout.viewport.height - (barTop - 8));
+                } else expect(position.top).toBe(barTop + 60 + 8);
+            }
+        }
+    );
+
     it('user sees a results overlay within the visible area even when its anchor is above the screen', () => {
         const position = calculateSearchOverlayPosition({
             anchor: { left: 48, right: 798, width: 750, top: 20, bottom: 60, height: 40 },
@@ -111,6 +139,7 @@ describe('calculateSearchOverlayPosition', () => {
         ).toEqual({
             left: 100,
             top: 32,
+            bottom: 408,
             side: 'top',
             requiredViewportHeight: null,
         });
@@ -152,6 +181,7 @@ describe('calculateSearchOverlayPosition', () => {
         ).toEqual({
             left: 80,
             top: 252,
+            bottom: 88,
             side: 'top',
             requiredViewportHeight: null,
         });

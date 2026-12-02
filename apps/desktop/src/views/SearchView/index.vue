@@ -3474,13 +3474,15 @@
         </div>
         <SearchOverlayHost
             ref="overlayHost"
-            :open="activeOverlay !== 'none'"
+            :open="viewReady && activeOverlay !== 'none'"
             :reveal="overlayPositionReady"
             :close-immediately="closeOverlayImmediately"
             :anchor="overlayAnchorElement"
             :position-anchor="overlayPositionAnchorElement"
             :layout-target="pageContainer"
-            preferred-side="bottom"
+            :prefer-more-space="
+                !sessionHistory.length && !quickSearchOpen && !effectiveWindowMaximized
+            "
             :allow-flip="false"
             :max-viewport-height="overlayMaxViewportHeight"
             :min-viewport-top="overlayMinViewportTop"

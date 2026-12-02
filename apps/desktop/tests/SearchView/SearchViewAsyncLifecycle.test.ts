@@ -112,6 +112,7 @@ const {
     },
     resizeState: {
         options: null as { resizeEnabled?: Ref<boolean> } | null,
+        workAreaHeight: undefined as number | undefined,
         cardHeight: { value: 60 } as Ref<number>,
         windowMaximized: null as { effective: Ref<boolean>; settled: Ref<boolean> } | null,
         remeasureTargetHeight: vi.fn(),
@@ -384,7 +385,8 @@ vi.mock('@/views/SearchView/composables/useSearchWindowResize', async () => {
                 autoCollapseContentHeight: ref(600),
                 skillPickerMaxHeight: ref(299.5),
                 askUserMaxHeight: ref(450),
-                monitorHost: ref(false),
+                monitorHost: ref(resizeState.workAreaHeight !== undefined),
+                overlayMaxViewportHeight: ref(resizeState.workAreaHeight),
                 measurementHold: ref(false),
                 panelStyle: ref(undefined),
                 nativeRegionViewport: ref(null),
@@ -516,6 +518,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
         resizeState.resetSearchWindowBounds.mockResolvedValue(true);
 
         resizeState.options = null;
+        resizeState.workAreaHeight = undefined;
         resizeState.measureTargetHeight.mockReturnValue(400);
         regionState.flush.mockResolvedValue(true);
         surfacePreparationState.start.mockResolvedValue(true);
@@ -560,7 +563,10 @@ describe('SearchView async overlay and listener lifecycle', () => {
         vi.unstubAllGlobals();
     });
 
-    function mountSearchView(skillPicker = ref<SkillPickerState | null>(null)) {
+    function mountSearchView(
+        skillPicker = ref<SkillPickerState | null>(null),
+        realOverlay = false
+    ) {
         const clipboard = createClipboardDrafts();
         clipboardHosts.push(clipboard);
         controllerMock.isSkillAutocompleteOpen.mockImplementation(() => skillPicker.value !== null);
@@ -624,7 +630,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
                             ];
                         },
                     }),
-                    SearchOverlayHost: overlayHost,
+                    SearchOverlayHost: realOverlay ? false : overlayHost,
                     ModelDropdownPopup: overlayContent,
                     SessionHistoryPopover: overlayContent,
                     ConversationPanel: defineComponent({
@@ -1028,6 +1034,53 @@ describe('SearchView async overlay and listener lifecycle', () => {
 
         expect(resizeState.remeasureTargetHeight).toHaveBeenCalled();
     });
+
+    it.each(['model', 'history'] as const)(
+        'user opens the %s picker from a collapsed bar and its first visible edge is above the bar',
+        async (picker) => {
+            vi.useFakeTimers();
+            resizeState.workAreaHeight = 800;
+            const windowStartup = deferred<void>();
+            startupState.initialize.mockImplementationOnce(async ({ onReady }) => {
+                await windowStartup.promise;
+                onReady(true);
+            });
+            vi.stubGlobal(
+                'ResizeObserver',
+                class {
+                    observe() {}
+                    disconnect() {}
+                }
+            );
+            vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+            vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(900);
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+                this: HTMLElement
+            ) {
+                return this.hasAttribute('data-search-overlay-host')
+                    ? new DOMRect(80, 0, 320, 96)
+                    : new DOMRect(80, 548, 750, 60);
+            });
+            const wrapper = mountSearchView(undefined, true);
+            const setup = getSetupState(wrapper);
+            if (picker === 'model') await setup.handleToggleModelDropdownRequest();
+            else await setup.openHistoryDialog();
+            await vi.advanceTimersByTimeAsync(32);
+            const earlyPopup = wrapper.find<HTMLElement>('[data-search-overlay-host]');
+            expect(earlyPopup.exists() && earlyPopup.element.style.visibility === 'visible').toBe(
+                false
+            );
+            windowStartup.resolve();
+            await vi.advanceTimersByTimeAsync(32);
+
+            const popup = wrapper.get<HTMLElement>('[data-search-overlay-host]');
+            expect(popup.element.style.visibility).toBe('visible');
+            // jsdom has no layout: resolve the rendered fixed inset against the same viewport.
+            const { top, bottom } = popup.element.style;
+            const lowerEdge = bottom ? 800 - parseFloat(bottom) : parseFloat(top) + 96;
+            expect(lowerEdge).toBe(548 - 5);
+        }
+    );
 
     it('reveals the current overlay when the previous overlay is still settling', async () => {
         vi.useFakeTimers();

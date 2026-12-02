@@ -25,6 +25,8 @@ export interface SearchOverlayPositionOptions {
     overlay: SearchOverlaySize;
     viewport: SearchOverlayViewport;
     preferredSide?: SearchOverlaySide;
+    /** Choose by work-area space rather than the height of the current results. */
+    preferMoreSpace?: boolean;
     align?: SearchOverlayAlign;
     gap?: number;
     viewportPadding?: number;
@@ -47,6 +49,8 @@ export interface SearchOverlayPositionOptions {
 export interface SearchOverlayPosition {
     left: number;
     top: number;
+    /** Fixed bottom inset for an upward-opening overlay to grow away from its anchor. */
+    bottom?: number;
     side: SearchOverlaySide;
     requiredViewportHeight: number | null;
     maxHeight?: number;
@@ -93,14 +97,14 @@ export function calculateSearchOverlayPosition(
     const oppositeSpace = preferredSide === 'bottom' ? spaceAbove : spaceBelow;
     const hardLimit = options.maxViewportHeight !== undefined;
     const allowFlip = !options.overlayOnAnchor && (hardLimit || (options.allowFlip ?? true));
+    const shouldFlip =
+        options.preferMoreSpace && hardLimit
+            ? oppositeSpace > preferredSpace
+            : preferredSpace < options.overlay.height &&
+              (oppositeSpace >= options.overlay.height ||
+                  (hardLimit && oppositeSpace > preferredSpace));
     const side =
-        allowFlip &&
-        preferredSpace < options.overlay.height &&
-        (oppositeSpace >= options.overlay.height || (hardLimit && oppositeSpace > preferredSpace))
-            ? preferredSide === 'bottom'
-                ? 'top'
-                : 'bottom'
-            : preferredSide;
+        allowFlip && shouldFlip ? (preferredSide === 'bottom' ? 'top' : 'bottom') : preferredSide;
     const maxHeight = hardLimit
         ? Math.max(
               0,
@@ -124,6 +128,12 @@ export function calculateSearchOverlayPosition(
     const maximumTop = viewportHeight - viewportPadding - overlayHeight;
     const requiredViewportHeight =
         side === 'bottom' ? naturalTop + overlayHeight + viewportPadding : null;
+    // A content-bounded native host grows to fit a bottom overlay after this measurement.
+    // Clamping to its temporary height would reveal the overlay at the top edge first.
+    const top =
+        !hardLimit && side === 'bottom'
+            ? Math.max(naturalTop, minimumTop)
+            : clamp(naturalTop, minimumTop, maximumTop);
 
     return {
         left: clamp(
@@ -131,14 +141,8 @@ export function calculateSearchOverlayPosition(
             minimumLeft,
             maximumLeft
         ),
-        // A bounded host is resized to `requiredViewportHeight` after this
-        // measurement. Keep the overlay at its natural anchor position while
-        // that resize is in flight; clamping it to the temporary compact
-        // viewport makes the overlay visibly jump down from the top edge.
-        top:
-            !hardLimit && side === 'bottom' && requiredViewportHeight !== null
-                ? Math.max(naturalTop, minimumTop)
-                : clamp(naturalTop, minimumTop, maximumTop),
+        top,
+        ...(side === 'top' ? { bottom: options.viewport.height - top - overlayHeight } : {}),
         side,
         requiredViewportHeight,
         ...(maxHeight === undefined ? {} : { maxHeight }),

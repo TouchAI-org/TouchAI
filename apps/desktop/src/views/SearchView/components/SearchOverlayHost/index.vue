@@ -32,6 +32,7 @@
         positionAnchor?: HTMLElement | null;
         layoutTarget?: HTMLElement | null;
         preferredSide?: SearchOverlaySide;
+        preferMoreSpace?: boolean;
         align?: SearchOverlayAlign;
         gap?: number;
         viewportPadding?: number;
@@ -160,6 +161,7 @@
                 height: document.documentElement.clientHeight,
             },
             preferredSide: props.preferredSide,
+            preferMoreSpace: props.preferMoreSpace,
             align: props.align,
             gap: props.gap,
             allowFlip: props.allowFlip,
@@ -173,7 +175,8 @@
 
         overlayStyle.value = {
             left: `${position.left}px`,
-            top: `${position.top}px`,
+            top: position.bottom === undefined ? `${position.top}px` : undefined,
+            bottom: position.bottom === undefined ? undefined : `${position.bottom}px`,
             visibility: props.reveal ? 'visible' : 'hidden',
             '--search-overlay-max-height':
                 position.maxHeight === undefined ? undefined : `${position.maxHeight}px`,
@@ -427,6 +430,7 @@
             props.allowFlip,
             props.layoutTarget,
             props.preferredSide,
+            props.preferMoreSpace,
             props.align,
             props.gap,
             props.viewportPadding,
