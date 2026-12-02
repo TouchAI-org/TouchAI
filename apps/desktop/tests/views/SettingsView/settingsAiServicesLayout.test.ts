@@ -72,8 +72,11 @@ beforeEach(async () => {
 afterEach(async () => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     await fixture?.dispose();
-    toast.dismiss();
     vi.useRealTimers();
+    toast.dismiss();
+    // Sonner removes a dismissed toast after its exit motion and schedules one final frame.
+    await vi.waitFor(() => expect(document.querySelector('[data-sonner-toast]')).toBeNull());
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     vi.unstubAllGlobals();
     if (originalScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll);
     else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
