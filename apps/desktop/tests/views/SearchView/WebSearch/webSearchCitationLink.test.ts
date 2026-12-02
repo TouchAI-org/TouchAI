@@ -27,8 +27,17 @@ enableAutoUnmount((dispose) =>
 
 function link(
     href: string,
-    attachTo?: HTMLElement,
-    provides?: Record<string, ReturnType<typeof ref>>
+    {
+        attachTo,
+        provides,
+        label,
+        title = null,
+    }: {
+        attachTo?: HTMLElement;
+        provides?: Record<string, ReturnType<typeof ref>>;
+        label?: string;
+        title?: string | null;
+    } = {}
 ) {
     const children = [
         {
@@ -41,10 +50,10 @@ function link(
     const node: LinkNodeProps['node'] = {
         type: 'link',
         href,
-        title: null,
-        raw: `[**Official** documentation](${href})`,
-        text: 'Official documentation',
-        children,
+        title,
+        raw: `[${label ?? '**Official** documentation'}](${href})`,
+        text: label ?? 'Official documentation',
+        children: label ? [{ type: 'text', content: label, raw: label }] : children,
     };
     return mount(WebSearchCitationLink, {
         attachTo,
@@ -79,7 +88,7 @@ describe('user reads ordinary links alongside citations', () => {
     });
 
     it('user given an external link when hovering then sees its destination preview', async () => {
-        const wrapper = link('https://example.com/docs', document.body);
+        const wrapper = link('https://example.com/docs', { attachTo: document.body });
 
         await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
         await vi.advanceTimersByTimeAsync(699);
@@ -87,18 +96,16 @@ describe('user reads ordinary links alongside citations', () => {
         await vi.advanceTimersByTimeAsync(1);
         await flushPromises();
 
-        expect(wrapper.get('[data-slot="inline-link"] a').attributes('data-state')).toBe('open');
-        expect(wrapper.get('[data-slot="inline-link"]').attributes('data-preview-active')).toBe('');
         const preview = document.querySelector('[data-slot="tooltip-content"]');
         expect(preview).not.toBeNull();
-        expect(preview?.textContent).toContain('example.com');
-        expect(preview?.textContent).toContain('Official documentation');
+        expect(preview?.textContent?.trim()).toBe('https://example.com/docs');
         expect(preview?.querySelector('a')?.href).toBe('https://example.com/docs');
     });
 
     it('user given renderer-wide native hints when reading an external link then sees only its rich preview', async () => {
-        const wrapper = link('https://example.com/docs', document.body, {
-            markstreamShowTooltips: ref(true),
+        const wrapper = link('https://example.com/docs', {
+            attachTo: document.body,
+            provides: { markstreamShowTooltips: ref(true) },
         });
 
         await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
@@ -108,6 +115,71 @@ describe('user reads ordinary links alongside citations', () => {
         expect(wrapper.get('a').attributes('title')).toBeUndefined();
         expect(document.querySelector('[data-singleton-tooltip]')).toBeNull();
         expect(document.querySelectorAll('[data-slot="tooltip-content"]')).toHaveLength(1);
+    });
+
+    it.each(['qoder.com', 'QODER.com/', 'https://qoder.com/'])(
+        'user given the visible destination %s when hovering or focusing then gets no redundant hint',
+        async (label) => {
+            const wrapper = link('https://qoder.com', {
+                label,
+                title: 'qoder.com',
+                attachTo: document.body,
+                provides: { markstreamShowTooltips: ref(true) },
+            });
+            const anchor = wrapper.get('a');
+            await anchor.trigger('pointerenter', { pointerType: 'mouse' });
+            await anchor.trigger('focus');
+            await vi.advanceTimersByTimeAsync(800);
+            await flushPromises();
+
+            expect(
+                document.querySelector('[data-slot="tooltip-content"], [data-singleton-tooltip]')
+            ).toBeNull();
+            expect(anchor.attributes('title')).toBeUndefined();
+            await anchor.trigger('click');
+            expect(openExternalLinkMock).toHaveBeenCalledWith('https://qoder.com');
+        }
+    );
+
+    it('user given a domain label pointing to a particular page when hovering then sees the full destination and distinct title', async () => {
+        const url = 'https://qoder.com:8443/Guide?q=Vue#Install';
+        const wrapper = link(url, {
+            label: 'qoder.com',
+            title: 'Installation guide',
+            attachTo: document.body,
+        });
+        await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
+        await vi.advanceTimersByTimeAsync(800);
+        await flushPromises();
+
+        const preview = document.querySelector('[data-slot="tooltip-content"]');
+        expect(preview?.textContent).toContain(url);
+        expect(preview?.textContent).toContain('Installation guide');
+    });
+
+    it('user given a bold domain when focusing it then keeps the emphasis without a duplicate preview', async () => {
+        const wrapper = link('https://qoder.com', { attachTo: document.body });
+        const children = [
+            {
+                type: 'strong',
+                raw: '**qoder.com**',
+                children: [{ type: 'text', raw: 'qoder.com', content: 'qoder.com' }],
+            },
+        ];
+        await wrapper.setProps({
+            node: {
+                ...wrapper.props('node'),
+                raw: '[**qoder.com**](https://qoder.com)',
+                text: '**qoder.com**',
+                children,
+            },
+        });
+        await wrapper.get('a').trigger('focus');
+        await vi.advanceTimersByTimeAsync(800);
+        await flushPromises();
+
+        expect(wrapper.get('a strong').text()).toBe('qoder.com');
+        expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
     });
 
     it('user given an external link when clicking it then opens the system browser', async () => {
@@ -120,7 +192,7 @@ describe('user reads ordinary links alongside citations', () => {
     });
 
     it('user given selected link text when clicking then keeps the selection without opening', async () => {
-        const wrapper = link('https://example.com/docs', document.body);
+        const wrapper = link('https://example.com/docs', { attachTo: document.body });
         const anchor = wrapper.get('a').element;
         const range = document.createRange();
         range.selectNodeContents(anchor);

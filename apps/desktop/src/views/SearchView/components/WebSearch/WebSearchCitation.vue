@@ -20,6 +20,7 @@
 <template>
     <WebSearchHoverCard
         :source="source"
+        :label="citationLabel"
         class="web-search-citation"
         data-slot="web-search-citation"
     >

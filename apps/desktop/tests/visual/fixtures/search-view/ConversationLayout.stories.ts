@@ -20,6 +20,21 @@ export const Wide: StoryObj<typeof meta> = { args: { width: 1200 } };
 export const Approval: StoryObj<typeof meta> = { args: { request: 'approval' } };
 export const Questions: StoryObj<typeof meta> = { args: { request: 'questions' } };
 
+export const MarkdownLinks: StoryObj = {
+    render: () => ({
+        components: { MarkdownContent },
+        setup() {
+            providePreviewCapabilities();
+            const content = [
+                '仅限 [qoder.com](https://qoder.com) 上的个人账户。',
+                `[${'有关安装步骤和版本兼容性的详细说明'.repeat(4)}](https://qoder.com/docs#install)`,
+            ].join('\n\n');
+            return { content };
+        },
+        template: '<div class="p-4"><MarkdownContent :content="content" /></div>',
+    }),
+};
+
 export const ReadingType: StoryObj = {
     render: () => ({
         components: { MarkdownContent, ReasoningBlock },

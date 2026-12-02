@@ -128,16 +128,23 @@ test('user given a source preview when moving into it then can read and open its
             })
         )
         .toBe(true);
-    await page
-        .context()
-        .route('https://example.com/design-tokens', (route) =>
-            route.fulfill({ body: 'Source opened' })
-        );
-    const opened = page.waitForEvent('popup');
+    // The desktop opens sources through the native opener, outside the WebView.
+    const opened: string[] = [];
+    await page.exposeFunction('openSource', (url: string) => opened.push(url));
+    await page.evaluate(() => {
+        Object.defineProperty(window, '__TAURI_INTERNALS__', {
+            value: {
+                invoke(command: string, { url }: { url: string }) {
+                    if (command !== 'plugin:opener|open_url') throw new Error(command);
+                    return (
+                        window as Window & { openSource(url: string): Promise<void> }
+                    ).openSource(url);
+                },
+            },
+        });
+    });
     await tip.locator('a').first().click();
-    const source = await opened;
-    await expect(source).toHaveURL('https://example.com/design-tokens');
-    await source.close();
+    await expect.poll(() => opened).toEqual(['https://example.com/design-tokens']);
 });
 
 test('user given a hovered source link when its preview opens then sees one underline cover its icon and title', async ({

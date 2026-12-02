@@ -6,6 +6,7 @@
 
 <style scoped>
     .inline-link {
+        --inline-link-color: var(--color-link);
         display: inline;
         background-image: linear-gradient(var(--color-link-underline), var(--color-link-underline));
         background-repeat: no-repeat;
@@ -29,14 +30,14 @@
         transform: translateY(calc(var(--spacing) * -0.5));
     }
 
-    /* Keep the renderer's sanitized anchor and formatted children intact. */
-    .inline-link :deep(a) {
+    /* Outrank markstream's scoped .link-node:hover so only the shared stroke is painted. */
+    .inline-link :deep(a:any-link) {
         display: inline;
         padding: 0;
         border: 0;
         border-radius: 0;
         background: transparent;
-        color: var(--color-link);
+        color: var(--inline-link-color);
         cursor: pointer;
         font: inherit;
         line-height: inherit;
@@ -47,21 +48,8 @@
         transition: color var(--duration-quick) var(--ease-smooth-out);
     }
 
-    .inline-link :deep(a)::after {
-        display: none;
-    }
-
-    .inline-link:hover,
-    .inline-link[data-preview-active],
-    .inline-link:has(:deep(a:focus-visible)),
-    .inline-link:has(:deep([data-state='open'])) {
+    .inline-link:is(:hover, :has(:focus-visible), :has([data-state='open'])) {
+        --inline-link-color: var(--color-link-hover);
         background-size: 100% 1px;
-    }
-
-    .inline-link:hover :deep(a),
-    .inline-link[data-preview-active] :deep(a),
-    .inline-link:has(:deep(a:focus-visible)) :deep(a),
-    .inline-link:has(:deep([data-state='open'])) :deep(a) {
-        color: var(--color-link-hover);
     }
 </style>

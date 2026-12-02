@@ -715,7 +715,9 @@ preview paint one quiet underline across the icon, gap and title.
 Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization
-and inline formatting; citations retain their source preview. The built-in prompt
+and inline formatting. A preview shows only a destination, title or excerpt that
+adds to the visible link text. A bare domain linking to its HTTPS homepage needs
+no hint. A different path, query or fragment stays visible in the preview. The built-in prompt
 requests descriptive Markdown links and leaves icons and presentation to the UI.
 
 Assistant parts use the shared 16px spacing step. Markdown code cards own the same

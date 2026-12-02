@@ -20,7 +20,7 @@ const source: WebSearchSource = {
 
 async function openPreview(wrapper: ReturnType<typeof mount>) {
     await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(700);
     await flushPromises();
 }
 
@@ -54,10 +54,22 @@ describe('user reads a source link', () => {
         const preview = document.querySelector('[data-slot="tooltip-content"]');
         expect(preview).not.toBeNull();
         expect(panel.contains(preview)).toBe(false);
-        expect(preview?.textContent).toContain(source.title);
+        expect(preview?.textContent).toContain(source.url);
+        expect(preview?.textContent).not.toContain(source.title);
         expect(preview?.textContent).toContain(source.snippet);
         expect(preview?.querySelector('a')?.href).toBe(source.url);
         expect(preview?.classList.contains('web-search-citation__preview')).toBe(true);
+    });
+
+    it('user given a citation labelled with its destination when hovering then sees only the additional excerpt', async () => {
+        const wrapper = mount(WebSearchCitation, {
+            props: { source: { ...source, title: 'qoder.com', url: 'https://qoder.com/' } },
+            attachTo: document.body,
+        });
+        await openPreview(wrapper);
+        expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent?.trim()).toBe(
+            'Snippet'
+        );
     });
     it('user given an open source preview when the window loses focus then sees the preview disappear', async () => {
         const wrapper = mount(WebSearchCitation, { props: { source }, attachTo: document.body });
