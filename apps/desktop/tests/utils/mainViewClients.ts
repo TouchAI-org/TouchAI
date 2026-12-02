@@ -3,6 +3,7 @@ import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { modelMetadataApiKey } from '@/app/api/models/metadata';
+import { modelOperationsKey, modelPurposeAvailabilityKey } from '@/app/api/models/operations';
 import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
@@ -25,6 +26,8 @@ export function createMainViewClients(window: ReturnType<typeof initializeAgentW
             [storageApiKey as symbol]: window.storage,
             [modelDiscoveryApiKey as symbol]: window.models,
             [modelMetadataApiKey as symbol]: window.metadata,
+            [modelOperationsKey as symbol]: window.operations,
+            [modelPurposeAvailabilityKey as symbol]: window.purposeAvailability,
             [mcpApiKey as symbol]: window.mcp,
             [mainToolsStartupApiKey as symbol]: { autoConnectMcp: window.autoConnectMcp },
             [startupNoticesApiKey as symbol]: window.startup!,

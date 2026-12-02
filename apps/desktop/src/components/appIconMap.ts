@@ -38,6 +38,7 @@ import IconGithub from '~icons/lucide/github';
 import IconGlobe from '~icons/lucide/globe';
 import IconGridAlt from '~icons/lucide/grid-2x2';
 import IconHistory from '~icons/lucide/history';
+import IconImage from '~icons/lucide/image-plus';
 import IconInbox from '~icons/lucide/inbox';
 import IconInfoCircle from '~icons/lucide/info';
 import IconKeyboard from '~icons/lucide/keyboard';
@@ -110,6 +111,7 @@ export const appIconMap = {
     'grid-alt': IconGridAlt,
     globe: IconGlobe,
     history: IconHistory,
+    image: IconImage,
     inbox: IconInbox,
     'list-ul': IconMenu,
     'chat-history': IconChatHistory,

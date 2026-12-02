@@ -4,6 +4,7 @@
 
 <template>
     <div
+        v-show="!concealed"
         ref="searchBarContainerRef"
         data-testid="search-bar"
         :data-conversation="conversation || undefined"
@@ -64,6 +65,7 @@
                 <EditorContent v-if="editor" :editor="editor" />
             </div>
         </div>
+        <slot name="actions" />
     </div>
     <slot name="results" :skill-picker="skillPickerState" :select-skill="selectSkillCandidate" />
 </template>
@@ -99,6 +101,7 @@
         conversation?: boolean;
         disabled?: boolean;
         stopRequestConfirmationActive?: boolean;
+        concealed?: boolean;
         queryText?: string;
         attachments?: Index[];
         modelOverride?: SearchModelOverride;
@@ -243,6 +246,7 @@
             : null
     );
     defineSlots<{
+        actions?(): unknown;
         results(props: {
             skillPicker: SkillPickerState | null;
             selectSkill: (skill: SkillMetadata) => void;

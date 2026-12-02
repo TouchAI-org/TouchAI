@@ -2,6 +2,7 @@
 
 import type {
     ContextCompactionMessagePart,
+    SessionPart,
     ToolApprovalInfo,
     ToolCallInfo,
     UserMessagePart,
@@ -13,6 +14,7 @@ import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
 export type RenderedMessagePart =
     | (ContextCompactionMessagePart & { key: string })
     | (UserMessagePart & { key: string })
+    | (Extract<SessionPart, { type: 'image' }> & { key: string })
     | {
           key: string;
           type: 'reasoning';

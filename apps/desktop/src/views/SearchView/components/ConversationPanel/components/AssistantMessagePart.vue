@@ -20,6 +20,7 @@
         :privacy-annotations="part.privacyAnnotations"
         :final="!isStreaming"
     />
+    <GeneratedImage v-else-if="part.type === 'image'" :asset="part.asset" />
     <ToolCallItem
         v-else-if="part.type === 'tool_call'"
         :tool-call="part.toolCall"
@@ -41,6 +42,7 @@
 
     import { tt } from '@/i18n';
 
+    import GeneratedImage from '../../GeneratedImage.vue';
     import type { RenderedMessagePart } from './messageParts';
     import ReasoningBlock from './ReasoningBlock.vue';
     import ToolApprovalHistoryCard from './ToolApprovalHistoryCard.vue';

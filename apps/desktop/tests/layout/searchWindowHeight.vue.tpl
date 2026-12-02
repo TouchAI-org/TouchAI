@@ -21,6 +21,7 @@
         conversationContainer = ref(null),
         inputArea = ref(null),
         pickerContainer = ref(null);
+    const imageGeneratorOpen = ref(false);
     const viewReady = ref(false),
         conversationStartedCompact = ref(false),
         sessionHistory = ref([]),

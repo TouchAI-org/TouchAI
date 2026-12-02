@@ -1270,6 +1270,12 @@ export function createSearchKeydownHandler(
             }
             return;
         }
+        if (
+            !pendingToolApproval.value &&
+            event.target instanceof Element &&
+            event.target.closest('[data-image-controls]')
+        )
+            return;
         const privacyTrigger =
             event.target instanceof HTMLElement &&
             event.target.closest('[data-privacy-protection="trigger"]') !== null;

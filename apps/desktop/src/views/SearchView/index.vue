@@ -1,12 +1,16 @@
 <script setup lang="ts">
     // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 
+    import AppIcon from '@components/AppIcon.vue';
+    import { Button } from '@components/ui/button';
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
     import { storeToRefs } from 'pinia';
     import { useStateMachine } from 'reka-ui';
     import {
         computed,
+        defineAsyncComponent,
+        inject,
         nextTick,
         onBeforeUnmount,
         onMounted,
@@ -22,6 +26,7 @@
     import type { ClipboardPayload } from '@/app/api/attachments/drafts';
     import { useClipboardDraftApi } from '@/app/api/attachments/drafts';
     import { log } from '@/app/api/diagnostics';
+    import { modelPurposeAvailabilityKey } from '@/app/api/models/operations';
     import {
         type PrivacyFilterSettings,
         type PrivacyReviewAnnotation,
@@ -140,6 +145,31 @@
         name: 'SearchViewPage',
     });
 
+    const ImageGenerationPanel = defineAsyncComponent(
+        () => import('./components/ImageGenerationPanel.vue')
+    );
+    const imageAvailable = ref(false);
+    const imageGeneratorOpen = ref(false);
+    const availability = inject(modelPurposeAvailabilityKey, null);
+    let stopObservingImages: (() => void) | undefined;
+    onMounted(() => {
+        stopObservingImages = availability?.observe('image', (configured) => {
+            imageAvailable.value = configured;
+        });
+    });
+    onBeforeUnmount(() => stopObservingImages?.());
+    function openImageGenerator() {
+        if (!imageAvailable.value || pendingToolApproval.value || askUserStore.current) return;
+        void hideAllOverlays(false);
+        controller.closeSkillAutocomplete();
+        finalizeQuickSearchClose();
+        imageGeneratorOpen.value = true;
+    }
+    async function closeImageGenerator() {
+        imageGeneratorOpen.value = false;
+        await nextTick();
+        await controller.focusSearchInput();
+    }
     const viewReady = ref(false);
     const { duration, reducedMotion, setWindowVisible, windowVisible } = useMotion();
     const surfaceArrival = ref<'prepared' | 'shown'>();
@@ -862,6 +892,7 @@
         endPanelDrag,
     } = useSearchWindowResize({
         imagePreviewOpen,
+        imageGeneratorOpen,
         askUserOpen: computed(() => Boolean(askUserStore.current)),
         target: pageContent,
         inputArea,
@@ -1006,7 +1037,9 @@
             fileInputActive,
             fileAutocompleteQuery,
         });
-    const quickSearchEligible = computed(() => shouldShowQuickSearch(queryText.value));
+    const quickSearchEligible = computed(
+        () => !imageGeneratorOpen.value && shouldShowQuickSearch(queryText.value)
+    );
 
     const sessionIdleForAutoShrink = computed(
         () =>
@@ -1299,7 +1332,7 @@
         },
         onSurfaceHidden: clearSurfaceUiAfterHidden,
         handleSearchSurfaceCommand: (payload) => {
-            routeSearchSurfaceCommand?.(payload);
+            if (!imageGeneratorOpen.value) routeSearchSurfaceCommand?.(payload);
         },
         handleSessionStatusReminderAction,
         handleAiModelsUpdated,
@@ -1468,7 +1501,7 @@
                   ? quickSearchPanel.value
                   : undefined;
             const editor = inputArea.value?.firstElementChild;
-            if (picker && editor) {
+            if (picker && editor && !imageGeneratorOpen.value) {
                 // Measure requested results independently of the animated viewport.
                 return (
                     editor.getBoundingClientRect().height +
@@ -1952,6 +1985,8 @@
     }
 
     async function handlePagePaste(event: ClipboardEvent) {
+        if (event.target instanceof Element && event.target.closest('[data-image-controls]'))
+            return;
         if (pendingToolApproval.value) {
             event.preventDefault();
             event.stopPropagation();
@@ -3349,6 +3384,8 @@
                                     :stop-request-confirmation-active="
                                         requestStopConfirmationActive
                                     "
+                                    :concealed="imageGeneratorOpen"
+                                    :disabled="Boolean(pendingToolApproval)"
                                     :query-text="queryText"
                                     :attachments="attachments"
                                     :complete-file="completeFile"
@@ -3379,10 +3416,24 @@
                                     @drag-start="handleSearchPanelDragStart"
                                     @drag-end="handleSearchPanelDragEnd"
                                 >
+                                    <template #actions>
+                                        <Button
+                                            v-if="imageAvailable && !pendingToolApproval"
+                                            data-image-controls
+                                            data-testid="open-image-generation"
+                                            variant="ghost-neutral"
+                                            :title="t('imageGeneration.open')"
+                                            :aria-label="t('imageGeneration.open')"
+                                            @click="openImageGenerator"
+                                        >
+                                            <AppIcon name="image" class="size-4" />
+                                        </Button>
+                                    </template>
                                     <template #results="{ skillPicker, selectSkill }">
                                         <div
                                             v-if="
                                                 searchViewContentReady &&
+                                                !imageGeneratorOpen &&
                                                 (sessionHistory.length === 0 ||
                                                     quickSearchHandoff ||
                                                     fileAutocompleteQuery !== null ||
@@ -3506,6 +3557,10 @@
                                 >
                                     <AskUserPanel floating :max-height="askUserMaxHeight" />
                                 </div>
+                                <ImageGenerationPanel
+                                    v-if="imageGeneratorOpen"
+                                    @close="closeImageGenerator"
+                                />
                             </div>
                         </div>
                         <SearchPanelResizeHandles

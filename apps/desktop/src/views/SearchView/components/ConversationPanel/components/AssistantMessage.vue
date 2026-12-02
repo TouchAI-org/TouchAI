@@ -58,6 +58,7 @@
 
                 <div v-if="showMessageActions" class="mt-3 flex items-center gap-1">
                     <CopyButton
+                        v-if="message.content"
                         appearance="message"
                         :copy="handleCopy"
                         :copy-label="t('assistant.action.copyMessage')"
@@ -183,6 +184,10 @@
             }
             if (part.type === 'context_compaction') {
                 parts.push({ ...part, key: `compaction:${part.id}` });
+                continue;
+            }
+            if (part.type === 'image') {
+                parts.push({ ...part, key: `image:${part.id}` });
                 continue;
             }
             if (part.type === 'reasoning') {

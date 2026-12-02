@@ -40,6 +40,7 @@ import {
 interface UseSearchWindowResizeOptions {
     askUserOpen?: Ref<boolean>;
     imagePreviewOpen?: Readonly<Ref<boolean>>;
+    imageGeneratorOpen?: Ref<boolean>;
     target: Ref<HTMLElement | null>;
     inputArea?: Ref<HTMLElement | null>;
     picker?: Ref<HTMLElement | null>;
@@ -307,6 +308,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const searchWindowHeightPolicy = computed(() =>
         resolveSearchWindowHeightPolicy({
             imagePreviewOpen: options.imagePreviewOpen?.value,
+            imageGeneratorOpen: options.imageGeneratorOpen?.value,
             askUserOpen: options.askUserOpen?.value ?? false,
             sessionCount: options.sessionCount.value,
             quickSearchOpen: options.quickSearchOpen.value,

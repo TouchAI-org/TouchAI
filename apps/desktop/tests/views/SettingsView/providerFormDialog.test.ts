@@ -113,6 +113,19 @@ beforeEach(() => {
 });
 
 describe('user creates a provider', () => {
+    it.each(['typesafe', 'cohere'])(
+        'user can create a %s connection for a dedicated operation',
+        async (driver) => {
+            const wrapper = mountDialog();
+            await wrapper.get('[data-testid="driver-select"]').setValue(driver);
+            await nameInput(wrapper).setValue('Operations');
+            await endpointInput(wrapper).setValue('https://operations.example');
+            await buttons(wrapper)[0]!.trigger('click');
+            expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({ driver });
+            wrapper.unmount();
+        }
+    );
+
     it('user sees the create title and the create submit button', () => {
         const wrapper = mountDialog();
 

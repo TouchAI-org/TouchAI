@@ -34,6 +34,10 @@ export function getProviderDriverDefinitions(): ProviderDriverDefinition<Languag
     return readDriverDefinitions().map(localizeDriver);
 }
 
+export function getConfigurableProviderDrivers(): ProviderDriverDefinition[] {
+    return readDriverDefinitions({ includeOperations: true }).map(localizeDriver);
+}
+
 export const providerDriverDefinitions: ProviderDriverDefinition[] = new Proxy([], {
     get(_target, property) {
         const definitions = getProviderDriverDefinitions();

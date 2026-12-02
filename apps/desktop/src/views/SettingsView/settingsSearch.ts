@@ -112,6 +112,11 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
         { labelKey: 'settings.ai.apiKey', targetId: 'provider-api-key' },
         { labelKey: 'settings.ai.modelListTitle', targetId: 'models' },
         { labelKey: 'settings.ai.setDefaultModel', targetId: 'models' },
+        { labelKey: 'modelPurpose.title', targetId: 'model-purposes' },
+        { labelKey: 'modelPurpose.decision', targetId: 'model-purposes' },
+        { labelKey: 'modelPurpose.embedding', targetId: 'model-purposes' },
+        { labelKey: 'modelPurpose.rerank', targetId: 'model-purposes' },
+        { labelKey: 'modelPurpose.image', targetId: 'model-purposes' },
     ],
     search: [
         { labelKey: 'settings.search.defaultProvider', targetId: 'search-default-provider' },
