@@ -3,6 +3,7 @@
 import { createOpenAI } from '@ai-sdk/openai';
 
 import { toModelInfo } from '../catalog/modelList';
+import type { ModelDecisionRequest } from '../contracts/operations';
 import type {
     ReasoningLevelMap,
     ReasoningProtocol,
@@ -11,6 +12,7 @@ import type {
 import { z } from '../encoding/json';
 import { getOpenAiReasoningLevelMap, isOpenAiGpt6SolOrLuna } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
+import { withEmbeddingIndexes } from './operations';
 
 const openAiStyleModelsSchema = z.object({
     data: z.array(
@@ -44,6 +46,15 @@ export class OpenAIProviderAdapter extends AiSdkProviderBase {
             return this.sdkProvider.responses(modelId);
         }
         return this.sdkProvider.chat(modelId);
+    }
+
+    protected override getOperationModels() {
+        return {
+            decision: (request: ModelDecisionRequest) =>
+                this.sdkProvider.decisionModel(request.model),
+            embedding: (id: string) => withEmbeddingIndexes(this.sdkProvider.embeddingModel(id)),
+            image: (id: string) => this.sdkProvider.imageModel(id),
+        };
     }
 
     protected getDiscoveryHeaders(): Record<string, string> {

@@ -1,6 +1,19 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { type FinishReason, type LanguageModel, streamText } from 'ai';
+import { OpenTelemetry } from '@ai-sdk/otel';
+import {
+    Experimental_DecisionRefusalError,
+    Experimental_DecisionUnsupportedQuestionTypeError,
+    type FinishReason,
+    InvalidArgumentError,
+    InvalidResponseDataError,
+    JSONParseError,
+    type LanguageModel,
+    NoSuchModelError,
+    streamText,
+    TypeValidationError,
+    UnsupportedFunctionalityError,
+} from 'ai';
 
 import { getProviderApiTargets, normalizeProviderBaseUrl } from '../catalog/urls';
 import { AiError, AiErrorCode } from '../contracts/errors';
@@ -31,13 +44,11 @@ import {
 import { normalizeResponsesReasoningStream } from '../streaming/responsesStream';
 import { createAiSdkStreamProcessor } from '../streaming/stream';
 import { createProviderUploadState, type ProviderAttachmentRequestContext } from './attachments';
+import { createSdkOperations, type OperationModels } from './operations';
 
 export { normalizeProviderBaseUrl } from '../catalog/urls';
 
-/**
- * AI SDK 的 span 只在进程内交给本地 tracer，没有任何 exporter，因此不会离开本机。
- * 以后接入远程遥测时，必须改成由用户开关控制，不能沿用这里的固定值。
- */
+/** Keep local tracing scoped to this call. SDK 7 otherwise consults global integrations. */
 export const AI_SDK_TELEMETRY = {
     isEnabled: true,
     functionId: 'touchai.model.stream',
@@ -226,6 +237,68 @@ export abstract class AiSdkProviderBase implements AiProvider {
     abstract readonly name: string;
     abstract readonly driver: ProviderDriver;
 
+    protected getOperationModels(): OperationModels {
+        return {};
+    }
+
+    protected supportsLanguage = true;
+
+    get operations() {
+        return Object.freeze({
+            ...(this.supportsLanguage
+                ? { language: { request: this.request.bind(this), stream: this.stream.bind(this) } }
+                : {}),
+            ...createSdkOperations(this.getOperationModels(), this.runOperation.bind(this)),
+        });
+    }
+
+    protected async runOperation<T>(
+        request: AbortSignal | undefined,
+        action: (signal: AbortSignal) => Promise<T>
+    ): Promise<T> {
+        const { signal, dispose } = this.requestLifetime(request);
+        try {
+            signal.throwIfAborted();
+            if (!this.normalizedBaseUrl) throw new AiError(AiErrorCode.MISSING_ENDPOINT);
+            const result = await action(signal);
+            signal.throwIfAborted();
+            return result;
+        } catch (cause) {
+            if (signal.aborted)
+                throw new AiError(AiErrorCode.REQUEST_CANCELLED, undefined, undefined, { cause });
+            if (Experimental_DecisionRefusalError.isInstance(cause))
+                throw new AiError(
+                    AiErrorCode.DECISION_REFUSED,
+                    { questionIds: cause.questionIds },
+                    undefined,
+                    { cause }
+                );
+            if (
+                Experimental_DecisionUnsupportedQuestionTypeError.isInstance(cause) ||
+                UnsupportedFunctionalityError.isInstance(cause) ||
+                NoSuchModelError.isInstance(cause)
+            )
+                throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION, undefined, undefined, {
+                    cause,
+                });
+            const apiError = extractApiCallError(cause);
+            if (
+                InvalidResponseDataError.isInstance(cause) ||
+                TypeValidationError.isInstance(cause) ||
+                JSONParseError.isInstance(cause) ||
+                (apiError?.statusCode !== undefined &&
+                    apiError.statusCode >= 200 &&
+                    apiError.statusCode < 300)
+            )
+                throw new AiError(AiErrorCode.INVALID_RESPONSE, undefined, undefined, { cause });
+            if (InvalidArgumentError.isInstance(cause))
+                throw new AiError(AiErrorCode.UNSUPPORTED_INPUT, undefined, undefined, { cause });
+            throw this.classifyError(cause) ?? AiError.fromError(cause);
+        } finally {
+            dispose();
+        }
+    }
+
     constructor(
         config: AiProviderConfig,
         protected readonly host: ModelsHost
@@ -240,8 +313,18 @@ export abstract class AiSdkProviderBase implements AiProvider {
         let content = '';
         let finishReason: string | undefined;
         let usage: AiUsage | undefined;
+        let parts: AiResponse['parts'];
 
         for await (const chunk of this.stream(options)) {
+            if (chunk.media) {
+                parts ??= content ? [{ type: 'text', text: content }] : [];
+                parts.push({ type: 'media', media: chunk.media });
+            }
+            if (chunk.content && parts) {
+                const previous = parts[parts.length - 1];
+                if (previous?.type === 'text') previous.text += chunk.content;
+                else parts.push({ type: 'text', text: chunk.content });
+            }
             content += chunk.content;
             if (chunk.done) {
                 finishReason = chunk.finishReason;
@@ -253,6 +336,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
             content,
             finishReason,
             usage,
+            ...(parts ? { parts } : {}),
         };
     }
 
@@ -260,10 +344,9 @@ export abstract class AiSdkProviderBase implements AiProvider {
         this.lifetime.abort(new DOMException('Connection disposed', 'AbortError'));
     }
 
-    async *stream(options: AiRequestOptions) {
+    private requestLifetime(request?: AbortSignal) {
         const controller = new AbortController();
         const lifetime = this.lifetime.signal;
-        const request = options.signal;
         const dispose = () => {
             lifetime.removeEventListener('abort', abortLifetime);
             request?.removeEventListener('abort', abortRequest);
@@ -282,9 +365,22 @@ export abstract class AiSdkProviderBase implements AiProvider {
             lifetime.addEventListener('abort', abortLifetime, { once: true });
             request?.addEventListener('abort', abortRequest, { once: true });
         }
-        const signal = controller.signal;
+        return {
+            signal: controller.signal,
+            dispose: () => {
+                dispose();
+                controller.abort();
+            },
+        };
+    }
+
+    async *stream(options: AiRequestOptions) {
+        const { signal, dispose } = this.requestLifetime(options.signal);
         try {
             signal.throwIfAborted();
+            if (!this.supportsLanguage)
+                throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION, { operation: 'language' });
+            if (!this.normalizedBaseUrl) throw new AiError(AiErrorCode.MISSING_ENDPOINT);
             const processor = createAiSdkStreamProcessor({
                 modelId: options.model,
                 diagnostics: this.host.diagnostics,
@@ -312,6 +408,8 @@ export abstract class AiSdkProviderBase implements AiProvider {
             signal.throwIfAborted();
             const result = streamText({
                 model: this.createLanguageModel(options.model),
+                // Existing messages are assembled by the trusted host, including cache boundaries.
+                allowSystemInMessages: true,
                 ...prepareCacheOptions({
                     driver: this.driver,
                     request: options,
@@ -321,13 +419,13 @@ export abstract class AiSdkProviderBase implements AiProvider {
                 }),
                 toolChoice: options.toolChoice,
                 abortSignal: signal,
-                includeRawChunks: this.shouldIncludeRawChunks(),
+                include: { rawChunks: this.shouldIncludeRawChunks() },
                 // 禁用 AI SDK 内部重试，由应用层 runtime 统一管理重试与 UI 反馈
                 maxRetries: 0,
-                experimental_telemetry: AI_SDK_TELEMETRY,
+                telemetry: { ...AI_SDK_TELEMETRY, integrations: new OpenTelemetry() },
             });
 
-            for await (const part of result.fullStream) {
+            for await (const part of result.stream) {
                 if (part.type === 'finish') {
                     yield processor.buildFinishChunk(
                         normalizeFinishReason(part.finishReason),
@@ -337,6 +435,8 @@ export abstract class AiSdkProviderBase implements AiProvider {
                 }
 
                 for (const chunk of processor.consumePart(part)) {
+                    if (chunk.media && !options.acceptsMediaOutput)
+                        throw new AiError(AiErrorCode.UNSUPPORTED_OUTPUT);
                     yield chunk;
                 }
             }
@@ -364,7 +464,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
         }
     }
 
-    async listModels(): Promise<ModelInfo[]> {
+    async listModels(options: { includeNonLanguage?: boolean } = {}): Promise<ModelInfo[]> {
         this.lifetime.signal.throwIfAborted();
         const { discoveryTarget } = this.getApiTargets();
         if (!discoveryTarget) {
@@ -377,7 +477,13 @@ export abstract class AiSdkProviderBase implements AiProvider {
             headers: this.getDiscoveryHeaders(),
         });
         const payload = await this.readJsonResponse(response);
-        return this.parseModelList(payload);
+        const models = this.parseModelList(payload);
+        return options.includeNonLanguage || !this.supportsLanguage
+            ? models
+            : models.filter(
+                  (model) =>
+                      !model.capabilities?.operations || !!model.capabilities.operations.language
+              );
     }
 
     async testConnection(): Promise<boolean> {
@@ -445,7 +551,11 @@ export abstract class AiSdkProviderBase implements AiProvider {
                     : input instanceof URL
                       ? input.toString()
                       : input.url;
-            const requestUrl = buildUrlWithQueryParams(rawUrl, queryParams);
+            // Generated image URLs are untrusted: never append connection secrets to a CDN URL.
+            const requestUrl =
+                new URL(rawUrl).origin === new URL(this.normalizedBaseUrl).origin
+                    ? buildUrlWithQueryParams(rawUrl, queryParams)
+                    : rawUrl;
             const response = await hostFetch(requestUrl, init);
             return normalizeResponsesReasoning
                 ? normalizeResponsesReasoningStream(response)
@@ -604,7 +714,9 @@ export abstract class AiSdkProviderBase implements AiProvider {
         return this.getEffectiveReasoningFormat() === 'openai-responses';
     }
 
-    protected abstract createLanguageModel(modelId: string): LanguageModel;
+    protected createLanguageModel(modelId: string): LanguageModel {
+        throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION, { operation: 'language', modelId });
+    }
     protected abstract getDiscoveryHeaders(): Record<string, string>;
     protected abstract parseModelList(payload: unknown): ModelInfo[];
     getApiTargets(): ProviderApiTargets {

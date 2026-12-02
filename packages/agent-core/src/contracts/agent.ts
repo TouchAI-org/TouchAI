@@ -5,6 +5,8 @@ import type {
     AiTiming,
     AiUsage,
     JsonObject,
+    ModelAssetReference,
+    ModelMedia,
 } from '@touchai/models/contracts';
 
 import type { AgentTools, DecisionAnswer, DecisionQuestion } from './tool';
@@ -53,13 +55,22 @@ export interface AgentMessage extends AiMessage {
     summaryPartKey?: string;
 }
 
-export interface OutputPart {
+export interface TextOutputPart {
     type: 'text' | 'reasoning';
     content: string;
     startedAt?: number;
     endedAt?: number;
     providerOptions?: Record<string, JsonObject>;
 }
+
+export type OutputPart =
+    | TextOutputPart
+    | {
+          type: 'media';
+          id: string;
+          asset: ModelAssetReference;
+          providerOptions?: Record<string, JsonObject>;
+      };
 
 export interface AgentCall {
     iteration: number;
@@ -98,6 +109,10 @@ export interface AgentPreparedTurn {
     messages: AgentMessage[];
     tools: AgentTools;
     stream(request: AiRequestOptions, scope: AgentScope): AsyncIterable<AiStreamChunk>;
+    /** Opt-in requires durable publication and connection-specific asset replay in stream. */
+    media?: {
+        publish(media: ModelMedia, scope: AgentScope): Promise<ModelAssetReference>;
+    };
     release(): Promise<void> | void;
     recovery?: AgentCheckpoint;
     promptFragments?: PromptFragment[];
@@ -158,6 +173,8 @@ export interface AgentResult {
     turnKey: string | null;
     response: string;
     reasoning: string;
+    /** Includes every ordered part when a reply contains published media. */
+    outputParts?: OutputPart[];
     usage: AiUsage;
     calls: AgentCall[];
 }
@@ -175,6 +192,14 @@ export interface AgentTerminal {
     hitModelSwitchCeiling: boolean;
 }
 
+export type AgentStreamChunk = Omit<AiStreamChunk, 'media'> & {
+    asset?: {
+        id: string;
+        reference: ModelAssetReference;
+        providerOptions?: Record<string, JsonObject>;
+    };
+};
+
 export type AgentEvent =
     | {
           type: 'task_started';
@@ -190,7 +215,7 @@ export type AgentEvent =
           taskId: string;
           attemptToken: string;
           iteration: number;
-          chunk: AiStreamChunk;
+          chunk: AgentStreamChunk;
       }
     | {
           type: 'decision_required';

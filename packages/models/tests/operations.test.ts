@@ -1,0 +1,508 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ModelsHost } from '../src/contracts';
+import { requireModelOperation } from '../src/contracts';
+import { CohereProviderAdapter } from '../src/providers/cohere';
+import { GoogleProviderAdapter } from '../src/providers/google';
+import { OpenAIProviderAdapter } from '../src/providers/openai';
+import { OpenAICompatibleProviderAdapter } from '../src/providers/openai-compatible';
+import { TypeSafeProviderAdapter } from '../src/providers/typesafe';
+
+const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aE1sAAAAASUVORK5CYII=';
+
+function host(fetch: typeof globalThis.fetch): ModelsHost {
+    return {
+        fetch,
+        remoteRefs: {
+            read: async () => null,
+            touch: async () => undefined,
+            write: async () => undefined,
+        },
+    };
+}
+
+describe('user invokes a typed model operation', () => {
+    it('user receives ordered vectors when embedding through the configured connection', async () => {
+        const requests: { url: string; headers: Headers; body: unknown }[] = [];
+        const provider = new OpenAIProviderAdapter(
+            {
+                apiEndpoint: 'https://fixture.invalid/gateway',
+                apiKey: 'fixture-key',
+                config: { headers: { 'x-fixture': 'configured' }, queryParams: { tenant: 'one' } },
+            },
+            host(async (url, init) => {
+                requests.push({
+                    url: String(url),
+                    headers: new Headers(init?.headers),
+                    body: JSON.parse(String(init?.body)),
+                });
+                return Response.json({
+                    data: [
+                        { embedding: [1, 0], index: 0 },
+                        { embedding: [0, 1], index: 1 },
+                    ],
+                    model: 'embedding-version',
+                    usage: { prompt_tokens: 4, total_tokens: 4 },
+                });
+            })
+        );
+        const result = await provider.operations.embedding!({
+            model: 'embedding-model',
+            values: ['first', 'second'],
+            dimensions: 2,
+        });
+        expect(result.vectors).toEqual([
+            [1, 0],
+            [0, 1],
+        ]);
+        expect(result.dimensions).toBe(2);
+        expect(requests[0]?.url).toBe('https://fixture.invalid/gateway/embeddings?tenant=one');
+        expect(requests[0]?.headers.get('authorization')).toBe('Bearer fixture-key');
+        expect(requests[0]?.headers.get('x-fixture')).toBe('configured');
+        expect(requests[0]?.body).toMatchObject({
+            model: 'embedding-model',
+            input: ['first', 'second'],
+            dimensions: 2,
+        });
+    });
+
+    it('user gets an explicit failure when an embedding has the wrong dimension', async () => {
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () =>
+                Response.json({ data: [{ embedding: [1], index: 0 }], usage: { prompt_tokens: 1 } })
+            )
+        );
+        await expect(
+            provider.operations.embedding!({ model: 'fixture', values: ['text'], dimensions: 2 })
+        ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    });
+
+    it('user sees embedding-only Google models when discovering available capabilities', async () => {
+        const provider = new GoogleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () =>
+                Response.json({
+                    models: [
+                        {
+                            name: 'models/embed-fixture',
+                            supportedGenerationMethods: ['embedContent'],
+                        },
+                    ],
+                })
+            )
+        );
+        expect(await provider.listModels({ includeNonLanguage: true })).toEqual([
+            expect.objectContaining({
+                id: 'embed-fixture',
+                capabilities: expect.objectContaining({ operations: { embedding: {} } }),
+            }),
+        ]);
+    });
+
+    it('user discovers the decision aliases exposed by a TypeSafe account', async () => {
+        const provider = new TypeSafeProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (input) => {
+                expect(String(input)).toBe('https://fixture.invalid/v1/models');
+                return Response.json({
+                    models: [
+                        {
+                            name: 'jev-latest',
+                            description: 'Current alias',
+                            release_date: '2026-10-14',
+                        },
+                    ],
+                });
+            })
+        );
+        expect(await provider.listModels({ includeNonLanguage: true })).toMatchObject([
+            { id: 'jev-latest', capabilities: { operations: { decision: {} } } },
+        ]);
+    });
+
+    it('user sees an unsupported question error before sending a box question to Jev 1.13', async () => {
+        const sent: string[] = [];
+        const provider = new TypeSafeProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json({});
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                model: 'jev-1.13.0',
+                state: 'state',
+                questions: { area: { type: 'box', instructions: 'Find the box' } },
+            })
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' });
+        expect(sent).toEqual([]);
+    });
+
+    it('user sends the retrieval purpose and output dimensions on the Google embedding API', async () => {
+        const provider = new GoogleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
+            host(async (_url, init) => {
+                expect(JSON.parse(String(init?.body))).toMatchObject({
+                    taskType: 'RETRIEVAL_QUERY',
+                    outputDimensionality: 2,
+                });
+                return Response.json({ embedding: { values: [0.5, 1] } });
+            })
+        );
+        expect(
+            await provider.operations.embedding!({
+                model: 'embedding',
+                purpose: 'query',
+                dimensions: 2,
+                values: ['question'],
+            })
+        ).toMatchObject({ vectors: [[0.5, 1]], dimensions: 2 });
+    });
+
+    it('user replays a published assistant image in its original position through the bound Google connection', async () => {
+        const asset = { key: 'private-key', name: 'answer.png', size: 3, mediaType: 'image/png' };
+        const sent: string[] = [];
+        const provider = new GoogleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
+            {
+                ...host(async (_url, init) => {
+                    sent.push(String(init?.body));
+                    return new Response('rejected', { status: 400 });
+                }),
+                resolveAssistantImage: async (reference, { model }) => {
+                    expect(reference).toEqual(asset);
+                    expect(model).toBe('gemini');
+                    return new Uint8Array([1, 2, 3]);
+                },
+            }
+        );
+        await expect(
+            provider.request({
+                model: 'gemini',
+                messages: [
+                    {
+                        role: 'assistant',
+                        content: [
+                            { type: 'text', text: 'first' },
+                            {
+                                type: 'asset',
+                                asset,
+                                providerOptions: { google: { thoughtSignature: 'fixture-sig' } },
+                            },
+                            { type: 'text', text: 'last' },
+                        ],
+                    },
+                    { role: 'user', content: 'continue' },
+                ],
+            })
+        ).rejects.toThrow();
+        expect(JSON.parse(sent[0]!)).toMatchObject({
+            contents: [
+                {
+                    role: 'model',
+                    parts: [
+                        { text: 'first' },
+                        {
+                            inlineData: { mimeType: 'image/png', data: 'AQID' },
+                            thoughtSignature: 'fixture-sig',
+                        },
+                        { text: 'last' },
+                    ],
+                },
+                { role: 'user' },
+            ],
+        });
+        expect(sent[0]).not.toContain('private-key');
+    });
+
+    it('user cannot silently drop a historical assistant image when its connection cannot replay it', async () => {
+        const sent: string[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json({});
+            })
+        );
+        await expect(
+            provider.request({
+                model: 'model',
+                messages: [
+                    {
+                        role: 'assistant',
+                        content: [
+                            {
+                                type: 'asset',
+                                asset: {
+                                    key: 'key',
+                                    name: 'image',
+                                    mediaType: 'image/png',
+                                    size: 3,
+                                },
+                            },
+                        ],
+                    },
+                ],
+            })
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_INPUT' });
+        expect(sent).toEqual([]);
+    });
+
+    it('user receives native image bytes and a replay signature between streamed Gemini text parts', async () => {
+        const provider = new GoogleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
+            host(
+                async () =>
+                    new Response(
+                        'data: ' +
+                            JSON.stringify({
+                                candidates: [
+                                    {
+                                        content: {
+                                            role: 'model',
+                                            parts: [
+                                                { text: 'first' },
+                                                {
+                                                    inlineData: {
+                                                        mimeType: 'image/png',
+                                                        data: png,
+                                                    },
+                                                    thoughtSignature: 'signature',
+                                                },
+                                                { text: 'last' },
+                                            ],
+                                        },
+                                        finishReason: 'STOP',
+                                    },
+                                ],
+                            }) +
+                            '\n\n',
+                        { headers: { 'content-type': 'text/event-stream' } }
+                    )
+            )
+        );
+        const request = { model: 'gemini', messages: [{ role: 'user' as const, content: 'draw' }] };
+        const parts = [];
+        for await (const chunk of provider.stream({ ...request, acceptsMediaOutput: true })) {
+            if (chunk.content) parts.push(chunk.content);
+            if (chunk.media) parts.push(chunk.media);
+        }
+        expect(parts).toEqual([
+            'first',
+            expect.objectContaining({
+                data: new Uint8Array(Buffer.from(png, 'base64')),
+                providerOptions: { google: { thoughtSignature: 'signature' } },
+            }),
+            'last',
+        ]);
+        const response = await provider.request({ ...request, acceptsMediaOutput: true });
+        expect(
+            response.parts?.map((part) => (part.type === 'text' ? part.text : part.media.mediaType))
+        ).toEqual(['first', 'image/png', 'last']);
+        await expect(provider.request(request)).rejects.toMatchObject({
+            code: 'UNSUPPORTED_OUTPUT',
+        });
+    });
+
+    it('user cannot start an embedding after disposing its connection', async () => {
+        let sent = false;
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () => {
+                sent = true;
+                return Response.json({});
+            })
+        );
+        provider.dispose();
+        await expect(
+            provider.operations.embedding!({ model: 'fixture', values: ['text'] })
+        ).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' });
+        expect(sent).toBe(false);
+    });
+
+    it('user keeps vector-to-input identity when an OpenAI-compatible response arrives out of order', async () => {
+        const provider = new OpenAICompatibleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () =>
+                Response.json({
+                    data: [
+                        { index: 1, embedding: [2, 0] },
+                        { index: 0, embedding: [1, 0] },
+                    ],
+                })
+            )
+        );
+        const result = await provider.operations.embedding!({
+            model: 'embedding',
+            values: ['first', 'second'],
+        });
+        expect(result.vectors).toEqual([
+            [1, 0],
+            [2, 0],
+        ]);
+        expect(result.usage.inputTokens).toBeUndefined();
+        expect(result.servedModel).toBeUndefined();
+    });
+
+    it('user rejects duplicate embedding indexes instead of indexing the wrong document', async () => {
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () =>
+                Response.json({
+                    data: [
+                        { index: 0, embedding: [1] },
+                        { index: 0, embedding: [2] },
+                    ],
+                })
+            )
+        );
+        await expect(
+            provider.operations.embedding!({ model: 'embedding', values: ['first', 'second'] })
+        ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    });
+
+    it('user receives native boolean decisions from Jev through the configured systemone endpoint', async () => {
+        const requests: { url: string; body: unknown }[] = [];
+        const provider = new TypeSafeProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url, init) => {
+                requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+                return Response.json({
+                    answers: { proceed: { type: 'noul', noul: 0.75 } },
+                    usage: { input_tokens: 0, output_tokens: 1 },
+                });
+            })
+        );
+        const result = await provider.operations.decision!({
+            model: 'jev-1.14.0',
+            state: { status: 'ready' },
+            questions: { proceed: { type: 'boolean', instructions: 'Ready to proceed?' } },
+        });
+        expect(requests[0]).toMatchObject({
+            url: 'https://fixture.invalid/v1/systemone',
+            body: { model: 'jev-1.14.0', questions: { proceed: { type: 'noul' } } },
+        });
+        expect(result).toMatchObject({
+            mode: 'native',
+            answers: { proceed: { type: 'boolean', probability: 0.75 } },
+            usage: { inputTokens: 0, outputTokens: 1 },
+        });
+        expect(result.servedModel).toBeUndefined();
+        expect(provider.operations.language).toBeUndefined();
+        expect(() => requireModelOperation(provider, 'language')).toThrow('UNSUPPORTED_OPERATION');
+    });
+
+    it('user sees decision refusal as a typed error rather than a false boolean', async () => {
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () => Response.json({ answers: [{ type: 'refusal', name: 'safe' }] }))
+        );
+        await expect(
+            provider.operations.decision!({
+                model: 'decision',
+                state: 'input',
+                questions: { safe: { type: 'boolean', instructions: 'Classify' } },
+            })
+        ).rejects.toMatchObject({ code: 'DECISION_REFUSED', details: { questionIds: ['safe'] } });
+    });
+
+    it('user sees invalid decision probabilities as response errors without retrying', async () => {
+        const sent: unknown[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () => {
+                sent.push('request');
+                return Response.json({
+                    answers: [{ type: 'predicate', name: 'safe', probability: 2 }],
+                });
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                model: 'decision',
+                state: 'input',
+                questions: { safe: { type: 'boolean', instructions: 'Classify' } },
+            })
+        ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+        expect(sent).toHaveLength(1);
+    });
+
+    it('user receives original generated bytes without resizing through the image operation', async () => {
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () => Response.json({ data: [{ b64_json: png }] }))
+        );
+        const result = await provider.operations.image!({
+            model: 'gpt-image-1',
+            prompt: 'one pixel',
+        });
+        expect(result.images[0]?.data).toEqual(new Uint8Array(Buffer.from(png, 'base64')));
+        expect(result.images[0]?.mediaType).toBe('image/png');
+        expect(result.usage.images).toBe(1);
+        expect(result.servedModel).toBeUndefined();
+    });
+
+    it('user keeps connection credentials on the API origin when an image comes from a CDN', async () => {
+        const api = 'https://fixture.example/v1/images/generations?tenant=private';
+        const cdn = 'https://images.example/output.png?signature=asset';
+        const requests: { url: string; headers: Headers }[] = [];
+        const provider = new OpenAICompatibleProviderAdapter(
+            {
+                apiEndpoint: 'https://fixture.example',
+                apiKey: 'fixture-key',
+                config: {
+                    headers: { 'x-tenant-key': 'private' },
+                    queryParams: { tenant: 'private' },
+                },
+            },
+            host(async (input, init) => {
+                requests.push({ url: String(input), headers: new Headers(init?.headers) });
+                return requests.length === 1
+                    ? Response.json({ data: [{ url: cdn }] })
+                    : new Response(Buffer.from(png, 'base64'));
+            })
+        );
+        const result = await provider.operations.image!({ model: 'image', prompt: 'draw' });
+        expect(requests.map(({ url }) => url)).toEqual([api, cdn]);
+        expect(requests[0]?.headers.get('authorization')).toBe('Bearer fixture-key');
+        expect(requests[0]?.headers.get('x-tenant-key')).toBe('private');
+        expect(requests[1]?.headers.has('authorization')).toBe(false);
+        expect(requests[1]?.headers.has('x-tenant-key')).toBe(false);
+        expect(result.images[0]?.data).toEqual(new Uint8Array(Buffer.from(png, 'base64')));
+    });
+
+    it('user receives reranked stable document IDs rather than trusting provider order', async () => {
+        const provider = new CohereProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () => Response.json({ results: [{ index: 1, relevance_score: 0.9 }] }))
+        );
+        expect(
+            await provider.operations.rerank!({
+                model: 'rerank',
+                query: 'second',
+                documents: [
+                    { id: 'one', text: 'first' },
+                    { id: 'two', text: 'second' },
+                ],
+                topN: 1,
+            })
+        ).toMatchObject({ scoreKind: 'relevance', ranking: [{ id: 'two', index: 1, score: 0.9 }] });
+    });
+
+    it('user rejects invalid rerank indexes before consuming a ranking', async () => {
+        const provider = new CohereProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () => Response.json({ results: [{ index: 8, relevance_score: 0.9 }] }))
+        );
+        await expect(
+            provider.operations.rerank!({
+                model: 'rerank',
+                query: 'query',
+                documents: [{ id: 'one', text: 'first' }],
+            })
+        ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    });
+});

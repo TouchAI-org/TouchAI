@@ -6,9 +6,9 @@ import {
     updateModelLastUsed,
 } from '@database/queries/models';
 import {
+    parseLanguageProviderDriver,
     parseModelModalities,
     parseProviderConfigJson,
-    parseProviderDriver,
 } from '@touchai/models/catalog';
 import { parseReasoningOptions } from '@touchai/models/contracts';
 
@@ -17,7 +17,7 @@ import type { ConfiguredModel } from './contracts';
 import { ModelConfigurationError } from './errors';
 
 function modelSnapshot(model: ModelWithProvider, updatedAt?: string | null): ConfiguredModel {
-    const driver = parseProviderDriver(model.provider_driver);
+    const driver = parseLanguageProviderDriver(model.provider_driver);
     return {
         summary: {
             modelDbId: model.id,

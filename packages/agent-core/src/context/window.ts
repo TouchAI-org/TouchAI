@@ -139,6 +139,11 @@ export class ContextWindow {
                     case 'image':
                         tokens += 4096;
                         break;
+                    case 'asset':
+                        tokens += part.asset.mediaType.startsWith('image/')
+                            ? 4096
+                            : Math.max(4096, Math.ceil(part.asset.size / 3));
+                        break;
                     case 'file':
                         // Binary documents have no portable tokenizer; reserve for their encoded size.
                         tokens +=

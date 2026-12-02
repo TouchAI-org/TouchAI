@@ -21,6 +21,10 @@ export enum AiErrorCode {
     SESSION_ACTIVE_TASK_EXISTS = 'SESSION_ACTIVE_TASK_EXISTS',
     TASK_NOT_FOUND = 'TASK_NOT_FOUND',
     UNSUPPORTED_INPUT = 'UNSUPPORTED_INPUT',
+    UNSUPPORTED_OUTPUT = 'UNSUPPORTED_OUTPUT',
+    UNSUPPORTED_OPERATION = 'UNSUPPORTED_OPERATION',
+    INVALID_RESPONSE = 'INVALID_RESPONSE',
+    DECISION_REFUSED = 'DECISION_REFUSED',
     CONTEXT_TOO_LARGE = 'CONTEXT_TOO_LARGE',
     CONTEXT_COMPACTION_FAILED = 'CONTEXT_COMPACTION_FAILED',
     PERSISTENCE_FAILED = 'PERSISTENCE_FAILED',
@@ -69,6 +73,10 @@ const ERROR_MESSAGES: Record<AiErrorCode, SourceText> = {
     [AiErrorCode.SESSION_ACTIVE_TASK_EXISTS]: '当前会话已有正在运行的任务，请等待完成或先取消',
     [AiErrorCode.TASK_NOT_FOUND]: '任务不存在或已结束',
     [AiErrorCode.UNSUPPORTED_INPUT]: '当前模型不支持图片/文件输入，请选择合适模型继续。',
+    [AiErrorCode.UNSUPPORTED_OUTPUT]: '当前版本的 TouchAI 无法显示此模型输出。',
+    [AiErrorCode.UNSUPPORTED_OPERATION]: '该连接不支持此模型操作。',
+    [AiErrorCode.INVALID_RESPONSE]: '模型返回的数据无效。',
+    [AiErrorCode.DECISION_REFUSED]: '决策模型拒绝回答。',
     [AiErrorCode.CONTEXT_TOO_LARGE]:
         '当前输入或工具结果超过模型上下文容量，请缩小输入或选择更大上下文的模型。',
     [AiErrorCode.CONTEXT_COMPACTION_FAILED]:

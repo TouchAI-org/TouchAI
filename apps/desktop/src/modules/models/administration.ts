@@ -1,5 +1,5 @@
-import { isProviderDriver } from '@touchai/models/catalog';
-import type { ModelInfo, ProviderDriver } from '@touchai/models/contracts';
+import { isLanguageProviderDriver } from '@touchai/models/catalog';
+import type { LanguageProviderDriver, ModelInfo } from '@touchai/models/contracts';
 import { z } from 'zod';
 
 const id = z.number().int().positive();
@@ -10,7 +10,7 @@ const flag = z
 export const providerSchema = z.object({
     id,
     name: z.string(),
-    driver: z.custom<ProviderDriver>(isProviderDriver),
+    driver: z.custom<LanguageProviderDriver>(isLanguageProviderDriver),
     api_endpoint: z.string(),
     api_key: z.string().nullable(),
     config_json: z.string().nullable(),

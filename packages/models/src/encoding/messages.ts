@@ -14,6 +14,7 @@ import {
 } from 'ai';
 
 import { getProviderAttachmentCapabilities } from '../catalog/capabilities';
+import { AiError, AiErrorCode } from '../contracts/errors';
 import type {
     AiContentPart,
     AiMessage,
@@ -367,9 +368,13 @@ async function mapToolAttachmentPart(
 
 type AssistantMappedPart =
     | { type: 'text'; text: string }
+    | FilePart
     | { type: 'reasoning'; text: string; providerOptions?: Record<string, JsonObject> };
 
-function mapAssistantContentParts(content: AiMessage['content']): AssistantMappedPart[] {
+async function mapAssistantContentParts(
+    content: AiMessage['content'],
+    context: ProviderAttachmentRequestContext | undefined
+): Promise<AssistantMappedPart[]> {
     if (!Array.isArray(content)) {
         return content ? [{ type: 'text', text: content }] : [];
     }
@@ -377,6 +382,28 @@ function mapAssistantContentParts(content: AiMessage['content']): AssistantMappe
     const parts: AssistantMappedPart[] = [];
 
     for (const part of content) {
+        if (part.type === 'asset') {
+            if (
+                context?.driver !== 'google' ||
+                !context.host.resolveAssistantImage ||
+                !part.asset.mediaType.startsWith('image/')
+            )
+                throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+            context.signal.throwIfAborted();
+            const data = await context.host.resolveAssistantImage(part.asset, {
+                model: context.modelId,
+                signal: context.signal,
+            });
+            context.signal.throwIfAborted();
+            if (!data.byteLength) throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+            parts.push({
+                type: 'file',
+                mediaType: part.asset.mediaType,
+                data,
+                providerOptions: part.providerOptions,
+            });
+            continue;
+        }
         if (part.type === 'text') {
             parts.push({ type: 'text', text: part.text });
             continue;
@@ -589,6 +616,12 @@ export async function buildModelMessages(
     };
 
     for (const [messageIndex, message] of options.messages.entries()) {
+        if (
+            message.role !== 'assistant' &&
+            Array.isArray(message.content) &&
+            message.content.some((part) => part.type === 'asset')
+        )
+            throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
         if (message.role === 'system') {
             flushPendingHoistedToolAttachmentMessages();
             mappedMessages.push({
@@ -642,7 +675,10 @@ export async function buildModelMessages(
         }
 
         flushPendingHoistedToolAttachmentMessages();
-        const contentParts = mapAssistantContentParts(message.content);
+        const contentParts = await mapAssistantContentParts(
+            message.content,
+            options.attachmentContext
+        );
         const toolCallParts: ToolCallPart[] =
             message.tool_calls?.flatMap((toolCall) => {
                 const toolName = normalizeToolName(toolCall.name);

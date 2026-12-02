@@ -9,10 +9,13 @@ import type {
     AgentEvent,
     AgentPreparedTurn,
     AgentScope,
+    AgentStreamChunk,
     OutputPart,
+    TextOutputPart,
 } from '../contracts/agent';
 import { AgentError } from '../contracts/agent';
 import type { AgentPersistence } from '../contracts/host';
+import { publishMedia } from './media';
 import { LatestProgressWriter } from './progress';
 import { throwIfCancelled } from './retry';
 import { consumeStream, transportRequest } from './stream';
@@ -24,6 +27,7 @@ export interface ExecutionCursor extends AgentCheckpoint {
     toolArgumentErrors: number;
     hasVisibleOutput: boolean;
     hasToolActivity: boolean;
+    hasMediaOutput: boolean;
 }
 
 export interface ModelStep {
@@ -109,6 +113,7 @@ export async function consumeStep(
                 binding.stream(
                     transportRequest({
                         ...input,
+                        acceptsMediaOutput: false,
                         signal: controller.signal,
                         messages: input.messages.map(project),
                         toolChoice: binding.model.preserveReasoningCache ? 'auto' : 'none',
@@ -118,6 +123,7 @@ export async function consumeStep(
                 controller.signal
             )) {
                 throwIfCancelled(scope.signal);
+                if (chunk.media) throw new AgentError('UNSUPPORTED_OUTPUT');
                 content += chunk.content;
                 hasToolCalls ||= Boolean(chunk.toolCalls?.length || chunk.toolCallDeltas?.length);
                 if (content.length > MAX_SUMMARY_CHARS)
@@ -174,6 +180,7 @@ export async function consumeStep(
     else scope.signal.addEventListener('abort', abort, { once: true });
     const modelRequest = {
         ...request,
+        acceptsMediaOutput: Boolean(binding.media),
         signal: controller.signal,
         messages: prepared.messages.map(project),
         maxOutputTokens: prepared.maxOutputTokens,
@@ -183,8 +190,8 @@ export async function consumeStep(
         (parts, target) => persistence.progress(parts, target),
         () => emit({ type: 'persistence_issue', taskId: scope.taskId, phase: 'progress' })
     );
-    let textPart: OutputPart | undefined;
-    let reasoningPart: OutputPart | undefined;
+    let textPart: TextOutputPart | undefined;
+    let reasoningPart: TextOutputPart | undefined;
     const endText = () => {
         if (textPart) {
             textPart = undefined;
@@ -236,6 +243,31 @@ export async function consumeStep(
             controller.signal
         )) {
             throwIfCancelled(scope.signal);
+            let observedChunk: AgentStreamChunk = chunk;
+            if (chunk.media) {
+                const { media, ...rest } = chunk;
+                endReasoning();
+                endText();
+                cursor.hasMediaOutput = true;
+                if (
+                    cursor.outputParts.some((part) => part.type === 'media' && part.id === media.id)
+                )
+                    throw new AgentError('INVALID_RESPONSE');
+                const part = await publishMedia(media, binding, scope);
+                cursor.currentParts.push(part);
+                cursor.outputParts.push(part);
+                cursor.hasVisibleOutput = true;
+                mark(0, false);
+                writer.enqueue(cursor.currentParts);
+                observedChunk = {
+                    ...rest,
+                    asset: {
+                        id: part.id,
+                        reference: part.asset,
+                        providerOptions: part.providerOptions,
+                    },
+                };
+            }
             if (chunk.textState === 'start') {
                 endReasoning();
                 endText();
@@ -290,7 +322,7 @@ export async function consumeStep(
                 taskId: scope.taskId,
                 attemptToken: scope.attemptToken,
                 iteration: cursor.iteration,
-                chunk,
+                chunk: observedChunk,
             });
             if (chunk.done) break;
             if (!sawToolActivity && binding.pendingMessages?.hasImmediate()) {

@@ -4,6 +4,7 @@ import type {
     AgentPersistence,
     AgentScope,
     AgentTerminal,
+    OutputPart,
 } from '@touchai/agent-core/contracts';
 import { AgentError } from '@touchai/agent-core/contracts';
 
@@ -36,6 +37,14 @@ type DesktopTaskPersistence = Pick<
     | 'getSessionId'
     | 'getTurn'
 >;
+
+/** The legacy Desktop cannot persist assets until the next stack layer. */
+function legacyOutputParts(parts: readonly OutputPart[]): PersistedOutputPart[] {
+    return parts.map((part) => {
+        if (part.type === 'media') throw new AgentError('UNSUPPORTED_OUTPUT');
+        return part.type === 'text' ? { ...part, type: 'text' } : { ...part, type: 'reasoning' };
+    });
+}
 
 export interface ToolPersistenceReceipt {
     partId: number;
@@ -173,7 +182,7 @@ export function createCorePersistenceAdapter(
         executedBuiltInToolIds: [...(legacyExecutedToolIds?.() ?? [])],
         response: checkpoint.response,
         reasoning: checkpoint.reasoning,
-        outputParts: checkpoint.outputParts,
+        outputParts: legacyOutputParts(checkpoint.outputParts),
     });
     const toCalls = (calls: readonly AgentCall[]): AiCallRecord[] =>
         calls.map((call) => {
@@ -223,7 +232,7 @@ export function createCorePersistenceAdapter(
         },
         async progress(parts, target) {
             if (!matches(target) || finished) return;
-            await persistence.persistOutputProgress(parts as PersistedOutputPart[], {
+            await persistence.persistOutputProgress(legacyOutputParts(parts), {
                 attemptGeneration: target.attemptGeneration,
                 step: target.step,
             });
@@ -231,7 +240,7 @@ export function createCorePersistenceAdapter(
         async toolCalls(step, scope) {
             assertCurrent(scope);
             const messageId = await persistence.persistToolCallMessage(
-                step.parts as PersistedOutputPart[]
+                legacyOutputParts(step.parts)
             );
             assertCurrent(scope);
             activeToolMessageId = messageId;
@@ -239,7 +248,7 @@ export function createCorePersistenceAdapter(
         },
         async assistant(parts, scope) {
             assertCurrent(scope);
-            const source = await persistence.persistAssistantMessage(parts);
+            const source = await persistence.persistAssistantMessage(legacyOutputParts(parts));
             persistence.closeOutputBoundary();
             return messages.toCoreSource(source);
         },
@@ -268,7 +277,7 @@ export function createCorePersistenceAdapter(
             const source = await persistence.getContextMessageSource(
                 messages.messageId(messageKey),
                 {
-                    outputParts: parts as PersistedOutputPart[],
+                    outputParts: legacyOutputParts(parts),
                     results: outcomes.map((outcome) => {
                         const receipt = toolReceipt(outcome.receiptKey, scope);
                         return {
@@ -313,7 +322,7 @@ export function createCorePersistenceAdapter(
         },
         async finish(terminal, scope) {
             assertCurrent(scope);
-            const parts = terminal.outputParts as PersistedOutputPart[];
+            const parts = legacyOutputParts(terminal.outputParts);
             if (terminal.status === 'completed') {
                 await persistence.markCompleted({
                     durationMs: terminal.durationMs,
