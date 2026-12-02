@@ -184,6 +184,59 @@ describe('user watches a task end', () => {
         expect(snapshot.status).toBe('completed');
     });
 
+    it('user gets the whole run duration frozen when the task completes', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(1_000));
+            const { snapshot, projection } = createProjection();
+            projection.bootstrap([], 'Hello', []);
+            projection.handleChunk({ content: 'Done', done: false } as never);
+
+            vi.setSystemTime(new Date(22_000));
+            projection.markCompleted();
+            expect(assistantMessage(snapshot)?.runDurationMs).toBe(21_000);
+
+            vi.setSystemTime(new Date(30_000));
+            expect(assistantMessage(snapshot)?.runDurationMs).toBe(21_000);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('user gets the early bubble duration frozen when a priority message splits the turn', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(1_000));
+            const { snapshot, projection } = createProjection();
+            projection.bootstrap([], 'Hello', []);
+            projection.handleChunk({ content: 'Partial answer', done: false } as never);
+            snapshot.pendingUserMessages = [
+                {
+                    id: 'pending-1',
+                    prompt: 'Insert this',
+                    attachments: [],
+                    delivery: 'priority',
+                    createdAt: 2,
+                },
+            ];
+
+            vi.setSystemTime(new Date(6_000));
+            projection.deliverPendingUserMessages([
+                { id: 'pending-1', prompt: 'Insert this', attachments: [] },
+            ]);
+
+            const closed = snapshot.sessionHistory.find(
+                (message) => message.role === 'assistant' && !message.isStreaming
+            );
+            expect(closed?.runDurationMs).toBe(5_000);
+
+            vi.setSystemTime(new Date(10_000));
+            expect(closed?.runDurationMs).toBe(5_000);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('user keeps the partial answer when the task fails midway', () => {
         const { snapshot, projection } = createProjection();
         projection.bootstrap([], 'Hello', []);

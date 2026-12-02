@@ -1450,6 +1450,42 @@ describe('user reopens a conversation where the model thought before answering',
         expect(history[1]?.parts[0]).toMatchObject({ startedAt, endedAt: updatedAt });
     });
 
+    it('user sees the whole turn time kept after reopening, including the final answer', async () => {
+        const history = await build(
+            [
+                userRow(1, 'work it out'),
+                createMessageRow({
+                    id: 2,
+                    role: 'assistant',
+                    parts: [
+                        reasoningPart(1, 0, 'thinking', {
+                            startedAt: parseDbDateTimestamp(BASE_TIME),
+                            endedAt: parseDbDateTimestamp(BASE_TIME) + 2_000,
+                        }),
+                        textPart(2, 1, 'done'),
+                    ],
+                }),
+            ],
+            [
+                {
+                    id: 1,
+                    session_id: 1,
+                    task_id: 'task-1',
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 1,
+                    response_message_id: 2,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 21_000,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history[1]?.runDurationMs).toBe(21_000);
+    });
+
     it('user sees no timing on a thinking block that never started', async () => {
         const history = await build([
             userRow(1, 'work it out'),

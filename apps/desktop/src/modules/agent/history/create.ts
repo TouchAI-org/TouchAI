@@ -805,6 +805,49 @@ export function createSessionHistory(host: SessionHistoryHost) {
         return null;
     }
 
+    /**
+     * Restore the authoritative whole-turn duration, including final answer streaming.
+     * Older rows without duration_ms fall back to the turn timestamps.
+     */
+    function attachTurnRunDurations(
+        buildResult: SessionHistoryBuildResult,
+        turns: SessionTurnHistoryRow[]
+    ): void {
+        for (const turn of turns) {
+            const recordedDuration = turn.duration_ms;
+            const fallbackDuration =
+                parseDbDateTimestamp(turn.updated_at) - parseDbDateTimestamp(turn.created_at);
+            const durationMs =
+                typeof recordedDuration === 'number' &&
+                Number.isFinite(recordedDuration) &&
+                recordedDuration >= 0
+                    ? recordedDuration
+                    : Math.max(0, fallbackDuration);
+            if (durationMs <= 0) {
+                continue;
+            }
+
+            let messageIndex =
+                turn.response_message_id === null
+                    ? undefined
+                    : buildResult.historyIndexByPersistedMessageId.get(turn.response_message_id);
+            if (buildResult.history[messageIndex ?? -1]?.role !== 'assistant') {
+                const promptIndex = resolvePromptAnchorIndex(
+                    turn,
+                    buildResult.historyIndexByPersistedMessageId
+                );
+                messageIndex = promptIndex === null ? undefined : promptIndex + 1;
+            }
+
+            const message = buildResult.history[messageIndex ?? -1];
+            if (message?.role !== 'assistant') {
+                continue;
+            }
+
+            message.runDurationMs = Math.max(message.runDurationMs ?? 0, durationMs);
+        }
+    }
+
     function resolveFailedRequestAnchorIndex(
         turn: SessionTurnHistoryRow,
         history: SessionMessage[],
@@ -1056,6 +1099,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             await buildPersistedEntries(messages, resolveServerName),
             inputSnapshotsByMessageId
         );
+        attachTurnRunDurations(buildResult, turns);
         return injectDerivedRequestStatuses(buildResult, turns, attempts);
     }
 

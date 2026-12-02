@@ -257,6 +257,13 @@ export class SessionTaskProjection {
         );
     }
 
+    private freezeRunDuration(message: SessionMessage): void {
+        if (message.runDurationMs !== undefined) {
+            return;
+        }
+        message.runDurationMs = Math.max(0, Date.now() - message.timestamp);
+    }
+
     private handleCompaction(
         message: SessionMessage,
         event: NonNullable<AgentPresentationChunk['contextCompaction']>
@@ -394,6 +401,7 @@ export class SessionTaskProjection {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
             assistantMessage.isStreaming = false;
+            this.freezeRunDuration(assistantMessage);
             if (!this.hasVisibleAssistantContent(assistantMessage)) {
                 this.removeSessionMessageById(assistantMessage.id);
             }
@@ -458,6 +466,7 @@ export class SessionTaskProjection {
             this.finishReasoningPart(assistantMessage);
             assistantMessage.isStreaming = false;
             assistantMessage.statusText = undefined;
+            this.freezeRunDuration(assistantMessage);
         }
 
         this.snapshot.status = 'completed';
@@ -477,6 +486,7 @@ export class SessionTaskProjection {
             if (shouldKeepAssistantMessage) {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, statusText);
+                this.freezeRunDuration(assistantMessage);
                 shouldCreateStandaloneStatus = false;
             } else {
                 this.removeSessionMessageById(assistantMessage.id);
@@ -512,6 +522,7 @@ export class SessionTaskProjection {
             } else {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, cancellationText);
+                this.freezeRunDuration(assistantMessage);
                 shouldCreateStandaloneStatus = false;
             }
         }
@@ -865,6 +876,7 @@ export class SessionTaskProjection {
         const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
         if (shouldKeepAssistantMessage) {
             assistantMessage.isStreaming = false;
+            this.freezeRunDuration(assistantMessage);
         } else {
             this.removeSessionMessageById(assistantMessage.id);
         }

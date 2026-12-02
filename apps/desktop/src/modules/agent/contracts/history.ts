@@ -319,6 +319,8 @@ export interface SessionMessage {
     widgets?: WidgetInfo[];
     parts: SessionPart[];
     timestamp: number;
+    /** Whole-turn wall-clock duration once the turn reaches a terminal state. */
+    runDurationMs?: number;
     isStreaming?: boolean;
     isCancelled?: boolean;
     isError?: boolean;

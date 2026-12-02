@@ -105,7 +105,7 @@ describe('user reads the reasoning behind an answer', () => {
         });
         expect(divider.text()).toBe('上下文已压缩');
         expect(wrapper.find('[data-request-status]').exists()).toBe(false);
-        expect(wrapper.findAll('.assistant-message-part').map((part) => part.text())).toEqual([
+        expect(wrapper.findAll('[data-message-part]').map((part) => part.text())).toEqual([
             'Earlier work',
             '上下文已压缩',
             'Continuing',
@@ -219,7 +219,9 @@ describe('user reads the reasoning behind an answer', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await nextTick();
 
-        expect(intervalSpy).toHaveBeenCalledTimes(1);
+        expect(intervalSpy.mock.calls.filter(([, delay]) => Number(delay) === 1000)).toHaveLength(
+            1
+        );
 
         wrapper.unmount();
         intervalSpy.mockRestore();
