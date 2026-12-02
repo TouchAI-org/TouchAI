@@ -1,6 +1,7 @@
 import * as messages from '@/app/api/settings/messages';
 import {
     createModelPurposeSettings,
+    createPurposeAvailability,
     modelPurposeSections,
 } from '@/app/workflows/settings/modelPurposes';
 import {
@@ -87,6 +88,7 @@ export function assembleSettingsWindow(label: string | null) {
         api,
         privacySettings: createPrivacySettingsApi(service),
         modelPurposes: createModelPurposeSettings(service),
+        purposeAvailability: label === 'main' ? createPurposeAvailability(service) : undefined,
         toolSettings:
             label === 'settings' || label === 'main'
                 ? createToolSettingsApi(service, {
