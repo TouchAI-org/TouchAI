@@ -39,7 +39,7 @@
         "@ai-sdk/moonshotai": "^2.0.62",
         "@ai-sdk/openai": "^3.0.124",
         "@ai-sdk/openai-compatible": "^2.0.81",
-        "@ai-sdk/xai": "^3.0.139",
+        "@ai-sdk/xai": "^5.0.52",
         "ai": "^6.0.301",
         "vercel-minimax-ai-provider": "^0.0.2",
         "zhipu-ai-provider": "^0.3.1",
@@ -48,7 +48,7 @@
     "devDependencies": {
         "@types/node": "^25.9.9",
         "emulate": "0.14.0",
-        "typescript": "~6.0.3",
-        "vitest": "^4.1.12"
+        "typescript": "~7.0.2",
+        "vitest": "^5.1.2"
     }
 }
