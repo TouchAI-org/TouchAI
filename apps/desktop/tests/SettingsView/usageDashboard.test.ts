@@ -68,7 +68,7 @@ describe('user reads the usage dashboard', () => {
         expect(activity.text()).toContain('活跃时长');
         expect(activity.text()).toMatch(/188\s*小时\s*7\s*分/);
         expect(activity.text()).toContain('共 7 天');
-        expect(activity.attributes('aria-description')).toContain('耗时之和');
+        expect(activity.attributes('title')).toContain('耗时之和');
 
         const ttft = wrapper.get('[data-testid="settings-usage-metric-ttft"]');
         expect(ttft.text()).toContain('平均首字');

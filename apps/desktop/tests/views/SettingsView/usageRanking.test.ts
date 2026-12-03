@@ -120,12 +120,12 @@ describe('user reviews a usage ranking', () => {
         expect(wrapper.text()).toContain('≥');
     });
 
-    it('user sees placeholder rows so both rankings keep the same height', () => {
-        const wrapper = mountRanking({ heightRows: 4 });
+    it('user sees only populated rows when a ranking has fewer than four entries', () => {
+        const wrapper = mountRanking();
 
         expect(wrapper.findAll('[data-testid="settings-usage-ranking-row"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-testid="settings-usage-ranking-placeholder"]')).toHaveLength(
-            2
+            0
         );
     });
 
