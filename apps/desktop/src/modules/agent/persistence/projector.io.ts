@@ -125,6 +125,7 @@ interface CompleteTurnOptions {
 
 /** 失败/取消时的用量写入参数 */
 interface TerminalUsageOptions {
+    durationMs?: number;
     calls?: AiCallRecord[];
     ttftMs?: number | null;
     firstTextMs?: number | null;
@@ -451,7 +452,7 @@ export class PersistenceProjector {
                         status: 'failed',
                         error_message: errorMessage,
                         response_message_id: assistantMessageId,
-                        duration_ms: this.getTurnDurationMs(),
+                        duration_ms: usage?.durationMs ?? this.getTurnDurationMs(),
                     },
                     tx,
                     usagePatch
@@ -516,7 +517,7 @@ export class PersistenceProjector {
                         status: 'cancelled',
                         error_message: 'Cancelled by user',
                         response_message_id: assistantMessageId,
-                        duration_ms: this.getTurnDurationMs(),
+                        duration_ms: usage?.durationMs ?? this.getTurnDurationMs(),
                     },
                     tx,
                     usagePatch

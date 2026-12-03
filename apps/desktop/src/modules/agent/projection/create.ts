@@ -464,14 +464,14 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    markCompleted(): void {
+    markCompleted(durationMs?: number): void {
         const assistantMessage = this.getActiveAssistantMessage();
         if (assistantMessage) {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
             assistantMessage.isStreaming = false;
             assistantMessage.statusText = undefined;
-            this.freezeRunDuration(assistantMessage);
+            this.freezeRunDuration(assistantMessage, durationMs);
         }
 
         this.snapshot.status = 'completed';
@@ -480,7 +480,7 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    markFailed(errorMessage: string, displayMessage = errorMessage): void {
+    markFailed(errorMessage: string, displayMessage = errorMessage, durationMs?: number): void {
         const statusText = this.messages.tt('请求失败: {error}', { error: displayMessage });
         let shouldCreateStandaloneStatus = true;
         const assistantMessage = this.getActiveAssistantMessage();
@@ -491,7 +491,7 @@ export class SessionTaskProjection {
             if (shouldKeepAssistantMessage) {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, statusText);
-                this.freezeRunDuration(assistantMessage);
+                this.freezeRunDuration(assistantMessage, durationMs);
                 shouldCreateStandaloneStatus = false;
             } else {
                 this.removeSessionMessageById(assistantMessage.id);
@@ -512,7 +512,7 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    markCancelled(): void {
+    markCancelled(durationMs?: number): void {
         const cancellationText = this.messages.tt('请求已取消');
         this.markActiveToolCallsCancelled(cancellationText);
 
@@ -527,7 +527,7 @@ export class SessionTaskProjection {
             } else {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, cancellationText);
-                this.freezeRunDuration(assistantMessage);
+                this.freezeRunDuration(assistantMessage, durationMs);
                 shouldCreateStandaloneStatus = false;
             }
         }
@@ -585,19 +585,19 @@ export class SessionTaskProjection {
         if (event.type === 'task_completed') {
             this.snapshot.turnId = event.turnId;
             this.snapshot.currentModel = event.model;
-            this.markCompleted();
+            this.markCompleted(event.durationMs);
             return;
         }
 
         if (event.type === 'task_failed') {
             this.snapshot.turnId = event.turnId;
-            this.markFailed(event.error, this.messages.errorText(event.error));
+            this.markFailed(event.error, this.messages.errorText(event.error), event.durationMs);
             return;
         }
 
         if (event.type === 'task_cancelled') {
             this.snapshot.turnId = event.turnId;
-            this.markCancelled();
+            this.markCancelled(event.durationMs);
         }
     }
 
