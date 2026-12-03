@@ -101,3 +101,49 @@ test('user opens a menu near the window edge and can scroll to the last option w
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveText('Ollama');
 });
+
+for (const field of ['select', 'searchable'] as const) {
+    test(`user given a long ${field} description then sees it wrap for three lines before truncating`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 420, height: 650 });
+        await page.goto(
+            `/iframe.html?id=views-settings-controls--select-fields&viewMode=story&args=longDescriptions:true`
+        );
+
+        const trigger =
+            field === 'select'
+                ? page.getByRole('combobox', { name: 'Provider', exact: true })
+                : page.getByRole('button', { name: 'OpenAI' });
+        await trigger.press('Enter');
+
+        const menu = page.getByRole('listbox');
+        const description =
+            field === 'select'
+                ? menu
+                      .getByRole('option')
+                      .first()
+                      .getByText(/^OpenAI description/)
+                : page
+                      .locator('button[aria-selected]')
+                      .first()
+                      .getByText(/^OpenAI description/);
+        await expect(description).toBeVisible();
+
+        const layout = await description.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const lineHeight = parseFloat(style.lineHeight);
+            return {
+                height: element.getBoundingClientRect().height,
+                lineHeight,
+                lineClamp: style.webkitLineClamp,
+                whiteSpace: style.whiteSpace,
+                textOverflow: style.textOverflow,
+            };
+        });
+        expect(layout.lineClamp).toBe('3');
+        expect(layout.whiteSpace).toBe('normal');
+        expect(layout.height).toBeCloseTo(layout.lineHeight * 3, 0);
+        expect(['clip', 'ellipsis']).toContain(layout.textOverflow);
+    });
+}

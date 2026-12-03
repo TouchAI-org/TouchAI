@@ -383,6 +383,21 @@ describe('user sees a list of brand names kept out of translation', () => {
         wrapper.unmount();
     });
 
+    it('user sees a searchable dropdown description wrap to at most three lines', async () => {
+        const wrapper = mountSelect({ modelValue: 1 });
+
+        await openSelect(wrapper);
+
+        const description = wrapper
+            .findAll('button[aria-selected]')
+            .find((button) => button.text().includes('GPT 5'))!
+            .findAll('span')[1]!;
+        expect(description.classes()).toContain('line-clamp-3');
+        expect(description.classes()).not.toContain('truncate');
+
+        wrapper.unmount();
+    });
+
     it('user sees the caller own option rendering instead of the default one', async () => {
         const custom = mount(SearchableSelect, {
             props: { modelValue: 1, options },

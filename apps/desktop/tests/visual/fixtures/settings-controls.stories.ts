@@ -16,11 +16,19 @@ import { providePreviewCapabilities } from './search-view/previewDeps';
 export default { title: 'Views/Settings/Controls' } satisfies Meta;
 
 export const SelectFields: StoryObj = {
-    render: () => ({
+    args: { longDescriptions: false },
+    render: (args) => ({
         components: { CustomSelect, SearchableSelect },
         setup() {
             const providers = ['OpenAI', 'Anthropic', 'DeepSeek', 'Gemini', 'Ollama'];
-            const options = providers.map((label) => ({ label, value: label }));
+            const description = args.longDescriptions
+                ? 'OpenAI description with enough words to wrap across several visual lines in the dropdown for verification.'
+                : undefined;
+            const options = providers.map((label) => ({
+                label,
+                value: label,
+                ...(description ? { description } : {}),
+            }));
             return { options, value: ref(providers[0]!), favorite: ref('') };
         },
         template: `<div class="grid w-80 max-w-full gap-4 p-4">
