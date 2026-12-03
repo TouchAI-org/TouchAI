@@ -17,7 +17,7 @@
             <div
                 v-for="index in 6"
                 :key="index"
-                class="flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3"
+                class="flex flex-col gap-1 rounded-control bg-metric-surface/80 px-4 py-3"
             >
                 <div class="h-3 w-16 animate-pulse rounded bg-surface-selected" />
                 <div class="h-6 w-20 animate-pulse rounded bg-surface-selected" />
@@ -29,14 +29,14 @@
             <div
                 v-for="index in 7"
                 :key="index"
-                class="flex flex-col gap-0.5 rounded-action bg-surface-sunken px-3 py-2"
+                class="flex flex-col gap-0.5 rounded-action bg-metric-surface/80 px-3 py-2"
             >
                 <div class="h-2.5 w-12 animate-pulse rounded bg-surface-selected" />
                 <div class="h-4 w-16 animate-pulse rounded bg-surface-selected" />
             </div>
         </div>
 
-        <div class="rounded-card bg-surface-sunken p-3">
+        <div class="rounded-card bg-metric-surface/80 p-3">
             <div class="flex items-start justify-between">
                 <div class="h-2.5 w-28 animate-pulse rounded bg-surface-selected" />
                 <div class="h-4 w-14 animate-pulse rounded bg-surface-selected" />

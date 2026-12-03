@@ -143,7 +143,7 @@
             </div>
         </div>
 
-        <div class="flex min-h-0 flex-1 flex-col rounded-card bg-surface-sunken p-4">
+        <div class="flex min-h-0 flex-1 flex-col rounded-card bg-metric-surface/80 p-4">
             <!-- 骨架写在组件内部：和真实内容同一份布局，不会因外部改动而漂移 -->
             <div v-if="loading && items.length === 0" class="space-y-2.5">
                 <div v-for="row in 5" :key="row" class="space-y-1">

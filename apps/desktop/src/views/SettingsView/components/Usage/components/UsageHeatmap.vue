@@ -103,7 +103,7 @@
             </span>
         </div>
 
-        <div class="rounded-card bg-surface-sunken p-4">
+        <div class="rounded-card bg-metric-surface/80 p-4">
             <!-- 热力图固定展示近一年，由筛选只影响深浅 -->
             <ActivityHeatmap
                 :days="activity"
