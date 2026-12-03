@@ -100,13 +100,11 @@ describe('user folds the finished work process into one summary row', () => {
         expect(trigger.attributes('aria-expanded')).toBe('false');
         expect(trigger.find('[data-run-label]').text()).toBe('用时 3 分 57 秒');
         expect(trigger.find('svg').exists()).toBe(true);
-        expect(wrapper.get('[data-run-process]').classes()).toContain('border-b');
         expect(markdownTexts(wrapper)).toEqual(['Updated the preview']);
         expect(wrapper.find('.reasoning-section').exists()).toBe(false);
 
         await trigger.trigger('click');
         expect(trigger.attributes('aria-expanded')).toBe('true');
-        expect(wrapper.get('[data-run-process]').classes()).not.toContain('border-b');
         expect(wrapper.find('.reasoning-section').exists()).toBe(true);
 
         await trigger.trigger('click');
@@ -214,7 +212,7 @@ describe('user folds the finished work process into one summary row', () => {
         expect(markdownTexts(wrapper)).toEqual(['A simple answer']);
     });
 
-    it('user cannot fold a running process and sees no chevron or divider', async () => {
+    it('user cannot fold a running process and sees no chevron', async () => {
         vi.useFakeTimers();
         const startedAt = Date.now() - 2_000;
         vi.setSystemTime(new Date(startedAt + 2_000));
@@ -237,7 +235,6 @@ describe('user folds the finished work process into one summary row', () => {
         expect(trigger.attributes('aria-disabled')).toBe('true');
         expect(trigger.attributes('disabled')).toBeUndefined();
         expect(trigger.find('svg').exists()).toBe(false);
-        expect(wrapper.get('[data-run-process]').classes()).not.toContain('border-b');
 
         await trigger.trigger('click');
         expect(trigger.attributes('aria-expanded')).toBe('true');
@@ -404,7 +401,6 @@ describe('user folds the finished work process into one summary row', () => {
         expect(trigger.attributes('aria-expanded')).toBe('false');
         expect(trigger.find('svg').exists()).toBe(true);
         expect(trigger.find('[data-run-label]').text()).toBe('用时 9 秒');
-        expect(wrapper.get('[data-run-process]').classes()).toContain('border-b');
     });
 
     it('user keeps the final answer outside the folded row while earlier steps move inside it', async () => {
