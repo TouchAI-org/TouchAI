@@ -21,6 +21,11 @@ const titlebar = await readFile(
 const titlebarStyle = titlebar.match(/<style scoped>([\s\S]+?)<\/style>/)?.[1] ?? '';
 const titlebarClass = titlebar.match(/<header\s+class="([^"]+)"/)[1];
 const closeClass = titlebar.match(/data-testid="settings-window-close"[\s\S]+?class="([^"]+)"/)[1];
+const sidebar = await readFile(
+    `${root}/src/views/SettingsView/components/NavigationSidebar.vue`,
+    'utf8'
+);
+const sidebarClass = sidebar.match(/'settings-navigation-sidebar[^']+'/)[0].slice(1, -1);
 const sonner = await readFile(`${root}/src/components/ui/sonner/Sonner.vue`, 'utf8');
 const sonnerStyle = sonner.match(/<style>([\s\S]+?)<\/style>/)?.[1] ?? '';
 const clipClass = view.match(/class="([^"]+)"\s+data-testid="settings-shell-clip"/)[1];
@@ -97,6 +102,30 @@ function assertWarmBoundary(edge, rim, content) {
 }
 
 try {
+    await test('user opening the settings window then the shell and sidebar use the main window background', async () => {
+        const page = await browser.newPage({ viewport: { width: 1168, height: 748 } });
+        try {
+            await page.setContent(`<style>${css}</style>
+                <div class="${shellClass}" data-testid="settings-window-shell"></div>
+                <div class="${sidebarClass}" data-testid="settings-sidebar"></div>
+                <div class="search-view-container" data-testid="main-window-background"></div>`);
+            const colors = await page.evaluate(() => {
+                const background = (testId) =>
+                    getComputedStyle(document.querySelector(`[data-testid="${testId}"]`))
+                        .backgroundColor;
+                return {
+                    mainWindow: background('main-window-background'),
+                    settingsShell: background('settings-window-shell'),
+                    settingsSidebar: background('settings-sidebar'),
+                };
+            });
+            assert.equal(colors.settingsShell, colors.mainWindow);
+            assert.equal(colors.settingsSidebar, colors.mainWindow);
+        } finally {
+            await page.close();
+        }
+    });
+
     for (const [name, width, height] of [
         ['narrow', 420, 700],
         ['desktop', 1120, 700],

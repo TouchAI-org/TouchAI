@@ -488,7 +488,7 @@
         />
 
         <div
-            class="window-shell window-shell-floating relative h-full w-full bg-canvas-sunken font-serif text-compact"
+            class="window-shell window-shell-floating relative h-full w-full bg-search-surface font-serif text-compact"
             data-testid="settings-window-shell"
         >
             <div
