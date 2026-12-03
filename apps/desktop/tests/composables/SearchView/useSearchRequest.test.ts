@@ -266,6 +266,51 @@ describe('given Search submits requests to the actual main Core owner', () => {
         expect(cleared()).toBe(before);
     });
 
+    it('user reopens a steered turn and retries the original request with the correction still in context', async () => {
+        const { result } = await mountSearchFlow();
+        const channel = streamingResponse();
+        network.replies.push(channel.response, response('Final reply'), response('Retried reply'));
+        const running = result.handleSubmit('Original question');
+        await expect.poll(() => network.requests.length).toBe(1);
+        channel.delta({ role: 'assistant', content: 'Checking before the correction' });
+        await result.handleSubmit('Correction', undefined, 'enter-modified');
+        await expect.poll(() => result.pendingUserMessages.value.length).toBe(1);
+        channel.delta({
+            tool_calls: [
+                {
+                    index: 0,
+                    id: 'read-language',
+                    type: 'function',
+                    function: {
+                        name: 'builtin__setting',
+                        arguments: JSON.stringify({ action: 'get', keys: ['language'] }),
+                    },
+                },
+            ],
+        });
+        channel.finish('tool_calls');
+        await running;
+        const sessionId = result.currentSessionId.value!;
+        await result.openSession(7);
+        await result.openSession(sessionId);
+
+        const history = result.sessionHistory.value;
+        const intermediate = history.find(
+            (message) => message.content === 'Checking before the correction'
+        )!;
+        const reply = history.find((message) => message.content === 'Final reply')!;
+        await result.handleRegenerateMessage(intermediate.id);
+        expect(network.requests).toHaveLength(2);
+        await result.handleRegenerateMessage(reply.id);
+        const userInputs = (
+            network.requests.at(-1)?.messages as { role: string; content: unknown }[]
+        )
+            .filter((message) => message.role === 'user')
+            .map((message) => JSON.stringify(message.content));
+        expect(userInputs.at(-1)).toContain('Original question');
+        expect(userInputs.slice(0, -1).some((input) => input.includes('Correction'))).toBe(true);
+    });
+
     it('user regenerates a completed reply from its nearest saved user prompt', async () => {
         const { result } = await mountSearchFlow();
         network.replies.push(response('Original answer'), response('Regenerated answer'));

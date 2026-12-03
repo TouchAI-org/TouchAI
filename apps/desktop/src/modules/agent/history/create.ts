@@ -805,20 +805,19 @@ export function createSessionHistory(host: SessionHistoryHost) {
         return null;
     }
 
-    /**
-     * Restore the authoritative whole-turn duration, including final answer streaming.
-     * Older rows without duration_ms fall back to the turn timestamps.
-     */
-    function attachTurnRunDurations(
+    /** Bind display items to their turn without changing the chronological message rows. */
+    function attachTurnPresentation(
         buildResult: SessionHistoryBuildResult,
         turns: SessionTurnHistoryRow[]
-    ): void {
+    ): Map<number, number> {
+        const lastItemByTurn = new Map<number, number>();
         const turnPromptIndexes = new Set(
             turns.map((turn) =>
                 resolvePromptAnchorIndex(turn, buildResult.historyIndexByPersistedMessageId)
             )
         );
         for (const turn of turns) {
+            const active = turn.status === 'pending' || turn.status === 'streaming';
             const startedAt = parseDbDateTimestamp(turn.created_at);
             const recordedDuration = turn.duration_ms;
             const fallbackDuration = parseDbDateTimestamp(turn.updated_at) - startedAt;
@@ -840,22 +839,40 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 buildResult.history[responseIndex ?? -1]?.role === 'assistant'
                     ? responseIndex
                     : undefined;
+            const prompt = buildResult.history[promptIndex ?? -1];
+            const promptId = prompt?.role === 'user' ? prompt.id : undefined;
+            let lastItemIndex = promptIndex;
+            if (prompt && promptId) {
+                prompt.turnItem = { kind: 'prompt', promptId };
+            }
             const firstIndex = promptIndex === null ? responseMessageIndex : promptIndex + 1;
             if (firstIndex === undefined) {
                 continue;
             }
             const endedAt = Math.max(startedAt + durationMs, parseDbDateTimestamp(turn.updated_at));
-            const lastIndex = responseMessageIndex ?? buildResult.history.length - 1;
+            // An active turn can have more items after its most recent committed response.
+            const endOfResponse = active && promptId ? undefined : responseMessageIndex;
+            const lastIndex = endOfResponse ?? buildResult.history.length - 1;
             for (let index = firstIndex; index <= lastIndex; index += 1) {
                 if (turnPromptIndexes.has(index)) {
                     break;
                 }
                 const message = buildResult.history[index];
                 const boundary = buildResult.history[index + 1];
-                if (responseMessageIndex === undefined && message && message.timestamp > endedAt) {
+                if (
+                    !message ||
+                    (!active && responseMessageIndex === undefined && message.timestamp > endedAt)
+                ) {
                     break;
                 }
-                if (message?.role !== 'assistant') {
+                lastItemIndex = index;
+                if (promptId) {
+                    message.turnItem = {
+                        kind: message.role === 'user' ? 'steer' : 'output',
+                        promptId,
+                    };
+                }
+                if (message.role !== 'assistant') {
                     continue;
                 }
                 const hasPriorityBoundary =
@@ -867,69 +884,14 @@ export function createSessionHistory(host: SessionHistoryHost) {
                     ? Math.min(durationMs, Math.max(0, boundary.timestamp - startedAt))
                     : Math.max(message.runDurationMs ?? 0, durationMs);
             }
-        }
-    }
-
-    function resolveFailedRequestAnchorIndex(
-        turn: SessionTurnHistoryRow,
-        history: SessionMessage[],
-        historyIndexByPersistedMessageId: Map<number, number>
-    ): number {
-        if (turn.response_message_id !== null) {
-            const responseIndex = historyIndexByPersistedMessageId.get(turn.response_message_id);
-            if (responseIndex !== undefined) {
-                return responseIndex;
+            if (lastItemIndex === null) continue;
+            lastItemByTurn.set(turn.id, lastItemIndex);
+            const last = buildResult.history[lastItemIndex];
+            if (last?.role === 'assistant' && promptId && !active) {
+                last.turnItem = { kind: 'result', promptId };
             }
         }
-
-        const promptIndex = resolvePromptAnchorIndex(turn, historyIndexByPersistedMessageId);
-        if (promptIndex !== null) {
-            const trailingAssistant = history[promptIndex + 1];
-            if (trailingAssistant?.role === 'assistant') {
-                return promptIndex + 1;
-            }
-
-            return promptIndex;
-        }
-
-        return history.length - 1;
-    }
-
-    function resolveRetryAnchor(
-        turn: SessionTurnHistoryRow,
-        history: SessionMessage[],
-        historyIndexByPersistedMessageId: Map<number, number>
-    ): { position: 'before' | 'after'; anchorIndex: number } {
-        if (turn.response_message_id !== null) {
-            const responseIndex = historyIndexByPersistedMessageId.get(turn.response_message_id);
-            if (responseIndex !== undefined) {
-                return {
-                    position: 'before',
-                    anchorIndex: responseIndex,
-                };
-            }
-        }
-
-        const promptIndex = resolvePromptAnchorIndex(turn, historyIndexByPersistedMessageId);
-        if (promptIndex !== null) {
-            const trailingAssistant = history[promptIndex + 1];
-            if (trailingAssistant?.role === 'assistant') {
-                return {
-                    position: 'before',
-                    anchorIndex: promptIndex + 1,
-                };
-            }
-
-            return {
-                position: 'after',
-                anchorIndex: promptIndex,
-            };
-        }
-
-        return {
-            position: 'after',
-            anchorIndex: history.length - 1,
-        };
+        return lastItemByTurn;
     }
 
     function pushAnchoredMessage(
@@ -957,7 +919,8 @@ export function createSessionHistory(host: SessionHistoryHost) {
     function injectDerivedRequestStatuses(
         buildResult: SessionHistoryBuildResult,
         turns: SessionTurnHistoryRow[],
-        attempts: SessionTurnAttemptHistoryRow[]
+        attempts: SessionTurnAttemptHistoryRow[],
+        lastItemByTurn: Map<number, number>
     ): SessionMessage[] {
         const attemptsByTurnId = new Map<number, SessionTurnAttemptHistoryRow[]>();
         for (const attempt of attempts) {
@@ -987,27 +950,24 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
         for (const turn of turnsWithDerivedStatuses) {
             const turnAttempts = attemptsByTurnId.get(turn.id) ?? [];
-            const retryAnchor = resolveRetryAnchor(
-                turn,
-                buildResult.history,
-                buildResult.historyIndexByPersistedMessageId
-            );
+            const turnEndIndex = lastItemByTurn.get(turn.id);
+            const anchorIndex = turnEndIndex ?? buildResult.history.length - 1;
+            const anchorMessage = buildResult.history[anchorIndex];
+            const promptId =
+                turnEndIndex !== undefined ? anchorMessage?.turnItem?.promptId : undefined;
+            const statusItem = promptId ? { kind: 'status' as const, promptId } : undefined;
             turnAttempts.slice(0, -1).forEach((attempt) => {
                 pushAnchoredMessage(
                     collections,
-                    createDerivedRetryMessage(turn.id, attempt),
-                    retryAnchor.position,
-                    retryAnchor.anchorIndex
+                    { ...createDerivedRetryMessage(turn.id, attempt), turnItem: statusItem },
+                    turnEndIndex !== undefined && anchorMessage?.role === 'assistant'
+                        ? 'before'
+                        : 'after',
+                    anchorIndex
                 );
             });
 
             if (turn.status === 'failed' && turn.error_message?.trim()) {
-                const anchorIndex = resolveFailedRequestAnchorIndex(
-                    turn,
-                    buildResult.history,
-                    buildResult.historyIndexByPersistedMessageId
-                );
-                const anchorMessage = buildResult.history[anchorIndex];
                 if (
                     anchorMessage &&
                     attachStatusText(
@@ -1022,19 +982,13 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
                 pushAnchoredMessage(
                     collections,
-                    createDerivedErrorMessage(turn),
+                    { ...createDerivedErrorMessage(turn), turnItem: statusItem },
                     'after',
                     anchorIndex
                 );
             }
 
             if (turn.status === 'cancelled') {
-                const anchorIndex = resolveFailedRequestAnchorIndex(
-                    turn,
-                    buildResult.history,
-                    buildResult.historyIndexByPersistedMessageId
-                );
-                const anchorMessage = buildResult.history[anchorIndex];
                 if (anchorMessage) {
                     markToolCallsCancelled(anchorMessage);
                 }
@@ -1044,7 +998,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
                 pushAnchoredMessage(
                     collections,
-                    createDerivedCancelledMessage(turn),
+                    { ...createDerivedCancelledMessage(turn), turnItem: statusItem },
                     'after',
                     anchorIndex
                 );
@@ -1121,8 +1075,8 @@ export function createSessionHistory(host: SessionHistoryHost) {
             await buildPersistedEntries(messages, resolveServerName),
             inputSnapshotsByMessageId
         );
-        attachTurnRunDurations(buildResult, turns);
-        return injectDerivedRequestStatuses(buildResult, turns, attempts);
+        const lastItemByTurn = attachTurnPresentation(buildResult, turns);
+        return injectDerivedRequestStatuses(buildResult, turns, attempts, lastItemByTurn);
     }
 
     return Object.freeze({ build: buildSessionHistory });

@@ -301,8 +301,16 @@ export function getInputHistorySnapshotKey(snapshot: InputHistorySnapshot): stri
     });
 }
 
+/** Display identity within one turn. Stopping an output item does not finish its turn. */
+export interface SessionTurnItem {
+    promptId: string;
+    kind: 'prompt' | 'steer' | 'output' | 'result' | 'status';
+}
+
 export interface SessionMessage {
     id: string;
+    /** Derived for display; older histories without a turn anchor have no binding. */
+    turnItem?: SessionTurnItem;
     /** Local presentation binding; never serialized into message parts. */
     sourceMessageId?: number;
     role: 'user' | 'assistant';

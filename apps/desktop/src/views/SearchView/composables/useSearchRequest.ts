@@ -41,17 +41,18 @@ export interface HistorySelection {
     readonly resultCount: number;
 }
 
-/**
- * regenerate 需要能从“正常回复”或“尾随错误项”回溯到对应用户消息，
- * 因此不能再假设上一条一定是 user。
- */
-function findNearestPrecedingUserMessage(
+/** Only unbound legacy replies need the nearest-user fallback. */
+function findRegenerationPrompt(
     history: SessionMessage[],
     startIndex: number
 ): SessionMessage | null {
+    const reply = history[startIndex];
+    if (reply?.role !== 'assistant' || reply.isStreaming || reply.isRetrying) return null;
+    const item = reply.turnItem;
+    if (item && item.kind !== 'result' && item.kind !== 'status') return null;
     for (let index = startIndex - 1; index >= 0; index -= 1) {
         const message = history[index];
-        if (message?.role === 'user') {
+        if (message?.role === 'user' && (!item || message.id === item.promptId)) {
             return message;
         }
     }
@@ -649,7 +650,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             return;
         }
 
-        const userMessage = findNearestPrecedingUserMessage(sessionHistory.value, messageIndex);
+        const userMessage = findRegenerationPrompt(sessionHistory.value, messageIndex);
         if (!userMessage) {
             return;
         }

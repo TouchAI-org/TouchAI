@@ -648,6 +648,36 @@ describe('user has a message waiting for delivery', () => {
 });
 
 describe('user steers into a running task', () => {
+    it('user keeps both steers and earlier output in order with only the terminal reply belonging to the result', () => {
+        const { snapshot, projection } = createProjection();
+        projection.bootstrap([], 'Original', [], undefined, 'root');
+        for (const id of ['first', 'second']) {
+            projection.handleChunk({ content: `Before ${id}`, done: false });
+            snapshot.pendingUserMessages = [
+                { id, prompt: id, attachments: [], delivery: 'priority', createdAt: 2 },
+            ];
+            projection.deliverPendingUserMessages([{ id, prompt: id, attachments: [] }]);
+            expect(snapshot.sessionHistory.some((item) => item.turnItem?.kind === 'result')).toBe(
+                false
+            );
+        }
+        projection.handleChunk({ content: 'Done', done: true });
+        expect(snapshot.sessionHistory.at(-1)?.turnItem?.kind).toBe('output');
+        projection.markCompleted();
+
+        expect(snapshot.sessionHistory.map((item) => [item.content, item.turnItem?.kind])).toEqual([
+            ['Original', 'prompt'],
+            ['Before first', 'output'],
+            ['first', 'steer'],
+            ['Before second', 'output'],
+            ['second', 'steer'],
+            ['Done', 'result'],
+        ]);
+        expect(new Set(snapshot.sessionHistory.map((item) => item.turnItem?.promptId))).toEqual(
+            new Set(['root'])
+        );
+    });
+
     it('user gets the steer above the loading row once it is delivered', () => {
         const { snapshot, projection } = createProjection();
         projection.bootstrap([], 'Hello', []);

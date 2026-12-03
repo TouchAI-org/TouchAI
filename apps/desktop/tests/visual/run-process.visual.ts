@@ -1,5 +1,20 @@
 import { expect, test } from '@playwright/test';
 
+for (const width of [420, 750]) {
+    test(`user can still read earlier tool work after steering at ${width}px without a second work clock`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 500 });
+        await page.goto(
+            '/iframe.html?id=conversation-runprocessblock--active&viewMode=story&args=state:continued'
+        );
+        await expect(page.getByText('Process output')).toBeVisible();
+        await expect(page.locator('[data-run-trigger]')).toHaveCount(0);
+        await expect(page.locator('[data-run-body]')).not.toHaveJSProperty('inert', true);
+        await expect(page.locator('[inert] [data-run-body]')).toHaveCount(0);
+    });
+}
+
 for (const state of ['active', 'completed']) {
     test(`user reveals the ${state} work clock on hover and keyboard focus without folding active work`, async ({
         page,

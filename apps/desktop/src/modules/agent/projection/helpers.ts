@@ -36,7 +36,7 @@ export function createTaskModelFromToolEvent(
 
 export function createDerivedStatusMessage(
     content: string,
-    flags: Pick<SessionMessage, 'isCancelled' | 'isError' | 'isRetrying'> = {}
+    flags: Pick<SessionMessage, 'isCancelled' | 'isError' | 'isRetrying' | 'turnItem'> = {}
 ): SessionMessage {
     return {
         id: crypto.randomUUID(),

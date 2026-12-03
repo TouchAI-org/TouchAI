@@ -177,6 +177,26 @@ describe('user reads why a request did not finish', () => {
 });
 
 describe('user acts on a finished answer', () => {
+    it('user keeps narration and tools visible without answer actions when a steer ends only the current output item', async () => {
+        const wrapper = render({
+            isStreaming: true,
+            turnItem: { promptId: 'original', kind: 'output' },
+            parts: [
+                { id: 't1', type: 'text', content: 'Checking the project' },
+                { id: 'p1', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') },
+            ],
+        });
+        const visibleTool = wrapper.get('.tool-call').element;
+        await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
+
+        expect(wrapper.get('.markdown').text()).toBe('Checking the project');
+        expect(wrapper.get('.tool-call').element).toBe(visibleTool);
+        expect(wrapper.find('[data-run-trigger]').exists()).toBe(false);
+        expect(wrapper.find('[data-request-status]').exists()).toBe(false);
+        expect(actionButton(wrapper, 'copy')).toBeUndefined();
+        expect(actionButton(wrapper, 'refresh')).toBeUndefined();
+    });
+
     it('user gets the copy action once the answer finishes', () => {
         const wrapper = render({ isStreaming: false });
 

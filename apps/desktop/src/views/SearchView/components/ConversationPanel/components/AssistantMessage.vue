@@ -15,7 +15,7 @@
                     >
                         <RunProcessBlock
                             v-if="showRunProcess"
-                            :is-streaming="isStreaming"
+                            :state="runState"
                             :started-at="runTiming.startedAt"
                             :ended-at="runTiming.endedAt"
                             :duration-ms="runTiming.durationMs"
@@ -374,6 +374,13 @@
             renderedParts.value.length === 0
     );
 
+    const runState = computed(() =>
+        props.message.isStreaming
+            ? 'working'
+            : props.message.turnItem?.kind === 'output'
+              ? 'continued'
+              : 'finished'
+    );
     const runSections = computed(() => {
         const split = splitAssistantRun(renderedParts.value);
         if (!hasRunActivity(split.run)) {
@@ -381,7 +388,7 @@
         }
         if (
             split.tail.length === 0 &&
-            !props.message.isStreaming &&
+            runState.value === 'finished' &&
             !split.run.some((part) => part.type === 'tool_call')
         ) {
             return { run: [], tail: renderedParts.value };
@@ -401,7 +408,7 @@
     });
     const isStreaming = computed(() => Boolean(props.message.isStreaming));
     const showMessageActions = computed(() => {
-        return !props.message.isStreaming && !isRequestStateMessage.value;
+        return runState.value === 'finished' && !isRequestStateMessage.value;
     });
 
     async function handleCopy(): Promise<boolean> {

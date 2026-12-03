@@ -6,7 +6,7 @@ const meta = {
     title: 'Conversation/RunProcessBlock',
     component: RunProcessBlock,
     args: {
-        isStreaming: false,
+        state: 'finished',
         timestamp: new Date('2026-10-26T11:59:55.000Z').getTime(),
         startedAt: new Date('2026-10-26T11:59:55.000Z').getTime(),
         durationMs: 5_000,
@@ -23,4 +23,4 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Completed: Story = {};
-export const Active: Story = { args: { isStreaming: true } };
+export const Active: Story = { args: { state: 'working' } };

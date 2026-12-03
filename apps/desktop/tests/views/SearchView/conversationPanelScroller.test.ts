@@ -309,6 +309,31 @@ describe('user opens a conversation with the new message scroller', () => {
         expect(description).not.toContain('Second answer');
     });
 
+    it('user sees one navigation entry for a steered turn and another for a queued follow-up', async () => {
+        const wrapper = mountPanel([
+            { ...message('u1', 'user', 'Original'), turnItem: { promptId: 'u1', kind: 'prompt' } },
+            {
+                ...message('a1', 'assistant', 'Checking'),
+                turnItem: { promptId: 'u1', kind: 'output' },
+            },
+            { ...message('s1', 'user', 'Correction'), turnItem: { promptId: 'u1', kind: 'steer' } },
+            {
+                ...message('a2', 'assistant', 'Final reply'),
+                turnItem: { promptId: 'u1', kind: 'result' },
+            },
+            {
+                ...message('u2', 'user', 'Next question'),
+                turnItem: { promptId: 'u2', kind: 'prompt' },
+            },
+        ]);
+        await flushPromises();
+        const items = wrapper.getComponent({ name: 'MessageScrollerStub' }).props('items');
+        expect(items).toHaveLength(2);
+        expect(items[0]).toMatchObject({ id: 'u1', description: 'Final reply' });
+        expect(items[1]).toMatchObject({ id: 'u2', label: 'Next question' });
+        wrapper.unmount();
+    });
+
     it('user starts at the latest output when follow mode is enabled', async () => {
         mountPanel();
         await flushPromises();

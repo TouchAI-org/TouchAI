@@ -58,6 +58,8 @@ Window labels, event ordering, and session identity are cross-window contracts. 
 
 ## Subsystems
 
+In the conversation timeline, a turn starts with one prompt. A delivered steer and the output on either side are items in that turn; a queued follow-up starts another turn. `SessionMessage.turnItem` binds display items to the original prompt, both live and when rebuilding history from existing turn rows. A sealed output item no longer receives tokens, but only a terminal result owns answer actions and finished-work folding. The active item owns the running clock.
+
 Owner pages for areas with their own invariants and contracts:
 
 | Area               | Page                         | Read it when                                                                                     |

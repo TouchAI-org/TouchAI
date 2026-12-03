@@ -8,7 +8,12 @@
  * 本文件只保留核心生命周期、消息管理和跨子关注点的编排逻辑。
  */
 
-import type { PendingToolApproval, SessionMessage, ToolApprovalInfo } from '../contracts/history';
+import type {
+    PendingToolApproval,
+    SessionMessage,
+    SessionTurnItem,
+    ToolApprovalInfo,
+} from '../contracts/history';
 import { cloneInputHistorySnapshot, createInputHistorySnapshot } from '../contracts/history';
 import type { ProjectionTaskEvent } from '../contracts/observation';
 import type {
@@ -64,6 +69,7 @@ export class SessionTaskProjection {
     private activeAssistantMessageId: string | null = null;
     private lastCheckpointPresentation: CheckpointPresentation | null = null;
     private runStartedAt?: number;
+    private turnPromptId?: string;
 
     private readonly widgets: ProjectionWidgets;
     private readonly userPrompts = new ProjectionUserPrompts();
@@ -91,6 +97,7 @@ export class SessionTaskProjection {
         userMessageId?: string
     ): void {
         this.runStartedAt = Date.now();
+        this.turnPromptId = userMessageId ?? crypto.randomUUID();
         this.snapshot.sessionHistory = cloneValue(history);
         const snapshotAttachments = inputSnapshot?.attachments ?? attachments ?? [];
         const userInputSnapshot = createInputHistorySnapshot({
@@ -101,7 +108,8 @@ export class SessionTaskProjection {
             excludeFromHistory: inputSnapshot?.excludeFromHistory,
         });
         this.snapshot.sessionHistory.push({
-            id: userMessageId ?? crypto.randomUUID(),
+            id: this.turnPromptId,
+            turnItem: this.turnItem('prompt'),
             role: 'user',
             content: prompt,
             attachments: snapshotAttachments.length ? cloneValue(snapshotAttachments) : undefined,
@@ -423,6 +431,7 @@ export class SessionTaskProjection {
             this.snapshot.sessionHistory.push({
                 id: message.id,
                 sourceMessageId: message.sourceMessageId,
+                turnItem: this.turnItem('steer'),
                 role: 'user',
                 content: message.prompt,
                 attachments: message.attachments.length
@@ -471,6 +480,7 @@ export class SessionTaskProjection {
             this.finishReasoningPart(assistantMessage);
             assistantMessage.isStreaming = false;
             assistantMessage.statusText = undefined;
+            assistantMessage.turnItem = this.turnItem('result');
             this.freezeRunDuration(assistantMessage);
         }
 
@@ -490,6 +500,7 @@ export class SessionTaskProjection {
             const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
             if (shouldKeepAssistantMessage) {
                 assistantMessage.isStreaming = false;
+                assistantMessage.turnItem = this.turnItem('result');
                 attachStatusText(assistantMessage, statusText);
                 this.freezeRunDuration(assistantMessage);
                 shouldCreateStandaloneStatus = false;
@@ -502,6 +513,7 @@ export class SessionTaskProjection {
             this.snapshot.sessionHistory.push(
                 createDerivedStatusMessage(statusText, {
                     isError: true,
+                    turnItem: this.turnItem('status'),
                 })
             );
         }
@@ -526,6 +538,7 @@ export class SessionTaskProjection {
                 this.removeSessionMessageById(assistantMessage.id);
             } else {
                 assistantMessage.isStreaming = false;
+                assistantMessage.turnItem = this.turnItem('result');
                 attachStatusText(assistantMessage, cancellationText);
                 this.freezeRunDuration(assistantMessage);
                 shouldCreateStandaloneStatus = false;
@@ -536,6 +549,7 @@ export class SessionTaskProjection {
             this.snapshot.sessionHistory.push(
                 createDerivedStatusMessage(cancellationText, {
                     isCancelled: true,
+                    turnItem: this.turnItem('status'),
                 })
             );
         }
@@ -614,10 +628,15 @@ export class SessionTaskProjection {
         );
     }
 
+    private turnItem(kind: SessionTurnItem['kind']): SessionTurnItem | undefined {
+        return this.turnPromptId ? { promptId: this.turnPromptId, kind } : undefined;
+    }
+
     private createStreamingAssistantMessage(): SessionMessage {
         const message: SessionMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
+            turnItem: this.turnItem('output'),
             content: '',
             parts: [],
             timestamp: Date.now(),

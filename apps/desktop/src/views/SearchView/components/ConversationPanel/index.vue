@@ -405,13 +405,21 @@
             : t('conversation.scroller.assistant');
     }
 
+    function startsTurn(message: SessionMessage): boolean {
+        return (
+            message.role === 'user' &&
+            !message.pendingDelivery &&
+            message.turnItem?.kind !== 'steer'
+        );
+    }
+
     const messageRailItems = computed<MessageScrollerItem[]>(() => {
         const turns: MessageScrollerItem[] = [];
         let currentTurn: MessageScrollerItem | undefined;
         let currentTurnHasAssistant = false;
 
         for (const message of conversationMessages.value) {
-            if (message.role === 'user') {
+            if (startsTurn(message)) {
                 currentTurn = {
                     id: message.id,
                     label:
@@ -423,7 +431,12 @@
                 continue;
             }
 
-            if (message.role === 'assistant' && currentTurn && !currentTurnHasAssistant) {
+            if (
+                message.role === 'assistant' &&
+                (!message.turnItem || message.turnItem.kind === 'result') &&
+                currentTurn &&
+                !currentTurnHasAssistant
+            ) {
                 currentTurn.description = normaliseMessageText(message.content) || undefined;
                 currentTurnHasAssistant = true;
             }
@@ -443,7 +456,7 @@
         const turns = new Map<string, { first: number; last: number }>();
         let turn: { first: number; last: number } | undefined;
         conversationMessages.value.forEach((message, index) => {
-            if (message.role === 'user') {
+            if (startsTurn(message)) {
                 turn = { first: index, last: index };
                 turns.set(message.id, turn);
             } else if (turn) {
@@ -625,7 +638,12 @@
         const previousIds = new Set(previousMessages.map((message) => message.id));
         const latestAppendedUserMessage = [...messages]
             .reverse()
-            .find((message) => message.role === 'user' && !previousIds.has(message.id));
+            .find(
+                (message) =>
+                    message.role === 'user' &&
+                    message.turnItem?.kind !== 'steer' &&
+                    !previousIds.has(message.id)
+            );
 
         await nextTick();
 

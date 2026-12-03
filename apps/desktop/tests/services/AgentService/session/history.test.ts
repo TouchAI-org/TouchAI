@@ -1528,6 +1528,13 @@ describe('user reopens a conversation where the model thought before answering',
             );
 
             const assistants = history.filter((message) => message.role === 'assistant');
+            expect(history.slice(0, 6).map((item) => item.turnItem)).toEqual(
+                ['prompt', 'output', 'steer', 'output', 'steer', 'result'].map((kind) => ({
+                    promptId: history[0]!.id,
+                    kind,
+                }))
+            );
+            expect(history[7]?.turnItem).toBeUndefined();
             expect(assistants.map((message) => message.runDurationMs)).toEqual([
                 5_000,
                 11_000,
@@ -1542,6 +1549,38 @@ describe('user reopens a conversation where the model thought before answering',
             ]);
         }
     );
+
+    it('user reopens an active turn after its last saved response and sees later steers and output in the same turn', async () => {
+        const rows = [
+            userRow(1, 'Start'),
+            assistantRow(2, 'Before'),
+            userRow(3, 'Correction'),
+            assistantRow(4, 'After'),
+        ];
+        const history = await build(
+            rows.map((row, index) => ({
+                ...row,
+                created_at: new Date(Date.parse(BASE_TIME) + index * 1000).toISOString(),
+            })),
+            [
+                {
+                    id: 1,
+                    prompt_message_id: 1,
+                    response_message_id: 2,
+                    status: 'streaming',
+                    prompt_snapshot_json: '{}',
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+        expect(history.map((item) => item.turnItem?.kind)).toEqual([
+            'prompt',
+            'output',
+            'steer',
+            'output',
+        ]);
+    });
 
     it.each([null, 0])(
         'user restores the recorded or fallback whole-turn time when history has duration %s',
@@ -1608,6 +1647,15 @@ describe('user reopens a conversation where the model thought before answering',
         expect(history.find((message) => message.content === 'Other answer')?.runDurationMs).toBe(
             3_000
         );
+        expect(
+            history.find((message) => message.content === 'Earlier work')?.statusText
+        ).toBeUndefined();
+        const steerIndex = history.findIndex((message) => message.content === 'Priority');
+        expect(history[steerIndex + 1]).toMatchObject({
+            isCancelled: true,
+            turnItem: { promptId: history[0]!.id },
+        });
+        expect(history.at(-1)?.turnItem).toEqual({ promptId: 'user-4', kind: 'result' });
     });
 
     it('user sees no timing on a thinking block that never started', async () => {
