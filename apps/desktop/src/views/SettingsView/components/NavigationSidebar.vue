@@ -396,7 +396,7 @@
         :data-labels-visible="isLabelVisible"
         :data-resizing="isResizing"
         :class="[
-            'settings-navigation-sidebar t-sidebar relative flex h-full shrink-0 flex-col bg-canvas-sunken pt-2 pb-3.5',
+            'settings-navigation-sidebar t-sidebar relative flex h-full shrink-0 flex-col bg-search-surface pt-2 pb-3.5',
             isCollapsed ? 'px-2' : 'px-3',
         ]"
         :style="sidebarStyle"

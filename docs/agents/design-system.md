@@ -73,7 +73,9 @@ through `ui/Card` rather than repeated per component.
 
 Light paper (`#f7f6f2`) is the shared launcher, conversation and composer canvas.
 Warm white (`#fbfbfa`) separates cards, code blocks, attachments and floating panels
-from the canvas, and remains the base for settings and default form inputs.
+from the canvas, and remains the base for default form inputs. The settings shell
+and sidebar use the same light-paper canvas as the main window; their content stays
+on raised warm-white surfaces.
 User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
 to remain distinct against the paper canvas. Filled form inputs use light tea
 (`#f3f2ee`) within white panels.
