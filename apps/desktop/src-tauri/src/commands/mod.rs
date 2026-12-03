@@ -93,6 +93,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         storage::storage_pin_paths,
         storage::storage_release,
         storage::storage_publish_attachment,
+        storage::storage_publish_attachment_bytes,
         analytics::analytics_get_state,
         analytics::analytics_set_enabled,
         analytics::analytics_clear_pending,

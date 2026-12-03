@@ -10,7 +10,7 @@ import {
 } from '@database/queries';
 import type { AttachmentEntity } from '@database/types';
 
-import { convertFileSrc, exists, join, mkdir, stat, writeFile } from '@/platform/files';
+import { convertFileSrc, exists, join, mkdir, stat } from '@/platform/files';
 import {
     fullName as getFileName,
     icon as getFileIcon,
@@ -188,22 +188,8 @@ async function prepareAttachment(
     return { hash: published.hash, name, mimeType: mimeType ?? null, size: published.size };
 }
 
-/** The only renderer write is a private staging file, never a published hash path. */
-async function publishBytes(
-    type: AttachmentIndex['type'],
-    bytes: Uint8Array,
-    aliasSourcePath?: string
-) {
-    const hash = await computeAttachmentHashFromBytes(bytes);
-    const existingPath = await buildAttachmentStoragePath(type, hash);
-    if (await exists(existingPath)) {
-        return native.storage.publishAttachment(type, existingPath, hash, aliasSourcePath);
-    }
-    const directory = await join(await ensureCacheDirectory(), '.staging');
-    await mkdir(directory, { recursive: true });
-    const stagingPath = await join(directory, `attachment-${crypto.randomUUID()}`);
-    await writeFile(stagingPath, bytes);
-    return native.storage.publishAttachment(type, stagingPath, hash, aliasSourcePath);
+function publishBytes(type: AttachmentIndex['type'], bytes: Uint8Array, aliasSourcePath?: string) {
+    return native.storage.publishAttachmentBytes(type, bytes, aliasSourcePath);
 }
 
 /**

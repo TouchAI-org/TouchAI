@@ -21,6 +21,8 @@ vi.mock('@tauri-apps/api/path', async (importOriginal) => ({
 vi.mock('@tauri-apps/plugin-fs', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@tauri-apps/plugin-fs')>()),
     mkdir: async (path: string) => {
+        if (path.split('/').some((segment) => segment.startsWith('.')))
+            throw new Error('forbidden path');
         system.directories.add(path);
     },
     exists: async (path: string) => system.files.has(path) || system.directories.has(path),
@@ -36,6 +38,8 @@ vi.mock('@tauri-apps/plugin-fs', async (importOriginal) => ({
         system.files.set(to, bytes.slice());
     },
     writeFile: async (path: string, bytes: Uint8Array) => {
+        if (path.split('/').some((segment) => segment.startsWith('.')))
+            throw new Error('forbidden path');
         system.files.set(path, bytes.slice());
     },
 }));
@@ -56,6 +60,18 @@ export function installAttachmentFilesystem() {
     mockTauriCommand('get_app_directory_path', '/cache');
     mockTauriCommand('storage_hold', 'fixture-activity');
     mockTauriCommand('storage_release', undefined);
+    mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
+        const { attachmentType, data } = (
+            payload as { input: { attachmentType: string; data: string } }
+        ).input;
+        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+        const hash = digest(bytes);
+        const path = targetPath(attachmentType, hash);
+        const existing = system.files.get(path);
+        if (existing && digest(existing) !== hash) throw new Error('storage_corrupt_attachment');
+        if (!existing) system.files.set(path, bytes.slice());
+        return { hash, path, size: bytes.byteLength };
+    });
     mockTauriCommand('storage_publish_attachment', (payload: unknown) => {
         const { attachmentType, sourcePath, expectedHash } = payload as {
             attachmentType: string;
