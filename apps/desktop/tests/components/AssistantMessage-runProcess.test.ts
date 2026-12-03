@@ -233,6 +233,57 @@ describe('user folds the finished work process into one summary row', () => {
         expect(wrapper.get('[data-run-label]').text()).toBe('已用时 10 秒');
     });
 
+    it('user keeps the timer visible when narration precedes a pending tool and folds only after the final answer', async () => {
+        vi.useFakeTimers();
+        const startedAt = Date.now();
+        const pendingParts: SessionMessage['parts'] = [
+            { id: 't1', type: 'text', content: 'Let me read the file' },
+            {
+                id: 'c1',
+                type: 'tool_call',
+                toolCall: toolCall({ startedAt, status: 'awaiting_approval' }),
+            },
+        ];
+        const wrapper = render({
+            isStreaming: true,
+            timestamp: startedAt,
+            parts: pendingParts,
+        });
+
+        await vi.advanceTimersByTimeAsync(6_000);
+        const trigger = wrapper.get('[data-run-trigger]');
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+        expect(trigger.attributes('disabled')).toBe('');
+        expect(trigger.find('[data-run-label]').text()).toBe('已用时 6 秒');
+        expect(trigger.find('svg').exists()).toBe(false);
+        expect(markdownTexts(wrapper)).toEqual(['Let me read the file']);
+        expect(wrapper.find('.tool-call').exists()).toBe(true);
+
+        await trigger.trigger('click');
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [
+                    ...pendingParts,
+                    { id: 't2', type: 'text', content: 'The project is TouchAI' },
+                ],
+            },
+        });
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+        expect(trigger.attributes('disabled')).toBe('');
+
+        await wrapper.setProps({
+            message: { ...wrapper.props('message'), isStreaming: false, runDurationMs: 6_000 },
+        });
+        expect(trigger.attributes('aria-expanded')).toBe('false');
+        expect(trigger.attributes('disabled')).toBeUndefined();
+        expect(trigger.find('[data-run-label]').text()).toBe('用时 6 秒');
+        expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
+        expect(wrapper.findAll('.markdown').at(-1)?.text()).toBe('The project is TouchAI');
+    });
+
     it('user sees the elapsed time recomputed after the window becomes visible again', async () => {
         vi.useFakeTimers();
         const turnStartedAt = Date.now();

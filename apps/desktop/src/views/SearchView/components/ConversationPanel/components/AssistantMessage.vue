@@ -367,8 +367,7 @@
         if (!hasRunActivity(split.run)) {
             return { run: [], tail: renderedParts.value };
         }
-        const hasAnswerText = split.run.some((part) => part.type === 'text');
-        if (split.tail.length === 0 && (!props.message.isStreaming || hasAnswerText)) {
+        if (split.tail.length === 0 && !props.message.isStreaming) {
             return { run: [], tail: renderedParts.value };
         }
         return split;
