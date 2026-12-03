@@ -57,6 +57,7 @@ export interface AgentSessionHost {
     beforeStart(): Promise<void>;
     loadHistory(sessionId: number): Promise<SessionMessage[]>;
     modelSummary(taskId: string, key: string): TaskModelSummary | null;
+    runDurationMs?(taskId: string): number | undefined;
     subscribePresentation(
         taskId: string,
         listener: (chunk: AgentPresentationChunk, attemptToken: string) => void

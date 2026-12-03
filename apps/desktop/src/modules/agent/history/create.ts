@@ -805,6 +805,75 @@ export function createSessionHistory(host: SessionHistoryHost) {
         return null;
     }
 
+    /**
+     * Restore the authoritative whole-turn duration, including final answer streaming.
+     * Older rows without duration_ms fall back to the turn timestamps.
+     */
+    function attachTurnRunState(
+        buildResult: SessionHistoryBuildResult,
+        turns: SessionTurnHistoryRow[]
+    ): void {
+        const turnPromptIndexes = new Set(
+            turns.map((turn) =>
+                resolvePromptAnchorIndex(turn, buildResult.historyIndexByPersistedMessageId)
+            )
+        );
+        for (const turn of turns) {
+            const startedAt = parseDbDateTimestamp(turn.created_at);
+            const recordedDuration = turn.duration_ms;
+            const fallbackDuration = parseDbDateTimestamp(turn.updated_at) - startedAt;
+            const durationMs =
+                typeof recordedDuration === 'number' &&
+                Number.isFinite(recordedDuration) &&
+                recordedDuration >= 0
+                    ? recordedDuration
+                    : Math.max(0, fallbackDuration);
+            const promptIndex = resolvePromptAnchorIndex(
+                turn,
+                buildResult.historyIndexByPersistedMessageId
+            );
+            const responseIndex =
+                turn.response_message_id === null
+                    ? undefined
+                    : buildResult.historyIndexByPersistedMessageId.get(turn.response_message_id);
+            const responseMessageIndex =
+                buildResult.history[responseIndex ?? -1]?.role === 'assistant'
+                    ? responseIndex
+                    : undefined;
+            const firstIndex = promptIndex === null ? responseMessageIndex : promptIndex + 1;
+            if (firstIndex === undefined) {
+                continue;
+            }
+            const endedAt = Math.max(startedAt + durationMs, parseDbDateTimestamp(turn.updated_at));
+            const lastIndex = responseMessageIndex ?? buildResult.history.length - 1;
+            for (let index = firstIndex; index <= lastIndex; index += 1) {
+                if (turnPromptIndexes.has(index)) {
+                    break;
+                }
+                const message = buildResult.history[index];
+                const boundary = buildResult.history[index + 1];
+                if (responseMessageIndex === undefined && message && message.timestamp > endedAt) {
+                    break;
+                }
+                if (message?.role !== 'assistant') {
+                    continue;
+                }
+                const hasPriorityBoundary =
+                    boundary?.role === 'user' &&
+                    !turnPromptIndexes.has(index + 1) &&
+                    boundary.timestamp <= endedAt;
+                message.runStartedAt = startedAt;
+                message.runStatus =
+                    turn.status === 'pending' || turn.status === 'streaming'
+                        ? 'interrupted'
+                        : turn.status;
+                message.runDurationMs = hasPriorityBoundary
+                    ? Math.min(durationMs, Math.max(0, boundary.timestamp - startedAt))
+                    : Math.max(message.runDurationMs ?? 0, durationMs);
+            }
+        }
+    }
+
     function resolveFailedRequestAnchorIndex(
         turn: SessionTurnHistoryRow,
         history: SessionMessage[],
@@ -1056,6 +1125,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             await buildPersistedEntries(messages, resolveServerName),
             inputSnapshotsByMessageId
         );
+        attachTurnRunState(buildResult, turns);
         return injectDerivedRequestStatuses(buildResult, turns, attempts);
     }
 

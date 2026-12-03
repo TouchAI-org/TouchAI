@@ -169,14 +169,17 @@ export function createPendingMessageDelivery(input: {
                 });
                 if (!sources) return { messages: [] };
                 for (const [index, message] of prepared.entries()) {
-                    const source = sources.get(message.id);
-                    if (source) {
+                    const persisted = sources.get(message.id);
+                    if (persisted) {
+                        const { source } = persisted;
                         messages[index]!.origin = adapter.toCoreSource(source);
                         adapter.bindUserMessageSource(
                             adapter.toDesktopContent(messages[index]!.content),
                             source
                         );
                         message.sourceMessageId = source.id;
+                        message.timestamp = persisted.timestamp;
+                        message.precedingRunDurationMs = persisted.precedingRunDurationMs;
                     }
                     settled.add(message.id);
                 }

@@ -326,12 +326,15 @@ export function createCorePersistenceAdapter(
                         terminal.usage.cacheWriteTokens,
                 });
             } else if (terminal.status === 'cancelled')
-                await persistence.markCancelled(parts, usage(terminal));
+                await persistence.markCancelled(parts, {
+                    ...usage(terminal),
+                    durationMs: terminal.durationMs,
+                });
             else
                 await persistence.markFailed(
                     errorText?.(terminal.errorCode ?? 'UNKNOWN') ?? terminal.errorCode ?? 'UNKNOWN',
                     parts,
-                    usage(terminal)
+                    { ...usage(terminal), durationMs: terminal.durationMs }
                 );
             finished = true;
             activeToolMessageId = undefined;

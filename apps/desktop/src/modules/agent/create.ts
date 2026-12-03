@@ -83,6 +83,7 @@ export function createAgentSessions(input: AgentSessionHost) {
     const beforeStart = input.beforeStart.bind(input);
     const loadHistory = input.loadHistory.bind(input);
     const describeModel = input.modelSummary.bind(input);
+    const runDurationMs = input.runDurationMs?.bind(input);
     const subscribePresentation = input.subscribePresentation.bind(input);
     const publishStatus = input.publishStatus?.bind(input);
     const observerError = input.reportObserverError?.bind(input);
@@ -197,6 +198,7 @@ export function createAgentSessions(input: AgentSessionHost) {
                 reasoning: chunk.reasoning,
                 reasoningState: chunk.reasoningState,
                 textState: chunk.textState,
+                textPhase: chunk.textPhase,
                 toolBoundary: !!(chunk.toolCalls?.length || chunk.toolCallDeltas?.length),
             });
         } else if (event.type === 'decision_required') {
@@ -259,6 +261,7 @@ export function createAgentSessions(input: AgentSessionHost) {
                 type: event.type,
                 turnId: numericKey(event.result.turnKey, 'turn'),
                 model,
+                durationMs: runDurationMs?.(event.taskId),
             });
         } else if (event.type === 'task_failed') {
             queues.restoreUncommitted(event.taskId);
@@ -266,10 +269,15 @@ export function createAgentSessions(input: AgentSessionHost) {
                 type: event.type,
                 turnId: task.snapshot.turnId,
                 error: event.errorCode,
+                durationMs: runDurationMs?.(event.taskId),
             });
         } else if (event.type === 'task_cancelled') {
             queues.restoreUncommitted(event.taskId);
-            projection.syncTaskMetadata({ type: event.type, turnId: task.snapshot.turnId });
+            projection.syncTaskMetadata({
+                type: event.type,
+                turnId: task.snapshot.turnId,
+                durationMs: runDurationMs?.(event.taskId),
+            });
         }
     };
 

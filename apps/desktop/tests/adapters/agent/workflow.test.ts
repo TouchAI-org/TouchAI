@@ -7,7 +7,7 @@ import {
 import { agentPresentation } from '@tests/utils/agentProjection';
 import { createModels } from '@touchai/models';
 import { OpenAICompatibleProviderAdapter } from '@touchai/models/providers/openai-compatible';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { assembleAgentHost } from '@/app/composition/main';
 import { createAgentHistoryQueries } from '@/app/workflows/agent/history';
@@ -25,6 +25,7 @@ import {
     SHOW_WIDGET_EXTERNAL_RESOURCE_SELECTOR,
 } from '@/modules/tools';
 import { readMcpServerNames } from '@/modules/tools';
+import { toDbTimestamp } from '@/utils/date';
 const historyQueries = createAgentHistoryQueries({
     tools: agentPresentation,
     readServerNames: readMcpServerNames,
@@ -152,6 +153,103 @@ async function fixture(
 }
 
 describe('given main connects the actual Core, provider driver, controlled tools and atomic history writer', () => {
+    it.each(['completed', 'failed', 'cancelled'] as const)(
+        'user reopens a %s turn after slow preparation and terminal storage then retains its whole-turn duration',
+        async (status) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            const startedAt = Date.parse('2026-12-03T00:00:00Z');
+            vi.setSystemTime(startedAt);
+            let enabled = false;
+            let prepared = false;
+            const replies =
+                status === 'failed'
+                    ? [
+                          () =>
+                              response({
+                                  call: { name: 'builtin__ask_user_question', arguments: '{}' },
+                              }),
+                          () => {
+                              vi.setSystemTime(startedAt + 21_000);
+                              return new Response(
+                                  JSON.stringify({ error: { message: 'fixture unauthorized' } }),
+                                  { status: 401, headers: { 'content-type': 'application/json' } }
+                              );
+                          },
+                      ]
+                    : status === 'cancelled'
+                      ? [
+                            () =>
+                                response({
+                                    call: {
+                                        name: 'builtin__ask_user_question',
+                                        arguments: JSON.stringify({
+                                            questions: [
+                                                {
+                                                    question: 'Choose a direction',
+                                                    header: 'Direction',
+                                                    options: [
+                                                        { label: 'Left' },
+                                                        { label: 'Right' },
+                                                    ],
+                                                },
+                                            ],
+                                        }),
+                                    },
+                                }),
+                        ]
+                      : [
+                            () => {
+                                vi.setSystemTime(startedAt + 21_000);
+                                return response({ content: 'committed answer' });
+                            },
+                        ];
+            const input = await fixture(replies, {
+                beforeQuery(request) {
+                    if (enabled && !prepared && request.sql.includes('"models"')) {
+                        prepared = true;
+                        vi.setSystemTime(startedAt + 5_000);
+                    }
+                },
+                beforeCommit() {
+                    if (!enabled) return;
+                    const turn = input.database.prepare('SELECT status FROM session_turns').get();
+                    if (turn?.status === status) vi.setSystemTime(startedAt + 26_000);
+                },
+            });
+            try {
+                input.database.function('datetime', { varargs: true }, () => toDbTimestamp());
+                enabled = true;
+                const started = await input.sessions.startTask({ prompt: 'fixture request' });
+                if (status === 'cancelled') {
+                    await expect
+                        .poll(
+                            () =>
+                                input.sessions.getTaskSnapshot(started.taskId)?.pendingUserQuestion
+                        )
+                        .toBeTruthy();
+                    vi.setSystemTime(startedAt + 21_000);
+                    expect(input.sessions.cancelTask(started.taskId)).toBe(true);
+                }
+                if (status === 'completed') await started.completion;
+                else await expect(started.completion).rejects.toThrow();
+                const snapshot = input.sessions.getTaskSnapshot(started.taskId)!;
+                expect(snapshot.status).toBe(status);
+                expect(
+                    input.database.prepare('SELECT duration_ms FROM session_turns').get()
+                ).toEqual({
+                    duration_ms: 21_000,
+                });
+                const elapsed = (history: typeof snapshot.sessionHistory) =>
+                    history.filter((message) => message.role === 'assistant').at(-1)?.runDurationMs;
+                expect(elapsed(snapshot.sessionHistory)).toBe(21_000);
+                expect(elapsed(await loadSessionHistory(snapshot.sessionId!))).toBe(21_000);
+            } finally {
+                await input.dispose();
+                vi.useRealTimers();
+            }
+        }
+    );
+
     it('user receives a committed answer and a safe projection through the instance-created host', async () => {
         const input = await fixture([() => response({ content: 'committed answer' })]);
         try {

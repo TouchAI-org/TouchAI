@@ -296,11 +296,14 @@ function widget(callId: string): WidgetInfo {
 }
 
 describe('user sees an answer whose parts are backed by richer records', () => {
-    it('user sees a tool call inside the answer', () => {
+    it('user sees the tool call when reopening a completed process', async () => {
         const wrapper = render({
+            runStatus: 'completed',
             parts: [{ id: 'p1', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],
         });
 
+        expect(wrapper.find('.tool-call').exists()).toBe(false);
+        await wrapper.get('[data-run-trigger]').trigger('click');
         expect(wrapper.get('.tool-call').attributes('data-name')).toBe('builtin__bash');
     });
 

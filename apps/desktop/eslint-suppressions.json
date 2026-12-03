@@ -161,7 +161,7 @@
             "count": 2
         },
         "tailwindcss/no-custom-classname": {
-            "count": 3
+            "count": 2
         }
     },
     "src/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue": {
