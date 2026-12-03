@@ -1,10 +1,10 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <div class="border-b border-border-subtle/50 pb-1" data-run-process>
+    <div data-run-process>
         <button
             type="button"
-            class="group/run flex w-full min-w-0 items-center gap-1 pt-2 pb-1 text-left font-serif text-message-meta leading-relaxed text-message-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong aria-disabled:cursor-default"
+            class="group/run flex w-full min-w-0 items-center gap-1 border-b border-border-subtle/50 py-2 text-left font-serif text-message-meta leading-relaxed text-message-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong aria-disabled:cursor-default"
             :aria-expanded="isExpanded"
             :aria-controls="contentId"
             :aria-disabled="isStreaming || undefined"
