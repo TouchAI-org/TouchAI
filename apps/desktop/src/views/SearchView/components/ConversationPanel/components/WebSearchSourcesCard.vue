@@ -9,6 +9,8 @@
             type="button"
             class="web-search-sources__trigger"
             :aria-expanded="isOpen"
+            @focus="handleProviderFocus"
+            @blur="providerFocused = false"
             @click="toggle"
         >
             <span class="tool-call-log-line">
@@ -22,15 +24,15 @@
                     {{ displaySummary }}
                 </span>
                 <span v-if="providerName || durationText" class="tool-call-log-tail">
-                    <StatusPill
+                    <RevealBadge
                         v-if="providerName"
-                        tone="neutral"
+                        :label="providerName"
+                        :icon-src="searchProviderLogo(providerName)"
+                        :active="providerFocused"
                         class="web-search-sources__engine"
                         data-no-i18n="true"
                         translate="no"
-                    >
-                        {{ providerName }}
-                    </StatusPill>
+                    />
                     <span
                         v-if="durationText"
                         class="tool-call-log-duration"
@@ -148,7 +150,8 @@
 
 <script setup lang="ts">
     import MotionCollapse from '@components/MotionCollapse.vue';
-    import { StatusPill } from '@components/ui/status-pill';
+    import { searchProviderLogo } from '@components/searchProviderLogos';
+    import RevealBadge from '@components/ui/reveal-badge/RevealBadge.vue';
     import { Tooltip } from '@components/ui/tooltip';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -188,6 +191,11 @@
     });
 
     const isOpen = ref(props.defaultOpen);
+    const providerFocused = ref(false);
+    function handleProviderFocus(event: FocusEvent) {
+        providerFocused.value =
+            event.target instanceof HTMLElement && event.target.matches(':focus-visible');
+    }
     const railRef = ref<HTMLElement | null>(null);
     /** 0 表示已到边，不需要渐隐。 */
     const fadeStart = ref(0);
@@ -468,12 +476,10 @@
         text-align: left;
     }
 
-    /*
-     * 搜索引擎名沿用其它工具卡片里的中性 StatusPill，
-     * 这里只补上日志行里的对齐间距。
-     */
+    /* The summary shrinks only after the trailing badge consumes the free space. */
     .web-search-sources__engine {
         flex: 0 0 auto;
+        align-self: center;
     }
 
     .web-search-sources__viewport {

@@ -5,7 +5,6 @@
     import EmptyState from '@components/EmptyState.vue';
     import LoadingState from '@components/LoadingState.vue';
     import { Tooltip } from '@components/ui/tooltip';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -59,7 +58,6 @@
         return baseTabs.value;
     });
     const tabContentRef = ref<HTMLElement | null>(null);
-    useScrollbarStabilizer(tabContentRef);
     const { scrollFadeStyle } = useScrollFade(tabContentRef);
 
     /**

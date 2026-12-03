@@ -4,6 +4,7 @@
             ref="triggerElement"
             type="button"
             data-slot="result-item"
+            data-focus-managed
             :disabled="disabled"
             class="flex min-w-0 shrink-0 cursor-pointer items-center overflow-hidden rounded-control font-serif outline-none focus-visible:bg-focus-surface disabled:pointer-events-none disabled:opacity-50"
             :class="[

@@ -11,22 +11,22 @@
 }
 
 :where(
-    button,
-    summary,
-    [role='button'],
-    [role='switch'],
-    [role='checkbox'],
-    [role='radio'],
-    [role='tab'],
-    [role='option'],
-    [role='menuitem'],
-    [role='separator'],
-    .shortcut-capture-input,
-    input[type='checkbox'],
-    input[type='radio'],
-    input[type='button'],
-    input[type='submit']
-):focus-visible {
+        button,
+        summary,
+        [role='button'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='tab'],
+        [role='option'],
+        [role='menuitem'],
+        [role='separator'],
+        .shortcut-capture-input,
+        input[type='checkbox'],
+        input[type='radio'],
+        input[type='button'],
+        input[type='submit']
+    ):not([data-focus-managed]):focus-visible {
     background-image: linear-gradient(var(--color-focus-tint), var(--color-focus-tint));
 }
 
@@ -36,19 +36,19 @@
 }
 
 :where(
-    input:not(
-        .shortcut-capture-input,
-        [type='checkbox'],
-        [type='radio'],
-        [type='range'],
-        [type='button'],
-        [type='submit'],
-        [type='reset'],
-        [type='color']
-    ),
-    textarea,
-    select
-):focus-visible {
+        input:not(
+            .shortcut-capture-input,
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='color']
+        ),
+        textarea,
+        select
+    ):not([data-focus-managed]):focus-visible {
     border-bottom-color: var(--color-focus);
 }
 

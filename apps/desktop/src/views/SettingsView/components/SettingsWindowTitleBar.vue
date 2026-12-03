@@ -84,6 +84,7 @@
             <button
                 type="button"
                 data-testid="settings-window-minimize"
+                data-focus-managed
                 data-tauri-drag-region="false"
                 class="settings-window-control"
                 :aria-label="t('window.minimize')"
@@ -95,6 +96,7 @@
             <button
                 type="button"
                 data-testid="settings-window-maximize"
+                data-focus-managed
                 data-tauri-drag-region="false"
                 class="settings-window-control"
                 :aria-label="isWindowMaximized ? t('window.restore') : t('window.maximize')"
@@ -110,6 +112,7 @@
             <button
                 type="button"
                 data-testid="settings-window-close"
+                data-focus-managed
                 data-tauri-drag-region="false"
                 class="settings-window-control settings-window-control--close"
                 :aria-label="t('window.close')"

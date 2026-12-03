@@ -9,7 +9,6 @@
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert.ts';
     import { useContextMenu } from '@composables/useContextMenu.ts';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
     import {
         computed,
@@ -87,7 +86,6 @@
 
     const contentScrollRef = ref<HTMLElement | null>(null);
     const modelListRef = ref<InstanceType<typeof ModelList> | null>(null);
-    useScrollbarStabilizer(contentScrollRef);
     const { scrollFadeStyle } = useScrollFade(contentScrollRef);
 
     const providerMenuItems = [

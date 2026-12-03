@@ -67,17 +67,17 @@
 <template>
     <label
         data-slot="search-field"
-        :class="
-            cn(
-                SEARCH_FIELD_CLASS,
-                props.variant === 'filled' && 'bg-surface-sunken focus-within:bg-focus-surface',
-                props.class
-            )
-        "
+        :data-variant="props.variant"
+        :class="cn(SEARCH_FIELD_CLASS, props.class)"
     >
-        <AppIcon name="search" class="size-3.5 shrink-0 text-text-tertiary" />
+        <AppIcon
+            name="search"
+            data-slot="search-field-icon"
+            class="size-3.5 shrink-0 text-text-tertiary"
+        />
         <input
             ref="inputElement"
+            data-focus-managed
             type="text"
             v-bind="delegatedAttrs"
             :value="props.modelValue"
@@ -92,3 +92,17 @@
         />
     </label>
 </template>
+
+<style scoped>
+    [data-slot='search-field']:focus-within > [data-slot='search-field-icon'] {
+        color: var(--color-text-primary);
+    }
+
+    [data-slot='search-field'][data-variant='filled'] {
+        background-color: var(--search-field-background, var(--color-surface-sunken));
+    }
+
+    [data-slot='search-field'][data-variant='filled']:focus-within {
+        background-color: var(--color-focus-surface);
+    }
+</style>

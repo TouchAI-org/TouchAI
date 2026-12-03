@@ -16,10 +16,6 @@ vi.mock('@components/AppIcon.vue', () => ({
     default: { props: ['name'], template: '<span />' },
 }));
 
-vi.mock('@composables/useScrollbarStabilizer', () => ({
-    useScrollbarStabilizer: vi.fn(),
-}));
-
 vi.mock('@/stores/settings', async () => {
     const { ref } = await import('vue');
     return {

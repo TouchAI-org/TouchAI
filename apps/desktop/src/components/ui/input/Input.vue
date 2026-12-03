@@ -15,10 +15,10 @@
 
     import { cn } from '@/lib/utils';
 
-    // Both fills remain stable while editing; focus.css owns the bottom edge.
+    // The primitive owns focus; the global native fallback must not add a second treatment.
     // t-control owns motion timing, and caller geometry merges through cn().
     const inputVariants = cva(
-        't-control flex h-9 w-full appearance-none rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none outline-none [box-shadow:none] placeholder:text-text-tertiary focus:shadow-none focus:[box-shadow:none] disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+        't-control flex h-9 w-full appearance-none rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none outline-none [box-shadow:none] placeholder:text-text-tertiary focus-visible:bg-focus-surface focus:shadow-none focus:[box-shadow:none] disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
         {
             variants: {
                 variant: {
@@ -103,6 +103,7 @@
         v-bind="attrs"
         :id="id"
         ref="inputRef"
+        data-focus-managed
         :value="value"
         :type="type"
         :placeholder="placeholder"

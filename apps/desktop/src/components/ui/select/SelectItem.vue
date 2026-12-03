@@ -23,6 +23,7 @@
 <template>
     <SelectItem
         v-bind="forwarded"
+        data-focus-managed
         :class="
             cn(
                 'relative w-full cursor-pointer rounded-control text-left transition-colors outline-none select-none',
@@ -35,10 +36,3 @@
         <slot />
     </SelectItem>
 </template>
-
-<style scoped>
-    /* Reka already highlights the complete row, including any adjacent actions. */
-    [data-highlighted]:focus-visible {
-        background-image: none;
-    }
-</style>

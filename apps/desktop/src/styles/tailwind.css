@@ -403,10 +403,22 @@
 
     .settings-side-panel {
         @apply relative flex h-full shrink-0 flex-col border-r border-border bg-canvas-sunken;
+        --search-field-background: var(--color-surface-hover);
     }
 
     .settings-side-panel-footer {
-        @apply p-3.5;
+        @apply shrink-0 overflow-hidden px-4 py-3.5;
+        scrollbar-gutter: stable both-edges;
+    }
+
+    /* Native layout reserves equal edges, including when filtering removes overflow. */
+    .settings-scrollbar,
+    .settings-scroll-gutter {
+        scrollbar-gutter: stable both-edges;
+    }
+
+    .settings-scroll-gutter {
+        overflow: hidden;
     }
 
     .settings-side-panel-resizer {

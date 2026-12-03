@@ -26,9 +26,10 @@
 <template>
     <SelectTrigger
         v-bind="forwarded"
+        data-focus-managed
         :class="
             cn(
-                'flex h-9 w-full items-center justify-between rounded-control border border-border bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+                'flex h-9 w-full items-center justify-between rounded-control border border-border bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
                 props.class
             )
         "

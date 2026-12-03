@@ -29,7 +29,7 @@
      *
      * layout 不对外暴露为业务概念：调用点只写 variant，由 resolveLayout 推导。
      */
-    const buttonVariants = cva('outline-none', {
+    const buttonVariants = cva('outline-none focus-visible:bg-focus-surface', {
         variants: {
             layout: {
                 default:
@@ -154,7 +154,7 @@
 </script>
 
 <template>
-    <Primitive v-bind="delegatedProps" :class="resolvedClass">
+    <Primitive v-bind="delegatedProps" data-focus-managed :class="resolvedClass">
         <slot />
     </Primitive>
 </template>

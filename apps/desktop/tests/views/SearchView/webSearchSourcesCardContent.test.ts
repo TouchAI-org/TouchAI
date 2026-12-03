@@ -127,6 +127,38 @@ describe('user opens a search result card that starts collapsed', () => {
 });
 
 describe('user reads the search line without a translated payload', () => {
+    it('user given a known provider when hovering its logo then can read the provider name and still open sources', async () => {
+        const wrapper = mountCard({ providerName: 'AnySearch', defaultOpen: false });
+        const badge = wrapper.get('[data-slot="reveal-badge"]');
+        expect(badge.attributes('aria-label')).toBe('AnySearch');
+        expect(badge.get('img').attributes('src')).toContain('anysearch');
+        expect(badge.attributes('data-expanded')).toBe('false');
+        await badge.trigger('pointerenter', { pointerType: 'mouse' });
+        expect(badge.attributes('data-expanded')).toBe('true');
+        await badge.trigger('click');
+        expect(wrapper.get('.web-search-sources__trigger').attributes('aria-expanded')).toBe(
+            'true'
+        );
+        await badge.trigger('pointerleave');
+        expect(badge.attributes('data-expanded')).toBe('false');
+    });
+
+    it('user given an unknown provider when reading a search then gets a named fallback instead of a broken logo', () => {
+        const wrapper = mountCard({ providerName: 'Private search' });
+        const badge = wrapper.get('[data-slot="reveal-badge"]');
+        expect(badge.attributes('aria-label')).toBe('Private search');
+        expect(badge.find('img').exists()).toBe(false);
+    });
+
+    it('user given a failed provider image when it loads then retains the accessible provider name', async () => {
+        const wrapper = mountCard({ providerName: 'AnySearch' });
+        await wrapper.get('[data-slot="reveal-badge"] img').trigger('error');
+        expect(wrapper.get('[data-slot="reveal-badge"]').attributes('aria-label')).toBe(
+            'AnySearch'
+        );
+        expect(wrapper.find('[data-slot="reveal-badge"] img').exists()).toBe(false);
+    });
+
     it('user sees the raw payload text kept out of translation', () => {
         const wrapper = mountCard({ isSummaryPayload: true });
 

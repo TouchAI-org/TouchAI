@@ -24,6 +24,7 @@
         <RadioGroupItem
             v-for="option in options"
             :key="option.value"
+            data-focus-managed
             :value="option.value"
             :aria-label="t(`settings.privacyFilter.mode.${option.value}`)"
             :data-testid="`privacy-filter-mode-${option.value}`"

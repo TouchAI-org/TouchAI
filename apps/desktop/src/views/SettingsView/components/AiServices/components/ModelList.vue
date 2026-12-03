@@ -5,7 +5,7 @@
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
-    import { Input } from '@components/ui/input';
+    import { SearchField } from '@components/ui/search-field';
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
@@ -261,24 +261,18 @@
 <template>
     <div ref="listRootRef" class="scroll-mt-8 space-y-4 [overflow-anchor:none]">
         <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-5">
+            <div class="flex min-w-0 flex-1 items-center gap-5">
                 <h2 class="flex-shrink-0 text-reading font-medium text-text-heading">
                     {{ t('settings.ai.modelListTitle') }}
                 </h2>
 
-                <div class="relative flex-1">
-                    <AppIcon
-                        name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
-                    />
-                    <Input
-                        v-model="searchQuery"
-                        variant="filled"
-                        type="text"
-                        :placeholder="searchPlaceholder"
-                        class="w-full py-1.5 pr-3 pl-9"
-                    />
-                </div>
+                <SearchField
+                    v-model="searchQuery"
+                    variant="filled"
+                    :placeholder="searchPlaceholder"
+                    :aria-label="searchPlaceholder"
+                    class="h-9 min-w-0 flex-1"
+                />
             </div>
 
             <div class="flex flex-shrink-0 gap-1">

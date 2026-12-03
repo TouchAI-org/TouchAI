@@ -1,10 +1,8 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
-    import { Input } from '@components/ui/input';
     import { useListFilter } from '@composables/useListFilter';
     import { onMounted, ref, watch } from 'vue';
 
@@ -13,7 +11,7 @@
     import { t } from '@/i18n';
 
     import ToolLogEntry from '../../common/ToolLogEntry.vue';
-    import { getToolLogStatusText } from '../../common/toolLogStatus';
+    import ToolLogFilters from '../../common/ToolLogFilters.vue';
     import {
         type BuiltInToolEntity,
         type BuiltInToolLogEntity,
@@ -124,48 +122,7 @@
 <template>
     <div class="settings-page-wide">
         <div>
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        v-for="status in [
-                            'all',
-                            'success',
-                            'error',
-                            'timeout',
-                            'awaiting_approval',
-                            'approved',
-                            'rejected',
-                            'cancelled',
-                            'pending',
-                        ]"
-                        :key="status"
-                        type="button"
-                        :class="[
-                            'rounded-control px-3 py-1.5 text-sm transition-colors',
-                            filterStatus === status
-                                ? 'bg-surface-selected text-text-heading'
-                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
-                        ]"
-                        @click="filterStatus = status"
-                    >
-                        {{ status === 'all' ? t('common.all') : getToolLogStatusText(status) }}
-                    </button>
-                </div>
-
-                <div class="relative min-w-[16rem] flex-1">
-                    <Input
-                        v-model="searchQuery"
-                        variant="filled"
-                        type="text"
-                        :placeholder="t('toolLog.searchPlaceholder')"
-                        class="w-full py-1.5 pr-3 pl-9"
-                    />
-                    <AppIcon
-                        name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
-                    />
-                </div>
-            </div>
+            <ToolLogFilters v-model:status="filterStatus" v-model:query="searchQuery" approvals />
 
             <div v-if="loading" class="space-y-2">
                 <div

@@ -2,7 +2,6 @@
 
 <script setup lang="ts">
     import LoadingState from '@components/LoadingState.vue';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
     import {
         type Component,
@@ -184,7 +183,6 @@
     let searchTargetObserver: MutationObserver | null = null;
     let searchTargetTimeout: ReturnType<typeof setTimeout> | null = null;
     const SEARCH_TARGET_TIMEOUT_MS = 5000;
-    useScrollbarStabilizer(contentScrollRef);
     const { scrollFadeStyle } = useScrollFade(contentScrollRef);
     const activeContentSection = computed(() => settingsContentSections[activeSection.value]);
     // 每个设置分区各记一份滚动位置：容器只有一个，不记就会互相污染。
