@@ -625,17 +625,8 @@ pub(crate) fn publish_attachment(
     if expected_hash.is_some_and(|expected| expected != captured_hash) {
         return Err("storage_corrupt_attachment".into());
     }
-    let existing_target = attachment_path(cache, kind, &captured_hash)?;
-    validate_path(&existing_target)?;
-    if existing_target.exists() {
-        if sha256_file(&existing_target)? != captured_hash {
-            return Err("storage_corrupt_attachment".into());
-        }
-        mark_existing_immutable(&existing_target)?;
-        let size = fs::metadata(&existing_target)
-            .map_err(|_| "storage_io_failed")?
-            .len();
-        return Ok((captured_hash, existing_target, size));
+    if let Some(existing) = existing_attachment(cache, kind, &captured_hash)? {
+        return Ok(existing);
     }
     use std::io::{Seek, SeekFrom};
     input
@@ -682,6 +673,49 @@ pub(crate) fn publish_attachment(
                 .map_err(|_| "storage_io_failed")?;
         }
     }
+    publish_snapshot(cache, kind, &mut input, &captured_hash)
+}
+
+pub(crate) fn publish_attachment_bytes(
+    cache: &Path,
+    kind: &str,
+    bytes: &[u8],
+) -> Result<(String, PathBuf, u64), String> {
+    let cache = resolve_platform_path(cache)?;
+    let hash = hex_digest(&Sha256::digest(bytes));
+    if let Some(existing) = existing_attachment(&cache, kind, &hash)? {
+        return Ok(existing);
+    }
+    publish_snapshot(&cache, kind, &mut io::Cursor::new(bytes), &hash)
+}
+
+fn existing_attachment(
+    cache: &Path,
+    kind: &str,
+    hash: &str,
+) -> Result<Option<(String, PathBuf, u64)>, String> {
+    let target = attachment_path(cache, kind, hash)?;
+    validate_path(&target)?;
+    if !target.exists() {
+        return Ok(None);
+    }
+    if sha256_file(&target)? != hash {
+        return Err("storage_corrupt_attachment".into());
+    }
+    mark_existing_immutable(&target)?;
+    let size = fs::metadata(&target)
+        .map_err(|_| "storage_io_failed")?
+        .len();
+    Ok(Some((hash.to_string(), target, size)))
+}
+
+fn publish_snapshot(
+    cache: &Path,
+    kind: &str,
+    input: &mut impl Read,
+    captured_hash: &str,
+) -> Result<(String, PathBuf, u64), String> {
+    let staging = cache.join("attachments").join(".staging");
     validate_path(&staging)?;
     fs::create_dir_all(&staging).map_err(|_| "storage_io_failed")?;
     let mut output = tempfile::Builder::new()
@@ -703,7 +737,7 @@ pub(crate) fn publish_attachment(
         size = size.checked_add(read as u64).ok_or("storage_io_failed")?;
     }
     let hash = hex_digest(&hash.finalize());
-    if hash != captured_hash || expected_hash.is_some_and(|expected| expected != hash) {
+    if hash != captured_hash {
         return Err("storage_corrupt_attachment".into());
     }
     let target = attachment_path(cache, kind, &hash)?;

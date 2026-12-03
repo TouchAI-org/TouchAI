@@ -291,3 +291,25 @@ pub async fn storage_publish_attachment<R: Runtime>(
         )
         .await
 }
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AttachmentBytesInput {
+    attachment_type: String,
+    data: String,
+    alias_source_path: Option<PathBuf>,
+}
+
+#[tauri::command]
+pub async fn storage_publish_attachment_bytes<R: Runtime>(
+    window: WebviewWindow<R>,
+    storage: State<'_, StorageRuntime>,
+    input: AttachmentBytesInput,
+) -> Result<PublishedAttachment, String> {
+    if window.label() != "main" {
+        return Err("storage_invalid_path".into());
+    }
+    storage
+        .publish_encoded_bytes(input.attachment_type, input.data, input.alias_source_path)
+        .await
+}

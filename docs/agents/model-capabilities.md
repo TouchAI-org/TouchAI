@@ -309,6 +309,16 @@ Standalone requests record reported tokens and duration in the existing
 `session_turns.kind` accounting path. Image counts are available in the result.
 
 Generated raster files use the existing content-addressed original store.
+Main asynchronously base64-encodes bytes with FileReader for the existing
+Tauri postMessage transport; Rust decodes them off the UI thread and owns
+staging, hashing and atomic publication. Raw IPC would become a JSON number
+array when the current CSP blocks the custom protocol. This also serves normalized input images and tool media,
+without granting renderer access to hidden staging directories. Publication is
+main-only, accepts at most 50 MiB per payload, and has no caller-selected output
+path. At most 32 accepted requests share a 100 MiB encoded-byte budget and two publication
+workers; excess requests fail with `storage_busy`. Existing immutable files are verified before reuse; failure leaves no
+attachment row and native temporary files are removed. The database and
+filesystem scopes remain unchanged.
 Ordered `attachment` message parts refer to those files. Each occurrence has a
 host-generated filename. Google continuation signatures use the existing
 `attachment_remote_refs` index scoped to attachment, provider, endpoint, model
