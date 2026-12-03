@@ -245,7 +245,7 @@
                     name="exclamation-triangle"
                     class="mt-0.5 h-4 w-4 shrink-0 text-status-danger"
                 />
-                <div class="settings-scrollbar max-h-[7.5rem] min-w-0 flex-1 overflow-y-auto pr-1">
+                <div class="settings-scrollbar max-h-[7.5rem] min-w-0 flex-1 overflow-y-auto">
                     <p
                         class="font-mono text-xs leading-5 break-all whitespace-pre-wrap text-status-danger"
                     >

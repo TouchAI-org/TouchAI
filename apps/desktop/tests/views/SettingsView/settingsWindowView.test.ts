@@ -60,10 +60,6 @@ const updateServiceMock = vi.hoisted(() => ({
     checkAndOpenUpdates: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@composables/useScrollbarStabilizer', () => ({
-    useScrollbarStabilizer: vi.fn(),
-}));
-
 vi.mock('@components/AppIcon.vue', () => ({
     default: {
         name: 'AppIconStub',

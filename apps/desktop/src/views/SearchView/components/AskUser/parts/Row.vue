@@ -6,6 +6,7 @@
 <template>
     <div
         ref="rowRef"
+        data-focus-managed
         :data-proximity-index="index"
         :data-state="isSelected ? 'checked' : 'unchecked'"
         :role="role ?? undefined"
@@ -127,11 +128,6 @@
 </script>
 
 <style scoped>
-    /* The moving fill owns unselected rows; selected rows keep the panel fill. */
-    .ask-row-pad:focus-visible {
-        background-image: none;
-    }
-
     .ask-row-pad[data-state='checked']:focus-visible [data-slot='badge'] {
         background-color: var(--color-control-hover);
     }

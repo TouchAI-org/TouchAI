@@ -140,7 +140,7 @@
 
             <div
                 v-else
-                :class="['overflow-y-auto', loading ? 'opacity-60' : '']"
+                :class="['settings-scrollbar overflow-y-auto', loading ? 'opacity-60' : '']"
                 :style="{ height: boxHeight }"
             >
                 <Tooltip

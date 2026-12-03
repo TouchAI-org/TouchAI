@@ -21,7 +21,7 @@
      * answers are fills: no row draws a box around itself.
      */
     const listRowVariants = cva(
-        'flex w-full min-w-0 items-start gap-2 rounded-control px-3 py-2 text-left font-serif transition-colors',
+        'flex w-full min-w-0 items-start gap-2 rounded-control px-3 py-2 text-left font-serif transition-colors focus-visible:bg-row-selected focus-visible:underline underline-offset-4',
         {
             variants: {
                 state: {
@@ -73,6 +73,7 @@
     <Primitive
         v-bind="delegatedProps"
         data-slot="list-row"
+        data-focus-managed
         :data-state="props.state"
         :class="resolvedClass"
     >

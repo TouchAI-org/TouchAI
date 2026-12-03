@@ -5,7 +5,7 @@
     import EmptyState from '@components/EmptyState.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { Button } from '@components/ui/button';
-    import { Input } from '@components/ui/input';
+    import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
     import { useListFilter } from '@composables/useListFilter';
     import { computed, onMounted, ref } from 'vue';
@@ -158,16 +158,12 @@
 
                 <!-- 搜索框 -->
                 <div class="relative w-64">
-                    <Input
+                    <SearchField
                         v-model="searchQuery"
                         variant="filled"
                         type="text"
                         :placeholder="t('settings.mcp.tools.searchPlaceholder')"
-                        class="w-full py-1.5 pr-3 pl-9"
-                    />
-                    <AppIcon
-                        name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
+                        class="h-9 w-full"
                     />
                 </div>
             </div>

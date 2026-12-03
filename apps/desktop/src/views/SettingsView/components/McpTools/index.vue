@@ -6,7 +6,6 @@
     import { Button } from '@components/ui/button';
     import { Tooltip } from '@components/ui/tooltip';
     import { useContextMenu } from '@composables/useContextMenu.ts';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -42,7 +41,6 @@
     const activeTab = ref<'config' | 'tools' | 'logs'>('config');
     const serverListRef = ref<InstanceType<typeof McpServerList> | null>(null);
     const tabContentRef = ref<HTMLElement | null>(null);
-    useScrollbarStabilizer(tabContentRef);
     const { scrollFadeStyle } = useScrollFade(tabContentRef);
     const togglingServers = ref<Set<number>>(new Set());
     const activeCleanups = new Set<() => void>();

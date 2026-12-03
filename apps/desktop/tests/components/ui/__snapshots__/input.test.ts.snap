@@ -11,6 +11,7 @@ exports[`user sees an input > user sees the row keep its look > user sees the sa
   "disabled:cursor-not-allowed",
   "disabled:text-text-tertiary",
   "flex",
+  "focus-visible:bg-focus-surface",
   "focus:[box-shadow:none]",
   "focus:shadow-none",
   "h-9",

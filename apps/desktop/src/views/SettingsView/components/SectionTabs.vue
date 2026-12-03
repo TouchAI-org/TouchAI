@@ -92,7 +92,7 @@
 
 <template>
     <div
-        class="border-b border-border bg-surface-raised px-8"
+        class="settings-scroll-gutter shrink-0 border-b border-border bg-surface-raised px-8"
         style="padding-bottom: 1px; padding-top: 1px"
     >
         <div ref="tabListRef" class="relative flex gap-6">

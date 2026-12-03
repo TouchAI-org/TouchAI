@@ -122,6 +122,7 @@
 <template>
     <SwitchRoot
         :id="id"
+        data-focus-managed
         :model-value="modelValue"
         :disabled="disabled"
         :class="trackClasses"

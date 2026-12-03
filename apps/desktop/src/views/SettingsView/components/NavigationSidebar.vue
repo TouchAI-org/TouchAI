@@ -446,7 +446,7 @@
         <nav
             v-show="!searchQuery.trim()"
             data-scrollbar="hidden"
-            class="settings-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1"
+            class="settings-scrollbar flex-1 space-y-1.5 overflow-y-auto"
         >
             <Tooltip
                 v-for="item in flattenSettingsNavigation()"
@@ -458,6 +458,7 @@
                 <button
                     type="button"
                     :data-testid="`settings-nav-${item.id}`"
+                    data-focus-managed
                     :class="[
                         'settings-navigation-item t-press t-sidebar-item group relative flex h-10 cursor-pointer items-center rounded-control text-left text-compact font-normal',
                         isCollapsed
@@ -555,10 +556,6 @@
 </template>
 
 <style scoped>
-    .settings-navigation-item:focus-visible {
-        background-image: none;
-    }
-
     .settings-navigation-item:focus-visible .settings-sidebar-nav-label {
         text-decoration-line: underline;
         text-underline-offset: calc(var(--spacing) / 2);

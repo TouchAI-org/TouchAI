@@ -68,7 +68,7 @@
 </script>
 
 <template>
-    <div class="model-group border-b border-hairline py-2 last:border-b-0">
+    <div class="model-group py-2">
         <div class="flex items-center gap-2">
             <button
                 class="flex flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-hover"

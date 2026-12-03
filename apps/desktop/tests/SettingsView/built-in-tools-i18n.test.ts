@@ -243,7 +243,7 @@ describe('given built-in settings use the current owners and active locale', () 
         await flushMountedPromises();
 
         expect(wrapper.text()).toContain('All');
-        expect(wrapper.text()).toContain('Pending');
+        expect(wrapper.get('[role="combobox"]').attributes('aria-label')).toBe('Filter log status');
         expect(wrapper.get('input').attributes('placeholder')).toBe('Search logs...');
         const timestamp = wrapper.get('[data-testid="tool-log-header"] time');
         expect(timestamp.text()).toMatch(/May|5\/22\/2026/);
@@ -252,7 +252,7 @@ describe('given built-in settings use the current owners and active locale', () 
         expect(wrapper.text()).not.toContain('Iteration');
         expect(wrapper.text()).not.toContain('迭代');
 
-        await wrapper.get('button.w-full').trigger('click');
+        await wrapper.get('[data-testid="tool-log-header"]').trigger('click');
         await flushMountedPromises();
 
         expect(wrapper.get('[data-testid="tool-log-content"]').text()).toContain('done');
@@ -290,10 +290,10 @@ describe('given built-in settings use the current owners and active locale', () 
         const localizer = createDomLocalizer(document.body);
         localizer.translateNow();
 
-        const toolTitle = wrapper.get('button.w-full span[data-no-i18n="true"]');
+        const toolTitle = wrapper.get('[data-testid="tool-log-name"]');
         expect(toolTitle.text()).toBe('工具');
 
-        await wrapper.get('button.w-full').trigger('click');
+        await wrapper.get('[data-testid="tool-log-header"]').trigger('click');
         await nextTick();
         await flushMountedPromises();
         localizer.translateNow();
@@ -343,7 +343,7 @@ describe('given built-in settings use the current owners and active locale', () 
         });
         await flushMountedPromises();
 
-        await wrapper.get('button.w-full').trigger('click');
+        await wrapper.get('[data-testid="tool-log-header"]').trigger('click');
 
         expect(wrapper.find('[data-testid="built-in-tool-log-detail-metadata"]').exists()).toBe(
             false
