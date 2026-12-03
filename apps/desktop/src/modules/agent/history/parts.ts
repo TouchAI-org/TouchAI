@@ -5,18 +5,23 @@ import type {
     ToolCallInfo,
     ToolCallMessagePart,
 } from '../contracts/history';
+import type { AiTextPhase } from '../contracts/presentation';
 
 export type SessionStatusReminderKind = 'completed' | 'failed' | 'waiting_approval';
 
 /**
  * 创建带唯一 ID 的文本消息片段。
  */
-export function createTextPart(content: string): TextMessagePart {
-    return {
+export function createTextPart(content: string, phase?: AiTextPhase): TextMessagePart {
+    const part: TextMessagePart = {
         id: crypto.randomUUID(),
         type: 'text',
         content,
     };
+    if (phase) {
+        part.phase = phase;
+    }
+    return part;
 }
 
 /** 创建自包含的工具调用片段；工具数据随片段一起存储，不再维护影子数组。 */

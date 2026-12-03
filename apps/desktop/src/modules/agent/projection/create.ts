@@ -15,6 +15,7 @@ import type {
     AgentPresentationChunk,
     AgentPresentationMessages,
     AgentPresentationTools,
+    AiTextPhase,
     PresentedTextAppend,
     ToolApprovalDecisionRequest,
     ToolEvent,
@@ -64,6 +65,7 @@ export class SessionTaskProjection {
     private activeAssistantMessageId: string | null = null;
     private lastCheckpointPresentation: CheckpointPresentation | null = null;
     private runStartedAt?: number;
+    private currentTextPhase?: AiTextPhase;
     private readonly runMessageIds = new Set<string>();
 
     private readonly widgets: ProjectionWidgets;
@@ -339,11 +341,13 @@ export class SessionTaskProjection {
         assistantMessage.statusText = undefined;
 
         if (chunk.reasoningState === 'start') {
+            this.currentTextPhase = undefined;
             this.finishReasoningPart(assistantMessage);
             assistantMessage.parts.push(createReasoningPart('', true));
         }
 
         if (chunk.reasoning) {
+            this.currentTextPhase = undefined;
             this.reasoning += chunk.reasoning;
             assistantMessage.reasoning = this.reasoning;
             const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
@@ -364,23 +368,46 @@ export class SessionTaskProjection {
             this.finishReasoningPart(assistantMessage);
         }
 
+        if (chunk.textState === 'start') {
+            this.currentTextPhase = chunk.textPhase;
+            const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
+            if (chunk.textPhase && lastPart?.type === 'text') {
+                lastPart.phase = chunk.textPhase;
+            }
+        }
+
         if (chunk.content) {
             this.response += chunk.content;
             assistantMessage.content = this.response;
             const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
             if (lastPart && lastPart.type === 'text') {
+                if (this.currentTextPhase && !lastPart.phase) {
+                    lastPart.phase = this.currentTextPhase;
+                }
                 const offset = lastPart.content.length;
                 lastPart.content += chunk.content;
                 this.onTextAppended?.({ partId: lastPart.id, offset, content: chunk.content });
             } else {
-                const part = createTextPart(chunk.content);
+                const part = createTextPart(chunk.content, this.currentTextPhase);
                 assistantMessage.parts.push(part);
                 this.onTextAppended?.({ partId: part.id, offset: 0, content: chunk.content });
             }
         }
 
+        if (chunk.textState === 'end') {
+            const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
+            if (chunk.textPhase && lastPart?.type === 'text') {
+                lastPart.phase = chunk.textPhase;
+            }
+            this.currentTextPhase = undefined;
+        }
+
         if (chunk.toolEvent) {
+            this.currentTextPhase = undefined;
             this.handleToolEvent(assistantMessage, chunk.toolEvent);
+        }
+        if (chunk.done) {
+            this.currentTextPhase = undefined;
         }
 
         this.touch();

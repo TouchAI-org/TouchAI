@@ -198,6 +198,7 @@ export function createAgentSessions(input: AgentSessionHost) {
                 reasoning: chunk.reasoning,
                 reasoningState: chunk.reasoningState,
                 textState: chunk.textState,
+                textPhase: chunk.textPhase,
                 toolBoundary: !!(chunk.toolCalls?.length || chunk.toolCallDeltas?.length),
             });
         } else if (event.type === 'decision_required') {

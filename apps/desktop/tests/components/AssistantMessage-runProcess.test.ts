@@ -128,6 +128,12 @@ describe('given work has not completed successfully', () => {
             const wrapper = render(message());
             await expectLockedOpen(wrapper);
 
+            projection.handleChunk({
+                content: '',
+                done: false,
+                textState: 'start',
+                textPhase: 'final_answer',
+            });
             projection.handleChunk({ content: 'Partial answer', done: false });
             await wrapper.setProps({ message: message() });
             expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
@@ -154,6 +160,12 @@ describe('given work has not completed successfully', () => {
         await expectLockedOpen(wrapper);
 
         await vi.advanceTimersByTimeAsync(2_000);
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'final_answer',
+        });
         projection.handleChunk({ content: 'Final answer', done: false });
         await wrapper.setProps({ message: message() });
 
@@ -182,6 +194,12 @@ describe('given work has not completed successfully', () => {
     it('user sees resumed tool work reopen and the next answer fold it again', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'final_answer',
+        });
         projection.handleChunk({ content: 'I will check one more file', done: false });
         await wrapper.setProps({ message: message() });
         expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
@@ -215,15 +233,68 @@ describe('given work has not completed successfully', () => {
         await wrapper.setProps({ message: message() });
         await expectLockedOpen(wrapper);
 
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'final_answer',
+        });
         projection.handleChunk({ content: 'All files checked', done: false });
         await wrapper.setProps({ message: message() });
         expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
         expect(wrapper.text()).toContain('All files checked');
     });
 
+    it('user keeps provider commentary text open while the turn keeps working', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'commentary',
+        });
+        projection.handleChunk({ content: 'I will check the file', done: false });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            toolEvent: {
+                type: 'call_start',
+                callId: 'commentary-call',
+                toolName: 'read_file',
+                namespacedName: 'read_file',
+                source: 'builtin',
+                arguments: {},
+            },
+        });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+        expect(wrapper.text()).toContain('I will check the file');
+    });
+
+    it('user keeps text open when the provider does not declare a phase', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+
+        projection.handleChunk({ content: 'Checking one more file', done: false });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+        expect(wrapper.text()).toContain('Checking one more file');
+    });
+
     it('user keeps finished reasoning open until nonempty answer text arrives', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'final_answer',
+        });
         projection.handleChunk({ content: ' \n', done: false });
         await wrapper.setProps({ message: message() });
         await expectLockedOpen(wrapper);
@@ -265,6 +336,12 @@ describe('given work has not completed successfully', () => {
     it('user sees retained work reopen when an answer pauses for a checkpoint retry', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'final_answer',
+        });
         projection.handleChunk({ content: 'Partial answer', done: false });
         await wrapper.setProps({ message: message() });
         expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
@@ -363,7 +440,12 @@ describe('given work has not completed successfully', () => {
             runStatus: 'running',
             parts: [
                 { id: 'r1', type: 'reasoning', content: 'Preparing the chart', isStreaming: false },
-                { id: 't1', type: 'text', content: 'Here is the chart' },
+                {
+                    id: 't1',
+                    type: 'text',
+                    content: 'Here is the chart',
+                    phase: 'final_answer',
+                },
                 { id: 'c1', type: 'tool_call', toolCall: pendingTool },
             ],
         });
@@ -389,7 +471,12 @@ describe('given work has not completed successfully', () => {
                 ...wrapper.props('message'),
                 parts: [
                     ...wrapper.props('message').parts,
-                    { id: 't2', type: 'text', content: 'The chart is ready' },
+                    {
+                        id: 't2',
+                        type: 'text',
+                        content: 'The chart is ready',
+                        phase: 'final_answer',
+                    },
                 ],
             },
         });

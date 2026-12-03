@@ -304,6 +304,7 @@
                         id: part.id,
                         type: 'text',
                         content: normalizeContent(part.content),
+                        ...(part.phase ? { phase: part.phase } : {}),
                         privacyAnnotations: privacy.privacyFilterSettings.enabled
                             ? privacy
                                   .selectRestoredPrivacyAnnotations(part.id, part.content)
@@ -390,14 +391,21 @@
         };
     });
     const isStreaming = computed(() => Boolean(props.message.isStreaming));
+    const answerTextPart = computed(() => {
+        const tail = splitAssistantRun(props.message.parts).tail;
+        return [...tail]
+            .reverse()
+            .find(
+                (part): part is Extract<SessionMessage['parts'][number], { type: 'text' }> =>
+                    part.type === 'text' && part.content.trim().length > 0
+            );
+    });
     const isAnswerStreaming = computed(
         () =>
             isStreaming.value &&
             !props.message.statusText &&
             runSections.value.run.length > 0 &&
-            splitAssistantRun(props.message.parts).tail.some(
-                (part) => part.type === 'text' && part.content.trim().length > 0
-            ) &&
+            answerTextPart.value?.phase === 'final_answer' &&
             !props.message.parts.some(
                 (part) =>
                     (part.type === 'reasoning' && part.isStreaming) ||

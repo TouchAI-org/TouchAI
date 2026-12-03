@@ -3,7 +3,7 @@
 import type { FinishReason, LanguageModelUsage, TextStreamPart, ToolSet } from 'ai';
 
 import type { ModelsHost } from '../contracts/host';
-import type { AiStreamChunk, AiUsage, JsonObject } from '../contracts/message';
+import type { AiStreamChunk, AiTextPhase, AiUsage, JsonObject } from '../contracts/message';
 import type { AiToolCall } from '../contracts/message';
 import { normalizeToolName, toJsonObjectRecord } from '../encoding/utils';
 
@@ -40,6 +40,35 @@ function mergeProviderOptions(
         merged[provider] = { ...(merged[provider] ?? {}), ...options };
     }
     return merged;
+}
+
+const TEXT_PHASES: ReadonlySet<string> = new Set<AiTextPhase>([
+    'commentary',
+    'partial_answer',
+    'final_answer',
+]);
+
+/**
+ * Read the provider-declared text phase without assuming one provider key.
+ *
+ * OpenAI Responses exposes `phase` on `text-start` and `text-end` provider
+ * metadata. Other providers may omit it, so the caller must treat `undefined`
+ * as "unknown" instead of guessing from the text itself.
+ */
+function readTextPhase(providerMetadata: unknown): AiTextPhase | undefined {
+    const normalized = toJsonObjectRecord(providerMetadata);
+    if (!normalized) {
+        return undefined;
+    }
+
+    for (const options of Object.values(normalized)) {
+        const phase = options.phase;
+        if (typeof phase === 'string' && TEXT_PHASES.has(phase)) {
+            return phase as AiTextPhase;
+        }
+    }
+
+    return undefined;
 }
 
 function getToolIndex(state: ToolStreamState, callId: string): number {
@@ -205,11 +234,13 @@ export function createAiSdkStreamProcessor(
             return [];
         }
         if (part.type === 'text-start' || part.type === 'text-end') {
+            const textPhase = readTextPhase(part.providerMetadata);
             return [
                 {
                     content: '',
                     done: false,
                     textState: part.type === 'text-start' ? 'start' : 'end',
+                    ...(textPhase ? { textPhase } : {}),
                 },
             ];
         }

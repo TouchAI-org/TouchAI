@@ -10,6 +10,8 @@ export type MediaTransportMode =
     | 'external-url';
 export type MediaKind = 'image' | 'pdf' | 'text' | 'binary';
 export type MediaMessagePositionMode = 'inline' | 'synthetic-user-hoist';
+/** Provider-declared role of one streamed text block. */
+export type AiTextPhase = 'commentary' | 'partial_answer' | 'final_answer';
 
 export interface MediaTransportDecision {
     kind: MediaKind;
@@ -107,6 +109,11 @@ export interface AiStreamChunk {
     reasoningProviderOptions?: Record<string, JsonObject>;
     /** 正文片段边界用于在片段结束时持久化，而非定时保存增量。 */
     textState?: 'start' | 'end';
+    /**
+     * 正文片段的 provider 阶段。只有 `final_answer` 可以提前折叠工作过程；
+     * 缺少该字段时表示 provider 未声明，调用方不得根据文本内容猜测。
+     */
+    textPhase?: AiTextPhase;
     done: boolean;
     finishReason?: string;
     toolCalls?: AiToolCall[];

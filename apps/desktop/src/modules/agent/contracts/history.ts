@@ -2,6 +2,7 @@
 
 import type {
     AgentStructuredPayload,
+    AiTextPhase,
     ConversationPresentation,
     ConversationSemantic,
     ToolExecutionSource,
@@ -86,6 +87,8 @@ export interface TextMessagePart {
     id: string;
     type: 'text';
     content: string;
+    /** Live-only provider phase; restored history omits it. */
+    phase?: AiTextPhase;
 }
 
 export interface ReasoningMessagePart {
