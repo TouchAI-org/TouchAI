@@ -172,6 +172,9 @@ describe('user changes general settings', () => {
         expect(sendShortcutRow.text()).not.toContain('插队');
         expect(wrapper.text()).toContain('输出时滚动策略');
         expect(wrapper.text()).toContain('界面语言');
+        expect(wrapper.find('[data-testid="settings-language-section"]').text()).not.toContain(
+            '控制 TouchAI 界面使用的显示语言'
+        );
         expect(wrapper.text()).toContain('版本更新通道');
         expect(wrapper.text()).not.toContain('选择您适合的版本更新频率');
         expect(wrapper.text()).toContain('当前已是最新版（V0.1.0）');
