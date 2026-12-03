@@ -66,6 +66,19 @@ describe('ui/Select', () => {
         expect(options.length).toBeGreaterThanOrEqual(2);
     });
 
+    it('user sees a gap between every dropdown choice', async () => {
+        mountSelect();
+        await flushPromises();
+
+        const viewport = document.querySelector('[data-scrollbar="hidden"]');
+        const classes = Array.from(viewport?.classList ?? []);
+        const options = Array.from(document.querySelectorAll('[role="option"]'));
+
+        expect(options.length).toBeGreaterThanOrEqual(2);
+        expect(classes).toContain('flex-col');
+        expect(classes).toContain('gap-1');
+    });
+
     it('renders option labels', async () => {
         mountSelect();
         await flushPromises();

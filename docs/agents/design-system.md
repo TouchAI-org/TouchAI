@@ -201,10 +201,11 @@ Shortcut recorders capture key combinations, so they show focus through a fill
 instead of a text-field underline. Fixed shortcut values have no border.
 The settings sidebar uses the filled search field: the whole field changes fill on
 focus, with a visible caret and no bottom stroke. Popover search fields stay bare.
-Select menus keep a 6px inset on all four sides. Each choice uses the control radius;
-when a row includes actions, its fill spans the label and actions together. Long lists
-scroll inside this inset without reserving a scrollbar gutter. Ordinary settings
-selects keep their field width; the routing diagram's compact menu fits its names.
+Select menus keep a 6px inset on all four sides and a 4px gap between choices. Each
+choice uses the control radius; when a row includes actions, its fill spans the label
+and actions together. Long lists scroll inside this inset without reserving a
+scrollbar gutter. Ordinary settings selects keep their field width; the routing
+diagram's compact menu fits its names.
 
 An expanded live thought follows the rendered Markdown until the reader scrolls up;
 returning to the end resumes following. Finished thoughts start at the first line
