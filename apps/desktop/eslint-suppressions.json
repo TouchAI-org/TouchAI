@@ -171,7 +171,7 @@
     },
     "src/views/SettingsView/components/Usage/components/UsageRanking.vue": {
         "tailwindcss/no-arbitrary-value": {
-            "count": 7
+            "count": 5
         }
     },
     "src/views/SettingsView/components/Usage/components/UsageToolStats.vue": {

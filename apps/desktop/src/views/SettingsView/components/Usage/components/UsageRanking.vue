@@ -19,8 +19,6 @@
         /** Whether to show an icon. Kept for older call sites. */
         showIcon?: boolean;
         loading?: boolean;
-        /** Row count shared by both sides; defaults to four. */
-        heightRows?: number;
         /** Currently selected item id, used to highlight the active filter. */
         selectedId?: number | null;
     }
@@ -29,7 +27,6 @@
         supportsDuration: false,
         showIcon: false,
         loading: false,
-        heightRows: undefined,
         selectedId: null,
     });
 
@@ -53,25 +50,8 @@
     /** Height of one row. */
     const ROW_HEIGHT = 44;
 
-    /** Row count dictated by the parent, so both sides match. */
-    const targetRows = computed(() => Math.max(1, props.heightRows ?? 4));
-
-    /** Rows actually rendered; any excess scrolls inside the box. */
-    const contentRows = computed(() => Math.min(props.items.length, targetRows.value));
-
-    /**
-     * Number of skeleton rows needed to fill the box.
-     *
-     * Both sides must be the same height, so the shorter one pads with
-     * skeletons that mirror the real row layout instead of leaving a gap, which
-     * would read as "still loading".
-     */
-    const placeholderRows = computed(() =>
-        props.items.length === 0 ? 0 : targetRows.value - contentRows.value
-    );
-
-    /** Container height. */
-    const boxHeight = computed(() => `${targetRows.value * ROW_HEIGHT}px`);
+    /** Each ranking fits its entries; additional rows scroll after the fourth. */
+    const boxHeight = computed(() => `${Math.min(props.items.length, 4) * ROW_HEIGHT}px`);
 
     /** Bars are relative to the leader, not to the total; the latter hides rank 5. */
     const peak = computed(() => Math.max(1, ...props.items.map((item) => valueOf(item))));
@@ -117,10 +97,7 @@
 </script>
 
 <template>
-    <section
-        class="flex h-full min-h-0 flex-col gap-3"
-        :data-testid="`settings-usage-ranking-${metric}`"
-    >
+    <section class="flex min-h-0 flex-col gap-3" :data-testid="`settings-usage-ranking-${metric}`">
         <div class="flex items-center justify-between gap-3">
             <h2 class="settings-section-title">{{ title }}</h2>
 
@@ -161,9 +138,6 @@
                 </span>
             </div>
 
-            <!--
-                高度固定为 4 行，不足 4 行用骨架补齐，这样并排的两侧永远等高。
-            -->
             <div
                 v-else
                 :class="['overflow-y-auto', loading ? 'opacity-60' : '']"
@@ -213,20 +187,6 @@
                         </span>
                     </button>
                 </Tooltip>
-
-                <!-- 补齐到 4 行：与真实行同高同结构，但不带数字，避免被误读 -->
-                <div
-                    v-for="row in placeholderRows"
-                    :key="`placeholder-${row}`"
-                    class="flex items-center gap-2.5"
-                    :style="{ height: `${ROW_HEIGHT}px` }"
-                    aria-hidden="true"
-                    data-testid="settings-usage-ranking-placeholder"
-                >
-                    <div class="h-3 w-[42%] shrink-0 rounded bg-surface-selected" />
-                    <div class="h-[5px] min-w-0 flex-1 rounded-full bg-surface-selected" />
-                    <div class="h-3 w-10 shrink-0 rounded bg-surface-selected" />
-                </div>
             </div>
         </div>
     </section>
