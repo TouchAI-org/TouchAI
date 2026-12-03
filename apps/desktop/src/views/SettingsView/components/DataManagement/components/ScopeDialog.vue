@@ -48,7 +48,7 @@
             :icon="props.icon"
             description-hidden
         />
-        <div class="custom-scrollbar-thin my-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
+        <div class="settings-scrollbar my-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
             <slot />
         </div>
         <div class="flex shrink-0 items-center justify-between gap-3">

@@ -10,6 +10,7 @@ import { widgetScrollbarsPlugin } from '../../scripts/widget-scrollbars-plugin.t
 // #804: Given real product controls, pointer/keyboard focus must never draw an
 // enclosing outline or ring. Keyboard focus stays visible and controls still work.
 const root = fileURLToPath(new URL('../..', import.meta.url)).replaceAll('\\', '/');
+process.chdir(root);
 const require = createRequire(`${root}/package.json`);
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
 const { default: vue } = await import(pathToFileURL(require.resolve('@vitejs/plugin-vue')).href);
@@ -113,7 +114,16 @@ function noRing(style, name) {
     }
 }
 async function styles(locator) {
-    return locator.evaluate((el) => {
+    return locator.evaluate(async (el) => {
+        // Read the painted focus state, after native/embedded field transitions settle.
+        await new Promise(requestAnimationFrame);
+        const owner = el.closest('[data-slot="search-field"]') ?? el;
+        await Promise.all(
+            owner
+                .getAnimations({ subtree: true })
+                .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+                .map((animation) => animation.finished.catch(() => {}))
+        );
         const s = getComputedStyle(el);
         return {
             outlineStyle: s.outlineStyle,
@@ -130,9 +140,19 @@ async function styles(locator) {
             borderLeft: s.borderLeftColor,
             borderBottom: s.borderBottomColor,
             labelBackground: el.labels?.[0] ? getComputedStyle(el.labels[0]).backgroundColor : null,
+            thumbBackground: el.querySelector('.t-toggle-thumb')
+                ? getComputedStyle(el.querySelector('.t-toggle-thumb')).backgroundColor
+                : null,
             filter: s.filter,
             imageFilter: el.querySelector('img')
                 ? getComputedStyle(el.querySelector('img')).filter
+                : null,
+            fieldBackground: el.closest('[data-slot="search-field"]')
+                ? getComputedStyle(el.closest('[data-slot="search-field"]')).backgroundColor
+                : null,
+            searchIconColor: el.closest('[data-slot="search-field"]')
+                ? getComputedStyle(el.closest('[data-slot="search-field"]').querySelector('svg'))
+                      .color
                 : null,
         };
     });
@@ -218,15 +238,39 @@ try {
                         }
                         if (name === 'native-checkbox')
                             assert.notEqual(after.labelBackground, before.labelBackground);
-                        if (name === 'input') {
-                            assert.notEqual(after.borderBottom, before.borderBottom);
+                        if (name === 'switch') {
                             assert.equal(
                                 after.background,
                                 before.background,
-                                'Editing preserves the input fill'
+                                'Focus preserves the checked track'
+                            );
+                            assert.notEqual(after.thumbBackground, before.thumbBackground);
+                        }
+                        if (['input', 'filled-input', 'number-input'].includes(name)) {
+                            assert.equal(after.borderBottom, before.borderBottom);
+                            assert.notEqual(
+                                after.background,
+                                before.background,
+                                'The primitive shows focus through its fill'
                             );
                             for (const edge of ['borderTop', 'borderRight', 'borderLeft'])
                                 assert.equal(after[edge], before[edge], `Focus preserves ${edge}`);
+                        }
+                        if (name === 'filled-search') {
+                            assert.equal(after.borderBottom, before.borderBottom);
+                            assert.notEqual(after.fieldBackground, before.fieldBackground);
+                        }
+                        if (name === 'bare-search') {
+                            assert.equal(after.fieldBackground, before.fieldBackground);
+                            assert.equal(after.borderBottom, before.borderBottom);
+                            assert.notEqual(after.searchIconColor, before.searchIconColor);
+                        }
+                        if ((await locator.getAttribute('data-focus-managed')) !== null) {
+                            assert.equal(
+                                after.backgroundImage,
+                                'none',
+                                `${name} must not stack the native focus fallback`
+                            );
                         }
                         if (name === 'number-input') {
                             assert.equal(
@@ -253,11 +297,6 @@ try {
                                     'Native number buttons are suppressed'
                                 );
                             }
-                            assert.notEqual(
-                                after.borderBottom,
-                                before.borderBottom,
-                                'Numeric input retains keyboard focus feedback'
-                            );
                         }
                         const next = await locator.boundingBox();
                         assert.equal(next.width, bounds.width);

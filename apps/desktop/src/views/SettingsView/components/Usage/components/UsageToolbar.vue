@@ -1,9 +1,8 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
-    import { Input } from '@components/ui/input';
+    import { SearchField } from '@components/ui/search-field';
     import { computed } from 'vue';
 
     import type { UsageFilterOptions, UsageRangePreset } from '@/app/api/usage/queries';
@@ -128,17 +127,13 @@
         </div>
 
         <div class="relative w-[150px]">
-            <Input
+            <SearchField
                 :model-value="search"
                 variant="filled"
                 type="text"
                 :placeholder="t('settings.usage.filter.search')"
-                class="h-auto w-full py-1 pr-2 pl-6 text-xs"
+                class="w-full px-2 py-1"
                 @update:model-value="emit('update:search', $event)"
-            />
-            <AppIcon
-                name="search"
-                class="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-text-tertiary"
             />
         </div>
     </div>

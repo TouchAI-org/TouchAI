@@ -88,11 +88,6 @@
             "count": 1
         }
     },
-    "src/views/SettingsView/components/BuiltInTools/components/BuiltInToolLogViewer.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 1
-        }
-    },
     "src/views/SettingsView/components/BuiltInTools/components/UpgradeModelToolConfig.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 3
@@ -132,11 +127,6 @@
     "src/views/SettingsView/components/McpTools/components/McpServerHeader.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 2
-        }
-    },
-    "src/views/SettingsView/components/McpTools/components/McpToolLogViewer.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 1
         }
     },
     "src/views/SettingsView/components/NavigationSidebar.vue": {

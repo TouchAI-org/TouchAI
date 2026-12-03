@@ -2,8 +2,8 @@
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
     import CheckboxOption from '@components/ui/checkbox/CheckboxOption.vue';
-    import { Input } from '@components/ui/input';
     import { ScrollArea, ScrollAreaViewport } from '@components/ui/scroll-area';
+    import { SearchField } from '@components/ui/search-field';
     import { Virtualizer, type VirtualizerHandle } from 'virtua/vue';
     import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 
@@ -418,7 +418,7 @@
     <div class="space-y-2 py-3" :aria-busy="busy" :data-testid="`storage-items-${part}`">
         <div v-if="showControls" class="flex items-center gap-2 px-4 pl-11">
             <div class="min-w-0 flex-1">
-                <Input
+                <SearchField
                     v-model="search"
                     variant="filled"
                     :placeholder="t('common.searchPlaceholder')"

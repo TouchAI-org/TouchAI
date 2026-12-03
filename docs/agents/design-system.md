@@ -81,8 +81,13 @@ Model and session rankings stack vertically, with each list fitting its populate
 rows up to four visible entries before scrolling.
 Settings navigation keeps its selected fill during keyboard focus; an underline
 beneath the label (or collapsed icon) marks focus without stacking another tint.
-The provider sidebar holds its search field and model-information refresh above the list, with matching native gutters
-on both edges of the toolbar, rows and footer.
+The provider and skills sidebars share `SearchField` and `RefreshButton` above their
+lists. Filled searches are one surface step darker than their surrounding panel;
+`--search-field-background` adjusts that relationship inside the sunken sidebar.
+Settings scrollports reserve native `stable both-edges` gutters. Fixed headers and
+footers use `settings-scroll-gutter` to match their scrollport; do not compensate
+with right-only padding or ResizeObserver writes. Hidden outer scrollbars reserve
+no space. The same rule covers tool sub-tabs, skills, rankings and nested lists.
 User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
 to remain distinct against the paper canvas. Filled form inputs use light tea
 (`#f3f2ee`) within white panels.
@@ -107,8 +112,8 @@ foregrounds use the matching 700-step colour directly, preserving the hue and sm
 contrast without mixing in neutral ink. Their 0.5px `--shadow-badge` edge uses 6% of that
 foreground. Default tags and keyboard hints stay neutral.
 Model tags and highlighted picker rows use the inset `--shadow-hairline` at half the
-strength of the content edge. Editing an input changes only its bottom focus edge,
-never its fill.
+strength of the content edge. Editing an input changes its focus fill,
+without adding a bottom stroke.
 Status colours are reserved for status, and charts share the central categorical
 palette. Components must not introduce local accent colours or independent ramps.
 
@@ -188,8 +193,8 @@ Do not draw enclosing outlines, focus rings or selected-node rings in any colour
 Keep keyboard focus visible with `--color-focus-surface` / `--color-focus-tint`, an
 underline for text actions and links, or `--brightness-focus-image` for thumbnails.
 Filled actions retain their foreground; switches retain their checked state and
-change the thumb fill when focused. Text fields retain their fill and caret, with
-only the existing bottom edge changing to `--color-focus`. Normal control borders,
+change the thumb fill when focused. Shared text fields use the focus surface and
+retain their border and caret without adding a bottom stroke. Normal control borders,
 validation errors, window edges and elevation remain separate from focus.
 
 Shortcut recorders capture key combinations, so they show focus through a fill
@@ -212,7 +217,14 @@ chrome and other controls non-selectable. A selectable command or summary nested
 a toggle must ignore the click that ends a text selection so it does not collapse
 the panel.
 
-`styles/focus.css` owns the document-wide reset and shared keyboard treatment.
+`styles/focus.css` owns the document-wide reset and native-control fallback.
+Primitives that own focus mark the actual interactive element `data-focus-managed`;
+the fallback must skip them. Each owner supplies a single visible keyboard treatment,
+verified in `focusFeedback.browser.mjs`. Never combine a component fill with the
+global tint or bottom border. This also applies to search-field inner inputs and
+navigation items that already provide their own underline.
+Bare popover searches retain their transparent surface and strengthen the search
+icon when focused; filled searches also use the focus surface.
 Import the same stylesheet into code Shadow DOM styling and isolated widget base
 styles; document selectors cannot reach those boundaries. Widgets copy the same
 focus tokens through their existing theme contract. Do not add per-view focus
@@ -706,6 +718,19 @@ plain-text status, tabular duration and disclosure arrow. Bash retains its text 
 its expanded header places compression beside the shell and status/time at the right.
 Rejected and cancelled approvals use the ordinary tool log text colour. Hovering a
 resolved decision does not repeat the approval prompt in a tooltip.
+
+Settings tool logs share a search field and one status select. Execution and approval
+states remain filterable without laying every internal state out as a row of tabs.
+Model groups use their titles and spacing as separators, without a horizontal rule.
+
+Search provider tags use the shared `ui/reveal-badge`: the provider logo at rest,
+with its name and neutral surround revealing on hover or keyboard focus. Motion for
+Vue animates the label width; the logo keeps its size and left-hand slot. The log's
+flex layout spends free space first, then truncates the summary while preserving
+the duration. Centre the badge vertically with the log text rather than aligning its
+image baseline to the text baseline. Provider logos share one asset mapping with
+Search settings; unavailable logos use the neutral globe and keep the provider's
+accessible name.
 
 ### Links and content rhythm
 

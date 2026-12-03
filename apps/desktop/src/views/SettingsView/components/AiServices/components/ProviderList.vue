@@ -4,7 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
-    import { Input } from '@components/ui/input';
+    import { SearchField } from '@components/ui/search-field';
     import { Tooltip } from '@components/ui/tooltip';
     import { computed, ref } from 'vue';
 
@@ -61,12 +61,10 @@
         data-settings-secondary-panel="true"
         data-testid="settings-ai-services-panel"
     >
-        <div
-            class="settings-provider-list-gutter flex shrink-0 items-center gap-2 overflow-hidden px-4 pt-5 pb-3"
-        >
-            <Input
+        <div class="settings-scroll-gutter flex shrink-0 items-center gap-2 px-4 pt-5 pb-3">
+            <SearchField
                 v-model="query"
-                class="min-w-0 flex-1"
+                class="h-9 min-w-0 flex-1"
                 variant="filled"
                 :placeholder="t('settings.ai.searchProviders')"
                 :aria-label="t('settings.ai.searchProviders')"
@@ -94,9 +92,7 @@
             </Tooltip>
         </div>
 
-        <div
-            class="settings-provider-list-gutter settings-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4"
-        >
+        <div class="settings-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
             <p
                 v-if="providers.length && !filteredProviders.length"
                 class="px-2 py-8 text-center text-sm text-text-secondary"
@@ -116,9 +112,7 @@
             />
         </div>
 
-        <div
-            class="settings-provider-list-gutter settings-side-panel-footer shrink-0 overflow-hidden px-4"
-        >
+        <div class="settings-side-panel-footer">
             <Button
                 variant="strong"
                 class="flex w-full items-center justify-center gap-2 break-words whitespace-normal"
@@ -146,10 +140,3 @@
         </Tooltip>
     </div>
 </template>
-
-<style scoped>
-    /* Fixed controls reserve the same gutters as the list, even after filtering. */
-    .settings-provider-list-gutter {
-        scrollbar-gutter: stable both-edges;
-    }
-</style>

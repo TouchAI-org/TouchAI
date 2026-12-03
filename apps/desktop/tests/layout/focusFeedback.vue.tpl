@@ -10,6 +10,7 @@
     import LogoButton from '../../src/components/ui/button/LogoButton.vue';
     import Switch from '../../src/components/ui/switch/Switch.vue';
     import Input from '../../src/components/ui/input/Input.vue';
+    import SearchField from '../../src/components/ui/search-field/SearchField.vue';
     import ListRow from '../../src/components/ui/list-row/ListRow.vue';
     import Highlight from '../../src/components/ui/highlight/Highlight.vue';
     import InlineLink from '../../src/components/ui/inline-link/InlineLink.vue';
@@ -111,6 +112,9 @@
         </div>
         <Switch v-model="enabled" data-case="switch" aria-label="Tool enabled" />
         <Input data-case="input" aria-label="Value" model-value="Existing value" />
+        <Input variant="filled" data-case="filled-input" aria-label="Filled value" />
+        <SearchField variant="filled" data-case="filled-search" aria-label="Search" />
+        <SearchField data-case="bare-search" aria-label="Popover search" />
         <Input
             data-case="number-input"
             aria-label="Timeout"
