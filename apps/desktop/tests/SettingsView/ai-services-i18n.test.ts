@@ -192,9 +192,11 @@ describe('user reads the provider and model settings', () => {
         expect(wrapper.get('input[type="text"]').attributes('placeholder')).toBe(
             'Search 1 model...'
         );
-        expect(
-            wrapper.find('button[aria-description="Refresh model list from provider"]').exists()
-        ).toBe(true);
+        const refresh = wrapper.get('button[aria-label="Refresh model list from provider"]');
+        expect(refresh.attributes('aria-label')).toBe('Refresh model list from provider');
+        expect(refresh.attributes('aria-description')).toBeUndefined();
+        expect(refresh.attributes('title')).toBeUndefined();
+        expect(refresh.attributes('data-tooltip-state')).toBeUndefined();
         expect(wrapper.get('[data-testid="settings-model-add"]').attributes('aria-label')).toBe(
             'Add model'
         );

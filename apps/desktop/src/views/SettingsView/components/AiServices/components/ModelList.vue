@@ -6,7 +6,6 @@
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
     import { SearchField } from '@components/ui/search-field';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
     import { computed, ref } from 'vue';
@@ -276,28 +275,24 @@
             </div>
 
             <div class="flex flex-shrink-0 gap-1">
-                <Tooltip as-child :text="t('settings.ai.refreshModelsTitle')">
-                    <RefreshButton
-                        data-testid="settings-model-refresh"
-                        :label="
-                            refreshing
-                                ? t('settings.ai.refreshing')
-                                : t('settings.ai.refreshModelsTitle')
-                        "
-                        :loading="refreshing"
-                        @click="handleRefresh"
-                    />
-                </Tooltip>
-                <Tooltip as-child :text="t('settings.ai.addModelTitle')">
-                    <Button
-                        variant="ghost-neutral"
-                        data-testid="settings-model-add"
-                        :aria-label="t('settings.ai.addModelTitle')"
-                        @click="startCreate"
-                    >
-                        <AppIcon name="plus" class="h-4 w-4" />
-                    </Button>
-                </Tooltip>
+                <RefreshButton
+                    data-testid="settings-model-refresh"
+                    :label="
+                        refreshing
+                            ? t('settings.ai.refreshing')
+                            : t('settings.ai.refreshModelsTitle')
+                    "
+                    :loading="refreshing"
+                    @click="handleRefresh"
+                />
+                <Button
+                    variant="ghost-neutral"
+                    data-testid="settings-model-add"
+                    :aria-label="t('settings.ai.addModelTitle')"
+                    @click="startCreate"
+                >
+                    <AppIcon name="plus" class="h-4 w-4" />
+                </Button>
             </div>
         </div>
 

@@ -1,19 +1,16 @@
 ﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <Tooltip as-child :text="widget.title">
-        <div
-            ref="hostRef"
-            class="relative isolate block w-full max-w-full min-w-0 overflow-hidden bg-transparent [contain:layout_paint_style]"
-            data-no-i18n="true"
-            translate="no"
-            :data-widget-phase="widget.phase"
-        ></div>
-    </Tooltip>
+    <div
+        ref="hostRef"
+        class="relative isolate block w-full max-w-full min-w-0 overflow-hidden bg-transparent [contain:layout_paint_style]"
+        data-no-i18n="true"
+        translate="no"
+        :data-widget-phase="widget.phase"
+    ></div>
 </template>
 
 <script setup lang="ts">
-    import { Tooltip } from '@components/ui/tooltip';
     import { onMounted, onUnmounted, ref, watch } from 'vue';
 
     import type { WidgetInfo } from '@/app/api/agent/history';

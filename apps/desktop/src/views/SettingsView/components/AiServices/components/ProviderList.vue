@@ -69,27 +69,15 @@
                 :placeholder="t('settings.ai.searchProviders')"
                 :aria-label="t('settings.ai.searchProviders')"
             />
-            <Tooltip
-                as-child
-                :text="
-                    [t('settings.ai.refreshModelInfo'), metadataUpdatedText]
-                        .filter(Boolean)
-                        .join('\n')
+            <RefreshButton
+                data-settings-search-target="model-database"
+                :label="
+                    t(updatingMetadata ? 'settings.ai.refreshing' : 'settings.ai.refreshModelInfo')
                 "
-            >
-                <RefreshButton
-                    data-settings-search-target="model-database"
-                    :label="
-                        t(
-                            updatingMetadata
-                                ? 'settings.ai.refreshing'
-                                : 'settings.ai.refreshModelInfo'
-                        )
-                    "
-                    :loading="updatingMetadata"
-                    @click="emit('refresh-metadata')"
-                />
-            </Tooltip>
+                :hint="metadataUpdatedText"
+                :loading="updatingMetadata"
+                @click="emit('refresh-metadata')"
+            />
         </div>
 
         <div class="settings-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4">

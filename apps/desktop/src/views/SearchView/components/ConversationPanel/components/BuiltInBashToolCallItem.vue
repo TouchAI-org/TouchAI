@@ -38,15 +38,14 @@
                             >
                                 {{ bashShellText }}
                             </span>
-                            <Tooltip
+                            <span
                                 v-if="bashCompressed"
-                                as-child
-                                :text="t('conversation.toolCall.compressedOutputEnabled')"
+                                class="tool-call-compressed-icon"
+                                role="img"
+                                :aria-label="t('conversation.toolCall.compressedOutputEnabled')"
                             >
-                                <span class="tool-call-compressed-icon">
-                                    <AppIcon name="leaf" class="tool-call-compressed-icon-svg" />
-                                </span>
-                            </Tooltip>
+                                <AppIcon name="leaf" class="tool-call-compressed-icon-svg" />
+                            </span>
                         </span>
                         <div class="ml-auto inline-flex shrink-0 items-center gap-2">
                             <StatusPill
@@ -127,7 +126,6 @@
     import { CodeBlock } from '@components/ui/code-block';
     import { CodeSurface } from '@components/ui/code-surface';
     import { StatusPill } from '@components/ui/status-pill';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
     import {
         computed,

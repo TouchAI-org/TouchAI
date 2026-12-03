@@ -518,23 +518,22 @@
                         @focus="startSearchShortcutCapture(row)"
                         @blur="stopSearchShortcutCapture(row)"
                     />
-                    <Tooltip v-if="row.shortcutAction" as-child :text="row.shortcutActionLabel">
-                        <button
-                            type="button"
-                            class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="isSaving"
-                            :aria-label="row.shortcutActionLabel"
-                            :data-testid="`settings-search-shortcut-action-${row.id}`"
-                            :data-shortcut-action="row.shortcutAction"
-                            @mousedown.prevent
-                            @click="handleSearchShortcutIconAction(row)"
-                        >
-                            <AppIcon
-                                :name="row.shortcutAction === 'clear' ? 'x' : 'undo'"
-                                class="h-4 w-4"
-                            />
-                        </button>
-                    </Tooltip>
+                    <button
+                        v-if="row.shortcutAction"
+                        type="button"
+                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
+                        :disabled="isSaving"
+                        :aria-label="row.shortcutActionLabel"
+                        :data-testid="`settings-search-shortcut-action-${row.id}`"
+                        :data-shortcut-action="row.shortcutAction"
+                        @mousedown.prevent
+                        @click="handleSearchShortcutIconAction(row)"
+                    >
+                        <AppIcon
+                            :name="row.shortcutAction === 'clear' ? 'x' : 'undo'"
+                            class="h-4 w-4"
+                        />
+                    </button>
                 </div>
             </SettingsRow>
         </div>

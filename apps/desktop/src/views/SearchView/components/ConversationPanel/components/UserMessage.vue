@@ -93,42 +93,36 @@
                 </button>
             </template>
             <template v-else>
-                <Tooltip as-child :text="t('conversation.pendingMessage.sendNow')">
-                    <button
-                        type="button"
-                        data-testid="pending-message-send-now"
-                        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                        :disabled="actionsDisabled"
-                        :aria-label="t('conversation.pendingMessage.sendNow')"
-                        @click="emit('sendNow', message.id)"
-                    >
-                        <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
-                    </button>
-                </Tooltip>
-                <Tooltip as-child :text="t('conversation.pendingMessage.edit')">
-                    <button
-                        type="button"
-                        data-testid="pending-message-edit"
-                        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                        :disabled="actionsDisabled"
-                        :aria-label="t('conversation.pendingMessage.edit')"
-                        @click="emit('edit', message.id)"
-                    >
-                        <AppIcon name="edit" class="h-3.5 w-3.5" />
-                    </button>
-                </Tooltip>
-                <Tooltip as-child :text="t('conversation.pendingMessage.remove')">
-                    <button
-                        type="button"
-                        data-testid="pending-message-remove"
-                        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
-                        :disabled="actionsDisabled"
-                        :aria-label="t('conversation.pendingMessage.remove')"
-                        @click="emit('remove', message.id)"
-                    >
-                        <AppIcon name="x" class="h-3.5 w-3.5" />
-                    </button>
-                </Tooltip>
+                <button
+                    type="button"
+                    data-testid="pending-message-send-now"
+                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    :disabled="actionsDisabled"
+                    :aria-label="t('conversation.pendingMessage.sendNow')"
+                    @click="emit('sendNow', message.id)"
+                >
+                    <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
+                </button>
+                <button
+                    type="button"
+                    data-testid="pending-message-edit"
+                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    :disabled="actionsDisabled"
+                    :aria-label="t('conversation.pendingMessage.edit')"
+                    @click="emit('edit', message.id)"
+                >
+                    <AppIcon name="edit" class="h-3.5 w-3.5" />
+                </button>
+                <button
+                    type="button"
+                    data-testid="pending-message-remove"
+                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    :disabled="actionsDisabled"
+                    :aria-label="t('conversation.pendingMessage.remove')"
+                    @click="emit('remove', message.id)"
+                >
+                    <AppIcon name="x" class="h-3.5 w-3.5" />
+                </button>
             </template>
         </div>
 

@@ -142,7 +142,7 @@ describe('user reviews a usage ranking', () => {
         expect(wrapper.html()).toContain('animate-pulse');
     });
 
-    it('user sees the session subtitle and last-active time together', () => {
+    it('user gets session context without a redundant tooltip on the visible ranking row', () => {
         const wrapper = mountRanking({
             title: '会话排行',
             supportsDuration: true,
@@ -159,6 +159,8 @@ describe('user reviews a usage ranking', () => {
 
         const row = wrapper.get('[data-testid="settings-usage-ranking-row"]');
         expect(row.attributes('aria-description')).toContain('gpt-5');
+        expect(row.attributes('title')).toBeUndefined();
+        expect(row.attributes('data-tooltip-state')).toBeUndefined();
         expect(row.text()).toContain('90.0s');
     });
 });
