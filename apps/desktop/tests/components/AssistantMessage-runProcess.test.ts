@@ -262,6 +262,37 @@ describe('given work has not completed successfully', () => {
         expect(recovered.text()).toContain('Recovered answer');
     });
 
+    it('user sees retained work reopen when an answer pauses for a checkpoint retry', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+        projection.handleChunk({ content: 'Partial answer', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            toolEvent: {
+                type: 'request_retry',
+                attempt: 1,
+                maxRetries: 3,
+                reason: 'network',
+                retryScope: 'checkpoint',
+                resumeFromIteration: 0,
+                discardVisibleOutputSinceCheckpoint: false,
+                discardToolActivitySinceCheckpoint: false,
+            },
+        });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+        expect(wrapper.text()).toContain('Partial answer');
+
+        projection.handleChunk({ content: ' continued', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.text()).toContain('Partial answer continued');
+    });
+
     it.each(['completed', 'failed', 'cancelled'] as const)(
         'user keeps earlier work open during a priority split and folds it only when the task is completed (%s)',
         async (status) => {

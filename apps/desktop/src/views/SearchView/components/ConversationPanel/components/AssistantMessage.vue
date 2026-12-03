@@ -393,6 +393,7 @@
     const isAnswerStreaming = computed(
         () =>
             isStreaming.value &&
+            !props.message.statusText &&
             runSections.value.run.length > 0 &&
             splitAssistantRun(props.message.parts).tail.some(
                 (part) => part.type === 'text' && part.content.trim().length > 0
