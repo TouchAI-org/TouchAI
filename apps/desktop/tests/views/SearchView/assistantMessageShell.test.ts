@@ -298,6 +298,7 @@ function widget(callId: string): WidgetInfo {
 describe('user sees an answer whose parts are backed by richer records', () => {
     it('user sees the tool call when reopening a completed process', async () => {
         const wrapper = render({
+            runStatus: 'completed',
             parts: [{ id: 'p1', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],
         });
 
