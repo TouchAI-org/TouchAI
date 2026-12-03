@@ -60,7 +60,10 @@
                 )
             "
         >
-            <SelectViewport class="min-h-0" data-scrollbar="hidden">
+            <SelectViewport
+                class="flex min-h-0 flex-col gap-1 [&>*]:shrink-0"
+                data-scrollbar="hidden"
+            >
                 <slot />
             </SelectViewport>
         </SelectContent>
