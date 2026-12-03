@@ -162,6 +162,18 @@ afterEach(() => {
 });
 
 describe('user watches a turn stream', () => {
+    it('user sees the lower usage cards on the same surface as the summary cards', async () => {
+        const wrapper = mountDashboard();
+        await flushPromises();
+
+        const summaryCard = wrapper.get('[data-testid^="settings-usage-card-"]');
+        const secondaryCard = wrapper.get('[data-testid^="settings-usage-metric-"]');
+        expect(summaryCard.classes()).toContain('bg-metric-surface/80');
+        expect(secondaryCard.classes()).toContain('bg-metric-surface/80');
+
+        wrapper.unmount();
+    });
+
     it('user sees the live window label once samples are being taken', async () => {
         const wrapper = await mountLive();
         expect(wrapper.text()).not.toContain('最近');

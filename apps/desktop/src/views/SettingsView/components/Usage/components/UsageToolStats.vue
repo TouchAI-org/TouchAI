@@ -128,14 +128,18 @@
                 <div
                     v-for="index in 4"
                     :key="index"
-                    class="flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3"
+                    class="flex flex-col gap-1 rounded-control bg-metric-surface/80 px-4 py-3"
                 >
                     <div class="h-3 w-14 animate-pulse rounded bg-surface-selected" />
                     <div class="h-5 w-16 animate-pulse rounded bg-surface-selected" />
                 </div>
             </div>
             <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                <div v-for="index in 2" :key="index" class="rounded-[11px] bg-surface-sunken p-4">
+                <div
+                    v-for="index in 2"
+                    :key="index"
+                    class="rounded-[11px] bg-metric-surface/80 p-4"
+                >
                     <div class="flex items-center gap-6">
                         <div
                             class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
@@ -154,7 +158,7 @@
 
         <div
             v-else-if="stats.totalCount === 0"
-            class="rounded-[11px] bg-surface-sunken px-5 py-10 text-center"
+            class="rounded-[11px] bg-metric-surface/80 px-5 py-10 text-center"
         >
             <span class="text-xs text-text-tertiary">{{ t('settings.usage.tools.empty') }}</span>
         </div>
@@ -162,7 +166,7 @@
         <template v-else>
             <!-- 指标：与首屏同样的独立浅底小卡，不套大卡壳 -->
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div class="flex flex-col gap-0.5 rounded-control bg-surface-sunken px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.total') }}
                     </span>
@@ -172,7 +176,7 @@
                         {{ formatInt(stats.totalCount) }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-surface-sunken px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.distinct') }}
                     </span>
@@ -182,7 +186,7 @@
                         {{ formatInt(stats.distinctTools) }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-surface-sunken px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.errorRate') }}
                     </span>
@@ -199,7 +203,7 @@
                         }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-surface-sunken px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.meanDuration') }}
                     </span>
@@ -221,7 +225,7 @@
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.callsTitle') }}
                     </h3>
-                    <div class="rounded-[11px] bg-surface-sunken p-4">
+                    <div class="rounded-[11px] bg-metric-surface/80 p-4">
                         <DonutChart
                             :data="callData"
                             :total-label="t('settings.usage.tools.total')"
@@ -236,7 +240,7 @@
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.timeTitle') }}
                     </h3>
-                    <div class="rounded-[11px] bg-surface-sunken p-4">
+                    <div class="rounded-[11px] bg-metric-surface/80 p-4">
                         <DonutChart
                             :data="timeData"
                             :total-label="t('settings.usage.tools.timeTotal')"
