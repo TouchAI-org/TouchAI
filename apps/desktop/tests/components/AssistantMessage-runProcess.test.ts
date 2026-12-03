@@ -481,6 +481,12 @@ describe('given work has not completed successfully', () => {
             },
         });
         expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('[data-run-body]').text()).toContain('Here is the chart');
+        expect(
+            wrapper
+                .findAll('.assistant-message-parts > [data-message-part]')
+                .map((part) => part.text())
+        ).toEqual(['The chart is ready']);
     });
 });
 
@@ -516,6 +522,27 @@ describe('user folds the finished work process into one summary row', () => {
         expect(trigger.attributes('aria-expanded')).toBe('false');
         expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
         expect(markdownTexts(wrapper)).toEqual(['Updated the preview']);
+    });
+
+    it('user keeps reasoning visible when the only tail text is whitespace', () => {
+        const wrapper = render({
+            isStreaming: false,
+            runStatus: 'completed',
+            parts: [
+                {
+                    id: 'r1',
+                    type: 'reasoning',
+                    content: 'Checked the layout',
+                    isStreaming: false,
+                    startedAt: ANSWER_TIME,
+                    endedAt: ANSWER_TIME + 1_000,
+                },
+                { id: 't1', type: 'text', content: '\n' },
+            ],
+        });
+
+        expect(wrapper.find('[data-run-trigger]').exists()).toBe(false);
+        expect(wrapper.find('.reasoning-section').exists()).toBe(true);
     });
 
     it('user keeps the process open while the answer streams and folds it when the run ends', async () => {

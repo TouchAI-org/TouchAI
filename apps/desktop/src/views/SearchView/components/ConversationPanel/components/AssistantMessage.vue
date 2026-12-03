@@ -274,7 +274,7 @@
         const index = citationIndex.value;
         return normalizeWrappedCitations(content, (url) => index.has(url));
     }
-    const renderedParts = computed<RenderedMessagePart[]>(() => {
+    function renderParts(source: SessionMessage['parts']): RenderedMessagePart[] {
         const approvalMap = new Map(
             (props.message.approvals ?? []).map((approval) => [approval.callId, approval])
         );
@@ -286,7 +286,7 @@
             (props.message.widgets ?? []).map((widget) => widget.callId)
         );
 
-        for (const part of props.message.parts) {
+        for (const part of source) {
             if (part.type === 'context_compaction') {
                 parts.push(part);
                 continue;
@@ -361,22 +361,29 @@
         }
 
         return parts;
-    });
+    }
+
+    const renderedParts = computed<RenderedMessagePart[]>(() => renderParts(props.message.parts));
 
     const runSections = computed(() => {
-        const split = splitAssistantRun(renderedParts.value);
-        if (!hasRunActivity(split.run)) {
+        const split = splitAssistantRun(props.message.parts);
+        const run = renderParts(split.run);
+        const tail = renderParts(split.tail);
+        if (!hasRunActivity(run)) {
             return { run: [], tail: renderedParts.value };
         }
+        const tailHasVisibleContent = tail.some(
+            (part) => part.type !== 'text' || part.content.trim().length > 0
+        );
         if (
-            split.tail.length === 0 &&
+            !tailHasVisibleContent &&
             !props.message.isStreaming &&
             props.message.runStatus === 'completed' &&
-            !split.run.some((part) => part.type === 'tool_call')
+            !run.some((part) => part.type === 'tool_call')
         ) {
             return { run: [], tail: renderedParts.value };
         }
-        return split;
+        return { run, tail };
     });
     const showRunProcess = computed(
         () => Boolean(props.message.isStreaming) || runSections.value.run.length > 0

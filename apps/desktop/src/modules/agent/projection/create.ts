@@ -8,7 +8,12 @@
  * 本文件只保留核心生命周期、消息管理和跨子关注点的编排逻辑。
  */
 
-import type { PendingToolApproval, SessionMessage, ToolApprovalInfo } from '../contracts/history';
+import type {
+    PendingToolApproval,
+    SessionMessage,
+    TextMessagePart,
+    ToolApprovalInfo,
+} from '../contracts/history';
 import { cloneInputHistorySnapshot, createInputHistorySnapshot } from '../contracts/history';
 import type { ProjectionTaskEvent } from '../contracts/observation';
 import type {
@@ -67,6 +72,7 @@ export class SessionTaskProjection {
     private runStartedAt?: number;
     private currentTextPhase?: AiTextPhase;
     private activeTextPartId?: string;
+    private textBlockOpen = false;
     private readonly runMessageIds = new Set<string>();
 
     private readonly widgets: ProjectionWidgets;
@@ -258,6 +264,25 @@ export class SessionTaskProjection {
         if (!part.content.trim()) message.parts.pop();
     }
 
+    private closeTextBlock(): void {
+        this.currentTextPhase = undefined;
+        this.activeTextPartId = undefined;
+        this.textBlockOpen = false;
+    }
+
+    private appendText(part: TextMessagePart, content: string): void {
+        const offset = part.content.length;
+        part.content += content;
+        this.onTextAppended?.({ partId: part.id, offset, content });
+    }
+
+    private pushTextPart(message: SessionMessage, content: string): void {
+        const part = createTextPart(content, this.currentTextPhase);
+        this.activeTextPartId = part.id;
+        message.parts.push(part);
+        this.onTextAppended?.({ partId: part.id, offset: 0, content });
+    }
+
     private clearPendingCompaction(message: SessionMessage): void {
         message.parts = message.parts.filter(
             (part) => part.type !== 'context_compaction' || part.state !== 'compacting'
@@ -342,15 +367,13 @@ export class SessionTaskProjection {
         assistantMessage.statusText = undefined;
 
         if (chunk.reasoningState === 'start') {
-            this.currentTextPhase = undefined;
-            this.activeTextPartId = undefined;
+            this.closeTextBlock();
             this.finishReasoningPart(assistantMessage);
             assistantMessage.parts.push(createReasoningPart('', true));
         }
 
         if (chunk.reasoning) {
-            this.currentTextPhase = undefined;
-            this.activeTextPartId = undefined;
+            this.closeTextBlock();
             this.reasoning += chunk.reasoning;
             assistantMessage.reasoning = this.reasoning;
             const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
@@ -374,25 +397,32 @@ export class SessionTaskProjection {
         if (chunk.textState === 'start') {
             this.currentTextPhase = chunk.textPhase;
             this.activeTextPartId = undefined;
+            this.textBlockOpen = true;
         }
 
         if (chunk.content) {
             this.response += chunk.content;
             assistantMessage.content = this.response;
-            const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
-            if (lastPart && lastPart.type === 'text') {
-                this.activeTextPartId = lastPart.id;
-                if (this.currentTextPhase && !lastPart.phase) {
-                    lastPart.phase = this.currentTextPhase;
+            if (this.textBlockOpen) {
+                const activePart = assistantMessage.parts.find(
+                    (candidate) => candidate.id === this.activeTextPartId
+                );
+                if (activePart?.type === 'text') {
+                    this.appendText(activePart, chunk.content);
+                } else {
+                    this.pushTextPart(assistantMessage, chunk.content);
                 }
-                const offset = lastPart.content.length;
-                lastPart.content += chunk.content;
-                this.onTextAppended?.({ partId: lastPart.id, offset, content: chunk.content });
             } else {
-                const part = createTextPart(chunk.content, this.currentTextPhase);
-                this.activeTextPartId = part.id;
-                assistantMessage.parts.push(part);
-                this.onTextAppended?.({ partId: part.id, offset: 0, content: chunk.content });
+                const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
+                if (lastPart?.type === 'text') {
+                    this.activeTextPartId = lastPart.id;
+                    if (this.currentTextPhase && !lastPart.phase) {
+                        lastPart.phase = this.currentTextPhase;
+                    }
+                    this.appendText(lastPart, chunk.content);
+                } else {
+                    this.pushTextPart(assistantMessage, chunk.content);
+                }
             }
         }
 
@@ -403,18 +433,15 @@ export class SessionTaskProjection {
             if (chunk.textPhase && part?.type === 'text' && !part.phase) {
                 part.phase = chunk.textPhase;
             }
-            this.currentTextPhase = undefined;
-            this.activeTextPartId = undefined;
+            this.closeTextBlock();
         }
 
         if (chunk.toolEvent) {
-            this.currentTextPhase = undefined;
-            this.activeTextPartId = undefined;
+            this.closeTextBlock();
             this.handleToolEvent(assistantMessage, chunk.toolEvent);
         }
         if (chunk.done) {
-            this.currentTextPhase = undefined;
-            this.activeTextPartId = undefined;
+            this.closeTextBlock();
         }
 
         this.touch();

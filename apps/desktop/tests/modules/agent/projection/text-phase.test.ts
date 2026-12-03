@@ -71,4 +71,28 @@ describe('user watches the provider text phase decide when work can fold', () =>
             { type: 'text', content: 'Final answer', phase: 'final_answer' },
         ]);
     });
+
+    it('user keeps adjacent commentary and final-answer blocks as separate parts', () => {
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'commentary',
+        });
+        projection.handleChunk({ content: 'Checking the file', done: false });
+        projection.handleChunk({ content: '', done: false, textState: 'end' });
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'start',
+            textPhase: 'final_answer',
+        });
+        projection.handleChunk({ content: 'Final answer', done: false });
+        projection.handleChunk({ content: '', done: false, textState: 'end' });
+
+        expect(snapshot.sessionHistory[1]!.parts).toMatchObject([
+            { type: 'text', content: 'Checking the file', phase: 'commentary' },
+            { type: 'text', content: 'Final answer', phase: 'final_answer' },
+        ]);
+    });
 });
