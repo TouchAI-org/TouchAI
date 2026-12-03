@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import type { SessionMessage, ToolCallInfo } from '@/app/api/agent/history';
+import { SHOW_WIDGET_TOOL_NAME } from '@/app/api/tools/widgets';
 import { setLocale } from '@/i18n';
 import type { TaskViewSnapshot } from '@/modules/agent/contracts';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
@@ -104,7 +105,6 @@ describe('given work has not completed successfully', () => {
         const projection = createAgentProjection(snapshot, () => {});
         projection.bootstrap([], 'Check the file', []);
         projection.handleChunk({ reasoning: 'Checking the file', content: '', done: false });
-        projection.handleChunk({ content: 'Partial answer', done: false });
         const message = () => structuredClone(snapshot.sessionHistory[1]!);
         return { snapshot, projection, message };
     }
@@ -128,6 +128,10 @@ describe('given work has not completed successfully', () => {
             const wrapper = render(message());
             await expectLockedOpen(wrapper);
 
+            projection.handleChunk({ content: 'Partial answer', done: false });
+            await wrapper.setProps({ message: message() });
+            expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+
             await vi.advanceTimersByTimeAsync(6_000);
             if (status === 'failed') projection.markFailed('Connection lost', undefined, 6_000);
             else projection.markCancelled(6_000);
@@ -141,6 +145,93 @@ describe('given work has not completed successfully', () => {
             await expectLockedOpen(render(message()));
         }
     );
+
+    it('user sees work folded when answer text starts and can reopen it while the answer streams', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(ANSWER_TIME);
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+        await expectLockedOpen(wrapper);
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        projection.handleChunk({ content: 'Final answer', done: false });
+        await wrapper.setProps({ message: message() });
+
+        const trigger = wrapper.get('[data-run-trigger]');
+        expect(trigger.attributes('aria-expanded')).toBe('false');
+        expect(trigger.attributes('aria-disabled')).toBeUndefined();
+        expect(trigger.find('svg').exists()).toBe(true);
+        expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
+        expect(wrapper.get('.markdown[data-final="false"]').text()).toBe('Final answer');
+
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(wrapper.get('[data-run-label]').text()).toBe('已用时 5 秒');
+        await trigger.trigger('click');
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+        projection.handleChunk({ content: ' continues', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.text()).toContain('Final answer continues');
+
+        projection.markCompleted(5_000);
+        await wrapper.setProps({ message: message() });
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('[data-run-label]').text()).toBe('用时 5 秒');
+    });
+
+    it('user sees resumed tool work reopen and the next answer fold it again', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+        projection.handleChunk({ content: 'I will check one more file', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            toolEvent: {
+                type: 'call_start',
+                callId: 'next-call',
+                toolName: 'read_file',
+                namespacedName: 'read_file',
+                source: 'builtin',
+                arguments: {},
+            },
+        });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            toolEvent: {
+                type: 'call_end',
+                callId: 'next-call',
+                result: 'File checked',
+                isError: false,
+                durationMs: 1_000,
+            },
+        });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+
+        projection.handleChunk({ content: 'All files checked', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.text()).toContain('All files checked');
+    });
+
+    it('user keeps finished reasoning open until nonempty answer text arrives', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+        projection.handleChunk({ content: ' \n', done: false });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+
+        projection.handleChunk({ content: 'Answer', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+    });
 
     it('user keeps an interrupted attempt open when a retry later succeeds', async () => {
         const { projection, snapshot, message } = startRun();
@@ -175,6 +266,7 @@ describe('given work has not completed successfully', () => {
         'user keeps earlier work open during a priority split and folds it only when the task is completed (%s)',
         async (status) => {
             const { projection, snapshot, message } = startRun();
+            projection.handleChunk({ content: 'Checking the file', done: false });
             const wrapper = render(message());
             snapshot.pendingUserMessages = [
                 {
@@ -228,6 +320,49 @@ describe('given work has not completed successfully', () => {
         await expectLockedOpen(wrapper);
         expect(wrapper.text()).toContain('Still investigating');
         expect(wrapper.text()).toContain('Connection lost');
+    });
+
+    it('user keeps reasoning open until answer text follows a hidden widget tool', async () => {
+        const pendingTool = toolCall({
+            namespacedName: SHOW_WIDGET_TOOL_NAME,
+            status: 'executing',
+        });
+        const wrapper = render({
+            isStreaming: true,
+            runStatus: 'running',
+            parts: [
+                { id: 'r1', type: 'reasoning', content: 'Preparing the chart', isStreaming: false },
+                { id: 't1', type: 'text', content: 'Here is the chart' },
+                { id: 'c1', type: 'tool_call', toolCall: pendingTool },
+            ],
+        });
+        await expectLockedOpen(wrapper);
+
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [
+                    ...wrapper.props('message').parts.slice(0, 2),
+                    {
+                        id: 'c1',
+                        type: 'tool_call',
+                        toolCall: { ...pendingTool, status: 'completed' },
+                    },
+                ],
+            },
+        });
+        await expectLockedOpen(wrapper);
+
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [
+                    ...wrapper.props('message').parts,
+                    { id: 't2', type: 'text', content: 'The chart is ready' },
+                ],
+            },
+        });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
     });
 });
 
@@ -712,8 +847,7 @@ describe('user folds the finished work process into one summary row', () => {
             ],
         });
 
-        const trigger = wrapper.get('[data-run-trigger]');
-        const time = trigger.get('[data-run-time]');
+        const time = wrapper.get('[data-run-time]');
         expect(time.text()).toBe('20:17');
     });
 

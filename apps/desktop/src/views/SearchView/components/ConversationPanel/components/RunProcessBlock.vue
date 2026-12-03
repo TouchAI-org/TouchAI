@@ -2,36 +2,45 @@
 
 <template>
     <div data-run-process>
-        <button
-            type="button"
-            class="group/run flex w-full min-w-0 items-center gap-1 border-b border-border-subtle/50 py-2 text-left font-serif text-message-meta leading-relaxed text-message-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong aria-disabled:cursor-default"
-            :aria-expanded="isExpanded"
-            :aria-controls="contentId"
-            :aria-disabled="!canCollapse || undefined"
-            data-run-trigger
-            @click="toggleExpanded"
+        <div
+            class="group/run flex w-full min-w-0 cursor-pointer items-center gap-1 border-b border-border-subtle/50 font-serif text-message-meta leading-relaxed text-message-muted"
+            data-run-row
         >
-            <span class="min-w-0 truncate" data-run-label data-no-i18n="true" translate="no">
-                {{ label }}
-            </span>
-            <AppIcon
-                v-if="canCollapse"
-                name="chevron-right"
-                aria-hidden="true"
-                class="size-3.5 shrink-0 translate-y-px text-message-action transition-transform"
-                :class="{ 'rotate-90': isExpanded }"
-            />
+            <button
+                type="button"
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-1 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong"
+                :aria-expanded="isExpanded"
+                :aria-controls="contentId"
+                :aria-disabled="!canCollapse || undefined"
+                data-run-trigger
+                @click="toggleExpanded"
+            >
+                <span class="min-w-0 truncate" data-run-label data-no-i18n="true" translate="no">
+                    {{ label }}
+                </span>
+                <AppIcon
+                    v-if="canCollapse"
+                    name="chevron-right"
+                    aria-hidden="true"
+                    class="size-3.5 shrink-0 translate-y-px text-message-action transition-transform"
+                    :class="{ 'rotate-90': isExpanded }"
+                />
+            </button>
             <span
-                class="ml-auto shrink-0 pl-3 text-caption text-message-muted opacity-0 transition-opacity group-hover/run:opacity-100 group-focus-visible/run:opacity-100"
+                class="ml-auto shrink-0 cursor-text pl-3 text-caption text-message-muted opacity-0 transition-opacity select-text group-hover/run:opacity-100 group-has-focus-visible/run:opacity-100"
                 data-run-time
                 data-no-i18n="true"
                 translate="no"
             >
                 {{ timeText }}
             </span>
-        </button>
+        </div>
 
-        <MotionCollapse :open="isExpanded" lazy>
+        <MotionCollapse
+            :open="isExpanded"
+            :data-run-answer-streaming="isAnswerStreaming || undefined"
+            lazy
+        >
             <div :id="contentId" class="mt-2 grid gap-3" data-run-body>
                 <slot />
             </div>
@@ -49,9 +58,9 @@
     import { formatTime } from '@/i18n/format';
 
     const props = defineProps<{
-        /** The run is still active: keep the process open and refresh elapsed time. */
         isStreaming: boolean;
         isCompleted: boolean;
+        isAnswerStreaming?: boolean;
         startedAt?: number;
         endedAt?: number;
         /** Whole-turn duration recorded when the turn settled. */
@@ -62,7 +71,9 @@
 
     const { windowVisible } = useMotion();
     const contentId = useId();
-    const canCollapse = computed(() => !props.isStreaming && props.isCompleted);
+    const canCollapse = computed(() =>
+        props.isStreaming ? props.isAnswerStreaming === true : props.isCompleted
+    );
     const isExpanded = ref(!canCollapse.value);
     const now = ref(Date.now());
     const finishedAt = ref<number | undefined>(props.endedAt);
@@ -200,6 +211,11 @@
 </script>
 
 <style scoped>
+    .t-acc-panel[data-run-answer-streaming='true'][data-open='false'],
+    .t-acc-panel[data-run-answer-streaming='true'][data-open='false'] :deep(.t-acc-panel-inner) {
+        transition: none;
+    }
+
     [data-run-process] :deep(.tool-call-log-line) {
         color: var(--color-message-muted);
         font-size: var(--text-message-meta);

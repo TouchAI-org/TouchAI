@@ -17,6 +17,7 @@
                             v-if="showRunProcess"
                             :is-streaming="isStreaming"
                             :is-completed="message.runStatus === 'completed'"
+                            :is-answer-streaming="isAnswerStreaming"
                             :started-at="runTiming.startedAt"
                             :ended-at="runTiming.endedAt"
                             :duration-ms="runTiming.durationMs"
@@ -389,6 +390,23 @@
         };
     });
     const isStreaming = computed(() => Boolean(props.message.isStreaming));
+    const isAnswerStreaming = computed(
+        () =>
+            isStreaming.value &&
+            runSections.value.run.length > 0 &&
+            splitAssistantRun(props.message.parts).tail.some(
+                (part) => part.type === 'text' && part.content.trim().length > 0
+            ) &&
+            !props.message.parts.some(
+                (part) =>
+                    (part.type === 'reasoning' && part.isStreaming) ||
+                    (part.type === 'tool_call' &&
+                        (part.toolCall.status === 'executing' ||
+                            part.toolCall.status === 'awaiting_approval')) ||
+                    (part.type === 'context_compaction' && part.state === 'compacting')
+            ) &&
+            !props.message.approvals?.some((approval) => approval.status === 'pending')
+    );
     const showMessageActions = computed(() => {
         return !props.message.isStreaming && !isRequestStateMessage.value;
     });
