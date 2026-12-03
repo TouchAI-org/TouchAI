@@ -251,8 +251,7 @@
         padding: 0.25rem 0.375rem;
         color: var(--color-gray-500);
         font-family: var(--font-serif), serif;
-        /* Match the 0.9em tool-call log verb in the surrounding 15px message. */
-        font-size: 0.9em;
+        font-size: var(--text-message-meta);
         font-weight: 400;
         line-height: 1.5;
         text-align: left;
