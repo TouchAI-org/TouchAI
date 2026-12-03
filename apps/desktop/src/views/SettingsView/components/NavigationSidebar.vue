@@ -459,7 +459,7 @@
                     type="button"
                     :data-testid="`settings-nav-${item.id}`"
                     :class="[
-                        't-press t-sidebar-item group flex h-10 cursor-pointer items-center rounded-control text-left text-compact font-normal',
+                        'settings-navigation-item t-press t-sidebar-item group relative flex h-10 cursor-pointer items-center rounded-control text-left text-compact font-normal',
                         isCollapsed
                             ? 'mx-auto w-10 justify-center gap-0 px-0'
                             : 'w-full justify-start gap-2.5 px-3',
@@ -467,6 +467,7 @@
                             ? 'bg-surface-selected text-text-heading'
                             : 'text-text-primary hover:bg-surface-hover-soft hover:text-text-heading',
                     ]"
+                    :aria-current="activeSection === item.id ? 'page' : undefined"
                     @click="handleNavigate(item.id)"
                     @mouseenter="prefetchSection(item.id)"
                     @focus="prefetchSection(item.id)"
@@ -554,6 +555,23 @@
 </template>
 
 <style scoped>
+    .settings-navigation-item:focus-visible {
+        background-image: none;
+    }
+
+    .settings-navigation-item:focus-visible .settings-sidebar-nav-label {
+        text-decoration-line: underline;
+        text-underline-offset: calc(var(--spacing) / 2);
+    }
+
+    [data-collapsed='true'] .settings-navigation-item:focus-visible::after {
+        position: absolute;
+        bottom: var(--spacing);
+        width: calc(var(--spacing) * 4);
+        border-bottom: thin solid currentColor;
+        content: '';
+    }
+
     .settings-sidebar-label {
         display: inline-block;
         min-width: 0;

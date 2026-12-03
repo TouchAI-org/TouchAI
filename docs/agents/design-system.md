@@ -77,6 +77,12 @@ from the canvas, and remains the base for default form inputs. The settings shel
 and sidebar use the same light-paper canvas as the main window; their content stays
 on raised warm-white surfaces. Usage summary and detail cards share the translucent
 metric surface so chart, ranking, and loading states do not introduce a second fill.
+Model and session rankings stack vertically, with each list fitting its populated
+rows up to four visible entries before scrolling.
+Settings navigation keeps its selected fill during keyboard focus; an underline
+beneath the label (or collapsed icon) marks focus without stacking another tint.
+The provider sidebar holds its search field and model-information refresh above the list, with matching native gutters
+on both edges of the toolbar, rows and footer.
 User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
 to remain distinct against the paper canvas. Filled form inputs use light tea
 (`#f3f2ee`) within white panels.

@@ -5,7 +5,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import LoadingState from '@components/LoadingState.vue';
-    import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert.ts';
@@ -880,11 +879,14 @@
             :providers="providers"
             :selected-provider-id="selectedProviderId"
             :default-model-provider-ids="defaultModelProviderIds"
+            :updating-metadata="updatingMetadata"
+            :metadata-updated-text="metadataUpdatedText"
             @select="selectProvider"
             @toggle-enabled="toggleProviderEnabled"
             @add-custom="handleAddCustomProvider"
             @validation-error="handleValidationError"
             @context-menu="handleProviderContextMenu"
+            @refresh-metadata="refreshMetadata(true)"
         />
 
         <div
@@ -982,25 +984,6 @@
                         @set-default="handleSetDefaultModel"
                         @refresh="handleRefreshModels"
                     />
-
-                    <section class="space-y-4" data-settings-search-target="model-database">
-                        <h2 class="settings-section-title">
-                            {{ t('settings.dataManagement.modelDatabase') }}
-                        </h2>
-                        <SettingsRow
-                            control-width="auto"
-                            :label="t('settings.dataManagement.modelDatabaseDescription')"
-                            :description="metadataUpdatedText"
-                        >
-                            <Button
-                                variant="outline-neutral"
-                                :disabled="updatingMetadata"
-                                @click="refreshMetadata(true)"
-                            >
-                                {{ t('common.update') }}
-                            </Button>
-                        </SettingsRow>
-                    </section>
                 </div>
             </div>
         </div>
