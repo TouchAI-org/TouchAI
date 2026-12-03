@@ -2,7 +2,6 @@
 
 import type {
     ContextCompactionMessagePart,
-    TextMessagePart,
     ToolApprovalInfo,
     ToolCallInfo,
     WidgetInfo,
@@ -24,7 +23,6 @@ export type RenderedMessagePart =
           id: string;
           type: 'text';
           content: string;
-          phase?: TextMessagePart['phase'];
           privacyAnnotations: PrivacyReviewAnnotation[];
       }
     | {

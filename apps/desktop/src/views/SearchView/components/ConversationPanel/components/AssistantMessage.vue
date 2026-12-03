@@ -304,7 +304,6 @@
                         id: part.id,
                         type: 'text',
                         content: normalizeContent(part.content),
-                        ...(part.phase ? { phase: part.phase } : {}),
                         privacyAnnotations: privacy.privacyFilterSettings.enabled
                             ? privacy
                                   .selectRestoredPrivacyAnnotations(part.id, part.content)

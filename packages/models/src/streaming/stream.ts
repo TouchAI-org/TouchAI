@@ -42,11 +42,9 @@ function mergeProviderOptions(
     return merged;
 }
 
-const TEXT_PHASES: ReadonlySet<string> = new Set<AiTextPhase>([
-    'commentary',
-    'partial_answer',
-    'final_answer',
-]);
+function isTextPhase(value: unknown): value is AiTextPhase {
+    return value === 'commentary' || value === 'partial_answer' || value === 'final_answer';
+}
 
 /**
  * Read the provider-declared text phase without assuming one provider key.
@@ -63,8 +61,8 @@ function readTextPhase(providerMetadata: unknown): AiTextPhase | undefined {
 
     for (const options of Object.values(normalized)) {
         const phase = options.phase;
-        if (typeof phase === 'string' && TEXT_PHASES.has(phase)) {
-            return phase as AiTextPhase;
+        if (isTextPhase(phase)) {
+            return phase;
         }
     }
 

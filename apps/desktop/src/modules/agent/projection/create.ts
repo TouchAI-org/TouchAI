@@ -66,6 +66,7 @@ export class SessionTaskProjection {
     private lastCheckpointPresentation: CheckpointPresentation | null = null;
     private runStartedAt?: number;
     private currentTextPhase?: AiTextPhase;
+    private activeTextPartId?: string;
     private readonly runMessageIds = new Set<string>();
 
     private readonly widgets: ProjectionWidgets;
@@ -342,12 +343,14 @@ export class SessionTaskProjection {
 
         if (chunk.reasoningState === 'start') {
             this.currentTextPhase = undefined;
+            this.activeTextPartId = undefined;
             this.finishReasoningPart(assistantMessage);
             assistantMessage.parts.push(createReasoningPart('', true));
         }
 
         if (chunk.reasoning) {
             this.currentTextPhase = undefined;
+            this.activeTextPartId = undefined;
             this.reasoning += chunk.reasoning;
             assistantMessage.reasoning = this.reasoning;
             const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
@@ -370,10 +373,7 @@ export class SessionTaskProjection {
 
         if (chunk.textState === 'start') {
             this.currentTextPhase = chunk.textPhase;
-            const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
-            if (chunk.textPhase && lastPart?.type === 'text') {
-                lastPart.phase = chunk.textPhase;
-            }
+            this.activeTextPartId = undefined;
         }
 
         if (chunk.content) {
@@ -381,6 +381,7 @@ export class SessionTaskProjection {
             assistantMessage.content = this.response;
             const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
             if (lastPart && lastPart.type === 'text') {
+                this.activeTextPartId = lastPart.id;
                 if (this.currentTextPhase && !lastPart.phase) {
                     lastPart.phase = this.currentTextPhase;
                 }
@@ -389,25 +390,31 @@ export class SessionTaskProjection {
                 this.onTextAppended?.({ partId: lastPart.id, offset, content: chunk.content });
             } else {
                 const part = createTextPart(chunk.content, this.currentTextPhase);
+                this.activeTextPartId = part.id;
                 assistantMessage.parts.push(part);
                 this.onTextAppended?.({ partId: part.id, offset: 0, content: chunk.content });
             }
         }
 
         if (chunk.textState === 'end') {
-            const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
-            if (chunk.textPhase && lastPart?.type === 'text') {
-                lastPart.phase = chunk.textPhase;
+            const part = assistantMessage.parts.find(
+                (candidate) => candidate.id === this.activeTextPartId
+            );
+            if (chunk.textPhase && part?.type === 'text' && !part.phase) {
+                part.phase = chunk.textPhase;
             }
             this.currentTextPhase = undefined;
+            this.activeTextPartId = undefined;
         }
 
         if (chunk.toolEvent) {
             this.currentTextPhase = undefined;
+            this.activeTextPartId = undefined;
             this.handleToolEvent(assistantMessage, chunk.toolEvent);
         }
         if (chunk.done) {
             this.currentTextPhase = undefined;
+            this.activeTextPartId = undefined;
         }
 
         this.touch();
