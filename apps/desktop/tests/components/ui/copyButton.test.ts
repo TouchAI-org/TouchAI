@@ -3,11 +3,6 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
-const TooltipStub = {
-    props: ['text'],
-    template: '<slot />',
-};
-
 const AppIconStub = {
     props: ['name'],
     template: '<svg :data-icon="name" />',
@@ -23,7 +18,6 @@ function renderCopyButton(copy: () => Promise<boolean>) {
         global: {
             stubs: {
                 AppIcon: AppIconStub,
-                Tooltip: TooltipStub,
             },
         },
     });
@@ -44,6 +38,8 @@ describe('user copies content from a copy control', () => {
 
         expect(copy).toHaveBeenCalledOnce();
         expect(wrapper.get('button').attributes('aria-label')).toBe('Copied');
+        expect(wrapper.get('button').attributes('title')).toBeUndefined();
+        expect(wrapper.get('button').attributes('data-tooltip-state')).toBeUndefined();
         expect(wrapper.get('[role="status"]').text()).toBe('Copied');
 
         await vi.advanceTimersByTimeAsync(1999);

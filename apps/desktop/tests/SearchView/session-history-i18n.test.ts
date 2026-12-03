@@ -60,9 +60,11 @@ describe('user opens the session history', () => {
         expect(wrapper.text()).toContain('Today');
         expect(wrapper.text()).toContain('Untitled session');
         expect(wrapper.get('input').attributes('placeholder')).toBe('Search titles or messages');
-        expect(
-            wrapper.find('.history-session-status-indicator').attributes('aria-description')
-        ).toBe('Session is waiting for tool approval');
+        const status = wrapper.find('.history-session-status-indicator');
+        expect(status.attributes('aria-label')).toBe('Session is waiting for tool approval');
+        expect(status.attributes('aria-description')).toBeUndefined();
+        expect(status.attributes('title')).toBeUndefined();
+        expect(status.attributes('data-tooltip-state')).toBeUndefined();
     });
 
     it('user updates status titles after switching locale without remounting', async () => {
@@ -96,16 +98,16 @@ describe('user opens the session history', () => {
             },
         });
 
-        expect(
-            wrapper.find('.history-session-status-indicator').attributes('aria-description')
-        ).toBe('会话已完成，点击后会隐藏该状态');
+        expect(wrapper.find('.history-session-status-indicator').attributes('aria-label')).toBe(
+            '会话已完成，点击后会隐藏该状态'
+        );
 
         setLocale('en-US');
         await nextTick();
 
-        expect(
-            wrapper.find('.history-session-status-indicator').attributes('aria-description')
-        ).toBe('Session completed. Open it to hide this status');
+        expect(wrapper.find('.history-session-status-indicator').attributes('aria-label')).toBe(
+            'Session completed. Open it to hide this status'
+        );
     });
 
     it('user uses keyed translations for every session status title', () => {
@@ -195,7 +197,7 @@ describe('user opens the session history', () => {
         expect(
             wrapper
                 .findAll('.history-session-status-indicator')
-                .map((indicator) => indicator.attributes('aria-description'))
+                .map((indicator) => indicator.attributes('aria-label'))
         ).toEqual([
             'Session is generating content',
             'Session is waiting for tool approval',

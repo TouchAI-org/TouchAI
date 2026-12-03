@@ -1,8 +1,6 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import { Tooltip } from '@components/ui/tooltip';
-
     defineOptions({
         name: 'UiToolPanel',
     });
@@ -32,7 +30,6 @@
         tone?: StatusTone;
         pulse?: boolean;
         duration?: string;
-        titleAttribute?: string;
         iconClass?: string;
         toggleClass?: string;
         statusClass?: string;
@@ -48,7 +45,6 @@
         tone: 'neutral',
         pulse: false,
         duration: '',
-        titleAttribute: '',
         iconClass: '',
         toggleClass: '',
         statusClass: '',
@@ -69,52 +65,50 @@
 
 <template>
     <Card variant="raised" padding="none" :class="['tool-panel', props.class]">
-        <Tooltip as-child :text="props.titleAttribute || undefined">
-            <button
-                type="button"
-                :class="['tool-panel__toggle', props.toggleClass]"
-                :aria-expanded="props.expanded"
-                @click="toggle"
-            >
-                <span class="tool-panel__title">
-                    <AppIcon :name="props.icon" :class="['tool-panel__icon', props.iconClass]" />
-                    <span class="tool-panel__identity">
-                        <span class="tool-panel__label">
-                            <slot name="title">{{ props.title }}</slot>
-                        </span>
-                        <span v-if="$slots.meta" class="tool-panel__source">
-                            <slot name="meta" />
-                        </span>
+        <button
+            type="button"
+            :class="['tool-panel__toggle', props.toggleClass]"
+            :aria-expanded="props.expanded"
+            @click="toggle"
+        >
+            <span class="tool-panel__title">
+                <AppIcon :name="props.icon" :class="['tool-panel__icon', props.iconClass]" />
+                <span class="tool-panel__identity">
+                    <span class="tool-panel__label">
+                        <slot name="title">{{ props.title }}</slot>
+                    </span>
+                    <span v-if="$slots.meta" class="tool-panel__source">
+                        <slot name="meta" />
                     </span>
                 </span>
-                <span class="tool-panel__meta">
-                    <StatusPill
-                        v-if="props.statusText"
-                        appearance="text"
-                        :tone="props.tone"
-                        :pulse="props.pulse"
-                        :class="props.statusClass"
-                    >
-                        {{ props.statusText }}
-                    </StatusPill>
-                    <span
-                        v-if="props.duration"
-                        :class="['tool-panel__duration', props.durationClass]"
-                        data-no-i18n="true"
-                        translate="no"
-                    >
-                        {{ props.duration }}
-                    </span>
-                    <AppIcon
-                        name="chevron-right"
-                        :class="[
-                            'tool-panel__arrow',
-                            { 'tool-panel__arrow--expanded': props.expanded },
-                        ]"
-                    />
+            </span>
+            <span class="tool-panel__meta">
+                <StatusPill
+                    v-if="props.statusText"
+                    appearance="text"
+                    :tone="props.tone"
+                    :pulse="props.pulse"
+                    :class="props.statusClass"
+                >
+                    {{ props.statusText }}
+                </StatusPill>
+                <span
+                    v-if="props.duration"
+                    :class="['tool-panel__duration', props.durationClass]"
+                    data-no-i18n="true"
+                    translate="no"
+                >
+                    {{ props.duration }}
                 </span>
-            </button>
-        </Tooltip>
+                <AppIcon
+                    name="chevron-right"
+                    :class="[
+                        'tool-panel__arrow',
+                        { 'tool-panel__arrow--expanded': props.expanded },
+                    ]"
+                />
+            </span>
+        </button>
 
         <MotionCollapse :open="props.expanded" lazy>
             <div

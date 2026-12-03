@@ -3,7 +3,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
-    import { Tooltip } from '@components/ui/tooltip';
 
     import { t } from '@/i18n';
 
@@ -28,25 +27,21 @@
         >
             {{ t('settings.ai.setDefaultAction') }}
         </Button>
-        <Tooltip as-child :text="t('common.edit')">
-            <Button
-                variant="ghost-neutral"
-                class="h-7 w-7 rounded-md"
-                :aria-label="t('common.edit')"
-                @click="emit('edit')"
-            >
-                <AppIcon name="edit" class="h-4 w-4" />
-            </Button>
-        </Tooltip>
-        <Tooltip as-child :text="t('common.delete')">
-            <Button
-                variant="ghost-neutral"
-                class="h-7 w-7 rounded-md"
-                :aria-label="t('common.delete')"
-                @click="emit('delete')"
-            >
-                <AppIcon name="delete" class="h-4 w-4" />
-            </Button>
-        </Tooltip>
+        <Button
+            variant="ghost-neutral"
+            class="h-7 w-7 rounded-md"
+            :aria-label="t('common.edit')"
+            @click="emit('edit')"
+        >
+            <AppIcon name="edit" class="h-4 w-4" />
+        </Button>
+        <Button
+            variant="ghost-neutral"
+            class="h-7 w-7 rounded-md"
+            :aria-label="t('common.delete')"
+            @click="emit('delete')"
+        >
+            <AppIcon name="delete" class="h-4 w-4" />
+        </Button>
     </div>
 </template>

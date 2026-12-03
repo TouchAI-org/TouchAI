@@ -8,6 +8,7 @@
     import { Input } from '@components/ui/input';
     import { SegmentedControl } from '@components/ui/segmented-control';
     import { Switch } from '@components/ui/switch';
+    import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, ref, watch } from 'vue';
@@ -211,12 +212,13 @@
                 class="absolute flex min-w-0 items-center gap-1.5"
                 style="left: 90px; top: 18px; right: 100px"
             >
-                <h3
-                    class="min-w-0 truncate text-compact leading-5 font-medium text-settings-text"
-                    :title="label"
-                >
-                    {{ label }}
-                </h3>
+                <Tooltip as-child :text="label" when-truncated>
+                    <h3
+                        class="min-w-0 truncate text-compact leading-5 font-medium text-settings-text"
+                    >
+                        {{ label }}
+                    </h3>
+                </Tooltip>
                 <AnimatePresence :initial="false">
                     <motion.span
                         v-if="!editing && quota"
@@ -252,7 +254,6 @@
                     :transition="contentEnterTransition"
                     class="absolute m-0 line-clamp-2 overflow-hidden text-caption whitespace-pre-line text-settings-text"
                     style="left: 98px; top: 48px; right: 100px"
-                    :title="description"
                 >
                     {{ description }}
                 </motion.p>

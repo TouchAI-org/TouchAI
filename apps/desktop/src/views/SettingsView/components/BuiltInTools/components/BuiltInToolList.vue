@@ -3,7 +3,6 @@
 <script setup lang="ts">
     import EmptyState from '@components/EmptyState.vue';
     import { Switch } from '@components/ui/switch';
-    import { Tooltip } from '@components/ui/tooltip';
     import { computed } from 'vue';
 
     import { t } from '@/i18n';
@@ -65,16 +64,14 @@
                         {{ getBuiltInToolSummary(tool.tool_id, tool.description) }}
                     </p>
                 </div>
-                <Tooltip as-child :text="t('settings.builtInTools.toggleEnabled')">
-                    <Switch
-                        :aria-label="t('settings.builtInTools.toggleEnabled')"
-                        size="sm"
-                        class="mt-0.5"
-                        :model-value="tool.enabled === 1"
-                        :disabled="togglingToolIds?.has(tool.id)"
-                        @update:model-value="emit('toggle-enabled', tool.id, !tool.enabled)"
-                    />
-                </Tooltip>
+                <Switch
+                    :aria-label="t('settings.builtInTools.toggleEnabled')"
+                    size="sm"
+                    class="mt-0.5"
+                    :model-value="tool.enabled === 1"
+                    :disabled="togglingToolIds?.has(tool.id)"
+                    @update:model-value="emit('toggle-enabled', tool.id, !tool.enabled)"
+                />
             </div>
         </div>
     </div>

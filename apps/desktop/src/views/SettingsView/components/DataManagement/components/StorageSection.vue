@@ -309,7 +309,6 @@
                             type="button"
                             class="flex w-full min-w-0 items-center justify-between gap-2 rounded-action px-2 py-1.5 text-left enabled:hover:bg-surface-hover"
                             :class="{ 'bg-surface-hover': activeKey === category.key }"
-                            :title="`${tp('settings.storage.files', category.fileCount)} · ${shareOf(category.value)}`"
                             :aria-description="`${tp('settings.storage.files', category.fileCount)} · ${shareOf(category.value)}`"
                             :disabled="category.value === 0"
                             :data-settings-search-target="

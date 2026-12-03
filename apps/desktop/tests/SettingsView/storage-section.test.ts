@@ -250,7 +250,7 @@ describe('given storage contains unused files and retained user data', () => {
         expect(chart.get('ul').findAll('li')).toHaveLength(9);
         expect(view.find('summary').exists()).toBe(false);
         const browser = chart.get('[data-testid=settings-storage-category-browser]');
-        expect(browser.get('button').attributes('title')).toContain('5 files');
+        expect(browser.get('button').attributes('aria-description')).toContain('5 files');
         expect(browser.text()).toContain('40 MB');
         expect(browser.text()).not.toContain('32.3%');
         await chart
@@ -304,7 +304,9 @@ describe('given storage contains unused files and retained user data', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(view.get('figure svg + div').text()).toContain('122 MB');
         expect(
-            view.get('[data-testid=settings-storage-category-temporary] button').attributes('title')
+            view
+                .get('[data-testid=settings-storage-category-temporary] button')
+                .attributes('aria-description')
         ).toContain('0 files');
     });
 

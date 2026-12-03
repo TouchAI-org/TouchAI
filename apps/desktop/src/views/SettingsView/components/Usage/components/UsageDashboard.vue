@@ -233,14 +233,12 @@
                 label: t('settings.usage.metric.ttft'),
                 value: formatDuration(value.meanTtftMs),
                 unit: '',
-                note: t('settings.usage.metric.ttftNote'),
             },
             {
                 key: 'ttftP90',
                 label: t('settings.usage.metric.firstText'),
                 value: formatDuration(value.meanFirstTextMs ?? null),
                 unit: '',
-                note: t('settings.usage.metric.firstTextNote'),
             },
             {
                 key: 'rpm',
@@ -741,20 +739,20 @@
             v-if="secondaryMetrics.length"
             class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7"
         >
-            <Tooltip v-for="item in secondaryMetrics" :key="item.key" as-child :text="item.note">
-                <div
-                    :data-testid="`settings-usage-metric-${item.key}`"
-                    class="flex min-w-0 flex-col gap-0.5 rounded-action bg-metric-surface/80 px-3 py-2"
-                >
-                    <span class="truncate text-caption text-text-tertiary">{{ item.label }}</span>
-                    <span class="truncate text-compact text-text-heading tabular-nums">
-                        {{ item.value }}
-                        <span v-if="item.unit" class="ml-0.5 text-caption text-text-tertiary">
-                            {{ item.unit }}
-                        </span>
+            <div
+                v-for="item in secondaryMetrics"
+                :key="item.key"
+                :data-testid="`settings-usage-metric-${item.key}`"
+                class="flex min-w-0 flex-col gap-0.5 rounded-action bg-metric-surface/80 px-3 py-2"
+            >
+                <span class="truncate text-caption text-text-tertiary">{{ item.label }}</span>
+                <span class="truncate text-compact text-text-heading tabular-nums">
+                    {{ item.value }}
+                    <span v-if="item.unit" class="ml-0.5 text-caption text-text-tertiary">
+                        {{ item.unit }}
                     </span>
-                </div>
-            </Tooltip>
+                </span>
+            </div>
         </div>
 
         <div class="mt-3 rounded-card bg-metric-surface/80 p-3">

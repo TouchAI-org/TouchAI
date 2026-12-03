@@ -3,7 +3,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, onBeforeUnmount, ref } from 'vue';
@@ -97,48 +96,46 @@
 </script>
 
 <template>
-    <Tooltip as-child :text="currentLabel">
-        <Button
-            :variant="buttonAppearance.variant"
-            :size="buttonAppearance.size"
-            :class="[buttonAppearance.class, buttonClass]"
-            :aria-label="currentLabel"
-            :aria-busy="copying"
-            :disabled="disabled"
-            data-copy-button
-            @click="handleCopy"
-        >
-            <AnimatePresence mode="wait" :initial="false">
-                <motion.span
-                    v-if="copied"
-                    key="copied"
-                    class="grid place-items-center text-status-success"
-                    :initial="{ opacity: 0, scale: 0.5 }"
-                    :animate="{ opacity: 1, scale: 1 }"
-                    :exit="{ opacity: 0, scale: 0.5 }"
-                    :transition="transitions.quick"
-                    aria-hidden="true"
-                    data-copy-state="copied"
-                >
-                    <AppIcon name="check" :class="iconClass" />
-                </motion.span>
-                <motion.span
-                    v-else
-                    key="copy"
-                    class="grid place-items-center"
-                    :initial="{ opacity: 0, scale: 0.5 }"
-                    :animate="{ opacity: 1, scale: 1 }"
-                    :exit="{ opacity: 0, scale: 0.5 }"
-                    :transition="transitions.quick"
-                    aria-hidden="true"
-                    data-copy-state="copy"
-                >
-                    <AppIcon name="copy" :class="iconClass" />
-                </motion.span>
-            </AnimatePresence>
-            <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-                {{ copied ? copiedLabel : '' }}
-            </span>
-        </Button>
-    </Tooltip>
+    <Button
+        :variant="buttonAppearance.variant"
+        :size="buttonAppearance.size"
+        :class="[buttonAppearance.class, buttonClass]"
+        :aria-label="currentLabel"
+        :aria-busy="copying"
+        :disabled="disabled"
+        data-copy-button
+        @click="handleCopy"
+    >
+        <AnimatePresence mode="wait" :initial="false">
+            <motion.span
+                v-if="copied"
+                key="copied"
+                class="grid place-items-center text-status-success"
+                :initial="{ opacity: 0, scale: 0.5 }"
+                :animate="{ opacity: 1, scale: 1 }"
+                :exit="{ opacity: 0, scale: 0.5 }"
+                :transition="transitions.quick"
+                aria-hidden="true"
+                data-copy-state="copied"
+            >
+                <AppIcon name="check" :class="iconClass" />
+            </motion.span>
+            <motion.span
+                v-else
+                key="copy"
+                class="grid place-items-center"
+                :initial="{ opacity: 0, scale: 0.5 }"
+                :animate="{ opacity: 1, scale: 1 }"
+                :exit="{ opacity: 0, scale: 0.5 }"
+                :transition="transitions.quick"
+                aria-hidden="true"
+                data-copy-state="copy"
+            >
+                <AppIcon name="copy" :class="iconClass" />
+            </motion.span>
+        </AnimatePresence>
+        <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {{ copied ? copiedLabel : '' }}
+        </span>
+    </Button>
 </template>

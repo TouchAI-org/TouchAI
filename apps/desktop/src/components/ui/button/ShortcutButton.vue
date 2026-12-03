@@ -1,7 +1,6 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import { Tooltip } from '@components/ui/tooltip';
     import { animate, cubicBezier, motion, useMotionValue, useTransform } from 'motion-v';
     import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
@@ -98,57 +97,54 @@
 </script>
 
 <template>
-    <Tooltip as-child :text="shortcut">
-        <Button
-            variant="chrome"
-            size="icon-sm"
-            class="group/shortcut relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0 hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface"
-            :class="[
-                expand === 'left' && 'flex-row-reverse',
-                emphasizePressed
-                    ? 'aria-pressed:bg-surface-selected'
-                    : 'aria-pressed:bg-shortcut-surface',
-            ]"
-            :aria-keyshortcuts="keyshortcuts"
+    <Button
+        variant="chrome"
+        size="icon-sm"
+        class="group/shortcut relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0 hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface"
+        :class="[
+            expand === 'left' && 'flex-row-reverse',
+            emphasizePressed
+                ? 'aria-pressed:bg-surface-selected'
+                : 'aria-pressed:bg-shortcut-surface',
+        ]"
+        :aria-keyshortcuts="keyshortcuts"
+    >
+        <motion.span
+            aria-hidden="true"
+            data-slot="shortcut-background"
+            class="pointer-events-none absolute inset-0 rounded-md bg-shortcut-surface"
+            :class="{ 'group-aria-pressed/shortcut:bg-surface-selected': emphasizePressed }"
+            :style="{ opacity: backgroundOpacity }"
+        />
+        <span
+            data-slot="shortcut-icon"
+            class="relative inline-flex size-7 shrink-0 items-center justify-center"
         >
-            <motion.span
-                aria-hidden="true"
-                data-slot="shortcut-background"
-                class="pointer-events-none absolute inset-0 rounded-md bg-shortcut-surface"
-                :class="{ 'group-aria-pressed/shortcut:bg-surface-selected': emphasizePressed }"
-                :style="{ opacity: backgroundOpacity }"
-            />
+            <slot />
+        </span>
+        <motion.span
+            v-if="shortcut"
+            aria-hidden="true"
+            data-slot="shortcut-label"
+            class="relative flex min-w-0 overflow-hidden"
+            :class="{ 'justify-end': expand === 'left' }"
+            :style="{ width, opacity }"
+        >
             <span
-                data-slot="shortcut-icon"
-                class="relative inline-flex size-7 shrink-0 items-center justify-center"
+                ref="labelRef"
+                class="flex w-max shrink-0 items-center"
+                :class="expand === 'left' ? 'pl-1.5' : 'pr-1.5'"
             >
-                <slot />
-            </span>
-            <motion.span
-                v-if="shortcut"
-                aria-hidden="true"
-                data-slot="shortcut-label"
-                class="relative flex min-w-0 overflow-hidden"
-                :class="{ 'justify-end': expand === 'left' }"
-                :style="{ width, opacity }"
-            >
-                <span
-                    ref="labelRef"
-                    class="flex w-max shrink-0 items-center"
-                    :class="expand === 'left' ? 'pl-1.5' : 'pr-1.5'"
+                <Badge
+                    as="kbd"
+                    variant="shortcut"
+                    :class="{
+                        'group-aria-pressed/shortcut:bg-surface-active-strong': emphasizePressed,
+                    }"
                 >
-                    <Badge
-                        as="kbd"
-                        variant="shortcut"
-                        :class="{
-                            'group-aria-pressed/shortcut:bg-surface-active-strong':
-                                emphasizePressed,
-                        }"
-                    >
-                        {{ shortcut }}
-                    </Badge>
-                </span>
-            </motion.span>
-        </Button>
-    </Tooltip>
+                    {{ shortcut }}
+                </Badge>
+            </span>
+        </motion.span>
+    </Button>
 </template>

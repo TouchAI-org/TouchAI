@@ -143,50 +143,47 @@
                 :class="['settings-scrollbar overflow-y-auto', loading ? 'opacity-60' : '']"
                 :style="{ height: boxHeight }"
             >
-                <Tooltip
+                <button
                     v-for="item in items"
                     :key="`${item.id ?? 'removed'}:${item.name}`"
-                    as-child
-                    :text="[item.name, subtitleOf(item)].filter(Boolean).join('\n')"
-                    :when-truncated="subtitleOf(item) ? undefined : '[data-ranking-name]'"
+                    type="button"
+                    :disabled="item.id === null"
+                    data-testid="settings-usage-ranking-row"
+                    class="flex w-full items-center gap-2.5 rounded-action px-2 text-left transition-colors"
+                    :class="
+                        item.id !== null && selectedId === item.id
+                            ? 'bg-surface-active'
+                            : 'hover:bg-surface-active'
+                    "
+                    :style="{ height: `${ROW_HEIGHT}px` }"
+                    :aria-pressed="item.id !== null && selectedId === item.id"
+                    :aria-description="subtitleOf(item) || undefined"
+                    @click="pick(item.id)"
                 >
-                    <button
-                        type="button"
-                        :disabled="item.id === null"
-                        data-testid="settings-usage-ranking-row"
-                        class="flex w-full items-center gap-2.5 rounded-action px-2 text-left transition-colors"
-                        :class="
-                            item.id !== null && selectedId === item.id
-                                ? 'bg-surface-active'
-                                : 'hover:bg-surface-active'
-                        "
-                        :style="{ height: `${ROW_HEIGHT}px` }"
-                        :aria-pressed="item.id !== null && selectedId === item.id"
-                        @click="pick(item.id)"
-                    >
+                    <Tooltip as-child :text="item.name" when-truncated>
                         <span
                             class="w-[42%] min-w-0 shrink-0 truncate text-[12.5px] text-text-heading"
                             data-ranking-name
                         >
                             {{ item.name }}
                         </span>
+                    </Tooltip>
 
+                    <div
+                        class="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-surface-selected"
+                    >
                         <div
-                            class="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-surface-selected"
-                        >
-                            <div
-                                class="h-full rounded-full bg-control"
-                                :style="{ width: barWidth(item) }"
-                            />
-                        </div>
+                            class="h-full rounded-full bg-control"
+                            :style="{ width: barWidth(item) }"
+                        />
+                    </div>
 
-                        <span
-                            class="w-14 shrink-0 text-right text-[12px] text-text-secondary tabular-nums"
-                        >
-                            {{ valueText(item) }}
-                        </span>
-                    </button>
-                </Tooltip>
+                    <span
+                        class="w-14 shrink-0 text-right text-[12px] text-text-secondary tabular-nums"
+                    >
+                        {{ valueText(item) }}
+                    </span>
+                </button>
             </div>
         </div>
     </section>

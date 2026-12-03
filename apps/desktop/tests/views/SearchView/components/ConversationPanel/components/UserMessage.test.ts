@@ -548,7 +548,9 @@ describe('UserMessage pending delivery', () => {
         const sendNow = wrapper.get('[data-testid="pending-message-send-now"]');
         expect(sendNow.text().trim()).toBe('');
         expect(sendNow.attributes('aria-label')).toBe('插队');
-        expect(sendNow.attributes('aria-description')).toBe('插队');
+        expect(sendNow.attributes('aria-description')).toBeUndefined();
+        expect(sendNow.attributes('title')).toBeUndefined();
+        expect(sendNow.attributes('data-tooltip-state')).toBeUndefined();
         const sendNowIcon = sendNow.get('[data-testid="app-icon"]');
         expect(sendNowIcon.attributes('data-name')).toBe('arrow-big-up');
         for (const testId of [

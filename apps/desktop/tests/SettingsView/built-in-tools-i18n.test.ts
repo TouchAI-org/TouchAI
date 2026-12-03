@@ -161,7 +161,10 @@ describe('given built-in settings use the current owners and active locale', () 
 
         expect(wrapper.text()).toContain('Execute terminal commands');
         expect(wrapper.text()).not.toContain('执行终端命令');
-        expect(wrapper.get('button').attributes('aria-description')).toBe('Enable/disable');
+        const toggle = wrapper.get('button[aria-label="Enable/disable"]');
+        expect(toggle.attributes('aria-description')).toBeUndefined();
+        expect(toggle.attributes('title')).toBeUndefined();
+        expect(toggle.attributes('data-tooltip-state')).toBeUndefined();
         expect(wrapper.get('p').classes()).toContain('break-words');
     });
 
@@ -223,7 +226,9 @@ describe('given built-in settings use the current owners and active locale', () 
         );
         const folderButtons = wrapper.findAll('button[aria-label="Choose folder"]');
         expect(folderButtons.length).toBeGreaterThan(0);
-        expect(folderButtons[0]?.attributes('aria-description')).toBe('Choose folder');
+        expect(folderButtons[0]?.attributes('aria-description')).toBeUndefined();
+        expect(folderButtons[0]?.attributes('title')).toBeUndefined();
+        expect(folderButtons[0]?.attributes('data-tooltip-state')).toBeUndefined();
     });
 
     it('user opens a persisted log and reads its date and content without internal metadata', async () => {

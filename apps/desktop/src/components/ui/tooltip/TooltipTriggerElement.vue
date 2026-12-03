@@ -8,7 +8,7 @@
 
 <template>
     <!-- A tooltip must not replace the checked/open state of its child control. -->
-    <Slot :ref="forwardRef" v-bind="$attrs" :data-tooltip-state="dataState">
+    <Slot :ref="forwardRef" v-bind="$attrs" :data-tooltip-state="dataState || undefined">
         <slot />
     </Slot>
 </template>

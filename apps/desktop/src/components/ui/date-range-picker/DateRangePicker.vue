@@ -90,7 +90,6 @@
             <PopoverTrigger
                 :disabled="disabled"
                 :aria-label="`${label}: ${displayValue}`"
-                :title="displayValue"
                 :data-testid="testId('trigger')"
                 class="t-control flex h-9 w-full items-center justify-between gap-2 rounded-control border border-transparent bg-surface-sunken px-3 py-2 text-left font-serif text-compact text-text-heading hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -117,7 +116,6 @@
                         :disabled="disabled"
                         :aria-pressed="preset === option.value"
                         :aria-label="option.label"
-                        :title="option.label"
                         :data-testid="testId(option.value)"
                         data-preset
                         @click="choosePreset(option.value)"
