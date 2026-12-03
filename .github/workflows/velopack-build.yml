@@ -46,7 +46,7 @@ jobs:
                   ref: ${{ inputs.target-commitish }}
                   fetch-depth: 0
 
-            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
               with:
                   node-version: 22
 
@@ -132,7 +132,7 @@ jobs:
                   echo "release_notes_name=$release_notes_name" >> "$GITHUB_OUTPUT"
 
             - name: Upload release notes artifact
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: ${{ steps.artifacts.outputs.release_notes_name }}
                   path: ${{ runner.temp }}/release-notes
@@ -148,9 +148,9 @@ jobs:
                   ref: ${{ inputs.target-commitish }}
                   fetch-depth: 0
 
-            - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
               with:
                   node-version: 22
                   cache: pnpm
@@ -159,7 +159,7 @@ jobs:
               uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
             - name: Install .NET SDK
-              uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+              uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
               with:
                   dotnet-version: 8.0.x
 
@@ -269,7 +269,7 @@ jobs:
               run: node scripts/ci/normalize-velopack-release-assets.mjs "$env:VELOPACK_RELEASE" "${{ inputs.channel }}" "${{ inputs.version }}"
 
             - name: Upload Velopack diagnostics artifact
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: touchai-velopack-windows-${{ inputs.channel }}-${{ inputs.version }}
                   path: ${{ env.VELOPACK_RELEASE }}
@@ -285,9 +285,9 @@ jobs:
                   ref: ${{ inputs.target-commitish }}
                   fetch-depth: 0
 
-            - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
               with:
                   node-version: 22
                   cache: pnpm
@@ -363,7 +363,7 @@ jobs:
               run: node scripts/ci/normalize-tauri-bundle-assets.mjs "${{ runner.temp }}/touchai-macos-release" "${{ inputs.channel }}" "${{ inputs.version }}"
 
             - name: Upload macOS diagnostics artifact
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: touchai-macos-${{ inputs.channel }}-${{ inputs.version }}
                   path: ${{ runner.temp }}/touchai-macos-release
@@ -379,9 +379,9 @@ jobs:
                   ref: ${{ inputs.target-commitish }}
                   fetch-depth: 0
 
-            - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
               with:
                   node-version: 22
                   cache: pnpm
@@ -487,7 +487,7 @@ jobs:
               run: node scripts/ci/normalize-tauri-bundle-assets.mjs "${{ runner.temp }}/touchai-linux-release" "${{ inputs.channel }}" "${{ inputs.version }}"
 
             - name: Upload Linux diagnostics artifact
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: touchai-linux-${{ inputs.channel }}-${{ inputs.version }}
                   path: ${{ runner.temp }}/touchai-linux-release
@@ -516,9 +516,9 @@ jobs:
                   ref: ${{ inputs.target-commitish }}
                   fetch-depth: 0
 
-            - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
               with:
                   node-version: 22
                   cache: pnpm
@@ -640,7 +640,7 @@ jobs:
                   gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
 
             - name: Upload update release feeds artifact
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: touchai-update-dist
                   path: ${{ runner.temp }}/touchai-update-dist
@@ -663,9 +663,9 @@ jobs:
                   ref: ${{ inputs.target-commitish }}
                   fetch-depth: 0
 
-            - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
               with:
                   node-version: 22
                   cache: pnpm
