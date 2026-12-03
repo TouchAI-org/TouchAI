@@ -46,6 +46,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 
     import { t } from '@/i18n';
@@ -62,6 +63,7 @@
         timestamp: number;
     }>();
 
+    const { windowVisible } = useMotion();
     const contentId = useId();
     const isExpanded = ref(props.isStreaming);
     const now = ref(Date.now());
@@ -130,7 +132,7 @@
 
     /** Stop refreshing while hidden; recompute from timestamps when visible again. */
     function isDocumentHidden(): boolean {
-        return document.visibilityState === 'hidden';
+        return !windowVisible.value || document.visibilityState === 'hidden';
     }
 
     function updateElapsed() {
@@ -157,6 +159,8 @@
 
         startElapsedTimer();
     }
+
+    watch(windowVisible, handleVisibilityChange);
 
     // Collapse when the run settles; manual toggles win afterwards.
     watch(

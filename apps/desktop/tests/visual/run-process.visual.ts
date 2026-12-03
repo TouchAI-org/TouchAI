@@ -4,7 +4,7 @@ for (const state of ['active', 'completed']) {
     test(`user reveals the ${state} work clock on hover and keyboard focus without folding active work`, async ({
         page,
     }) => {
-        await page.clock.setFixedTime(new Date('2026-01-05T12:17:05.000Z'));
+        await page.clock.setFixedTime(new Date('2026-10-26T12:00:00.000Z'));
         await page.goto(`/iframe.html?id=conversation-runprocessblock--${state}&viewMode=story`);
         await page.waitForSelector('#storybook-root > *', { state: 'attached' });
         const trigger = page.locator('[data-run-trigger]');
