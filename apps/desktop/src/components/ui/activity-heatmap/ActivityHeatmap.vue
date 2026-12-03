@@ -100,7 +100,9 @@
         buildModel(days.value, props.weekStartsOn, undefined, monthName.value)
     );
 
-    const naturalWidth = computed(() => GUTTER + model.value.weeks * STEP);
+    // The last cell ends one STEP short of the final week's start. Ending the
+    // viewBox at that edge keeps a right-aligned final month label inside it.
+    const naturalWidth = computed(() => GUTTER + Math.max(0, model.value.weeks - 1) * STEP + CELL);
     const naturalHeight = computed(() => HEADER + 7 * STEP);
 
     /** Cells scale with the container, capped at 1.5x. */
@@ -306,8 +308,13 @@
                 <text
                     v-for="month in model.months"
                     :key="`m-${month.column}`"
-                    :x="GUTTER + month.column * STEP"
+                    :x="
+                        month.align === 'end'
+                            ? GUTTER + month.column * STEP + CELL
+                            : GUTTER + month.column * STEP
+                    "
                     y="11"
+                    :text-anchor="month.align"
                     class="fill-text-tertiary"
                     font-size="10"
                 >
