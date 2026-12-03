@@ -200,6 +200,18 @@ describe('user picks an option from a custom dropdown', () => {
         wrapper.unmount();
     });
 
+    it('user sees a dropdown description wrap to at most three lines', async () => {
+        const wrapper = mountSelect();
+
+        await openList(wrapper);
+
+        const description = listOptions(wrapper)[0]!.findAll('span')[1]!;
+        expect(description.classes()).toContain('line-clamp-3');
+        expect(description.classes()).not.toContain('truncate');
+
+        wrapper.unmount();
+    });
+
     it('user sees the option logo next to its name', async () => {
         const wrapper = mountSelect();
 
