@@ -259,13 +259,13 @@ export class SessionTaskProjection {
         );
     }
 
-    private freezeRunDuration(message: SessionMessage): void {
+    private freezeRunDuration(message: SessionMessage, durationMs?: number): void {
         if (message.runDurationMs !== undefined) {
             return;
         }
         message.runDurationMs = Math.max(
             0,
-            Date.now() - (message.runStartedAt ?? message.timestamp)
+            durationMs ?? Date.now() - (message.runStartedAt ?? message.timestamp)
         );
     }
 
@@ -406,7 +406,7 @@ export class SessionTaskProjection {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
             assistantMessage.isStreaming = false;
-            this.freezeRunDuration(assistantMessage);
+            this.freezeRunDuration(assistantMessage, deliveredMessages[0]?.precedingRunDurationMs);
             if (!this.hasVisibleAssistantContent(assistantMessage)) {
                 this.removeSessionMessageById(assistantMessage.id);
             }
@@ -430,7 +430,7 @@ export class SessionTaskProjection {
                     : undefined,
                 inputSnapshot: cloneInputHistorySnapshot(snapshot) ?? undefined,
                 parts: [],
-                timestamp: Date.now(),
+                timestamp: message.timestamp ?? Date.now(),
             });
         }
 

@@ -157,6 +157,7 @@ export async function findContextMessageRow(
         .select({
             id: messages.id,
             role: messages.role,
+            created_at: messages.created_at,
             part: contextPartSelection,
             attachmentId: sql<number | null>`${attachments.id}`.as('resolved_attachment_id'),
             callId: sql<string | null>`CASE WHEN ${attachments.id} IS NOT NULL
@@ -176,6 +177,7 @@ export async function findContextMessageRow(
     return {
         id: first.id,
         role: first.role,
+        created_at: first.created_at,
         parts: rows.flatMap(({ part }) => (part ? [part] : [])),
         attachments: rows.flatMap(({ attachmentId, callId }) =>
             attachmentId === null ? [] : [{ id: attachmentId, tool_call_id: callId }]
