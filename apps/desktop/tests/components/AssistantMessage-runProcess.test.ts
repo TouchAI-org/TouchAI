@@ -838,7 +838,7 @@ describe('user folds the finished work process into one summary row', () => {
         }
     );
 
-    it('user reads a run longer than an hour in hours and minutes', () => {
+    it('user reads a run longer than an hour in hours, minutes, and seconds', () => {
         const wrapper = render({
             isStreaming: false,
             parts: [
@@ -848,13 +848,32 @@ describe('user folds the finished work process into one summary row', () => {
                     content: 'Long task',
                     isStreaming: false,
                     startedAt: ANSWER_TIME,
-                    endedAt: ANSWER_TIME + 3_780_000,
+                    endedAt: ANSWER_TIME + 3_785_000,
                 },
                 { id: 't1', type: 'text', content: 'Done' },
             ],
         });
 
-        expect(wrapper.get('[data-run-label]').text()).toBe('用时 1 小时 3 分');
+        expect(wrapper.get('[data-run-label]').text()).toBe('用时 1 小时 3 分 5 秒');
+    });
+
+    it('user reads a run longer than a day in days, hours, minutes, and seconds', () => {
+        const wrapper = render({
+            isStreaming: false,
+            parts: [
+                {
+                    id: 'r1',
+                    type: 'reasoning',
+                    content: 'Very long task',
+                    isStreaming: false,
+                    startedAt: ANSWER_TIME,
+                    endedAt: ANSWER_TIME + 93_784_000,
+                },
+                { id: 't1', type: 'text', content: 'Done' },
+            ],
+        });
+
+        expect(wrapper.get('[data-run-label]').text()).toBe('用时 1 天 2 小时 3 分 4 秒');
     });
 
     it('user sees a plain label when a restored run has no timestamps', () => {
@@ -918,5 +937,26 @@ describe('user folds the finished work process into one summary row', () => {
         await nextTick();
 
         expect(wrapper.get('[data-run-label]').text()).toBe('Took 3 min 57 sec');
+    });
+
+    it('user sees day-scale summaries in English', async () => {
+        setLocale('en-US');
+        const wrapper = render({
+            isStreaming: false,
+            parts: [
+                {
+                    id: 'r1',
+                    type: 'reasoning',
+                    content: 'Very long task',
+                    isStreaming: false,
+                    startedAt: ANSWER_TIME,
+                    endedAt: ANSWER_TIME + 93_784_000,
+                },
+                { id: 't1', type: 'text', content: 'Done' },
+            ],
+        });
+        await nextTick();
+
+        expect(wrapper.get('[data-run-label]').text()).toBe('Took 1 d 2 hr 3 min 4 sec');
     });
 });

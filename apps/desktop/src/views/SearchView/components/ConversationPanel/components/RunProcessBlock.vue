@@ -112,12 +112,21 @@
 
     function formatDuration(duration: number): string {
         const totalSeconds = Math.max(1, Math.round(duration / 1000));
-        const hours = Math.floor(totalSeconds / 3600);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
         const minutes = Math.floor((totalSeconds % 3600) / 60);
         const seconds = totalSeconds % 60;
 
+        if (days > 0) {
+            return t('assistant.run.daysHoursMinutesSeconds', {
+                days,
+                hours,
+                minutes,
+                seconds,
+            });
+        }
         if (hours > 0) {
-            return t('assistant.run.hoursMinutes', { hours, minutes });
+            return t('assistant.run.hoursMinutesSeconds', { hours, minutes, seconds });
         }
         if (minutes > 0) {
             return t('assistant.run.minutesSeconds', { minutes, seconds });
