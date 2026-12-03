@@ -6,7 +6,6 @@
     import AppIcon from '@components/AppIcon.vue';
     import LoadingState from '@components/LoadingState.vue';
     import { Button } from '@components/ui/button';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert.ts';
     import { useContextMenu } from '@composables/useContextMenu.ts';
     import { useScrollFade } from '@composables/useScrollFade';
@@ -942,20 +941,15 @@
                         </div>
 
                         <div class="flex items-center gap-3">
-                            <Tooltip
+                            <Button
                                 v-if="!selectedProvider.is_builtin"
-                                as-child
-                                :text="t('settings.ai.editProvider.title')"
+                                :aria-label="t('settings.ai.editProvider.title')"
+                                variant="ghost-neutral"
+                                data-testid="settings-provider-edit-button"
+                                @click="handleEditProvider"
                             >
-                                <Button
-                                    :aria-label="t('settings.ai.editProvider.title')"
-                                    variant="ghost-neutral"
-                                    data-testid="settings-provider-edit-button"
-                                    @click="handleEditProvider"
-                                >
-                                    <AppIcon name="edit" class="h-5 w-5" />
-                                </Button>
-                            </Tooltip>
+                                <AppIcon name="edit" class="h-5 w-5" />
+                            </Button>
                         </div>
                     </div>
 

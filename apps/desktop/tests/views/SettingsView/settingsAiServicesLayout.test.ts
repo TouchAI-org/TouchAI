@@ -246,7 +246,7 @@ describe('given the real AI settings panel connected to production main', () => 
             { id: 'qianai/plain-model' },
         ];
         await wrapper
-            .get(`button[aria-description="${t('settings.ai.refreshModelsTitle')}"]`)
+            .get(`button[aria-label="${t('settings.ai.refreshModelsTitle')}"]`)
             .trigger('click');
         await flushPromises();
         const saved = fixture.database

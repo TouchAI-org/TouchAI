@@ -2,7 +2,6 @@
 
 <script setup lang="ts">
     import { Switch } from '@components/ui/switch';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useConfirm } from '@composables/useConfirm';
     import { computed } from 'vue';
 
@@ -135,15 +134,13 @@
             </div>
 
             <div class="flex items-center gap-1">
-                <Tooltip as-child :text="t('settings.builtInTools.toggleEnabled')">
-                    <Switch
-                        :aria-label="t('settings.builtInTools.toggleEnabled')"
-                        size="sm"
-                        :model-value="server.enabled === 1"
-                        :disabled="isToggling"
-                        @update:model-value="handleToggleEnabled"
-                    />
-                </Tooltip>
+                <Switch
+                    :aria-label="t('settings.builtInTools.toggleEnabled')"
+                    size="sm"
+                    :model-value="server.enabled === 1"
+                    :disabled="isToggling"
+                    @update:model-value="handleToggleEnabled"
+                />
             </div>
         </div>
     </button>

@@ -24,6 +24,22 @@ enableAutoUnmount((dispose) =>
 );
 
 describe('user hovers for a tooltip', () => {
+    it('user without hint text keeps the trigger inert and unchanged', () => {
+        const wrapper = mount({
+            components: { Tooltip },
+            template: `
+                <Tooltip as-child>
+                    <button type="button" data-testid="plain-trigger">refresh</button>
+                </Tooltip>
+            `,
+        });
+
+        const trigger = wrapper.get('[data-testid="plain-trigger"]');
+        expect(trigger.element.tagName).toBe('BUTTON');
+        expect(trigger.attributes('aria-description')).toBeUndefined();
+        expect(trigger.attributes('data-tooltip-state')).toBeUndefined();
+    });
+
     it('user as-child 的触发元素保持原有标签', () => {
         const wrapper = mount({
             components: { Tooltip, TooltipTrigger },

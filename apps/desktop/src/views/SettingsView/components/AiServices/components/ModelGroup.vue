@@ -3,7 +3,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useConfirm } from '@composables/useConfirm';
     import { ref } from 'vue';
 
@@ -91,15 +90,13 @@
                 <span class="text-xs text-text-tertiary">({{ group.models.length }})</span>
             </button>
 
-            <Tooltip as-child :text="t('settings.ai.deleteGroup')">
-                <button
-                    :aria-label="t('settings.ai.deleteGroup')"
-                    class="flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
-                    @click="handleDeleteGroup(group.groupKey, group.models)"
-                >
-                    <AppIcon name="trash" class="h-4 w-4" />
-                </button>
-            </Tooltip>
+            <button
+                :aria-label="t('settings.ai.deleteGroup')"
+                class="flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                @click="handleDeleteGroup(group.groupKey, group.models)"
+            >
+                <AppIcon name="trash" class="h-4 w-4" />
+            </button>
         </div>
 
         <MotionCollapse :open="isExpanded">

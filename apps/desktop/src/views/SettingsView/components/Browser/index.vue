@@ -6,7 +6,6 @@
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
-    import { Tooltip } from '@components/ui/tooltip';
     import { storeToRefs } from 'pinia';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -487,17 +486,15 @@
                                 placeholder="browser-data"
                                 :disabled="!draft.enabled"
                             />
-                            <Tooltip as-child :text="t('settings.browser.browserDataPath.pick')">
-                                <Button
-                                    :aria-label="t('settings.browser.browserDataPath.pick')"
-                                    variant="ghost-neutral"
-                                    class="shrink-0"
-                                    :disabled="!draft.enabled"
-                                    @click="pickBrowserDataPath"
-                                >
-                                    <AppIcon name="folder-open" class="h-4 w-4" />
-                                </Button>
-                            </Tooltip>
+                            <Button
+                                :aria-label="t('settings.browser.browserDataPath.pick')"
+                                variant="ghost-neutral"
+                                class="shrink-0"
+                                :disabled="!draft.enabled"
+                                @click="pickBrowserDataPath"
+                            >
+                                <AppIcon name="folder-open" class="h-4 w-4" />
+                            </Button>
                         </SettingsRow>
 
                         <SettingsRow
@@ -540,17 +537,15 @@
                                 placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe"
                                 :disabled="!draft.enabled"
                             />
-                            <Tooltip as-child :text="t('settings.browser.executablePath.pick')">
-                                <Button
-                                    :aria-label="t('settings.browser.executablePath.pick')"
-                                    variant="ghost-neutral"
-                                    class="shrink-0"
-                                    :disabled="!draft.enabled"
-                                    @click="pickBrowserExecutable"
-                                >
-                                    <AppIcon name="folder" class="h-4 w-4" />
-                                </Button>
-                            </Tooltip>
+                            <Button
+                                :aria-label="t('settings.browser.executablePath.pick')"
+                                variant="ghost-neutral"
+                                class="shrink-0"
+                                :disabled="!draft.enabled"
+                                @click="pickBrowserExecutable"
+                            >
+                                <AppIcon name="folder" class="h-4 w-4" />
+                            </Button>
                         </SettingsRow>
 
                         <SettingsRow

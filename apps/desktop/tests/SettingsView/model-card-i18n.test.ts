@@ -112,14 +112,16 @@ describe('user reads a model card', () => {
 
         expect(wrapper.find('input[type="radio"]').exists()).toBe(false);
         expect(findSetDefaultButton(wrapper, 'Set as default').exists()).toBe(true);
-        expect(wrapper.get('button[aria-description="Edit"]').attributes('aria-label')).toBe(
-            'Edit'
-        );
-        expect(wrapper.get('button[aria-description="Delete"]').attributes('aria-label')).toBe(
-            'Delete'
-        );
+        const edit = wrapper.get('button[aria-label="Edit"]');
+        const remove = wrapper.get('button[aria-label="Delete"]');
+        expect(edit.attributes('aria-description')).toBeUndefined();
+        expect(edit.attributes('title')).toBeUndefined();
+        expect(edit.attributes('data-tooltip-state')).toBeUndefined();
+        expect(remove.attributes('aria-description')).toBeUndefined();
+        expect(remove.attributes('title')).toBeUndefined();
+        expect(remove.attributes('data-tooltip-state')).toBeUndefined();
 
-        await wrapper.get('button[aria-description="Delete"]').trigger('click');
+        await remove.trigger('click');
 
         expect(confirmMock).toHaveBeenCalledWith({
             title: 'Confirm deletion',
@@ -192,7 +194,7 @@ describe('user reads a model card', () => {
             },
         });
 
-        await wrapper.get('button[aria-description="Delete"]').trigger('click');
+        await wrapper.get('button[aria-label="Delete"]').trigger('click');
 
         expect(alertErrorMock).toHaveBeenCalledWith(
             'Cannot delete the default model. Set another model as default first.'

@@ -105,23 +105,22 @@
                                             <template v-else>{{ segment.text }}</template>
                                         </template>
                                     </p>
-                                    <Tooltip
+                                    <div
                                         v-if="getSessionStatusMeta(session)"
-                                        as-child
-                                        :text="getSessionStatusMeta(session)?.title"
+                                        class="history-session-status-indicator shrink-0"
+                                        role="img"
+                                        :aria-label="getSessionStatusMeta(session)?.title"
                                     >
-                                        <div class="history-session-status-indicator shrink-0">
-                                            <span
-                                                v-if="getSessionStatusMeta(session)?.showSpinner"
-                                                class="history-session-status-spinner"
-                                            ></span>
-                                            <span
-                                                v-else
-                                                class="history-session-status-dot"
-                                                :class="getSessionStatusMeta(session)?.className"
-                                            ></span>
-                                        </div>
-                                    </Tooltip>
+                                        <span
+                                            v-if="getSessionStatusMeta(session)?.showSpinner"
+                                            class="history-session-status-spinner"
+                                        ></span>
+                                        <span
+                                            v-else
+                                            class="history-session-status-dot"
+                                            :class="getSessionStatusMeta(session)?.className"
+                                        ></span>
+                                    </div>
                                 </div>
 
                                 <p
@@ -156,7 +155,6 @@
     import { Highlight } from '@components/ui/highlight';
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
-    import { Tooltip } from '@components/ui/tooltip';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 

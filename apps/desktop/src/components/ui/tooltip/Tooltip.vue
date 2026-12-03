@@ -7,6 +7,7 @@
     });
 
     import {
+        Slot,
         type TooltipContentProps,
         TooltipProvider,
         TooltipRoot,
@@ -68,7 +69,7 @@
 </script>
 
 <template>
-    <TooltipProvider :delay-duration="delay">
+    <TooltipProvider v-if="!asChild || text" :delay-duration="delay">
         <TooltipRoot v-bind="forwarded">
             <TooltipLifecycle :when-truncated="whenTruncated">
                 <TooltipTrigger
@@ -88,4 +89,5 @@
             </TooltipLifecycle>
         </TooltipRoot>
     </TooltipProvider>
+    <Slot v-else v-bind="$attrs"><slot /></Slot>
 </template>

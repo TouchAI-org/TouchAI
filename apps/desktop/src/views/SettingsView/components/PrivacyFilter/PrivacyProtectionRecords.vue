@@ -476,7 +476,6 @@
                     variant="ghost-neutral"
                     data-testid="privacy-protection-records-clear"
                     :aria-label="t('settings.privacyFilter.records.clear')"
-                    :title="t('settings.privacyFilter.records.clear')"
                     :disabled="disabled || loading || clearing || !records.length"
                     @click="clear"
                 >

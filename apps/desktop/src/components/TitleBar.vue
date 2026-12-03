@@ -2,7 +2,6 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import { Tooltip, TooltipTrigger } from '@components/ui/tooltip';
     import { inject } from 'vue';
 
     import { windowChromeApiKey } from '@/app/api/windows/presentation';
@@ -48,33 +47,25 @@
         </div>
 
         <div class="flex items-center gap-1">
-            <Tooltip :text="t('window.minimize')">
-                <TooltipTrigger as-child>
-                    <button
-                        v-if="showMinimize"
-                        data-tauri-drag-region="false"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary focus-visible:bg-surface-hover focus-visible:text-text-primary"
-                        :aria-label="t('window.minimize')"
-                        @click="handleMinimize"
-                    >
-                        <AppIcon name="minimize" class="h-4 w-4" />
-                    </button>
-                </TooltipTrigger>
-            </Tooltip>
+            <button
+                v-if="showMinimize"
+                data-tauri-drag-region="false"
+                class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary focus-visible:bg-surface-hover focus-visible:text-text-primary"
+                :aria-label="t('window.minimize')"
+                @click="handleMinimize"
+            >
+                <AppIcon name="minimize" class="h-4 w-4" />
+            </button>
 
-            <Tooltip :text="t('window.close')">
-                <TooltipTrigger as-child>
-                    <button
-                        v-if="showClose"
-                        data-tauri-drag-region="false"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-status-danger-surface hover:text-status-danger focus-visible:bg-status-danger-surface focus-visible:text-status-danger"
-                        :aria-label="t('window.close')"
-                        @click="handleClose"
-                    >
-                        <AppIcon name="close" class="h-4 w-4" />
-                    </button>
-                </TooltipTrigger>
-            </Tooltip>
+            <button
+                v-if="showClose"
+                data-tauri-drag-region="false"
+                class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-status-danger-surface hover:text-status-danger focus-visible:bg-status-danger-surface focus-visible:text-status-danger"
+                :aria-label="t('window.close')"
+                @click="handleClose"
+            >
+                <AppIcon name="close" class="h-4 w-4" />
+            </button>
         </div>
     </div>
 </template>

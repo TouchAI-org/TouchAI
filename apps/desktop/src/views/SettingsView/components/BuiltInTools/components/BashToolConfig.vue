@@ -5,7 +5,6 @@
     import CustomSelect from '@components/CustomSelect.vue';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
-    import { Tooltip } from '@components/ui/tooltip';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -264,17 +263,15 @@
                                 t('settings.builtInTools.bash.defaultWorkingDirectoryPlaceholder')
                             "
                         />
-                        <Tooltip as-child :text="t('settings.builtInTools.bash.chooseDirectory')">
-                            <button
-                                type="button"
-                                :disabled="disabled"
-                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-                                :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
-                                @click="pickDefaultWorkingDirectory"
-                            >
-                                <AppIcon name="folder-open" class="h-5 w-5" />
-                            </button>
-                        </Tooltip>
+                        <button
+                            type="button"
+                            :disabled="disabled"
+                            class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                            :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
+                            @click="pickDefaultWorkingDirectory"
+                        >
+                            <AppIcon name="folder-open" class="h-5 w-5" />
+                        </button>
                     </div>
                 </div>
 
@@ -313,20 +310,15 @@
                                 class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 placeholder="D:\\Project\\TouchAI"
                             />
-                            <Tooltip
-                                as-child
-                                :text="t('settings.builtInTools.bash.chooseDirectory')"
+                            <button
+                                type="button"
+                                :disabled="disabled"
+                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                                :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
+                                @click="pickAllowedWorkingDirectory(index)"
                             >
-                                <button
-                                    type="button"
-                                    :disabled="disabled"
-                                    class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-                                    :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
-                                    @click="pickAllowedWorkingDirectory(index)"
-                                >
-                                    <AppIcon name="folder-open" class="h-5 w-5" />
-                                </button>
-                            </Tooltip>
+                                <AppIcon name="folder-open" class="h-5 w-5" />
+                            </button>
                             <button
                                 type="button"
                                 :disabled="disabled"

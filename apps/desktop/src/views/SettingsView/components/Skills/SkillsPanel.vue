@@ -7,7 +7,6 @@
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
     import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useConfirm } from '@composables/useConfirm';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -222,17 +221,12 @@
                         :placeholder="t('skills.search')"
                         :aria-label="t('skills.search')"
                     />
-                    <Tooltip
-                        as-child
-                        :text="t(refreshing ? 'skills.refreshing' : 'skills.refresh')"
-                    >
-                        <RefreshButton
-                            :disabled="busyPaths.size > 0"
-                            :label="t('skills.refresh')"
-                            :loading="refreshing"
-                            @click="refresh"
-                        />
-                    </Tooltip>
+                    <RefreshButton
+                        :disabled="busyPaths.size > 0"
+                        :label="t('skills.refresh')"
+                        :loading="refreshing"
+                        @click="refresh"
+                    />
                     <span
                         v-if="refreshing"
                         class="sr-only"
@@ -359,32 +353,28 @@
                                 <SkillScopeBadge :skill="selected" />
                             </div>
                             <div v-if="!selected.builtIn" class="flex shrink-0 items-center gap-1">
-                                <Tooltip as-child :text="t('skills.openDirectory')">
-                                    <Button
-                                        variant="ghost-neutral"
-                                        data-testid="settings-skills-open-directory"
-                                        :aria-label="t('skills.openDirectory')"
-                                        @click="openFolder(selected)"
-                                    >
-                                        <AppIcon
-                                            name="folder-open"
-                                            class="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                    </Button>
-                                </Tooltip>
-                                <Tooltip as-child :text="t('skills.delete')">
-                                    <Button
-                                        variant="ghost-neutral"
-                                        :disabled="busyPaths.has(selected.path)"
-                                        :aria-busy="busyPaths.has(selected.path)"
-                                        data-testid="settings-skills-delete"
-                                        :aria-label="t('skills.delete')"
-                                        @click="removeSkill"
-                                    >
-                                        <AppIcon name="delete" class="h-4 w-4" aria-hidden="true" />
-                                    </Button>
-                                </Tooltip>
+                                <Button
+                                    variant="ghost-neutral"
+                                    data-testid="settings-skills-open-directory"
+                                    :aria-label="t('skills.openDirectory')"
+                                    @click="openFolder(selected)"
+                                >
+                                    <AppIcon
+                                        name="folder-open"
+                                        class="h-4 w-4"
+                                        aria-hidden="true"
+                                    />
+                                </Button>
+                                <Button
+                                    variant="ghost-neutral"
+                                    :disabled="busyPaths.has(selected.path)"
+                                    :aria-busy="busyPaths.has(selected.path)"
+                                    data-testid="settings-skills-delete"
+                                    :aria-label="t('skills.delete')"
+                                    @click="removeSkill"
+                                >
+                                    <AppIcon name="delete" class="h-4 w-4" aria-hidden="true" />
+                                </Button>
                             </div>
                         </div>
                     </header>

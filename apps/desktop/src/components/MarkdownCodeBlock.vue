@@ -5,7 +5,6 @@
     import { Button } from '@components/ui/button';
     import { CodeBlock } from '@components/ui/code-block';
     import { CopyButton } from '@components/ui/copy-button';
-    import { Tooltip } from '@components/ui/tooltip';
     import {
         type CodeBlockMonacoOptions,
         CodeBlockNode,
@@ -105,33 +104,24 @@
                     :copied-label="t('common.copied')"
                     icon-class="size-3.5"
                 />
-                <Tooltip
+                <Button
                     v-if="props.showCollapseButton"
-                    as-child
-                    :text="
+                    variant="chrome"
+                    size="icon-sm"
+                    :aria-label="
                         collapsed
                             ? t('conversation.message.expand')
                             : t('conversation.message.collapse')
                     "
+                    :aria-pressed="collapsed"
+                    @click="collapsed = !collapsed"
                 >
-                    <Button
-                        variant="chrome"
-                        size="icon-sm"
-                        :aria-label="
-                            collapsed
-                                ? t('conversation.message.expand')
-                                : t('conversation.message.collapse')
-                        "
-                        :aria-pressed="collapsed"
-                        @click="collapsed = !collapsed"
-                    >
-                        <AppIcon
-                            name="chevron-right"
-                            class="code-block__collapse-icon size-3.5"
-                            :class="{ 'code-block__collapse-icon--expanded': !collapsed }"
-                        />
-                    </Button>
-                </Tooltip>
+                    <AppIcon
+                        name="chevron-right"
+                        class="code-block__collapse-icon size-3.5"
+                        :class="{ 'code-block__collapse-icon--expanded': !collapsed }"
+                    />
+                </Button>
             </div>
         </template>
 
