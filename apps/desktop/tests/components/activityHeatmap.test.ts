@@ -101,6 +101,21 @@ describe('user reads which days were busy', () => {
         expect(texts.slice(1)).toHaveLength(3);
     });
 
+    it('user sees the final month anchored inward so it is not clipped', () => {
+        const start = Date.UTC(2025, 11, 7);
+        const fullYear = Array.from({ length: 365 }, (_, index) => ({
+            date: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+            count: 0,
+        }));
+        const wrapper = mountHeatmap({ days: fullYear });
+        const monthLabels = wrapper
+            .findAll('text')
+            .filter((node) => node.attributes('text-anchor') !== undefined);
+        const finalLabel = monthLabels.at(-1)!;
+
+        expect(finalLabel.attributes('text-anchor')).toBe('end');
+    });
+
     it('user gets the calendar labelled for a screen reader', () => {
         const wrapper = mountHeatmap({ label: 'Token activity' });
 

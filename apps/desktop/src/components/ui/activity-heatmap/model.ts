@@ -27,7 +27,7 @@ export interface ActivityModel {
     counts: number[];
     levels: number[];
     thresholds: [number, number, number];
-    months: Array<{ column: number; label: string }>;
+    months: Array<{ column: number; label: string; align: 'start' | 'end' }>;
     /** Days sitting at each level. */
     perLevel: number[];
 }
@@ -103,11 +103,15 @@ export function buildModel(
             months.push({
                 column: Math.floor((lead + index) / 7),
                 label: monthName(date),
+                align: 'start',
             });
         }
     }
     // A partial first month keeps its label only with three columns of room.
     if (months.length > 1 && months[1]!.column - months[0]!.column < 3) months.shift();
+    // The final partial month has no room to grow on the right. Right-align that
+    // one label so its full text remains inside the plot instead of being clipped.
+    if (months.length > 1) months[months.length - 1]!.align = 'end';
 
     const perLevel = [0, 0, 0, 0, 0];
     for (const level of levels) perLevel[level]! += 1;
