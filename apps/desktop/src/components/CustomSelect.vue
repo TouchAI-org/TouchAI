@@ -249,7 +249,7 @@
                             </span>
                             <span
                                 v-if="option.description"
-                                class="mt-0.5 block truncate text-xs text-text-tertiary"
+                                class="mt-0.5 line-clamp-3 text-xs text-text-tertiary"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >
