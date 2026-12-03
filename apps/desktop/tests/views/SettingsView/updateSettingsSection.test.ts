@@ -92,6 +92,8 @@ vi.mock('@/views/SettingsView/components/General/UpdateDetailsDialog.vue', () =>
             'actionText',
             'busy',
             'downloadProgress',
+            'packageSizeBytes',
+            'downloadKind',
             'error',
         ],
         emits: ['close', 'action'],
@@ -107,6 +109,8 @@ vi.mock('@/views/SettingsView/components/General/UpdateDetailsDialog.vue', () =>
                 :data-action="actionText"
                 :data-busy="String(busy)"
                 :data-progress="downloadProgress === null ? '' : String(downloadProgress)"
+                :data-package-size="packageSizeBytes ?? ''"
+                :data-download-kind="downloadKind ?? ''"
                 :data-error="error ?? ''"
             >
                 <button data-testid="dialog-close" @click="$emit('close')" />
@@ -666,6 +670,20 @@ describe('user reads the details dialog content', () => {
         expect(node.attributes('data-version')).toBe('0.2.0');
         expect(node.attributes('data-notes')).toBe('Fixes and polish');
         expect(node.attributes('data-action')).toBeTruthy();
+    });
+
+    it('user sees the planned delta transfer metadata in the details', async () => {
+        const wrapper = await openDialog({
+            status: 'available',
+            availableUpdate: update({
+                sizeBytes: 19_900_023,
+                downloadKind: 'delta',
+            }),
+        });
+
+        const node = dialog(wrapper);
+        expect(node.attributes('data-package-size')).toBe('19900023');
+        expect(node.attributes('data-download-kind')).toBe('delta');
     });
 
     it('user reads translated notes when changing language with the details still open', async () => {

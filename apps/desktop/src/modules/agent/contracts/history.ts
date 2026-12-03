@@ -319,6 +319,9 @@ export interface SessionMessage {
     widgets?: WidgetInfo[];
     parts: SessionPart[];
     timestamp: number;
+    runStartedAt?: number;
+    /** Elapsed turn time when this bubble closes, including earlier attempts and splits. */
+    runDurationMs?: number;
     isStreaming?: boolean;
     isCancelled?: boolean;
     isError?: boolean;

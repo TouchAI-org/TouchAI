@@ -78,14 +78,25 @@ function wrapBodyStream(
     });
 }
 
-export function createTauriFetch(): typeof fetch {
+export function createTauriFetch(userAgent?: string): typeof fetch {
     return (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const url =
             typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        // AI SDK appends its own identity after provider headers. Overwrite the final header
+        // at the transport boundary so model traffic reports the desktop app instead.
+        let requestInit = init;
+        if (userAgent) {
+            const headers = new Headers(init?.headers);
+            headers.set('user-agent', userAgent);
+            requestInit = { ...init, headers };
+        }
         // The plugin retains its abort listeners; isolate them from the task's lifetime.
-        const cancellation = combineAbortSignals([init?.signal ?? undefined]);
+        const cancellation = combineAbortSignals([requestInit?.signal ?? undefined]);
         try {
-            const response = await tauriFetch(url, { ...init, signal: cancellation.signal });
+            const response = await tauriFetch(url, {
+                ...requestInit,
+                signal: cancellation.signal,
+            });
             // Abort may arrive after the native send finishes but before the plugin
             // attaches its body listener. Release that late response before returning.
             if (cancellation.signal.aborted) {

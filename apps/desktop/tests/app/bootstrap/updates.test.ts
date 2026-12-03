@@ -6,7 +6,7 @@ import { initializeAgentWindow } from '@/app/bootstrap/agent';
 
 import { createAgentWindowFixture } from '../../utils/agentWindow';
 import { deferred } from '../../utils/productAnalytics';
-import { getTauriInvokeCalls, mockTauriCommand } from '../../utils/tauri';
+import { getTauriInvokeCalls, interceptTauriInvoke, mockTauriCommand } from '../../utils/tauri';
 
 const update = { version: '2.0.0', fileName: 'update.nupkg', notes: null, sizeBytes: null };
 const result = {
@@ -98,6 +98,79 @@ describe('given production windows share one main update owner', () => {
         await tray.dispose();
         await fixture.settings.dispose();
         await fixture.window.dispose();
+    });
+
+    it('user keeps waiting for a long download after the ordinary request timeout', async () => {
+        vi.useFakeTimers();
+        const fixture = await openWindows();
+        const downloaded = deferred<typeof update>();
+        mockTauriCommand('updater_check_for_updates', result);
+        mockTauriCommand('updater_download_update', () => downloaded.promise);
+        await fixture.settings.updates.checkNow('manual');
+
+        const download = fixture.settings.updates.download();
+        const outcome = download.then(
+            (value): boolean | Error => value,
+            (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)))
+        );
+        await flushPromises();
+
+        await vi.advanceTimersByTimeAsync(60_001);
+        let settled: boolean | Error | undefined;
+        void outcome.then((value) => {
+            settled = value;
+        });
+        await flushPromises();
+        expect(settled).toBeUndefined();
+
+        downloaded.resolve(update);
+        await expect(outcome).resolves.toBe(true);
+        expect(fixture.settings.updates.getState().status).toBe('downloaded');
+
+        await fixture.settings.dispose();
+        await fixture.window.dispose();
+        vi.useRealTimers();
+    });
+
+    it('user sees an unconfirmed failure when main receives a download request after its request window', async () => {
+        vi.useFakeTimers();
+        const fixture = await openWindows();
+        mockTauriCommand('updater_check_for_updates', result);
+        await fixture.settings.updates.checkNow('manual');
+
+        const releaseRequest = deferred<void>();
+        interceptTauriInvoke(async (call, next, options) => {
+            const payload = call.payload as
+                | { event?: string; payload?: { command?: { operation?: string } } }
+                | undefined;
+            if (
+                call.cmd === 'plugin:event|emit_to' &&
+                payload?.event === 'updates:request' &&
+                payload.payload?.command?.operation === 'download'
+            ) {
+                await releaseRequest.promise;
+            }
+            return next(call.cmd, call.payload, options);
+        });
+
+        const outcome = fixture.settings.updates.download().then(
+            (value): boolean | Error => value,
+            (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)))
+        );
+        await flushPromises();
+
+        await vi.advanceTimersByTimeAsync(60_001);
+        releaseRequest.resolve();
+        await flushPromises();
+
+        const settled = await outcome;
+        expect(settled).toBeInstanceOf(Error);
+        expect((settled as Error).message).toBe('UPDATES_UNCONFIRMED');
+        expect(getTauriInvokeCalls('updater_download_update')).toEqual([]);
+
+        await fixture.settings.dispose();
+        await fixture.window.dispose();
+        vi.useRealTimers();
     });
 
     it('user closes main during a check and its late reply cannot save a detached completion or start a replacement owner', async () => {

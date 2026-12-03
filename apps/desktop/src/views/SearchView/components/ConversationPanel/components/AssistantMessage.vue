@@ -9,46 +9,34 @@
             <div class="text-reading leading-[1.8]">
                 <!-- 正常 AI 消息 -->
                 <template v-if="!isRequestStateMessage">
-                    <div v-if="renderedParts.length > 0" class="assistant-message-parts">
-                        <div
-                            v-for="part in renderedParts"
-                            :key="part.id"
-                            class="assistant-message-part"
+                    <div
+                        v-if="showRunProcess || renderedParts.length > 0"
+                        class="assistant-message-parts"
+                    >
+                        <RunProcessBlock
+                            v-if="showRunProcess"
+                            :is-streaming="isStreaming"
+                            :started-at="runTiming.startedAt"
+                            :ended-at="runTiming.endedAt"
+                            :duration-ms="runTiming.durationMs"
+                            :timestamp="message.timestamp"
                         >
-                            <ReasoningBlock
-                                v-if="part.type === 'reasoning'"
-                                :content="part.content"
-                                :is-streaming="part.isStreaming"
-                                :started-at="part.startedAt"
-                                :ended-at="part.endedAt"
-                            />
-                            <MarkdownContent
-                                v-else-if="part.type === 'text'"
-                                :content="part.content"
-                                :privacy-annotations="part.privacyAnnotations"
-                                :final="!message.isStreaming"
-                            />
-                            <ToolCallItem
-                                v-else-if="part.type === 'tool_call'"
-                                :tool-call="part.toolCall"
-                            />
-                            <WidgetFrame v-else-if="part.type === 'widget'" :widget="part.widget" />
-                            <ToolApprovalHistoryCard
-                                v-else-if="part.type === 'approval'"
-                                :approval="part.approval"
-                            />
-                            <StatusDivider
-                                v-else-if="part.type === 'context_compaction'"
-                                icon="compress"
-                                :loading="part.state === 'compacting'"
-                                :label="
-                                    tt(
-                                        part.state === 'compacting'
-                                            ? '正在压缩上下文'
-                                            : '上下文已压缩'
-                                    )
-                                "
-                            />
+                            <div
+                                v-for="part in runSections.run"
+                                :key="part.id"
+                                class="min-w-0"
+                                data-message-part
+                            >
+                                <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
+                            </div>
+                        </RunProcessBlock>
+                        <div
+                            v-for="part in runSections.tail"
+                            :key="part.id"
+                            class="min-w-0"
+                            data-message-part
+                        >
+                            <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
                         </div>
                     </div>
 
@@ -107,27 +95,18 @@
 
 <script setup lang="ts">
     import ActionButton from '@components/ActionButton.vue';
-    import MarkdownContent from '@components/MarkdownContent.vue';
     import { CopyButton } from '@components/ui/copy-button';
-    import StatusDivider from '@components/ui/status-divider/StatusDivider.vue';
     import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 
-    import type {
-        ContextCompactionMessagePart,
-        SessionMessage,
-        ToolApprovalInfo,
-        ToolCallInfo,
-        WidgetInfo,
-    } from '@/app/api/agent/history';
+    import type { SessionMessage } from '@/app/api/agent/history';
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import { log } from '@/app/api/diagnostics';
-    import { type PrivacyReviewAnnotation } from '@/app/api/privacy';
     import type { WebSearchSource } from '@/app/api/tools/results';
     import { SHOW_WIDGET_TOOL_NAME } from '@/app/api/tools/widgets';
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
-    import { type MessageKey, t, tt } from '@/i18n';
+    import { type MessageKey, t } from '@/i18n';
     import { useAskUserStore } from '@/stores/askUser';
     import { usePrivacyStore } from '@/stores/privacy';
     import {
@@ -137,10 +116,10 @@
         type WebSearchCitationRegistry,
     } from '@/views/SearchView/components/WebSearch/citations';
 
-    import ReasoningBlock from './ReasoningBlock.vue';
-    import ToolApprovalHistoryCard from './ToolApprovalHistoryCard.vue';
-    import ToolCallItem from './ToolCallItem.vue';
-    import WidgetFrame from './WidgetFrame.vue';
+    import AssistantMessagePart from './AssistantMessagePart.vue';
+    import type { RenderedMessagePart } from './messageParts';
+    import { hasRunActivity, measureRunTiming, splitAssistantRun } from './runProcess';
+    import RunProcessBlock from './RunProcessBlock.vue';
     const { runResultAction } = useProductAnalyticsApi();
 
     interface Props {
@@ -152,38 +131,6 @@
     const emit = defineEmits<{
         regenerate: [messageId: string];
     }>();
-
-    type RenderedPart =
-        | ContextCompactionMessagePart
-        | {
-              id: string;
-              type: 'reasoning';
-              content: string;
-              isStreaming: boolean;
-              startedAt?: number;
-              endedAt?: number;
-          }
-        | {
-              id: string;
-              type: 'text';
-              content: string;
-              privacyAnnotations: PrivacyReviewAnnotation[];
-          }
-        | {
-              id: string;
-              type: 'tool_call';
-              toolCall: ToolCallInfo;
-          }
-        | {
-              id: string;
-              type: 'widget';
-              widget: WidgetInfo;
-          }
-        | {
-              id: string;
-              type: 'approval';
-              approval: ToolApprovalInfo;
-          };
 
     type LoadingTipKey = Extract<MessageKey, `assistant.loadingTip.${string}`>;
 
@@ -331,14 +278,14 @@
         const index = citationIndex.value;
         return normalizeWrappedCitations(content, (url) => index.has(url));
     }
-    const renderedParts = computed<RenderedPart[]>(() => {
+    const renderedParts = computed<RenderedMessagePart[]>(() => {
         const approvalMap = new Map(
             (props.message.approvals ?? []).map((approval) => [approval.callId, approval])
         );
         const widgetMap = new Map(
             (props.message.widgets ?? []).map((widget) => [widget.widgetId, widget])
         );
-        const parts: RenderedPart[] = [];
+        const parts: RenderedMessagePart[] = [];
         const widgetBackedToolCallIds = new Set(
             (props.message.widgets ?? []).map((widget) => widget.callId)
         );
@@ -426,6 +373,33 @@
             !props.message.statusText &&
             renderedParts.value.length === 0
     );
+
+    const runSections = computed(() => {
+        const split = splitAssistantRun(renderedParts.value);
+        if (!hasRunActivity(split.run)) {
+            return { run: [], tail: renderedParts.value };
+        }
+        if (
+            split.tail.length === 0 &&
+            !props.message.isStreaming &&
+            !split.run.some((part) => part.type === 'tool_call')
+        ) {
+            return { run: [], tail: renderedParts.value };
+        }
+        return split;
+    });
+    const showRunProcess = computed(
+        () => Boolean(props.message.isStreaming) || runSections.value.run.length > 0
+    );
+    const runTiming = computed(() => {
+        const timing = measureRunTiming(runSections.value.run);
+        return {
+            startedAt: props.message.runStartedAt ?? props.message.timestamp,
+            endedAt: timing.endedAt,
+            durationMs: props.message.runDurationMs,
+        };
+    });
+    const isStreaming = computed(() => Boolean(props.message.isStreaming));
     const showMessageActions = computed(() => {
         return !props.message.isStreaming && !isRequestStateMessage.value;
     });
@@ -450,10 +424,6 @@
     .assistant-message-parts {
         display: grid;
         gap: calc(var(--spacing) * 4);
-    }
-
-    .assistant-message-part {
-        min-width: 0;
     }
 
     .dot {

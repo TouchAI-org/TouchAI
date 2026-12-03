@@ -1,3 +1,4 @@
+import { APP_USER_AGENT } from '@/config/product';
 import { createAttachmentRemoteRefs, createAttachmentRemoteRefStore } from '@/modules/attachments';
 import {
     createModelAdministration,
@@ -10,9 +11,9 @@ import { createTauriFetch } from '@/platform/http';
 
 import { createProviderRegistry } from './providers';
 
-export function assembleModels() {
+export function assembleModels(userAgent = APP_USER_AGENT) {
     const registry = createProviderRegistry();
-    const fetch = createTauriFetch();
+    const fetch = createTauriFetch(userAgent);
     const connections = createModelsModule({
         createProvider: registry.createConnection,
         fetch,

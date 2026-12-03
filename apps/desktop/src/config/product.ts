@@ -19,6 +19,7 @@ const releaseChannel = prerelease(APP_VERSION)?.[0];
 export const DEFAULT_APP_UPDATE_CHANNEL: AppUpdateChannel =
     APP_UPDATE_CHANNELS.find((channel) => channel === releaseChannel) ??
     (APP_UPDATE_CHANNELS.includes('stable') ? 'stable' : (APP_UPDATE_CHANNELS[0] ?? 'stable'));
+export const APP_USER_AGENT = `${APP_PRODUCT_CONFIG.displayName}/${DEFAULT_APP_UPDATE_CHANNEL}/${APP_VERSION}/desktop`;
 
 export function appUpdateChannelLabel(channel: AppUpdateChannel): string {
     return APP_PRODUCT_CONFIG.services.updates.channels[channel].displayName ?? channel;

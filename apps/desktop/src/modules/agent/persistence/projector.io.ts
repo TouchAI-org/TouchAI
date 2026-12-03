@@ -42,7 +42,7 @@ import type {
 import { AgentError } from '@touchai/agent-core/contracts';
 import type { AiToolCall } from '@touchai/models/contracts';
 
-import { toDbTimestamp } from '@/utils/date';
+import { parseDbDateTimestamp, toDbTimestamp } from '@/utils/date';
 import { canonicalJson } from '@/utils/json';
 import type { PromptBreakdownJson } from '@/utils/promptBreakdown';
 
@@ -87,6 +87,12 @@ interface PersistenceProjectorModel {
     provider_id: number;
     name?: string;
     provider_name?: string;
+}
+
+interface PersistedPendingMessage {
+    source: ContextMessageSource;
+    timestamp: number;
+    precedingRunDurationMs?: number;
 }
 
 export interface PersistenceProjectorOptions {
@@ -837,7 +843,7 @@ export class PersistenceProjector {
     async persistInjectedUserMessages(
         messages: readonly DeliveredPendingUserMessage[],
         canCommit: () => boolean = () => true
-    ): Promise<Map<string, ContextMessageSource> | null> {
+    ): Promise<Map<string, PersistedPendingMessage> | null> {
         const attachments = messages.flatMap((message) => message.attachments);
         await this.host.prepareAttachments(attachments);
         if (!canCommit()) return null;
@@ -846,7 +852,7 @@ export class PersistenceProjector {
             // Admission may wait behind another write after preparation finishes.
             if (!canCommit()) return null;
             const sessionId = await this.ensureSessionId(tx);
-            const sources = new Map<string, ContextMessageSource>();
+            const sources = new Map<string, PersistedPendingMessage>();
             let turn = this.turn;
             for (const message of messages) {
                 const persistedAttachments = await Promise.all(
@@ -870,7 +876,16 @@ export class PersistenceProjector {
                 }
                 await deletePendingMessage(message.id, tx);
                 const row = await findContextMessageRow(sessionId, messageId, tx);
-                if (row) sources.set(message.id, await contextMessageSource(row));
+                if (row) {
+                    const timestamp = parseDbDateTimestamp(row.created_at);
+                    sources.set(message.id, {
+                        source: await contextMessageSource(row),
+                        timestamp,
+                        precedingRunDurationMs: turn
+                            ? Math.max(0, timestamp - parseDbDateTimestamp(turn.created_at))
+                            : undefined,
+                    });
+                }
             }
             return { sessionId, turn, sources };
         });

@@ -25,6 +25,7 @@ export interface HistoryTurn {
     response_message_id: number | null;
     status: 'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled';
     error_message: string | null;
+    duration_ms?: number | null;
     created_at: string;
     updated_at: string;
 }
@@ -59,7 +60,10 @@ export interface SessionListItem extends StoredSession {
     archived_at: string | null;
 }
 
-export interface SessionListOptions { query?: string; limit?: number; }
+export interface SessionListOptions {
+    query?: string;
+    limit?: number;
+}
 
 /** Internal history input. It is never a UI API or a model transport message. */
 export interface SessionHistoryData {
@@ -69,8 +73,15 @@ export interface SessionHistoryData {
     attempts: HistoryAttempt[];
 }
 
-export type HistoryToolStatus = 'pending' | 'approved' | 'success' | 'error' | 'timeout' |
-    'cancelled' | 'awaiting_approval' | 'rejected';
+export type HistoryToolStatus =
+    | 'pending'
+    | 'approved'
+    | 'success'
+    | 'error'
+    | 'timeout'
+    | 'cancelled'
+    | 'awaiting_approval'
+    | 'rejected';
 
 export interface HistoryToolData {
     toolCallId: string;
@@ -104,5 +115,7 @@ export function readHistoryToolData(part: { data: string }): HistoryToolData {
 
 export function historyToolName(data: HistoryToolData): string {
     if (typeof data.requestedName === 'string') return data.requestedName;
-    return data.toolKind === 'builtin' ? `builtin__${data.tool_id}` : `mcp__${data.server_id}__${data.tool_name}`;
+    return data.toolKind === 'builtin'
+        ? `builtin__${data.tool_id}`
+        : `mcp__${data.server_id}__${data.tool_name}`;
 }

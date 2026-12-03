@@ -92,6 +92,12 @@ async function connectInSettings(fixture, mcp) {
 }
 
 async function openToolResult(mcp) {
+    const collapsedProcesses = await $$('[data-run-trigger][aria-expanded="false"]');
+    for (const trigger of collapsedProcesses) {
+        await trigger.scrollIntoView();
+        await trigger.waitForDisplayed();
+        await trigger.click();
+    }
     const buttons = await $$('.tool-call-toggle');
     for (const button of buttons) {
         const text = await button.getProperty('textContent');
