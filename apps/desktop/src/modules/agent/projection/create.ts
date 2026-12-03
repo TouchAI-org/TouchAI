@@ -63,6 +63,7 @@ export class SessionTaskProjection {
     private reasoning = '';
     private activeAssistantMessageId: string | null = null;
     private lastCheckpointPresentation: CheckpointPresentation | null = null;
+    private runStartedAt?: number;
 
     private readonly widgets: ProjectionWidgets;
     private readonly userPrompts = new ProjectionUserPrompts();
@@ -89,6 +90,7 @@ export class SessionTaskProjection {
         inputSnapshot?: StartSessionTaskOptions['inputSnapshot'],
         userMessageId?: string
     ): void {
+        this.runStartedAt = Date.now();
         this.snapshot.sessionHistory = cloneValue(history);
         const snapshotAttachments = inputSnapshot?.attachments ?? attachments ?? [];
         const userInputSnapshot = createInputHistorySnapshot({
@@ -261,7 +263,10 @@ export class SessionTaskProjection {
         if (message.runDurationMs !== undefined) {
             return;
         }
-        message.runDurationMs = Math.max(0, Date.now() - message.timestamp);
+        message.runDurationMs = Math.max(
+            0,
+            Date.now() - (message.runStartedAt ?? message.timestamp)
+        );
     }
 
     private handleCompaction(
@@ -616,6 +621,7 @@ export class SessionTaskProjection {
             content: '',
             parts: [],
             timestamp: Date.now(),
+            runStartedAt: this.runStartedAt,
             isStreaming: true,
         };
 

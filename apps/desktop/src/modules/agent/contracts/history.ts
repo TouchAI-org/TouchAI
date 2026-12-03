@@ -319,7 +319,8 @@ export interface SessionMessage {
     widgets?: WidgetInfo[];
     parts: SessionPart[];
     timestamp: number;
-    /** Whole-turn wall-clock duration once the turn reaches a terminal state. */
+    runStartedAt?: number;
+    /** Elapsed turn time when this bubble closes, including earlier attempts and splits. */
     runDurationMs?: number;
     isStreaming?: boolean;
     isCancelled?: boolean;

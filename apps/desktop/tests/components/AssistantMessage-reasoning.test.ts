@@ -191,8 +191,9 @@ describe('user reads the reasoning behind an answer', () => {
         delete (document as { visibilityState?: string }).visibilityState;
     });
 
-    it('pauses the elapsed timer while the document is hidden and resumes when visible', async () => {
-        const intervalSpy = vi.spyOn(window, 'setInterval');
+    it('user sees elapsed thinking time catch up when the hidden document becomes visible', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_000);
         Object.defineProperty(document, 'visibilityState', {
             configurable: true,
             value: 'hidden',
@@ -211,7 +212,8 @@ describe('user reads the reasoning behind an answer', () => {
             ],
         });
 
-        expect(intervalSpy).not.toHaveBeenCalled();
+        expect(wrapper.get('.reasoning-duration').text()).toBe('(1s)');
+        await vi.advanceTimersByTimeAsync(5_000);
 
         Object.defineProperty(document, 'visibilityState', {
             configurable: true,
@@ -220,12 +222,11 @@ describe('user reads the reasoning behind an answer', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await nextTick();
 
-        expect(intervalSpy.mock.calls.filter(([, delay]) => Number(delay) === 1000)).toHaveLength(
-            1
-        );
+        expect(wrapper.get('.reasoning-duration').text()).toBe('(5s)');
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(wrapper.get('.reasoning-duration').text()).toBe('(6s)');
 
         wrapper.unmount();
-        intervalSpy.mockRestore();
         delete (document as { visibilityState?: string }).visibilityState;
     });
 

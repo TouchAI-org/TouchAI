@@ -183,6 +183,37 @@ describe('user folds the finished work process into one summary row', () => {
         expect(trigger.find('[data-run-label]').text()).toBe('已用时 2 秒');
     });
 
+    it.each<{ parts: SessionMessage['parts'] }>([
+        { parts: [] },
+        { parts: [{ id: 't1', type: 'text', content: 'Let me check' }] },
+    ])(
+        'user sees elapsed time while waiting without reasoning or tools when the clock advances ($parts)',
+        async ({ parts }) => {
+            vi.useFakeTimers();
+            vi.setSystemTime(ANSWER_TIME);
+            const wrapper = render({ isStreaming: true, parts });
+
+            await vi.advanceTimersByTimeAsync(5_000);
+
+            expect(wrapper.get('[data-run-label]').text()).toBe('已用时 5 秒');
+            expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+        }
+    );
+
+    it('user keeps a completed plain-text answer visible when streaming finishes', async () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [{ id: 't1', type: 'text', content: 'A simple answer' }],
+        });
+
+        await wrapper.setProps({
+            message: { ...wrapper.props('message'), isStreaming: false },
+        });
+
+        expect(wrapper.find('[data-run-trigger]').exists()).toBe(false);
+        expect(markdownTexts(wrapper)).toEqual(['A simple answer']);
+    });
+
     it('user cannot fold a running process and sees no chevron or divider', async () => {
         vi.useFakeTimers();
         const startedAt = Date.now() - 2_000;
@@ -203,7 +234,8 @@ describe('user folds the finished work process into one summary row', () => {
         });
 
         const trigger = wrapper.get('[data-run-trigger]');
-        expect(trigger.attributes('disabled')).toBe('');
+        expect(trigger.attributes('aria-disabled')).toBe('true');
+        expect(trigger.attributes('disabled')).toBeUndefined();
         expect(trigger.find('svg').exists()).toBe(false);
         expect(wrapper.get('[data-run-process]').classes()).not.toContain('border-b');
 
@@ -253,7 +285,7 @@ describe('user folds the finished work process into one summary row', () => {
         await vi.advanceTimersByTimeAsync(6_000);
         const trigger = wrapper.get('[data-run-trigger]');
         expect(trigger.attributes('aria-expanded')).toBe('true');
-        expect(trigger.attributes('disabled')).toBe('');
+        expect(trigger.attributes('aria-disabled')).toBe('true');
         expect(trigger.find('[data-run-label]').text()).toBe('已用时 6 秒');
         expect(trigger.find('svg').exists()).toBe(false);
         expect(markdownTexts(wrapper)).toEqual(['Let me read the file']);
@@ -272,13 +304,13 @@ describe('user folds the finished work process into one summary row', () => {
             },
         });
         expect(trigger.attributes('aria-expanded')).toBe('true');
-        expect(trigger.attributes('disabled')).toBe('');
+        expect(trigger.attributes('aria-disabled')).toBe('true');
 
         await wrapper.setProps({
             message: { ...wrapper.props('message'), isStreaming: false, runDurationMs: 6_000 },
         });
         expect(trigger.attributes('aria-expanded')).toBe('false');
-        expect(trigger.attributes('disabled')).toBeUndefined();
+        expect(trigger.attributes('aria-disabled')).toBeUndefined();
         expect(trigger.find('[data-run-label]').text()).toBe('用时 6 秒');
         expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
         expect(wrapper.findAll('.markdown').at(-1)?.text()).toBe('The project is TouchAI');
@@ -435,6 +467,63 @@ describe('user folds the finished work process into one summary row', () => {
         expect(wrapper.get('[data-run-label]').text()).toBe('用时 21 秒');
     });
 
+    it('user counts earlier attempts while a retry streams and keeps that time at completion', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(ANSWER_TIME + 21_000);
+        const wrapper = render({
+            timestamp: ANSWER_TIME + 5_000,
+            runStartedAt: ANSWER_TIME,
+            isStreaming: true,
+            parts: [{ id: 'c1', type: 'tool_call', toolCall: toolCall() }],
+        });
+
+        expect(wrapper.get('[data-run-label]').text()).toBe('已用时 21 秒');
+        await wrapper.setProps({
+            message: { ...wrapper.props('message'), isStreaming: false, runDurationMs: 21_000 },
+        });
+
+        expect(wrapper.get('[data-run-label]').text()).toBe('用时 21 秒');
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        await wrapper.get('[data-run-trigger]').trigger('click');
+        expect(wrapper.find('.tool-call').exists()).toBe(true);
+    });
+
+    it('user keeps the initial wait in an older completed process when no stored duration exists', () => {
+        const wrapper = render({
+            isStreaming: false,
+            parts: [
+                {
+                    id: 'c1',
+                    type: 'tool_call',
+                    toolCall: toolCall({ startedAt: ANSWER_TIME + 2_000, durationMs: 3_000 }),
+                },
+                { id: 't1', type: 'text', content: 'Done' },
+            ],
+        });
+
+        expect(wrapper.get('[data-run-label]').text()).toBe('用时 5 秒');
+    });
+
+    it.each(['completed', 'error', 'cancelled'] as const)(
+        'user can reopen a tool process when the turn ends without final text (%s)',
+        async (status) => {
+            const wrapper = render({
+                isStreaming: false,
+                runDurationMs: 6_000,
+                parts: [
+                    { id: 't1', type: 'text', content: 'Checking the file' },
+                    { id: 'c1', type: 'tool_call', toolCall: toolCall({ status }) },
+                ],
+            });
+
+            expect(wrapper.get('[data-run-label]').text()).toBe('用时 6 秒');
+            expect(wrapper.find('.tool-call').exists()).toBe(false);
+            await wrapper.get('[data-run-trigger]').trigger('click');
+            expect(wrapper.find('.tool-call').exists()).toBe(true);
+            expect(markdownTexts(wrapper)).toEqual(['Checking the file']);
+        }
+    );
+
     it('user reads a run longer than an hour in hours and minutes', () => {
         const wrapper = render({
             isStreaming: false,
@@ -466,7 +555,7 @@ describe('user folds the finished work process into one summary row', () => {
         expect(wrapper.get('[data-run-label]').text()).toBe('工作过程');
     });
 
-    it('user only sees the run time once the row is hovered', () => {
+    it('user reads the reply start time when the run row is rendered', () => {
         const wrapper = render({
             isStreaming: false,
             parts: [
@@ -477,10 +566,7 @@ describe('user folds the finished work process into one summary row', () => {
 
         const trigger = wrapper.get('[data-run-trigger]');
         const time = trigger.get('[data-run-time]');
-        expect(trigger.classes()).toContain('group/run');
         expect(time.text()).toBe('20:17');
-        expect(time.classes()).toContain('opacity-0');
-        expect(time.classes()).toContain('group-hover/run:opacity-100');
     });
 
     it('user keeps an answer without any work process as it is', () => {

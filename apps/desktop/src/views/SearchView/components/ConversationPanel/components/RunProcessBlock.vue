@@ -8,10 +8,10 @@
     >
         <button
             type="button"
-            class="group/run flex w-full min-w-0 items-center gap-1 pt-2 pb-1 text-left font-serif text-reading leading-relaxed text-message-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong disabled:cursor-default"
+            class="group/run flex w-full min-w-0 items-center gap-1 pt-2 pb-1 text-left font-serif text-reading leading-relaxed text-message-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong aria-disabled:cursor-default"
             :aria-expanded="isExpanded"
             :aria-controls="contentId"
-            :disabled="isStreaming"
+            :aria-disabled="isStreaming || undefined"
             data-run-trigger
             @click="toggleExpanded"
         >

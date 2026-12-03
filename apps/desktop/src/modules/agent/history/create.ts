@@ -813,38 +813,60 @@ export function createSessionHistory(host: SessionHistoryHost) {
         buildResult: SessionHistoryBuildResult,
         turns: SessionTurnHistoryRow[]
     ): void {
+        const turnPromptIndexes = new Set(
+            turns.map((turn) =>
+                resolvePromptAnchorIndex(turn, buildResult.historyIndexByPersistedMessageId)
+            )
+        );
         for (const turn of turns) {
+            const startedAt = parseDbDateTimestamp(turn.created_at);
             const recordedDuration = turn.duration_ms;
-            const fallbackDuration =
-                parseDbDateTimestamp(turn.updated_at) - parseDbDateTimestamp(turn.created_at);
+            const fallbackDuration = parseDbDateTimestamp(turn.updated_at) - startedAt;
             const durationMs =
                 typeof recordedDuration === 'number' &&
                 Number.isFinite(recordedDuration) &&
                 recordedDuration >= 0
                     ? recordedDuration
                     : Math.max(0, fallbackDuration);
-            if (durationMs <= 0) {
-                continue;
-            }
-
-            let messageIndex =
+            const promptIndex = resolvePromptAnchorIndex(
+                turn,
+                buildResult.historyIndexByPersistedMessageId
+            );
+            const responseIndex =
                 turn.response_message_id === null
                     ? undefined
                     : buildResult.historyIndexByPersistedMessageId.get(turn.response_message_id);
-            if (buildResult.history[messageIndex ?? -1]?.role !== 'assistant') {
-                const promptIndex = resolvePromptAnchorIndex(
-                    turn,
-                    buildResult.historyIndexByPersistedMessageId
-                );
-                messageIndex = promptIndex === null ? undefined : promptIndex + 1;
-            }
-
-            const message = buildResult.history[messageIndex ?? -1];
-            if (message?.role !== 'assistant') {
+            const responseMessageIndex =
+                buildResult.history[responseIndex ?? -1]?.role === 'assistant'
+                    ? responseIndex
+                    : undefined;
+            const firstIndex = promptIndex === null ? responseMessageIndex : promptIndex + 1;
+            if (firstIndex === undefined) {
                 continue;
             }
-
-            message.runDurationMs = Math.max(message.runDurationMs ?? 0, durationMs);
+            const endedAt = Math.max(startedAt + durationMs, parseDbDateTimestamp(turn.updated_at));
+            const lastIndex = responseMessageIndex ?? buildResult.history.length - 1;
+            for (let index = firstIndex; index <= lastIndex; index += 1) {
+                if (turnPromptIndexes.has(index)) {
+                    break;
+                }
+                const message = buildResult.history[index];
+                const boundary = buildResult.history[index + 1];
+                if (responseMessageIndex === undefined && message && message.timestamp > endedAt) {
+                    break;
+                }
+                if (message?.role !== 'assistant') {
+                    continue;
+                }
+                const hasPriorityBoundary =
+                    boundary?.role === 'user' &&
+                    !turnPromptIndexes.has(index + 1) &&
+                    boundary.timestamp <= endedAt;
+                message.runStartedAt = startedAt;
+                message.runDurationMs = hasPriorityBoundary
+                    ? Math.min(durationMs, Math.max(0, boundary.timestamp - startedAt))
+                    : Math.max(message.runDurationMs ?? 0, durationMs);
+            }
         }
     }
 

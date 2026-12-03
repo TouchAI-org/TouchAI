@@ -9,7 +9,10 @@
             <div class="text-reading leading-[1.8]">
                 <!-- 正常 AI 消息 -->
                 <template v-if="!isRequestStateMessage">
-                    <div v-if="renderedParts.length > 0" class="assistant-message-parts">
+                    <div
+                        v-if="showRunProcess || renderedParts.length > 0"
+                        class="assistant-message-parts"
+                    >
                         <RunProcessBlock
                             v-if="showRunProcess"
                             :is-streaming="isStreaming"
@@ -358,30 +361,27 @@
         return parts;
     });
 
-    /**
-     * Fold reasoning and tool activity into one row once the run settles.
-     * Only fold when an answer follows the process; lone reasoning stays as-is.
-     */
     const runSections = computed(() => {
         const split = splitAssistantRun(renderedParts.value);
         if (!hasRunActivity(split.run)) {
             return { run: [], tail: renderedParts.value };
         }
-        if (split.tail.length === 0 && !props.message.isStreaming) {
+        if (
+            split.tail.length === 0 &&
+            !props.message.isStreaming &&
+            !split.run.some((part) => part.type === 'tool_call')
+        ) {
             return { run: [], tail: renderedParts.value };
         }
         return split;
     });
-    const showRunProcess = computed(() => runSections.value.run.length > 0);
+    const showRunProcess = computed(
+        () => Boolean(props.message.isStreaming) || runSections.value.run.length > 0
+    );
     const runTiming = computed(() => {
         const timing = measureRunTiming(runSections.value.run);
         return {
-            // Match the completion freeze (`now - message.timestamp`) so the elapsed
-            // time never jumps when the turn settles, and count the wait before the
-            // first reasoning or tool part appears.
-            startedAt: props.message.isStreaming
-                ? props.message.timestamp
-                : (timing.startedAt ?? props.message.timestamp),
+            startedAt: props.message.runStartedAt ?? props.message.timestamp,
             endedAt: timing.endedAt,
             durationMs: props.message.runDurationMs,
         };
