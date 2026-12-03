@@ -2,12 +2,14 @@
 
 useTestPrivacyWindow();
 
+import { createAgentProjection } from '@tests/utils/agentProjection';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import type { SessionMessage, ToolCallInfo } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
+import type { TaskViewSnapshot } from '@/modules/agent/contracts';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
 vi.mock('@/stores/askUser', () => ({ useAskUserStore: () => ({ current: null }) }));
@@ -53,6 +55,7 @@ function render(message: Partial<SessionMessage>) {
                 content: '',
                 parts: [],
                 timestamp: ANSWER_TIME,
+                runStatus: 'completed',
                 ...message,
             },
         },
@@ -77,6 +80,155 @@ beforeEach(() => {
 afterEach(() => {
     vi.useRealTimers();
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+});
+
+describe('given work has not completed successfully', () => {
+    function startRun() {
+        const snapshot: TaskViewSnapshot = {
+            taskId: 'task-1',
+            sessionId: 1,
+            turnId: null,
+            status: 'running',
+            executionMode: 'foreground',
+            sessionHistory: [],
+            pendingUserMessages: [],
+            pendingToolApproval: null,
+            pendingApprovals: [],
+            pendingUserQuestion: null,
+            error: null,
+            currentModel: null,
+            startedAt: ANSWER_TIME,
+            updatedAt: ANSWER_TIME,
+            modelSwitchCount: 0,
+        };
+        const projection = createAgentProjection(snapshot, () => {});
+        projection.bootstrap([], 'Check the file', []);
+        projection.handleChunk({ reasoning: 'Checking the file', content: '', done: false });
+        projection.handleChunk({ content: 'Partial answer', done: false });
+        const message = () => structuredClone(snapshot.sessionHistory[1]!);
+        return { snapshot, projection, message };
+    }
+
+    async function expectLockedOpen(wrapper: VueWrapper) {
+        const trigger = wrapper.get('[data-run-trigger]');
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+        expect(trigger.attributes('aria-disabled')).toBe('true');
+        expect(trigger.find('svg').exists()).toBe(false);
+        expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('false');
+        await trigger.trigger('click');
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+    }
+
+    it.each(['failed', 'cancelled'] as const)(
+        'user keeps the process open and time frozen when the running task is %s',
+        async (status) => {
+            vi.useFakeTimers();
+            vi.setSystemTime(ANSWER_TIME);
+            const { projection, message } = startRun();
+            const wrapper = render(message());
+            await expectLockedOpen(wrapper);
+
+            await vi.advanceTimersByTimeAsync(6_000);
+            if (status === 'failed') projection.markFailed('Connection lost', undefined, 6_000);
+            else projection.markCancelled(6_000);
+            await wrapper.setProps({ message: message() });
+
+            await expectLockedOpen(wrapper);
+            expect(wrapper.text()).toContain('Partial answer');
+            expect(wrapper.get('[data-run-label]').text()).toBe('用时 6 秒');
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(wrapper.get('[data-run-label]').text()).toBe('用时 6 秒');
+            await expectLockedOpen(render(message()));
+        }
+    );
+
+    it('user keeps an interrupted attempt open when a retry later succeeds', async () => {
+        const { projection, snapshot, message } = startRun();
+        const wrapper = render(message());
+        projection.handleChunk({
+            content: '',
+            done: false,
+            toolEvent: {
+                type: 'request_retry',
+                attempt: 1,
+                maxRetries: 3,
+                reason: 'network',
+                retryScope: 'restart',
+                resumeFromIteration: 0,
+                discardVisibleOutputSinceCheckpoint: false,
+                discardToolActivitySinceCheckpoint: false,
+            },
+        });
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+        projection.handleChunk({ reasoning: 'Retrying', content: '', done: false });
+        projection.handleChunk({ content: 'Recovered answer', done: false });
+        projection.markCompleted();
+        await wrapper.setProps({ message: message() });
+        await expectLockedOpen(wrapper);
+        const recovered = render(structuredClone(snapshot.sessionHistory.at(-1)!));
+        expect(recovered.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(recovered.text()).toContain('Recovered answer');
+    });
+
+    it.each(['completed', 'failed', 'cancelled'] as const)(
+        'user keeps earlier work open during a priority split and folds it only when the task is completed (%s)',
+        async (status) => {
+            const { projection, snapshot, message } = startRun();
+            const wrapper = render(message());
+            snapshot.pendingUserMessages = [
+                {
+                    id: 'priority',
+                    prompt: 'Also check tests',
+                    attachments: [],
+                    delivery: 'priority',
+                    createdAt: ANSWER_TIME,
+                },
+            ];
+            projection.deliverPendingUserMessages([
+                { id: 'priority', prompt: 'Also check tests', attachments: [] },
+            ]);
+            await wrapper.setProps({ message: message() });
+            await expectLockedOpen(wrapper);
+            projection.handleChunk({ content: 'Tests checked', done: false });
+            if (status === 'completed') projection.markCompleted();
+            else if (status === 'failed') projection.markFailed('Connection lost');
+            else projection.markCancelled();
+            await wrapper.setProps({ message: message() });
+            if (status === 'completed') {
+                expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+                await wrapper.get('[data-run-trigger]').trigger('click');
+                expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+            } else {
+                await expectLockedOpen(wrapper);
+            }
+        }
+    );
+
+    it.each(['failed', 'cancelled', 'interrupted', undefined] as const)(
+        'user sees unfinished history expanded without fold controls when reopening it (%s)',
+        async (runStatus) => {
+            const wrapper = render({
+                isStreaming: false,
+                runStatus,
+                parts: [{ id: 'c1', type: 'tool_call', toolCall: toolCall() }],
+            });
+            await expectLockedOpen(wrapper);
+            expect(wrapper.find('.tool-call').exists()).toBe(true);
+        }
+    );
+
+    it('user retains the process row when a request fails before producing answer text', async () => {
+        const { projection, snapshot } = startRun();
+        projection.bootstrap([], 'Think about the file', []);
+        projection.handleChunk({ reasoning: 'Still investigating', content: '', done: false });
+        const wrapper = render(structuredClone(snapshot.sessionHistory[1]!));
+        projection.markFailed('Connection lost');
+        await wrapper.setProps({ message: structuredClone(snapshot.sessionHistory[1]!) });
+        await expectLockedOpen(wrapper);
+        expect(wrapper.text()).toContain('Still investigating');
+        expect(wrapper.text()).toContain('Connection lost');
+    });
 });
 
 describe('user folds the finished work process into one summary row', () => {

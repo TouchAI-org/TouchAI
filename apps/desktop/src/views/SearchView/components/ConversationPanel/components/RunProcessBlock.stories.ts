@@ -7,6 +7,7 @@ const meta = {
     component: RunProcessBlock,
     args: {
         isStreaming: false,
+        isCompleted: true,
         timestamp: new Date('2026-10-26T11:59:55.000Z').getTime(),
         startedAt: new Date('2026-10-26T11:59:55.000Z').getTime(),
         durationMs: 5_000,

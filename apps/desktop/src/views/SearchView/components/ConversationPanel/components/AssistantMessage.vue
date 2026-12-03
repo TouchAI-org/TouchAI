@@ -16,6 +16,7 @@
                         <RunProcessBlock
                             v-if="showRunProcess"
                             :is-streaming="isStreaming"
+                            :is-completed="message.runStatus === 'completed'"
                             :started-at="runTiming.startedAt"
                             :ended-at="runTiming.endedAt"
                             :duration-ms="runTiming.durationMs"
@@ -369,6 +370,7 @@
         if (
             split.tail.length === 0 &&
             !props.message.isStreaming &&
+            props.message.runStatus === 'completed' &&
             !split.run.some((part) => part.type === 'tool_call')
         ) {
             return { run: [], tail: renderedParts.value };

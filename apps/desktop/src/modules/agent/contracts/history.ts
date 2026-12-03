@@ -322,6 +322,7 @@ export interface SessionMessage {
     runStartedAt?: number;
     /** Elapsed turn time when this bubble closes, including earlier attempts and splits. */
     runDurationMs?: number;
+    runStatus?: 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
     isStreaming?: boolean;
     isCancelled?: boolean;
     isError?: boolean;

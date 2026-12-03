@@ -64,6 +64,7 @@ export class SessionTaskProjection {
     private activeAssistantMessageId: string | null = null;
     private lastCheckpointPresentation: CheckpointPresentation | null = null;
     private runStartedAt?: number;
+    private readonly runMessageIds = new Set<string>();
 
     private readonly widgets: ProjectionWidgets;
     private readonly userPrompts = new ProjectionUserPrompts();
@@ -91,6 +92,7 @@ export class SessionTaskProjection {
         userMessageId?: string
     ): void {
         this.runStartedAt = Date.now();
+        this.runMessageIds.clear();
         this.snapshot.sessionHistory = cloneValue(history);
         const snapshotAttachments = inputSnapshot?.attachments ?? attachments ?? [];
         const userInputSnapshot = createInputHistorySnapshot({
@@ -267,6 +269,14 @@ export class SessionTaskProjection {
             0,
             durationMs ?? Date.now() - (message.runStartedAt ?? message.timestamp)
         );
+    }
+
+    private settleRunMessages(status: 'completed' | 'failed' | 'cancelled'): void {
+        for (const message of this.snapshot.sessionHistory) {
+            if (this.runMessageIds.has(message.id) && message.runStatus === 'running') {
+                message.runStatus = status;
+            }
+        }
     }
 
     private handleCompaction(
@@ -475,6 +485,7 @@ export class SessionTaskProjection {
         }
 
         this.snapshot.status = 'completed';
+        this.settleRunMessages('completed');
         this.syncPendingApprovalState();
         this.touch();
         this.publish();
@@ -506,6 +517,7 @@ export class SessionTaskProjection {
             );
         }
         this.snapshot.status = 'failed';
+        this.settleRunMessages('failed');
         this.snapshot.error = displayMessage;
         this.syncPendingApprovalState();
         this.touch();
@@ -541,6 +553,7 @@ export class SessionTaskProjection {
         }
 
         this.snapshot.status = 'cancelled';
+        this.settleRunMessages('cancelled');
         this.syncPendingApprovalState();
         this.touch();
         this.publish();
@@ -622,10 +635,12 @@ export class SessionTaskProjection {
             parts: [],
             timestamp: Date.now(),
             runStartedAt: this.runStartedAt,
+            runStatus: 'running',
             isStreaming: true,
         };
 
         this.snapshot.sessionHistory.push(message);
+        this.runMessageIds.add(message.id);
         this.activeAssistantMessageId = message.id;
         return message;
     }
@@ -882,6 +897,7 @@ export class SessionTaskProjection {
         const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
         if (shouldKeepAssistantMessage) {
             assistantMessage.isStreaming = false;
+            assistantMessage.runStatus = 'interrupted';
             this.freezeRunDuration(assistantMessage);
         } else {
             this.removeSessionMessageById(assistantMessage.id);

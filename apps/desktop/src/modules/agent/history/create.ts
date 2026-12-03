@@ -809,7 +809,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
      * Restore the authoritative whole-turn duration, including final answer streaming.
      * Older rows without duration_ms fall back to the turn timestamps.
      */
-    function attachTurnRunDurations(
+    function attachTurnRunState(
         buildResult: SessionHistoryBuildResult,
         turns: SessionTurnHistoryRow[]
     ): void {
@@ -863,6 +863,10 @@ export function createSessionHistory(host: SessionHistoryHost) {
                     !turnPromptIndexes.has(index + 1) &&
                     boundary.timestamp <= endedAt;
                 message.runStartedAt = startedAt;
+                message.runStatus =
+                    turn.status === 'pending' || turn.status === 'streaming'
+                        ? 'interrupted'
+                        : turn.status;
                 message.runDurationMs = hasPriorityBoundary
                     ? Math.min(durationMs, Math.max(0, boundary.timestamp - startedAt))
                     : Math.max(message.runDurationMs ?? 0, durationMs);
@@ -1121,7 +1125,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             await buildPersistedEntries(messages, resolveServerName),
             inputSnapshotsByMessageId
         );
-        attachTurnRunDurations(buildResult, turns);
+        attachTurnRunState(buildResult, turns);
         return injectDerivedRequestStatuses(buildResult, turns, attempts);
     }
 

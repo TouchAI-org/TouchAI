@@ -7,7 +7,7 @@
             class="group/run flex w-full min-w-0 items-center gap-1 border-b border-border-subtle/50 py-2 text-left font-serif text-message-meta leading-relaxed text-message-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong aria-disabled:cursor-default"
             :aria-expanded="isExpanded"
             :aria-controls="contentId"
-            :aria-disabled="isStreaming || undefined"
+            :aria-disabled="!canCollapse || undefined"
             data-run-trigger
             @click="toggleExpanded"
         >
@@ -15,7 +15,7 @@
                 {{ label }}
             </span>
             <AppIcon
-                v-if="!isStreaming"
+                v-if="canCollapse"
                 name="chevron-right"
                 aria-hidden="true"
                 class="size-3.5 shrink-0 translate-y-px text-message-action transition-transform"
@@ -51,6 +51,7 @@
     const props = defineProps<{
         /** The run is still active: keep the process open and refresh elapsed time. */
         isStreaming: boolean;
+        isCompleted: boolean;
         startedAt?: number;
         endedAt?: number;
         /** Whole-turn duration recorded when the turn settled. */
@@ -61,7 +62,8 @@
 
     const { windowVisible } = useMotion();
     const contentId = useId();
-    const isExpanded = ref(props.isStreaming);
+    const canCollapse = computed(() => !props.isStreaming && props.isCompleted);
+    const isExpanded = ref(!canCollapse.value);
     const now = ref(Date.now());
     const finishedAt = ref<number | undefined>(props.endedAt);
     let elapsedTimer: ReturnType<typeof setInterval> | null = null;
@@ -113,7 +115,7 @@
     }
 
     function toggleExpanded() {
-        if (props.isStreaming) {
+        if (!canCollapse.value) {
             return;
         }
         isExpanded.value = !isExpanded.value;
@@ -158,18 +160,19 @@
 
     watch(windowVisible, handleVisibilityChange);
 
-    // Collapse when the run settles; manual toggles win afterwards.
+    watch(canCollapse, (collapsible) => {
+        isExpanded.value = !collapsible;
+    });
+
     watch(
         () => props.isStreaming,
         (streaming, wasStreaming) => {
             if (streaming) {
                 finishedAt.value = undefined;
-                isExpanded.value = true;
             } else {
                 if (wasStreaming) {
                     finishedAt.value = Date.now();
                 }
-                isExpanded.value = false;
             }
             startElapsedTimer();
         },
