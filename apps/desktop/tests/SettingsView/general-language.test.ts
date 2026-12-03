@@ -34,7 +34,7 @@ describe('user captures a shortcut in general settings', () => {
 
         expect(wrapper.text()).toContain('General');
         expect(wrapper.text()).toContain('Startup and window');
-        expect(wrapper.text()).toContain(
+        expect(wrapper.text()).not.toContain(
             'Control startup behavior and the default search window size'
         );
         expect(wrapper.text()).toContain('Start on boot');
@@ -50,7 +50,7 @@ describe('user captures a shortcut in general settings', () => {
             'Automatically scroll to the latest content while output streams'
         );
         expect(wrapper.text()).toContain('Language');
-        expect(wrapper.text()).toContain('Controls the display language used by TouchAI');
+        expect(wrapper.text()).not.toContain('Controls the display language used by TouchAI');
         expect(wrapper.text()).toContain('Interface language');
         expect(wrapper.text()).not.toContain('Activation shortcut');
         expect(wrapper.text()).not.toContain('Set the global shortcut used to open TouchAI.');

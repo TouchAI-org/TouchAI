@@ -323,12 +323,7 @@
             </section>
 
             <section class="space-y-4">
-                <div>
-                    <h2 class="settings-section-title">{{ t('settings.general.language') }}</h2>
-                    <p class="settings-section-description">
-                        {{ t('settings.general.languageDescription') }}
-                    </p>
-                </div>
+                <h2 class="settings-section-title">{{ t('settings.general.language') }}</h2>
 
                 <div data-testid="settings-language-section" class="settings-row-group">
                     <SettingsRow
