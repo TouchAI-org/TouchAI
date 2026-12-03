@@ -744,7 +744,7 @@
             <Tooltip v-for="item in secondaryMetrics" :key="item.key" as-child :text="item.note">
                 <div
                     :data-testid="`settings-usage-metric-${item.key}`"
-                    class="flex min-w-0 flex-col gap-0.5 rounded-action bg-surface-sunken px-3 py-2"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-action bg-metric-surface/80 px-3 py-2"
                 >
                     <span class="truncate text-caption text-text-tertiary">{{ item.label }}</span>
                     <span class="truncate text-compact text-text-heading tabular-nums">
@@ -757,7 +757,7 @@
             </Tooltip>
         </div>
 
-        <div class="mt-3 rounded-card bg-surface-sunken p-3">
+        <div class="mt-3 rounded-card bg-metric-surface/80 p-3">
             <div class="flex items-start justify-between gap-3">
                 <div class="flex flex-col gap-0.5">
                     <span class="text-2xs tracking-wide text-text-tertiary uppercase">
