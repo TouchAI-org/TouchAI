@@ -562,6 +562,56 @@
 </template>
 
 <style scoped>
+    /*
+     * Settings keeps the pre-unification neutral palette. Scope the role
+     * overrides to this window; document-level Settings portals inherit the
+     * same values through the synchronized data-window-surface attribute.
+     */
+    .settings-window-frame,
+    :global(:root[data-window-surface='settings']) {
+        --color-background-primary: #f4f4f2;
+        --color-background: #f4f4f2;
+        --color-canvas-sunken: #f4f4f2;
+        --color-surface-raised: #ffffff;
+        --color-surface-floating: #ffffff;
+        --color-settings-surface: #ffffff;
+        --color-surface-sunken: #f4f4f2;
+        --color-surface-hover: #f1f1ef;
+        --color-surface-hover-soft: #eeeeec;
+        --color-surface-active: #ececea;
+        --color-surface-active-strong: #e2e2df;
+        --color-surface-selected: #e9e9e7;
+        --color-surface-neutral-soft: #f4f4f2;
+        --color-surface-neutral: #eeeeec;
+        --color-metric-card: #ffffff;
+        --color-metric-surface: #fafafa;
+        --color-card: #ffffff;
+        --color-card-sunken: #f7f7f6;
+        --color-popover: #ffffff;
+        --color-muted: #f4f4f2;
+        --color-muted-foreground: #737373;
+        --color-settings-text: #0a0a0a;
+        --color-text-heading: #0a0a0a;
+        --color-text-primary: #404040;
+        --color-text-secondary: #525252;
+        --color-text-tertiary: #737373;
+        --color-border: #e5e5e5;
+        --color-border-subtle: #e5e5e5;
+        --color-border-strong: #d4d4d4;
+        --color-card-border: #e5e5e5;
+        --color-hairline: #e5e5e5;
+        --color-control: #404040;
+        --color-control-hover: #171717;
+        --color-control-disabled: #d4d4d4;
+        --color-control-foreground: #ffffff;
+        --color-primary: #404040;
+        --color-secondary: #f4f4f2;
+        --color-accent: #f4f4f2;
+        --color-focus: #737373;
+        --color-selection-bg: #e5e5e5;
+        --shadow-card: 0 10px 24px rgb(15 23 42 / 0.03);
+    }
+
     .settings-shell-clip {
         --settings-shell-edge: 1px;
         inset: var(--settings-shell-edge);

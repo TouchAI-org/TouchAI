@@ -26,7 +26,7 @@ const sonnerStyle = sonner.match(/<style>([\s\S]+?)<\/style>/)?.[1] ?? '';
 const clipClass = view.match(/class="([^"]+)"\s+data-testid="settings-shell-clip"/)[1];
 const frameStyle = view
     .match(/<style scoped>([\s\S]+?)<\/style>/)[1]
-    .replace(":global(:root[data-window-maximized='true'])", ":root[data-window-maximized='true']");
+    .replace(/:global\(([^)]+)\)/g, '$1');
 const frameContentClass = view.match(/class="([^"]+)"\s+data-testid="settings-shell-frame"/)[1];
 const result = await build({
     root,
@@ -97,6 +97,64 @@ function assertWarmBoundary(edge, rim, content) {
 }
 
 try {
+    await test('user given the settings window when reading cards and controls then sees the original neutral white and grey palette', async () => {
+        const page = await browser.newPage({ viewport: { width: 1168, height: 748 } });
+        try {
+            await page.setContent(`<style>${css}${frameStyle}</style>
+                <div class="${frameClass}" data-window-surface="settings">
+                    <div data-testid="palette-sidebar" class="bg-canvas-sunken"></div>
+                    <div data-testid="palette-surface" class="settings-row-group bg-surface-raised">
+                        <h1 data-testid="palette-heading" class="settings-page-title">Settings</h1>
+                        <p data-testid="palette-body" class="text-text-primary">Body</p>
+                        <button data-testid="palette-selected" class="bg-surface-selected">Selected</button>
+                    </div>
+                </div>
+                <div data-testid="palette-main-window" class="bg-canvas-sunken"></div>`);
+
+            const settingsPalette = await page.evaluate(() => {
+                const style = (testId) =>
+                    getComputedStyle(document.querySelector(`[data-testid="${testId}"]`));
+                const surface = style('palette-surface');
+                return {
+                    heading: style('palette-heading').color,
+                    selected: style('palette-selected').backgroundColor,
+                    sidebar: style('palette-sidebar').backgroundColor,
+                    surface: surface.backgroundColor,
+                    surfaceBorder: surface.borderTopColor,
+                    text: style('palette-body').color,
+                };
+            });
+            assert.deepEqual(settingsPalette, {
+                heading: 'rgb(10, 10, 10)',
+                selected: 'rgb(233, 233, 231)',
+                sidebar: 'rgb(244, 244, 242)',
+                surface: 'rgb(255, 255, 255)',
+                surfaceBorder: 'rgb(229, 229, 229)',
+                text: 'rgb(64, 64, 64)',
+            });
+
+            const mainWindowBackground = await page
+                .getByTestId('palette-main-window')
+                .evaluate((element) => getComputedStyle(element).backgroundColor);
+            assert.equal(mainWindowBackground, 'rgb(243, 242, 238)');
+
+            await page.evaluate(() => {
+                document.documentElement.dataset.windowSurface = 'settings';
+            });
+            const detachedPortalBackground = await page.evaluate(() => {
+                const portal = document.createElement('div');
+                portal.className = 'bg-surface-raised';
+                document.body.append(portal);
+                const background = getComputedStyle(portal).backgroundColor;
+                portal.remove();
+                return background;
+            });
+            assert.equal(detachedPortalBackground, 'rgb(255, 255, 255)');
+        } finally {
+            await page.close();
+        }
+    });
+
     for (const [name, width, height] of [
         ['narrow', 420, 700],
         ['desktop', 1120, 700],

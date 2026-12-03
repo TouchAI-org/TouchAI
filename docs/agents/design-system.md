@@ -73,7 +73,7 @@ through `ui/Card` rather than repeated per component.
 
 Light paper (`#f7f6f2`) is the shared launcher, conversation and composer canvas.
 Warm white (`#fbfbfa`) separates cards, code blocks, attachments and floating panels
-from the canvas, and remains the base for settings and default form inputs.
+from the canvas, and remains the base for default form inputs.
 User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
 to remain distinct against the paper canvas. Filled form inputs use light tea
 (`#f3f2ee`) within white panels.
@@ -83,7 +83,10 @@ Its lighter step, `--color-surface-neutral-soft` (`#f1f1ef`), separates inset co
 and secondary pill actions from approval panels.
 Its fill reaches both sides and the bottom of the window; only the result viewport
 keeps an inset. The window owns the footer's outer corner clipping.
-Settings and conversation surfaces consume these same roles.
+Settings keeps its original neutral white-and-grey palette through bounded role
+overrides on `data-window-surface="settings"`; the launcher and conversation stay warm.
+Keep those overrides inside the Settings window so detached Settings notifications
+match it without changing the main window. Conversation surfaces consume the shared roles.
 Content edges use a 0.5px warm stroke (`--color-hairline`, 8% warm charcoal,
 applied through the `hairline` component class). The search
 window is the exception: it uses a 1px inset `--color-main-window-border` stroke
