@@ -167,7 +167,7 @@
     });
     const browserDataPathValue = computed({
         get() {
-            return draft.value.browserDataPath.trim() || defaultBrowserDataPath.value;
+            return draft.value.browserDataPath.trim();
         },
         set(value: string) {
             draft.value.browserDataPath = value;
@@ -483,7 +483,11 @@
                                 variant="filled"
                                 data-testid="browser-data-path-input"
                                 class="min-w-0 flex-1 disabled:bg-surface-sunken"
-                                placeholder="browser-data"
+                                :placeholder="
+                                    defaultBrowserDataPath
+                                        ? t('settings.browser.browserDataPath.default')
+                                        : 'browser-data'
+                                "
                                 :disabled="!draft.enabled"
                             />
                             <Button

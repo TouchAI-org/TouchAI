@@ -577,6 +577,7 @@ const zhCNMessages = {
     'settings.browser.defaultMode.visible': '普通模式',
     'settings.browser.defaultMode.headless': '无头模式',
     'settings.browser.browserDataPath': '浏览器数据目录',
+    'settings.browser.browserDataPath.default': '使用默认目录',
     'settings.browser.browserDataPath.description':
         '留空时使用 TouchAI 数据目录；填写后复用该目录保存浏览器数据',
     'settings.browser.browserDataPath.pick': '选择浏览器数据目录',
@@ -2350,6 +2351,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'settings.browser.defaultMode.visible': 'Visible mode',
     'settings.browser.defaultMode.headless': 'Headless mode',
     'settings.browser.browserDataPath': 'Browser data directory',
+    'settings.browser.browserDataPath.default': 'Use default directory',
     'settings.browser.browserDataPath.description':
         'Leave blank to use the TouchAI data directory; fill this in to reuse the directory for browser data',
     'settings.browser.browserDataPath.pick': 'Choose browser data directory',
