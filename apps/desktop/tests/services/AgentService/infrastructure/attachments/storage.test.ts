@@ -6,6 +6,7 @@ import {
 } from '@tests/utils/attachmentFilesystem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { publishOriginalImage, readOriginalImage } from '@/modules/attachments/originals.io';
 import {
     createAttachment,
     createPersistedAttachmentFromData,
@@ -219,6 +220,23 @@ describe('given a stored conversation is reopened', () => {
 });
 
 describe('assistant original publication and authorized replay', () => {
+    it('user publishes a new original without renderer access to hidden staging files and reads the exact bytes', async () => {
+        const bytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+                'base64'
+            )
+        );
+        const signal = new AbortController().signal;
+        const asset = await publishOriginalImage(
+            { id: 'original', mediaType: 'image/png', data: bytes },
+            signal
+        );
+        expect(asset.size).toBe(bytes.length);
+        expect(records()).toHaveLength(1);
+        await expect(readOriginalImage(asset, signal)).resolves.toEqual(bytes);
+    });
+
     it('user reuses the same pixels twice and each occurrence recovers its own Google signature', async () => {
         const { assistantProviderOptions, publishAssistantImage, createAssistantImageResolver } =
             await import('@/app/workflows/agent/assistantMedia');
