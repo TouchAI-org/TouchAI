@@ -825,6 +825,7 @@
         filePickerMaxHeight,
         askUserMaxHeight,
         monitorHost: usesMonitorHost,
+        compactWorkAreaMidpoint,
         panelBounds,
         overlayMaxViewportHeight,
         overlayMinViewportTop,
@@ -3481,15 +3482,20 @@
         </div>
         <SearchOverlayHost
             ref="overlayHost"
-            :open="activeOverlay !== 'none'"
+            :open="viewReady && activeOverlay !== 'none'"
             :reveal="overlayPositionReady"
             :close-immediately="closeOverlayImmediately"
             :anchor="overlayAnchorElement"
-            :position-anchor="overlayPositionAnchorElement"
+            :position-anchor="
+                compactWorkAreaMidpoint !== undefined
+                    ? searchViewCard
+                    : overlayPositionAnchorElement
+            "
             :layout-target="pageContainer"
             preferred-side="bottom"
             :allow-flip="false"
             :max-viewport-height="overlayMaxViewportHeight"
+            :compact-work-area-midpoint="compactWorkAreaMidpoint"
             :min-viewport-top="overlayMinViewportTop"
             :min-viewport-left="overlayMinViewportLeft"
             :max-viewport-right="overlayMaxViewportRight"
