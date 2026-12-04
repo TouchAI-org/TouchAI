@@ -14,8 +14,13 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         const button = field.locator('.logo-container button');
         const halo = button.locator('[data-slot="logo-surround"]');
         const logo = button.locator('img');
-        await expect(logo).toBeVisible({ timeout: 15_000 });
-        await expect(halo).toBeVisible();
+        await expect(logo).toHaveAttribute('alt', 'Claude Sonnet 4.5', { timeout: 15_000 });
+        const editor = field.locator('.tiptap');
+        for (const draft of ['Draft', '']) {
+            await editor.fill(draft);
+            await expect(halo).toBeVisible();
+            await expect(logo).toHaveCSS('border-top-style', 'solid');
+        }
         await field.scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
         const logoBefore = await logo.boundingBox();
