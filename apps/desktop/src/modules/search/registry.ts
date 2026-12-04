@@ -11,9 +11,41 @@ import type {
 } from './contracts';
 import { awaitSearch, immutableSnapshot } from './snapshot';
 
-const GROUP_ORDER: Record<SearchGroup, number> = { shortcut: 0, miniapp: 1, file: 2, skill: 3 };
+const GROUP_ORDER: Record<SearchGroup, number> = {
+    shortcut: 0,
+    miniapp: 1,
+    file: 2,
+    knowledge: 3,
+    skill: 4,
+};
 const MAX_PAGE_ITEMS = 2000;
 const MAX_RETAINED_ITEMS = 5000;
+
+/**
+ * Files and knowledge interleave one by one so neither source is buried.
+ * Shortcuts, miniapps and skills keep their existing host order.
+ */
+function orderResults(items: SearchMatch[]): SearchMatch[] {
+    const buckets: Record<SearchGroup, SearchMatch[]> = {
+        shortcut: [],
+        miniapp: [],
+        file: [],
+        knowledge: [],
+        skill: [],
+    };
+    for (const item of items) buckets[item.result.group].push(item);
+
+    const ordered = [...buckets.shortcut, ...buckets.miniapp];
+    const paired = Math.max(buckets.file.length, buckets.knowledge.length);
+    for (let index = 0; index < paired; index++) {
+        const file = buckets.file[index];
+        const knowledge = buckets.knowledge[index];
+        if (file) ordered.push(file);
+        if (knowledge) ordered.push(knowledge);
+    }
+    ordered.push(...buckets.skill);
+    return ordered;
+}
 const MAX_PAGES = 100;
 
 interface RegisteredProvider {
@@ -114,9 +146,7 @@ export class SearchSession {
             epoch: this.epoch,
             query: this.query?.query ?? '',
             intent: this.query?.intent ?? 'launcher',
-            items: providers
-                .flatMap(([, state]) => state.items)
-                .sort((a, b) => GROUP_ORDER[a.result.group] - GROUP_ORDER[b.result.group]),
+            items: orderResults(providers.flatMap(([, state]) => state.items)),
             providers: providers.map(([providerId, state]) => ({
                 providerId,
                 loading: state.loading,

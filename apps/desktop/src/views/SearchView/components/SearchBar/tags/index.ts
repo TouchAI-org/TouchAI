@@ -6,6 +6,7 @@
 import './model';
 import './attachment';
 import './skill';
+import './knowledge';
 
 export { createSearchTagNode } from './factory';
 export {

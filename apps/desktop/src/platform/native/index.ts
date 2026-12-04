@@ -6,6 +6,9 @@ import { clipboard } from './clipboard';
 import { computerUse } from './computerUse';
 import { database } from './database';
 import { font } from './font';
+import { knowledgeExtensionHost } from './knowledgeExtension';
+import { knowledgeModels } from './knowledgeModels';
+import { knowledgeOriginals } from './knowledgeOriginals';
 import { log } from './log';
 import * as mcp from './mcp';
 import { observability } from './observability';
@@ -19,6 +22,8 @@ import { storage } from './storage';
 import { updater } from './updater';
 import { window } from './window';
 
+export type { KnowledgeExtensionHostStatus } from './knowledgeExtension';
+export type { KnowledgeIndexStatus, KnowledgeModelStatus } from './knowledgeModels';
 export type {
     McpConnectionOrigin,
     McpServerConfig,
@@ -87,6 +92,9 @@ export {
     computerUse,
     database,
     font,
+    knowledgeExtensionHost,
+    knowledgeModels,
+    knowledgeOriginals,
     log,
     mcp,
     observability,

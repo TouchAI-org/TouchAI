@@ -141,6 +141,49 @@ describe('given trusted providers with independent result pages', () => {
         ]);
     });
 
+    it('user sees files and knowledge interleaved while skills stay after both', async () => {
+        const registry = new SearchProviderRegistry();
+        registry.registerProvider({
+            id: 'files',
+            intents: ['launcher'],
+            async search() {
+                return { items: [result('file-1'), result('file-2')] };
+            },
+        });
+        registry.registerProvider({
+            id: 'knowledge',
+            intents: ['launcher'],
+            async search() {
+                return {
+                    items: [
+                        result('knowledge-1', 'knowledge'),
+                        result('knowledge-2', 'knowledge'),
+                        result('knowledge-3', 'knowledge'),
+                    ],
+                };
+            },
+        });
+        registry.registerProvider({
+            id: 'skills',
+            intents: ['launcher'],
+            async search() {
+                return { items: [result('skill-1', 'skill')] };
+            },
+        });
+
+        const session = registry.createSession();
+        await session.search({ query: 'a', intent: 'launcher' });
+
+        expect(session.snapshot.items.map(({ result }) => result.id)).toEqual([
+            'file-1',
+            'knowledge-1',
+            'file-2',
+            'knowledge-2',
+            'knowledge-3',
+            'skill-1',
+        ]);
+    });
+
     it('user gets only providers eligible for the current input intent', async () => {
         const registry = new SearchProviderRegistry();
         registry.registerProvider({

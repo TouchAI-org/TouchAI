@@ -152,6 +152,7 @@ pub fn run() {
         .manage(BuiltInProcessExecutionRegistry::new())
         .manage(core::browser::BrowserRuntime::new())
         .manage(McpClientManager::new())
+        .manage(core::knowledge::models::KnowledgeModelRuntime::default())
         .manage(core::updater::AppUpdaterState::default())
         .manage(core::updater::notification::AppUpdateNotificationRuntime::default())
         .on_page_load(|webview, payload| {
@@ -344,6 +345,12 @@ pub fn run() {
                 setup::handle_initialization_failure(app, &err);
                 // Let the event loop process the exit request or interactive dialog.
                 return Ok(());
+            }
+            match core::knowledge::KnowledgeBridgeRuntime::start(app.handle().clone()) {
+                Ok(bridge) => {
+                    app.manage(bridge);
+                }
+                Err(error) => log::warn!("Knowledge bridge did not start: {error}"),
             }
             core::observability::log_header(&version);
             core::window::search_host::start_main_search_host_reconciliation(app.handle().clone());

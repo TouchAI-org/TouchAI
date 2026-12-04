@@ -72,6 +72,10 @@
         'privacy-filter',
         () => import('./components/PrivacyFilter/index.vue')
     );
+    const KnowledgeBaseView = defineSectionView(
+        'knowledge',
+        () => import('./components/KnowledgeBase/index.vue')
+    );
     const BrowserView = defineSectionView(
         'browser',
         () => import('./components/Browser/index.vue')
@@ -123,6 +127,10 @@
             component: SearchView,
             scrollable: true,
         },
+        knowledge: {
+            component: KnowledgeBaseView,
+            scrollable: true,
+        },
         browser: {
             component: BrowserView,
             scrollable: true,
@@ -160,6 +168,7 @@
         'SettingsGeneralSection',
         'SettingsShortcutsSection',
         'SettingsSearchSection',
+        'SettingsKnowledgeBaseSection',
         'SettingsPrivacyFilterSection',
         'SettingsBrowserSection',
         'SettingsMcpToolsSection',

@@ -64,6 +64,17 @@ const API_PLATFORM_BINDINGS = {
     'app/api/settings/events.ts': {
         'platform/windows/events.ts': ['createWindowEvents'],
     },
+    'app/api/settings/knowledge.ts': {
+        'platform/native/knowledgeExtension.ts': [
+            'knowledgeExtensionHost',
+            'KnowledgeExtensionHostStatus',
+        ],
+        'platform/native/knowledgeModels.ts': [
+            'knowledgeModels',
+            'KnowledgeIndexStatus',
+            'KnowledgeModelStatus',
+        ],
+    },
     'app/api/tools/computerDirectory.ts': {
         'platform/windows/dialog.ts': ['pickDirectory'],
     },

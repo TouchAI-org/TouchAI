@@ -7,6 +7,7 @@ import type { QuickShortcutItem } from '@/app/api/search/queries';
 import type { SearchActivationContext } from '@/app/api/search/queries';
 import type { SelectedSkill } from '@/app/api/skills/catalog';
 
+import type { KnowledgeCitationAttrs } from './components/SearchBar/tags/knowledge';
 import type {
     SearchCursorContext,
     SearchModelDropdownState,
@@ -32,6 +33,7 @@ export interface SearchBarHandle {
     loadActiveModel: () => void | Promise<void>;
 
     insertTextAtCursor: (text: string) => void;
+    insertKnowledgeCitation: (attrs: KnowledgeCitationAttrs) => boolean;
     insertSkillAtCursor: (skill: SelectedSkill) => void;
     insertAttachmentAtCursor: (
         attachmentId: string,

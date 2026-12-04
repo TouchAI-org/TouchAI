@@ -28,6 +28,11 @@ export const DEFAULT_SEARCH_WINDOW_SIZE_PRESET: SearchWindowSizePreset = 'normal
 /** Intrinsic conversation cap used by the window geometry owner. */
 export const SEARCH_CONVERSATION_AUTO_MAX_HEIGHT = 600;
 
+export const KNOWLEDGE_READER_LAYOUT = {
+    splitWidth: 640,
+    minimumCardHeight: 384,
+} as const;
+
 /** Shared timing for the card, native position track, and QuickSearch handoff. */
 export const SEARCH_SURFACE_MOTION = {
     durationMs: 320,
