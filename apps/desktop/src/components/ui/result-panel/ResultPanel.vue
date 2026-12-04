@@ -39,7 +39,7 @@
             :aria-busy="state?.kind === 'loading' || busy"
             class="flex min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
             :class="[
-                floating ? 'w-full px-2' : 'mx-1 rounded-lg bg-search-surface p-2',
+                floating ? 'w-full px-2' : 'mx-1 rounded-card bg-search-surface p-2',
                 layout === 'grid' ? 'items-start' : 'flex-col',
                 viewportHeight === undefined ? 'max-h-80 flex-1' : '',
             ]"

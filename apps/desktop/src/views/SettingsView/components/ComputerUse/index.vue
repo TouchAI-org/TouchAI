@@ -570,7 +570,7 @@
                                             :src="option.iconSrc"
                                             alt=""
                                             aria-hidden="true"
-                                            class="h-4 w-4 shrink-0 rounded-sm object-contain"
+                                            class="h-4 w-4 shrink-0 rounded-xs object-contain"
                                         />
                                         <span class="min-w-0 flex-1 truncate" translate="no">
                                             {{

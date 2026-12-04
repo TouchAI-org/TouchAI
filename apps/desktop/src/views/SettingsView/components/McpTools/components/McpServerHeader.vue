@@ -124,13 +124,13 @@
                     </h2>
                     <span
                         v-if="!isNewServer"
-                        class="rounded bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
+                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.transport_type }}
                     </span>
                     <span
                         v-if="server.version"
-                        class="rounded bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
+                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.version }}
                     </span>
@@ -227,7 +227,7 @@
                 <button
                     v-else-if="status === 'connecting'"
                     disabled
-                    class="flex cursor-not-allowed items-center gap-2 rounded-lg bg-status-warning px-4 py-2 text-sm text-text-inverse opacity-75"
+                    class="flex cursor-not-allowed items-center gap-2 rounded-control bg-status-warning px-4 py-2 text-sm text-text-inverse opacity-75"
                 >
                     <AppIcon name="play" class="h-4 w-4 animate-spin" />
                     {{ t('settings.mcp.actions.connecting') }}
@@ -238,7 +238,7 @@
         <!-- 最近错误 -->
         <div
             v-if="serverError && status === 'error'"
-            class="mt-4 rounded-lg bg-status-danger-surface p-3"
+            class="mt-4 rounded-card bg-status-danger-surface p-3"
         >
             <div class="flex items-start gap-2">
                 <AppIcon

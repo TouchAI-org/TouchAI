@@ -70,7 +70,7 @@
     <div class="model-group py-2">
         <div class="flex items-center gap-2">
             <button
-                class="flex flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-hover"
+                class="flex flex-1 items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-surface-hover"
                 :aria-expanded="isExpanded"
                 @click="toggleExpand"
             >
@@ -92,7 +92,7 @@
 
             <button
                 :aria-label="t('settings.ai.deleteGroup')"
-                class="flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                class="flex h-7 w-7 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
                 @click="handleDeleteGroup(group.groupKey, group.models)"
             >
                 <AppIcon name="trash" class="h-4 w-4" />

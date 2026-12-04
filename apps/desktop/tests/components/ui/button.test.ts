@@ -72,7 +72,7 @@ describe('user sees a button', () => {
         it('user variant=strong 等价于 settings-button-primary', () => {
             const classes = mountButton({ variant: 'strong' }).classes();
             expect(classes.sort()).toMatchSnapshot();
-            // 原类：bg-control hover:bg-control-hover rounded-action px-3.5 py-1.5
+            // 原类：bg-control hover:bg-control-hover rounded-control px-3.5 py-1.5
             // text-dense font-medium text-control-foreground shadow-none transition-colors
             // disabled:cursor-not-allowed disabled:opacity-50
             //
@@ -82,7 +82,7 @@ describe('user sees a button', () => {
             for (const expected of [
                 'bg-control',
                 'hover:bg-control-hover',
-                'rounded-action',
+                'rounded-control',
                 'px-3.5',
                 'py-1.5',
                 'text-dense',
@@ -99,6 +99,7 @@ describe('user sees a button', () => {
             expect(classes).not.toContain('inline-flex');
             expect(classes).not.toContain('disabled:pointer-events-none');
             expect(classes).not.toContain('rounded-md');
+            expect(classes).not.toContain('rounded-action');
             expect(classes).not.toContain('text-sm');
         });
 
@@ -122,7 +123,7 @@ describe('user sees a button', () => {
         it('user variant=ghost-neutral 等价于 settings-icon-button', () => {
             const classes = mountButton({ variant: 'ghost-neutral' }).classes();
             expect(classes.sort()).toMatchSnapshot();
-            // 原类：flex h-8 w-8 items-center justify-center rounded-action
+            // 原类：flex h-8 w-8 items-center justify-center rounded-control
             // text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary
             for (const expected of [
                 'flex',
@@ -130,7 +131,7 @@ describe('user sees a button', () => {
                 'w-8',
                 'items-center',
                 'justify-center',
-                'rounded-action',
+                'rounded-control',
                 'text-text-tertiary',
                 'transition-colors',
                 'hover:bg-surface-hover',
@@ -143,6 +144,7 @@ describe('user sees a button', () => {
             expect(classes).not.toContain('py-1.5');
             expect(classes).not.toContain('text-dense');
             expect(classes).not.toContain('font-medium');
+            expect(classes).not.toContain('rounded-action');
         });
 
         it('user settings / icon 族忽略 size 轴（尺寸已含在 layout 内）', () => {

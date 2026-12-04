@@ -14,7 +14,7 @@
  * tests/styles/ 而不是 tests/ci/。tests/ci/ 下的设计系统测试都是守卫脚本的
  * 自测（drift 预算、token 契约、ESLint 规则），与这个文件无关。
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +30,14 @@ const readAppFile = (relativePath: string) =>
 
 const primitiveCss = readStyle('tokens/primitive.css');
 const semanticCss = readStyle('tokens/semantic.css');
+
+function readProductSourceFiles(directory = resolve(testDirectory, '../../src')): string[] {
+    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        const path = resolve(directory, entry.name);
+        if (entry.isDirectory()) return readProductSourceFiles(path);
+        return /\.(?:vue|ts|css)$/.test(entry.name) ? [readFileSync(path, 'utf8')] : [];
+    });
+}
 
 /** Reads a custom property declaration from a stylesheet body. */
 function tokenValue(source: string, token: string): string | undefined {
@@ -112,13 +120,14 @@ describe('primitive tokens', () => {
         }
     });
 
-    it('keeps the radius values the existing call sites depend on', () => {
-        // 62 call sites use rounded-lg; changing this value moves all of them.
-        expect(tokenValue(primitiveCss, '--radius-lg')).toBe('0.75rem');
-        expect(tokenValue(primitiveCss, '--radius-md')).toBe('0.625rem');
-        expect(tokenValue(primitiveCss, '--radius-sm')).toBe('0.5rem');
+    it('user sees one component radius ladder from micro details through the window shell', () => {
+        expect(tokenValue(primitiveCss, '--radius-micro')).toBe('0.125rem');
+        expect(tokenValue(primitiveCss, '--radius-xs')).toBe('0.25rem');
         expect(tokenValue(primitiveCss, '--radius-control')).toBe('0.625rem');
-        expect(tokenValue(primitiveCss, '--radius-action')).toBe('0.5625rem');
+        expect(tokenValue(primitiveCss, '--radius-card')).toBe('0.75rem');
+        expect(tokenValue(primitiveCss, '--radius-panel')).toBe('1rem');
+        expect(tokenValue(primitiveCss, '--radius-shell')).toBe('1.25rem');
+        expect(tokenValue(primitiveCss, '--radius-action')).toBeUndefined();
     });
 
     it('user gets a native CJK fallback when the product font is unavailable', () => {
@@ -428,6 +437,50 @@ describe('desktop window shell', () => {
         expect(trayView).toContain('border-window-border');
         expect(trayView).toContain('rounded-t-window');
         expect(trayView).toContain('rounded-b-window');
+    });
+
+    it('user sees nested radii derived from the parent instead of an unrelated step', () => {
+        const segmentedControl = readAppFile(
+            'src/components/ui/segmented-control/SegmentedControl.vue'
+        );
+        const searchProviderCard = readAppFile(
+            'src/views/SettingsView/components/Search/SearchProviderCard.vue'
+        );
+
+        expect(segmentedControl).toContain(
+            'border-radius: calc(var(--radius-control) - var(--spacing) / 2 - 1px);'
+        );
+        expect(searchProviderCard).toContain("'--search-provider-logo-radius': editing");
+        expect(searchProviderCard).toContain(
+            "'--search-provider-logo-inset': editing ? '2px' : '8px'"
+        );
+        expect(searchProviderCard).toContain(
+            'var(--search-provider-logo-radius) - var(--search-provider-logo-inset)'
+        );
+        expect(searchProviderCard).toContain('[data-search-provider-logo-image]');
+    });
+
+    it('user sees product radii come from the semantic ladder rather than arbitrary aliases', () => {
+        const violations: string[] = [];
+
+        for (const source of readProductSourceFiles()) {
+            for (const match of source.matchAll(
+                /rounded-(?:action|sm|md|lg|xl|2xl|3xl|\[[^\]]+\])/g
+            )) {
+                violations.push(match[0]);
+            }
+
+            for (const match of source.matchAll(/border-radius\s*:\s*([^;]+);/g)) {
+                const value = match[1]?.trim() ?? '';
+                if (
+                    !/^(?:var\(|max\(|calc\(|inherit$|0(?:px)?(?: !important)?$|50%$)/.test(value)
+                ) {
+                    violations.push(`border-radius: ${value}`);
+                }
+            }
+        }
+
+        expect(violations).toEqual([]);
     });
 
     it('user gets the shared font stack without a generic family in the middle', () => {

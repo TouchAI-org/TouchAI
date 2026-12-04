@@ -122,7 +122,7 @@
     /* A deeper tea surface separates messages from the light paper canvas. */
     --color-message-bubble: var(--color-ui-400);
     --radius-message-bubble: var(--radius-shell);
-    --radius-message-tail: var(--radius-sm);
+    --radius-message-tail: var(--radius-xs);
     --color-message-foreground: var(--color-text-primary);
     --color-message-detail: var(--color-text-secondary);
     --color-message-muted: var(--color-text-tertiary);

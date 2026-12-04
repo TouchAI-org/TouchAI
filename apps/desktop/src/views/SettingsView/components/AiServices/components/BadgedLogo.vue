@@ -47,12 +47,12 @@
             v-if="logoPath"
             :src="logoPath"
             :alt="name"
-            class="rounded-lg object-contain"
+            class="rounded-card object-contain"
             :class="sizeClasses"
         />
         <div
             v-else
-            class="flex items-center justify-center rounded-lg bg-surface-sunken font-semibold text-text-tertiary"
+            class="flex items-center justify-center rounded-card bg-surface-sunken font-semibold text-text-tertiary"
             :class="[sizeClasses, textSizeClass]"
         >
             {{ name.charAt(0) }}

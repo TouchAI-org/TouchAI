@@ -29,7 +29,7 @@
         </Button>
         <Button
             variant="ghost-neutral"
-            class="h-7 w-7 rounded-md"
+            class="h-7 w-7 rounded-control"
             :aria-label="t('common.edit')"
             @click="emit('edit')"
         >
@@ -37,7 +37,7 @@
         </Button>
         <Button
             variant="ghost-neutral"
-            class="h-7 w-7 rounded-md"
+            class="h-7 w-7 rounded-control"
             :aria-label="t('common.delete')"
             @click="emit('delete')"
         >
