@@ -23,6 +23,78 @@ function host(fetch: typeof globalThis.fetch): ModelsHost {
 }
 
 describe('user invokes a typed model operation', () => {
+    it('user discovers official OpenAI purposes without showing known non-language models in chat', async () => {
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://api.openai.com', apiKey: 'fixture' },
+            host(async () =>
+                Response.json({
+                    data: [
+                        { id: 'gpt-6-luna' },
+                        { id: 'text-embedding-3-small' },
+                        { id: 'gpt-image-1' },
+                        { id: 'future-unlisted-model' },
+                    ],
+                })
+            )
+        );
+        const all = await provider.listModels({ includeNonLanguage: true });
+        expect(all).toMatchObject([
+            {
+                id: 'gpt-6-luna',
+                capabilities: {
+                    operations: {
+                        language: {},
+                        decision: { questionTypes: ['boolean', 'choice', 'score'] },
+                    },
+                },
+            },
+            { id: 'text-embedding-3-small', capabilities: { operations: { embedding: {} } } },
+            { id: 'gpt-image-1', capabilities: { operations: { image: {} } } },
+            { id: 'future-unlisted-model' },
+        ]);
+        expect(all[3]?.capabilities?.operations).toBeUndefined();
+        expect((await provider.listModels()).map(({ id }) => id)).toEqual([
+            'gpt-6-luna',
+            'future-unlisted-model',
+        ]);
+    });
+
+    it('user keeps custom gateway models unknown rather than inheriting official capabilities from their names', async () => {
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://gateway.example/v1' },
+            host(async () =>
+                Response.json({
+                    data: [
+                        { id: 'gpt-6-luna', context_window: 1000 },
+                        { id: 'text-embedding-3-small' },
+                    ],
+                })
+            )
+        );
+        expect(await provider.listModels({ includeNonLanguage: true })).toEqual([
+            { id: 'gpt-6-luna', name: 'gpt-6-luna', capabilities: { contextLimit: 1000 } },
+            { id: 'text-embedding-3-small', name: 'text-embedding-3-small' },
+        ]);
+    });
+
+    it.each([0, -1, 1.5])(
+        'user cannot transmit an embedding with invalid dimensions %s',
+        async (dimensions) => {
+            const sent: string[] = [];
+            const provider = new OpenAIProviderAdapter(
+                { apiEndpoint: 'https://fixture.invalid' },
+                host(async (url) => {
+                    sent.push(String(url));
+                    return Response.json({});
+                })
+            );
+            await expect(
+                provider.operations.embedding!({ model: 'embedding', values: ['text'], dimensions })
+            ).rejects.toMatchObject({ code: 'UNSUPPORTED_INPUT' });
+            expect(sent).toEqual([]);
+        }
+    );
+
     it('user receives ordered vectors when embedding through the configured connection', async () => {
         const requests: { url: string; headers: Headers; body: unknown }[] = [];
         const provider = new OpenAIProviderAdapter(
@@ -65,6 +137,47 @@ describe('user invokes a typed model operation', () => {
             input: ['first', 'second'],
             dimensions: 2,
         });
+    });
+
+    it('user keeps input identity across UTF-8 bounded embedding batches without concurrent requests', async () => {
+        const values = Array.from(
+            { length: 6 },
+            (_, index) => `${index}:${'\u4e2d'.repeat(20000)}`
+        );
+        const sent: string[][] = [];
+        let pending = false;
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (_url, init) => {
+                expect(pending).toBe(false);
+                pending = true;
+                const { input } = JSON.parse(String(init?.body)) as { input: string[] };
+                expect(
+                    input.reduce(
+                        (bytes, value) => bytes + new TextEncoder().encode(value).length,
+                        0
+                    )
+                ).toBeLessThanOrEqual(300000);
+                sent.push(input);
+                await Promise.resolve();
+                pending = false;
+                return Response.json({
+                    data: input
+                        .map((value, index) => ({
+                            index,
+                            embedding: [Number(value.split(':')[0])],
+                        }))
+                        .reverse(),
+                });
+            })
+        );
+        const result = await provider.operations.embedding!({
+            model: 'text-embedding-3-small',
+            values,
+        });
+        expect(sent.length).toBeGreaterThan(1);
+        expect(sent.flat()).toEqual(values);
+        expect(result.vectors).toEqual([[0], [1], [2], [3], [4], [5]]);
     });
 
     it('user gets an explicit failure when an embedding has the wrong dimension', async () => {

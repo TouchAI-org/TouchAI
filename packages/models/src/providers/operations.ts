@@ -134,11 +134,6 @@ export function createSdkOperations(models: OperationModels, run: Run): ModelOpe
                     request.values.length > 0 && request.values.length <= 2048,
                     'Embedding batch must contain 1 to 2048 values'
                 );
-                requireInput(
-                    request.dimensions === undefined ||
-                        (Number.isInteger(request.dimensions) && request.dimensions > 0),
-                    'Invalid embedding dimensions'
-                );
                 const providerOptions =
                     models.embeddingOptions?.(request) ?? request.providerOptions;
                 const result = await embedMany({
@@ -154,7 +149,6 @@ export function createSdkOperations(models: OperationModels, run: Run): ModelOpe
                 const dimensions = result.embeddings[0]?.length ?? 0;
                 if (
                     !dimensions ||
-                    result.embeddings.length !== request.values.length ||
                     (request.dimensions !== undefined && request.dimensions !== dimensions) ||
                     result.embeddings.some(
                         (vector) =>
@@ -208,13 +202,8 @@ export function createSdkOperations(models: OperationModels, run: Run): ModelOpe
                 )
                     invalid('Unexpected rerank result count');
                 const ranking = result.ranking.map(({ originalIndex: index, score }) => {
-                    const document = request.documents[index];
-                    if (
-                        !Number.isInteger(index) ||
-                        !document ||
-                        indexes.has(index) ||
-                        !Number.isFinite(score)
-                    )
+                    const document = request.documents[index]!;
+                    if (indexes.has(index) || !Number.isFinite(score))
                         invalid('Invalid rerank index or score');
                     indexes.add(index);
                     return { id: document.id, index, score };

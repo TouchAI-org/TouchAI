@@ -49,7 +49,7 @@ export interface ModelCapabilities {
 export interface ModelInfo {
     id: string;
     name: string;
-    /** 上游 /models 声明的能力（如有），刷新模型时优先于 models.dev 兜底值。 */
+    /** Upstream declarations or official SDK catalog metadata; unknown fields stay absent. */
     capabilities?: ModelCapabilities;
 }
 

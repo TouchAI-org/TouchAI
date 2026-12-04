@@ -76,6 +76,10 @@ flowchart TB
   failures never fall back to chat. Cancelling one call leaves other calls usable.
 - Given a Google reply with URL context metadata, when retrieval status is absent
   or null, then its text still reaches the caller instead of failing validation.
+- Given the official OpenAI model list, when the account returns catalogued IDs,
+  then SDK capability metadata separates language, decision, embedding and image
+  purposes without a local model-name table. Unknown IDs remain configurable.
+  Custom gateway IDs do not inherit official capabilities merely by matching names.
 - Given embedding inputs, when vectors return, then their count, order, finite
   values and configured dimensions are validated before the caller receives them.
 - Given an image-producing language model and a media-capable host, when text and
@@ -123,11 +127,28 @@ batch processing, steering, realtime audio, code mode and low-memory streaming.
 Many were already present in 7.0 patch releases. Upgrading does not enable new
 product surfaces, automatic retries, chat-emulated decisions or a different Agent
 loop. Provider catalogs are advisory, not proof of access through a custom gateway;
-the existing explicit binding and capability rules remain authoritative. The
+the official OpenAI connection uses the SDK lookup for account-returned IDs only.
+Custom connections keep their explicit binding and capability rules. The
 low-memory facade is not evidence that Desktop media retention is fixed.
 
 [SDK release](https://github.com/vercel/ai/releases/tag/ai%407.1.0) ·
 [Native and emulated decisions](https://ai-sdk.dev/docs/ai-sdk-core/decisions)
+
+### Reuse boundaries
+
+| Concern | Upstream reuse | TouchAI-only responsibility or verified gap |
+| --- | --- | --- |
+| Native decisions | `experimental_decide` and native OpenAI/TypeSafe adapters validate question identity, distributions, score consistency and refusal. | Normalize errors and scope cancellation. Jev 1.13 box exclusion remains: the SDK catalog still advertises box for that release. No parallel decision validator or chat emulation. |
+| Capability lookup | `openaiModelCapabilities` supplies endpoint-specific declarations for the official API. | Map to neutral operation names; preserve unknown/custom gateway models and account discovery. No second model-ID capability table. |
+| Embedding | `embedMany` owns count/UTF-8-byte batching, scheduling, input dimension validation and batch result counts; `wrapEmbeddingModel` preserves those limits. | Bound application requests; enforce finite, consistent output dimensions. OpenAI adapters still discard wire indexes, so a small middleware restores order and rejects duplicate indexes. |
+| Rerank | `rerank` validates integer/range indexes and maps original documents. | Stable application document IDs, duplicate rejection, finite scores and result-count policy. |
+| Images and language | `generateImage`, `streamText` and provider adapters own protocols and media decoding. | Host privacy, original publication, ordered durable references and authorized replay are not SDK persistence concerns. |
+
+The operation layer does not reimplement SDK validation that already preserves
+the public contract. `streamRetries`, `ToolLoopAgent`, steering and workflow
+durability do not replace TouchAI's existing approval, retry and checkpoint owners
+without a separate migration. The low-memory facade stays opt-in until a real
+consumer-lifetime benchmark demonstrates its benefit and protocol parity.
 
 For OpenAI-compatible image results served by URL, the SDK routes the download through the connection's injected fetch. Only the configured API origin receives connection headers and query parameters. The Desktop host applies its outbound policy to each request, including downloads.
 
