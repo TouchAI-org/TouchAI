@@ -68,11 +68,7 @@
                             <span class="dot"></span>
                             <span class="dot"></span>
                         </div>
-                        <Transition name="tip-fade" mode="out-in">
-                            <span v-if="tipVisible" :key="currentTipIndex" class="loading-tip">
-                                {{ currentTip }}
-                            </span>
-                        </Transition>
+                        <span class="request-status-text">{{ requestStatusText }}</span>
                     </template>
                 </div>
 
@@ -98,17 +94,16 @@
 <script setup lang="ts">
     import ActionButton from '@components/ActionButton.vue';
     import { CopyButton } from '@components/ui/copy-button';
-    import { useMotion } from '@composables/useMotion';
-    import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
+    import { computed, provide } from 'vue';
 
-    import type { SessionMessage } from '@/app/api/agent/history';
+    import type { SessionMessage, ToolCallInfo } from '@/app/api/agent/history';
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import { log } from '@/app/api/diagnostics';
     import type { WebSearchSource } from '@/app/api/tools/results';
     import { SHOW_WIDGET_TOOL_NAME } from '@/app/api/tools/widgets';
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
-    import { type MessageKey, t } from '@/i18n';
+    import { t } from '@/i18n';
     import { useAskUserStore } from '@/stores/askUser';
     import { usePrivacyStore } from '@/stores/privacy';
     import {
@@ -134,27 +129,6 @@
         regenerate: [messageId: string];
     }>();
 
-    type LoadingTipKey = Extract<MessageKey, `assistant.loadingTip.${string}`>;
-
-    const TIPS: LoadingTipKey[] = [
-        'assistant.loadingTip.newLine',
-        'assistant.loadingTip.switchModel',
-        'assistant.loadingTip.history',
-        'assistant.loadingTip.alwaysOnTop',
-        'assistant.loadingTip.newSession',
-        'assistant.loadingTip.historyButton',
-        'assistant.loadingTip.copy',
-        'assistant.loadingTip.regenerate',
-    ];
-    const DEFAULT_LOADING_TIP_KEY = 'assistant.loadingTip.newLine' satisfies LoadingTipKey;
-
-    // UI 层记忆：跨流式会话保持轮播进度，确保提示均等曝光
-    const lastTipIndex = ref(0);
-
-    const currentTipIndex = ref(0);
-    const tipVisible = ref(false);
-    const currentTip = computed(() => t(TIPS[currentTipIndex.value] ?? DEFAULT_LOADING_TIP_KEY));
-
     const askUserStore = useAskUserStore();
     const privacy = usePrivacyStore();
     const isCompacting = computed(() =>
@@ -162,79 +136,53 @@
             (part) => part.type === 'context_compaction' && part.state === 'compacting'
         )
     );
-    const { windowVisible } = useMotion();
-
-    let tipTimer: ReturnType<typeof setInterval> | null = null;
-    let tipDelayTimer: ReturnType<typeof setTimeout> | null = null;
-
-    function isDocumentHidden(): boolean {
-        return !windowVisible.value || document.visibilityState === 'hidden';
+    function normalizeRequestStatusValue(value: unknown): string {
+        return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
     }
 
-    function startTipRotation() {
-        stopTipRotation();
-        const len = TIPS.length;
-        if (len <= 1) return;
-        // 窗口隐藏时不轮播：用户看不到 tip，定时器只会白占主线程。
-        if (isDocumentHidden()) return;
-        // 20 秒延迟后才显示 tip
-        tipDelayTimer = setTimeout(() => {
-            tipVisible.value = true;
-            currentTipIndex.value = lastTipIndex.value % len;
-            tipTimer = setInterval(() => {
-                currentTipIndex.value = (currentTipIndex.value + 1) % len;
-            }, 5000);
-        }, 20000);
-    }
+    const requestStatusText = computed(() => {
+        let runningToolCall: ToolCallInfo | undefined;
 
-    function stopTipRotation() {
-        if (tipDelayTimer !== null) {
-            clearTimeout(tipDelayTimer);
-            tipDelayTimer = null;
-        }
-        if (tipTimer !== null) {
-            clearInterval(tipTimer);
-            tipTimer = null;
-        }
-        tipVisible.value = false;
-        lastTipIndex.value = currentTipIndex.value;
-    }
-
-    function handleVisibilityChange() {
-        if (!props.message.isStreaming || isCompacting.value || props.message.statusText) {
-            return;
-        }
-
-        if (isDocumentHidden()) {
-            stopTipRotation();
-            return;
-        }
-
-        startTipRotation();
-    }
-
-    watch(windowVisible, handleVisibilityChange);
-
-    // 跟随 streaming 状态启停轮播（组件生命周期可能跨多次请求）；重试状态占用同一行时不轮播
-    watch(
-        () => props.message.isStreaming && !isCompacting.value && !props.message.statusText,
-        (streaming) => {
-            if (streaming) {
-                startTipRotation();
-            } else {
-                stopTipRotation();
+        for (const part of props.message.parts) {
+            if (
+                part.type === 'tool_call' &&
+                (part.toolCall.status === 'executing' ||
+                    part.toolCall.status === 'awaiting_approval')
+            ) {
+                runningToolCall = part.toolCall;
             }
-        },
-        { immediate: true }
-    );
+        }
 
-    onMounted(() => {
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-    });
+        if (runningToolCall?.status === 'awaiting_approval') {
+            return t('conversation.toolCall.waitingUserApproval');
+        }
 
-    onUnmounted(() => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        stopTipRotation();
+        if (runningToolCall?.status === 'executing') {
+            const command = normalizeRequestStatusValue(runningToolCall.arguments?.command);
+            if (command) {
+                return t('assistant.requestStatus.runningCommand', { command });
+            }
+
+            const toolName =
+                normalizeRequestStatusValue(runningToolCall.name) ||
+                normalizeRequestStatusValue(runningToolCall.namespacedName) ||
+                t('conversation.toolCall.unnamed');
+
+            return t('assistant.requestStatus.usingTool', { tool: toolName });
+        }
+
+        const isReasoning = props.message.parts.some(
+            (part) => part.type === 'reasoning' && part.isStreaming
+        );
+        if (isReasoning) {
+            return t('assistant.reasoning.thinking');
+        }
+
+        return t(
+            props.message.parts.length > 0
+                ? 'assistant.requestStatus.generatingReply'
+                : 'assistant.requestStatus.waitingModel'
+        );
     });
 
     const isRequestStateMessage = computed(() => {
@@ -490,7 +438,7 @@
         }
     }
 
-    .loading-tip {
+    .request-status-text {
         font-size: 12px;
         font-weight: 600;
         font-family: var(--font-serif);
@@ -501,21 +449,9 @@
         overflow-wrap: anywhere;
         line-height: 1.45;
         opacity: 0.7;
-        transition: opacity var(--duration-fast) var(--ease-smooth-out);
-    }
-
-    .tip-fade-enter-active {
-        transition: opacity var(--duration-fast) var(--ease-smooth-out);
-    }
-    .tip-fade-leave-active {
-        transition: opacity var(--duration-fast) var(--ease-smooth-out);
-    }
-    .tip-fade-enter-from,
-    .tip-fade-leave-to {
-        opacity: 0;
-    }
-    .tip-fade-enter-to,
-    .tip-fade-leave-from {
-        opacity: 0.6;
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
     }
 </style>
