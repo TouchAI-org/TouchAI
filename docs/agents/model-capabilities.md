@@ -100,6 +100,11 @@ flowchart TB
   then the SDK chooses the lower supported effort without changing the default `max`.
   Explicit gateway overrides and fixed thinking budgets retain their prior behavior;
   unsupported official `ultra` fails instead of silently changing the request.
+- Given a correction before output, when the live queue notifies Core, then the
+  current request aborts and the durable delivery barrier runs before another
+  request. After any text, reasoning or tool-input output, delivery waits for the
+  completed step and tool results. At most five early interruptions occur per
+  turn; further corrections wait. Existing UI, retry and queue storage remain.
 
 ## Ownership
 
@@ -160,6 +165,13 @@ the public contract. `streamRetries`, `ToolLoopAgent`, steering and workflow
 durability do not replace TouchAI's existing approval, retry and checkpoint owners
 without a separate migration. The low-memory facade stays opt-in until a real
 consumer-lifetime benchmark demonstrates its benefit and protocol parity.
+
+The approved steering change adopts SDK timing, not `ToolLoopAgent` or an SDK
+in-memory queue. Core owns each external tool step and durable injection, while
+Models owns a single model call. Passing an SDK steering object across these
+owners would create a second delivery lifecycle, so Core enforces the small
+pre-output boundary and receives queue notifications. Pending messages remain
+in the existing durable queue until its delivery barrier commits.
 
 ### Existing functionality audit
 

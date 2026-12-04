@@ -118,6 +118,7 @@ export interface AgentPreparedTurn {
     promptFragments?: PromptFragment[];
     pendingMessages?: {
         hasImmediate(): boolean;
+        subscribe?(changed: () => void): () => void;
         deliver(scope: AgentScope): Promise<{
             messages: AgentMessage[];
             privateContents?: Array<{ index: number; content: AiMessage['content'] }>;

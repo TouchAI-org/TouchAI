@@ -35,6 +35,7 @@ export interface ModelStep {
     calls: AiToolCall[];
     call: AgentCall;
     steered: boolean;
+    interrupted: boolean;
 }
 
 function mergeOptions(
@@ -70,7 +71,8 @@ export async function consumeStep(
     context: ContextWindow,
     cacheKey: string,
     emit: (event: AgentEvent) => void,
-    contextCommitted: () => void
+    contextCommitted: () => void,
+    allowInterrupt = true
 ): Promise<ModelStep> {
     cursor.currentParts = [];
     cursor.messages = snapshotMessages(cursor.messages);
@@ -236,8 +238,26 @@ export async function consumeStep(
     let error: unknown;
     let failed = false;
     let steered = false;
+    let interrupted = false;
     let sawToolActivity = false;
+    const interrupt = () => {
+        if (
+            allowInterrupt &&
+            !cursor.hasVisibleOutput &&
+            !cursor.hasMediaOutput &&
+            !sawToolActivity &&
+            !scope.signal.aborted &&
+            binding.pendingMessages?.hasImmediate()
+        ) {
+            interrupted = true;
+            steered = true;
+            finishReason = 'steered';
+            controller.abort();
+        }
+    };
+    const stopWatching = binding.pendingMessages?.subscribe?.(interrupt);
     try {
+        interrupt();
         for await (const chunk of consumeStream(
             binding.stream(transportRequest(modelRequest), scope),
             controller.signal
@@ -325,21 +345,23 @@ export async function consumeStep(
                 chunk: observedChunk,
             });
             if (chunk.done) {
-                steered = !toolCalls.length && Boolean(binding.pendingMessages?.hasImmediate()) &&
+                steered =
+                    !toolCalls.length &&
+                    Boolean(binding.pendingMessages?.hasImmediate()) &&
                     !['length', 'content-filter', 'error'].includes(finishReason ?? '');
                 break;
             }
-            if (!cursor.hasVisibleOutput && !sawToolActivity && binding.pendingMessages?.hasImmediate()) {
-                steered = true;
-                finishReason = 'steered';
-                break;
-            }
+            interrupt();
+            if (interrupted) break;
         }
     } catch (cause) {
-        failed = true;
-        error = cause;
-        finishReason = scope.signal.aborted ? 'aborted' : 'error';
+        if (!interrupted || scope.signal.aborted) {
+            failed = true;
+            error = cause;
+            finishReason = scope.signal.aborted ? 'aborted' : 'error';
+        }
     } finally {
+        stopWatching?.();
         controller.abort();
         scope.signal.removeEventListener('abort', abort);
         endReasoning();
@@ -374,6 +396,7 @@ export async function consumeStep(
         parts: snapshotParts(cursor.currentParts),
         calls: call.toolCallsInStep ? toolCalls : [],
         steered,
+        interrupted,
     };
 }
 

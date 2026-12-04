@@ -29,6 +29,7 @@ import { callsUsage, consumeStep } from './step';
 
 const MAX_MODEL_SWITCHES = 4;
 const MAX_SKILL_ACTIVATIONS = 16;
+const MAX_STEERING_INTERRUPTS = 5;
 
 function freezeTurn(input: AgentPreparedTurn): AgentPreparedTurn {
     return Object.freeze({
@@ -49,6 +50,7 @@ function freezeTurn(input: AgentPreparedTurn): AgentPreparedTurn {
         pendingMessages: input.pendingMessages
             ? Object.freeze({
                   hasImmediate: input.pendingMessages.hasImmediate.bind(input.pendingMessages),
+                  subscribe: input.pendingMessages.subscribe?.bind(input.pendingMessages),
                   deliver: input.pendingMessages.deliver.bind(input.pendingMessages),
               })
             : undefined,
@@ -92,6 +94,7 @@ export class TurnExecution {
     private active: AgentPreparedTurn | null = null;
     private readonly allCalls: AgentResult['calls'] = [];
     private skillActivationAttempts = 0;
+    private steeringInterrupts = 0;
     private turnKey: string | null = null;
 
     constructor(
@@ -208,8 +211,10 @@ export class TurnExecution {
                                     taskId: this.taskId,
                                     checkpoint: snapshotCheckpoint(checkpoint),
                                 });
-                            }
+                            },
+                            this.steeringInterrupts < MAX_STEERING_INTERRUPTS
                         );
+                        if (step.interrupted) this.steeringInterrupts++;
                         if (!step.calls.length && !step.steered) break;
                         if (step.steered) {
                             if (!persistence.assistant) throw new AgentError('PERSISTENCE_FAILED');
