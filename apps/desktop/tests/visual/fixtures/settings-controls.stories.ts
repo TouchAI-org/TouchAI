@@ -15,7 +15,7 @@ import { providePreviewCapabilities } from './search-view/previewDeps';
 
 export default { title: 'Views/Settings/Controls' } satisfies Meta;
 
-export const SelectFields: StoryObj = {
+export const SelectFields: StoryObj<{ longDescriptions: boolean }> = {
     args: { longDescriptions: false },
     render: (args) => ({
         components: { CustomSelect, SearchableSelect },

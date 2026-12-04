@@ -46,9 +46,12 @@ for (const previousTurns of [1, 5, 7]) {
         const before = await offset();
         for (const action of ['Send follow-up', 'Receive first token']) {
             await page.getByRole('button', { name: action }).click();
-            await expect(page.locator('[data-message-id="next-answer"]')).toContainText(
-                action === 'Send follow-up' ? '等待' : 'Next answer'
-            );
+            const nextAnswer = page.locator('[data-message-id="next-answer"]');
+            if (action === 'Send follow-up') {
+                await expect(nextAnswer.locator('[data-run-row]')).toBeVisible();
+            } else {
+                await expect(nextAnswer).toContainText('Next answer');
+            }
             expect(await original.evaluate((el) => el.isConnected)).toBe(true);
             expect(Math.abs((await offset()) - before)).toBeLessThanOrEqual(1);
         }
@@ -56,7 +59,7 @@ for (const previousTurns of [1, 5, 7]) {
 }
 
 for (const width of [420, 750]) {
-    test(`user waiting for the first reply at ${width}px sees balanced space above the bubble and below the loading dots`, async ({
+    test(`user waiting for the first reply at ${width}px sees balanced space above the bubble and below the work header`, async ({
         page,
     }, testInfo) => {
         await page.setViewportSize({ width: width + 48, height: 580 });
@@ -65,13 +68,12 @@ for (const width of [420, 750]) {
         );
         const card = page.getByTestId('conversation-layout');
         const bubble = card.getByTestId('user-message-bubble');
-        const status = card.locator('[data-request-status]');
-        await expect(status).toBeVisible({ timeout: 45_000 });
+        const workHeader = card.locator('[data-run-row]');
+        await expect(workHeader).toBeVisible({ timeout: 45_000 });
         await expect(card.getByTestId('search-bar').locator('.tiptap')).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         const bubbleBox = (await bubble.boundingBox())!;
-        const statusBox = (await status.boundingBox())!;
-        const dot = (await status.locator('.dot').first().boundingBox())!;
+        const header = (await workHeader.boundingBox())!;
         const toolbar = (await card.locator('.toolbar-fade-overlay').boundingBox())!;
         const leadingIcon = (await card
             .locator('.toolbar-fade-overlay svg')
@@ -79,7 +81,7 @@ for (const width of [420, 750]) {
             .boundingBox())!;
         const composer = (await card.getByTestId('search-bar').boundingBox())!;
         const upperGap = bubbleBox.y - (toolbar.y + toolbar.height);
-        const lowerGap = composer.y - (dot.y + dot.height);
+        const lowerGap = composer.y - (header.y + header.height);
         await card.screenshot({ path: testInfo.outputPath(`waiting-${width}.png`) });
         await testInfo.attach('visible-gaps', {
             body: JSON.stringify({ upperGap, lowerGap }),
@@ -87,7 +89,7 @@ for (const width of [420, 750]) {
         });
         expect(Math.abs(upperGap - 24)).toBeLessThanOrEqual(1);
         expect(Math.abs(lowerGap - 24)).toBeLessThanOrEqual(1);
-        expect(Math.abs(statusBox.x - leadingIcon.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(header.x - leadingIcon.x)).toBeLessThanOrEqual(1);
 
         await page.getByRole('button', { name: '显示首行回复' }).click();
         const answer = card.getByRole('paragraph').filter({ hasText: '可以。' }).first();

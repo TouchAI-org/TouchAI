@@ -11,7 +11,6 @@ import type { SessionMessage } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
-vi.mock('@/stores/askUser', () => ({ useAskUserStore: () => ({ current: null }) }));
 vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
 vi.mock('@/components/MarkdownContent.vue', () => ({
     default: {
@@ -76,7 +75,7 @@ describe('user reads the reasoning behind an answer', () => {
         expect(divider.text()).toBe('正在压缩上下文');
         expect(wrapper.find('[role="status"], [aria-live="polite"]').exists()).toBe(false);
         expect(divider.attributes('aria-live')).toBe('off');
-        expect(wrapper.find('[data-request-status]').attributes('aria-hidden')).toBe('true');
+        expect(divider.get('.t-text-shimmer').text()).toBe(divider.text());
         setLocale('en-US');
         await nextTick();
         expect(divider.text()).toBe('Compacting context');
@@ -92,7 +91,7 @@ describe('user reads the reasoning behind an answer', () => {
                 ],
             },
         });
-        expect(wrapper.find('[data-request-status]').attributes('aria-hidden')).toBeUndefined();
+        expect(divider.find('.t-text-shimmer').exists()).toBe(false);
         await wrapper.setProps({
             message: {
                 ...wrapper.props('message'),
@@ -105,7 +104,6 @@ describe('user reads the reasoning behind an answer', () => {
             },
         });
         expect(divider.text()).toBe('上下文已压缩');
-        expect(wrapper.find('[data-request-status]').exists()).toBe(false);
         expect(wrapper.findAll('[data-message-part]').map((part) => part.text())).toEqual([
             'Earlier work',
             '上下文已压缩',
@@ -133,8 +131,8 @@ describe('user reads the reasoning behind an answer', () => {
         ]);
         const sections = wrapper.findAll('.reasoning-section');
         expect(sections).toHaveLength(2);
-        expect(sections[0]!.find('.reasoning-shimmer').exists()).toBe(false);
-        expect(sections[1]!.find('.reasoning-shimmer').exists()).toBe(true);
+        expect(sections[0]!.find('.t-text-shimmer').exists()).toBe(false);
+        expect(sections[1]!.find('.t-text-shimmer').exists()).toBe(true);
         expect(wrapper.find('.reasoning-sparkle').exists()).toBe(false);
         expect(sections[0]!.find('.reasoning-heading svg').exists()).toBe(false);
         expect(sections[1]!.find('.reasoning-heading svg').exists()).toBe(false);
@@ -155,7 +153,7 @@ describe('user reads the reasoning behind an answer', () => {
         expect(sections[1]!.find('.reasoning-label-content').text()).toBe('思考中');
         expect(sections[1]!.find('.reasoning-duration').text()).toBe('(1s)');
         await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
-        expect(wrapper.find('.reasoning-shimmer').exists()).toBe(false);
+        expect(wrapper.find('.t-text-shimmer').exists()).toBe(false);
         const completedSections = wrapper.findAll('.reasoning-section');
         expect(completedSections[1]!.find('button').attributes('aria-expanded')).toBe('false');
         expect(completedSections[1]!.find('svg').exists()).toBe(false);
@@ -323,14 +321,14 @@ describe('user reads the reasoning behind an answer', () => {
             isStreaming: true,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: true }],
         });
-        expect(wrapper.find('.reasoning-shimmer').exists()).toBe(true);
+        expect(wrapper.find('.t-text-shimmer').exists()).toBe(true);
         await wrapper.setProps({
             message: {
                 ...wrapper.props('message'),
                 parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
             },
         });
-        expect(wrapper.find('.reasoning-shimmer').exists()).toBe(false);
+        expect(wrapper.find('.t-text-shimmer').exists()).toBe(false);
         expect(wrapper.find('.reasoning-section .reasoning-label-content').text()).toBe('已思考');
     });
 

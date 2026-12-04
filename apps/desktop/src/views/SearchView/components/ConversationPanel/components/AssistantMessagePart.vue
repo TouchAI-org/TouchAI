@@ -14,13 +14,17 @@
         :privacy-annotations="part.privacyAnnotations"
         :final="!isStreaming"
     />
-    <ToolCallItem v-else-if="part.type === 'tool_call'" :tool-call="part.toolCall" />
+    <ToolCallItem
+        v-else-if="part.type === 'tool_call'"
+        :tool-call="part.toolCall"
+        :live="isStreaming"
+    />
     <WidgetFrame v-else-if="part.type === 'widget'" :widget="part.widget" />
     <ToolApprovalHistoryCard v-else-if="part.type === 'approval'" :approval="part.approval" />
     <StatusDivider
         v-else-if="part.type === 'context_compaction'"
         icon="compress"
-        :loading="part.state === 'compacting'"
+        :loading="isStreaming && part.state === 'compacting'"
         :label="tt(part.state === 'compacting' ? '正在压缩上下文' : '上下文已压缩')"
     />
 </template>

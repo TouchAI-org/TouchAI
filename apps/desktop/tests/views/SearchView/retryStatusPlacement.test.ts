@@ -151,7 +151,7 @@ describe('user waits through an automatic retry', () => {
         await flushPromises();
 
         const pendingAnswer = wrapper.get(`[data-message-id="${pendingId}"]`);
-        expect(pendingAnswer.get('[data-request-status]').text()).toContain(RETRY_TEXT);
+        expect(pendingAnswer.get('[data-run-trigger]').text()).toContain(RETRY_TEXT);
         expect(pendingAnswer.text()).toContain('Step one');
         expect(wrapper.findAll('[data-message-role="assistant"]')).toHaveLength(1);
     });
@@ -163,7 +163,7 @@ describe('user waits through an automatic retry', () => {
         await flushPromises();
 
         const pendingAnswer = wrapper.get(`[data-message-id="${pendingId}"]`);
-        expect(pendingAnswer.get('[data-request-status]').text()).toContain(RETRY_TEXT);
+        expect(pendingAnswer.get('[data-run-trigger]').text()).toContain(RETRY_TEXT);
         expect(wrapper.text().split(RETRY_TEXT)).toHaveLength(2);
         // The abandoned attempt keeps its own answer row; only the pending one carries the status.
         expect(wrapper.findAll('[data-message-role="assistant"]')).toHaveLength(2);

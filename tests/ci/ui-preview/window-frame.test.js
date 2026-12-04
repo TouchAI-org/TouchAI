@@ -5,7 +5,7 @@ import {
     conversationCheck,
     SEARCH_CONVERSATION_NOT_VISIBLE_MESSAGE,
     SEARCH_CONVERSATION_REQUIRED_MESSAGE,
-    SEARCH_REQUEST_STATUS_REQUIRED_MESSAGE,
+    SEARCH_ASSISTANT_REQUIRED_MESSAGE,
     SEARCH_USER_MESSAGE_REQUIRED_MESSAGE,
     SEARCH_WINDOW_IDLE_HEIGHT,
     SEARCH_WINDOW_RESULTS_HEIGHT,
@@ -78,15 +78,11 @@ function parseDocument(html) {
                         getBoundingClientRect: () => rect,
                     }));
                 }
-                if (selector === "[data-message-role='user']") {
+                const role = /\[data-message-role='(user|assistant)'\]/.exec(selector)?.[1];
+                if (role) {
                     return [...html.matchAll(/data-message-role="([^"]+)"/g)]
-                        .filter((entry) => entry[1] === 'user')
+                        .filter((entry) => entry[1] === role)
                         .map(() => ({ getBoundingClientRect: () => rect }));
-                }
-                if (selector === '[data-request-status]') {
-                    return html.includes('data-request-status')
-                        ? [{ getBoundingClientRect: () => rect }]
-                        : [];
                 }
                 return [];
             },
@@ -161,7 +157,7 @@ describe('user submits a prompt in the preview search window', () => {
             <div data-testid="search-view">
                 <div data-testid="conversation-panel-host">
                     <div data-message-role="user"></div>
-                    <div data-request-status></div>
+                    <div data-message-role="assistant"></div>
                 </div>
             </div>
         `);
@@ -171,8 +167,8 @@ describe('user submits a prompt in the preview search window', () => {
             expanded: true,
             conversationVisible: true,
             userMessageVisible: true,
-            messageCount: 1,
-            requestStatusVisible: true,
+            messageCount: 2,
+            assistantMessageVisible: true,
         });
     });
 
@@ -246,8 +242,8 @@ describe('user submits a prompt in the preview search window', () => {
         expect(SEARCH_USER_MESSAGE_REQUIRED_MESSAGE).toBe(
             'the submitted prompt conversation did not show the user message'
         );
-        expect(SEARCH_REQUEST_STATUS_REQUIRED_MESSAGE).toBe(
-            'the submitted prompt did not show the running or error state'
+        expect(SEARCH_ASSISTANT_REQUIRED_MESSAGE).toBe(
+            'the submitted prompt did not show an assistant turn'
         );
     });
 
@@ -276,12 +272,12 @@ describe('user submits a prompt in the preview search window', () => {
                 userMessageVisible: true,
                 messageCount: 2,
                 userMessageCount: 1,
-                requestStatusVisible: true,
+                assistantMessageVisible: true,
                 contentHeight: 420,
             })
         ).toEqual({
             status: 'pass',
-            detail: '1 user message(s), request status visible',
+            detail: '1 user message(s), assistant turn visible',
         });
     });
 
@@ -293,7 +289,7 @@ describe('user submits a prompt in the preview search window', () => {
                 userMessageVisible: false,
                 messageCount: 1,
                 userMessageCount: 0,
-                requestStatusVisible: false,
+                assistantMessageVisible: true,
                 contentHeight: 420,
             })
         ).toMatchObject({
@@ -303,7 +299,7 @@ describe('user submits a prompt in the preview search window', () => {
         });
     });
 
-    it('user gets no passing check until the running or error state is visible', () => {
+    it('user gets no passing check until an assistant turn is visible', () => {
         expect(
             conversationCheck({
                 conversationPresent: true,
@@ -311,13 +307,13 @@ describe('user submits a prompt in the preview search window', () => {
                 userMessageVisible: true,
                 messageCount: 1,
                 userMessageCount: 1,
-                requestStatusVisible: false,
+                assistantMessageVisible: false,
                 contentHeight: 420,
             })
         ).toMatchObject({
             status: 'fail',
-            message: 'the submitted prompt did not show the running or error state',
-            detail: '1 message(s), request status not visible',
+            message: 'the submitted prompt did not show an assistant turn',
+            detail: '1 message(s), no visible assistant turn',
         });
     });
 
@@ -328,7 +324,7 @@ describe('user submits a prompt in the preview search window', () => {
                 conversationVisible: false,
                 messageCount: 0,
                 userMessageCount: 0,
-                requestStatusVisible: false,
+                assistantMessageVisible: false,
                 contentHeight: 60,
             })
         ).toMatchObject({
@@ -345,7 +341,7 @@ describe('user submits a prompt in the preview search window', () => {
                 conversationVisible: false,
                 messageCount: 1,
                 userMessageCount: 1,
-                requestStatusVisible: true,
+                assistantMessageVisible: true,
                 contentHeight: 60,
             })
         ).toMatchObject({

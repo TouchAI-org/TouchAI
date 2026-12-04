@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
+    import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
     import { useMotion } from '@composables/useMotion';
     import {
         computed,
@@ -187,12 +188,9 @@
         >
             <span class="reasoning-heading">
                 <span class="reasoning-label">
-                    <span
-                        class="reasoning-label-content"
-                        :class="{ 'reasoning-shimmer t-text-shimmer': isStreaming }"
-                    >
+                    <ActivityLabel class="reasoning-label-content" :active="isStreaming">
                         {{ label }}
-                    </span>
+                    </ActivityLabel>
                 </span>
             </span>
             <template v-if="!isExpanded && preview">
@@ -289,12 +287,6 @@
     .reasoning-label-content {
         display: inline-block;
         white-space: nowrap;
-    }
-
-    .reasoning-shimmer {
-        --text-shimmer-base: var(--color-text-secondary);
-        --text-shimmer-highlight: var(--color-text-primary);
-        color: var(--text-shimmer-base);
     }
 
     .reasoning-preview {

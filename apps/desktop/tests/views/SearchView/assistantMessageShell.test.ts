@@ -12,18 +12,13 @@ import AssistantMessage from '@/views/SearchView/components/ConversationPanel/co
 
 /*
  * The existing AssistantMessage test covers reasoning blocks. This file covers the
- * rest of the message shell: the request-state line, the status line, the copy and
- * regenerate actions, the streaming indicator, and the parts that must not be shown
+ * rest of the message shell: request outcomes, the copy and regenerate actions,
+ * the working turn, and the parts that must not be shown
  * twice (a tool call backed by a widget, an approval with no matching record).
  */
 
 const clipboardWriteTextMock = vi.hoisted(() => vi.fn());
 const notifyMock = vi.hoisted(() => vi.fn());
-const askUserStoreMock = vi.hoisted(() => ({ current: null as unknown }));
-
-vi.mock('@/stores/askUser', () => ({
-    useAskUserStore: () => askUserStoreMock,
-}));
 vi.mock('@/app/api/windows/notifications', () => ({ notify: notifyMock }));
 vi.mock('@/components/MarkdownContent.vue', () => ({
     default: {
@@ -97,7 +92,6 @@ beforeEach(() => {
     );
     vi.clearAllMocks();
     setLocale('zh-CN');
-    askUserStoreMock.current = null;
     clipboardWriteTextMock.mockResolvedValue(undefined);
 });
 
@@ -130,30 +124,24 @@ describe('user reads why a request did not finish', () => {
         expect(wrapper.text()).toContain('Retrying');
     });
 
-    it('user sees the retry state in the pending answer row instead of the typing dots', () => {
+    it('user waiting for a retry sees the attempt in the work header until the answer resumes', async () => {
         const wrapper = render({
             content: '',
             isStreaming: true,
             statusText: 'Retrying (2/5)',
         });
 
-        const requestStatus = wrapper.get('[data-request-status]');
-        expect(requestStatus.text()).toBe('Retrying (2/5)');
-        expect(requestStatus.findAll('.dot')).toHaveLength(0);
+        expect(wrapper.get('[data-run-trigger]').text()).toBe('Retrying (2/5)');
         expect(wrapper.text().split('Retrying (2/5)')).toHaveLength(2);
-    });
-
-    it('user sees the typing dots again once the retry starts answering', () => {
-        const wrapper = render({ content: 'Recovered text', isStreaming: true });
-
-        expect(wrapper.get('[data-request-status]').findAll('.dot')).toHaveLength(3);
-    });
-
-    it('user sees only the retry state while retry owns the pending row', async () => {
-        const wrapper = render({ isStreaming: true, statusText: 'Retrying (1/5)' });
-
-        expect(wrapper.find('.request-status-text').exists()).toBe(false);
-        expect(wrapper.get('[data-request-status]').text()).toBe('Retrying (1/5)');
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                statusText: undefined,
+                parts: [{ id: 'reply', type: 'text', content: 'Recovered text' }],
+            },
+        });
+        expect(wrapper.text()).not.toContain('Retrying');
+        expect(wrapper.get('.markdown').text()).toBe('Recovered text');
     });
 
     it('user gets no copy or regenerate action for a failed request', () => {
@@ -221,108 +209,28 @@ describe('user acts on a finished answer', () => {
 });
 
 describe('user waits for a streaming answer', () => {
-    it('user sees the typing indicator and a real waiting state while the model has no parts yet', () => {
-        const wrapper = render({ isStreaming: true });
-
-        expect(wrapper.findAll('[data-request-status] .dot')).toHaveLength(3);
-        expect(wrapper.get('.request-status-text').text()).toBe('等待模型响应');
-        expect(wrapper.get('[data-request-status]').text()).not.toContain('快捷键');
-    });
-
-    it('user sees the command currently being run', () => {
+    it('user following a running command sees its own tool item without a second progress line', () => {
         const wrapper = render({
             isStreaming: true,
             parts: [
                 {
-                    id: 'p1',
+                    id: 'tool',
                     type: 'tool_call',
                     toolCall: {
                         ...toolCall('call-1', 'builtin__bash'),
-                        arguments: { command: 'sleep 2' },
                         status: 'executing',
+                        arguments: { command: 'echo hello' },
                     },
                 },
             ],
         });
-
-        expect(wrapper.get('.request-status-text').text()).toBe('正在运行：sleep 2');
+        expect(wrapper.findAll('.tool-call')).toHaveLength(1);
+        expect(wrapper.text()).toBe(wrapper.get('[data-run-process]').text());
     });
-
-    it('user sees the name of a non-shell tool currently being run', () => {
-        const wrapper = render({
-            isStreaming: true,
-            parts: [
-                {
-                    id: 'p1',
-                    type: 'tool_call',
-                    toolCall: {
-                        ...toolCall('call-1', 'filesystem__read_file'),
-                        status: 'executing',
-                    },
-                },
-            ],
-        });
-
-        expect(wrapper.get('.request-status-text').text()).toBe('正在使用 read_file');
-    });
-
-    it('user sees the approval state while a tool waits for them', () => {
-        const wrapper = render({
-            isStreaming: true,
-            parts: [
-                {
-                    id: 'p1',
-                    type: 'tool_call',
-                    toolCall: {
-                        ...toolCall('call-1', 'builtin__bash'),
-                        status: 'awaiting_approval',
-                    },
-                },
-            ],
-        });
-
-        expect(wrapper.get('.request-status-text').text()).toBe('等待用户批准后继续执行...');
-    });
-
-    it('user sees active reasoning rather than a setup hint', () => {
-        const wrapper = render({
-            isStreaming: true,
-            parts: [{ id: 'r1', type: 'reasoning', content: 'Working', isStreaming: true }],
-        });
-
-        expect(wrapper.get('.request-status-text').text()).toBe('思考中');
-    });
-
-    it('user sees reply generation once the model starts producing content', () => {
-        const wrapper = render({
-            isStreaming: true,
-            parts: [{ id: 't1', type: 'text', content: 'Partial reply' }],
-        });
-
-        expect(wrapper.get('.request-status-text').text()).toBe('正在生成回复');
-    });
-
-    it('user sees no typing indicator once the answer finishes', () => {
-        const wrapper = render({ isStreaming: false });
-
-        expect(wrapper.find('[data-request-status] .dot').exists()).toBe(false);
-    });
-
-    it('user sees no typing indicator while a question panel owns the turn', () => {
-        askUserStoreMock.current = { question: 'Anything else?' };
-
+    it('user waiting for the first part sees only the existing work header', () => {
         const wrapper = render({ isStreaming: true });
-
-        expect(wrapper.find('[data-request-status] .dot').exists()).toBe(false);
-    });
-
-    it('user stops seeing the request status when the answer arrives', async () => {
-        const wrapper = render({ isStreaming: true });
-        expect(wrapper.find('.request-status-text').exists()).toBe(true);
-
-        await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
-
-        expect(wrapper.find('.request-status-text').exists()).toBe(false);
+        expect(wrapper.get('[data-run-process]').attributes('aria-busy')).toBe('true');
+        expect(wrapper.text()).toBe(wrapper.get('[data-run-row]').text());
     });
 });
 

@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <div data-run-process>
+    <div data-run-process :aria-busy="isStreaming">
         <div
             class="group/run flex w-full min-w-0 cursor-pointer items-center gap-1 border-b border-border-subtle/50 font-serif text-message-meta leading-relaxed text-message-muted"
             data-run-row
@@ -16,7 +16,7 @@
                 @click="toggleExpanded"
             >
                 <span class="min-w-0 truncate" data-run-label data-no-i18n="true" translate="no">
-                    {{ label }}
+                    {{ statusText || label }}
                 </span>
                 <AppIcon
                     v-if="canCollapse"
@@ -41,7 +41,7 @@
             :data-run-answer-streaming="isAnswerStreaming || undefined"
             lazy
         >
-            <div :id="contentId" class="mt-2 grid gap-3" data-run-body>
+            <div :id="contentId" class="mt-2 grid gap-3 empty:mt-0" data-run-body>
                 <slot />
             </div>
         </MotionCollapse>
@@ -61,6 +61,7 @@
         isStreaming: boolean;
         isCompleted: boolean;
         isAnswerStreaming?: boolean;
+        statusText?: string;
         startedAt?: number;
         endedAt?: number;
         /** Whole-turn duration recorded when the turn settled. */

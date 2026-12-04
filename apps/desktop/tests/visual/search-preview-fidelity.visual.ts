@@ -4,6 +4,27 @@ test.setTimeout(60_000);
 
 const showcase = '/iframe.html?id=views-searchview-main-window-showcase--everything&viewMode=story';
 
+test('user watching a tool sees its title sweep until reduced motion is enabled', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(showcase);
+    const title = page.getByText('run_command', { exact: true });
+    await expect(title).toHaveCSS('animation-name', 't-text-shimmer');
+    await expect(title).toHaveCSS('background-clip', 'text');
+    await expect(page.getByText('read_file', { exact: true })).toHaveCSS('animation-name', 'none');
+    await page.evaluate(() => document.fonts.ready);
+    const bounds = await title.boundingBox();
+    await page.evaluate(() => document.documentElement.setAttribute('data-reduced-motion', ''));
+    await expect(title).toHaveCSS('animation-name', 'none');
+    await expect(title).not.toHaveCSS('-webkit-text-fill-color', 'rgba(0, 0, 0, 0)');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => document.documentElement.removeAttribute('data-reduced-motion'));
+    await expect(title).toHaveCSS('animation-name', 'none');
+    await expect(title).not.toHaveCSS('-webkit-text-fill-color', 'rgba(0, 0, 0, 0)');
+    expect(await title.boundingBox()).toEqual(bounds);
+});
+
 test('user given a short tool summary sees its duration follow the text', async ({ page }) => {
     await page.setViewportSize({ width: 750, height: 900 });
     await page.goto(showcase);

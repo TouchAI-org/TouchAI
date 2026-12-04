@@ -4,6 +4,7 @@
     <BuiltInBashToolCallItem
         v-if="builtinCardComponent"
         :tool-call="toolCall"
+        :live="live"
         :verb-text="builtinVerbText"
         :summary-text="builtinSummaryText"
         :duration-text="builtinDurationText"
@@ -21,50 +22,32 @@
     </div>
     <div v-else :class="rootClass" @mousedown="handleMouseDown">
         <template v-if="isBuiltinTool">
-            <div class="tool-call-log-line">
-                <span
-                    v-if="isBrowserBuiltinTool || isComputerUseBuiltinTool"
-                    class="tool-call-log-icon"
-                >
-                    <AppIcon
-                        :name="isComputerUseBuiltinTool ? 'cursor' : 'globe'"
-                        class="h-3.5 w-3.5"
-                    />
-                </span>
-                <span v-if="isComputerUseBuiltinTool" class="tool-call-log-content">
-                    {{ builtinVerbText }}
-                </span>
-                <span v-else-if="!isBrowserBuiltinTool" class="tool-call-log-verb">
-                    {{ builtinVerbText }}
-                </span>
-                <span
-                    v-if="activatedSkillName"
-                    data-slot="tool-call-activated-skill"
-                    class="tool-call-log-content inline-flex max-w-full items-baseline gap-1 align-baseline text-sm"
-                >
-                    <AppIcon
-                        name="skill"
-                        class="h-3.5 w-3.5 shrink-0 self-center"
-                        aria-hidden="true"
-                    />
-                    <span class="min-w-0 break-words" data-no-i18n="true" translate="no">
-                        {{ activatedSkillName }}
+            <ToolActivityHeader
+                :active="isExecuting"
+                :verb="isBrowserBuiltinTool ? undefined : builtinVerbText"
+                :summary="builtinSummaryText"
+                :duration="builtinDurationText"
+                :summary-is-payload="isBuiltinSummaryPayload"
+                :icon="
+                    isComputerUseBuiltinTool ? 'cursor' : isBrowserBuiltinTool ? 'globe' : undefined
+                "
+            >
+                <template v-if="activatedSkillName" #summary>
+                    <span
+                        data-slot="tool-call-activated-skill"
+                        class="inline-flex max-w-full items-baseline gap-1 align-baseline text-sm"
+                    >
+                        <AppIcon
+                            name="skill"
+                            class="h-3.5 w-3.5 shrink-0 self-center"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 break-words" data-no-i18n="true" translate="no">
+                            {{ activatedSkillName }}
+                        </span>
                     </span>
-                </span>
-                <span
-                    v-else-if="builtinSummaryText"
-                    class="tool-call-log-content"
-                    :data-no-i18n="isBuiltinSummaryPayload ? 'true' : undefined"
-                    :translate="isBuiltinSummaryPayload ? 'no' : undefined"
-                >
-                    {{ builtinSummaryText }}
-                </span>
-                <span v-if="builtinDurationText" class="tool-call-log-tail">
-                    <span class="tool-call-log-duration" data-no-i18n="true" translate="no">
-                        {{ `(${builtinDurationText})` }}
-                    </span>
-                </span>
-            </div>
+                </template>
+            </ToolActivityHeader>
         </template>
 
         <template v-else>
@@ -74,18 +57,19 @@
                 :expanded="isExpanded"
                 :status-text="statusText"
                 :tone="statusTone"
-                :pulse="statusType === 'running'"
                 :duration="toolCall.durationMs ? `${toolCall.durationMs}ms` : ''"
                 toggle-class="tool-call-toggle"
                 flush
                 @update:expanded="isExpanded = $event"
             >
                 <template #title>
-                    <span
+                    <ActivityLabel
+                        :active="isExecuting"
                         :data-no-i18n="isToolDisplayNamePayload ? 'true' : undefined"
                         :translate="isToolDisplayNamePayload ? 'no' : undefined"
-                        v-text="toolDisplayName"
-                    ></span>
+                    >
+                        {{ toolDisplayName }}
+                    </ActivityLabel>
                 </template>
                 <template #meta>
                     <StatusPill
@@ -128,6 +112,7 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
     import { CodeBlock } from '@components/ui/code-block';
     import { CodeSurface } from '@components/ui/code-surface';
     import { StatusPill } from '@components/ui/status-pill';
@@ -142,6 +127,7 @@
     import { formatSearchSummary } from '@/views/SearchView/components/WebSearch/summary';
 
     import BuiltInBashToolCallItem from './BuiltInBashToolCallItem.vue';
+    import ToolActivityHeader from './ToolActivityHeader.vue';
     import WebSearchSourcesCard from './WebSearchSourcesCard.vue';
 
     const BUILTIN_ROOT_CLASS =
@@ -153,9 +139,11 @@
 
     interface Props {
         toolCall: ToolCallInfo;
+        live?: boolean;
     }
 
-    const props = defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), { live: true });
+    const isExecuting = computed(() => props.live && props.toolCall.status === 'executing');
 
     const isExpanded = ref(false);
     const isBuiltinTool = computed(() => {
@@ -207,8 +195,7 @@
 
         const payload = webSearchPayload.value;
         const sources = payload?.sources ?? [];
-        const searching =
-            props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval';
+        const searching = isExecuting.value;
 
         if (sources.length === 0 && !searching) {
             return null;
