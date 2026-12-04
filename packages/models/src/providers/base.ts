@@ -47,6 +47,7 @@ import { createAiSdkStreamProcessor } from '../streaming/stream';
 import { createProviderUploadState, type ProviderAttachmentRequestContext } from './attachments';
 import { createSdkOperations, type OperationModels } from './operations';
 import { officialReasoning } from './reasoning';
+import { ensureSdkAbortSignals } from './runtime';
 
 export { normalizeProviderBaseUrl } from '../catalog/urls';
 
@@ -375,6 +376,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
     }
 
     private requestLifetime(request?: AbortSignal) {
+        ensureSdkAbortSignals();
         const controller = new AbortController();
         const lifetime = this.lifetime.signal;
         const dispose = () => {
@@ -458,6 +460,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
             });
 
             for await (const part of result.stream) {
+                signal.throwIfAborted();
                 if (part.type === 'finish') {
                     yield processor.buildFinishChunk(
                         normalizeFinishReason(part.finishReason),
@@ -473,6 +476,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
                 }
             }
 
+            signal.throwIfAborted();
             yield processor.buildFinishChunk('stop', undefined);
         } catch (cause) {
             if (signal.aborted)

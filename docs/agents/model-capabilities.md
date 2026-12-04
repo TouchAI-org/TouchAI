@@ -64,6 +64,9 @@ flowchart TB
 - Given an existing chat connection, when SDK 7 sends trusted host messages and
   receives reasoning or tool calls, then the previous conversation behavior,
   credential isolation and cancellation remain intact.
+- Given a supported WebView without native signal aggregation, when SDK requests
+  complete or cancel, then replies remain usable, cancellation stays isolated and
+  SDK-owned signal listeners are released with the request lifetime.
 - Given an explicitly configured operation model, when a caller requests a
   decision, embedding, rerank or image, then the typed result uses that connection
   and reports unsupported operations instead of substituting a chat model.
@@ -139,6 +142,16 @@ operation. Model capabilities must come from explicit metadata or configuration.
 Connection discovery is not proof that every operation is available.
 
 ### SDK 7.1 refresh
+
+Supported older WebViews do not provide `AbortSignal.any`, while SDK 7.1 now
+aggregates an internal stream-retry signal even with retries disabled. Models
+feature-detects the static method at its request boundary and installs the small
+`any-signal` 4.2.0 adapter only when absent. Native implementations remain intact;
+the first already-aborted reason is preserved. Every Models request aborts its
+owned lifetime in `finally`, releasing the library's signal listeners. The
+dependency is Apache-2.0 OR MIT, has no runtime dependencies or install scripts,
+and avoids a second handwritten abort aggregator. This does not widen browser,
+network or permission support.
 
 The stack pins `ai` to `7.1.0`, published on 2026-12-03 UTC, together with the
 matching OTel integration and the SDK 7 OpenAI, TypeSafe, Google, Anthropic,
