@@ -158,7 +158,7 @@
                                     >
                                         <span
                                             v-if="part.marked"
-                                            class="rounded-sm bg-privacy-mark px-0.5 py-0.5"
+                                            class="rounded-xs bg-privacy-mark px-0.5 py-0.5"
                                             :data-testid="
                                                 stage.side === 'original'
                                                     ? 'privacy-protection-value-original'

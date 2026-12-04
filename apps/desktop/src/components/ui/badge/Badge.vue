@@ -16,13 +16,13 @@
     const badgeVariants = cva('', {
         variants: {
             variant: {
-                toggle: 'rounded px-1.5 py-0.5 text-xs font-medium transition-colors',
-                tag: 'inline-flex min-w-0 items-center rounded text-center font-medium break-words whitespace-normal',
-                source: 'inline-flex min-w-max items-center rounded border border-badge-border bg-badge-surface px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-badge-foreground shadow-sm',
+                toggle: 'rounded-xs px-1.5 py-0.5 text-xs font-medium transition-colors',
+                tag: 'inline-flex min-w-0 items-center rounded-xs text-center font-medium break-words whitespace-normal',
+                source: 'inline-flex min-w-max items-center rounded-xs border border-badge-border bg-badge-surface px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-badge-foreground shadow-sm',
                 shortcut:
                     'inline-flex h-5 shrink-0 items-center justify-center rounded-xs px-1.5 font-serif text-dense font-normal leading-none whitespace-nowrap',
                 option: 'inline-flex size-6 shrink-0 items-center justify-center rounded-xs font-serif text-xs font-medium leading-none',
-                input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-sm pr-1.5 pl-2.5 font-sans text-base font-normal leading-none whitespace-nowrap',
+                input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control pr-1.5 pl-2.5 font-sans text-base font-normal leading-none whitespace-nowrap',
             },
             size: {
                 sm: 'max-w-23 px-1 py-0.5 text-2xs leading-tight',

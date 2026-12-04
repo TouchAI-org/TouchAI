@@ -19,16 +19,6 @@
             "count": 1
         }
     },
-    "src/components/ToolLogContent.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 3
-        }
-    },
-    "src/components/ui/activity-heatmap/ActivityHeatmap.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 1
-        }
-    },
     "src/components/ui/alert-dialog/AlertDialogContent.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 1
@@ -76,9 +66,6 @@
         }
     },
     "src/views/SettingsView/components/AiServices/components/ProviderCard.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 1
-        },
         "tailwindcss/no-custom-classname": {
             "count": 1
         }
@@ -116,7 +103,7 @@
     },
     "src/views/SettingsView/components/General/UpdateDetailsDialog.vue": {
         "tailwindcss/no-arbitrary-value": {
-            "count": 7
+            "count": 6
         }
     },
     "src/views/SettingsView/components/General/UpdateSettingsSection.vue": {
@@ -131,7 +118,7 @@
     },
     "src/views/SettingsView/components/NavigationSidebar.vue": {
         "tailwindcss/no-arbitrary-value": {
-            "count": 5
+            "count": 4
         }
     },
     "src/views/SettingsView/components/Search/index.vue": {
@@ -140,16 +127,6 @@
         }
     },
     "src/views/SettingsView/components/SettingsSearch.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 2
-        }
-    },
-    "src/views/SettingsView/components/Usage/components/UsageChart.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 1
-        }
-    },
-    "src/views/SettingsView/components/Usage/components/UsageComposition.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 2
         }
@@ -164,11 +141,6 @@
             "count": 5
         }
     },
-    "src/views/SettingsView/components/Usage/components/UsageToolStats.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 4
-        }
-    },
     "src/views/SettingsView/components/Usage/components/UsageToolbar.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 5
@@ -178,11 +150,6 @@
         }
     },
     "src/views/SettingsView/components/common/ToolLogEntry.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 2
-        }
-    },
-    "src/views/SettingsView/components/common/ToolLogStatusBadge.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 1
         }

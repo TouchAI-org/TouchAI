@@ -235,13 +235,25 @@ fill; search matches use the highlight fill without an inset ring.
 
 ### Radius and elevation
 
-Three radii, chosen by what the box is, not by what it looks like:
-`--radius-control` (10px) for controls and rows, `--radius-card` (12px) for content
-cards, `--radius-panel` (16px) for floating panels. Content stays flat:
+Choose a radius by the box's role, not by the shape that looks right in one
+screen. `--radius-micro` (2px) is reserved for pixels, ticks and other chart
+marks; `--radius-xs` (4px) is for inline chips, tags and compact icon wells;
+`--radius-control` (10px) is for controls and rows; `--radius-card` (12px) is for
+content cards; `--radius-panel` (16px) is for floating panels; and
+`--radius-shell` (20px) is for native window shells. `--radius-full` is only for
+intentional circles and capsules. Do not introduce another numeric radius or use
+Tailwind's `sm/md/lg/xl` aliases in product UI. Content stays flat:
 `--shadow-card` and `--shadow-card-hover` resolve to a zero shadow, and interactive
 cards change fill on hover. `--shadow-popover` gives floating cards and controls
 a small contact and ambient shadow; the native shell keeps `--shadow-window`.
-A component with `0.65rem`, `0.72rem` or `1rem` on the same kind of card is drift.
+A component with `11px`, `0.65rem` or `1rem` on the same kind of card is drift.
+
+Nested surfaces follow their parent's curve when they touch the same corner:
+`innerRadius = max(0px, outerRadius - borderWidth - padding)`. An inset child
+therefore uses tokens and `calc()`, and a full-bleed child inherits the parent's
+radius. Common examples are a 10px control with a 2px inset and 1px border giving
+a 7px inner radius, or a 16px panel with 8px inset and 1px border giving a 7px
+inner radius. Do not pick a nearby radius from the ladder for an inset child.
 
 Markdown tables share the code block's `--radius-card` corners. Keep the renderer's
 separate cell borders and overflow clipping so the header and last row follow the

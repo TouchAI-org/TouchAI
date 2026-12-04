@@ -101,7 +101,7 @@
 </script>
 
 <template>
-    <div class="overflow-hidden rounded-md border border-border-subtle bg-surface-sunken">
+    <div class="overflow-hidden rounded-card border border-border-subtle bg-surface-sunken">
         <div
             v-if="showHeader"
             class="flex min-h-10 items-center justify-between px-3 pr-12 text-xs text-text-secondary"

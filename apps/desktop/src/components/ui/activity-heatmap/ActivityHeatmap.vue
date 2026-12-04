@@ -396,7 +396,7 @@
                 :key="index"
                 type="button"
                 :class="[
-                    'h-2.5 w-2.5 rounded-[2px] transition-transform',
+                    'h-2.5 w-2.5 rounded-micro transition-transform',
                     className,
                     pinned === index ? 'scale-125' : '',
                 ]"

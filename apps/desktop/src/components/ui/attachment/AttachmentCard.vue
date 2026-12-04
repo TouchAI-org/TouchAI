@@ -177,7 +177,7 @@
     [data-attachment-card][data-inline] [data-attachment-thumbnail] {
         width: calc(var(--spacing) * 7);
         height: calc(var(--spacing) * 7);
-        border-radius: var(--radius-sm);
+        border-radius: var(--radius-xs);
     }
     [data-attachment-card][data-image-layout] {
         max-width: 100%;

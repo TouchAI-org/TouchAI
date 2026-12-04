@@ -16,7 +16,7 @@ export const shape: ShapeClasses = {
     bg: 'rounded-control',
     focusRing: 'rounded-control',
     mergedBg: 'rounded-control',
-    container: 'rounded-2xl',
+    container: 'rounded-panel',
     button: 'rounded-control',
     input: 'rounded-full',
 };

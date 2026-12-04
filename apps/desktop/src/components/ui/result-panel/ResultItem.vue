@@ -34,7 +34,7 @@
                         :alt="label"
                         :loading="iconFit === 'cover' ? 'lazy' : 'eager'"
                         :decoding="iconFit === 'cover' ? 'async' : 'auto'"
-                        class="rounded-md"
+                        class="rounded-control"
                         :class="[
                             compact ? 'h-5 w-5' : 'h-8 w-8',
                             iconFit === 'cover' ? 'object-cover' : 'object-contain',

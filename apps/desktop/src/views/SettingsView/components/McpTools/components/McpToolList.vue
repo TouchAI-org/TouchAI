@@ -172,7 +172,7 @@
                 <div
                     v-for="i in 3"
                     :key="i"
-                    class="h-24 animate-pulse rounded-lg bg-surface-sunken"
+                    class="h-24 animate-pulse rounded-card bg-surface-sunken"
                 />
             </div>
 
@@ -267,7 +267,7 @@
                                     />
                                     <div
                                         v-else
-                                        class="overflow-x-auto rounded-lg border border-border bg-surface-raised"
+                                        class="overflow-hidden rounded-card border border-border bg-surface-raised"
                                     >
                                         <table class="min-w-full">
                                             <thead class="bg-surface-sunken">
@@ -324,7 +324,7 @@
                                                                     String(propName)
                                                                 )
                                                             "
-                                                            class="rounded bg-status-danger-surface px-1.5 py-0.5 text-status-danger"
+                                                            class="rounded-xs bg-status-danger-surface px-1.5 py-0.5 text-status-danger"
                                                         >
                                                             {{ t('common.yes') }}
                                                         </span>
@@ -346,13 +346,13 @@
                                 </template>
                                 <pre
                                     v-else
-                                    class="overflow-x-auto rounded-lg bg-surface-raised p-3 font-mono text-xs text-text-heading"
+                                    class="overflow-x-auto rounded-card bg-surface-raised p-3 font-mono text-xs text-text-heading"
                                     >{{ JSON.stringify(getToolSchema(tool.id), null, 2) }}</pre
                                 >
                             </template>
                             <pre
                                 v-else
-                                class="overflow-x-auto rounded-lg bg-surface-raised p-3 font-mono text-xs text-text-heading"
+                                class="overflow-x-auto rounded-card bg-surface-raised p-3 font-mono text-xs text-text-heading"
                                 >{{ tool.input_schema }}</pre
                             >
                         </div>

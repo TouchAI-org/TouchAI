@@ -177,7 +177,7 @@
         <section class="hairline w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover">
             <div class="flex items-start gap-4">
                 <div
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-status-danger-surface text-status-danger"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-panel bg-status-danger-surface text-status-danger"
                 >
                     <AppIcon name="exclamation-triangle" class="h-6 w-6" />
                 </div>
@@ -198,7 +198,7 @@
             <div class="mt-5 space-y-3">
                 <div
                     v-if="detailText"
-                    class="rounded-lg border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
+                    class="rounded-card border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
                 >
                     {{ detailText }}
                 </div>
@@ -216,7 +216,7 @@
 
                 <div
                     v-if="releaseNotes"
-                    class="max-h-44 overflow-auto rounded-lg border border-border bg-surface-sunken p-4"
+                    class="max-h-44 overflow-auto rounded-card border border-border bg-surface-sunken p-4"
                 >
                     <div class="mb-2 font-serif text-sm font-medium text-text-heading">
                         {{ t('settings.update.releaseNotes') }}
@@ -229,7 +229,7 @@
 
                 <div
                     v-if="errorDetailText"
-                    class="rounded-lg border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
+                    class="rounded-card border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
                 >
                     {{ errorDetailText }}
                 </div>
@@ -237,7 +237,7 @@
 
             <div class="mt-6 flex flex-wrap justify-end gap-2">
                 <button
-                    class="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-4 py-2 font-serif text-sm text-text-primary transition-colors hover:border-focus hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    class="inline-flex items-center gap-2 rounded-control border border-border bg-surface-raised px-4 py-2 font-serif text-sm text-text-primary transition-colors hover:border-focus hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="isBusy"
                     data-testid="app-update-required-check"
                     @click="checkAgain"
@@ -246,7 +246,7 @@
                     {{ t('settings.update.action.recheck') }}
                 </button>
                 <button
-                    class="inline-flex items-center gap-2 rounded-lg bg-control px-4 py-2 font-serif text-sm text-text-inverse transition-colors hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    class="inline-flex items-center gap-2 rounded-control bg-control px-4 py-2 font-serif text-sm text-text-inverse transition-colors hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="isBusy"
                     data-testid="app-update-required-primary"
                     @click="runPrimaryAction"

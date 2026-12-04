@@ -112,7 +112,7 @@
                 <div
                     v-for="i in 5"
                     :key="i"
-                    class="h-16 animate-pulse rounded-lg bg-surface-sunken"
+                    class="h-16 animate-pulse rounded-card bg-surface-sunken"
                 />
             </div>
 

@@ -50,7 +50,7 @@
             <button
                 v-if="showMinimize"
                 data-tauri-drag-region="false"
-                class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary focus-visible:bg-surface-hover focus-visible:text-text-primary"
+                class="flex h-8 w-8 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary focus-visible:bg-surface-hover focus-visible:text-text-primary"
                 :aria-label="t('window.minimize')"
                 @click="handleMinimize"
             >
@@ -60,7 +60,7 @@
             <button
                 v-if="showClose"
                 data-tauri-drag-region="false"
-                class="flex h-8 w-8 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-status-danger-surface hover:text-status-danger focus-visible:bg-status-danger-surface focus-visible:text-status-danger"
+                class="flex h-8 w-8 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-status-danger-surface hover:text-status-danger focus-visible:bg-status-danger-surface focus-visible:text-status-danger"
                 :aria-label="t('window.close')"
                 @click="handleClose"
             >

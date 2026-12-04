@@ -7,7 +7,7 @@
         as="kbd"
         variant="shortcut"
         aria-hidden
-        class="min-w-7 rounded-sm"
+        class="min-w-7 rounded-control"
         :class="tone === 'inverted' ? 'bg-keycap-inverse text-text-inverse' : 'bg-surface-neutral'"
     >
         <slot />

@@ -503,7 +503,7 @@
                     v-for="row in chainRows"
                     :key="row.uid"
                     :data-row-uid="row.uid"
-                    class="upgrade-model-chain-card rounded-lg border border-border bg-surface-sunken p-3 transition-colors"
+                    class="upgrade-model-chain-card rounded-card border border-border bg-surface-sunken p-3 transition-colors"
                     :class="
                         draggingRowUid === row.uid
                             ? 'upgrade-model-chain-card--source-dragging'
@@ -513,7 +513,7 @@
                     <div class="flex min-w-0 items-center gap-3">
                         <button
                             type="button"
-                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
+                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
                             :class="
                                 loading || chainRows.length < 2
                                     ? 'cursor-default opacity-50'
@@ -548,13 +548,13 @@
                                             :alt="
                                                 option?.providerName || option?.label || 'provider'
                                             "
-                                            class="h-5 w-5 flex-shrink-0 rounded object-contain"
+                                            class="h-5 w-5 flex-shrink-0 rounded-xs object-contain"
                                             data-no-i18n="true"
                                             translate="no"
                                         />
                                         <div
                                             v-else
-                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-surface-sunken text-2xs font-semibold text-text-tertiary"
+                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-2xs font-semibold text-text-tertiary"
                                             data-no-i18n="true"
                                             translate="no"
                                         >
@@ -580,13 +580,13 @@
                                             v-if="resolveProviderLogoPath(option.providerLogo)"
                                             :src="resolveProviderLogoPath(option.providerLogo)"
                                             :alt="option.providerName || option.label"
-                                            class="h-5 w-5 flex-shrink-0 rounded object-contain"
+                                            class="h-5 w-5 flex-shrink-0 rounded-xs object-contain"
                                             data-no-i18n="true"
                                             translate="no"
                                         />
                                         <div
                                             v-else
-                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-surface-sunken text-2xs font-semibold text-text-tertiary"
+                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-2xs font-semibold text-text-tertiary"
                                             data-no-i18n="true"
                                             translate="no"
                                         >

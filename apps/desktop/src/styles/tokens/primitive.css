@@ -142,25 +142,19 @@
 
     /* ── Radius ──────────────────────────────────────────────────────────── */
     /*
-     * The existing sm/md/lg entries are kept at their current values (8/10/12px)
-     * because 62 `rounded-lg` call sites depend on them; changing a value here
-     * would move every one of them at once. The names below add the steps the
-     * scale was missing instead.
+     * Component surfaces use the roles below. The legacy sm/md/lg aliases stay
+     * available for third-party contracts while product UI migrates away from
+     * them. Nested surfaces derive their radius from the parent instead of
+     * choosing an unrelated step.
      */
     --radius-sm: 0.5rem;
     --radius-md: 0.625rem;
     --radius-lg: 0.75rem;
 
     --radius-xs: 0.25rem;
+    --radius-micro: 0.125rem;
     --radius-full: calc(infinity * 1px);
     --radius-control: 0.625rem;
-    /*
-     * 9px, kept only because the settings and icon button families use it today.
-     * It is one pixel off `--radius-control` and should be folded into it during
-     * the visual-change pass; it exists here so that adopting tokens does not
-     * move a single pixel.
-     */
-    --radius-action: 0.5625rem;
     --radius-card: 0.75rem;
     --radius-panel: 1rem;
     --radius-shell: 1.25rem;

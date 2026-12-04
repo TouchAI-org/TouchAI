@@ -56,7 +56,7 @@
                 <span
                     v-if="isDefault"
                     data-testid="default-model-badge"
-                    class="absolute top-0 right-0 min-w-max translate-x-1/2 -translate-y-1/2 rounded border border-border bg-surface-raised px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-text-secondary shadow-sm"
+                    class="absolute top-0 right-0 min-w-max translate-x-1/2 -translate-y-1/2 rounded-xs border border-border bg-surface-raised px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-text-secondary shadow-sm"
                 >
                     {{ t('common.default') }}
                 </span>

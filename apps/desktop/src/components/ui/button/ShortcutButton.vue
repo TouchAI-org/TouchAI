@@ -112,7 +112,7 @@
         <motion.span
             aria-hidden="true"
             data-slot="shortcut-background"
-            class="pointer-events-none absolute inset-0 rounded-md bg-shortcut-surface"
+            class="pointer-events-none absolute inset-0 rounded-control bg-shortcut-surface"
             :class="{ 'group-aria-pressed/shortcut:bg-surface-selected': emphasizePressed }"
             :style="{ opacity: backgroundOpacity }"
         />

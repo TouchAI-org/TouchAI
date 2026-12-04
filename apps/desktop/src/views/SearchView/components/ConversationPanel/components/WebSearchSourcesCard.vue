@@ -596,7 +596,7 @@
     .web-search-sources__skeleton-bar {
         display: block;
         height: 10px;
-        border-radius: 999px;
+        border-radius: var(--radius-full);
         background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
     }
 

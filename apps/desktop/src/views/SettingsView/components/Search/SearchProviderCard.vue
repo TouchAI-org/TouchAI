@@ -175,6 +175,7 @@
 
             <motion.span
                 v-if="logo"
+                data-search-provider-logo-shell
                 :initial="false"
                 :animate="{
                     x: editing ? 0 : -36,
@@ -182,26 +183,43 @@
                     width: editing ? 28 : 72,
                     height: editing ? 28 : 72,
                     padding: editing ? 2 : 8,
-                    borderRadius: editing ? 8 : 16,
+                    borderRadius: editing ? 'var(--radius-control)' : 'var(--radius-panel)',
                 }"
                 :transition="headerTransition"
                 class="absolute flex items-center justify-center bg-surface-sunken"
                 style="left: 50px; top: 14px"
+                :style="{
+                    '--search-provider-logo-radius': editing
+                        ? 'var(--radius-control)'
+                        : 'var(--radius-panel)',
+                    '--search-provider-logo-inset': editing ? '2px' : '8px',
+                }"
             >
                 <span
                     v-if="logoHasBackground"
-                    class="flex size-full items-center justify-center overflow-hidden rounded-xl"
+                    data-search-provider-logo-inner
+                    class="flex size-full items-center justify-center overflow-hidden"
                 >
-                    <img :src="logo" alt="" class="size-full rounded-xl object-cover" />
+                    <img
+                        :src="logo"
+                        alt=""
+                        data-search-provider-logo-image
+                        class="size-full object-cover"
+                    />
                 </span>
                 <motion.span
                     v-else
+                    data-search-provider-logo-inner
                     :initial="false"
-                    :animate="{ padding: editing ? 2 : 8 }"
                     :transition="headerTransition"
-                    class="flex size-full items-center justify-center overflow-hidden rounded-xl bg-surface-floating"
+                    class="flex size-full items-center justify-center overflow-hidden bg-surface-floating"
                 >
-                    <img :src="logo" alt="" class="size-full rounded-lg object-contain" />
+                    <img
+                        :src="logo"
+                        alt=""
+                        data-search-provider-logo-image
+                        class="size-full object-contain"
+                    />
                 </motion.span>
             </motion.span>
 
@@ -376,3 +394,16 @@
         </div>
     </article>
 </template>
+
+<style scoped>
+    [data-search-provider-logo-inner] {
+        border-radius: max(
+            0px,
+            var(--search-provider-logo-radius) - var(--search-provider-logo-inset)
+        );
+    }
+
+    [data-search-provider-logo-image] {
+        border-radius: inherit;
+    }
+</style>

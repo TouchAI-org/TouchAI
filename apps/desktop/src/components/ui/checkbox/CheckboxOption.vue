@@ -41,7 +41,7 @@
         if (props.depth === 2) return 'gap-3 py-2 pr-4 pl-16';
         if (props.depth === 1 || props.nested) return 'gap-3 py-2 pr-4 pl-11';
         if (props.density === 'flush') return 'gap-3 py-2';
-        if (props.density === 'compact') return 'gap-2.5 rounded-action px-2.5 py-2';
+        if (props.density === 'compact') return 'gap-2.5 rounded-control px-2.5 py-2';
         return 'gap-3 px-4 py-2';
     });
 </script>

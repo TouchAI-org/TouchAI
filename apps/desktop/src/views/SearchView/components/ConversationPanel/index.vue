@@ -158,7 +158,7 @@
         <Transition name="t-fade">
             <div
                 v-if="showScrollToBottom"
-                class="scroll-fade-overlay pointer-events-none absolute right-0 bottom-0 left-0 flex h-20 items-end justify-center rounded-lg pb-4"
+                class="scroll-fade-overlay pointer-events-none absolute right-0 bottom-0 left-0 flex h-20 items-end justify-center rounded-card pb-4"
             >
                 <Button
                     type="button"

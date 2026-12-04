@@ -41,7 +41,7 @@
         >
             <span class="flex min-w-0 flex-wrap items-center gap-2.5" data-testid="tool-log-header">
                 <span
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-surface-sunken text-text-tertiary"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-text-tertiary"
                     aria-hidden="true"
                 >
                     <AppIcon :name="isBash ? 'terminal' : 'tool'" class="h-4 w-4" />

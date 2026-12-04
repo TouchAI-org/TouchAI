@@ -163,7 +163,7 @@
             </div>
         </div>
 
-        <div class="rounded-[11px] bg-metric-surface/80 p-4">
+        <div class="rounded-card bg-metric-surface/80 p-4">
             <BarChart
                 :data="data"
                 :series="series"

@@ -78,7 +78,7 @@
                 </span>
             </div>
 
-            <div class="rounded-[11px] bg-metric-surface/80 p-4">
+            <div class="rounded-card bg-metric-surface/80 p-4">
                 <div v-if="!composition" class="flex items-center gap-6 py-2">
                     <div
                         class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
@@ -87,7 +87,7 @@
                         <div
                             v-for="i in 4"
                             :key="i"
-                            class="h-3 animate-pulse rounded bg-surface-selected"
+                            class="h-3 animate-pulse rounded-xs bg-surface-selected"
                         />
                     </div>
                 </div>
@@ -120,7 +120,7 @@
                 </span>
             </div>
 
-            <div class="rounded-[11px] bg-metric-surface/80 p-4">
+            <div class="rounded-card bg-metric-surface/80 p-4">
                 <div v-if="!composition" class="flex items-center gap-6 py-2">
                     <div
                         class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
@@ -129,7 +129,7 @@
                         <div
                             v-for="i in 3"
                             :key="i"
-                            class="h-3 animate-pulse rounded bg-surface-selected"
+                            class="h-3 animate-pulse rounded-xs bg-surface-selected"
                         />
                     </div>
                 </div>

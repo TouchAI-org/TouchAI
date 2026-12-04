@@ -105,7 +105,7 @@
                     {{ title }}
                 </DialogTitle>
                 <span
-                    class="mt-3 inline-flex items-center justify-center rounded-[6px] border border-border bg-surface-sunken px-2.5 py-1 text-[12px] leading-5 text-text-secondary"
+                    class="mt-3 inline-flex items-center justify-center rounded-xs border border-border bg-surface-sunken px-2.5 py-1 text-[12px] leading-5 text-text-secondary"
                     data-testid="settings-update-dialog-version"
                 >
                     {{ versionLabel }}

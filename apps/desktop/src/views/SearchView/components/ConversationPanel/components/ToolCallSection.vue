@@ -212,7 +212,7 @@
     .tool-call-inline-pulse {
         width: 0.4rem;
         height: 0.4rem;
-        border-radius: 999px;
+        border-radius: var(--radius-full);
         background: currentColor;
         animation: t-status-pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
     }

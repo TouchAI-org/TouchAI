@@ -279,7 +279,7 @@
     position: absolute;
     inset: auto auto 0 0;
     height: 2px;
-    border-radius: 2px;
+    border-radius: var(--radius-micro);
     background: currentColor;
     pointer-events: none;
 }

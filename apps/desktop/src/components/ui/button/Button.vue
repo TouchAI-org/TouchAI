@@ -16,12 +16,12 @@
      * layout 轴存在的理由：
      *
      * 项目里有三族按钮，它们的「基础类」就不同，不只是颜色不同：
-     *   - default 族（ui/button 既有）：inline-flex / rounded-md / text-sm /
+     *   - default 族（ui/button 既有）：inline-flex / rounded-control / text-sm /
      *     disabled:pointer-events-none
-     *   - settings 族（原 .settings-button-*）：rounded-action / text-dense /
+     *   - settings 族（原 .settings-button-*）：rounded-control / text-dense /
      *     px-3.5 py-1.5 / disabled:cursor-not-allowed
      *   - icon 族（原 .settings-icon-button）：flex h-8 w-8 /
-     *     rounded-action / 无字号 / 无内边距
+     *     rounded-control / 无字号 / 无内边距
      *
      * 若把它们塞进同一个 base，会产生十几处声明冲突，且 disabled:pointer-events-none
      * 会让 disabled:cursor-not-allowed 永久失效（光标由指针下方元素决定）。
@@ -33,10 +33,10 @@
         variants: {
             layout: {
                 default:
-                    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium t-press disabled:pointer-events-none disabled:opacity-50',
+                    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium t-press disabled:pointer-events-none disabled:opacity-50',
                 settings:
-                    'rounded-action px-3.5 py-1.5 text-dense font-medium shadow-none transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                icon: 'flex h-8 w-8 items-center justify-center rounded-action transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                    'rounded-control px-3.5 py-1.5 text-dense font-medium shadow-none transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                icon: 'flex h-8 w-8 items-center justify-center rounded-control transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                 logo: 'relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:opacity-50',
             },
             variant: {
@@ -68,9 +68,9 @@
             },
             size: {
                 default: 'h-9 px-4 py-2',
-                xs: 'h-7 rounded-md px-1.5 text-dense',
-                sm: 'h-8 rounded-md px-3 text-xs',
-                lg: 'h-10 rounded-md px-8',
+                xs: 'h-7 rounded-control px-1.5 text-dense',
+                sm: 'h-8 rounded-control px-3 text-xs',
+                lg: 'h-10 rounded-control px-8',
                 pill: 'h-8 rounded-full px-3',
                 icon: 'h-9 w-9',
                 'icon-sm': 'h-7 w-7',

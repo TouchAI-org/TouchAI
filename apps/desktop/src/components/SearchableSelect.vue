@@ -309,7 +309,7 @@
         <button
             type="button"
             :disabled="disabled"
-            class="flex h-10 w-full items-center justify-between rounded-lg border px-3 py-2 text-left font-serif text-sm transition-colors"
+            class="flex h-10 w-full items-center justify-between rounded-control border px-3 py-2 text-left font-serif text-sm transition-colors"
             :class="{
                 'border-border bg-surface-selected text-text-heading': isOpen && !disabled,
                 'border-border bg-surface-raised text-text-heading hover:border-border':

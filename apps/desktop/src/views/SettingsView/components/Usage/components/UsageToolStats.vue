@@ -130,16 +130,12 @@
                     :key="index"
                     class="flex flex-col gap-1 rounded-control bg-metric-surface/80 px-4 py-3"
                 >
-                    <div class="h-3 w-14 animate-pulse rounded bg-surface-selected" />
-                    <div class="h-5 w-16 animate-pulse rounded bg-surface-selected" />
+                    <div class="h-3 w-14 animate-pulse rounded-xs bg-surface-selected" />
+                    <div class="h-5 w-16 animate-pulse rounded-xs bg-surface-selected" />
                 </div>
             </div>
             <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                <div
-                    v-for="index in 2"
-                    :key="index"
-                    class="rounded-[11px] bg-metric-surface/80 p-4"
-                >
+                <div v-for="index in 2" :key="index" class="rounded-card bg-metric-surface/80 p-4">
                     <div class="flex items-center gap-6">
                         <div
                             class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
@@ -148,7 +144,7 @@
                             <div
                                 v-for="line in 4"
                                 :key="line"
-                                class="h-3 animate-pulse rounded bg-surface-selected"
+                                class="h-3 animate-pulse rounded-xs bg-surface-selected"
                             />
                         </div>
                     </div>
@@ -158,7 +154,7 @@
 
         <div
             v-else-if="stats.totalCount === 0"
-            class="rounded-[11px] bg-metric-surface/80 px-5 py-10 text-center"
+            class="rounded-card bg-metric-surface/80 px-5 py-10 text-center"
         >
             <span class="text-xs text-text-tertiary">{{ t('settings.usage.tools.empty') }}</span>
         </div>
@@ -225,7 +221,7 @@
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.callsTitle') }}
                     </h3>
-                    <div class="rounded-[11px] bg-metric-surface/80 p-4">
+                    <div class="rounded-card bg-metric-surface/80 p-4">
                         <DonutChart
                             :data="callData"
                             :total-label="t('settings.usage.tools.total')"
@@ -240,7 +236,7 @@
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.timeTitle') }}
                     </h3>
-                    <div class="rounded-[11px] bg-metric-surface/80 p-4">
+                    <div class="rounded-card bg-metric-surface/80 p-4">
                         <DonutChart
                             :data="timeData"
                             :total-label="t('settings.usage.tools.timeTotal')"

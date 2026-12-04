@@ -425,7 +425,7 @@
                 type="button"
                 data-testid="settings-sidebar-version"
                 :class="[
-                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-[6px] bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
+                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-xs bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
                     isLabelVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
                 ]"
                 :tabindex="isLabelVisible ? undefined : -1"

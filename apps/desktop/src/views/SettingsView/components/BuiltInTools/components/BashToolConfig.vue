@@ -213,7 +213,7 @@
                     type="button"
                     :disabled="disabled"
                     :class="[
-                        'rounded-lg border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                        'rounded-card border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                         modelValue.approvalMode === option.value
                             ? 'border-transparent bg-surface-selected shadow-none'
                             : 'border-transparent bg-transparent hover:bg-surface-hover',
@@ -332,7 +332,7 @@
                     </div>
                     <div
                         v-else
-                        class="mt-2 rounded-lg border border-dashed border-border bg-surface-sunken px-4 py-3 text-sm text-text-tertiary"
+                        class="mt-2 rounded-card border border-dashed border-border bg-surface-sunken px-4 py-3 text-sm text-text-tertiary"
                     >
                         {{ t('settings.builtInTools.bash.allowAllDirectoriesWhenEmpty') }}
                     </div>

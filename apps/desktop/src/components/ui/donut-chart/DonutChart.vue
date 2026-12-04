@@ -482,7 +482,7 @@
                 <Tooltip as-child :text="item.label" when-truncated="[data-legend-name]">
                     <button
                         type="button"
-                        class="flex w-full min-w-0 items-center gap-2.5 rounded-action px-2 py-1.5 text-left transition-colors"
+                        class="flex w-full min-w-0 items-center gap-2.5 rounded-control px-2 py-1.5 text-left transition-colors"
                         :class="
                             activeKey === item.key ? 'bg-surface-active' : 'hover:bg-surface-hover'
                         "

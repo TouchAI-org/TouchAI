@@ -165,7 +165,7 @@
                             v-if="selectedOption.iconSrc"
                             :src="selectedOption.iconSrc"
                             :alt="selectedOption.label"
-                            class="h-4 w-4 shrink-0 rounded-sm object-contain"
+                            class="h-4 w-4 shrink-0 rounded-xs object-contain"
                             :data-no-i18n="protectOptionText ? 'true' : undefined"
                             :translate="protectOptionText ? 'no' : undefined"
                         />
@@ -235,7 +235,7 @@
                             v-if="option.iconSrc"
                             :src="option.iconSrc"
                             :alt="option.label"
-                            class="h-4 w-4 shrink-0 rounded-sm object-contain"
+                            class="h-4 w-4 shrink-0 rounded-xs object-contain"
                             :data-no-i18n="protectOptionText ? 'true' : undefined"
                             :translate="protectOptionText ? 'no' : undefined"
                         />
