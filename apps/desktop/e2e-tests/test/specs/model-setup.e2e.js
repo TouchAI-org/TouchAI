@@ -19,7 +19,7 @@ import { requestModelAdministration } from '../support/model-administration.js';
 
 const reply = '[role="group"]:has([data-reply-empty])';
 async function action(text) {
-    const button = await $(`${reply} button=${text}`);
+    const button = await $(reply).$(`button=${text}`);
     await button.waitForDisplayed();
     await button.click();
 }
