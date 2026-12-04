@@ -236,6 +236,11 @@
             "count": 9
         }
     },
+    "src/views/SearchView/components/SearchBar/tags/knowledge/KnowledgeTagView.vue": {
+        "tailwindcss/no-custom-classname": {
+            "count": 10
+        }
+    },
     "src/views/SearchView/components/SearchBar/tags/model/ModelTagView.vue": {
         "tailwindcss/no-custom-classname": {
             "count": 8

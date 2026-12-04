@@ -3,6 +3,7 @@
     "apps/desktop/src/database/artifacts/import/chat_merge.sql": "7b95069ab05523e2c304369fb3e1b74ab2818217a9d773b49e30e26293977585",
     "apps/desktop/src/database/artifacts/import/computer_use.sql": "943c2ba69f2c281f0a3a013b18cd2cb39c6f0f8767480d3b280ed906cd73e3cf",
     "apps/desktop/src/database/artifacts/import/full_statistics.sql": "1034e98521395cbdd19a55039962b0dbc7ee47b27acbe8c1fe9c7af57e040d69",
+    "apps/desktop/src/database/artifacts/import/knowledge.sql": "4706159aac9858becdbef8a2a95d13356e85aa5f4fa75637e3d0d8ade17f863a",
     "apps/desktop/src/database/artifacts/import/mcp.sql": "c2fd64f2e5c811c36ee9f3638705e3054ac290aa52774141a00b75dcfffe3374",
     "apps/desktop/src/database/artifacts/import/models.sql": "795faf4500d2fcb5142e5ea31cf79a799e5e041ea4d38770e57031926cc629f1",
     "apps/desktop/src/database/artifacts/import/preferences.sql": "ded27c782ed1a88b11a84ddff988c4b36f56696816ed7c9a142f11aef18dfce4",
@@ -22,6 +23,7 @@
     "apps/desktop/src/database/artifacts/storage/export_browser.sql": "32d3e408f3abd231d0d46bc065abdef2c1939f669575f34ef81b924bc93ed1b5",
     "apps/desktop/src/database/artifacts/storage/export_computer_use.sql": "be892b05e618b95e231b267516ea427c83a5ba2ec36073655f3c70ab8088feee",
     "apps/desktop/src/database/artifacts/storage/export_data.sql": "73f1faa639c7b3033c04457afe10dc94994647b58b46b016cfefb48c5dbb55c6",
+    "apps/desktop/src/database/artifacts/storage/export_knowledge.sql": "6d8c3cd67b62d6164b009429d3d000b3165ab7e3a958d04fb4dcdac6320717fd",
     "apps/desktop/src/database/artifacts/storage/export_mcp.sql": "11f07075e91c5d859e6ced60a114f55d82dcc91d357742f1bd425dc904bba48c",
     "apps/desktop/src/database/artifacts/storage/export_models.sql": "1878b03ef514a75f930a8aad4faf34406593144f8bd2e0b19252076236b0d1b1",
     "apps/desktop/src/database/artifacts/storage/export_preferences.sql": "2612b1f8fd94f2dd36a4262106052a55b3e3916637e637db8ba5f24869421e4d",
@@ -44,5 +46,9 @@
     "apps/desktop/src/database/drizzle/meta/0005_snapshot.json": "57a1dc45d5e58f6b87dceb9ea4345dfd9f4d4cb84b6e7fe24a117426d435c0f6",
     "apps/desktop/src/database/drizzle/meta/0006_snapshot.json": "4890d1891e4720a432535b928869b27cd10bc4072848bc8e5cfef43f0ca7fa07",
     "apps/desktop/src/database/drizzle/meta/0007_snapshot.json": "627bf14fe2e102438e996dbd4e96119bc43ec5040e2b8c140085cf3110bebbac",
-    "apps/desktop/src/database/drizzle/meta/_journal.json": "ab9bbfc26d0e7e254a9947f4ea31ea9446cb0a0d9cb90fd92b960bbdd8654a4f"
+    "apps/desktop/src/database/drizzle/0008_parched_cerebro.sql": "fa22a5947c48b74dfbfef33a897864a4a0d1afb62e1d9df4e56c880932067d4b",
+    "apps/desktop/src/database/drizzle/meta/0008_snapshot.json": "5f48b765a98911614e7639b3bbfae27b2a175bc96bdbe2563e3b389e532ec1b1",
+    "apps/desktop/src/database/drizzle/meta/_journal.json": "87aed760a7cc011dc322e89b01a28d993d8c42aa58f81c7d40b08c5fd2ce0598",
+    "apps/desktop/src/database/drizzle/0009_curly_molten_man.sql": "5c0e3feec1b39c798d5ed89e618033cf592f727be79453be85dfe59c9ee1c4c5",
+    "apps/desktop/src/database/drizzle/meta/0009_snapshot.json": "a7e5c5da74cc7278c0e13ee404a1910ddde3b0756b4fd1e36bd2eac88487459f"
 }

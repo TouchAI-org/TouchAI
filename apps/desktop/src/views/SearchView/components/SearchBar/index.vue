@@ -65,6 +65,7 @@
     import { type ModelCapabilities, useSearchInput } from './composables/useSearchLogic';
     import type { SkillPickerState } from './composables/useSkillAutocomplete';
     import { insertAttachmentTag } from './tags/attachment';
+    import type { KnowledgeCitationAttrs } from './tags/knowledge';
     import type { FilePickerContext, SearchCursorContext, SearchModelOverride } from './types';
     import {
         insertPlainTextAtSelection,
@@ -172,6 +173,7 @@
         cursorAtEnd,
         focus,
         insertSkillAtCursor,
+        insertKnowledgeCitation: insertKnowledgeCitationInEditor,
         loadActiveModel,
         skillAutocomplete,
         skillInputActive,
@@ -421,6 +423,10 @@
         }
     }
 
+    function insertKnowledgeCitation(attrs: KnowledgeCitationAttrs) {
+        return insertKnowledgeCitationInEditor(attrs);
+    }
+
     function insertAttachmentAtCursor(
         attachmentId: string,
         fileName: string,
@@ -459,6 +465,7 @@
         loadActiveModel,
         insertTextAtCursor,
         insertAttachmentAtCursor,
+        insertKnowledgeCitation,
         insertSkillAtCursor: (skill: SelectedSkill) => insertSkillAtCursor(skill),
         isSkillAutocompleteOpen: () => skillAutocompleteOpen.value,
         isSkillAutocompleteActive: () => skillAutocomplete.activeTrigger.value !== null,

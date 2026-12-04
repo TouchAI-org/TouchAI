@@ -54,7 +54,14 @@
         type InputHistorySnapshot,
         type SessionMessage,
     } from '@/app/api/agent/history';
-    import type { SearchActionOutcome, SearchActivationContext } from '@/app/api/search/queries';
+    import {
+        knowledgeMatchExcerpt,
+        type KnowledgeReadResult,
+        knowledgeTextLength,
+        knowledgeTextSlice,
+        type SearchActionOutcome,
+        type SearchActivationContext,
+    } from '@/app/api/search/queries';
     import type { SearchSurfacePreparation, SearchWindowState } from '@/app/api/windows/contracts';
     import { isE2eTestMode } from '@/app/api/windows/runtime';
     import { type AskUserConfirmOptions, useAskUserStore } from '@/stores/askUser';
@@ -1739,6 +1746,30 @@
         searchBar.value?.completeFileReference?.(index);
     }
 
+    function handleKnowledgeReference(item: KnowledgeReadResult) {
+        const field = item.match?.field === 'note' ? 'note' : 'body';
+        const source = field === 'note' ? item.note : item.body;
+        const excerpt = knowledgeMatchExcerpt(source, item.match) ?? {
+            text: knowledgeTextSlice(source ?? '', 0, 1_200),
+            start: 0,
+            end: Math.min(knowledgeTextLength(source ?? ''), 1_200),
+        };
+        searchBar.value?.insertKnowledgeCitation({
+            itemId: item.id,
+            title: item.title,
+            siteInstance: item.siteInstance,
+            author: item.author,
+            openUrl: item.openUrl,
+            excerpt: excerpt.text,
+            contentHash: item.contentHash,
+            field,
+            start: excerpt.start,
+            end: excerpt.end,
+            selectorKind: item.selectorKind,
+            selectorValue: item.selectorValue,
+        });
+    }
+
     function moveFileSelection(direction: 'up' | 'down' | 'left' | 'right') {
         return quickSearchPanel.value?.moveSelection(direction) ?? false;
     }
@@ -3376,6 +3407,9 @@
                                                                 handleSearchActionOutcome
                                                             "
                                                             @reference="handleFileReference"
+                                                            @knowledge-reference="
+                                                                handleKnowledgeReference
+                                                            "
                                                             @content-resize="
                                                                 scheduleContentMeasurement()
                                                             "

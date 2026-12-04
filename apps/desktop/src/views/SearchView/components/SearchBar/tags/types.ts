@@ -16,4 +16,6 @@ export interface SearchTagPlugin {
     node: TiptapNode;
     /** 从 ProseMirror 节点提取唯一 ID（用于 NodeSync 差异检测），非本类型返回 null */
     collectNodeId(pmNode: PmNode): string | null;
+    /** 发送或复制时写入纯文本的内容；默认不写入，只有需要保留原句的标签才提供 */
+    getText?(pmNode: PmNode): string | null;
 }

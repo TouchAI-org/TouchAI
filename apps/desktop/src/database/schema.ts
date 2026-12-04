@@ -731,6 +731,51 @@ export const quickSearchClickStats = sqliteTable(
     ]
 );
 
+/**
+ * 资料表（知识库单表）。
+ *
+ * 身份是 (site_instance, object_key, target_key)，不用标题或完整 URL；
+ * 唯一索引负责并发查重，重复保存返回已有行而不覆盖已有正文与笔记。
+ */
+export const knowledgeItems = sqliteTable(
+    'kb_item',
+    {
+        id: text('id').primaryKey(),
+        site_instance: text('site_instance').notNull(),
+        object_key: text('object_key').notNull(),
+        target_key: text('target_key').notNull(),
+        title: text('title').notNull(),
+        author: text('author'),
+        body: text('body'),
+        body_origin: text('body_origin'),
+        content_hash: text('content_hash'),
+        note: text('note'),
+        coverage: text('coverage', { enum: ['pointer', 'excerpt', 'full'] }).notNull(),
+        open_url: text('open_url').notNull(),
+        open_precision: text('open_precision', { enum: ['exact', 'parent'] }).notNull(),
+        selector_kind: text('selector_kind'),
+        selector_value: text('selector_value'),
+        original_path: text('original_path'),
+        original_mime: text('original_mime'),
+        original_bytes: integer('original_bytes'),
+        original_sha256: text('original_sha256'),
+        saved_at: text('saved_at')
+            .notNull()
+            .default(sql`(datetime('now'))`),
+        updated_at: text('updated_at')
+            .notNull()
+            .default(sql`(datetime('now'))`),
+    },
+    (table) => [
+        uniqueIndex('kb_item_identity_unique').on(
+            table.site_instance,
+            table.object_key,
+            table.target_key
+        ),
+        index('kb_item_saved_at_idx').on(table.saved_at),
+    ]
+);
+
 // ==================== 类型别名 ====================
 
 export type Session = typeof sessions.$inferSelect;
@@ -806,6 +851,9 @@ export type BuiltInToolUpdate = Partial<NewBuiltInTool>;
 export type QuickSearchClickStat = typeof quickSearchClickStats.$inferSelect;
 export type NewQuickSearchClickStat = typeof quickSearchClickStats.$inferInsert;
 export type QuickSearchClickStatUpdate = Partial<NewQuickSearchClickStat>;
+
+export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
+export type NewKnowledgeItem = typeof knowledgeItems.$inferInsert;
 
 export type MessageRole = Message['role'];
 export type ProviderDriver = Provider['driver'];

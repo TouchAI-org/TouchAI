@@ -507,11 +507,15 @@ export function createSearchEditorExtensions(options: CreateSearchEditorOptions)
 
 // ─── 辅助函数 ─────────────────────────────────────────────────────
 
-/** 从编辑器中提取纯文本，排除标签内容。 */
+/**
+ * 从编辑器中提取纯文本。模型/附件/技能标签不进入正文；只有提供 `getText` 的标签
+ * （例如知识库引用）才把原句、署名和出处带进消息。
+ */
 export function getEditorText(editor: Editor): string {
-    return editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', (node) =>
-        node.type.name === 'hardBreak' ? '\n' : ''
-    );
+    return editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', (node) => {
+        if (node.type.name === 'hardBreak') return '\n';
+        return getSearchTag(node.type.name)?.getText?.(node) ?? '';
+    });
 }
 
 /**

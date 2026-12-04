@@ -2,6 +2,7 @@ import { AppEvent, eventService } from '@/app/workflows/windows/events';
 import { createWidgetMarkupInspector } from '@/components/widgets/inspection';
 import { getLocale, t, tt } from '@/i18n';
 import { createAttachment, createPersistedAttachmentFromData } from '@/modules/attachments';
+import { createKnowledgeModule } from '@/modules/knowledge/public';
 import { discoverSkills, loadSelectedSkills } from '@/modules/skills';
 import type { ToolModelCapabilities, ToolSettingsCapabilities } from '@/modules/tools';
 import {
@@ -15,6 +16,7 @@ import {
     createComputerControl,
     createComputerUseTools,
     createFileSearchTools,
+    createKnowledgeTools,
     createMcpConnections,
     createMcpFormatting,
     createReadTools,
@@ -43,6 +45,7 @@ export function assembleMainTools(input: {
             t(key as Parameters<typeof t>[0], values),
         tt,
     };
+    const knowledge = createKnowledgeModule();
     const resources = { create: createPersistedAttachmentFromData };
     const formatting = createMcpFormatting(messages, resources);
     const computer = createComputerControl({
@@ -88,6 +91,35 @@ export function assembleMainTools(input: {
             warn: log.warn,
         }),
         ...createFileSearchTools({ messages }),
+        ...createKnowledgeTools({
+            messages,
+            knowledge: {
+                async search(query, limit) {
+                    const items = await knowledge.searchItems(query, limit);
+                    return items.map((item) => ({
+                        id: item.id,
+                        title: item.title,
+                        openUrl: item.open_url,
+                        siteInstance: item.site_instance,
+                        author: item.author,
+                        body: item.body,
+                    }));
+                },
+                async read(id) {
+                    const item = await knowledge.getItem(id).catch(() => null);
+                    return item
+                        ? {
+                              id: item.id,
+                              title: item.title,
+                              openUrl: item.open_url,
+                              siteInstance: item.site_instance,
+                              author: item.author,
+                              body: item.body,
+                          }
+                        : null;
+                },
+            },
+        }),
         ...createReadTools({ messages, attachments: { create: createAttachment } }),
         ...createSettingTools({ messages, settings: input.settings, warn: log.warn }),
         ...createShowWidgetTools({

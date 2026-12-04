@@ -23,6 +23,7 @@ import {
 import { useAskUserStore } from '@/stores/askUser';
 import { matchShortcut, normalizeLocalShortcutString } from '@/utils/shortcuts';
 
+import { knowledgeKeyboardOwner } from '../components/QuickSearchPanel/knowledgeKeyboard';
 import type {
     PendingRequest,
     SearchCursorContext,
@@ -1171,6 +1172,14 @@ export function createSearchKeydownHandler(
         }
 
         if (event.isComposing || event.keyCode === 229) return;
+        if (
+            !pendingToolApproval.value &&
+            !getActiveOverlaySurface() &&
+            !modelDropdownState.value.isOpen &&
+            !sessionHistoryOverlayOpen.value &&
+            knowledgeKeyboardOwner(event)
+        )
+            return;
         const privacyTrigger =
             event.target instanceof HTMLElement &&
             event.target.closest('[data-privacy-protection="trigger"]') !== null;

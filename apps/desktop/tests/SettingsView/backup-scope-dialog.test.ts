@@ -166,6 +166,7 @@ it.each([
     ['Computer control', 'computerUse'],
     ['Conversations', 'conversations'],
     ['Search history', 'searchHistory'],
+    ['Knowledge base', 'knowledge'],
 ])(
     'user given no content when selecting only %s then exports only that leaf',
     async (label, key) => {
@@ -191,6 +192,7 @@ it.each([
                         computerUse: false,
                         conversations: false,
                         searchHistory: false,
+                        knowledge: false,
                         [key]: true,
                     },
                 },
@@ -224,6 +226,7 @@ it('user given an archive with two leaves when choosing one then imports only th
                 computerUse: false,
                 conversations: false,
                 searchHistory: true,
+                knowledge: false,
             },
         },
     });
@@ -248,6 +251,7 @@ it('user given an archive with two leaves when choosing one then imports only th
                     computerUse: false,
                     conversations: false,
                     searchHistory: true,
+                    knowledge: false,
                 },
             },
         ],
