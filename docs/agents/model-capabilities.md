@@ -348,3 +348,7 @@ visible as an unavailable image. Existing backup/import remaps both foreign keys
   image generation from the keyboard, then they can submit a prompt, cancel, retry
   or export the result. Closing restores the chat draft. Late results from a
   cancelled request leave the current result intact.
+- Given a generated original is previewed, when the surface closes, the asset
+  changes or decoding fails, then the discarded image releases its source.
+  Reopening or retrying resolves the original again; preview cleanup does not
+  delete or modify the stored file.

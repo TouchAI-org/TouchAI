@@ -70,6 +70,51 @@ describe('given the image composer in the main window', () => {
 });
 
 describe('given an original image from either output surface', () => {
+    it('user releases the preview when closing it and can reopen the saved original', async () => {
+        const host = api();
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        const image = wrapper.get('img').element;
+        wrapper.unmount();
+        expect(image.hasAttribute('src')).toBe(false);
+
+        const reopened = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        expect(reopened.get('img').attributes('src')).toBe('/original/first.png');
+        await reopened.get('[data-testid="save-original"]').trigger('click');
+        expect(host.saveOriginal).toHaveBeenCalledWith(first);
+        reopened.unmount();
+    });
+
+    it('user releases the old preview when switching to another generated image', async () => {
+        const host = api();
+        const pending = deferred<string>();
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        const image = wrapper.get('img').element;
+        host.preview.mockReturnValueOnce(pending.promise);
+        await wrapper.setProps({ asset: second });
+        expect(image.hasAttribute('src')).toBe(false);
+        expect(wrapper.find('img').exists()).toBe(false);
+        pending.resolve('/original/second.png');
+        await flushPromises();
+        expect(wrapper.get('img').attributes('src')).toBe('/original/second.png');
+        wrapper.unmount();
+    });
+
+    it('user can retry a failed image after its broken preview has been released', async () => {
+        const host = api();
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        const image = wrapper.get('img');
+        await image.trigger('error');
+        expect(image.element.hasAttribute('src')).toBe(false);
+        await wrapper.get('button').trigger('click');
+        await flushPromises();
+        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
+        wrapper.unmount();
+    });
+
     it('user can enlarge the preview and dismiss export while keeping the image', async () => {
         setLocale('en-US');
         const host = api();
