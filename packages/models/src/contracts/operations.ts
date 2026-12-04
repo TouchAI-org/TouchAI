@@ -61,6 +61,8 @@ export type ModelDecisionAnswer =
     | { type: 'box'; box: { top: number; bottom: number; left: number; right: number } };
 
 export interface ModelDecisionRequest extends OperationOptions {
+    /** Native by default. Emulation is explicit and never a failure fallback. */
+    mode?: 'native' | 'emulated';
     state:
         | string
         | JsonObject

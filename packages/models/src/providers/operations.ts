@@ -1,3 +1,4 @@
+import { Experimental_DecisionLanguageModel } from '@ai-sdk/provider-utils/experimental-decision';
 import {
     type EmbeddingModel,
     embedMany,
@@ -5,6 +6,7 @@ import {
     type Experimental_DecisionModel,
     generateImage,
     type ImageModel,
+    type LanguageModel,
     rerank,
     type RerankingModel,
     wrapEmbeddingModel,
@@ -21,6 +23,10 @@ import { toJsonObjectRecord } from '../encoding/utils';
 
 export interface OperationModels {
     decision?(request: ModelDecisionRequest): Exclude<Experimental_DecisionModel, string>;
+    emulatedDecision?(id: string): LanguageModel;
+    emulatedDecisionOptions?(
+        request: ModelDecisionRequest
+    ): Pick<Parameters<typeof decide>[0], 'reasoning' | 'providerOptions'>;
     embedding?(id: string): Exclude<EmbeddingModel, string>;
     image?(id: string): Exclude<ImageModel, string>;
     rerank?(id: string): Exclude<RerankingModel, string>;
@@ -102,14 +108,30 @@ export function withEmbeddingIndexes(model: Parameters<typeof wrapEmbeddingModel
 /** SDK retries are disabled: the host owns policy and ambiguous billed failures. */
 export function createSdkOperations(models: OperationModels, run: Run): ModelOperations {
     const operations: ModelOperations = {};
-    if (models.decision)
+    if (models.decision || models.emulatedDecision)
         operations.decision = (request) =>
             run(request.signal, async (signal) => {
+                const mode = request.mode ?? 'native';
+                let model: Exclude<Experimental_DecisionModel, string>;
+                if (mode === 'emulated') {
+                    const language = models.emulatedDecision?.(request.model);
+                    if (
+                        !language ||
+                        typeof language === 'string' ||
+                        language.specificationVersion !== 'v4'
+                    )
+                        throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION);
+                    model = new Experimental_DecisionLanguageModel({ model: language });
+                } else if (mode === 'native' && models.decision) model = models.decision(request);
+                else throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION);
+                const settings =
+                    mode === 'emulated' ? models.emulatedDecisionOptions?.(request) : undefined;
                 const result = await decide({
-                    model: models.decision!(request),
+                    model,
                     state: request.state,
                     questions: request.questions,
-                    providerOptions: request.providerOptions,
+                    reasoning: settings?.reasoning,
+                    providerOptions: settings?.providerOptions ?? request.providerOptions,
                     abortSignal: signal,
                     maxRetries: 0,
                     telemetry: { isEnabled: false },
@@ -117,14 +139,17 @@ export function createSdkOperations(models: OperationModels, run: Run): ModelOpe
                 return {
                     requestedModel: request.model,
                     servedModel: servedModel([result.response]),
-                    mode: 'native',
+                    mode,
                     answers: result.answers,
                     providerMetadata: toJsonObjectRecord(result.providerMetadata),
                     usage: {
                         inputTokens: tokenCount(result.usage.inputTokens),
                         outputTokens: tokenCount(result.usage.outputTokens),
                     },
-                    warnings: warnings(result.warnings),
+                    warnings: [
+                        ...warnings(result.warnings),
+                        ...(mode === 'emulated' ? [{ code: 'EMULATED_DECISION' }] : []),
+                    ],
                 };
             });
     if (models.embedding)

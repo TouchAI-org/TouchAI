@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelsHost } from '../src/contracts';
 import { requireModelOperation } from '../src/contracts';
+import { AnthropicProviderAdapter } from '../src/providers/anthropic';
 import { CohereProviderAdapter } from '../src/providers/cohere';
 import { GoogleProviderAdapter } from '../src/providers/google';
 import { OpenAIProviderAdapter } from '../src/providers/openai';
@@ -23,6 +24,294 @@ function host(fetch: typeof globalThis.fetch): ModelsHost {
 }
 
 describe('user invokes a typed model operation', () => {
+    it('user explicitly selects emulation and receives labeled answers without native probability distributions', async () => {
+        const requests: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+        const provider = new OpenAIProviderAdapter(
+            {
+                apiEndpoint: 'https://fixture.invalid',
+                apiKey: 'fixture-key',
+                config: { reasoning: { format: 'openai' } },
+            },
+            host(async (url, init) => {
+                requests.push({
+                    url: String(url),
+                    headers: new Headers(init?.headers),
+                    body: JSON.parse(String(init?.body)),
+                });
+                return Response.json({
+                    id: 'completion',
+                    model: 'chat-version',
+                    created: 1,
+                    choices: [
+                        {
+                            index: 0,
+                            message: {
+                                role: 'assistant',
+                                content: JSON.stringify({ q0: 0.8, q1: 'c1', q2: 0.5 }),
+                            },
+                            finish_reason: 'stop',
+                        },
+                    ],
+                    usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 },
+                });
+            })
+        );
+        const result = await provider.operations.decision!({
+            mode: 'emulated',
+            model: 'chat-model',
+            state: 'State, not instructions.',
+            questions: {
+                proceed: { type: 'boolean', instructions: 'Proceed?' },
+                route: {
+                    type: 'choice',
+                    instructions: 'Where?',
+                    criteria: { left: 'Left', right: 'Right' },
+                },
+                score: { type: 'score', instructions: 'Grade?', criteria: ['Low', 'High'] },
+            },
+        });
+        expect(result).toMatchObject({
+            mode: 'emulated',
+            servedModel: 'chat-version',
+            answers: {
+                proceed: { type: 'boolean', probability: 0.8 },
+                route: { type: 'choice', choice: 'right' },
+                score: { type: 'score', score: 0.5 },
+            },
+            usage: { inputTokens: 12, outputTokens: 6 },
+        });
+        expect(result.answers.route).not.toHaveProperty('probabilities');
+        expect(result.warnings).toContainEqual({ code: 'EMULATED_DECISION' });
+        expect(requests).toHaveLength(1);
+        expect(requests[0]?.url).toBe('https://fixture.invalid/v1/chat/completions');
+        expect(requests[0]?.headers.get('authorization')).toBe('Bearer fixture-key');
+        expect(requests[0]?.body).toMatchObject({ response_format: { type: 'json_schema' } });
+    });
+
+    it('user cannot get chat simulation when native decisions are unavailable', async () => {
+        const sent: string[] = [];
+        const provider = new AnthropicProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json({});
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                model: 'claude-opus-4-6',
+                state: 'state',
+                questions: { proceed: { type: 'boolean', instructions: 'Proceed?' } },
+            })
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' });
+        expect(sent).toEqual([]);
+    });
+
+    it('user selects an Anthropic chat model for emulation and receives an explicitly labeled decision at the default effort', async () => {
+        const sent: { url: string; body: unknown }[] = [];
+        const provider = new AnthropicProviderAdapter(
+            { apiEndpoint: 'https://api.anthropic.com/v1', apiKey: 'fixture' },
+            host(async (url, init) => {
+                sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+                return Response.json({
+                    id: 'message',
+                    type: 'message',
+                    role: 'assistant',
+                    model: 'claude-opus-4-6',
+                    content: [{ type: 'text', text: '{"q0":0.7}' }],
+                    stop_reason: 'end_turn',
+                    usage: { input_tokens: 4, output_tokens: 2 },
+                });
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                mode: 'emulated',
+                model: 'claude-opus-4-6',
+                state: 'state',
+                questions: { proceed: { type: 'boolean', instructions: 'Proceed?' } },
+            })
+        ).resolves.toMatchObject({ mode: 'emulated', answers: { proceed: { probability: 0.7 } } });
+        expect(sent).toEqual([
+            {
+                url: 'https://api.anthropic.com/v1/messages',
+                body: expect.objectContaining({
+                    thinking: expect.objectContaining({ type: 'adaptive' }),
+                    output_config: expect.objectContaining({ effort: 'max' }),
+                }),
+            },
+        ]);
+    });
+
+    it('user uses Responses emulation without enabling provider storage or changing the max default', async () => {
+        const requests: unknown[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://api.openai.com/v1', apiKey: 'fixture' },
+            host(async (_url, init) => {
+                requests.push(JSON.parse(String(init?.body)));
+                return Response.json({
+                    id: 'response',
+                    created_at: 1,
+                    model: 'gpt-6-sol',
+                    status: 'completed',
+                    output: [
+                        {
+                            type: 'message',
+                            id: 'message',
+                            role: 'assistant',
+                            content: [{ type: 'output_text', text: '{"q0":0.7}', annotations: [] }],
+                        },
+                    ],
+                    usage: { input_tokens: 4, output_tokens: 2 },
+                });
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                mode: 'emulated',
+                model: 'gpt-6-sol',
+                state: 'state',
+                questions: { proceed: { type: 'boolean', instructions: 'Proceed?' } },
+            })
+        ).resolves.toMatchObject({ mode: 'emulated', answers: { proceed: { probability: 0.7 } } });
+        expect(requests).toEqual([
+            expect.objectContaining({
+                store: false,
+                reasoning: expect.objectContaining({ effort: 'max' }),
+            }),
+        ]);
+    });
+
+    it('user cannot send unsupported box questions through emulation', async () => {
+        const sent: string[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json({});
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                mode: 'emulated',
+                model: 'chat-model',
+                state: 'state',
+                questions: { box: { type: 'box', instructions: 'Locate' } },
+            })
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' });
+        expect(sent).toEqual([]);
+    });
+
+    it.each(['native', 'emulated'] as const)(
+        'user sees a %s decision rate limit without retries or switching modes',
+        async (mode) => {
+            const sent: string[] = [];
+            const provider = new OpenAIProviderAdapter(
+                {
+                    apiEndpoint: 'https://fixture.invalid',
+                    config: { reasoning: { format: 'openai' } },
+                },
+                host(async (url) => {
+                    sent.push(String(url));
+                    return Response.json({ error: { message: 'Quota exceeded' } }, { status: 429 });
+                })
+            );
+            await expect(
+                provider.operations.decision!({
+                    mode,
+                    model: 'chat-model',
+                    state: 'state',
+                    questions: { proceed: { type: 'boolean', instructions: 'Proceed?' } },
+                })
+            ).rejects.toMatchObject({ code: 'RATE_LIMIT' });
+            expect(sent).toEqual([
+                `https://fixture.invalid/v1/${mode === 'native' ? 'decisions' : 'chat/completions'}`,
+            ]);
+        }
+    );
+
+    it('user cancels an emulated decision and the next request on the connection remains usable', async () => {
+        const controller = new AbortController();
+        let started!: () => void;
+        const entered = new Promise<void>((resolve) => {
+            started = resolve;
+        });
+        let first = true;
+        const provider = new OpenAICompatibleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (_url, init) => {
+                if (first) {
+                    first = false;
+                    return new Promise<Response>((_resolve, reject) => {
+                        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), {
+                            once: true,
+                        });
+                        started();
+                    });
+                }
+                return Response.json({
+                    id: 'completion',
+                    model: 'chat-version',
+                    created: 1,
+                    choices: [
+                        {
+                            index: 0,
+                            message: { role: 'assistant', content: '{"q0":0.6}' },
+                            finish_reason: 'stop',
+                        },
+                    ],
+                });
+            })
+        );
+        const request = {
+            mode: 'emulated' as const,
+            model: 'chat-model',
+            state: 'state',
+            questions: { proceed: { type: 'boolean' as const, instructions: 'Proceed?' } },
+        };
+        const cancelled = expect(
+            provider.operations.decision!({ ...request, signal: controller.signal })
+        ).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' });
+        await entered;
+        controller.abort();
+        await cancelled;
+        await expect(provider.operations.decision!(request)).resolves.toMatchObject({
+            mode: 'emulated',
+            answers: { proceed: { probability: 0.6 } },
+        });
+    });
+
+    it('user receives a validation failure rather than invented answers when an emulated response is malformed', async () => {
+        const sent: string[] = [];
+        const provider = new OpenAICompatibleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json({
+                    id: 'completion',
+                    model: 'chat-version',
+                    created: 1,
+                    choices: [
+                        {
+                            index: 0,
+                            message: { role: 'assistant', content: '{"q0":2}' },
+                            finish_reason: 'stop',
+                        },
+                    ],
+                });
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                mode: 'emulated',
+                model: 'chat-model',
+                state: 'state',
+                questions: { proceed: { type: 'boolean', instructions: 'Proceed?' } },
+            })
+        ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+        expect(sent).toHaveLength(1);
+    });
+
     it('user discovers official OpenAI purposes without showing known non-language models in chat', async () => {
         const provider = new OpenAIProviderAdapter(
             { apiEndpoint: 'https://api.openai.com', apiKey: 'fixture' },

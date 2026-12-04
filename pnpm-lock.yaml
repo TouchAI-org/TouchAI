@@ -476,6 +476,9 @@ importers:
       '@ai-sdk/otel':
         specifier: 1.0.190
         version: 1.0.190(zod@4.6.7)
+      '@ai-sdk/provider-utils':
+        specifier: 5.0.88
+        version: 5.0.88(zod@4.6.7)
       '@ai-sdk/typesafe-ai':
         specifier: 3.0.47
         version: 3.0.47(zod@4.6.7)

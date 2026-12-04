@@ -69,6 +69,11 @@ flowchart TB
   and reports unsupported operations instead of substituting a chat model.
 - Given native decision questions, when the provider answers or refuses, then
   question identities, probabilities and refusal semantics remain distinguishable.
+- Given explicit emulated mode and a language model, when structured output returns,
+  then the SDK validates and maps answers, the result reports `emulated` and
+  `EMULATED_DECISION`, and no native distribution is invented. Native remains the
+  default; unsupported models, refusal and rate limits never trigger fallback.
+  The same reasoning policy and stateless Responses options apply as for chat.
 - Given an OpenAI decision binding, when boolean, choice and score questions share
   text, JSON and image state, then the native `/decisions` endpoint receives the
   configured credentials and returns each answer by ID, independent of wire order.
@@ -120,7 +125,10 @@ document versions, embedding-space compatibility, indexes and rebuild decisions.
 
 ## Initial API coverage
 
-- Decision: TypeSafe AI and OpenAI native decisions; no automatic chat emulation.
+- Decision: TypeSafe AI and OpenAI native decisions. Explicit SDK-backed emulation
+  uses OpenAI, OpenAI-compatible, Anthropic, Anthropic-compatible or Google language
+  models; no automatic fallback. Emulation supports boolean, choice and score,
+  not box or non-image files, and its estimates are not native distributions.
 - Embedding: OpenAI, Google and OpenAI-compatible endpoints.
 - Images: OpenAI, Google and OpenAI-compatible endpoints.
 - Rerank: Cohere.
@@ -141,7 +149,7 @@ separately tested compatibility path; this refresh does not migrate them blindly
 The 7.1 release overview includes native decisions, provider capability lookup,
 batch processing, steering, realtime audio, code mode and low-memory streaming.
 Many were already present in 7.0 patch releases. Upgrading does not enable new
-product surfaces, automatic retries, chat-emulated decisions or a different Agent
+product surfaces, automatic retries, automatic chat fallback or a different Agent
 loop. Provider catalogs are advisory, not proof of access through a custom gateway;
 the official OpenAI connection uses the SDK lookup for account-returned IDs only.
 Custom connections keep their explicit binding and capability rules. The
@@ -154,7 +162,7 @@ low-memory facade is not evidence that Desktop media retention is fixed.
 
 | Concern | Upstream reuse | TouchAI-only responsibility or verified gap |
 | --- | --- | --- |
-| Native decisions | `experimental_decide` and native OpenAI/TypeSafe adapters validate question identity, distributions, score consistency and refusal. | Normalize errors and scope cancellation. Jev 1.13 box exclusion remains: the SDK catalog still advertises box for that release. No parallel decision validator or chat emulation. |
+| Decisions | `experimental_decide`, native OpenAI/TypeSafe adapters and the SDK `Experimental_DecisionLanguageModel` validate and map answers. | Normalize errors, scope cancellation and require explicit emulation. Jev 1.13 box exclusion remains: the SDK catalog still advertises box for that release. No parallel prompts/schema validator. |
 | Capability lookup | `openaiModelCapabilities` supplies endpoint-specific declarations for the official API. | Map to neutral operation names; preserve unknown/custom gateway models and account discovery. No second model-ID capability table. |
 | Embedding | `embedMany` owns count/UTF-8-byte batching, scheduling, input dimension validation and batch result counts; `wrapEmbeddingModel` preserves those limits. | Bound application requests; enforce finite, consistent output dimensions. OpenAI adapters still discard wire indexes, so a small middleware restores order and rejects duplicate indexes. |
 | Rerank | `rerank` validates integer/range indexes and maps original documents. | Stable application document IDs, duplicate rejection, finite scores and result-count policy. |
@@ -184,21 +192,22 @@ similarly named API.
 | --- | --- | --- |
 | `providers/attachments.ts`: OpenAI uploads | `uploadFile` + `createOpenAI().files()` | Reuse now. SDK owns multipart encoding, response validation and reported expiry. Keep connection-bound fetch/cache, `user_data` purpose, fallback classification and cancellation. No provider-retention override is sent. |
 | Same owner: Google uploads | `uploadFile` + `createGoogleGenerativeAI().files()` | Reused with the approved 2 s / 60 s processing policy. A thin fetch adapter retains numeric HTTP status because SDK init/finalize errors omit it. Preserve connection-level suppression, metadata expiry and active-file checks; SDK owns resumable transfer and cancellable polling. Credentials are not copied to a cross-origin upload URL. |
-| `encoding/reasoning/*` | Top-level `reasoning` and provider capability catalogs | Next protocol migration candidate. SDK unsupported effort levels round down first; TouchAI rounds up first. SDK has no portable `ultra`, and its token-budget mapping differs from local fixed/range budgets. These are product choices below, not mandatory legacy behavior. Preserve custom gateway overrides, encrypted replay and the inclusive output ceiling. Explicit provider effort/budget fields override corresponding portable fields; summary/display options can coexist. |
+| `encoding/reasoning/*` | Top-level `reasoning` and provider capability catalogs | Reused for catalogued official effort models. SDK rounds unsupported levels down first; explicit gateway encoding and fixed/range budgets remain local. Default is still `max`; unsupported official `ultra` fails. Chat and emulation share this policy, stateless Responses options and explicit overrides. |
 | `streaming/stream.ts` and `responsesStream.ts` | `streamText`, `extractReasoningMiddleware`, `parsePartialJson` | SDK already decodes standard streams. Keep the neutral projection and signed metadata. Tag-extraction middleware cannot replace the nonstandard `response.reasoning_text.delta` gateway rewrite; the OpenAI adapter still only handles summary events. Tool-argument fallback requires gateway regression parity before deletion. Desktop widget partial JSON already uses SDK parsing. |
 | `providers/base.ts` stream lifetime | `experimental_streamTextLowMemory` | Candidate for measured single-consumer optimization, not a proven leak fix. It still collects content when tools, tool choice or OTel integrations require it; TouchAI uses those paths. Validate early return, error, cancellation, usage, signatures and actual native memory before switching. |
 | `encoding/cache.ts` | Provider cache options, `promptCacheKey` | SDK already owns wire encoding. Local breakpoint placement, canonical tool order and inclusive thinking budget are application cache/context policy, not redundant protocol code. |
-| Core `execution/turn.ts`, `task/decisions.ts` | `ToolLoopAgent`, `toolApproval`, tool concurrency | High-risk migration, not immediate substitution. Existing barriers persist calls before effects and results/checkpoints after them; authorization belongs to task/attempt-bound leases. SDK approval is usable machinery but does not establish those durable barriers. Human approvals/questions are not model Decision API calls. |
-| Core retry and Desktop pending messages | `streamRetries`, `experimental_createSteering` | Separate migration. SDK stream retries retain emitted partial output in consumer streams but omit it from recovered step history; TouchAI resets to a checkpoint. SDK interruption ends at first output or tool-input start; TouchAI can interrupt after text until tool-call streaming starts, not until tool execution starts. SDK steering lasts one generation and has no queue editing or persistence. Preserve delivery records, usage uncertainty and ordinary cancellation independently of the chosen steering policy. |
+| Core `execution/turn.ts`, `task/decisions.ts` | `ToolLoopAgent`, `toolApproval`, tool concurrency | Migration rejected by maintainer. Keep existing durable barriers and task/attempt-bound authorization. Human approvals/questions are not model Decision API calls. |
+| Core retry and Desktop pending messages | `streamRetries`, `experimental_createSteering` | Keep Core retries and durable editable queues. Adopt the SDK pre-output interruption boundary, including before the first provider chunk; after output, await the step/tools. Bound early interruptions to five per turn. No second SDK live queue or Agent loop; interrupted usage remains unknown. |
 | Core `context/window.ts` | `pruneMessages`, `prepareStep` | Not equivalent. Pruning does not summarize, calibrate token budgets, preserve authorization wording or commit a provenance-linked summary. Reuse pruning only for an explicitly approved transport projection, never as a history rewrite. |
 | Desktop native MCP and tools | `@ai-sdk/mcp`, `toolSearch`, code mode, bash/web tools | Separate design. Rust owns stdio processes, trust, cancellation and local tool authorization. Node MCP transports cannot run in the renderer. Tool search could reduce large tool catalogs only after preserving enablement, snapshots and cache ordering. Cloud/provider tools must not bypass local approval or silently send local files elsewhere. |
 | `platform/diagnostics/tracing.ts` | `@ai-sdk/otel`, lifecycle callbacks | Model spans already reuse SDK OTel. Keep app/window/tool spans and the WebView async context manager. Maintain content-free tracing, explicit call-scoped integrations and cancellation tests. |
 | Desktop projection/history/UI | SDK UI messages and chat transports | Not a replacement for local-first SQLite, main-window ownership and immutable assets. SDK types remain transient; do not persist them or replace cross-window transport without a migration. |
 
-Priority after this stack: native reasoning encoding (medium), Google file upload
-parity (medium), then measured low-memory streaming (medium). Agent-loop, MCP and
-durable history replacement are high-cost, separately reviewed changes, not
-prerequisites for adopting the SDK's existing protocol features.
+Remaining reuse candidate: measured low-memory streaming (medium). Agent-loop
+migration is rejected; MCP and durable history replacement are outside this work,
+not prerequisites for adopting the SDK's existing protocol features. The direct
+`@ai-sdk/provider-utils` dependency reuses its public experimental Decision adapter
+(Apache-2.0); it was already transitive and the lock adds no new resolved package.
 
 ### Maintainer decisions
 
@@ -212,7 +221,7 @@ These decisions do not assert completed integration or performance verification.
 | ID | Observable difference | Approved direction |
 | --- | --- | --- |
 | D1 | SDK steering interrupts only before output or tool-input start; later corrections wait until the step and tools finish. A stop condition can leave them undelivered. Current immediate messages can stop text/reasoning before tool-call streaming. SDK interrupted calls can still be billed but are omitted from usage and do not consume another step. | Adopt SDK timing with the existing UI and Stop action, not new labels or controls. Bound interrupts, report unknown usage and retain undelivered messages. Core still owns durable delivery and externally executed tools; do not migrate its loop. |
-| D2 | SDK `queue()` is a per-generation FIFO with delivered/not-delivered outcomes. TouchAI queues survive restarts, can be edited/reordered/removed, and can select a model for a later task. | Keep the durable editable queue and let SDK handle only admitted live messages. A bare SDK queue would remove existing features; do not replace storage implicitly. |
+| D2 | SDK `queue()` is a per-generation FIFO with delivered/not-delivered outcomes. TouchAI queues survive restarts, can be edited/reordered/removed, and can select a model for a later task. | Keep the durable editable queue. Adopt SDK-compatible live timing through Core notifications without a second delivery owner. A bare SDK queue would remove existing features; do not replace storage implicitly. |
 | D3 | Google processing moves from 500 ms / 20 checks to configurable elapsed-time polling, default 2 s / 5 min. Slow files get more time, but failure becomes less prompt. | Use SDK upload/polling with a 2 s / 60 s processing budget initially; this is a proposed value, not a measured optimum or an upload timeout. Keep cancellation. |
 | D4 | Google SDK upload failures do not persist a disabled-upload state, and init/finalize errors lack structured HTTP status. Direct replacement can try a permanently rejected endpoint again on every message. | Keep connection-scoped permanent-error suppression using a thin transport error adapter, not another upload protocol or error-string parser. Preserve safe inline fallback. |
 | D5 | Unsupported reasoning levels round up locally but down in SDK. SDK portable levels stop at `max`; `ultra` is only a provider/custom extension. Neither an unsupported `none` nor a local `off` label proves the model can stop reasoning. | Adopt SDK rounding for supported official models; expose only supported levels and keep explicit custom overrides, including `ultra` where actually supported. Leave unknown gateway requests unchanged unless configured. |

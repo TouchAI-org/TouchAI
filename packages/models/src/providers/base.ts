@@ -27,6 +27,7 @@ import type {
     ProviderApiTargets,
     ProviderConfigJson,
 } from '../contracts/model';
+import type { ModelDecisionRequest } from '../contracts/operations';
 import {
     DEFAULT_REASONING_LEVEL,
     deriveReasoningLevelMap,
@@ -249,7 +250,35 @@ export abstract class AiSdkProviderBase implements AiProvider {
             ...(this.supportsLanguage
                 ? { language: { request: this.request.bind(this), stream: this.stream.bind(this) } }
                 : {}),
-            ...createSdkOperations(this.getOperationModels(), this.runOperation.bind(this)),
+            ...createSdkOperations(
+                {
+                    ...([
+                        'openai',
+                        'openai-compatible',
+                        'anthropic',
+                        'anthropic-compatible',
+                        'google',
+                    ].includes(this.driver)
+                        ? {
+                              emulatedDecision: (id: string) => this.createLanguageModel(id),
+                              emulatedDecisionOptions: (request: ModelDecisionRequest) => {
+                                  const defaults = this.resolveRequestReasoning({
+                                      model: request.model,
+                                      messages: [],
+                                  });
+                                  const providerOptions = { ...defaults.providerOptions };
+                                  for (const [key, value] of Object.entries(
+                                      request.providerOptions ?? {}
+                                  ))
+                                      providerOptions[key] = { ...providerOptions[key], ...value };
+                                  return { ...defaults, providerOptions };
+                              },
+                          }
+                        : {}),
+                    ...this.getOperationModels(),
+                },
+                this.runOperation.bind(this)
+            ),
         });
     }
 
@@ -407,16 +436,10 @@ export abstract class AiSdkProviderBase implements AiProvider {
             signal.throwIfAborted();
             await options.onTransportResolved?.(transport);
             signal.throwIfAborted();
-            const reasoning = officialReasoning({
-                driver: this.driver,
-                baseURL: this.getApiTargets().sdkBaseUrl,
-                config: this.config.reasoning,
-                format: this.getEffectiveReasoningFormat(),
-                request: options,
-            });
+            const reasoning = this.resolveRequestReasoning(options);
             const result = streamText({
                 model: this.createLanguageModel(options.model),
-                reasoning: reasoning?.reasoning,
+                reasoning: reasoning.reasoning,
                 // Existing messages are assembled by the trusted host, including cache boundaries.
                 allowSystemInMessages: true,
                 ...prepareCacheOptions({
@@ -424,9 +447,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
                     request: options,
                     messages,
                     tools: buildToolSet(options.tools),
-                    providerOptions: reasoning
-                        ? reasoning.providerOptions
-                        : this.getStreamProviderOptions(options),
+                    providerOptions: reasoning.providerOptions,
                 }),
                 toolChoice: options.toolChoice,
                 abortSignal: signal,
@@ -596,6 +617,18 @@ export abstract class AiSdkProviderBase implements AiProvider {
         return {
             ...(this.config.headers ?? {}),
         };
+    }
+
+    private resolveRequestReasoning(request: AiRequestOptions) {
+        return (
+            officialReasoning({
+                driver: this.driver,
+                baseURL: this.getApiTargets().sdkBaseUrl,
+                config: this.config.reasoning,
+                format: this.getEffectiveReasoningFormat(),
+                request,
+            }) ?? { reasoning: undefined, providerOptions: this.getStreamProviderOptions(request) }
+        );
     }
 
     /**
