@@ -69,6 +69,13 @@ flowchart TB
   and reports unsupported operations instead of substituting a chat model.
 - Given native decision questions, when the provider answers or refuses, then
   question identities, probabilities and refusal semantics remain distinguishable.
+- Given an OpenAI decision binding, when boolean, choice and score questions share
+  text, JSON and image state, then the native `/decisions` endpoint receives the
+  configured credentials and returns each answer by ID, independent of wire order.
+  Unsupported box questions fail before transmission; invalid answers and provider
+  failures never fall back to chat. Cancelling one call leaves other calls usable.
+- Given a Google reply with URL context metadata, when retrieval status is absent
+  or null, then its text still reaches the caller instead of failing validation.
 - Given embedding inputs, when vectors return, then their count, order, finite
   values and configured dimensions are validated before the caller receives them.
 - Given an image-producing language model and a media-capable host, when text and
@@ -102,6 +109,25 @@ document versions, embedding-space compatibility, indexes and rebuild decisions.
 Adapter support does not assert that every model on an endpoint supports an
 operation. Model capabilities must come from explicit metadata or configuration.
 Connection discovery is not proof that every operation is available.
+
+### SDK 7.1 refresh
+
+The stack pins `ai` to `7.1.0`, published on 2026-12-03 UTC, together with the
+matching OTel integration and the SDK 7 OpenAI, TypeSafe, Google, Anthropic,
+OpenAI-compatible and Cohere adapters. This includes Google's optional URL
+retrieval-status parsing fix. Existing SDK 6/community adapters keep their
+separately tested compatibility path; this refresh does not migrate them blindly.
+
+The 7.1 release overview includes native decisions, provider capability lookup,
+batch processing, steering, realtime audio, code mode and low-memory streaming.
+Many were already present in 7.0 patch releases. Upgrading does not enable new
+product surfaces, automatic retries, chat-emulated decisions or a different Agent
+loop. Provider catalogs are advisory, not proof of access through a custom gateway;
+the existing explicit binding and capability rules remain authoritative. The
+low-memory facade is not evidence that Desktop media retention is fixed.
+
+[SDK release](https://github.com/vercel/ai/releases/tag/ai%407.1.0) ·
+[Native and emulated decisions](https://ai-sdk.dev/docs/ai-sdk-core/decisions)
 
 For OpenAI-compatible image results served by URL, the SDK routes the download through the connection's injected fetch. Only the configured API origin receives connection headers and query parameters. The Desktop host applies its outbound policy to each request, including downloads.
 

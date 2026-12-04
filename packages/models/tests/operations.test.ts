@@ -409,6 +409,284 @@ describe('user invokes a typed model operation', () => {
         ).rejects.toMatchObject({ code: 'DECISION_REFUSED', details: { questionIds: ['safe'] } });
     });
 
+    it('user receives native OpenAI answers by question ID when mixed state and question types share a request', async () => {
+        const requests: { url: string; headers: Headers; body: unknown }[] = [];
+        const provider = new OpenAIProviderAdapter(
+            {
+                apiEndpoint: 'https://fixture.invalid/gateway',
+                apiKey: 'decision-key',
+                config: { headers: { 'x-tenant': 'one' }, queryParams: { tenant: 'one' } },
+            },
+            host(async (url, init) => {
+                requests.push({
+                    url: String(url),
+                    headers: new Headers(init?.headers),
+                    body: JSON.parse(String(init?.body)),
+                });
+                return Response.json({
+                    model: 'decision-served',
+                    answers: [
+                        {
+                            type: 'score',
+                            name: 'quality',
+                            score: 1.75,
+                            probabilities: [
+                                { value: 0, probability: 0 },
+                                { value: 1, probability: 0.25 },
+                                { value: 2, probability: 0.75 },
+                            ],
+                        },
+                        { type: 'predicate', name: 'safe', probability: 0.9 },
+                        {
+                            type: 'choice',
+                            name: 'route',
+                            choice: 'accept',
+                            confidence: 0.8,
+                            probabilities: [
+                                { value: 'accept', probability: 0.8 },
+                                { value: 'reject', probability: 0.2 },
+                            ],
+                        },
+                    ],
+                    usage: { input_tokens: 12, output_tokens: 3 },
+                });
+            })
+        );
+        const result = await provider.operations.decision!({
+            model: 'decision-requested',
+            state: [
+                { type: 'text', text: 'Evaluate this image' },
+                { type: 'json', value: { source: 'user' } },
+                { type: 'file', mediaType: 'image/png', data: Buffer.from(png, 'base64') },
+            ],
+            questions: {
+                safe: { type: 'boolean', instructions: 'Is it safe?' },
+                route: {
+                    type: 'choice',
+                    instructions: 'Select the route',
+                    criteria: { accept: 'Allowed', reject: null },
+                },
+                quality: {
+                    type: 'score',
+                    instructions: 'Rate quality',
+                    criteria: ['Poor', 'Acceptable', 'Good'],
+                },
+            },
+            providerOptions: { openai: { safetyIdentifier: 'fixture-user' } },
+        });
+        expect(requests.map(({ url }) => url)).toEqual([
+            'https://fixture.invalid/gateway/decisions?tenant=one',
+        ]);
+        expect(requests[0]?.headers.get('authorization')).toBe('Bearer decision-key');
+        expect(requests[0]?.headers.get('x-tenant')).toBe('one');
+        expect(requests[0]?.body).toMatchObject({
+            model: 'decision-requested',
+            safety_identifier: 'fixture-user',
+            input: [
+                {
+                    role: 'user',
+                    content: [
+                        { type: 'input_text', text: 'Evaluate this image' },
+                        { type: 'input_json', data: { source: 'user' } },
+                        { type: 'input_image', image_url: `data:image/png;base64,${png}` },
+                    ],
+                },
+            ],
+            questions: [
+                { type: 'predicate', name: 'safe' },
+                {
+                    type: 'choice',
+                    name: 'route',
+                    choices: [{ value: 'accept', description: 'Allowed' }, { value: 'reject' }],
+                },
+                {
+                    type: 'score',
+                    name: 'quality',
+                    levels: [
+                        { label: '0', description: 'Poor' },
+                        { label: '1', description: 'Acceptable' },
+                        { label: '2', description: 'Good' },
+                    ],
+                },
+            ],
+        });
+        expect(result).toMatchObject({
+            requestedModel: 'decision-requested',
+            servedModel: 'decision-served',
+            mode: 'native',
+            answers: {
+                safe: { type: 'boolean', probability: 0.9 },
+                route: {
+                    type: 'choice',
+                    choice: 'accept',
+                    probabilities: { accept: 0.8, reject: 0.2 },
+                },
+                quality: { type: 'score', score: 1.75, probabilities: { 0: 0, 1: 0.25, 2: 0.75 } },
+            },
+            usage: { inputTokens: 12, outputTokens: 3 },
+            providerMetadata: { openai: { confidence: { route: 0.8 } } },
+        });
+    });
+
+    it('user gets an unsupported error before sending a box question to OpenAI instead of a chat fallback', async () => {
+        const sent: string[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json({});
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                model: 'decision',
+                state: 'input',
+                questions: { area: { type: 'box', instructions: 'Locate the subject' } },
+            })
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' });
+        expect(sent).toEqual([]);
+    });
+
+    it.each([
+        ['missing', []],
+        ['unknown', [{ type: 'predicate', name: 'other', probability: 0.5 }]],
+        [
+            'duplicate',
+            [
+                { type: 'predicate', name: 'safe', probability: 0.5 },
+                { type: 'predicate', name: 'safe', probability: 0.5 },
+            ],
+        ],
+    ])(
+        'user rejects %s OpenAI question identities without retrying or falling back to chat',
+        async (_case, answers) => {
+            const sent: string[] = [];
+            const provider = new OpenAIProviderAdapter(
+                { apiEndpoint: 'https://fixture.invalid' },
+                host(async (url) => {
+                    sent.push(String(url));
+                    return Response.json({ answers });
+                })
+            );
+            await expect(
+                provider.operations.decision!({
+                    model: 'decision',
+                    state: 'input',
+                    questions: { safe: { type: 'boolean', instructions: 'Classify' } },
+                })
+            ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+            expect(sent).toEqual(['https://fixture.invalid/v1/decisions']);
+        }
+    );
+
+    it('user can cancel one native decision while another request on the same connection completes', async () => {
+        const controller = new AbortController();
+        let started!: () => void;
+        const requestStarted = new Promise<void>((resolve) => {
+            started = resolve;
+        });
+        const sent: string[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url, init) => {
+                sent.push(String(url));
+                if (sent.length === 1) {
+                    return new Promise<Response>((_resolve, reject) => {
+                        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), {
+                            once: true,
+                        });
+                        started();
+                    });
+                }
+                return Response.json({
+                    answers: [{ type: 'predicate', name: 'safe', probability: 0.8 }],
+                });
+            })
+        );
+        const request = {
+            model: 'decision',
+            state: 'input',
+            questions: { safe: { type: 'boolean' as const, instructions: 'Classify' } },
+        };
+        const cancelled = expect(
+            provider.operations.decision!({ ...request, signal: controller.signal })
+        ).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' });
+        await requestStarted;
+        const surviving = provider.operations.decision!(request);
+        controller.abort();
+        await cancelled;
+        await expect(surviving).resolves.toMatchObject({
+            mode: 'native',
+            answers: { safe: { probability: 0.8 } },
+        });
+        expect(sent).toEqual([
+            'https://fixture.invalid/v1/decisions',
+            'https://fixture.invalid/v1/decisions',
+        ]);
+    });
+
+    it('user sees a native decision rate limit without an automatic billed retry', async () => {
+        const sent: string[] = [];
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async (url) => {
+                sent.push(String(url));
+                return Response.json(
+                    { error: { message: 'Decision quota exceeded' } },
+                    { status: 429 }
+                );
+            })
+        );
+        await expect(
+            provider.operations.decision!({
+                model: 'decision',
+                state: 'input',
+                questions: { safe: { type: 'boolean', instructions: 'Classify' } },
+            })
+        ).rejects.toMatchObject({ code: 'RATE_LIMIT', message: 'Decision quota exceeded' });
+        expect(sent).toEqual(['https://fixture.invalid/v1/decisions']);
+    });
+
+    it.each([undefined, null])(
+        'user receives a Google reply when URL retrieval status is %s',
+        async (status) => {
+            const provider = new GoogleProviderAdapter(
+                { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
+                host(
+                    async () =>
+                        new Response(
+                            `data: ${JSON.stringify({
+                                candidates: [
+                                    {
+                                        content: {
+                                            role: 'model',
+                                            parts: [{ text: 'The page is available' }],
+                                        },
+                                        urlContextMetadata: {
+                                            urlMetadata: [
+                                                {
+                                                    retrievedUrl: 'https://example.com',
+                                                    urlRetrievalStatus: status,
+                                                },
+                                            ],
+                                        },
+                                        finishReason: 'STOP',
+                                    },
+                                ],
+                            })}\n\n`,
+                            { headers: { 'content-type': 'text/event-stream' } }
+                        )
+                )
+            );
+            await expect(
+                provider.request({
+                    model: 'gemini',
+                    messages: [{ role: 'user', content: 'Summarize the page' }],
+                })
+            ).resolves.toMatchObject({ content: 'The page is available', finishReason: 'stop' });
+        }
+    );
+
     it('user sees invalid decision probabilities as response errors without retrying', async () => {
         const sent: unknown[] = [];
         const provider = new OpenAIProviderAdapter(
