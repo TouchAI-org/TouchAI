@@ -97,6 +97,7 @@
     interface Props {
         conversation?: boolean;
         disabled?: boolean;
+        stopRequestConfirmationActive?: boolean;
         queryText?: string;
         attachments?: Index[];
         modelOverride?: SearchModelOverride;
@@ -110,6 +111,7 @@
 
     const props = withDefaults(defineProps<Props>(), {
         disabled: false,
+        stopRequestConfirmationActive: false,
         autoSelectFirst: false,
         showEmptyResults: false,
         queryText: '',
@@ -166,7 +168,13 @@
         moveFileSelection,
         filePickerContext,
         placeholder: computed(() =>
-            t(props.conversation ? 'search.conversationPlaceholder' : 'search.placeholder')
+            t(
+                props.stopRequestConfirmationActive
+                    ? 'search.stopRequestConfirmation'
+                    : props.conversation
+                      ? 'search.conversationPlaceholder'
+                      : 'search.placeholder'
+            )
         ),
         emitQueryText: (value) => emit('update:queryText', value),
         emitModelChange: (capabilities) => emit('modelChange', capabilities),
