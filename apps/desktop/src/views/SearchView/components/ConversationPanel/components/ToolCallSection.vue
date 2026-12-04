@@ -12,7 +12,9 @@
                 <span class="tool-call-inline-icon">
                     <AppIcon name="tool" class="h-3.5 w-3.5" />
                 </span>
-                <span>{{ summaryText }}</span>
+                <ActivityLabel :active="hasExecutingTools && !isExpanded">
+                    {{ summaryText }}
+                </ActivityLabel>
                 <span
                     v-if="latestToolName"
                     class="tool-call-inline-latest"
@@ -23,9 +25,14 @@
                 </span>
             </div>
             <div class="tool-call-inline-meta">
-                <span v-if="hasExecutingTools" class="tool-call-inline-running">
-                    <span class="tool-call-inline-pulse"></span>
-                    {{ t('common.running') }}
+                <span v-if="hasPendingTools" class="tool-call-inline-running">
+                    {{
+                        t(
+                            hasExecutingTools
+                                ? 'common.running'
+                                : 'conversation.toolCall.waitingApproval'
+                        )
+                    }}
                 </span>
                 <span v-else-if="hasErrorTools" class="tool-call-inline-error">
                     {{ t('conversation.toolCall.hasErrors') }}
@@ -59,6 +66,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
     import { computed, ref, watch } from 'vue';
 
     import type { ToolCallInfo } from '@/app/api/agent/history';
@@ -88,6 +96,9 @@
         return props.toolCalls?.[props.toolCalls.length - 1]?.name;
     });
     const hasExecutingTools = computed(
+        () => props.toolCalls?.some((tool) => tool.status === 'executing') ?? false
+    );
+    const hasPendingTools = computed(
         () =>
             props.toolCalls?.some(
                 (tc) => tc.status === 'executing' || tc.status === 'awaiting_approval'
@@ -100,7 +111,7 @@
         () => props.toolCalls?.some((tc) => tc.status === 'cancelled') ?? false
     );
     const summaryText = computed(() => {
-        if (hasExecutingTools.value) {
+        if (hasPendingTools.value) {
             return t('conversation.toolCall.summaryRunning', {
                 completed: completedTools.value,
                 total: totalTools.value,
@@ -119,7 +130,7 @@
 
     // 当有工具正在执行时自动展开
     watch(
-        hasExecutingTools,
+        hasPendingTools,
         (isExecuting) => {
             if (isExecuting && !manualOverride.value) {
                 isExpanded.value = true;
@@ -207,14 +218,6 @@
         align-items: center;
         gap: 0.35rem;
         color: var(--color-status-running);
-    }
-
-    .tool-call-inline-pulse {
-        width: 0.4rem;
-        height: 0.4rem;
-        border-radius: var(--radius-full);
-        background: currentColor;
-        animation: t-status-pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
     }
 
     .tool-call-inline-error {

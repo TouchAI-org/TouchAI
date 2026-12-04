@@ -331,10 +331,13 @@ The conversation starts 56px below the 48px toolbar fade.
 Its viewport ends with 40px of padding; a settled message's 16px trailing gap makes
 the space before the full-width composer match the 56px above a short reply.
 While waiting for the first reply, measure the upper inset from the toolbar's bottom
-edge to the user bubble and the lower inset from the visible dots to the composer.
-Both visible gaps use a balanced 24px rhythm, slightly above the regular conversation
-leading so the waiting state remains deliberate. The dots occupy the first reply line
-until content arrives.
+edge to the user bubble and the lower inset from the work header to the composer.
+Both gaps are 24px. Show activity where it happens: executing tool labels and live
+thoughts share the same text sweep. Output, approval prompts and settled labels stay
+still. Reduced motion keeps the labels readable without animation. A retry uses the
+existing work header; do not add another progress row beneath the answer.
+Use `ui/ActivityLabel` for that text and `ToolActivityHeader` for a tool's action,
+summary, optional badge and duration. Keep the tool's output outside the label.
 Keep that first bubble anchored when the answer arrives. A follow-up never reapplies the
 first-reply insets or remounts visible history, including when the list begins windowing.
 The message rail and reading-width handles follow the same viewport insets.

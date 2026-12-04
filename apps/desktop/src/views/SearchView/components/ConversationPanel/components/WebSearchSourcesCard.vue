@@ -13,19 +13,15 @@
             @blur="providerFocused = false"
             @click="toggle"
         >
-            <span class="tool-call-log-line">
-                <span class="tool-call-log-verb">{{ verbText }}</span>
-                <span
-                    v-if="displaySummary"
-                    class="tool-call-log-content"
-                    :data-no-i18n="isSummaryPayload ? 'true' : undefined"
-                    :translate="isSummaryPayload ? 'no' : undefined"
-                >
-                    {{ displaySummary }}
-                </span>
-                <span v-if="providerName || durationText" class="tool-call-log-tail">
+            <ToolActivityHeader
+                :active="searching"
+                :verb="verbText"
+                :summary="displaySummary"
+                :duration="durationText"
+                :summary-is-payload="isSummaryPayload"
+            >
+                <template v-if="providerName" #badge>
                     <RevealBadge
-                        v-if="providerName"
                         :label="providerName"
                         :icon-src="searchProviderLogo(providerName)"
                         :active="providerFocused"
@@ -33,16 +29,8 @@
                         data-no-i18n="true"
                         translate="no"
                     />
-                    <span
-                        v-if="durationText"
-                        class="tool-call-log-duration"
-                        data-no-i18n="true"
-                        translate="no"
-                    >
-                        {{ `(${durationText})` }}
-                    </span>
-                </span>
-            </span>
+                </template>
+            </ToolActivityHeader>
         </button>
 
         <MotionCollapse :open="isOpen && (sources.length > 0 || searching)">
@@ -158,6 +146,8 @@
     import { webSearchHostname, type WebSearchSource } from '@/app/api/tools/results';
     import SourceFavicon from '@/views/SearchView/components/WebSearch/SourceFavicon.vue';
     import { formatSearchSummary } from '@/views/SearchView/components/WebSearch/summary';
+
+    import ToolActivityHeader from './ToolActivityHeader.vue';
 
     const FADE_WIDTH = 40;
     const SKELETON_COUNT = 4;

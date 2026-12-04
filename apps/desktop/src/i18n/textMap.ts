@@ -551,16 +551,6 @@ export const zhToEnTextMap = {
     重新生成回复: 'Regenerate response',
     未命名图片: 'Image',
     未命名文件: 'File',
-    'Shift+Enter 换行，适合分段表述': 'Shift+Enter inserts a new line for structured prompts',
-    使用配置的快捷键或点击模型图标切换模型:
-        'Use the configured shortcut or the model icon to switch models',
-    使用配置的快捷键快速打开历史会话: 'Use the configured shortcut to open conversation history',
-    使用配置的快捷键切换窗口置顶: 'Use the configured shortcut to toggle always on top',
-    使用配置的快捷键开启新会话: 'Use the configured shortcut to start a new conversation',
-    右上角历史按钮可查看和切换历史会话:
-        'Use the history button in the top right to view and switch conversations',
-    消息下方按钮可复制内容: 'Buttons below a message can copy content',
-    消息下方按钮可重新生成回复: 'Buttons below a message can regenerate the reply',
     '保存附件缓存失败，本轮仍会继续发送，但附件可能无法持久化或复用远端引用。':
         'Failed to save attachment cache. This turn will continue, but attachments may not persist or reuse remote references.',
     '保存会话轮次失败，对话将继续但可能无法保存。':

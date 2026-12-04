@@ -131,7 +131,7 @@ export async function readConversationMessages() {
                 actionLabels: [...node.querySelectorAll('button[aria-label]')].map((button) =>
                     button.getAttribute('aria-label')
                 ),
-                loading: Boolean(node.querySelector('[data-request-status]')),
+                loading: Boolean(node.querySelector('[data-run-process][aria-busy="true"]')),
             };
         });
     });

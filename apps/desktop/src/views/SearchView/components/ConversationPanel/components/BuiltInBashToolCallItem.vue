@@ -8,22 +8,14 @@
             :aria-expanded="isExpanded"
             @click="handleSummaryClick"
         >
-            <span class="tool-call-log-line">
-                <span class="tool-call-log-verb">{{ verbText }}</span>
-                <span
-                    v-if="summaryText"
-                    class="tool-call-log-content cursor-pointer"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ summaryText }}
-                </span>
-                <span v-if="displayDurationText" class="tool-call-log-tail">
-                    <span class="tool-call-log-duration" data-no-i18n="true" translate="no">
-                        {{ `(${displayDurationText})` }}
-                    </span>
-                </span>
-            </span>
+            <ToolActivityHeader
+                :active="live && toolCall.status === 'executing'"
+                :verb="verbText"
+                :summary="summaryText"
+                :duration="displayDurationText"
+                summary-is-payload
+                selectable
+            />
         </button>
 
         <MotionCollapse ref="detail" :open="isExpanded" lazy>
@@ -143,6 +135,7 @@
     import { formatCompactDuration, parseMillisecondDurationLabel } from '@/utils/duration';
 
     import { useLiveOutputDisclosure } from '../outputDisclosure';
+    import ToolActivityHeader from './ToolActivityHeader.vue';
 
     const ROOT_CLASS =
         'tool-call-bash-wrapper tool-call-log-wrapper paragraph-node touchai-markdown touchai-markdown--default';
@@ -165,12 +158,13 @@
 
     interface Props {
         toolCall: ToolCallInfo;
+        live?: boolean;
         verbText: string;
         summaryText: string;
         durationText?: string | null;
     }
 
-    const props = defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), { live: true, durationText: null });
     const { windowVisible } = useMotion();
 
     const isCommandExpanded = ref(false);
@@ -306,7 +300,9 @@
         }
     });
     const isAutoExpandedStatus = computed(
-        () => props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval'
+        () =>
+            props.live &&
+            (props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval')
     );
 
     const detail = useTemplateRef<InstanceType<typeof MotionCollapse>>('detail');
@@ -642,29 +638,6 @@
 
     .tool-call-bash-wrapper:hover .tool-call-log-line {
         color: var(--color-text-primary);
-    }
-
-    .tool-call-log-verb,
-    .tool-call-log-content,
-    .tool-call-log-duration {
-        font-size: 0.9em;
-    }
-
-    .tool-call-log-content,
-    .tool-call-log-duration {
-        color: var(--color-text-tertiary);
-        transition: color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .tool-call-log-content {
-        cursor: pointer;
-        user-select: text;
-        -webkit-user-select: text;
-    }
-
-    .tool-call-bash-wrapper:hover .tool-call-log-content,
-    .tool-call-bash-wrapper:hover .tool-call-log-duration {
-        color: var(--color-text-secondary);
     }
 
     .tool-call-compressed-icon {

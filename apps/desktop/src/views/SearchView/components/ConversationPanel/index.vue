@@ -320,7 +320,7 @@
         [
             'reading-viewport bg-search-surface',
             openedWaiting.value ? 'pt-18' : 'pt-14',
-            waitingForFirstReply.value ? 'pb-0' : 'pb-10',
+            waitingForFirstReply.value ? 'pb-6' : 'pb-10',
         ].join(' ')
     );
     const navigationTarget = ref<NavigationTarget | null>(null);

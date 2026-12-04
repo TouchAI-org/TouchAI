@@ -27,21 +27,19 @@
     --scale-small: 0.98;
     --scale-tiny: 0.99;
     --motion-status-cycle: 1400ms;
-    --motion-status-delay-1: -320ms;
-    --motion-status-delay-2: -160ms;
     --motion-loading-cycle: 2600ms;
     --motion-spinner-cycle: 800ms;
     --motion-description-delay: 700ms;
     --motion-description-pixel-duration: 40ms;
 }
 
-/* Shared by reasoning and context status; text geometry stays unchanged. */
+/* Sweep the activity label without moving or animating its output. */
 .t-text-shimmer {
     background-image: linear-gradient(
         90deg,
-        var(--text-shimmer-base, currentColor) 35%,
-        var(--text-shimmer-highlight, var(--color-foreground)) 50%,
-        var(--text-shimmer-base, currentColor) 65%
+        var(--text-shimmer-base, var(--color-text-secondary)) 35%,
+        var(--text-shimmer-highlight, var(--color-text-primary)) 50%,
+        var(--text-shimmer-base, var(--color-text-secondary)) 65%
     );
     background-size: 220% 100%;
     background-clip: text;
@@ -85,7 +83,7 @@
     animation: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
     .t-text-shimmer {
         background-image: none;
         -webkit-text-fill-color: currentColor;

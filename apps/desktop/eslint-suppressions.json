@@ -44,12 +44,12 @@
             "count": 2
         },
         "tailwindcss/no-custom-classname": {
-            "count": 2
+            "count": 1
         }
     },
     "src/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue": {
         "tailwindcss/no-custom-classname": {
-            "count": 14
+            "count": 13
         }
     },
     "src/views/SearchView/components/ConversationPanel/components/WebSearchSourcesCard.vue": {

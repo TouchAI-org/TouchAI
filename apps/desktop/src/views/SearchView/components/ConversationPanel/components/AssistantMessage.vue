@@ -18,6 +18,7 @@
                             :is-streaming="isStreaming"
                             :is-completed="message.runStatus === 'completed'"
                             :is-answer-streaming="isAnswerStreaming"
+                            :status-text="isStreaming ? message.statusText : undefined"
                             :started-at="runTiming.startedAt"
                             :ended-at="runTiming.endedAt"
                             :duration-ms="runTiming.durationMs"
@@ -50,27 +51,9 @@
                     </div>
                 </template>
 
-                <div
-                    v-if="isRequestStateMessage || (message.isStreaming && !askUserStore.current)"
-                    class="flex items-center gap-2 font-serif text-compact leading-6 text-text-tertiary"
-                    :class="[
-                        waitingForFirstPart ? 'mb-4 min-h-0' : 'mt-5 mb-2 min-h-6',
-                        { invisible: isCompacting && !isRequestStateMessage },
-                    ]"
-                    :aria-hidden="(isCompacting && !isRequestStateMessage) || undefined"
-                    data-request-status
-                >
-                    <span v-if="isRequestStateMessage">{{ message.content }}</span>
-                    <span v-else-if="message.statusText">{{ message.statusText }}</span>
-                    <template v-else>
-                        <div class="flex shrink-0 items-center gap-1">
-                            <span class="dot"></span>
-                            <span class="dot"></span>
-                            <span class="dot"></span>
-                        </div>
-                        <span class="request-status-text">{{ requestStatusText }}</span>
-                    </template>
-                </div>
+                <p v-else class="mt-5 mb-2 font-serif text-compact leading-6 text-text-tertiary">
+                    {{ message.content }}
+                </p>
 
                 <div v-if="showMessageActions" class="mt-3 flex items-center gap-1">
                     <CopyButton
@@ -96,7 +79,7 @@
     import { CopyButton } from '@components/ui/copy-button';
     import { computed, provide } from 'vue';
 
-    import type { SessionMessage, ToolCallInfo } from '@/app/api/agent/history';
+    import type { SessionMessage } from '@/app/api/agent/history';
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import { log } from '@/app/api/diagnostics';
     import type { WebSearchSource } from '@/app/api/tools/results';
@@ -104,7 +87,6 @@
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
     import { t } from '@/i18n';
-    import { useAskUserStore } from '@/stores/askUser';
     import { usePrivacyStore } from '@/stores/privacy';
     import {
         normalizeCitationUrl,
@@ -129,61 +111,7 @@
         regenerate: [messageId: string];
     }>();
 
-    const askUserStore = useAskUserStore();
     const privacy = usePrivacyStore();
-    const isCompacting = computed(() =>
-        props.message.parts.some(
-            (part) => part.type === 'context_compaction' && part.state === 'compacting'
-        )
-    );
-    function normalizeRequestStatusValue(value: unknown): string {
-        return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
-    }
-
-    const requestStatusText = computed(() => {
-        let runningToolCall: ToolCallInfo | undefined;
-
-        for (const part of props.message.parts) {
-            if (
-                part.type === 'tool_call' &&
-                (part.toolCall.status === 'executing' ||
-                    part.toolCall.status === 'awaiting_approval')
-            ) {
-                runningToolCall = part.toolCall;
-            }
-        }
-
-        if (runningToolCall?.status === 'awaiting_approval') {
-            return t('conversation.toolCall.waitingUserApproval');
-        }
-
-        if (runningToolCall?.status === 'executing') {
-            const command = normalizeRequestStatusValue(runningToolCall.arguments?.command);
-            if (command) {
-                return t('assistant.requestStatus.runningCommand', { command });
-            }
-
-            const toolName =
-                normalizeRequestStatusValue(runningToolCall.name) ||
-                normalizeRequestStatusValue(runningToolCall.namespacedName) ||
-                t('conversation.toolCall.unnamed');
-
-            return t('assistant.requestStatus.usingTool', { tool: toolName });
-        }
-
-        const isReasoning = props.message.parts.some(
-            (part) => part.type === 'reasoning' && part.isStreaming
-        );
-        if (isReasoning) {
-            return t('assistant.reasoning.thinking');
-        }
-
-        return t(
-            props.message.parts.length > 0
-                ? 'assistant.requestStatus.generatingReply'
-                : 'assistant.requestStatus.waitingModel'
-        );
-    });
 
     const isRequestStateMessage = computed(() => {
         return !!(props.message.isCancelled || props.message.isRetrying || props.message.isError);
@@ -380,13 +308,6 @@
             ) &&
             !props.message.approvals?.some((approval) => approval.status === 'pending')
     );
-    const waitingForFirstPart = computed(
-        () =>
-            props.message.isStreaming &&
-            !isRequestStateMessage.value &&
-            !props.message.statusText &&
-            renderedParts.value.length === 0
-    );
     const showMessageActions = computed(() => {
         return !props.message.isStreaming && !isRequestStateMessage.value;
     });
@@ -411,51 +332,5 @@
     .assistant-message-parts {
         display: grid;
         gap: calc(var(--spacing) * 4);
-    }
-
-    .dot {
-        width: 3px;
-        height: 3px;
-        border-radius: 50%;
-        background-color: var(--color-message-muted);
-        animation: pulse var(--motion-status-cycle) infinite var(--ease-in-out);
-    }
-
-    .dot:nth-child(1) {
-        animation-delay: var(--motion-status-delay-1);
-    }
-
-    .dot:nth-child(2) {
-        animation-delay: var(--motion-status-delay-2);
-    }
-
-    @keyframes pulse {
-        0%,
-        80%,
-        100% {
-            opacity: 0.3;
-            transform: scale(0.8);
-        }
-        40% {
-            opacity: 1;
-            transform: scale(1);
-        }
-    }
-
-    .request-status-text {
-        font-size: 12px;
-        font-weight: 600;
-        font-family: var(--font-serif);
-        color: var(--color-message-muted);
-        min-width: 0;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: anywhere;
-        line-height: 1.45;
-        opacity: 0.7;
-        display: -webkit-box;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
     }
 </style>
