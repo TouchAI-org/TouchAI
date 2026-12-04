@@ -1,5 +1,8 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
+import { createOpenAI } from '@ai-sdk/openai';
+import { APICallError, uploadFile } from 'ai';
+
 import { getProviderAttachmentCapabilities } from '../catalog/capabilities';
 import type { ModelsHost } from '../contracts/host';
 import type { AiContentPart, MediaTransportDecision } from '../contracts/message';
@@ -61,7 +64,7 @@ function isAttachmentRemoteRefExpired(expiresAt: string | null | undefined): boo
 }
 
 function shouldPermanentlyDisableProviderFileRefUpload(error: unknown): boolean {
-    if (error instanceof AttachmentRemoteRefUploadError) {
+    if (error instanceof AttachmentRemoteRefUploadError || APICallError.isInstance(error)) {
         return [400, 401, 403, 404, 405, 415, 422, 501].includes(error.statusCode ?? 0);
     }
 
@@ -93,7 +96,9 @@ function logProviderFileRefFallback(
         kind: 'upload-fallback',
         driver: context.driver,
         statusCode:
-            error instanceof AttachmentRemoteRefUploadError ? (error.statusCode ?? null) : null,
+            error instanceof AttachmentRemoteRefUploadError || APICallError.isInstance(error)
+                ? (error.statusCode ?? null)
+                : null,
         disabled,
     });
 }
@@ -122,39 +127,30 @@ async function uploadOpenAiAttachment(
     part: AttachmentCarrierPart,
     context: ProviderAttachmentRequestContext
 ): Promise<UploadedAttachmentRemoteRef> {
-    const formData = new FormData();
-    formData.append('purpose', 'user_data');
-    formData.append('file', buildAttachmentBlob(part), part.name);
-
-    const response = await context.fetch(`${context.apiTargets.sdkBaseUrl}/files`, {
-        signal: context.signal,
-        method: 'POST',
-        headers: {
-            ...(context.apiKey
-                ? {
-                      Authorization: `Bearer ${context.apiKey}`,
-                  }
-                : {}),
-            ...context.customHeaders,
-        },
-        body: formData,
+    const data = part.type === 'image' ? part.data : part.base64Data;
+    const text = part.type === 'file' ? part.textContent : undefined;
+    if (!data && text === undefined)
+        throw new Error(`Attachment part has no uploadable payload: ${part.name}`);
+    const result = await uploadFile({
+        api: createOpenAI({
+            apiKey: context.apiKey || '',
+            baseURL: context.apiTargets.sdkBaseUrl,
+            headers: context.customHeaders,
+            fetch: context.fetch,
+        }),
+        data: data || { type: 'text', text: text! },
+        mediaType: part.mimeType,
+        filename: part.name,
+        abortSignal: context.signal,
+        providerOptions: { openai: { purpose: 'user_data' } },
     });
-
-    if (!response.ok) {
-        throw new AttachmentRemoteRefUploadError(
-            `OpenAI file upload failed: ${response.status} ${response.statusText}`,
-            response.status
-        );
-    }
-
-    const payload = (await response.json()) as { id?: string };
-    if (!payload.id) {
+    const remoteRef = result.providerReference.openai;
+    if (!remoteRef) {
         throw new AttachmentRemoteRefUploadError('OpenAI file upload returned no file id');
     }
-
     return {
-        remoteRef: payload.id,
-        expiresAt: null,
+        remoteRef,
+        expiresAt: result.expiresAt?.toISOString() ?? null,
     };
 }
 

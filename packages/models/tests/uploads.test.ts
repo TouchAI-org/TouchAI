@@ -113,6 +113,35 @@ describe('given a connection-bound cache and the actual message transport policy
         expect(input.touched).toEqual(['opaque-document']);
     });
 
+    it('user preserves document bytes and purpose while reuploading a provider-expired file', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-04T00:00:00Z'));
+        const input = fixture();
+        const expiry = Date.now() / 1000 + 60;
+        input.fetch
+            .mockResolvedValueOnce(Response.json({ id: 'file-expiring', expires_at: expiry }))
+            .mockResolvedValueOnce(Response.json({ id: 'file-renewed' }));
+        expect(JSON.stringify((await input.encode()).messages)).toContain('file-expiring');
+        const [url, init] = input.fetch.mock.calls[0]!;
+        expect(String(url)).toBe('https://api.example.test/v1/files');
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer fixture-key');
+        const body = init?.body as FormData;
+        expect(body.get('purpose')).toBe('user_data');
+        expect(body.has('expires_after[seconds]')).toBe(false);
+        const file = body.get('file') as File;
+        expect(file.name).toBe('report.pdf');
+        expect(file.type).toBe('application/pdf');
+        expect(new Uint8Array(await file.arrayBuffer())).toEqual(
+            new Uint8Array(Buffer.from('JVBERi0=', 'base64'))
+        );
+        expect(input.cache.get('opaque-document')?.expiresAt).toBe(
+            new Date(expiry * 1000).toISOString()
+        );
+        vi.setSystemTime(new Date((expiry + 1) * 1000));
+        expect(JSON.stringify((await input.encode()).messages)).toContain('file-renewed');
+        expect(input.cache.get('opaque-document')?.ref).toBe('file-renewed');
+    });
+
     it.each([null, 'sometime later'])(
         'user keeps a cached reference with an absent or unreadable expiry %s',
         async (expiresAt) => {
