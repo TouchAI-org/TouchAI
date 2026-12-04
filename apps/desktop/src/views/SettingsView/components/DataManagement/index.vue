@@ -423,7 +423,7 @@
                         :description="t('settings.dataManagement.exportSettingsDescription')"
                     >
                         <Button
-                            variant="strong"
+                            variant="outline-neutral"
                             :disabled="dataActionsDisabled"
                             @click="chooseBackupScope('export')"
                         >
@@ -439,7 +439,7 @@
                         :description="t('settings.dataManagement.importSettingsDescription')"
                     >
                         <Button
-                            variant="strong"
+                            variant="outline-neutral"
                             :disabled="dataActionsDisabled"
                             @click="chooseBackupScope('import')"
                         >
