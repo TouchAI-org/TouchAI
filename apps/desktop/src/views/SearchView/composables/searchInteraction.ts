@@ -3,7 +3,7 @@
  * 收口页面交互状态、QuickSearch / overlay 策略与键盘语义解释，
  * 避免页面编排层和输入层同时承载交互规则。
  */
-import { computed, type ComputedRef, reactive, type Ref, watch } from 'vue';
+import { computed, type ComputedRef, onScopeDispose, reactive, type Ref, ref, watch } from 'vue';
 
 import {
     cloneInputHistorySnapshot,
@@ -195,9 +195,11 @@ export interface UseSearchKeyboardOptions {
 
 export type SearchKeydownHandler = ((event: KeyboardEvent) => Promise<void>) & {
     routeSearchSurfaceCommand: (payload: SearchSurfaceCommandEvent) => boolean;
+    requestStopConfirmationActive: Readonly<Ref<boolean>>;
 };
 
 const DOUBLE_BACKSPACE_INTERVAL = 300;
+const REQUEST_STOP_CONFIRMATION_MS = 3_000;
 
 function createEmptyModelOverride(): SearchModelOverride {
     return {
@@ -1022,6 +1024,45 @@ export function createSearchKeydownHandler(
     } = options;
 
     let lastBackspaceTime = 0;
+    const requestStopConfirmationActive = ref(false);
+    let requestStopConfirmationTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function clearRequestStopConfirmation() {
+        requestStopConfirmationActive.value = false;
+        if (requestStopConfirmationTimer !== null) {
+            clearTimeout(requestStopConfirmationTimer);
+            requestStopConfirmationTimer = null;
+        }
+    }
+
+    function requestStopWithConfirmation() {
+        if (!isLoading.value) {
+            clearRequestStopConfirmation();
+            return;
+        }
+
+        if (requestStopConfirmationActive.value) {
+            clearRequestStopConfirmation();
+            cancelRequest();
+            return;
+        }
+
+        requestStopConfirmationActive.value = true;
+        requestStopConfirmationTimer = setTimeout(() => {
+            requestStopConfirmationTimer = null;
+            requestStopConfirmationActive.value = false;
+        }, REQUEST_STOP_CONFIRMATION_MS);
+    }
+
+    watch(
+        isLoading,
+        (loading) => {
+            if (!loading) clearRequestStopConfirmation();
+        },
+        { flush: 'sync' }
+    );
+    onScopeDispose(clearRequestStopConfirmation);
+
     const keyboardRouter = createSearchKeyboardRouter({
         cancelActivePanelInteraction,
         getSearchKeybindings: searchKeybindings ? () => searchKeybindings.value : undefined,
@@ -1098,7 +1139,7 @@ export function createSearchKeydownHandler(
             await hideAllOverlays();
         },
         onCancelRequest: () => {
-            cancelRequest();
+            requestStopWithConfirmation();
         },
         onClearModelOverride: () => {
             modelOverride.value = createEmptyModelOverride();
@@ -1277,5 +1318,6 @@ export function createSearchKeydownHandler(
 
     return Object.assign(handleKeyDown, {
         routeSearchSurfaceCommand,
+        requestStopConfirmationActive,
     });
 }

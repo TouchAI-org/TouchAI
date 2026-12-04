@@ -1147,5 +1147,6 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
 
     return {
         routeSearchSurfaceCommand: handleKeyDown.routeSearchSurfaceCommand,
+        requestStopConfirmationActive: handleKeyDown.requestStopConfirmationActive,
     };
 }

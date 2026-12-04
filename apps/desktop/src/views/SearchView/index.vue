@@ -1733,6 +1733,7 @@
         clearDraft: () => clearDraft({ preserveModelTag: true }),
     });
     routeSearchSurfaceCommand = searchKeyboard.routeSearchSurfaceCommand;
+    const requestStopConfirmationActive = searchKeyboard.requestStopConfirmationActive;
 
     function handleQueryTextChange(value: string) {
         queryText.value = value;
@@ -3305,6 +3306,9 @@
                                 <SearchBar
                                     ref="searchBar"
                                     :conversation="sessionHistory.length > 0"
+                                    :stop-request-confirmation-active="
+                                        requestStopConfirmationActive
+                                    "
                                     :query-text="queryText"
                                     :attachments="attachments"
                                     :complete-file="completeFile"
