@@ -627,7 +627,7 @@ describe('Escape confirms a running request', () => {
         return event;
     }
 
-    it('user needs a second Escape within three seconds to stop a running request', async () => {
+    it('user can stop a running request just before the two-second confirmation expires', async () => {
         vi.useFakeTimers();
         const options = createOptions();
         options.isLoading.value = true;
@@ -638,6 +638,8 @@ describe('Escape confirms a running request', () => {
             await flushPromises();
             expect(options.cancelRequest).not.toHaveBeenCalled();
 
+            await vi.advanceTimersByTimeAsync(1_999);
+            expect(mounted.result.requestStopConfirmationActive.value).toBe(true);
             dispatchKey('Escape');
             await flushPromises();
             expect(options.cancelRequest).toHaveBeenCalledTimes(1);
@@ -646,7 +648,7 @@ describe('Escape confirms a running request', () => {
         }
     });
 
-    it('user sees a fresh confirmation window after three seconds', async () => {
+    it('user sees the normal placeholder at two seconds and needs a fresh pair of presses to stop', async () => {
         vi.useFakeTimers();
         const options = createOptions();
         options.isLoading.value = true;
@@ -655,11 +657,16 @@ describe('Escape confirms a running request', () => {
         try {
             dispatchKey('Escape');
             await flushPromises();
-            await vi.advanceTimersByTimeAsync(3_000);
+            await vi.advanceTimersByTimeAsync(2_000);
+            expect(mounted.result.requestStopConfirmationActive.value).toBe(false);
 
             dispatchKey('Escape');
             await flushPromises();
             expect(options.cancelRequest).not.toHaveBeenCalled();
+            expect(mounted.result.requestStopConfirmationActive.value).toBe(true);
+            dispatchKey('Escape');
+            await flushPromises();
+            expect(options.cancelRequest).toHaveBeenCalledTimes(1);
         } finally {
             mounted.unmount();
         }

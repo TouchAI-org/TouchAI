@@ -1549,16 +1549,17 @@ describe('useSearchWindowResize', () => {
     });
 
     it.each([
-        { hostY: 300, top: 0, bottom: 684 },
-        { hostY: -300, top: 300, bottom: 984 },
+        { hostY: 300, top: 0, bottom: 684, midpoint: 390 },
+        { hostY: -300, top: 300, bottom: 984, midpoint: 690 },
     ])(
         'user given an overlay when dragging the host to $hostY then keeps it inside the visible work area',
-        async ({ hostY, top, bottom }) => {
+        async ({ hostY, top, bottom, midpoint }) => {
             currentWindowMock.outerPosition.mockResolvedValue({ x: 0, y: hostY });
             const { mounted } = await mount();
             await flushLifecycle();
             expect(mounted.result.overlayMinViewportTop.value).toBe(top);
             expect(mounted.result.overlayMaxViewportHeight.value).toBe(bottom);
+            expect(mounted.result.compactWorkAreaMidpoint.value).toBe(midpoint);
             mounted.unmount();
         }
     );
