@@ -49,6 +49,7 @@ export type {
     ComputerUseStatus,
     ComputerUseUpdate,
 } from './builtin/computer-control/types';
+export { createKnowledgeTools } from './builtin/knowledge/create.io';
 export { createReadTools } from './builtin/read/create.io';
 export { createFileSearchTools } from './builtin/read/file-search/create.io';
 export { createFileSearchOperations } from './builtin/read/file-search/operations';

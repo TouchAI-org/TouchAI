@@ -53,8 +53,10 @@ struct Manifest {
     version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     scope: Option<DatabaseImportMode>,
-    // This is a label for exact path remapping, never an import filesystem destination.
+    // These are labels for exact path remapping, never import filesystem destinations.
     cache_root: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    data_root: Option<String>,
     windows_paths: bool,
     database: String,
     blobs: Vec<Blob>,
@@ -119,7 +121,7 @@ impl DatabaseRuntime {
         let target = target.to_path_buf();
         let platform_cache = cache_root.to_path_buf();
         let cache_root = platform_cache.clone();
-        let (workspace, cache_root, target) = blocking({
+        let (workspace, cache_root, target, data_root) = blocking({
             let target = target.clone();
             move || {
                 require_zip_path(&target)?;
@@ -140,7 +142,12 @@ impl DatabaseRuntime {
                         "Full backup destination must be outside the managed cache".to_string()
                     );
                 }
-                Ok((create_workspace(database_directory)?, cache_root, target))
+                Ok((
+                    create_workspace(database_directory)?,
+                    cache_root,
+                    target,
+                    database_directory.to_path_buf(),
+                ))
             }
         })
         .await?;
@@ -164,9 +171,9 @@ impl DatabaseRuntime {
                     .await?;
             }
             let _ = analytics_snapshot::sanitize_analytics_snapshot(&snapshot).await?;
-            let references = if mode.selection().conversations {
+            let references = if mode.selection().conversations || mode.selection().knowledge {
                 normalize_snapshot_cache_paths(&snapshot, &platform_cache, &cache_root).await?;
-                read_references(&snapshot, path_text(&cache_root)?).await?
+                read_references(&snapshot, path_text(&cache_root)?, true).await?
             } else {
                 References::default()
             };
@@ -177,6 +184,7 @@ impl DatabaseRuntime {
                     &snapshot,
                     &target,
                     &cache_root,
+                    &data_root,
                     references,
                     mode,
                 )
@@ -231,6 +239,7 @@ impl DatabaseRuntime {
                 (selection.computer_use, "export_computer_use.sql"),
                 (selection.conversations, "export_data.sql"),
                 (selection.search_history, "export_search_history.sql"),
+                (selection.knowledge, "export_knowledge.sql"),
             ] {
                 if selected {
                     let sql = self.storage_artifact(artifact)?;
@@ -293,13 +302,16 @@ impl DatabaseRuntime {
                 source_path: path_text(&snapshot)?.to_string(),
                 mode: request.mode,
             };
-            let publication = if request.mode.selection().conversations {
+            let publication = if request.mode.selection().conversations
+                || request.mode.selection().knowledge
+            {
                 operation::commit("restoring")?;
                 Some(
                     blocking({
                         let cache_root = cache_root.clone();
                         let workspace_path = workspace.path().to_path_buf();
-                        move || publish_files(&workspace_path, &manifest, &cache_root)
+                        let data_root = database_parent.clone();
+                        move || publish_files(&workspace_path, &manifest, &cache_root, &data_root)
                     })
                     .await?,
                 )
@@ -628,6 +640,7 @@ fn managed_hash(path: &str) -> Result<Option<&str>, String> {
             Ok(Some(*hash))
         }
         ["clipboard" | "originals" | "temporary", _, ..] => Ok(None),
+        ["knowledge", "originals", _, ..] => Ok(None),
         _ => Err(
             "Full backup contains a path outside the managed attachment/original roots".to_string(),
         ),
@@ -746,7 +759,7 @@ async fn normalize_snapshot_cache_paths(
     {
         return Ok(());
     }
-    let references = read_references(path, path_text(logical)?).await?;
+    let references = read_references(path, path_text(logical)?, false).await?;
     let remapping = references
         .origins
         .into_iter()
@@ -771,12 +784,22 @@ async fn normalize_snapshot_cache_paths(
     after_cleanup(result, close)
 }
 
-async fn read_references(path: &Path, cache_root: &str) -> Result<References, String> {
+async fn read_references(
+    path: &Path,
+    cache_root: &str,
+    include_originals: bool,
+) -> Result<References, String> {
     let mut connection =
         SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(path).read_only(true))
             .await
             .map_err(|error| format!("Failed to open full backup snapshot: {error}"))?;
-    let result = collect_references(&mut connection, cache_root, cfg!(windows)).await;
+    let result = collect_references(
+        &mut connection,
+        cache_root,
+        include_originals,
+        cfg!(windows),
+    )
+    .await;
     let close = connection
         .close()
         .await
@@ -787,6 +810,7 @@ async fn read_references(path: &Path, cache_root: &str) -> Result<References, St
 async fn collect_references(
     connection: &mut SqliteConnection,
     cache_root: &str,
+    include_originals: bool,
     windows_paths: bool,
 ) -> Result<References, String> {
     let root = RootLabel::new(cache_root, windows_paths)?;
@@ -822,6 +846,25 @@ async fn collect_references(
                 Some(hash),
             )?;
             references.add_original(&origin, &root)?;
+        }
+    }
+    if include_originals {
+        let mut rows = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT original_path FROM kb_item WHERE original_path IS NOT NULL",
+        )
+        .fetch(&mut *connection);
+        while let Some(path) = rows
+            .try_next()
+            .await
+            .map_err(|error| format!("Failed to read knowledge original references: {error}"))?
+        {
+            let path = path
+                .ok_or_else(|| "Full backup original path exceeds its size budget".to_string())?;
+            if !path.starts_with("knowledge/originals/") {
+                return Err("Knowledge original path is outside its managed root".to_string());
+            }
+            safe_relative_path(&path)?;
+            references.add_file(path, None)?;
         }
     }
     for table in [JsonTable::Parts, JsonTable::Prompts, JsonTable::Pending] {
@@ -962,6 +1005,7 @@ fn write_bundle(
     snapshot: &Path,
     target: &Path,
     cache_root: &Path,
+    data_root: &Path,
     references: References,
     mode: DatabaseImportMode,
 ) -> Result<(), String> {
@@ -982,10 +1026,15 @@ fn write_bundle(
     let mut files = Vec::with_capacity(references.files.len());
     for (path, expected) in references.files {
         let _ = managed_hash(&path)?;
-        let source = cache_root.join(&path);
+        let managed_root = if path.starts_with("knowledge/originals/") {
+            data_root
+        } else {
+            cache_root
+        };
+        let source = managed_root.join(&path);
         let blob = stage_blob(
             workspace,
-            cache_root,
+            managed_root,
             &source,
             expected.as_deref(),
             &mut blobs,
@@ -1006,6 +1055,7 @@ fn write_bundle(
         },
         scope: (mode != DatabaseImportMode::Full).then_some(mode),
         cache_root: path_text(cache_root)?.to_string(),
+        data_root: Some(path_text(data_root)?.to_string()),
         windows_paths: cfg!(windows),
         database,
         blobs: blobs.into_values().collect(),
@@ -1110,6 +1160,7 @@ fn validate_manifest(manifest: &Manifest) -> Result<BTreeMap<&str, &Blob>, Strin
     }
     manifest.scope.unwrap_or_default().validate()?;
     if !manifest.scope.unwrap_or_default().selection().conversations
+        && !manifest.scope.unwrap_or_default().selection().knowledge
         && (!manifest.files.is_empty() || !manifest.origins.is_empty())
     {
         return Err("Settings backup contains unexpected managed files".into());
@@ -1430,7 +1481,11 @@ fn read_bundle(
         Some(
             blobs
                 .values()
-                .filter(|blob| mode.selection().conversations || blob.sha256 == manifest.database)
+                .filter(|blob| {
+                    mode.selection().conversations
+                        || mode.selection().knowledge
+                        || blob.sha256 == manifest.database
+                })
                 .map(|blob| blob.bytes)
                 .sum(),
         ),
@@ -1444,7 +1499,10 @@ fn read_bundle(
         if size != blob.bytes {
             return Err("Full backup blob size does not match its manifest".to_string());
         }
-        if !mode.selection().conversations && blob.sha256 != manifest.database {
+        if !mode.selection().conversations
+            && !mode.selection().knowledge
+            && blob.sha256 != manifest.database
+        {
             continue;
         }
         let mut entry = archive
@@ -1516,12 +1574,13 @@ async fn prepare_snapshot(
         {
             return Err("Full backup database contains invalid foreign key references".to_string());
         }
-        if !mode.selection().conversations {
+        if !mode.selection().conversations && !mode.selection().knowledge {
             return Ok(());
         }
         let references = collect_references(
             &mut connection,
             &manifest.cache_root,
+            mode.selection().knowledge,
             manifest.windows_paths,
         )
         .await?;
@@ -1678,16 +1737,19 @@ async fn remap_json_rows(
 }
 
 struct Publication {
-    root: PathBuf,
-    files: Vec<(String, Option<crate::core::storage::files::FileIdentity>)>,
+    files: Vec<(
+        PathBuf,
+        String,
+        Option<crate::core::storage::files::FileIdentity>,
+    )>,
     directories: Vec<PathBuf>,
 }
 
 impl Publication {
     fn rollback(self) -> Result<(), String> {
         let mut errors = Vec::new();
-        for (path, identity) in self.files.into_iter().rev() {
-            let target = self.root.join(path);
+        for (root, path, identity) in self.files.into_iter().rev() {
+            let target = root.join(path);
             let result = check_optional_file(&target).and_then(|metadata| {
                 if metadata.is_none() {
                     return Ok(());
@@ -1695,7 +1757,7 @@ impl Publication {
                 let identity = identity.ok_or_else(|| {
                     "Cannot identify a newly restored file for rollback".to_string()
                 })?;
-                crate::core::storage::files::remove_owned(&self.root, &target, &identity)
+                crate::core::storage::files::remove_owned(&root, &target, &identity)
             });
             if let Err(error) = result {
                 errors.push(error);
@@ -1781,8 +1843,10 @@ fn publish_files(
     workspace: &Path,
     manifest: &Manifest,
     cache_root: &Path,
+    data_root: &Path,
 ) -> Result<Publication, String> {
     check_cache_root(cache_root)?;
+    check_directory(data_root, false)?;
     let blobs = validate_manifest(manifest)?;
     let snapshot_bytes = check_file(&workspace.join(SNAPSHOT_FILE))?.len();
     if snapshot_bytes > MAX_BLOB_BYTES {
@@ -1793,12 +1857,16 @@ fn publish_files(
         let blob = blobs
             .get(file.blob.as_str())
             .ok_or_else(|| "Full backup managed blob is missing".to_string())?;
-        if !verify_existing(&cache_root.join(&file.path), blob)? {
+        let root = if file.path.starts_with("knowledge/originals/") {
+            data_root
+        } else {
+            cache_root
+        };
+        if !verify_existing(&root.join(&file.path), blob)? {
             absent.push((file, *blob));
         }
     }
     let mut publication = Publication {
-        root: cache_root.to_path_buf(),
         files: Vec::new(),
         directories: Vec::new(),
     };
@@ -1808,8 +1876,13 @@ fn publish_files(
         }
         create_restore_directory(cache_root, &mut publication)?;
         for (file, blob) in absent {
-            let target = cache_root.join(&file.path);
-            let mut parent = cache_root.to_path_buf();
+            let root = if file.path.starts_with("knowledge/originals/") {
+                data_root
+            } else {
+                cache_root
+            };
+            let target = root.join(&file.path);
+            let mut parent = root.to_path_buf();
             let components = file.path.split('/').collect::<Vec<_>>();
             for component in &components[..components.len() - 1] {
                 parent.push(component);
@@ -1841,7 +1914,9 @@ fn publish_files(
             match temporary.persist_noclobber(&target) {
                 Ok(file_handle) => {
                     drop(file_handle);
-                    publication.files.push((file.path.clone(), Some(identity)));
+                    publication
+                        .files
+                        .push((root.to_path_buf(), file.path.clone(), Some(identity)));
                     if immutable {
                         crate::core::storage::files::mark_immutable(&target)?;
                     }

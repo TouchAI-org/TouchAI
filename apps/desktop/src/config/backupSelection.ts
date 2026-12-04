@@ -12,6 +12,7 @@ export function backupSelection(mode: ImportMode): BackupSelection {
         computerUse: mode !== 'chat_only',
         conversations: mode !== 'settings_only',
         searchHistory: mode !== 'settings_only',
+        knowledge: mode === 'full',
     };
 }
 
@@ -26,9 +27,11 @@ export function backupMode(selection: BackupSelection): ImportMode | null {
         selection.computerUse,
     ];
     const settings = settingsChoices.every(Boolean);
-    const data = selection.conversations && selection.searchHistory;
+    const chatData = selection.conversations && selection.searchHistory;
+    const data = chatData && selection.knowledge;
     if (settings && data) return 'full';
-    if (settings && !selection.conversations && !selection.searchHistory) return 'settings_only';
-    if (data && !settingsChoices.some(Boolean)) return 'chat_only';
+    if (settings && !selection.conversations && !selection.searchHistory && !selection.knowledge)
+        return 'settings_only';
+    if (chatData && !selection.knowledge && !settingsChoices.some(Boolean)) return 'chat_only';
     return Object.values(selection).some(Boolean) ? { selected: { ...selection } } : null;
 }

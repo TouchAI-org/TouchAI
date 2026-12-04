@@ -308,6 +308,68 @@ describe('given files use the shared result surface', () => {
         wrapper.vm.closeContextMenu();
     });
 
+    it('user pressing Enter on a saved item reads it inside the search card', async () => {
+        mockTauriCommand('quick_search_search_shortcuts', {
+            shortcuts: [],
+            files: [],
+            total_files: 0,
+            total_results: 0,
+            next_offset: 0,
+        });
+        const host = createTestSearchHost({
+            knowledge: {
+                async search() {
+                    return [
+                        {
+                            id: 'kb-1',
+                            title: '只改提醒时间不算新增书签',
+                            openUrl: 'https://linux.do/t/1234/12',
+                            siteInstance: 'linux.do',
+                            savedAt: '2026-12-01T00:00:00.000Z',
+                        },
+                    ];
+                },
+            },
+            readKnowledge: async (id) => ({
+                id,
+                title: '只改提醒时间不算新增书签',
+                openUrl: 'https://linux.do/t/1234/12',
+                siteInstance: 'linux.do',
+                author: '林川',
+                body: '只改提醒时间，并不意味着又收藏了一条新回复。',
+                note: null,
+                contentHash: null,
+                coverage: 'full',
+                selectorKind: 'post',
+                selectorValue: '12',
+                savedAt: '2026-12-01T00:00:00.000Z',
+            }),
+        });
+        const wrapper = mount(QuickSearchPanel, {
+            props: { open: true, searchQuery: 'saved' },
+            global: {
+                plugins: [createPinia()],
+                provide: {
+                    [searchApiKey as symbol]: host.api,
+                    [settingsApiKey as symbol]: preferences.window.api,
+                },
+            },
+            attachTo: document.body,
+        });
+        wrapper.vm.open();
+        await flushPromises();
+        wrapper.vm.moveSelection('down');
+        await flushPromises();
+
+        expect(wrapper.get('[data-slot="result-panel-footer"]').text()).toContain('Read');
+        await wrapper.vm.openHighlightedItem();
+        await flushPromises();
+
+        expect(document.querySelector('[data-testid="knowledge-reader"]')?.textContent).toContain(
+            '只改提醒时间，并不意味着又收藏了一条新回复。'
+        );
+    });
+
     it('user receives more files through the visible scroll area and keeps their position', async () => {
         const wrapper = await openFiles();
         const viewport = wrapper.get('[data-slot="result-panel-viewport"]');

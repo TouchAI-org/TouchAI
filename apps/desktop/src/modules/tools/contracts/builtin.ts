@@ -18,6 +18,7 @@ export type BuiltInToolId =
     | 'activate_skill'
     | 'bash'
     | 'file_search'
+    | 'knowledge'
     | 'read'
     | 'setting'
     | 'web_search'
@@ -99,6 +100,8 @@ export abstract class BuiltInTool<
     abstract readonly description: string;
     abstract readonly inputSchema: ToolDeclaration['input_schema'];
     abstract readonly defaultConfig: TConfig;
+    /** Tools that expose local user content default to off until the user enables them. */
+    readonly defaultEnabled?: boolean;
     readonly adaptiveTimeoutCeilingMs?: number;
 
     buildToolDefinition(name: string, config: TConfig): ToolDeclaration | Promise<ToolDeclaration>;

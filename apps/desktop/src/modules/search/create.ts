@@ -2,6 +2,7 @@ import { SearchActionDispatcher } from './actions';
 import type {
     FileSearchItem,
     FileSearchReader,
+    KnowledgeSearchReader,
     SearchAction,
     SearchActionHandler,
     SearchApi,
@@ -10,6 +11,7 @@ import type {
     SearchSessionApi,
 } from './contracts';
 import { createFileSearchProvider, type FileOpenAction } from './files';
+import { createKnowledgeSearchProvider, type KnowledgeSemanticSearchReader } from './knowledge';
 import { SearchProviderRegistry, type SearchSession } from './registry';
 import { createSkillSearchProvider, type SkillReferenceAction } from './skills';
 
@@ -20,6 +22,9 @@ export interface SearchHostOptions {
     recordClick?(query: string, path: string): void;
     loadReferenceSuggestions?(limit: number, signal: AbortSignal): Promise<FileSearchItem[]>;
     providers?: readonly SearchProvider[];
+    knowledge?: KnowledgeSearchReader;
+    knowledgeSemantic?: KnowledgeSemanticSearchReader;
+    readKnowledge?(id: string): Promise<import('./contracts').KnowledgeReadResult | null>;
     actions?: readonly { kind: string; execute: SearchActionHandler<SearchAction> }[];
 }
 
@@ -85,6 +90,11 @@ export function createSearchHost(options: SearchHostOptions) {
             if (!options.revealFile) throw new Error('SEARCH_CAPABILITY_UNAVAILABLE');
             return options.revealFile(path);
         },
+        async readKnowledge(id) {
+            assertLive();
+            if (!options.readKnowledge) throw new Error('SEARCH_CAPABILITY_UNAVAILABLE');
+            return options.readKnowledge(id);
+        },
         openFileSession(input = {}) {
             assertLive();
             const dispatcher = new SearchActionDispatcher(actions);
@@ -100,6 +110,14 @@ export function createSearchHost(options: SearchHostOptions) {
                         ...input,
                         loadReferenceSuggestions: options.loadReferenceSuggestions,
                     }),
+                    ...(options.knowledge
+                        ? [
+                              createKnowledgeSearchProvider(
+                                  options.knowledge,
+                                  options.knowledgeSemantic
+                              ),
+                          ]
+                        : []),
                 ]),
                 dispatcher
             );
