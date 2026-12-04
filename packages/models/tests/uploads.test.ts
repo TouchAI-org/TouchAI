@@ -203,13 +203,28 @@ describe('given a connection-bound cache and the actual message transport policy
         }
     );
 
-    it('user avoids repeat uploads when a string rejection reports permanent authorization refusal', async () => {
-        const input = fixture();
-        input.fetch.mockRejectedValueOnce('Unauthorized');
-        expect(remote(await input.encode())).toBe(false);
-        expect(remote(await input.encode())).toBe(false);
-        expect(input.fetch).toHaveBeenCalledTimes(1);
-    });
+    it.each(['openai', 'google'] as const)(
+        'user sees an unstructured %s upload failure and the next message can retry rather than guessing permanence from wording',
+        async (driver) => {
+            const input = fixture(driver);
+            input.fetch.mockRejectedValueOnce('Unauthorized');
+            if (driver === 'google')
+                input.fetch.mockResolvedValueOnce(uploadStart()).mockResolvedValueOnce(
+                    googleFile({
+                        name: 'files/retried',
+                        uri: 'https://files.example.test/retried',
+                        state: 'ACTIVE',
+                    })
+                );
+            else input.fetch.mockResolvedValueOnce(Response.json({ id: 'file-retried' }));
+            const part = driver === 'google' ? image() : pdf();
+            expect(remote(await input.encode(part))).toBe(false);
+            expect(remote(await input.encode(part))).toBe(true);
+            expect(input.diagnostics).toEqual([
+                { kind: 'upload-fallback', driver, statusCode: null, disabled: false },
+            ]);
+        }
+    );
 
     it('user sends a document inline when a driver has no file-storage protocol', async () => {
         const input = fixture('anthropic');

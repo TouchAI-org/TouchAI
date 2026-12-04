@@ -68,17 +68,7 @@ function shouldPermanentlyDisableProviderFileRefUpload(error: unknown): boolean 
         return [400, 401, 403, 404, 405, 415, 422, 501].includes(error.statusCode ?? 0);
     }
 
-    const message =
-        error instanceof Error ? error.message.toLowerCase() : String(error ?? '').toLowerCase();
-
-    return (
-        message.includes('forbidden') ||
-        message.includes('unauthorized') ||
-        message.includes('not allowed') ||
-        message.includes('not supported') ||
-        message.includes('unsupported') ||
-        message.includes('not implemented')
-    );
+    return false;
 }
 
 function logProviderFileRefFallback(
