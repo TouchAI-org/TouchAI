@@ -375,12 +375,11 @@ caret share the row's vertical centre.
 Both use 20px system sans-serif input text
 on a 32px line and a 32px provider logo, centred inside the shared 36px circular logo
 button. Larger content fills the row while leaving room for pointer and focus states.
-Search logos use the shared hairline stroke around their circular edge, including
-the initial-letter and TouchAI fallbacks. The border stays inside the 32px logo box.
-`ui/LogoButton` owns a 36px neutral circular surround, visible as a narrow edge at rest.
-Hover and keyboard focus expand only that surround to 40px through Motion for Vue
-and the shared quick transition. The 32px logo and 36px hit target remain fixed;
-reduced motion removes the animation. The button has no rectangular hover fill.
+The TouchAI logo sits directly on the search surface. Hover and keyboard focus dim
+the artwork. A model logo, including a model’s initial, has a hairline inside its
+32px edge and a 36px neutral circular surround. Hover and keyboard focus expand the
+surround to 38px with the shared quick transition. Reduced motion skips the animation.
+The 36px hit target stays fixed when switching logos or editing the draft.
 The text starts 60px from the window edge,
 with a 10px layout gap. Including the button's 2px inner inset, the visible logo has
 16px space to the window edge and 12px to the text. This optical adjustment gives the

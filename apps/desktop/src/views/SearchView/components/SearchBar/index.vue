@@ -20,6 +20,7 @@
             :class="{ 'pt-0.5': isMultiLine }"
         >
             <LogoButton
+                :plain="!displayedModel"
                 :aria-label="t('settings.general.searchActions.modelToggle')"
                 data-tauri-drag-region="false"
                 @mouseenter="handleModelDropdownPrefetchRequest"
@@ -28,9 +29,9 @@
                 @click.stop="handleModelDropdownToggleRequest"
             >
                 <ModelLogo
-                    v-if="selectedModel || activeModel"
-                    :model-id="selectedModel?.model_id || activeModel?.model_id || ''"
-                    :name="selectedModel?.name || activeModel?.name || 'model'"
+                    v-if="displayedModel"
+                    :model-id="displayedModel.model_id"
+                    :name="displayedModel.name"
                     size="md"
                     bordered
                 />
@@ -38,7 +39,7 @@
                     v-else
                     :src="searchLogo"
                     alt="TouchAI"
-                    class="hairline size-8 rounded-full select-none"
+                    class="size-8 rounded-full select-none"
                 />
             </LogoButton>
         </div>
@@ -218,6 +219,7 @@
         destroyEditor,
         onEditorClick,
     } = searchInput;
+    const displayedModel = computed(() => selectedModel.value ?? activeModel.value);
     const logoContainerRef = searchInput.logoContainerRef;
     const skillListId = `skill-picker-${useId()}`;
     const skillAutocompleteCandidates = skillAutocomplete.candidates;
