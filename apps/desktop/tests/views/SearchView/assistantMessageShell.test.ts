@@ -149,13 +149,10 @@ describe('user reads why a request did not finish', () => {
         expect(wrapper.get('[data-request-status]').findAll('.dot')).toHaveLength(3);
     });
 
-    it('user sees no rotating hint while the retry state owns the pending row', async () => {
-        vi.useFakeTimers();
+    it('user sees only the retry state while retry owns the pending row', async () => {
         const wrapper = render({ isStreaming: true, statusText: 'Retrying (1/5)' });
 
-        await vi.advanceTimersByTimeAsync(25_000);
-
-        expect(wrapper.find('.loading-tip').exists()).toBe(false);
+        expect(wrapper.find('.request-status-text').exists()).toBe(false);
         expect(wrapper.get('[data-request-status]').text()).toBe('Retrying (1/5)');
     });
 
@@ -224,10 +221,85 @@ describe('user acts on a finished answer', () => {
 });
 
 describe('user waits for a streaming answer', () => {
-    it('user sees the typing indicator while the answer streams', () => {
+    it('user sees the typing indicator and a real waiting state while the model has no parts yet', () => {
         const wrapper = render({ isStreaming: true });
 
         expect(wrapper.findAll('[data-request-status] .dot')).toHaveLength(3);
+        expect(wrapper.get('.request-status-text').text()).toBe('等待模型响应');
+        expect(wrapper.get('[data-request-status]').text()).not.toContain('快捷键');
+    });
+
+    it('user sees the command currently being run', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [
+                {
+                    id: 'p1',
+                    type: 'tool_call',
+                    toolCall: {
+                        ...toolCall('call-1', 'builtin__bash'),
+                        arguments: { command: 'sleep 2' },
+                        status: 'executing',
+                    },
+                },
+            ],
+        });
+
+        expect(wrapper.get('.request-status-text').text()).toBe('正在运行：sleep 2');
+    });
+
+    it('user sees the name of a non-shell tool currently being run', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [
+                {
+                    id: 'p1',
+                    type: 'tool_call',
+                    toolCall: {
+                        ...toolCall('call-1', 'filesystem__read_file'),
+                        status: 'executing',
+                    },
+                },
+            ],
+        });
+
+        expect(wrapper.get('.request-status-text').text()).toBe('正在使用 read_file');
+    });
+
+    it('user sees the approval state while a tool waits for them', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [
+                {
+                    id: 'p1',
+                    type: 'tool_call',
+                    toolCall: {
+                        ...toolCall('call-1', 'builtin__bash'),
+                        status: 'awaiting_approval',
+                    },
+                },
+            ],
+        });
+
+        expect(wrapper.get('.request-status-text').text()).toBe('等待用户批准后继续执行...');
+    });
+
+    it('user sees active reasoning rather than a setup hint', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [{ id: 'r1', type: 'reasoning', content: 'Working', isStreaming: true }],
+        });
+
+        expect(wrapper.get('.request-status-text').text()).toBe('思考中');
+    });
+
+    it('user sees reply generation once the model starts producing content', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [{ id: 't1', type: 'text', content: 'Partial reply' }],
+        });
+
+        expect(wrapper.get('.request-status-text').text()).toBe('正在生成回复');
     });
 
     it('user sees no typing indicator once the answer finishes', () => {
@@ -244,29 +316,13 @@ describe('user waits for a streaming answer', () => {
         expect(wrapper.find('[data-request-status] .dot').exists()).toBe(false);
     });
 
-    it('user sees a rotating hint after a long wait, then it repeats', async () => {
-        vi.useFakeTimers();
+    it('user stops seeing the request status when the answer arrives', async () => {
         const wrapper = render({ isStreaming: true });
-
-        expect(wrapper.find('.loading-tip').exists()).toBe(false);
-
-        await vi.advanceTimersByTimeAsync(20_000);
-        const firstTip = wrapper.get('.loading-tip').text();
-        expect(firstTip.length).toBeGreaterThan(0);
-
-        await vi.advanceTimersByTimeAsync(5_000);
-        expect(wrapper.get('.loading-tip').text()).not.toBe(firstTip);
-    });
-
-    it('user stops seeing the hint when the answer arrives', async () => {
-        vi.useFakeTimers();
-        const wrapper = render({ isStreaming: true });
-        await vi.advanceTimersByTimeAsync(20_000);
-        expect(wrapper.find('.loading-tip').exists()).toBe(true);
+        expect(wrapper.find('.request-status-text').exists()).toBe(true);
 
         await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
 
-        expect(wrapper.find('.loading-tip').exists()).toBe(false);
+        expect(wrapper.find('.request-status-text').exists()).toBe(false);
     });
 });
 
