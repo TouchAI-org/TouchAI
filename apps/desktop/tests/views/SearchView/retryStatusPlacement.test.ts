@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionMessage } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
 import type { TaskViewSnapshot } from '@/modules/agent/contracts';
+import ConversationToolbar from '@/views/SearchView/components/ConversationPanel/components/ConversationToolbar.vue';
 import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
 
 const RETRY_TEXT = '重试中...(2/5)';
@@ -175,6 +176,6 @@ describe('user waits through an automatic retry', () => {
         const wrapper = mountPanel(history);
         await flushPromises();
 
-        expect(wrapper.get('[data-slot="conversation-toolbar"]').text()).not.toContain(RETRY_TEXT);
+        expect(wrapper.getComponent(ConversationToolbar).text()).not.toContain(RETRY_TEXT);
     });
 });

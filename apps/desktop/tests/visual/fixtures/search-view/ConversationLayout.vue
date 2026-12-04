@@ -16,6 +16,7 @@
         width?: number;
         short?: boolean;
         waiting?: boolean;
+        previousTurns?: number;
         request?: 'approval' | 'questions';
     }>();
     providePreviewCapabilities();
@@ -97,7 +98,28 @@
     ];
     const noop = async () => {};
     const firstReply = ref('');
+    const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
     const visibleMessages = computed<SessionMessage[]>(() => {
+        if (props.previousTurns) {
+            const turns = Array.from({ length: props.previousTurns }, (_, index) => [
+                { ...shortMessages[0]!, id: `question-${index}` },
+                { ...shortMessages[1]!, id: `answer-${index}` },
+            ]).flat();
+            if (followUp.value !== 'idle') {
+                const content = followUp.value === 'answered' ? 'Next answer' : '';
+                turns.push(
+                    { ...shortMessages[0]!, id: 'follow-up' },
+                    {
+                        ...shortMessages[1]!,
+                        id: 'next-answer',
+                        content,
+                        isStreaming: true,
+                        parts: content ? [createTextPart(content)] : [],
+                    }
+                );
+            }
+            return turns;
+        }
         if (!props.waiting) return props.short ? shortMessages : messages;
         return [
             { ...messages[0]!, content: 'tauri可以跑WASM吗' },
@@ -125,7 +147,7 @@
             <div data-testid="conversation-panel-host" class="isolate min-h-0 flex-1">
                 <ConversationPanel
                     :messages="visibleMessages"
-                    :is-loading="Boolean(waiting)"
+                    :is-loading="Boolean(waiting) || followUp !== 'idle'"
                     :error="null"
                     :is-pinned="false"
                     :history-open="false"
@@ -146,5 +168,9 @@
         </div>
         <Button v-if="request" class="mt-4" @click="openRequest">显示请求</Button>
         <Button v-if="waiting" class="mt-4" @click="firstReply = '可以。'">显示首行回复</Button>
+        <template v-if="previousTurns">
+            <Button @click="followUp = 'waiting'">Send follow-up</Button>
+            <Button @click="followUp = 'answered'">Receive first token</Button>
+        </template>
     </div>
 </template>

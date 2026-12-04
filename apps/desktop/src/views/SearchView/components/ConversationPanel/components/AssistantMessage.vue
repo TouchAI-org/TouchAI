@@ -25,7 +25,7 @@
                         >
                             <div
                                 v-for="part in runSections.run"
-                                :key="part.id"
+                                :key="part.key"
                                 class="min-w-0"
                                 data-message-part
                             >
@@ -34,7 +34,7 @@
                         </RunProcessBlock>
                         <div
                             v-for="part in runSections.tail"
-                            :key="part.id"
+                            :key="part.key"
                             class="min-w-0"
                             data-message-part
                         >
@@ -54,7 +54,7 @@
                     v-if="isRequestStateMessage || (message.isStreaming && !askUserStore.current)"
                     class="flex items-center gap-2 font-serif text-compact leading-6 text-text-tertiary"
                     :class="[
-                        waitingForFirstPart ? 'mb-6 min-h-0' : 'mt-5 mb-2 min-h-6',
+                        waitingForFirstPart ? 'mb-4 min-h-0' : 'mt-5 mb-2 min-h-6',
                         { invisible: isCompacting && !isRequestStateMessage },
                     ]"
                     :aria-hidden="(isCompacting && !isRequestStateMessage) || undefined"
@@ -239,15 +239,19 @@
         const widgetBackedToolCallIds = new Set(
             (props.message.widgets ?? []).map((widget) => widget.callId)
         );
-
+        // Replay allocates new prose IDs. Keep each block's place within its reply;
+        // tools, widgets and approvals already have identities shared with history.
+        let textIndex = 0;
+        let reasoningIndex = 0;
         for (const part of source) {
             if (part.type === 'context_compaction') {
-                parts.push(part);
+                parts.push({ ...part, key: `compaction:${part.id}` });
                 continue;
             }
             if (part.type === 'reasoning') {
                 parts.push({
                     ...part,
+                    key: `reasoning:${reasoningIndex++}`,
                     isStreaming: !!props.message.isStreaming && part.isStreaming,
                 });
                 continue;
@@ -255,7 +259,7 @@
             if (part.type === 'text') {
                 if (part.content) {
                     parts.push({
-                        id: part.id,
+                        key: `text:${textIndex++}`,
                         type: 'text',
                         content: normalizeContent(part.content),
                         privacyAnnotations: privacy.privacyFilterSettings.enabled
@@ -284,7 +288,7 @@
                     widgetBackedToolCallIds.has(toolCall.id);
                 if (!shouldHideToolCall) {
                     parts.push({
-                        id: part.id,
+                        key: `tool:${toolCall.id}`,
                         type: 'tool_call',
                         toolCall,
                     });
@@ -296,7 +300,7 @@
                 const widget = widgetMap.get(part.widgetId);
                 if (widget) {
                     parts.push({
-                        id: part.id,
+                        key: `widget:${widget.widgetId}`,
                         type: 'widget',
                         widget,
                     });
@@ -307,7 +311,7 @@
             const approval = approvalMap.get(part.callId);
             if (approval) {
                 parts.push({
-                    id: part.id,
+                    key: `approval:${approval.callId}`,
                     type: 'approval',
                     approval,
                 });

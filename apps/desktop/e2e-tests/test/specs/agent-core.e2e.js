@@ -213,6 +213,8 @@ describe('user runs the production agent in the native application', () => {
         await visible('E2E cancellable partial');
         await focusMain();
         await browser.keys(['Escape']);
+        await $('[role="log"][aria-busy="true"]').waitForExist();
+        await browser.keys(['Escape']);
         await terminal('cancelled');
         // A subsequent turn that outlives the late chunks gives them time to arrive, without a sleep.
         await fixture.provider.respond('E2E after cancellation', {
@@ -313,5 +315,65 @@ describe('user runs the production agent in the native application', () => {
             assert.equal(requests[0].path, `/v1/${name.toLowerCase()}/chat/completions`);
             assert.equal(requests[0].model, `e2e-${name.toLowerCase()}`);
         }
+    });
+
+    it('user sending from the compact launcher and then following up keeps the window and the first turn in place', async () => {
+        await resetSearchSurface();
+        const { provider } = getAgentFixture();
+        const turns = [
+            ['E2E opening question', 'Opening answer'],
+            ['E2E follow-up question', 'Follow-up answer'],
+        ];
+        for (const [prompt, answer] of turns) {
+            await provider.respond(prompt, { answer, timing: { ttftMs: 600 } });
+        }
+        await browser.execute(() => {
+            const card = document.querySelector('[data-testid="search-view-card"]');
+            const editor = card.querySelector('.ProseMirror');
+            let firstQuestion, firstAnswer, initialOffset, frame;
+            const result = { waiting: false, followingUp: false, missing: false, shift: 0 };
+            function sample() {
+                const log = card.querySelector('[role="log"]');
+                result.missing ||= !card.isConnected || !editor.isConnected;
+                if (log) {
+                    const questions = log.querySelectorAll('[data-message-role="user"]');
+                    firstQuestion ??= questions[0];
+                    firstAnswer ??= log.querySelector('[data-message-role="assistant"]');
+                    result.missing ||= !firstQuestion?.isConnected || !firstAnswer?.isConnected;
+                    const viewport = log.closest('section');
+                    if (firstQuestion?.isConnected) {
+                        // Native window growth and intentional scrolling may move the viewport.
+                        // The first bubble's position within its content should stay put.
+                        const offset =
+                            firstQuestion.getBoundingClientRect().top -
+                            viewport.getBoundingClientRect().top +
+                            viewport.scrollTop;
+                        initialOffset ??= offset;
+                        result.shift = Math.max(result.shift, Math.abs(offset - initialOffset));
+                    }
+                    if (log.getAttribute('aria-busy') === 'true') {
+                        if (questions.length === 1) result.waiting = true;
+                        if (questions.length === 2) result.followingUp = true;
+                    }
+                } else if (firstQuestion) result.missing = true;
+                frame = requestAnimationFrame(sample);
+            }
+            sample();
+            window.finishSendFrameCheck = () => {
+                cancelAnimationFrame(frame);
+                delete window.finishSendFrameCheck;
+                return result;
+            };
+        });
+        let frames;
+        try {
+            for (const [prompt, answer] of turns) await send(prompt, answer);
+        } finally {
+            frames = await browser.execute(() => window.finishSendFrameCheck?.());
+        }
+        assert.ok(frames, 'The document was replaced while sending');
+        assert.ok(frames.waiting && frames.followingUp, 'Both pending turns must be sampled');
+        assert.equal(frames.missing, false, 'The composer or existing messages disappeared');
+        assert.ok(frames.shift <= 1, `The first question moved ${frames.shift} CSS pixels`);
     });
 });
