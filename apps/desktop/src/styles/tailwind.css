@@ -417,7 +417,8 @@
         scrollbar-gutter: stable both-edges;
     }
 
-    /* Split-preview cards align with their heading above; only the trailing edge reserves the thumb. */
+    /* A scrolling column keeps the same left edge as the heading, dialog padding or card
+     * title above it; only the trailing edge reserves the thumb. */
     .settings-scrollbar-start-aligned {
         scrollbar-gutter: stable;
     }

@@ -280,17 +280,24 @@
     --color-badge-foreground: var(--color-text-secondary);
     --color-option-key-selected: var(--color-ink-700);
     --color-option-key-selected-foreground: var(--color-ui-50);
-    /* Capability tags use unmixed palette colours for a clean tint and readable ink. */
+    /* Capability tags use unmixed palette colours for a clean tint and readable ink.
+     * A toggle chip that is on wears the same tint and steps one ramp stop darker on
+     * hover, so an enabled chip never becomes a second, darker control fill. */
     --color-badge-blue: var(--color-blue-50);
     --color-badge-blue-foreground: var(--color-blue-700);
+    --color-badge-blue-hover: var(--color-blue-100);
     --color-badge-green: var(--color-green-50);
     --color-badge-green-foreground: var(--color-green-700);
+    --color-badge-green-hover: var(--color-green-100);
     --color-badge-purple: var(--color-purple-50);
     --color-badge-purple-foreground: var(--color-purple-700);
+    --color-badge-purple-hover: var(--color-purple-100);
     --color-badge-orange: var(--color-orange-50);
     --color-badge-orange-foreground: var(--color-orange-700);
+    --color-badge-orange-hover: var(--color-orange-100);
     --color-badge-indigo: var(--color-indigo-50);
     --color-badge-indigo-foreground: var(--color-indigo-700);
+    --color-badge-indigo-hover: var(--color-indigo-100);
     --shadow-badge: inset 0 0 0 0.5px color-mix(in srgb, currentColor 6%, transparent);
     --color-scrollbar-thumb: var(--color-ink-600-a18);
     --color-scrollbar-thumb-hover: var(--color-ink-600-a38);

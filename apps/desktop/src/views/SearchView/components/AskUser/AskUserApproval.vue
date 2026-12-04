@@ -1,5 +1,6 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { onMounted, onUnmounted, ref, useId } from 'vue';
 
     import type { ToolApprovalDecisionRequest } from '@/app/api/tools/decisions';
@@ -23,6 +24,9 @@
     );
     const emit = defineEmits<{ decide: [requestId: string, approved: boolean] }>();
     const root = ref<HTMLElement | null>(null);
+    // The panel hides its scrollbar so the command keeps the same insets as the footer.
+    const body = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(body);
     const titleId = useId();
     const descriptionId = useId();
     let decided = false;
@@ -90,7 +94,13 @@
         class="composer-panel flex flex-col overflow-hidden font-serif outline-none"
         :style="{ maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px` }"
     >
-        <div class="custom-scrollbar-thin min-h-0 overflow-y-auto">
+        <div
+            ref="body"
+            data-scrollbar="hidden"
+            data-scroll-fade
+            class="min-h-0 overflow-y-auto"
+            :style="scrollFadeStyle"
+        >
             <div class="flex items-start gap-3 px-6 pt-5 pb-4">
                 <span
                     class="-my-1 flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-neutral-soft text-text-secondary"
@@ -115,8 +125,10 @@
                 </div>
             </div>
             <div v-if="request.command" class="px-6">
+                <!-- One scroll owner: the panel body fades and scrolls, so the command
+                     never opens a second bar inside itself. -->
                 <CodeBlock variant="inset">
-                    <CodeSurface variant="plain" scrollable="short" :text="request.command" />
+                    <CodeSurface variant="plain" :text="request.command" />
                 </CodeBlock>
             </div>
         </div>

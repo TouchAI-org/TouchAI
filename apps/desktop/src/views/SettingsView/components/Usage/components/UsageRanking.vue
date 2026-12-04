@@ -140,7 +140,10 @@
 
             <div
                 v-else
-                :class="['settings-scrollbar overflow-y-auto', loading ? 'opacity-60' : '']"
+                :class="[
+                    'settings-scrollbar settings-scrollbar-start-aligned overflow-y-auto',
+                    loading ? 'opacity-60' : '',
+                ]"
                 :style="{ height: boxHeight }"
             >
                 <button

@@ -42,10 +42,12 @@ describe('user sees a code surface', () => {
 
         expect(classes).toContain('max-h-64');
         expect(classes).toContain('overflow-auto');
-        expect(classes).toContain('custom-scrollbar-thin');
     });
 
-    it('user gets the same scroll skin as the rest of the app when not scrollable', () => {
-        expect(mountCode().classes()).not.toContain('custom-scrollbar-thin');
+    it('user scrolling a long block relies on the app-wide scrollbar skin instead of a local one', () => {
+        for (const scrollable of [true, 'compact', 'short', false] as const) {
+            const classes = mountCode({ scrollable }).classes();
+            expect(classes.filter((name) => name.includes('scrollbar'))).toEqual([]);
+        }
     });
 });

@@ -21,8 +21,8 @@ export const Selection: Story = {
     render: () => ({
         components: { Badge },
         template: `<div class="flex items-center gap-2 p-4">
-            <Badge as="button" tone="strong" :active="true">全部时间</Badge>
-            <Badge as="button" tone="strong" :active="false">30天前</Badge>
+            <Badge as="button" tone="neutral" :active="true">全部时间</Badge>
+            <Badge as="button" tone="neutral" :active="false">30天前</Badge>
         </div>`,
     }),
 };

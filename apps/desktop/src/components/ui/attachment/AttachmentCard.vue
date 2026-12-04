@@ -161,11 +161,13 @@
     [data-attachment-content]:focus-visible [data-attachment-preview-mark] {
         opacity: 1;
     }
+    /* An inline tag sits inside one composer line, so it must stay shorter than the
+     * line box: 24px thumbnail plus 2px padding is 28px against a 32px line. */
     [data-attachment-card][data-inline] {
         width: auto;
         max-width: min(100%, calc(var(--spacing) * 64));
-        min-height: calc(var(--spacing) * 10);
-        padding: var(--spacing) calc(var(--spacing) * 2);
+        min-height: 0;
+        padding: calc(var(--spacing) / 2) calc(var(--spacing) * 2);
     }
     [data-inline] > [data-attachment-content] {
         display: inline-flex;
@@ -175,8 +177,8 @@
         border-radius: var(--radius-control);
     }
     [data-attachment-card][data-inline] [data-attachment-thumbnail] {
-        width: calc(var(--spacing) * 7);
-        height: calc(var(--spacing) * 7);
+        width: calc(var(--spacing) * 6);
+        height: calc(var(--spacing) * 6);
         border-radius: var(--radius-xs);
     }
     [data-attachment-card][data-image-layout] {

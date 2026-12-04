@@ -115,7 +115,7 @@
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
-                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-control bg-surface-sunken px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-text-heading select-text"
+                class="max-h-64 overflow-auto rounded-control bg-surface-sunken px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-text-heading select-text"
                 >{{ formattedInput }}</pre
             >
         </section>
@@ -148,7 +148,7 @@
                 data-no-i18n="true"
                 translate="no"
                 :class="[
-                    'custom-scrollbar-thin max-h-64 overflow-auto rounded-control px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap select-text',
+                    'max-h-64 overflow-auto rounded-control px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap select-text',
                     isError
                         ? 'bg-status-danger-surface text-status-danger'
                         : 'bg-surface-sunken text-text-heading',
@@ -168,7 +168,7 @@
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
-                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-control bg-status-danger-surface px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-status-danger select-text"
+                class="max-h-64 overflow-auto rounded-control bg-status-danger-surface px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-status-danger select-text"
                 >{{ error }}</pre
             >
         </section>
