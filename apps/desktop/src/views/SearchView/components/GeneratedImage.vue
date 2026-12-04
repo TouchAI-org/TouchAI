@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { Button } from '@components/ui/button';
-    import { onScopeDispose, ref, watch } from 'vue';
+    import { type ObjectDirective, onScopeDispose, ref, watch } from 'vue';
 
     import { type ModelAssetReference, useModelOperations } from '@/app/api/models/operations';
     import { t } from '@/i18n';
@@ -13,6 +13,12 @@
     const saving = ref(false);
     const saveFailed = ref(false);
     const attempt = ref(0);
+    const vReleaseSource: ObjectDirective<HTMLImageElement> = {
+        beforeUnmount(image) {
+            // WebKit can retain the original resource on detached image elements.
+            image.removeAttribute('src');
+        },
+    };
     let current = 0;
     onScopeDispose(() => {
         current++;
@@ -65,6 +71,7 @@
                 @click="expanded = !expanded"
             >
                 <img
+                    v-release-source
                     :src="src"
                     :alt="t('imageGeneration.original')"
                     :class="expanded ? 'max-h-none' : 'max-h-36'"
