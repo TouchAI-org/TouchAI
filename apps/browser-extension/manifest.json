@@ -1,0 +1,29 @@
+{
+    "manifest_version": 3,
+    "name": "TouchAI 知识库",
+    "version": "0.1.0",
+    "description": "把当前网页对象保存到本机 TouchAI 知识库。",
+    "permissions": [
+        "activeTab",
+        "scripting",
+        "storage",
+        "contextMenus",
+        "nativeMessaging"
+    ],
+    "background": {
+        "service_worker": "background.js",
+        "type": "module"
+    },
+    "action": {
+        "default_title": "保存当前对象到 TouchAI"
+    },
+    "optional_host_permissions": [
+        "https://linux.do/*",
+        "https://www.nodeseek.com/*",
+        "https://www.v2ex.com/*",
+        "https://x.com/*",
+        "https://www.youtube.com/*",
+        "https://youtu.be/*"
+    ],
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4vK/sMFb9s5q1JFJDPwj89wQHY8+lPZyqwR+fLiRxTEXKPguBXDdzKcndGVxXOLYnaJAMzUbmvBMAzg7YZugNB537xo038zjzC5dhTkTynjMIRNeUozNeUBV8jb9bYy+HP0/94mqeVtNyrvpHGqP7V9KmaKeMU2L7nIpBenK7Hc7KMd8VBqqLvp2XJaFuNkPAffKTuUkNoswWVsJPmDxg/wZbf4spkwbs1NPix6NpMpva0gAdJIuXPe9j8tg+9Xogk00XU0YzM2s3FNrTMOYPKl7PpBrXVQtWBVVgKEAy8dMdYibN1jhULzNWMjBtOhcnPdMTIBwgJ3Up30PeM2ISwIDAQAB"
+}

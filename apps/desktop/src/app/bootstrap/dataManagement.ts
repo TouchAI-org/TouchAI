@@ -121,6 +121,7 @@ const modeSchema = z.union([
                 computerUse: z.boolean(),
                 conversations: z.boolean(),
                 searchHistory: z.boolean(),
+                knowledge: z.boolean(),
             })
             .refine((selection) => Object.values(selection).some(Boolean)),
     }),

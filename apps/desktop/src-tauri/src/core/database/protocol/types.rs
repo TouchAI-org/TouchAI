@@ -79,6 +79,7 @@ impl DatabaseImportMode {
                 computer_use: self != Self::ChatOnly,
                 conversations: self != Self::SettingsOnly,
                 search_history: self != Self::SettingsOnly,
+                knowledge: self == Self::Full,
             },
         }
     }
@@ -94,6 +95,7 @@ impl DatabaseImportMode {
             || selection.computer_use
             || selection.conversations
             || selection.search_history
+            || selection.knowledge
         {
             Ok(())
         } else {
@@ -113,6 +115,7 @@ impl DatabaseImportMode {
             && (!requested.computer_use || available.computer_use)
             && (!requested.conversations || available.conversations)
             && (!requested.search_history || available.search_history)
+            && (!requested.knowledge || available.knowledge)
     }
 }
 
@@ -128,6 +131,7 @@ pub struct DatabaseBackupSelection {
     pub computer_use: bool,
     pub conversations: bool,
     pub search_history: bool,
+    pub knowledge: bool,
 }
 
 impl<'de> Deserialize<'de> for DatabaseBackupSelection {
@@ -143,6 +147,7 @@ impl<'de> Deserialize<'de> for DatabaseBackupSelection {
             tools: bool,
             conversations: bool,
             search_history: bool,
+            knowledge: Option<bool>,
             mcp: Option<bool>,
             browser: Option<bool>,
             web_search: Option<bool>,
@@ -172,6 +177,7 @@ impl<'de> Deserialize<'de> for DatabaseBackupSelection {
             computer_use,
             conversations: input.conversations,
             search_history: input.search_history,
+            knowledge: input.knowledge.unwrap_or(false),
         })
     }
 }

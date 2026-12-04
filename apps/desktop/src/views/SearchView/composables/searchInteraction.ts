@@ -25,6 +25,7 @@ import { useAskUserStore } from '@/stores/askUser';
 import { matchShortcut, normalizeLocalShortcutString } from '@/utils/shortcuts';
 
 import { createEmptyModelOverride } from '../components/SearchBar/types';
+import { knowledgeKeyboardOwner } from '../components/QuickSearchPanel/knowledgeKeyboard';
 import type {
     PendingRequest,
     SearchCursorContext,
@@ -1274,6 +1275,14 @@ export function createSearchKeydownHandler(
             !pendingToolApproval.value &&
             event.target instanceof Element &&
             event.target.closest('[data-image-controls]')
+        )
+            return;
+        if (
+            !pendingToolApproval.value &&
+            !getActiveOverlaySurface() &&
+            !modelDropdownState.value.isOpen &&
+            !sessionHistoryOverlayOpen.value &&
+            knowledgeKeyboardOwner(event)
         )
             return;
         const privacyTrigger =

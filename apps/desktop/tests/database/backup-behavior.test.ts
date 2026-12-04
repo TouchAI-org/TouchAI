@@ -103,6 +103,7 @@ describe('given a user selects a data backup destination', () => {
                 computerUse: false,
                 conversations: false,
                 searchHistory: false,
+                knowledge: false,
             },
         };
         await databaseBackup.exportDatabase(undefined, mode);

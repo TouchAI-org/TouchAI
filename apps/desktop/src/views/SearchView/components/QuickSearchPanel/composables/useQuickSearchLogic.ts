@@ -782,6 +782,7 @@ function useQuickSearchState(options: UseQuickSearchLogicOptions) {
         highlightedIndex,
         scrollRef,
         compact: options.compact,
+        forceList: computed(() => results.value.some((match) => match.result.kind === 'knowledge')),
         maxHeight: options.maxHeight,
     });
 

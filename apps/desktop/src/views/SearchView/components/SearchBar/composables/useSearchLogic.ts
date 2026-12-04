@@ -20,6 +20,11 @@ import {
     removeAttachmentTag,
     updateAttachmentTag,
 } from '../tags/attachment';
+import {
+    getKnowledgeCitations,
+    insertKnowledgeTag,
+    type KnowledgeCitationAttrs,
+} from '../tags/knowledge';
 import { getModelTag, insertModelTag, MODEL_TAG_NODE, removeModelTag } from '../tags/model';
 import { getSkillTags, insertSkillTag } from '../tags/skill';
 import {
@@ -224,6 +229,23 @@ export function useSearchInput(
         if (event.repeat) return true;
         completeFileReference();
         return true;
+    }
+
+    /**
+     * Replace the live `@` token, or insert at the caret, with one citation node. The
+     * transaction is separate from the file picker so undo restores both sides.
+     */
+    function insertKnowledgeCitation(attrs: KnowledgeCitationAttrs): boolean {
+        const ed = editor.value;
+        if (!ed?.isEditable || ed.view.composing) return false;
+        const trigger = fileAutocomplete.trigger.value;
+        const inserted = insertKnowledgeTag(
+            ed,
+            attrs,
+            trigger ? { from: trigger.from, to: trigger.to, token: trigger.token } : undefined
+        );
+        if (inserted) fileAutocomplete.reset();
+        return inserted;
     }
 
     function completeFileReference(resultIndex?: number): boolean {
@@ -1015,6 +1037,8 @@ export function useSearchInput(
         fileAutocomplete,
         fileInputActive,
         completeFileReference,
+        insertKnowledgeCitation,
+        getKnowledgeCitations,
         skillInputActive,
         selectedSkills,
         handleContainerMouseDown: dragging.handleContainerMouseDown,
