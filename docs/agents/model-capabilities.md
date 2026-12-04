@@ -92,6 +92,10 @@ flowchart TB
 - Given an OpenAI file with a provider-reported expiry, when the same attachment
   is used after that expiry, then the connection uploads it again rather than
   replaying a stale reference. Upload purpose, bytes and cancellation stay intact.
+- Given a Google file still processing, when 10 seconds elapse, then upload waits
+  within a 60-second processing budget with 2-second polls, and cancellation stops
+  further lookups. Permanent HTTP refusal disables repeated upload attempts on
+  this connection. Credentials are not copied to another origin's upload session.
 
 ## Ownership
 
@@ -163,7 +167,7 @@ similarly named API.
 | Existing owner | SDK capability checked | Decision and migration gate |
 | --- | --- | --- |
 | `providers/attachments.ts`: OpenAI uploads | `uploadFile` + `createOpenAI().files()` | Reuse now. SDK owns multipart encoding, response validation and reported expiry. Keep connection-bound fetch/cache, `user_data` purpose, fallback classification and cancellation. No provider-retention override is sent. |
-| Same owner: Google uploads | `createGoogleGenerativeAI().files()` | Candidate, not a drop-in. SDK upload-init/finalize errors put status in text, not a structured status field; permanent refusal currently disables subsequent uploads for the connection instance. SDK polls `PROCESSING` at 2 s / 5 min by default versus 500 ms / 20-lookups (network time is additional). Options cover timing, not error parity. SDK expiry lives in Google metadata, and finalize does not copy API credentials to the returned upload URL. Preserve expiry mapping and validate gateway response shapes and credential boundaries. |
+| Same owner: Google uploads | `uploadFile` + `createGoogleGenerativeAI().files()` | Reused with the approved 2 s / 60 s processing policy. A thin fetch adapter retains numeric HTTP status because SDK init/finalize errors omit it. Preserve connection-level suppression, metadata expiry and active-file checks; SDK owns resumable transfer and cancellable polling. Credentials are not copied to a cross-origin upload URL. |
 | `encoding/reasoning/*` | Top-level `reasoning` and provider capability catalogs | Next protocol migration candidate. SDK unsupported effort levels round down first; TouchAI rounds up first. SDK has no portable `ultra`, and its token-budget mapping differs from local fixed/range budgets. These are product choices below, not mandatory legacy behavior. Preserve custom gateway overrides, encrypted replay and the inclusive output ceiling. Explicit provider effort/budget fields override corresponding portable fields; summary/display options can coexist. |
 | `streaming/stream.ts` and `responsesStream.ts` | `streamText`, `extractReasoningMiddleware`, `parsePartialJson` | SDK already decodes standard streams. Keep the neutral projection and signed metadata. Tag-extraction middleware cannot replace the nonstandard `response.reasoning_text.delta` gateway rewrite; the OpenAI adapter still only handles summary events. Tool-argument fallback requires gateway regression parity before deletion. Desktop widget partial JSON already uses SDK parsing. |
 | `providers/base.ts` stream lifetime | `experimental_streamTextLowMemory` | Candidate for measured single-consumer optimization, not a proven leak fix. It still collects content when tools, tool choice or OTel integrations require it; TouchAI uses those paths. Validate early return, error, cancellation, usage, signatures and actual native memory before switching. |

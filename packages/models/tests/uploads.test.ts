@@ -34,6 +34,7 @@ const image = (overrides: Partial<Extract<Media, { type: 'image' }>> = {}): Medi
 });
 
 function fixture(driver: ProviderDriver = 'openai') {
+    const controller = new AbortController();
     const fetch = vi.fn<typeof globalThis.fetch>();
     const cache = new Map<string, RemoteRefRecord>();
     const touched: string[] = [];
@@ -60,7 +61,7 @@ function fixture(driver: ProviderDriver = 'openai') {
     const context: Context = {
         driver,
         modelId: 'fixture-model',
-        signal: new AbortController().signal,
+        signal: controller.signal,
         apiKey: 'fixture-key',
         customHeaders: {},
         fetch,
@@ -79,6 +80,7 @@ function fixture(driver: ProviderDriver = 'openai') {
         touched,
         diagnostics,
         host,
+        controller,
         encode: (part: Media = pdf()) =>
             buildModelMessages({
                 providerDriver: driver,
@@ -92,7 +94,8 @@ function fixture(driver: ProviderDriver = 'openai') {
 function uploadStart(url: string | null = 'https://upload.example.test/session'): Response {
     return new Response(null, { headers: url ? { 'x-goog-upload-url': url } : {} });
 }
-const googleFile = (file: Record<string, unknown>) => Response.json({ file });
+const googleFile = (file: Record<string, unknown>) =>
+    Response.json({ file: { mimeType: 'image/png', ...file } });
 const remote = (value: Awaited<ReturnType<ReturnType<typeof fixture>['encode']>>) =>
     value.transport[0]?.transportMode === 'provider-file-ref';
 
@@ -261,6 +264,28 @@ describe('given a connection-bound cache and the actual message transport policy
 });
 
 describe('given Google resumable upload and bounded processing', () => {
+    it('user keeps upload credentials on the API origin while the returned session receives only file bytes', async () => {
+        const input = fixture('google');
+        input.fetch.mockResolvedValueOnce(uploadStart()).mockResolvedValueOnce(
+            googleFile({
+                name: 'files/abc',
+                uri: 'https://files.example.test/abc',
+                state: 'ACTIVE',
+            })
+        );
+        expect(remote(await input.encode(image()))).toBe(true);
+        const [start, finish] = input.fetch.mock.calls;
+        expect(new Headers(start?.[1]?.headers).get('x-goog-api-key')).toBe('fixture-key');
+        expect(JSON.parse(String(start?.[1]?.body))).toEqual({
+            file: { display_name: 'chart.png' },
+        });
+        expect(String(finish?.[0])).toBe('https://upload.example.test/session');
+        expect(new Headers(finish?.[1]?.headers).get('x-goog-api-key')).toBeNull();
+        expect(new Uint8Array(finish?.[1]?.body as Uint8Array)).toEqual(
+            new Uint8Array(Buffer.from('iVBORw0KGgo=', 'base64'))
+        );
+    });
+
     it('user gets a processed remote URL and expiry from the actual upload protocol', async () => {
         const input = fixture('google');
         input.fetch.mockResolvedValueOnce(uploadStart()).mockResolvedValueOnce(
@@ -290,18 +315,56 @@ describe('given Google resumable upload and bounded processing', () => {
             .mockResolvedValueOnce(uploadStart())
             .mockResolvedValueOnce(googleFile({ name: 'files/pending', state: 'PROCESSING' }))
             .mockResolvedValueOnce(
-                googleFile({
+                Response.json({
                     name: 'files/pending',
                     uri: 'https://files.example.test/ready',
+                    mimeType: 'image/png',
                     state: 'ACTIVE',
                 })
             );
         const encoded = input.encode(image());
-        await vi.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(input.fetch).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1);
         expect(JSON.stringify((await encoded).messages)).toContain(
             'https://files.example.test/ready'
         );
         expect(input.cache.get('opaque-image')?.expiresAt).toBeNull();
+    });
+
+    it('user cancels a file still processing and no reference or later status request survives', async () => {
+        vi.useFakeTimers();
+        const input = fixture('google');
+        input.fetch
+            .mockResolvedValueOnce(uploadStart())
+            .mockResolvedValueOnce(googleFile({ name: 'files/pending', state: 'PROCESSING' }));
+        const encoded = input.encode(image());
+        const outcome = encoded.then(
+            () => 'completed',
+            (error: unknown) => error
+        );
+        await vi.advanceTimersByTimeAsync(1000);
+        input.controller.abort();
+        expect(await outcome).toMatchObject({ name: 'AbortError' });
+        await vi.advanceTimersByTimeAsync(65_000);
+        expect(input.fetch).toHaveBeenCalledTimes(2);
+        expect(input.cache.size).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('user avoids repeated rejected finalization without parsing provider error text', async () => {
+        const input = fixture('google');
+        input.fetch
+            .mockResolvedValueOnce(uploadStart())
+            .mockResolvedValueOnce(
+                new Response('opaque response without an error keyword', { status: 403 })
+            );
+        expect(remote(await input.encode(image()))).toBe(false);
+        expect(remote(await input.encode(image()))).toBe(false);
+        expect(input.fetch).toHaveBeenCalledTimes(2);
+        expect(input.diagnostics).toEqual([
+            { kind: 'upload-fallback', driver: 'google', statusCode: 403, disabled: true },
+        ]);
     });
 
     it.each([
@@ -345,7 +408,7 @@ describe('given Google resumable upload and bounded processing', () => {
                 .mockResolvedValueOnce(googleFile({ name: 'files/pending', state: 'PROCESSING' }));
             input.fetch.mockImplementation(async () => reply.clone());
             const encoded = input.encode(image());
-            await vi.advanceTimersByTimeAsync(11_000);
+            await vi.advanceTimersByTimeAsync(65_000);
             expect(remote(await encoded)).toBe(false);
             expect(input.cache.size).toBe(0);
         }
@@ -364,11 +427,20 @@ describe('given Google resumable upload and bounded processing', () => {
         const input = fixture('google');
         input.fetch
             .mockResolvedValueOnce(uploadStart())
+            .mockResolvedValueOnce(googleFile({ name: 'files/stuck', state: 'PROCESSING' }))
             .mockImplementation(async () =>
-                googleFile({ name: 'files/stuck', state: 'PROCESSING' })
+                Response.json({
+                    name: 'files/stuck',
+                    uri: 'https://files.example.test/stuck',
+                    mimeType: 'image/png',
+                    state: 'PROCESSING',
+                })
             );
         const encoded = input.encode(image());
         await vi.advanceTimersByTimeAsync(11_000);
+        expect(input.cache.size).toBe(0);
+        expect(input.diagnostics).toEqual([]);
+        await vi.advanceTimersByTimeAsync(54_000);
         expect(remote(await encoded)).toBe(false);
         expect(input.cache.size).toBe(0);
         expect(vi.getTimerCount()).toBe(0);
