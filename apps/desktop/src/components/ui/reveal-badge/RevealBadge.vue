@@ -35,7 +35,10 @@
             :animate="{ opacity: expanded ? 1 : 0 }"
             :transition="transitions.fast"
         />
-        <span class="relative flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+        <span
+            class="relative flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-provider-logo-surface"
+            aria-hidden="true"
+        >
             <img
                 v-if="iconSrc && !imageFailed"
                 :src="iconSrc"

@@ -745,9 +745,9 @@ Settings tool logs share a search field and one status select. Execution and app
 states remain filterable without laying every internal state out as a row of tabs.
 Model groups use their titles and spacing as separators, without a horizontal rule.
 
-Search provider tags use the shared `ui/reveal-badge`: the provider logo at rest,
-with its name and neutral surround revealing on hover or keyboard focus. Motion for
-Vue animates the label width; the logo keeps its size and left-hand slot. The log's
+Search provider tags use the shared `ui/reveal-badge`. The logo sits on a white
+circle at rest and keeps that circle when hover or keyboard focus reveals the name
+on its neutral background. Motion for Vue animates the label width. The log's
 flex layout spends free space first, then truncates the summary while preserving
 the duration. Centre the badge vertically with the log text rather than aligning its
 image baseline to the text baseline. Provider logos share one asset mapping with

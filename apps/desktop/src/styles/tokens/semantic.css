@@ -35,6 +35,7 @@
     --color-canvas-sunken: var(--color-ui-200);
     --color-surface-raised: var(--color-ui-50);
     --color-surface-floating: var(--color-ui-50);
+    --color-provider-logo-surface: var(--color-white);
     --color-metric-card: var(--color-ui-50);
     --color-metric-surface: var(--color-ui-100);
     --color-surface-sunken: var(--color-ui-200);

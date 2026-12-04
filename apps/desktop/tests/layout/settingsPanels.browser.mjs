@@ -84,6 +84,24 @@ async function render(page) {
     await page.evaluate(() => document.fonts.ready);
     assert.deepEqual(errors, [], 'The settings fixture must render without runtime errors');
 }
+
+async function assertWhiteLogoDisc(badge) {
+    const screenshot = await badge.screenshot({ scale: 'css' });
+    const [rim, corner] = await badge.page().evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        context.drawImage(image, 0, 0);
+        const pixel = (x, y) => Array.from(context.getImageData(x, y, 1, 1).data);
+        return [pixel(image.height / 2, 1), pixel(image.height - 1, 0)];
+    }, screenshot.toString('base64'));
+    // Fractional positions can antialias the outer pixel of the disc.
+    const isWhite = ([r, g, b, a]) => Math.min(r, g, b) >= 253 && a === 255;
+    assert.ok(isWhite(rim), `Expected a white backing under the logo, got ${rim}`);
+    assert.ok(!isWhite(corner), 'The white backing must stay circular as the name expands');
+}
+
 if (process.env.TOUCHAI_LAYOUT_OUTPUT) {
     await writeFile(
         `${process.env.TOUCHAI_LAYOUT_OUTPUT}/settings-panels.html`,
@@ -408,6 +426,7 @@ try {
                             };
                         });
                     const before = await read();
+                    await assertWhiteLogoDisc(badge);
                     assert.ok(before.width <= 21, JSON.stringify(before));
                     assert.ok(
                         Math.abs(before.iconCenterY - before.timeCenterY) <= 0.5,
@@ -434,6 +453,7 @@ try {
                         name
                     );
                     const after = await read();
+                    await assertWhiteLogoDisc(badge);
                     assert.ok(after.width > before.width + 40);
                     assert.equal(after.icon, before.icon);
                     assert.ok(Math.abs(after.iconCenterY - after.timeCenterY) <= 0.5);
@@ -480,6 +500,7 @@ try {
                         .getAttribute('data-expanded'),
                     'true'
                 );
+                await assertWhiteLogoDisc(keyboardTrigger.locator('[data-slot="reveal-badge"]'));
                 if (process.env.TOUCHAI_LAYOUT_OUTPUT)
                     await page.screenshot({
                         path: `${process.env.TOUCHAI_LAYOUT_OUTPUT}/provider-badge-${width}.png`,
