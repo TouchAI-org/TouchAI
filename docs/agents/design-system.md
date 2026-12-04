@@ -88,6 +88,9 @@ Settings scrollports reserve native `stable both-edges` gutters. Fixed headers a
 footers use `settings-scroll-gutter` to match their scrollport; do not compensate
 with right-only padding or ResizeObserver writes. Hidden outer scrollbars reserve
 no space. The same rule covers tool sub-tabs, skills, rankings and nested lists.
+The privacy record's two-column comparison is the exception: its nested viewport
+reserves only the trailing gutter so its cards keep the same left edge as the record
+heading above.
 User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
 to remain distinct against the paper canvas. Filled form inputs use light tea
 (`#f3f2ee`) within white panels.
@@ -129,6 +132,9 @@ do not turn the log entry into a tool card. Markdown fences are rendered by mark
 outside Vue; they resolve to the same `--color-code-surface`, 13px mono and 1.65 line
 height, and add the language/copy header. Fences without a language show the localized
 plain text label. Tool output can remain headerless.
+Privacy record comparison panes use the pure-white `surface-elevated` role above the
+warm-white expansion shell. Protected values use the same underlined treatment as
+the conversation and do not add another hover detail control.
 
 Do not reintroduce a 1px border, `border-card-border`, `border-status-*-border` or
 `border-row-selected-border`; they were removed when the hairline replaced them.
@@ -298,8 +304,11 @@ below the same title bar and account for the floating window gutter. Content por
 escape scrolling ancestors, wrap long paths and constrain their height. Nested control
 state stays intact: tooltip state uses `data-tooltip-state`, leaving `data-state` to
 switches and other controls. `aria-description` preserves each hint for assistive tools.
-Conversation hover surfaces use the reading frame as their collision boundary, so source
-previews flip above links near the bottom instead of covering the composer.
+Conversation hover surfaces share the conversation container's tooltip collision area,
+below the toolbar and above the composer. The area is a pointer-transparent positioning
+reference, not a layout element. Tooltips and source previews use the same boundary;
+they must not override it with the whole window. Floating UI owns flipping and shifting,
+including hints triggered from controls above or below that area.
 
 A single listener set dismisses open and pending hints on window blur, hiding, leaving
 the window, navigation, resizing, scrolling outside the hint or Escape. Hidden triggers
@@ -331,8 +340,11 @@ The conversation starts 56px below the 48px toolbar fade.
 Its viewport ends with 40px of padding; a settled message's 16px trailing gap makes
 the space before the full-width composer match the 56px above a short reply.
 While waiting for the first reply, measure the upper inset from the toolbar's bottom
-edge to the user bubble and the lower inset from the work header to the composer.
-Both gaps are 24px. Show activity where it happens: executing tool labels and live
+edge to the user bubble and the lower inset from the loading indicator to the composer.
+Both gaps are 24px. The three-dot indicator is visible only while waiting for the first
+reply part. Reasoning, tool calls, approval, compaction or answer text replace it;
+later pauses between tools do not bring it back. Empty text chunks keep it visible.
+Retry status stays in the work header. Show activity where it happens: executing tool labels and live
 thoughts share the same text sweep. Output, approval prompts and settled labels stay
 still. Reduced motion keeps the labels readable without animation. A retry uses the
 existing work header; do not add another progress row beneath the answer.

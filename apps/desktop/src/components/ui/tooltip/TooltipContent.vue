@@ -21,7 +21,7 @@
 
     import { cn } from '@/lib/utils';
 
-    import { tooltipBoundary, tooltipPositioning, tooltipSurfaceClass } from './presentation';
+    import { tooltipPositioning, tooltipPresentation, tooltipSurfaceClass } from './presentation';
 
     interface Props extends TooltipContentProps {
         class?: HTMLAttributes['class'];
@@ -34,7 +34,9 @@
 
     const emits = defineEmits<TooltipContentEmits>();
     const root = injectTooltipRootContext();
-    const boundary = computed(() => tooltipBoundary(root.trigger.value));
+    const presentation = computed(() =>
+        tooltipPresentation(root.trigger.value, props.collisionBoundary, props.hideWhenDetached)
+    );
 
     const delegatedProps = computed(() => {
         const delegated = { ...props };
@@ -49,7 +51,8 @@
     <TooltipPortal>
         <TooltipContent
             v-bind="{ ...$attrs, ...forwarded }"
-            :collision-boundary="props.collisionBoundary ?? boundary"
+            :collision-boundary="presentation.collisionBoundary"
+            :hide-when-detached="presentation.hideWhenDetached"
             data-slot="tooltip-content"
             data-no-i18n="true"
             prioritize-position

@@ -233,7 +233,7 @@ const analytics: ProductAnalytics = {
     runResultAction: (_action, run) => run(),
 };
 
-export function providePreviewCapabilities(): void {
+export function providePreviewCapabilities(privacy: Partial<PrivacyApi> = {}): void {
     const pinia = createPinia();
     setActivePinia(pinia);
     onScopeDispose(() => disposePinia(pinia));
@@ -249,6 +249,7 @@ export function providePreviewCapabilities(): void {
         subscribeReview: () => noop,
         selectPrivacyAnnotations: () => [],
         selectRestoredPrivacyAnnotations: () => [],
+        ...privacy,
     });
     provide(productAnalyticsApiKey, analytics);
     provide<Pick<SearchWindowApi, 'openSettingsWindow'>>(searchWindowApiKey, {

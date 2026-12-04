@@ -1,8 +1,14 @@
 <script setup lang="ts">
+    import { HoverCardRoot, HoverCardTrigger } from 'reka-ui';
     import { computed, ref } from 'vue';
 
     import { createTextPart, type SessionMessage } from '@/app/api/agent/history';
+    import {
+        DEFAULT_PRIVACY_FILTER_SETTINGS,
+        type PrivacyReviewAnnotation,
+    } from '@/app/api/privacy';
     import { Button } from '@/components/ui/button';
+    import { HoverTooltipContent, Tooltip } from '@/components/ui/tooltip';
     import { setLocale } from '@/i18n';
     import { useAskUserStore } from '@/stores/askUser';
     import AskUserPanel from '@/views/SearchView/components/AskUser/AskUserPanel.vue';
@@ -16,10 +22,34 @@
         width?: number;
         short?: boolean;
         waiting?: boolean;
+        privacy?: boolean;
+        tooltipFixtures?: boolean;
         previousTurns?: number;
         request?: 'approval' | 'questions';
     }>();
-    providePreviewCapabilities();
+    const protectedText = '请联系 ada@example.test';
+    const annotation: PrivacyReviewAnnotation = {
+        messageId: 1,
+        textHash: '',
+        start: 4,
+        end: protectedText.length,
+        original: 'ada@example.test',
+        placeholder: '{{EMAIL_0000000000000001}}',
+        kind: 'email',
+        rule: { id: 'email' },
+    };
+    providePreviewCapabilities(
+        props.privacy
+            ? {
+                  getPrivacyFilterSettings: () => ({
+                      ...DEFAULT_PRIVACY_FILTER_SETTINGS,
+                      enabled: true,
+                  }),
+                  selectPrivacyAnnotations: (_id, text) =>
+                      text === protectedText ? [annotation] : [],
+              }
+            : {}
+    );
     setLocale('zh-CN');
     const requestMaxHeight = resolveAskUserMaxHeight(660, 60);
     const askUser = useAskUserStore();
@@ -71,7 +101,13 @@
         ...Array.from({ length: 8 }, () => '查找资料、整理要点，并保留可以回溯的来源。\n'),
     ].join('\n');
     const messages: SessionMessage[] = [
-        { id: 'user-1', role: 'user', content: '你能干什么', parts: [], timestamp: 1 },
+        {
+            id: 'user-1',
+            role: 'user',
+            content: props.privacy ? protectedText : '你能干什么',
+            parts: [],
+            timestamp: 1,
+        },
         {
             id: 'assistant-1',
             role: 'assistant',
@@ -144,7 +180,39 @@
                 maxWidth: '100%',
             }"
         >
-            <div data-testid="conversation-panel-host" class="isolate min-h-0 flex-1">
+            <div data-testid="conversation-panel-host" class="relative isolate min-h-0 flex-1">
+                <div
+                    data-tooltip-conversation-boundary
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                />
+                <div v-if="tooltipFixtures" class="pointer-events-none absolute inset-0 z-200">
+                    <Tooltip as-child text="会话顶部提示">
+                        <Button
+                            data-testid="conversation-top-tooltip-trigger"
+                            class="pointer-events-auto absolute top-14 left-1/2 -translate-x-1/2"
+                            size="sm"
+                        >
+                            Top
+                        </Button>
+                    </Tooltip>
+                    <HoverCardRoot :open-delay="0" :close-delay="0">
+                        <HoverCardTrigger as-child>
+                            <Button
+                                data-testid="conversation-source-tooltip-trigger"
+                                class="pointer-events-auto absolute bottom-2 left-1/2 -translate-x-1/2"
+                                size="sm"
+                            >
+                                Source
+                            </Button>
+                        </HoverCardTrigger>
+                        <HoverTooltipContent side="bottom" align="center">
+                            <span data-testid="conversation-source-tooltip-content">
+                                来源预览内容
+                            </span>
+                        </HoverTooltipContent>
+                    </HoverCardRoot>
+                </div>
                 <ConversationPanel
                     :messages="visibleMessages"
                     :is-loading="Boolean(waiting) || followUp !== 'idle'"
@@ -156,6 +224,15 @@
             </div>
             <SearchInputPreview conversation>
                 <template #overlay>
+                    <Tooltip v-if="tooltipFixtures" as-child text="输入区提示">
+                        <Button
+                            data-testid="composer-tooltip-trigger"
+                            class="absolute top-2 right-12 z-200"
+                            size="sm"
+                        >
+                            Composer
+                        </Button>
+                    </Tooltip>
                     <div
                         v-if="askUser.current"
                         class="composer-overlay"

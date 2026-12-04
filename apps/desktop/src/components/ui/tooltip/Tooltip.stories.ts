@@ -74,3 +74,26 @@ export const CompactWindow: Story = {
         template: `<div class="p-24"><section data-tooltip-boundary="window" data-testid="tooltip-window" class="flex h-15 w-80 items-center overflow-hidden rounded-window bg-background px-4"><Tooltip as-child text="切换模型"><Button data-testid="compact-trigger" size="icon-md">M</Button></Tooltip></section></div>`,
     }),
 };
+
+/** A tooltip outside a conversation must not inherit another window's conversation boundary. */
+export const UnrelatedConversationBoundary: Story = {
+    render: () => ({
+        components: { Tooltip, Button },
+        template: `
+            <div class="p-12">
+                <div class="search-view-container pointer-events-none fixed top-0 right-full h-40 w-80">
+                    <div data-tooltip-conversation-boundary class="absolute inset-x-0 top-12 bottom-0" />
+                </div>
+                <section
+                    data-tooltip-boundary="window"
+                    data-testid="settings-boundary"
+                    class="flex h-52 w-80 items-center justify-center rounded-window bg-background"
+                >
+                    <Tooltip as-child text="设置项提示">
+                        <Button data-testid="outside-conversation-trigger">Outside</Button>
+                    </Tooltip>
+                </section>
+            </div>
+        `,
+    }),
+};

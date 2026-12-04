@@ -176,6 +176,11 @@ async function readTooltipLayout(markerSelector = userMarkerSelector) {
                 focusVisible: marker.matches(':focus-visible'),
             },
             card: card.getBoundingClientRect().toJSON(),
+            toolbar: card.querySelector('.toolbar-fade-overlay').getBoundingClientRect().toJSON(),
+            composer: card
+                .querySelector('[data-testid="search-bar"]')
+                .getBoundingClientRect()
+                .toJSON(),
             viewport: { width: innerWidth, height: innerHeight },
             rowCount: tooltip.firstElementChild.children.length,
         };
@@ -193,7 +198,7 @@ function assertMarkerFrameless({ marker }) {
 }
 
 function assertTooltipFits(layout) {
-    const { tooltip, card } = layout;
+    const { tooltip, card, toolbar, composer } = layout;
     assertMarkerFrameless(layout);
     assertVisible(layout.rowCount === 2, 'The tooltip does not have exactly two compact rows.');
     assertVisible(layout.contentFits, 'The tooltip content overflows its floating surface.');
@@ -212,6 +217,10 @@ function assertTooltipFits(layout) {
     assertVisible(
         layout.underline.thickness > 0 && layout.underline.thickness < 1,
         'The annotation underline is not a hairline.'
+    );
+    assertVisible(
+        tooltip.top >= toolbar.bottom && tooltip.bottom <= composer.top,
+        `The privacy hint covers conversation controls: ${JSON.stringify({ tooltip, toolbar, composer })}`
     );
     assertVisible(
         tooltip.left >= card.left - 1 &&

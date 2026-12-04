@@ -34,6 +34,7 @@
     --color-canvas: var(--color-ui-50);
     --color-canvas-sunken: var(--color-ui-200);
     --color-surface-raised: var(--color-ui-50);
+    --color-surface-elevated: var(--color-ui-0);
     --color-surface-floating: var(--color-ui-50);
     --color-metric-card: var(--color-ui-50);
     --color-metric-surface: var(--color-ui-100);
@@ -46,7 +47,6 @@
     --color-surface-neutral-soft: var(--color-ui-gray-50);
     --color-surface-neutral: var(--color-ui-gray-100);
     --color-settings-surface: var(--color-ui-50);
-    --color-privacy-mark: var(--color-annotation-100);
     --color-metric-detail: var(--color-text-tertiary);
     --color-metric-warning: var(--color-warning-700);
 

@@ -227,10 +227,73 @@ describe('user waits for a streaming answer', () => {
         expect(wrapper.findAll('.tool-call')).toHaveLength(1);
         expect(wrapper.text()).toBe(wrapper.get('[data-run-process]').text());
     });
-    it('user waiting for the first part sees only the existing work header', () => {
+    it('user waiting for the first part sees loading until the first answer arrives', async () => {
         const wrapper = render({ isStreaming: true });
         expect(wrapper.get('[data-run-process]').attributes('aria-busy')).toBe('true');
-        expect(wrapper.text()).toBe(wrapper.get('[data-run-row]').text());
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [{ id: 'reply', type: 'text', content: 'First answer' }],
+            },
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        expect(wrapper.get('.markdown').text()).toBe('First answer');
+    });
+
+    it('user receiving an empty text chunk still sees loading until content becomes visible', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [{ id: 'empty', type: 'text', content: ' ' }],
+        });
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+    });
+
+    it.each<SessionMessage['parts']>([
+        [
+            {
+                id: 'reason',
+                type: 'reasoning',
+                content: 'Thinking through the question',
+                isStreaming: true,
+            },
+        ],
+        [{ id: 'reason', type: 'reasoning', content: '', isStreaming: true }],
+        [
+            {
+                id: 'tool',
+                type: 'tool_call',
+                toolCall: { ...toolCall('call-1', 'builtin__bash'), status: 'executing' },
+            },
+        ],
+        [{ id: 'tool', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],
+        [
+            {
+                id: 'hidden-tool',
+                type: 'tool_call',
+                toolCall: { ...toolCall('call-2', 'builtin__show_widget'), status: 'executing' },
+            },
+        ],
+    ])(
+        'user receiving reasoning or tool activity sees loading disappear and stay gone between steps (%#)',
+        async (...parts) => {
+            const wrapper = render({ isStreaming: true });
+            expect(wrapper.find('[role="status"]').exists()).toBe(true);
+            await wrapper.setProps({ message: { ...wrapper.props('message'), parts } });
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        }
+    );
+
+    it.each([
+        { isCancelled: true },
+        { isError: true },
+        { isStreaming: false },
+        { statusText: 'Retrying (2/5)' },
+    ])('user whose request stops or enters retry sees no initial loading (%#)', async (state) => {
+        const wrapper = render({ isStreaming: true });
+        expect(wrapper.find('[role="status"]').exists()).toBe(true);
+        await wrapper.setProps({ message: { ...wrapper.props('message'), ...state } });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
     });
 });
 

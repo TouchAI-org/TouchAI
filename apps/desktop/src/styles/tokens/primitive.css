@@ -85,6 +85,7 @@
 
     /* ── Interface neutrals ──────────────────────────────────────────────── */
     /* White and tea anchor one neutral ladder for surfaces and interaction states. */
+    --color-ui-0: #ffffff;
     --color-ui-50: #fbfbfa;
     --color-ui-100: #f7f7f4;
     --color-ui-200: #f3f2ee;
@@ -96,7 +97,6 @@
     --color-ui-800: #d6d5ce;
     --color-ui-gray-50: #f1f1ef;
     --color-ui-gray-100: #eaeae7;
-    --color-annotation-100: #f2efec;
     --color-ui-paper: #f7f6f2;
 
     /* Compatibility aliases still consumed by conversation chrome. */
