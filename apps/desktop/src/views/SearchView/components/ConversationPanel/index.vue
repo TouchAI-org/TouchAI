@@ -65,51 +65,31 @@
             @state-change="handleScrollerStateChange"
             @content-resize="handleContentResize"
         >
-            <div
-                v-for="message in messagesWithoutVirtualization"
-                :key="message.id"
-                :data-message-id="message.id"
-                :data-message-role="message.role"
-                :data-message-scroller-item="message.id"
-            >
-                <MessageItem
-                    :message="message"
-                    :editing="message.id === editingPendingMessageId"
-                    :actions-disabled="
-                        Boolean(editingPendingMessageId) && message.id !== editingPendingMessageId
-                    "
-                    @regenerate="handleRegenerateMessage"
-                    @pending-action="handlePendingAction"
-                />
-            </div>
-            <!-- virtua binds scrollRef on mount; wait for the actual scrolling viewport. -->
+            <!-- Virtua reads scrollRef on the first animation frame; render the rows for the initial window measurement. -->
             <Virtualizer
-                v-if="virtualizeMessages && scrollViewport"
-                :key="conversationMessages[0]?.id"
+                :key="firstRowKey"
                 ref="messageVirtualizer"
                 :data="conversationMessages"
-                :scroll-ref="scrollViewport"
+                :scroll-ref="scrollViewport ?? undefined"
                 :buffer-size="Math.max(200, viewportHeight)"
-                :keep-mounted="navigationMountedIndexes"
+                :keep-mounted="mountedIndexes"
+                :item-props="messageRowProps"
+                :style="
+                    virtualizeMessages ? undefined : { height: 'auto', contain: 'layout style' }
+                "
                 @resize="scheduleNavigationMeasure"
             >
                 <template #default="{ item }">
-                    <div
-                        :data-message-id="item.id"
-                        :data-message-role="item.role"
-                        :data-message-scroller-item="item.id"
-                    >
-                        <MessageItem
-                            :message="item"
-                            :editing="item.id === editingPendingMessageId"
-                            :actions-disabled="
-                                Boolean(editingPendingMessageId) &&
-                                item.id !== editingPendingMessageId
-                            "
-                            @regenerate="handleRegenerateMessage"
-                            @pending-action="handlePendingAction"
-                        />
-                    </div>
+                    <MessageItem
+                        :key="rowKeys.get(item.id)"
+                        :message="item"
+                        :editing="item.id === editingPendingMessageId"
+                        :actions-disabled="
+                            Boolean(editingPendingMessageId) && item.id !== editingPendingMessageId
+                        "
+                        @regenerate="handleRegenerateMessage"
+                        @pending-action="handlePendingAction"
+                    />
                 </template>
             </Virtualizer>
             <VueDraggable
@@ -217,6 +197,7 @@
     } from './navigationAnchor';
     import { provideOutputGrowth } from './outputDisclosure';
     import { buildConversationDisplayMessages, toPendingSessionMessage } from './pendingMessages';
+    import { conversationRowKeys } from './rowKeys';
 
     defineOptions({
         name: 'SearchConversationPanel',
@@ -272,21 +253,35 @@
     const scrollViewport = ref<HTMLElement | null>(null);
     const viewportHeight = ref(0);
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
-    const outputGrowth = provideOutputGrowth(
-        () => props.messages[0]?.id,
-        () => props.autoCollapseContentHeight,
-        getContentHeight
-    );
-    // Switching lists remounts the cards, which would fold held details before the window is full.
-    const virtualizeMessages = computed(
-        () => !outputGrowth.holding.value && displayMessages.value.length >= 12
-    );
     const displayMessages = computed<SessionMessage[]>(() =>
         buildConversationDisplayMessages(props.messages, props.pendingMessages)
     );
     const conversationMessages = computed(() =>
         displayMessages.value.filter((message) => message.pendingDelivery !== 'queue')
     );
+    const rowKeys = computed<Map<string, string>>((previous) =>
+        conversationRowKeys(conversationMessages.value, previous)
+    );
+    const firstRowKey = computed(() => rowKeys.value.get(conversationMessages.value[0]?.id ?? ''));
+    const outputGrowth = provideOutputGrowth(
+        () => firstRowKey.value,
+        () => props.autoCollapseContentHeight,
+        getContentHeight
+    );
+    const virtualizeMessages = computed(
+        () => !outputGrowth.holding.value && conversationMessages.value.length >= 12
+    );
+    function messageRowProps({ item }: { item: SessionMessage }) {
+        return {
+            'data-message-id': item.id,
+            'data-message-role': item.role,
+            'data-message-scroller-item': item.id,
+            // Short conversations need their natural height before the native window grows.
+            style: virtualizeMessages.value
+                ? undefined
+                : ({ position: 'static', visibility: 'visible' } as const),
+        };
+    }
     const queuedDisplayMessages = computed<SessionMessage[]>({
         // Derive from the pending collection itself. Streaming history updates
         // every frame; recomputing the queue from displayMessages would hand
@@ -302,13 +297,10 @@
             );
         },
     });
-    const messagesWithoutVirtualization = computed(() =>
-        virtualizeMessages.value ? [] : conversationMessages.value
-    );
     const waitingForFirstReply = computed(() => {
-        if (!props.isLoading) return false;
         const messages = conversationMessages.value;
-        const lastMessage = messages[messages.length - 1];
+        if (!props.isLoading || messages.length !== 2 || messages[0]?.role !== 'user') return false;
+        const lastMessage = messages[1];
         return (
             lastMessage?.role === 'assistant' &&
             Boolean(lastMessage.isStreaming) &&
@@ -316,17 +308,29 @@
             !lastMessage.statusText
         );
     });
+    const openedWaiting = ref(false);
+    watch(
+        firstRowKey,
+        () => {
+            openedWaiting.value = waitingForFirstReply.value;
+        },
+        { immediate: true }
+    );
     const conversationViewportClass = computed(() =>
-        waitingForFirstReply.value
-            ? 'reading-viewport bg-search-surface pt-18 pb-0'
-            : 'reading-viewport bg-search-surface pt-14 pb-10'
+        [
+            'reading-viewport bg-search-surface',
+            openedWaiting.value ? 'pt-18' : 'pt-14',
+            waitingForFirstReply.value ? 'pb-0' : 'pb-10',
+        ].join(' ')
     );
     const navigationTarget = ref<NavigationTarget | null>(null);
-    const navigationMountedIndexes = computed(() => {
-        const index = displayMessages.value.findIndex(
+    const mountedIndexes = computed(() => {
+        if (!virtualizeMessages.value) return conversationMessages.value.map((_, index) => index);
+        if (!navigationTarget.value) return undefined;
+        const index = conversationMessages.value.findIndex(
             (message) => message.id === navigationTarget.value?.id
         );
-        return index < 0 ? [] : [index];
+        return index < 0 ? undefined : [index];
     });
     let navigationMeasurePending = false;
     const conversationToolbar = ref<{
@@ -456,7 +460,7 @@
     function railItemRange(itemId: string): { top: number; bottom: number } | null {
         const turn = turnIndexes.value.get(itemId);
         const virtualizer = messageVirtualizer.value;
-        if (!turn || !virtualizer) return null;
+        if (!virtualizeMessages.value || !turn || !virtualizer) return null;
         // Convert virtual list coordinates to the scrolling viewport's coordinates.
         const base = (scrollViewport.value?.scrollTop ?? 0) - virtualizer.scrollOffset;
         return {
@@ -526,6 +530,7 @@
         options: MessageScrollerScrollOptions = {}
     ): boolean {
         if (
+            !virtualizeMessages.value ||
             !messageVirtualizer.value ||
             !conversationMessages.value.some(({ id }) => id === messageId)
         ) {
@@ -608,7 +613,7 @@
         showScrollToBottom.value = false;
     }
 
-    watch(() => displayMessages.value[0]?.id, cancelNavigation);
+    watch(firstRowKey, cancelNavigation);
 
     watch(displayMessages, async (messages, previousMessages) => {
         const newLength = messages.length;

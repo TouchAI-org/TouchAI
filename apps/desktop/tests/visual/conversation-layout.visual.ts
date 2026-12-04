@@ -2,6 +2,59 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
+test('user opening a long conversation can reach either end without mounting the entire history', async ({
+    page,
+}) => {
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--follow-up&viewMode=story&args=previousTurns:100'
+    );
+    const viewport = page.locator('.reading-viewport');
+    const rows = viewport.locator('[data-message-role]');
+    await expect(viewport).toBeVisible({ timeout: 45_000 });
+    await viewport.focus();
+    for (const [key, id] of [
+        ['End', 'answer-99'],
+        ['Home', 'question-0'],
+    ] as const) {
+        await page.keyboard.press(key);
+        await expect(viewport.locator(`[data-message-id="${id}"]`)).toBeInViewport();
+        expect(await rows.count()).toBeLessThan(100);
+    }
+});
+
+for (const previousTurns of [1, 5, 7]) {
+    test(`user continuing after ${previousTurns} turns keeps the preceding answer in place through the first token`, async ({
+        page,
+    }) => {
+        await page.goto(
+            `/iframe.html?id=views-searchview-conversation-layout--follow-up&viewMode=story&args=previousTurns:${previousTurns}`
+        );
+        const answer = page.locator(`[data-message-id="answer-${previousTurns - 1}"]`);
+        await expect(answer).toBeVisible({ timeout: 45_000 });
+        await page.evaluate(() => document.fonts.ready);
+        await answer.scrollIntoViewIfNeeded();
+        const original = (await answer.elementHandle())!;
+        const offset = () =>
+            answer.evaluate((el) => {
+                const viewport = el.closest('section')!;
+                return (
+                    el.getBoundingClientRect().top -
+                    viewport.getBoundingClientRect().top +
+                    viewport.scrollTop
+                );
+            });
+        const before = await offset();
+        for (const action of ['Send follow-up', 'Receive first token']) {
+            await page.getByRole('button', { name: action }).click();
+            await expect(page.locator('[data-message-id="next-answer"]')).toContainText(
+                action === 'Send follow-up' ? '等待' : 'Next answer'
+            );
+            expect(await original.evaluate((el) => el.isConnected)).toBe(true);
+            expect(Math.abs((await offset()) - before)).toBeLessThanOrEqual(1);
+        }
+    });
+}
+
 for (const width of [420, 750]) {
     test(`user waiting for the first reply at ${width}px sees balanced space above the bubble and below the loading dots`, async ({
         page,
@@ -39,6 +92,7 @@ for (const width of [420, 750]) {
         await page.getByRole('button', { name: '显示首行回复' }).click();
         const answer = card.getByRole('paragraph').filter({ hasText: '可以。' }).first();
         await expect(answer).toBeVisible();
+        expect(Math.abs((await bubble.boundingBox())!.y - bubbleBox.y)).toBeLessThanOrEqual(1);
         await card.screenshot({ path: testInfo.outputPath(`answered-${width}.png`) });
     });
 

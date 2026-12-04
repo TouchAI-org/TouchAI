@@ -84,17 +84,6 @@ import MessageScroller from '@/components/ui/message-scroller/MessageScroller.vu
 import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
 
 describe('ConversationPanel intrinsic session measurement', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                observe() {}
-                disconnect() {}
-            }
-        );
-    });
-
     it('user opens a session with the conversation viewport bounded during measurement', () => {
         const wrapper = mount(ConversationPanel, {
             props: {
