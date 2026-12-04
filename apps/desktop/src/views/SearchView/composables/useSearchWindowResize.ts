@@ -1727,6 +1727,13 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         monitorHost,
         panelBounds,
         nativeRegionViewport,
+        compactWorkAreaMidpoint: computed(() =>
+            monitorHost.value &&
+            !effectiveWindowMaximized.value &&
+            !searchWindowHeightPolicy.value.hasManagedPanel
+                ? (visibleViewport.value.top + visibleViewport.value.bottom) / 2
+                : undefined
+        ),
         overlayMinViewportLeft: computed(() =>
             monitorHost.value ? visibleViewport.value.left : undefined
         ),

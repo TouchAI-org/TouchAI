@@ -38,6 +38,7 @@
         /** Whether the overlay may move to the opposite side of its anchor. */
         allowFlip?: boolean;
         maxViewportHeight?: number;
+        compactWorkAreaMidpoint?: number;
         minViewportTop?: number;
         minViewportLeft?: number;
         maxViewportRight?: number;
@@ -72,6 +73,7 @@
         viewportPadding: 8,
         allowFlip: false,
         maxViewportHeight: undefined,
+        compactWorkAreaMidpoint: undefined,
     });
 
     const emit = defineEmits<{
@@ -164,6 +166,7 @@
             gap: props.gap,
             allowFlip: props.allowFlip,
             maxViewportHeight: props.maxViewportHeight,
+            compactWorkAreaMidpoint: props.compactWorkAreaMidpoint,
             minViewportTop: props.minViewportTop,
             minViewportLeft: props.minViewportLeft,
             maxViewportRight: props.maxViewportRight,
@@ -173,7 +176,8 @@
 
         overlayStyle.value = {
             left: `${position.left}px`,
-            top: `${position.top}px`,
+            top: position.bottom === undefined ? `${position.top}px` : undefined,
+            bottom: position.bottom === undefined ? undefined : `${position.bottom}px`,
             visibility: props.reveal ? 'visible' : 'hidden',
             '--search-overlay-max-height':
                 position.maxHeight === undefined ? undefined : `${position.maxHeight}px`,
@@ -431,6 +435,7 @@
             props.gap,
             props.viewportPadding,
             props.maxViewportHeight,
+            props.compactWorkAreaMidpoint,
             props.minViewportTop,
             props.minViewportLeft,
             props.maxViewportRight,
