@@ -792,10 +792,13 @@
     // Only a first message from this compact submission opts in. Opening history also
     // expands the surface, but must retain the usual disclosure behavior.
     watch(
-        () => sessionHistory.value[0]?.id,
-        (first) => {
+        [() => sessionHistory.value.length > 0, currentSessionId],
+        ([open, session], [wasOpen, previousSession]) => {
+            // The first turn receives its database session ID after the conversation mounts.
+            if (open && wasOpen && (previousSession === null || previousSession === session))
+                return;
             conversationStartedCompact.value = Boolean(
-                first && compactSubmitExpansion && compactSubmitExpansion === sessionExpansion
+                open && compactSubmitExpansion && compactSubmitExpansion === sessionExpansion
             );
             compactSubmitExpansion = null;
         }

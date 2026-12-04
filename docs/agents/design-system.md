@@ -335,6 +335,8 @@ edge to the user bubble and the lower inset from the visible dots to the compose
 Both visible gaps use a balanced 24px rhythm, slightly above the regular conversation
 leading so the waiting state remains deliberate. The dots occupy the first reply line
 until content arrives.
+Keep that first bubble anchored when the answer arrives. A follow-up never reapplies the
+first-reply insets or remounts visible history, including when the list begins windowing.
 The message rail and reading-width handles follow the same viewport insets.
 At normal and narrow widths the reading column has matching 24px side insets, aligned
 with the toolbar's outer icons. Prose, cards and the right edge of user bubbles share

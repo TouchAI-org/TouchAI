@@ -12,7 +12,7 @@
                     <div v-if="renderedParts.length > 0" class="assistant-message-parts">
                         <div
                             v-for="part in renderedParts"
-                            :key="part.id"
+                            :key="part.key"
                             class="assistant-message-part"
                         >
                             <ReasoningBlock
@@ -64,7 +64,7 @@
                     v-if="isRequestStateMessage || (message.isStreaming && !askUserStore.current)"
                     class="flex items-center gap-2 font-serif text-compact leading-6 text-text-tertiary"
                     :class="[
-                        waitingForFirstPart ? 'mb-6 min-h-0' : 'mt-5 mb-2 min-h-6',
+                        waitingForFirstPart ? 'mb-4 min-h-0' : 'mt-5 mb-2 min-h-6',
                         { invisible: isCompacting && !isRequestStateMessage },
                     ]"
                     :aria-hidden="(isCompacting && !isRequestStateMessage) || undefined"
@@ -149,9 +149,9 @@
     }>();
 
     type RenderedPart =
-        | ContextCompactionMessagePart
+        | (ContextCompactionMessagePart & { key: string })
         | {
-              id: string;
+              key: string;
               type: 'reasoning';
               content: string;
               isStreaming: boolean;
@@ -159,23 +159,23 @@
               endedAt?: number;
           }
         | {
-              id: string;
+              key: string;
               type: 'text';
               content: string;
               privacyAnnotations: PrivacyReviewAnnotation[];
           }
         | {
-              id: string;
+              key: string;
               type: 'tool_call';
               toolCall: ToolCallInfo;
           }
         | {
-              id: string;
+              key: string;
               type: 'widget';
               widget: WidgetInfo;
           }
         | {
-              id: string;
+              key: string;
               type: 'approval';
               approval: ToolApprovalInfo;
           };
@@ -279,7 +279,7 @@
         const index = citationIndex.value;
         return normalizeWrappedCitations(content, (url) => index.has(url));
     }
-    const renderedParts = computed<RenderedPart[]>(() => {
+    const renderedParts = computed(() => {
         const approvalMap = new Map(
             (props.message.approvals ?? []).map((approval) => [approval.callId, approval])
         );
@@ -290,15 +290,19 @@
         const widgetBackedToolCallIds = new Set(
             (props.message.widgets ?? []).map((widget) => widget.callId)
         );
-
+        // Replay allocates new prose IDs. Keep each block's place within its reply;
+        // tools, widgets and approvals already have identities shared with history.
+        let textIndex = 0;
+        let reasoningIndex = 0;
         for (const part of props.message.parts) {
             if (part.type === 'context_compaction') {
-                parts.push(part);
+                parts.push({ ...part, key: `compaction:${part.id}` });
                 continue;
             }
             if (part.type === 'reasoning') {
                 parts.push({
                     ...part,
+                    key: `reasoning:${reasoningIndex++}`,
                     isStreaming: !!props.message.isStreaming && part.isStreaming,
                 });
                 continue;
@@ -306,7 +310,7 @@
             if (part.type === 'text') {
                 if (part.content) {
                     parts.push({
-                        id: part.id,
+                        key: `text:${textIndex++}`,
                         type: 'text',
                         content: normalizeContent(part.content),
                         privacyAnnotations: privacy.privacyFilterSettings.enabled
@@ -335,7 +339,7 @@
                     widgetBackedToolCallIds.has(toolCall.id);
                 if (!shouldHideToolCall) {
                     parts.push({
-                        id: part.id,
+                        key: `tool:${toolCall.id}`,
                         type: 'tool_call',
                         toolCall,
                     });
@@ -347,7 +351,7 @@
                 const widget = widgetMap.get(part.widgetId);
                 if (widget) {
                     parts.push({
-                        id: part.id,
+                        key: `widget:${widget.widgetId}`,
                         type: 'widget',
                         widget,
                     });
@@ -358,7 +362,7 @@
             const approval = approvalMap.get(part.callId);
             if (approval) {
                 parts.push({
-                    id: part.id,
+                    key: `approval:${approval.callId}`,
                     type: 'approval',
                     approval,
                 });

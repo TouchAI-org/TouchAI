@@ -1,3 +1,10 @@
+import {
+    createAgentWindowFixture,
+    network,
+    responseFromDeltas,
+    streamingResponse,
+    waitForTaskView,
+} from '@tests/utils/agentWindow';
 import { useTestPrivacyWindow } from '@tests/utils/privacyWindow';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
@@ -135,6 +142,80 @@ async function start() {
 }
 
 describe('given a conversation growing from the compact search bar', () => {
+    it('user keeps an opened thought and its reading position while sending a follow-up and receiving the next answer', async () => {
+        const fixture = createAgentWindowFixture();
+        const stream = streamingResponse();
+        network.replies.push(
+            responseFromDeltas([
+                { reasoning_content: 'First thought' },
+                { content: 'First answer' },
+            ]),
+            stream.response
+        );
+        try {
+            const api = fixture.window.api;
+            const first = await api.startTask({ prompt: 'First question' });
+            await first.completion;
+            const finished = api.getTaskSnapshot(first.taskId)!;
+            const panel = mount(ConversationPanel, {
+                props: {
+                    messages: finished.sessionHistory,
+                    isLoading: false,
+                    isPinned: false,
+                    historyOpen: false,
+                    error: null,
+                    startDragging: async () => {},
+                },
+                global: {
+                    plugins: [createPinia()],
+                    stubs: {
+                        ConversationToolbar: true,
+                        MarkdownContent: true,
+                        AppIcon: true,
+                        UserMessage: true,
+                    },
+                },
+            });
+            await flushPromises();
+            await panel.get('.reasoning-trigger').trigger('click');
+            const original = panel.get('.reasoning-content').element;
+            original.scrollTop = 21;
+            const second = await api.startTask({
+                sessionId: finished.sessionId!,
+                prompt: 'Another question',
+            });
+            const checkReading = async () => {
+                const snapshot = api.getTaskSnapshot(second.taskId)!;
+                await panel.setProps({
+                    messages: snapshot.sessionHistory,
+                    isLoading: snapshot.status === 'running',
+                });
+                expect(panel.get('.reasoning-trigger').attributes('aria-expanded')).toBe('true');
+                expect(panel.get('.reasoning-content').element).toBe(original);
+                expect(original.scrollTop).toBe(21);
+            };
+            await checkReading();
+            stream.delta({ content: 'Follow-up answer' });
+            await waitForTaskView(
+                api,
+                second,
+                (snapshot) =>
+                    snapshot.sessionHistory.at(-1)?.content === 'Follow-up answer' &&
+                    snapshot.status === 'running'
+                        ? true
+                        : undefined,
+                'the follow-up streaming while the first thought remains open'
+            );
+            await checkReading();
+            stream.finish();
+            await second.completion;
+            await checkReading();
+        } finally {
+            stream.finish();
+            await fixture.window.dispose();
+        }
+    }, 30_000);
+
     it('user sees the first line of an untouched thought when streaming ends and the card stays open', async () => {
         const { panel, thought } = await start();
         const viewport = panel.get('.reasoning-content').element as HTMLElement;
