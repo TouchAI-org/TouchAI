@@ -609,3 +609,73 @@ describe('given a skill picker owns the editor result slot', () => {
         }
     );
 });
+
+describe('Escape confirms a running request', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.innerHTML = '';
+    });
+
+    function dispatchKey(key: string, modifiers: KeyboardEventInit = {}) {
+        const event = new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+            ...modifiers,
+        });
+        window.dispatchEvent(event);
+        return event;
+    }
+
+    it('user needs a second Escape within three seconds to stop a running request', async () => {
+        vi.useFakeTimers();
+        const options = createOptions();
+        options.isLoading.value = true;
+        const mounted = await mountComposable(() => useSearchKeyboard(options));
+
+        try {
+            dispatchKey('Escape');
+            await flushPromises();
+            expect(options.cancelRequest).not.toHaveBeenCalled();
+
+            dispatchKey('Escape');
+            await flushPromises();
+            expect(options.cancelRequest).toHaveBeenCalledTimes(1);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user sees a fresh confirmation window after three seconds', async () => {
+        vi.useFakeTimers();
+        const options = createOptions();
+        options.isLoading.value = true;
+        const mounted = await mountComposable(() => useSearchKeyboard(options));
+
+        try {
+            dispatchKey('Escape');
+            await flushPromises();
+            await vi.advanceTimersByTimeAsync(3_000);
+
+            dispatchKey('Escape');
+            await flushPromises();
+            expect(options.cancelRequest).not.toHaveBeenCalled();
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user keeps Ctrl+. as the direct stop shortcut', async () => {
+        const options = createOptions();
+        options.isLoading.value = true;
+        const mounted = await mountComposable(() => useSearchKeyboard(options));
+
+        try {
+            dispatchKey('.', { ctrlKey: true });
+            await flushPromises();
+            expect(options.cancelRequest).toHaveBeenCalledTimes(1);
+        } finally {
+            mounted.unmount();
+        }
+    });
+});

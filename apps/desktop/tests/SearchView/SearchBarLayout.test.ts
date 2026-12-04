@@ -69,9 +69,17 @@ describe('given the main input displays a draft', () => {
         await wrapper.setProps({ conversation: true });
         expect(placeholder()).toBe('继续对话…');
 
+        await wrapper.setProps({ stopRequestConfirmationActive: true });
+        expect(placeholder()).toBe('再按一次 ESC 停止请求');
+        await wrapper.setProps({ stopRequestConfirmationActive: false });
+        expect(placeholder()).toBe('继续对话…');
+
         setLocale('en-US');
         await flushPromises();
         expect(placeholder()).toBe('Continue the conversation…');
+        await wrapper.setProps({ stopRequestConfirmationActive: true });
+        expect(placeholder()).toBe('Press Esc again to stop the request');
+        await wrapper.setProps({ stopRequestConfirmationActive: false });
         await wrapper.setProps({ queryText: 'Keep this draft', conversation: false });
         expect(wrapper.get('.ProseMirror').text()).toBe('Keep this draft');
         await wrapper.setProps({ queryText: '' });
