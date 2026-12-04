@@ -80,6 +80,53 @@ function googleReply(parts: object[]) {
 }
 
 describe('given the production main window owns remote model operations', () => {
+    it('user explicitly chooses simulated decisions and keeps their binding separate from native decisions across restart', async () => {
+        await bind('decision-emulated', 'chat-decision', 'openai-compatible', 1);
+        mockWindows('main');
+        const request = {
+            state: 'ready',
+            questions: { ready: { type: 'boolean' as const, instructions: 'Ready?' } },
+        };
+        await expect(clients().operations.decision(request)).rejects.toMatchObject({
+            code: 'INVALID_CONFIG',
+        });
+        expect(network.requests).toEqual([]);
+        network.replies.push(
+            Response.json({
+                id: 'completion',
+                model: 'chat-decision',
+                created: 1,
+                choices: [
+                    {
+                        index: 0,
+                        message: { role: 'assistant', content: '{"q0":0.75}' },
+                        finish_reason: 'stop',
+                    },
+                ],
+                usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+            })
+        );
+        expect(await clients().operations.decision({ ...request, mode: 'emulated' })).toMatchObject(
+            {
+                mode: 'emulated',
+                answers: { ready: { probability: 0.75 } },
+                warnings: expect.arrayContaining([{ code: 'EMULATED_DECISION' }]),
+            }
+        );
+        expect(
+            fixture.database.prepare('SELECT kind,model_name,status FROM session_turns').all()
+        ).toEqual([
+            { kind: 'decision-emulated', model_name: 'chat-decision', status: 'completed' },
+        ]);
+        const saved = await clients().purposes.read('decision-emulated');
+        await settings.dispose();
+        mockWindows('settings');
+        settings = initializeAgentWindow();
+        await settings.ready;
+        expect(await clients().purposes.read('decision-emulated')).toBe(saved);
+        expect(await clients().purposes.read('decision')).toBe('');
+    });
+
     it('user binds decision, embedding and rerank models and receives their answers and independent usage records', async () => {
         expect(settings.operations).toBeUndefined();
         await bind('decision', 'jev-1.14.0', 'typesafe', 2);

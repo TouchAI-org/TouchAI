@@ -259,6 +259,13 @@ For OpenAI-compatible image results served by URL, the SDK routes the download t
 
 ## Calling the API
 
+Desktop acceptance: a silent model request is interrupted when the existing queue's
+priority action publishes a change, without waiting for its first chunk. The queued
+row stays durable until atomic history delivery. Explicit `mode: 'emulated'` uses
+the separate `decision-emulated` purpose; an absent native binding never selects
+that purpose automatically. Both survive restart using the existing scalar
+`model.purpose.*` settings and unchanged binding format. No schema or blob changes.
+
 `createModels` accepts explicit driver registrations. Each `createConnection` binds host fetch, credentials and a resource resolver to one connection. Use `listModels({ includeNonLanguage: true })` for operation-aware discovery. The chat picker continues to use the default. For gateways that list only model IDs, supply the intended operation in the purpose binding.
 
 ```ts
