@@ -3,6 +3,16 @@ import { skillsMessagesEnUS, skillsMessagesZhCN } from './skillsMessages';
 import { usageMessagesEnUS, usageMessagesZhCN } from './usageMessages';
 
 const zhCNMessages = {
+    'conversation.modelSetup.empty.title': '暂无可用模型',
+    'conversation.modelSetup.empty.description': '消息已保留，设置好模型后可以点击继续',
+    'conversation.modelSetup.noDefault.title': '暂无默认模型',
+    'conversation.modelSetup.noDefault.description': '可以设置默认模型后点击重试或手动选择模型',
+    'conversation.modelSetup.ready.title': '已配置模型',
+    'conversation.modelSetup.ready.description': '点击重试，继续刚刚的问题',
+    'conversation.modelSetup.setDefault': '设置默认模型',
+    'conversation.modelSetup.chooseModel': '手动选择模型',
+    'conversation.modelSetup.loading': '正在读取模型配置',
+    'conversation.modelSetup.failed': '未能读取或打开模型配置，请重试。',
     'conversation.image.loadRemote': '加载远程图片',
     ...skillsMessagesZhCN,
     ...usageMessagesZhCN,
@@ -1703,6 +1713,17 @@ const zhCNMessages = {
 } as const;
 
 const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
+    'conversation.modelSetup.empty.title': 'No models available',
+    'conversation.modelSetup.empty.description': 'Your message is saved. Add a model to continue.',
+    'conversation.modelSetup.noDefault.title': 'No default model',
+    'conversation.modelSetup.noDefault.description':
+        'Set a default model and retry, or choose a model manually.',
+    'conversation.modelSetup.ready.title': 'Model configured',
+    'conversation.modelSetup.ready.description': 'Retry to continue your question.',
+    'conversation.modelSetup.setDefault': 'Set default model',
+    'conversation.modelSetup.chooseModel': 'Choose model',
+    'conversation.modelSetup.loading': 'Reading model configuration',
+    'conversation.modelSetup.failed': 'Could not read or open model settings. Please retry.',
     'conversation.image.loadRemote': 'Load remote image',
     ...skillsMessagesEnUS,
     ...usageMessagesEnUS,

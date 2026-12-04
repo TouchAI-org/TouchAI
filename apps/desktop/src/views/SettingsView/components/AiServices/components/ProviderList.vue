@@ -37,6 +37,11 @@
     });
     const emit = defineEmits<Emits>();
     const query = ref('');
+    defineExpose({
+        clearSearch: () => {
+            query.value = '';
+        },
+    });
     const filteredProviders = computed(() => {
         const search = query.value.trim().toLocaleLowerCase();
         return props.providers.filter((provider) =>

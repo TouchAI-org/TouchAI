@@ -657,6 +657,8 @@
         endPendingMessageEdit: releasePendingMessageEdit,
         reorderPendingUserMessages,
         handleRegenerateMessage: handleRegenerateMessageRequest,
+        modelSetupMessageId,
+        retryModelSetup,
     } = useSearchRequestFlow({
         modelOverride,
         clearDraft: requestDraftClear,
@@ -2332,13 +2334,45 @@
     }
 
     async function handleModelSelect(modelDbId: number) {
+        const resumeMessageId = pendingModelSetupSelection;
+        pendingModelSetupSelection = null;
         const intentEpoch = beginOverlayIntent();
         const selectedModel = await controller.selectModelFromDropdown(modelDbId);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         modelOverride.value = selectedModel;
         await closeModelDropdownForIntent(intentEpoch, true);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
+        if (
+            resumeMessageId &&
+            resumeMessageId === modelSetupMessageId.value &&
+            selectedModel.modelId &&
+            selectedModel.providerId !== null
+        ) {
+            await retryModelSetup({
+                modelId: selectedModel.modelId,
+                providerId: selectedModel.providerId,
+            });
+        }
     }
+
+    let pendingModelSetupSelection: string | null = null;
+    async function handleChooseSetupModel() {
+        const messageId = modelSetupMessageId.value;
+        if (!messageId || isLoading.value) return;
+        pendingModelSetupSelection = messageId;
+        await handleToggleModelDropdownRequest();
+        if (activeOverlay.value !== 'model-dropdown' || messageId !== modelSetupMessageId.value) {
+            pendingModelSetupSelection = null;
+        }
+    }
+    watch(
+        activeOverlay,
+        (overlay, previous) => {
+            if (previous === 'model-dropdown' && overlay !== 'model-dropdown')
+                pendingModelSetupSelection = null;
+        },
+        { flush: 'sync' }
+    );
 
     function handleModelSearchQueryChange(value: string) {
         modelDropdownQuery.value = value;
@@ -3255,6 +3289,7 @@
                                 <ConversationPanel
                                     ref="conversationPanel"
                                     :messages="sessionHistory"
+                                    :model-setup-message-id="modelSetupMessageId"
                                     :pending-messages="pendingUserMessages"
                                     :editing-pending-message-id="editingPendingMessageId"
                                     :is-loading="isLoading"
@@ -3276,6 +3311,8 @@
                                     @drag-start="handleSearchPanelDragStart"
                                     @drag-end="handleSearchPanelDragEnd"
                                     @regenerate-message="handleRegenerateMessage"
+                                    @retry-model-setup="retryModelSetup()"
+                                    @choose-setup-model="handleChooseSetupModel"
                                     @pending-action="handlePendingMessageAction"
                                     @reorder-pending-messages="handlePendingMessagesReorder"
                                     @content-resize="handleConversationContentResize"

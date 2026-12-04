@@ -19,6 +19,8 @@
     import { AppEvent, eventService } from '@/app/api/settings/events';
     import { useUpdatesApi } from '@/app/api/updates';
     import {
+        type ModelSettingsTarget,
+        type ModelSetupRequest,
         type SettingsResizeDirection,
         type StopWindowListener,
         useSettingsWindowApi,
@@ -172,6 +174,7 @@
     let preloadFrame: number | null = null;
     let unlistenSettingsOpened: StopWindowListener | null = null;
     let unlistenShowUpdates: StopWindowListener | null = null;
+    let unlistenShowModels: StopWindowListener | null = null;
     let unmounted = false;
     let previousWindowSurfaceAttribute: string | undefined;
     const contentScrollRef = ref<HTMLElement | null>(null);
@@ -179,6 +182,8 @@
     const activeViewRef = ref<ComponentPublicInstance | null>(null);
     const resolvedSection = ref<NavigationSection | null>(null);
     const pendingUpdateRequest = ref<ShowUpdateSettingsOptions | null>(null);
+    const modelSetupRequest = ref<ModelSetupRequest | null>(null);
+    let modelSetupSequence = 0;
     let pendingSearchResult: SettingsSearchResult | null = null;
     let searchTargetObserver: MutationObserver | null = null;
     let searchTargetTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -255,6 +260,7 @@
     const handleNavigate = (section: NavigationSection) => {
         cancelPendingSearch();
         pendingUpdateRequest.value = null;
+        modelSetupRequest.value = null;
         rememberSectionScroll();
         if (activeSection.value !== section) resolvedSection.value = null;
         activeSection.value = section;
@@ -262,6 +268,11 @@
         if (resolvedSection.value === section) void restoreSectionScroll(section);
         sectionPreloader.prefetch(section, { priority: true });
     };
+
+    function showModelSettings(target: ModelSettingsTarget) {
+        handleNavigate('ai-services');
+        modelSetupRequest.value = { id: ++modelSetupSequence, target };
+    }
 
     const findSearchTarget = (result: SettingsSearchResult) =>
         result.targetId
@@ -311,6 +322,7 @@
     };
 
     const handleSearchSelect = async (result: SettingsSearchResult) => {
+        modelSetupRequest.value = null;
         cancelPendingSearch();
         scrollRestoreSection = null;
         rememberSectionScroll();
@@ -367,6 +379,7 @@
     };
 
     const scrollGeneralUpdateSectionIntoView = async (options?: ShowUpdateSettingsOptions) => {
+        modelSetupRequest.value = null;
         cancelPendingSearch();
         scrollRestoreSection = null;
         pendingUpdateRequest.value = options?.checkAndOpen ? options : null;
@@ -411,9 +424,21 @@
         document.documentElement.dataset.windowSurface = 'settings';
         syncNativeWindowTitle();
         checkForUpdatesOnOpen();
-        if (new URLSearchParams(window.location.hash.split('?')[1]).get('section') === 'updates') {
+        const section = new URLSearchParams(window.location.hash.split('?')[1]).get('section');
+        if (section === 'updates') {
             void scrollGeneralUpdateSectionIntoView({ checkAndOpen: true });
+        } else if (section === 'models' || section === 'default-model') {
+            showModelSettings(section);
         }
+        void eventService
+            .on(AppEvent.SETTINGS_SHOW_MODELS, showModelSettings)
+            .then((unlisten) => {
+                if (unmounted) unlisten();
+                else unlistenShowModels = unlisten;
+            })
+            .catch((error) => {
+                log.warn('[SettingsView] Failed to listen for model navigation:', error);
+            });
         void eventService
             .on(AppEvent.SETTINGS_SHOW_UPDATES, () => {
                 void scrollGeneralUpdateSectionIntoView({ checkAndOpen: true });
@@ -462,6 +487,7 @@
         cancelPendingSearch();
         unlistenSettingsOpened?.();
         unlistenShowUpdates?.();
+        unlistenShowModels?.();
         if (preloadFrame !== null) {
             cancelAnimationFrame(preloadFrame);
             preloadFrame = null;
@@ -534,6 +560,11 @@
                                             :is="activeContentSection.component"
                                             :key="activeSection"
                                             ref="activeViewRef"
+                                            v-bind="
+                                                activeSection === 'ai-services'
+                                                    ? { modelSetupRequest }
+                                                    : {}
+                                            "
                                             v-on="
                                                 activeSection === 'general'
                                                     ? {

@@ -321,6 +321,7 @@ describe('user runs desktop E2E from one freshly built application', () => {
             'queue-recovery.e2e.js',
             'agent-core.e2e.js',
             'agent-tools.e2e.js',
+            'model-setup.e2e.js',
             'data-management.e2e.js',
             'data-management-integrity.e2e.js',
             'data-management-interactions.e2e.js',

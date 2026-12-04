@@ -1,6 +1,12 @@
 import type { SearchWindowDefaultSize, SearchWindowHeightMode } from '@/config/searchWindow';
 export type { SearchWindowDefaultSize } from '@/config/searchWindow';
 
+export type ModelSettingsTarget = 'models' | 'default-model';
+export interface ModelSetupRequest {
+    id: number;
+    target: ModelSettingsTarget;
+}
+
 export interface DiagnosticModeStatus {
     enabled: boolean;
     expiresAtMs: number;

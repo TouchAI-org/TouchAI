@@ -681,6 +681,28 @@ remain browser-owned.
 
 Neither state adds a right-hand column. A third badge for the same fact is drift.
 
+### Model setup replies
+
+When a question cannot start because no default model is available, keep its user
+message and show an `AssistantReplyCard` in the reply position. The card uses the
+shared Card and EmptyState, occupies 70% of the reading column, and keeps 40px
+vertical padding. Its title matches `text-reading`; supporting type, icons and
+actions scale together from EmptyState's standard title.
+
+Given no configured models, sending a question shows “暂无可用模型” and only Add
+model. Given configured models without a default, show “暂无默认模型” with Set
+default model and Choose model. Given a usable default, show “已配置模型” and only
+Retry. Configuration events refresh the visible card; they never submit a question.
+Retry or manual selection continues the original question once, preserving its
+identity, attachments, skills and the current composer draft. A different session
+or a dismissed picker must never resume an old question.
+
+Set default opens the model settings section, selects the first enabled provider
+with models (or the first configured provider when all are disabled), and reveals
+the first listed model's default button twice. Only opacity changes. Reduced motion
+shows the button steadily. The hint remains actionable and stops on navigation.
+No schema or persisted message-part changes belong to this presentation feature.
+
 ### Inline tags
 
 Composer tags are ProseMirror inline nodes with selection, drag, and removal behavior.

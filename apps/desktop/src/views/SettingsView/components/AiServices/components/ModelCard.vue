@@ -13,6 +13,7 @@
     interface Props {
         model: Model;
         isDefault: boolean;
+        guideSequence?: number;
     }
 
     interface Emits {
@@ -78,6 +79,7 @@
 
             <ModelCardActions
                 :is-default="isDefault"
+                :guide-sequence="guideSequence"
                 @set-default="emit('set-default')"
                 @edit="emit('edit')"
                 @delete="handleDelete"

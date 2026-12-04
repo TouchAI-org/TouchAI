@@ -7,6 +7,8 @@ import {
     searchRequestFixture,
     streamingResponse,
 } from '@tests/utils/searchRequest';
+import { installSkillCommands, skillFile } from '@tests/utils/skills';
+import { mockTauriCommand } from '@tests/utils/tauri';
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
 
@@ -15,6 +17,70 @@ import { createInputHistorySnapshot } from '@/app/api/agent/history';
 import { useSearchRequestFlow } from '@/views/SearchView/composables/useSearchRequest';
 
 describe('given Search submits requests to the actual main Core owner', () => {
+    it('user has a retained question when choosing a model then continues it once without clearing the current draft or setting a default', async () => {
+        const fixture = searchRequestFixture();
+        fixture.database.exec('UPDATE models SET is_default = 0, attachment = 1');
+        const skill = skillFile();
+        installSkillCommands([skill]);
+        const hash = 'b'.repeat(64);
+        fixture.database
+            .prepare(
+                "INSERT INTO attachments (id, hash, type, original_name, origin_path, mime_type) VALUES (1, ?, 'file', 'reference.pdf', '/fixture.pdf', 'application/pdf')"
+            )
+            .run(hash);
+        mockTauriCommand('get_app_directory_path', '/test/cache');
+        mockTauriCommand('plugin:path|join', (payload: unknown) =>
+            (payload as { paths: string[] }).paths.join('/')
+        );
+        mockTauriCommand('plugin:fs|mkdir', undefined);
+        mockTauriCommand('plugin:fs|exists', true);
+        const { result, cleared } = await mountSearchFlow();
+        const input = createInputHistorySnapshot({
+            text: 'Recover my original question',
+            skills: [{ name: skill.name, path: skill.path }],
+            attachments: [
+                {
+                    id: 'file',
+                    attachmentId: 1,
+                    hash,
+                    type: 'file',
+                    name: 'reference.pdf',
+                    path: '/fixture.pdf',
+                    originPath: '/fixture.pdf',
+                    mimeType: 'application/pdf',
+                },
+            ],
+        });
+        await result.handleSubmit(input.text, input);
+        const original = result.sessionHistory.value.find((message) => message.role === 'user')!;
+        expect(original.inputSnapshot).toEqual(input);
+        expect(result.modelSetupMessageId.value).toBeTruthy();
+        const clearsBeforeRetry = cleared();
+        network.replies.push(response('Manual recovery answer'));
+        await result.retryModelSetup({ modelId: 'fixture-model', providerId: 1 });
+        expect(cleared()).toBe(clearsBeforeRetry);
+        expect(network.requests).toHaveLength(1);
+        expect(network.requests[0]?.model).toBe('fixture-model');
+        expect(JSON.stringify(network.requests[0]?.messages)).toContain('reference.pdf');
+        expect(network.requests[0]?.messages).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    role: 'system',
+                    content: expect.stringContaining(skill.content),
+                }),
+            ])
+        );
+        const prompts = result.sessionHistory.value.filter((message) => message.role === 'user');
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]?.id).toBe(original.id);
+        expect(prompts[0]?.inputSnapshot).toEqual(input);
+        expect(
+            fixture.database
+                .prepare('SELECT count(*) AS count FROM models WHERE is_default=1')
+                .get()
+        ).toEqual({ count: 0 });
+    });
+
     it('user sends a widget reply without borrowing unsupported composer attachments or clearing the draft', async () => {
         let cleared = false;
         const view = await mountComposable(
