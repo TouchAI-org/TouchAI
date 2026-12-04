@@ -14,7 +14,11 @@
                     <slot />
                 </HoverCardTrigger>
             </InlineLink>
-            <HoverTooltipContent side="bottom" align="start" class="web-search-citation__preview">
+            <HoverTooltipContent
+                side="bottom"
+                align="start"
+                class="web-search-citation__preview select-text"
+            >
                 <a
                     :href="source.url"
                     target="_blank"
@@ -22,7 +26,6 @@
                     draggable="false"
                     tabindex="-1"
                     class="block text-left no-underline"
-                    @mousedown.prevent
                     @click="handleClick"
                 >
                     <span class="flex items-center gap-1.5 text-text-secondary">

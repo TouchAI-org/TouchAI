@@ -35,9 +35,9 @@
                     normal: 'text-compact leading-relaxed',
                 },
                 scrollable: {
-                    true: 'max-h-64 overflow-auto custom-scrollbar-thin',
-                    compact: 'max-h-40 overflow-auto custom-scrollbar-thin',
-                    short: 'max-h-20 overflow-auto custom-scrollbar-thin',
+                    true: 'max-h-64 overflow-auto',
+                    compact: 'max-h-40 overflow-auto',
+                    short: 'max-h-20 overflow-auto',
                     false: '',
                 },
             },

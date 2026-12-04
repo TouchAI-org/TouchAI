@@ -352,3 +352,35 @@ for (const width of [420, 750]) {
         await expect(editor).toBeFocused();
     });
 }
+
+test('user attaching an image keeps the composer on the same line instead of growing it', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 798, height: 400 });
+
+    const measureComposer = async (story: string) => {
+        await page.goto(
+            `/iframe.html?id=views-searchview-compact-controls--${story}&viewMode=story`
+        );
+        const host = page.getByTestId('search-editor-host');
+        await host.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        return host.evaluate((element) => {
+            const line = element.querySelector('.tiptap p')!;
+            const tag = element.querySelector('[data-attachment-tag]');
+            return {
+                host: Math.round(element.getBoundingClientRect().height),
+                line: Math.round(line.getBoundingClientRect().height),
+                tag: tag ? Math.round(tag.getBoundingClientRect().height) : null,
+            };
+        });
+    };
+
+    const empty = await measureComposer('caret');
+    const draft = await measureComposer('image-draft');
+
+    expect(draft.line).toBe(empty.line);
+    expect(draft.host).toBe(empty.host);
+    expect(draft.tag).not.toBeNull();
+    expect(draft.tag!).toBeLessThanOrEqual(draft.line);
+});

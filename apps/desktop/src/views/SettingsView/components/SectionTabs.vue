@@ -91,8 +91,10 @@
 </script>
 
 <template>
+    <!-- 20px plus the label's own 4px puts the first tab's text on the 24px page
+         padding, so the tab bar and the section below it start on one line. -->
     <div
-        class="settings-scroll-gutter shrink-0 border-b border-border bg-surface-raised px-8"
+        class="settings-scroll-gutter shrink-0 border-b border-border bg-surface-raised px-5"
         style="padding-bottom: 1px; padding-top: 1px"
     >
         <div ref="tabListRef" class="relative flex gap-6">

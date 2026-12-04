@@ -45,6 +45,7 @@ const PORTALLED_STORIES = new Set([
     'primitives-popover--open',
     'primitives-select--open',
     'primitives-dropdownmenu--open',
+    'settings-scope-dialog-body--open',
 ]);
 
 test.describe('user reviews component primitives', () => {

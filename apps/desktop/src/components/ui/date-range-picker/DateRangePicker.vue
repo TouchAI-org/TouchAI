@@ -131,7 +131,7 @@
                     :min-value="minValue"
                     :max-value="maxValue"
                     :disabled="disabled"
-                    class="custom-scrollbar-thin min-h-0 overflow-y-auto"
+                    class="min-h-0 overflow-y-auto"
                     prevent-deselect
                     @update:model-value="chooseDates"
                 >

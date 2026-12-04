@@ -47,7 +47,7 @@
         <div
             ref="editorHostRef"
             data-testid="search-editor-host"
-            class="search-bar-editor-host custom-scrollbar-thin flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto"
+            class="search-bar-editor-host flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto"
             :class="[
                 disabled ? 'pointer-events-none opacity-60' : '',
                 isMultiLine ? 'items-start' : 'items-center',

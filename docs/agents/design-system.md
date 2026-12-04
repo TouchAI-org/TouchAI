@@ -84,13 +84,23 @@ beneath the label (or collapsed icon) marks focus without stacking another tint.
 The provider and skills sidebars share `SearchField` and `RefreshButton` above their
 lists. Filled searches are one surface step darker than their surrounding panel;
 `--search-field-background` adjusts that relationship inside the sunken sidebar.
-Settings scrollports reserve native `stable both-edges` gutters. Fixed headers and
-footers use `settings-scroll-gutter` to match their scrollport; do not compensate
-with right-only padding or ResizeObserver writes. Hidden outer scrollbars reserve
-no space. The same rule covers tool sub-tabs, skills, rankings and nested lists.
-The privacy record's two-column comparison is the exception: its nested viewport
-reserves only the trailing gutter so its cards keep the same left edge as the record
-heading above.
+Settings scrollports reserve native gutters instead of compensating with padding or
+ResizeObserver writes. Which edges they reserve follows the line their content has to
+continue:
+
+- Both edges (`stable both-edges`) when the content only has itself to stay
+  symmetric with — centred page columns, bordered lists whose dividers stop short of
+  the border — or when a fixed header or footer reserves the same edges with
+  `settings-scroll-gutter`. These pair with their scrollport: tool sub-tabs, skills,
+  provider lists, the bordered priority list and the MCP server footer.
+- Only the trailing edge (`settings-scrollbar-start-aligned`) when the left edge must
+  continue a line that does not reserve: the record comparison under its stage labels,
+  a dialog body under the dialog's own padding, rows under the card title that holds
+  them, an inline error beside its icon. Reserving the start edge there pulls the
+  content one thumb inward from the edge it is supposed to share, which is the mismatch
+  this rule exists to prevent.
+
+Hidden outer scrollbars reserve no space at all (`data-scrollbar="hidden"`).
 User message bubbles use deeper tea (`#eae9e4`) through `--color-message-bubble`
 to remain distinct against the paper canvas. Filled form inputs use light tea
 (`#f3f2ee`) within white panels.
@@ -113,7 +123,10 @@ Primary actions use charcoal with a white foreground. Read-only capability tags 
 the shared palette's clean 50-step tints through `--color-badge-*` roles. Their coloured
 foregrounds use the matching 700-step colour directly, preserving the hue and small-text
 contrast without mixing in neutral ink. Their 0.5px `--shadow-badge` edge uses 6% of that
-foreground. Default tags and keyboard hints stay neutral.
+foreground. Default tags and keyboard hints stay neutral. An enabled toggle chip wears
+that same tone tint and steps one ramp stop darker on hover; the `neutral` and `gray`
+tones use the interface fill instead. A toggle never takes the charcoal control fill,
+which belongs to primary actions.
 Model tags and highlighted picker rows use the inset `--shadow-hairline` at half the
 strength of the content edge. Editing an input changes its focus fill,
 without adding a bottom stroke.
@@ -163,9 +176,11 @@ message viewport is an explicit exception: `data-scrollbar="hidden"` hides its o
 bar and removes the gutter while preserving native wheel, touch and keyboard scrolling.
 It uses the message navigation rail; nested code, tables and tool output retain the
 shared scrollbar. AskUser question lists use the same opt-out to keep their left and
-right insets equal while retaining wheel, touch and keyboard scrolling. File and skill
-result panels also hide the viewport scrollbar so selected rows keep equal side insets
-in both compact and expanded layouts. The activity
+right insets equal while retaining wheel, touch and keyboard scrolling. The approval
+panel does the same: its command body hides the bar and fades under the footer through
+`data-scroll-fade`, so a long command never narrows the code block away from the
+buttons below it. File and skill result panels also hide the viewport scrollbar so
+selected rows keep equal side insets in both compact and expanded layouts. The activity
 owner skips hidden bars.
 
 `ScrollbarHost` installs one activity owner per document. Motion for Vue fades the
@@ -720,7 +735,9 @@ No schema or persisted message-part changes belong to this presentation feature.
 Composer tags are ProseMirror inline nodes with selection, drag, and removal behavior.
 Their node views retain that contract; attachment node views render the shared
 `ui/attachment/AttachmentCard` inline variant inside the atomic node. Clipboard order,
-range selection, removal and undo remain editor responsibilities.
+range selection, removal and undo remain editor responsibilities. An inline attachment
+stays inside one composer line: a 24px thumbnail with 2px vertical padding, so a
+thumbnail taller than the 32px line never adds height to the composer.
 
 ### Sent attachments
 
@@ -797,7 +814,11 @@ Web citations and ordinary external links use `ui/InlineLink`: a small site icon
 readable title. The icon sits in the inline text flow, vertically centred against the
 first line of readable text; never absolutely position it against the line box. A word
 joiner keeps it with the title's first word. Hover, keyboard focus and an open source
-preview paint one quiet underline across the icon, gap and title.
+preview paint one quiet underline across the icon, gap and title. The renderer adds its
+own hover underline through unlayered `.link-node` rules, so the cancel lives outside
+`@layer components`; keep it there or the URL grows a second, harder rule under it.
+A source preview selects like body text, because its address is what a reader copies
+out of it.
 Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization

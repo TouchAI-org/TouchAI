@@ -77,6 +77,17 @@
         orange: 'bg-badge-orange text-badge-orange-foreground',
         indigo: 'bg-badge-indigo text-badge-indigo-foreground',
     };
+    /* A toggle that is on keeps its tone's tint; only the neutral tones fall back to
+     * the interface fill, so an enabled chip never reads as a primary action. */
+    const toggleTones: Record<BadgeTone, string> = {
+        blue: 'bg-badge-blue text-badge-blue-foreground hover:bg-badge-blue-hover',
+        green: 'bg-badge-green text-badge-green-foreground hover:bg-badge-green-hover',
+        purple: 'bg-badge-purple text-badge-purple-foreground hover:bg-badge-purple-hover',
+        orange: 'bg-badge-orange text-badge-orange-foreground hover:bg-badge-orange-hover',
+        indigo: 'bg-badge-indigo text-badge-indigo-foreground hover:bg-badge-indigo-hover',
+        gray: 'bg-surface-neutral-soft text-text-secondary hover:bg-surface-neutral',
+        neutral: 'bg-surface-neutral-soft text-text-primary hover:bg-surface-neutral',
+    };
     const toneClass = computed(() => {
         if (props.variant === 'source') return '';
         if (props.variant === 'shortcut') return 'bg-shortcut-keycap text-text-secondary';
@@ -89,6 +100,11 @@
         if (props.variant === 'tag') {
             const tone = tagTones[props.tone];
             return tone ? `${tone} shadow-badge` : 'bg-card text-text-secondary';
+        }
+        if (props.variant === 'toggle') {
+            return props.active
+                ? (toggleTones[props.tone] ?? toggleTones.neutral)
+                : 'bg-card text-text-tertiary hover:bg-card-hover hover:text-text-primary';
         }
         if (props.active) {
             return 'bg-control text-control-foreground hover:bg-control-hover';

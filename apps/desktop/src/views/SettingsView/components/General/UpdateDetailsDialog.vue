@@ -122,7 +122,7 @@
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-raised">
                 <div
                     v-if="hasUpdate || releaseSections.length > 0 || error"
-                    class="settings-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 py-6"
+                    class="settings-scrollbar settings-scrollbar-start-aligned min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 py-6"
                     data-testid="settings-update-dialog-scroll"
                 >
                     <div

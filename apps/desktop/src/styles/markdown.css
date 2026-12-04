@@ -68,16 +68,6 @@
         letter-spacing: 0.01em;
     }
 
-    .touchai-markdown .link-node {
-        color: var(--color-link);
-        text-underline-offset: 0.2rem;
-    }
-
-    .touchai-markdown .link-node:hover {
-        color: var(--color-link-hover);
-        text-decoration: none;
-    }
-
     .touchai-markdown .code-block-container {
         @apply overflow-hidden transition-colors;
         border: 0.5px solid var(--color-code-border);
@@ -290,6 +280,22 @@
 }
 
 /* markstream-vue ships unlayered styles, so typography and spacing overrides must stay unlayered too. */
+/*
+ * A layered rule can never win against the renderer's unlayered `.link-node` rules, so
+ * link ink lives outside the layer. The class repeats so the same rules also outrank the
+ * renderer's scoped `:hover` underline once both are unlayered: `InlineLink` paints that
+ * underline, and a second current-colour rule under the URL is what it must not see.
+ */
+.touchai-markdown .link-node.link-node {
+    color: var(--color-link);
+    text-underline-offset: 0.2rem;
+}
+
+.touchai-markdown .link-node.link-node:hover {
+    color: var(--color-link-hover);
+    text-decoration: none;
+}
+
 .touchai-markdown .markstream-vue {
     --link-color: var(--color-link);
     --blockquote-border: var(--color-border);

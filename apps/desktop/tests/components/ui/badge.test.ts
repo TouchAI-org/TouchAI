@@ -25,24 +25,32 @@ describe('user sees a badge', () => {
         expect(mountBadge({ variant: 'source' }).classes().sort()).toMatchSnapshot();
     });
     describe('user sees a capability chip', () => {
-        it('user sees the enabled capability chip with the shared action fill', () => {
+        it('user sees the enabled capability chip in its own tone', () => {
             const classes = mountBadge({ variant: 'toggle', tone: 'blue', active: true }, 'button')
                 .classes()
                 .sort();
             expect(classes).toMatchSnapshot();
             for (const expected of [
-                'rounded',
+                'rounded-xs',
                 'px-1.5',
                 'py-0.5',
                 'text-xs',
                 'font-medium',
                 'transition-colors',
-                'bg-control',
-                'text-control-foreground',
-                'hover:bg-control-hover',
+                'bg-badge-blue',
+                'text-badge-blue-foreground',
+                'hover:bg-badge-blue-hover',
             ]) {
                 expect(classes).toContain(expected);
             }
+            expect(classes).not.toContain('bg-control');
+        });
+
+        it('user sees an enabled chip without a tone stay neutral instead of turning dark', () => {
+            const classes = mountBadge({ variant: 'toggle', tone: 'neutral' }, 'button').classes();
+            expect(classes).toContain('bg-surface-neutral-soft');
+            expect(classes).toContain('text-text-primary');
+            expect(classes).not.toContain('bg-control');
         });
 
         it('user sees a disabled chip in neutral regardless of tone', () => {

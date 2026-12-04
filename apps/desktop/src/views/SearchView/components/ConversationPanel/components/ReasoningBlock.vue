@@ -217,11 +217,7 @@
         >
             <div class="reasoning-trace-clip">
                 <div class="reasoning-trace-inner">
-                    <div
-                        ref="viewport"
-                        class="reasoning-content custom-scrollbar-thin"
-                        @scroll="handleContentScroll"
-                    >
+                    <div ref="viewport" class="reasoning-content" @scroll="handleContentScroll">
                         <div v-if="isExpanded" ref="rendered" class="flow-root">
                             <MarkdownContent
                                 :content="content"

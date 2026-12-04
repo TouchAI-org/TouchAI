@@ -14,22 +14,22 @@ exports[`user sees a badge > user given an input selection when viewing its tag 
   "min-w-0",
   "pl-2.5",
   "pr-1.5",
-  "rounded-sm",
+  "rounded-control",
   "text-base",
   "text-text-primary",
   "whitespace-nowrap",
 ]
 `;
 
-exports[`user sees a badge > user sees a capability chip > user sees the enabled capability chip with the shared action fill 1`] = `
+exports[`user sees a badge > user sees a capability chip > user sees the enabled capability chip in its own tone 1`] = `
 [
-  "bg-control",
+  "bg-badge-blue",
   "font-medium",
-  "hover:bg-control-hover",
+  "hover:bg-badge-blue-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-control-foreground",
+  "rounded-xs",
+  "text-badge-blue-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -37,13 +37,13 @@ exports[`user sees a badge > user sees a capability chip > user sees the enabled
 
 exports[`user sees a badge > user sees a capability chip > user tone=blue 开启态稳定性 1`] = `
 [
-  "bg-control",
+  "bg-badge-blue",
   "font-medium",
-  "hover:bg-control-hover",
+  "hover:bg-badge-blue-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-control-foreground",
+  "rounded-xs",
+  "text-badge-blue-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -51,13 +51,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=blue 开启
 
 exports[`user sees a badge > user sees a capability chip > user tone=green 开启态稳定性 1`] = `
 [
-  "bg-control",
+  "bg-badge-green",
   "font-medium",
-  "hover:bg-control-hover",
+  "hover:bg-badge-green-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-control-foreground",
+  "rounded-xs",
+  "text-badge-green-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -65,13 +65,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=green 开�
 
 exports[`user sees a badge > user sees a capability chip > user tone=indigo 开启态稳定性 1`] = `
 [
-  "bg-control",
+  "bg-badge-indigo",
   "font-medium",
-  "hover:bg-control-hover",
+  "hover:bg-badge-indigo-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-control-foreground",
+  "rounded-xs",
+  "text-badge-indigo-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -79,13 +79,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=indigo 开�
 
 exports[`user sees a badge > user sees a capability chip > user tone=orange 开启态稳定性 1`] = `
 [
-  "bg-control",
+  "bg-badge-orange",
   "font-medium",
-  "hover:bg-control-hover",
+  "hover:bg-badge-orange-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-control-foreground",
+  "rounded-xs",
+  "text-badge-orange-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -93,13 +93,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=orange 开�
 
 exports[`user sees a badge > user sees a capability chip > user tone=purple 开启态稳定性 1`] = `
 [
-  "bg-control",
+  "bg-badge-purple",
   "font-medium",
-  "hover:bg-control-hover",
+  "hover:bg-badge-purple-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-control-foreground",
+  "rounded-xs",
+  "text-badge-purple-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -117,7 +117,7 @@ exports[`user sees a badge > user sees a display tag > user tone=blue 尺寸 sm 
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-badge",
   "text-2xs",
   "text-badge-blue-foreground",
@@ -138,7 +138,7 @@ exports[`user sees a badge > user sees a display tag > user tone=gray 尺寸 sm 
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "text-2xs",
   "text-center",
   "text-text-secondary",
@@ -158,7 +158,7 @@ exports[`user sees a badge > user sees a display tag > user tone=green 尺寸 sm
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-badge",
   "text-2xs",
   "text-badge-green-foreground",
@@ -179,7 +179,7 @@ exports[`user sees a badge > user sees a display tag > user tone=indigo 尺寸 s
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-badge",
   "text-2xs",
   "text-badge-indigo-foreground",
@@ -200,7 +200,7 @@ exports[`user sees a badge > user sees a display tag > user tone=orange 尺寸 s
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-badge",
   "text-2xs",
   "text-badge-orange-foreground",
@@ -221,7 +221,7 @@ exports[`user sees a badge > user sees a display tag > user tone=purple 尺寸 s
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-badge",
   "text-2xs",
   "text-badge-purple-foreground",
@@ -241,7 +241,7 @@ exports[`user sees a badge > user sees a source label with the shared provider p
   "min-w-max",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-sm",
   "text-3xs",
   "text-badge-foreground",
