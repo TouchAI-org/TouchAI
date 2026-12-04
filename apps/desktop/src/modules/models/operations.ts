@@ -112,7 +112,9 @@ export function createOperationRunner(host: {
     }
     return Object.freeze({
         decision: (input: OperationInput<ModelDecisionRequest>) =>
-            run('decision', input, (p, o) => requireModelOperation(p, 'decision')(o)),
+            run(input.mode === 'emulated' ? 'decision-emulated' : 'decision', input, (p, o) =>
+                requireModelOperation(p, 'decision')(o)
+            ),
         embedding: (input: OperationInput<ModelEmbeddingRequest>) =>
             run('embedding', input, (p, o) => requireModelOperation(p, 'embedding')(o)),
         rerank: (input: OperationInput<ModelRerankRequest>) =>

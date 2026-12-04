@@ -20,6 +20,7 @@ export interface AgentPendingDelivery {
     releasePriority(messageIds: readonly string[]): void;
     isClaimCurrent(messageId: string): boolean;
     hasImmediate(): boolean;
+    subscribe?(changed: () => void): () => void;
     flush(): Promise<void>;
     delivered(messages: DeliveredPendingUserMessage[]): void;
     rejected(messageIds: string[]): void;
