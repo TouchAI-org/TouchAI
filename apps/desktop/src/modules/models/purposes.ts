@@ -2,10 +2,23 @@ import type { ModelInfo, ProviderDriver } from '@touchai/models/contracts';
 
 import { sha256Text } from '@/utils/hash';
 
-export const modelPurposes = ['decision', 'embedding', 'rerank', 'image'] as const;
+export const modelPurposes = [
+    'decision',
+    'decision-emulated',
+    'embedding',
+    'rerank',
+    'image',
+] as const;
 export type ModelPurpose = (typeof modelPurposes)[number];
 const drivers: Record<ModelPurpose, readonly ProviderDriver[]> = {
     decision: ['typesafe', 'openai'],
+    'decision-emulated': [
+        'openai',
+        'openai-compatible',
+        'anthropic',
+        'anthropic-compatible',
+        'google',
+    ],
     embedding: ['openai', 'openai-compatible', 'google'],
     rerank: ['cohere'],
     image: ['openai', 'openai-compatible', 'google'],
@@ -14,8 +27,9 @@ export function supportsPurpose(driver: ProviderDriver, purpose: ModelPurpose): 
     return drivers[purpose].includes(driver);
 }
 export function purposeModels(models: readonly ModelInfo[], purpose: ModelPurpose): ModelInfo[] {
+    const operation = purpose === 'decision-emulated' ? 'language' : purpose;
     return models.filter(
-        ({ capabilities }) => !capabilities?.operations || purpose in capabilities.operations
+        ({ capabilities }) => !capabilities?.operations || operation in capabilities.operations
     );
 }
 export interface BindingDestination {
