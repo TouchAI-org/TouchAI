@@ -13,7 +13,7 @@
     import { cn } from '@/lib/utils';
 
     import { useTooltipLifecycle } from './lifecycle';
-    import { tooltipBoundary, tooltipPositioning, tooltipSurfaceClass } from './presentation';
+    import { tooltipPositioning, tooltipPresentation, tooltipSurfaceClass } from './presentation';
 
     defineOptions({ inheritAttrs: false });
     interface Props extends HoverCardContentProps {
@@ -24,7 +24,13 @@
     // Rich previews use HoverCard so covered controls cannot dismiss a clickable source.
     // This component stays mounted while closed, allowing blur to cancel pending opens.
     useTooltipLifecycle(root.triggerElement, root.open, root.onDismiss);
-    const boundary = computed(() => tooltipBoundary(root.triggerElement.value));
+    const presentation = computed(() =>
+        tooltipPresentation(
+            root.triggerElement.value,
+            props.collisionBoundary,
+            props.hideWhenDetached
+        )
+    );
     const delegated = computed(() => {
         const value = { ...props };
         Reflect.deleteProperty(value, 'class');
@@ -37,7 +43,8 @@
     <HoverCardPortal>
         <HoverCardContent
             v-bind="{ ...$attrs, ...forwarded }"
-            :collision-boundary="props.collisionBoundary ?? boundary"
+            :collision-boundary="presentation.collisionBoundary"
+            :hide-when-detached="presentation.hideWhenDetached"
             :class="cn(tooltipSurfaceClass, props.class)"
             data-slot="tooltip-content"
             data-no-i18n="true"

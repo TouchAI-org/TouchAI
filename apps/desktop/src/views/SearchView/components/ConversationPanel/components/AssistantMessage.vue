@@ -33,6 +33,10 @@
                                 <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
                             </div>
                         </RunProcessBlock>
+                        <LoadingDots
+                            v-if="waitingForFirstPart"
+                            :label="t('assistant.waitingForReply')"
+                        />
                         <div
                             v-for="part in runSections.tail"
                             :key="part.key"
@@ -77,6 +81,7 @@
 <script setup lang="ts">
     import ActionButton from '@components/ActionButton.vue';
     import { CopyButton } from '@components/ui/copy-button';
+    import LoadingDots from '@components/ui/loading-dots/LoadingDots.vue';
     import { computed, provide } from 'vue';
 
     import type { SessionMessage } from '@/app/api/agent/history';
@@ -87,6 +92,7 @@
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
     import { t } from '@/i18n';
+    import { useAskUserStore } from '@/stores/askUser';
     import { usePrivacyStore } from '@/stores/privacy';
     import {
         normalizeCitationUrl,
@@ -112,6 +118,7 @@
     }>();
 
     const privacy = usePrivacyStore();
+    const askUser = useAskUserStore();
 
     const isRequestStateMessage = computed(() => {
         return !!(props.message.isCancelled || props.message.isRetrying || props.message.isError);
@@ -251,6 +258,16 @@
     }
 
     const renderedParts = computed<RenderedMessagePart[]>(() => renderParts(props.message.parts));
+    const waitingForFirstPart = computed(
+        () =>
+            props.message.isStreaming &&
+            !isRequestStateMessage.value &&
+            !props.message.statusText &&
+            !askUser.current &&
+            !props.message.parts.some(
+                (part) => part.type !== 'text' || part.content.trim().length > 0
+            )
+    );
 
     const runSections = computed(() => {
         const split = splitAssistantRun(props.message.parts);

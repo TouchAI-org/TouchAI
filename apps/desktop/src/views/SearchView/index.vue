@@ -3284,8 +3284,13 @@
                                 v-if="searchViewContentReady && sessionHistory.length > 0"
                                 ref="conversationContainer"
                                 data-testid="conversation-panel-host"
-                                class="isolate min-h-0 w-full flex-1 overflow-hidden"
+                                class="relative isolate min-h-0 w-full flex-1 overflow-hidden"
                             >
+                                <div
+                                    data-tooltip-conversation-boundary
+                                    aria-hidden="true"
+                                    class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                                />
                                 <ConversationPanel
                                     ref="conversationPanel"
                                     :messages="sessionHistory"

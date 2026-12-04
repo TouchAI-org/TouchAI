@@ -238,6 +238,30 @@ test('user given an open hint when its control is hidden then sees it disappear 
     await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
 
+test('user given a hint outside a conversation then reads it inside its own window instead of another window boundary', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 500, height: 300 });
+    await page.goto(
+        '/iframe.html?id=primitives-tooltip--unrelated-conversation-boundary&viewMode=story'
+    );
+    await page.getByTestId('outside-conversation-trigger').hover();
+    const boundary = (await page.getByTestId('settings-boundary').boundingBox())!;
+    const tip = page.locator('[data-slot="tooltip-content"]');
+    await expect(tip).toBeVisible();
+    await expect
+        .poll(async () => {
+            const bounds = (await tip.boundingBox())!;
+            return (
+                bounds.x >= boundary.x &&
+                bounds.y >= boundary.y &&
+                bounds.x + bounds.width <= boundary.x + boundary.width &&
+                bounds.y + bounds.height <= boundary.y + boundary.height
+            );
+        })
+        .toBe(true);
+});
+
 for (const chart of ['bar', 'heatmap'] as const) {
     test(`user given a ${chart} chart when inspecting the edge and leaving the window then reads a bounded tooltip that clears on blur`, async ({
         page,

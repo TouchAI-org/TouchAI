@@ -35,8 +35,8 @@
     const records = ref<PrivacyProtectionRecord[]>([]);
     const detailIds = ref<Set<string>>(new Set());
     const sessionTitles = ref<Map<number, string>>(new Map());
-    const selectedRecord = ref<PrivacyProtectionRecord | null>(null);
-    const readyRecordId = ref<string | null>(null);
+    const expandedRecordIds = ref<Set<string>>(new Set());
+    const readyRecordIds = ref<Set<string>>(new Set());
     const loading = ref(false);
     const clearing = ref(false);
     const loadFailed = ref(false);
@@ -229,6 +229,15 @@
             if (unmounted || sequence !== requestSequence) return;
             records.value = next;
             detailIds.value = new Set(availableDetailIds);
+            const availableRecordIds = new Set(
+                next.filter(detailsAvailable).map((record) => record.id)
+            );
+            expandedRecordIds.value = new Set(
+                [...expandedRecordIds.value].filter((id) => availableRecordIds.has(id))
+            );
+            readyRecordIds.value = new Set(
+                [...readyRecordIds.value].filter((id) => expandedRecordIds.value.has(id))
+            );
             const sessionIds = [
                 ...new Set(
                     next
@@ -239,13 +248,6 @@
             const titles = sessionIds.length ? await privacyApi.findSessionTitles(sessionIds) : [];
             if (unmounted || sequence !== requestSequence) return;
             sessionTitles.value = new Map(titles.map((row) => [row.id, row.title]));
-            if (
-                selectedRecord.value &&
-                (!next.some((record) => record.id === selectedRecord.value?.id) ||
-                    !detailsAvailable(selectedRecord.value))
-            ) {
-                closeDetails();
-            }
             now.value = Date.now();
             loadFailed.value = false;
         } catch {
@@ -285,17 +287,34 @@
     function openRecord(record: PrivacyProtectionRecord): void {
         if (!detailsAvailable(record)) return;
         if (props.disabled || clearing.value) return;
-        readyRecordId.value = null;
-        selectedRecord.value = selectedRecord.value?.id === record.id ? null : record;
+        const expanded = new Set(expandedRecordIds.value);
+        const ready = new Set(readyRecordIds.value);
+        if (expanded.has(record.id)) {
+            expanded.delete(record.id);
+            ready.delete(record.id);
+        } else {
+            expanded.add(record.id);
+        }
+        expandedRecordIds.value = expanded;
+        readyRecordIds.value = ready;
     }
 
     function closeDetails(): void {
-        selectedRecord.value = null;
-        readyRecordId.value = null;
+        expandedRecordIds.value = new Set();
+        readyRecordIds.value = new Set();
     }
 
     function detailsReady(record: PrivacyProtectionRecord): void {
-        if (selectedRecord.value?.id === record.id) readyRecordId.value = record.id;
+        if (!expandedRecordIds.value.has(record.id)) return;
+        readyRecordIds.value = new Set([...readyRecordIds.value, record.id]);
+    }
+
+    function isExpanded(record: PrivacyProtectionRecord): boolean {
+        return expandedRecordIds.value.has(record.id);
+    }
+
+    function isLoadingDetails(record: PrivacyProtectionRecord): boolean {
+        return isExpanded(record) && !readyRecordIds.value.has(record.id);
     }
 
     function resetFilters() {
@@ -545,9 +564,7 @@
                                 type="button"
                                 class="flex min-h-12 w-full items-center gap-3 rounded-panel px-4 py-3 text-left focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed"
                                 data-testid="privacy-protection-record-open"
-                                :aria-expanded="
-                                    detailsAvailable(record) && selectedRecord?.id === record.id
-                                "
+                                :aria-expanded="detailsAvailable(record) && isExpanded(record)"
                                 :aria-controls="
                                     detailsAvailable(record)
                                         ? `privacy-protection-details-${record.id}`
@@ -556,9 +573,7 @@
                                 :aria-disabled="!detailsAvailable(record) || undefined"
                                 :tabindex="detailsAvailable(record) ? undefined : -1"
                                 :disabled="disabled || clearing"
-                                :aria-busy="
-                                    selectedRecord?.id === record.id && readyRecordId !== record.id
-                                "
+                                :aria-busy="isLoadingDetails(record)"
                                 @click="openRecord(record)"
                             >
                                 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -621,10 +636,7 @@
                                     aria-hidden="true"
                                 >
                                     <AppIcon
-                                        v-if="
-                                            selectedRecord?.id === record.id &&
-                                            readyRecordId !== record.id
-                                        "
+                                        v-if="isLoadingDetails(record)"
                                         name="loading"
                                         class="h-4 w-4 animate-spin"
                                         data-testid="privacy-protection-record-loading"
@@ -634,17 +646,17 @@
                                         data-testid="privacy-protection-record-chevron"
                                         name="chevron-right"
                                         class="h-4 w-4 transition-transform"
-                                        :class="selectedRecord?.id === record.id && 'rotate-90'"
+                                        :class="isExpanded(record) && 'rotate-90'"
                                     />
                                 </span>
                             </button>
                             <motion.div
-                                v-if="selectedRecord?.id === record.id"
+                                v-if="isExpanded(record)"
                                 :id="`privacy-protection-details-${record.id}`"
                                 class="overflow-hidden"
                                 :initial="{ height: 0, opacity: 0 }"
                                 :animate="
-                                    readyRecordId === record.id
+                                    readyRecordIds.has(record.id)
                                         ? { height: 'auto', opacity: 1 }
                                         : { height: 0, opacity: 0 }
                                 "

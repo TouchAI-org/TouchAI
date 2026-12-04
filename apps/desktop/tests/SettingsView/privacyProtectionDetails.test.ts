@@ -203,6 +203,12 @@ describe('given the user expands a memory-only replacement list', () => {
             '{{EMAIL_0123456789abcdef}}'
         );
         expect(wrapper.findAll('[data-testid="privacy-protection-stage"]')).toHaveLength(2);
+        expect(wrapper.get('[data-testid="privacy-protection-stage"]').classes()).toContain(
+            'bg-surface-elevated'
+        );
+        expect(wrapper.get('[data-testid="privacy-protection-value-original"]').classes()).toEqual(
+            expect.arrayContaining(['underline', 'decoration-dashed'])
+        );
         expect(document.querySelector('[role="dialog"]')).toBeNull();
         expect(wrapper.find('[data-testid="privacy-protection-value-reveal"]').exists()).toBe(
             false
@@ -259,7 +265,7 @@ describe('given the user expands a memory-only replacement list', () => {
         expect(action.attributes('aria-expanded')).toBe('false');
     });
 
-    it('user opens another row then the previous list collapses instead of retaining multiple sets of originals', async () => {
+    it('user opens another row then both details remain available for comparison', async () => {
         mockTauriCommand('privacy_filter_records', [
             { ...record, createdAt: Date.now() },
             { ...record, id: 'request-2', createdAt: Date.now() },
@@ -278,10 +284,17 @@ describe('given the user expands a memory-only replacement list', () => {
         await flushPromises();
         await rows[1]!.get('[data-testid="privacy-protection-record-open"]').trigger('click');
         await flushPromises();
-        expect(wrapper.findAll('[data-testid="privacy-protection-details"]')).toHaveLength(1);
-        expect(rows[0]!.find('[data-testid="privacy-protection-details"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-testid="privacy-protection-details"]')).toHaveLength(2);
+        expect(rows[0]!.find('[data-testid="privacy-protection-details"]').exists()).toBe(true);
         expect(rows[1]!.text()).toContain('bob@example.test');
-        expect(wrapper.text()).not.toContain('ada@example.test');
+        expect(wrapper.text()).toContain('ada@example.test');
+        expect(
+            rows.map((row) =>
+                row
+                    .get('[data-testid="privacy-protection-record-open"]')
+                    .attributes('aria-expanded')
+            )
+        ).toEqual(['true', 'true']);
     });
 
     it('user sees records cleared in another window then the expanded original values are removed with their row', async () => {

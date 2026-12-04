@@ -59,7 +59,7 @@ for (const previousTurns of [1, 5, 7]) {
 }
 
 for (const width of [420, 750]) {
-    test(`user waiting for the first reply at ${width}px sees balanced space above the bubble and below the work header`, async ({
+    test(`user waiting for the first reply at ${width}px sees balanced space above the bubble and below loading`, async ({
         page,
     }, testInfo) => {
         await page.setViewportSize({ width: width + 48, height: 580 });
@@ -74,6 +74,9 @@ for (const width of [420, 750]) {
         await page.evaluate(() => document.fonts.ready);
         const bubbleBox = (await bubble.boundingBox())!;
         const header = (await workHeader.boundingBox())!;
+        const loading = card.getByRole('status', { name: '等待模型响应' });
+        await expect(loading).toBeVisible();
+        const loadingBox = (await loading.boundingBox())!;
         const toolbar = (await card.locator('.toolbar-fade-overlay').boundingBox())!;
         const leadingIcon = (await card
             .locator('.toolbar-fade-overlay svg')
@@ -81,7 +84,7 @@ for (const width of [420, 750]) {
             .boundingBox())!;
         const composer = (await card.getByTestId('search-bar').boundingBox())!;
         const upperGap = bubbleBox.y - (toolbar.y + toolbar.height);
-        const lowerGap = composer.y - (header.y + header.height);
+        const lowerGap = composer.y - (loadingBox.y + loadingBox.height);
         await card.screenshot({ path: testInfo.outputPath(`waiting-${width}.png`) });
         await testInfo.attach('visible-gaps', {
             body: JSON.stringify({ upperGap, lowerGap }),
@@ -94,6 +97,7 @@ for (const width of [420, 750]) {
         await page.getByRole('button', { name: '显示首行回复' }).click();
         const answer = card.getByRole('paragraph').filter({ hasText: '可以。' }).first();
         await expect(answer).toBeVisible();
+        await expect(loading).toHaveCount(0);
         expect(Math.abs((await bubble.boundingBox())!.y - bubbleBox.y)).toBeLessThanOrEqual(1);
         await card.screenshot({ path: testInfo.outputPath(`answered-${width}.png`) });
     });

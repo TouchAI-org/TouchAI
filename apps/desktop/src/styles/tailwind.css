@@ -417,6 +417,11 @@
         scrollbar-gutter: stable both-edges;
     }
 
+    /* Split-preview cards align with their heading above; only the trailing edge reserves the thumb. */
+    .settings-scrollbar-start-aligned {
+        scrollbar-gutter: stable;
+    }
+
     .settings-scroll-gutter {
         overflow: hidden;
     }
