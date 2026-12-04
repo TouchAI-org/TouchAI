@@ -226,6 +226,41 @@ describe('given the real AI settings panel connected to production main', () => 
         expect(refresh.attributes('aria-busy')).toBe('false');
         expect(defaultBadge(wrapper)).toContain('Fixture');
     });
+    it.each([
+        ['en-US', 'Decision (simulated)'],
+        ['zh-CN', '决策（模拟）'],
+    ] as const)(
+        'user chooses explicitly labeled simulated decisions in %s and saves a language model independently',
+        async (locale, label) => {
+            await fixture.preferences.updateLanguage(locale);
+            const wrapper = await panel();
+            const purpose = () => wrapper.get(`[aria-label="${t('modelPurpose.purpose')}"]`);
+            await chooseSettingsOption(purpose(), label);
+            await chooseSettingsOption(
+                wrapper.get(`[aria-label="${t('modelPurpose.provider')}"]`),
+                'Fixture'
+            );
+            await wrapper
+                .get(`[aria-label="${t('modelPurpose.modelId')}"]`)
+                .setValue('chat-decision');
+            await wrapper.get('[data-testid="save-purpose"]').trigger('click');
+            await vi.waitFor(() =>
+                expect(fixture.saved('model.purpose.decision-emulated')).toContain('chat-decision')
+            );
+            await chooseSettingsOption(purpose(), t('modelPurpose.decision'));
+            expect(
+                wrapper.get<HTMLInputElement>(`[aria-label="${t('modelPurpose.modelId')}"]`).element
+                    .value
+            ).toBe('');
+            expect(fixture.saved('model.purpose.decision')).toBeFalsy();
+            await chooseSettingsOption(purpose(), label);
+            expect(
+                wrapper.get<HTMLInputElement>(`[aria-label="${t('modelPurpose.modelId')}"]`).element
+                    .value
+            ).toBe('chat-decision');
+            expect(defaultId()).toBe(1);
+        }
+    );
 
     it('user can bind and reopen a remote embedding model and clear it independently of chat', async () => {
         setLocale('en-US');
