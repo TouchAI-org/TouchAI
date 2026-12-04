@@ -324,8 +324,12 @@ export async function consumeStep(
                 iteration: cursor.iteration,
                 chunk: observedChunk,
             });
-            if (chunk.done) break;
-            if (!sawToolActivity && binding.pendingMessages?.hasImmediate()) {
+            if (chunk.done) {
+                steered = !toolCalls.length && Boolean(binding.pendingMessages?.hasImmediate()) &&
+                    !['length', 'content-filter', 'error'].includes(finishReason ?? '');
+                break;
+            }
+            if (!cursor.hasVisibleOutput && !sawToolActivity && binding.pendingMessages?.hasImmediate()) {
                 steered = true;
                 finishReason = 'steered';
                 break;

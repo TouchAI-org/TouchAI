@@ -96,6 +96,10 @@ flowchart TB
   within a 60-second processing budget with 2-second polls, and cancellation stops
   further lookups. Permanent HTTP refusal disables repeated upload attempts on
   this connection. Credentials are not copied to another origin's upload session.
+- Given a catalogued official effort model, when its requested effort is unsupported,
+  then the SDK chooses the lower supported effort without changing the default `max`.
+  Explicit gateway overrides and fixed thinking budgets retain their prior behavior;
+  unsupported official `ultra` fails instead of silently changing the request.
 
 ## Ownership
 

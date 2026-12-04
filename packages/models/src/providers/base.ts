@@ -45,6 +45,7 @@ import { normalizeResponsesReasoningStream } from '../streaming/responsesStream'
 import { createAiSdkStreamProcessor } from '../streaming/stream';
 import { createProviderUploadState, type ProviderAttachmentRequestContext } from './attachments';
 import { createSdkOperations, type OperationModels } from './operations';
+import { officialReasoning } from './reasoning';
 
 export { normalizeProviderBaseUrl } from '../catalog/urls';
 
@@ -406,8 +407,16 @@ export abstract class AiSdkProviderBase implements AiProvider {
             signal.throwIfAborted();
             await options.onTransportResolved?.(transport);
             signal.throwIfAborted();
+            const reasoning = officialReasoning({
+                driver: this.driver,
+                baseURL: this.getApiTargets().sdkBaseUrl,
+                config: this.config.reasoning,
+                format: this.getEffectiveReasoningFormat(),
+                request: options,
+            });
             const result = streamText({
                 model: this.createLanguageModel(options.model),
+                reasoning: reasoning?.reasoning,
                 // Existing messages are assembled by the trusted host, including cache boundaries.
                 allowSystemInMessages: true,
                 ...prepareCacheOptions({
@@ -415,7 +424,9 @@ export abstract class AiSdkProviderBase implements AiProvider {
                     request: options,
                     messages,
                     tools: buildToolSet(options.tools),
-                    providerOptions: this.getStreamProviderOptions(options),
+                    providerOptions: reasoning
+                        ? reasoning.providerOptions
+                        : this.getStreamProviderOptions(options),
                 }),
                 toolChoice: options.toolChoice,
                 abortSignal: signal,
