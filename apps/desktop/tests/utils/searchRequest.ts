@@ -13,6 +13,9 @@ import { createInputHistorySnapshot } from '@/app/api/agent/history';
 import { useSearchRequestFlow } from '@/views/SearchView/composables/useSearchRequest';
 import type { SearchModelOverride } from '@/views/SearchView/types';
 
+// Compile the real host after boundary mocks are installed, before timed fixture setup.
+await import('@/app/composition/main');
+
 export { network, response, streamingResponse };
 let fixture: ReturnType<typeof createAgentWindowFixture>;
 const unmounts: (() => void)[] = [];

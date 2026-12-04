@@ -10,6 +10,7 @@ export type NavigationSection =
     | 'built-in-tools'
     | 'computer-use'
     | 'search'
+    | 'knowledge'
     | 'browser'
     | 'privacy-filter'
     | 'mcp-tools'
@@ -84,6 +85,12 @@ const settingsNavigationDefinitions: SettingsNavigationGroupDefinition[] = [
                 icon: 'search',
                 labelKey: 'settings.nav.search.label',
                 descriptionKey: 'settings.nav.search.description',
+            },
+            {
+                id: 'knowledge',
+                icon: 'database',
+                labelKey: 'settings.nav.knowledge.label',
+                descriptionKey: 'settings.nav.knowledge.description',
             },
             {
                 id: 'browser',

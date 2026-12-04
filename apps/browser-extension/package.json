@@ -1,0 +1,10 @@
+{
+    "name": "@touchai/browser-extension",
+    "private": true,
+    "type": "module",
+    "version": "0.1.0",
+    "description": "TouchAI knowledge capture extension",
+    "scripts": {
+        "test": "node --test tests/*.test.js"
+    }
+}

@@ -20,6 +20,7 @@ const RISK_LEVELS: Record<BuiltInToolId, 'low' | 'medium' | 'high'> = {
     activate_skill: 'medium',
     bash: 'high',
     file_search: 'low',
+    knowledge: 'medium',
     read: 'medium',
     setting: 'medium',
     web_search: 'low',
@@ -133,7 +134,7 @@ export function createBuiltinRegistrations(input: BuiltInToolGroup) {
                         tool_id: tool.id,
                         display_name: tool.displayName,
                         description: tool.description,
-                        enabled: 1,
+                        enabled: tool.defaultEnabled === false ? 0 : 1,
                         risk_level: RISK_LEVELS[tool.id],
                         config_json: JSON.stringify(tool.defaultConfig),
                     });

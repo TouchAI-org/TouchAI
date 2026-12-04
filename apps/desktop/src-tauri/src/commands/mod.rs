@@ -9,6 +9,7 @@ pub mod clipboard;
 pub mod computer_use;
 pub mod database;
 pub mod font;
+pub mod knowledge;
 pub mod mcp;
 pub mod observability;
 pub mod paths;
@@ -78,6 +79,23 @@ pub fn invoke_handler<R: tauri::Runtime>(
         database::database_tx_batch,
         database::database_tx_commit,
         database::database_tx_rollback,
+        knowledge::knowledge_capture_result,
+        knowledge::knowledge_embed_texts,
+        knowledge::knowledge_original_save,
+        knowledge::knowledge_original_delete,
+        knowledge::knowledge_index_load,
+        knowledge::knowledge_index_save,
+        knowledge::knowledge_index_status,
+        knowledge::knowledge_index_remove,
+        knowledge::knowledge_model_status,
+        knowledge::knowledge_model_install,
+        knowledge::knowledge_model_select,
+        knowledge::knowledge_model_remove,
+        knowledge::knowledge_model_cleanup,
+        knowledge::knowledge_model_cleanup_preview,
+        knowledge::knowledge_extension_host_status,
+        knowledge::knowledge_extension_host_register,
+        knowledge::knowledge_extension_host_unregister,
         database::database_export_backup,
         database::database_backup_scope,
         database::database_import_backup,

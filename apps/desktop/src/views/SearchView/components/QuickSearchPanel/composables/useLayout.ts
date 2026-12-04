@@ -44,6 +44,7 @@ interface UseLayoutOptions {
     highlightedIndex: Ref<number>;
     scrollRef: Ref<HTMLElement | null>;
     compact?: Readonly<Ref<boolean>>;
+    forceList?: Readonly<Ref<boolean>>;
     maxHeight?: Readonly<Ref<number | undefined>>;
 }
 
@@ -60,7 +61,10 @@ export function useLayout(options: UseLayoutOptions) {
     // 1. 视图模式与布局状态
     const preferredViewMode = ref<ViewMode>('grid');
     const viewMode = computed({
-        get: () => (options.compact?.value ? ('list' as const) : preferredViewMode.value),
+        get: () =>
+            options.compact?.value || options.forceList?.value
+                ? ('list' as const)
+                : preferredViewMode.value,
         set: (mode: ViewMode) => {
             if (!options.compact?.value) preferredViewMode.value = mode;
         },
@@ -105,7 +109,7 @@ export function useLayout(options: UseLayoutOptions) {
      * @returns void
      */
     function toggleViewMode() {
-        if (options.compact?.value) return;
+        if (options.compact?.value || options.forceList?.value) return;
         const expanded = visibleRows.value > collapsedRows();
         viewMode.value = viewMode.value === 'grid' ? 'list' : 'grid';
         visibleRows.value = expanded ? expandedRows() : collapsedRows();

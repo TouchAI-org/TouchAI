@@ -35,6 +35,11 @@ export const SEARCH_IMAGE_PREVIEW_MIN_HEIGHT = 420;
 /** Intentional modifier hold before showing hints, independent of animation speed. */
 export const SEARCH_SHORTCUT_REVEAL_DELAY_MS = 250;
 
+export const KNOWLEDGE_READER_LAYOUT = {
+    splitWidth: 640,
+    minimumCardHeight: 384,
+} as const;
+
 /** Shared timing for the card, native position track, and QuickSearch handoff. */
 export const SEARCH_SURFACE_MOTION = {
     durationMs: 320,

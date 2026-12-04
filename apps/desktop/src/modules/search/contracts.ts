@@ -1,5 +1,5 @@
 export type SearchIntent = 'launcher' | 'file-reference' | 'skill-reference';
-export type SearchGroup = 'shortcut' | 'miniapp' | 'file' | 'skill';
+export type SearchGroup = 'shortcut' | 'miniapp' | 'file' | 'knowledge' | 'skill';
 export type SearchInputKind = 'text' | 'file' | 'image';
 
 /** Domain packages extend this discriminated shape with their own payloads. */
@@ -47,6 +47,49 @@ export interface SearchProvider<R extends SearchResult = SearchResult> {
     readonly intents: readonly SearchIntent[];
     /** Ranking stays within this provider's groups; group order belongs to the host. */
     search(request: SearchProviderRequest): Promise<SearchPage<R>>;
+}
+
+/**
+ * Where a query hit inside the saved text. Offsets are Unicode code points into the
+ * stored field, so the reader and a citation resolve the same passage later.
+ */
+export interface KnowledgeTextMatch {
+    readonly field: 'body' | 'note';
+    readonly start: number;
+    readonly end: number;
+    readonly source: 'lexical' | 'semantic';
+}
+
+/** One locally saved knowledge item, reduced to what the result row needs. */
+export interface KnowledgeSearchEntry {
+    readonly id: string;
+    readonly title: string;
+    readonly openUrl: string;
+    readonly siteInstance: string;
+    readonly savedAt: string;
+    readonly match?: KnowledgeTextMatch;
+}
+
+/** Search port owned by the host; the knowledge module implements it in composition. */
+export interface KnowledgeSearchReader {
+    search(query: string, limit: number, signal: AbortSignal): Promise<KnowledgeSearchEntry[]>;
+}
+
+/** One saved item opened inside the search card; no site request is made to read it. */
+export interface KnowledgeReadResult {
+    readonly id: string;
+    readonly title: string;
+    readonly openUrl: string;
+    readonly siteInstance: string;
+    readonly author: string | null;
+    readonly body: string | null;
+    readonly note: string | null;
+    readonly contentHash: string | null;
+    readonly coverage: 'pointer' | 'excerpt' | 'full';
+    readonly selectorKind: string | null;
+    readonly selectorValue: string | null;
+    readonly savedAt: string;
+    readonly match?: KnowledgeTextMatch;
 }
 
 export interface SearchProviderRegistration {
@@ -197,6 +240,7 @@ export interface SearchApi {
     getImageThumbnails: SearchFilePresentation['getImageThumbnails'];
     getShortcutIcons: SearchFilePresentation['getShortcutIcons'];
     revealFile(path: string): Promise<void>;
+    readKnowledge(id: string): Promise<KnowledgeReadResult | null>;
     openFileSession(options?: FileSessionOptions): SearchSessionApi;
     openSkillSession(options: SkillSessionOptions): SearchSessionApi;
 }
