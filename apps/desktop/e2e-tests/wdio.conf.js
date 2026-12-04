@@ -338,7 +338,7 @@ export const config = {
         fs.mkdirSync(sessionRuntimePath, { recursive: true });
         if (
             specs.some((spec) =>
-                /(?:agent-core|agent-tools|data-management(?:-integrity|-interactions)?)\.e2e\.js$/.test(
+                /(?:agent-core|agent-tools|model-setup|data-management(?:-integrity|-interactions)?)\.e2e\.js$/.test(
                     spec
                 )
             )
