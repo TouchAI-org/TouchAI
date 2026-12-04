@@ -60,7 +60,28 @@ function extractOrdinarySelectors(css: string): string[] {
         // matched by the same loop.
         if (!prelude || prelude.startsWith('@')) continue;
 
-        for (const part of prelude.split(',')) {
+        const parts: string[] = [];
+        let start = 0;
+        let depth = 0;
+        let quote = '';
+        for (let index = 0; index < prelude.length; index += 1) {
+            const character = prelude[index]!;
+            if (quote) {
+                if (character === quote && prelude[index - 1] !== '\\') quote = '';
+            } else if (character === '"' || character === "'") {
+                quote = character;
+            } else if (character === '(' || character === '[') {
+                depth += 1;
+            } else if (character === ')' || character === ']') {
+                depth -= 1;
+            } else if (character === ',' && depth === 0) {
+                parts.push(prelude.slice(start, index));
+                start = index + 1;
+            }
+        }
+        parts.push(prelude.slice(start));
+
+        for (const part of parts) {
             const selector = part.trim();
             if (selector.length > 0) selectors.push(selector);
         }

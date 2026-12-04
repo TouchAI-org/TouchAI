@@ -55,7 +55,7 @@
                 <AccordionTrigger
                     :aria-label="label"
                     :data-testid="testId ? `${testId}-expand` : undefined"
-                    class="flex w-full cursor-pointer items-center gap-3 rounded-sm text-left text-text-heading outline-none focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center gap-3 rounded-control text-left text-text-heading outline-none focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
                     :class="
                         appearance === 'row'
                             ? 'justify-start'

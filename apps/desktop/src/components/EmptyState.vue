@@ -31,7 +31,7 @@
         ]"
     >
         <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface-sunken text-text-heading"
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-panel bg-surface-sunken text-text-heading"
             aria-hidden="true"
         >
             <AppIcon :name="icon" class="h-5 w-5" />

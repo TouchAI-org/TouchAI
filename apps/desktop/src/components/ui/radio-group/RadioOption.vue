@@ -45,7 +45,7 @@
     <label
         v-else
         :for="controlId"
-        class="flex items-center justify-between gap-3 rounded-sm py-1.5 text-compact text-text-heading"
+        class="flex items-center justify-between gap-3 rounded-control py-1.5 text-compact text-text-heading"
         :class="[
             disabled ? 'cursor-default opacity-50' : 'cursor-pointer hover:bg-surface-hover',
             nested ? 'pr-4 pl-11' : 'pr-2 pl-4',

@@ -43,7 +43,7 @@
         message: {
             variant: 'ghost',
             size: 'icon-sm',
-            class: 'rounded-md text-message-action hover:bg-message-action-surface hover:text-message-action-hover',
+            class: 'rounded-control text-message-action hover:bg-message-action-surface hover:text-message-action-hover',
         },
         code: {
             variant: 'chrome',
@@ -53,7 +53,7 @@
         log: {
             variant: 'ghost-neutral',
             size: undefined,
-            class: 'h-7 w-7 rounded-md',
+            class: 'h-7 w-7 rounded-control',
         },
         plain: {
             variant: 'ghost-neutral',

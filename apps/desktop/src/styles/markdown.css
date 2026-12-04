@@ -142,7 +142,7 @@
 
     .touchai-markdown .code-action-btn {
         color: var(--color-text-secondary);
-        border-radius: 0.375rem;
+        border-radius: var(--radius-xs);
     }
 
     .touchai-markdown .code-action-btn:hover {

@@ -112,7 +112,7 @@
             <button
                 v-if="query"
                 type="button"
-                class="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-text-tertiary hover:bg-surface-hover hover:text-text-primary"
+                class="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary hover:bg-surface-hover hover:text-text-primary"
                 :aria-label="t('common.clear')"
                 @click="clearSearch"
             >

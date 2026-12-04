@@ -743,7 +743,7 @@
                 v-for="item in secondaryMetrics"
                 :key="item.key"
                 :data-testid="`settings-usage-metric-${item.key}`"
-                class="flex min-w-0 flex-col gap-0.5 rounded-action bg-metric-surface/80 px-3 py-2"
+                class="flex min-w-0 flex-col gap-0.5 rounded-control bg-metric-surface/80 px-3 py-2"
             >
                 <span class="truncate text-caption text-text-tertiary">{{ item.label }}</span>
                 <span class="truncate text-compact text-text-heading tabular-nums">

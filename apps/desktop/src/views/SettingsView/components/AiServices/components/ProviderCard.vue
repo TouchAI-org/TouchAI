@@ -53,7 +53,7 @@
 
 <template>
     <div
-        class="provider-card flex cursor-pointer items-center gap-2.5 rounded-[11px] border px-3 py-2.5 transition-colors"
+        class="provider-card flex cursor-pointer items-center gap-2.5 rounded-card border px-3 py-2.5 transition-colors"
         :class="isSelected ? 'settings-item-selected' : 'settings-item-unselected'"
         @click="emit('select')"
         @contextmenu="handleContextMenu"

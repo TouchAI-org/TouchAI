@@ -125,8 +125,8 @@
             <div v-if="loading && items.length === 0" class="space-y-2.5">
                 <div v-for="row in 5" :key="row" class="space-y-1">
                     <div class="flex items-baseline gap-2">
-                        <div class="h-3 flex-1 animate-pulse rounded bg-surface-selected" />
-                        <div class="h-3 w-10 animate-pulse rounded bg-surface-selected" />
+                        <div class="h-3 flex-1 animate-pulse rounded-xs bg-surface-selected" />
+                        <div class="h-3 w-10 animate-pulse rounded-xs bg-surface-selected" />
                     </div>
                     <div class="h-[5px] animate-pulse rounded-full bg-surface-selected" />
                 </div>
@@ -149,7 +149,7 @@
                     type="button"
                     :disabled="item.id === null"
                     data-testid="settings-usage-ranking-row"
-                    class="flex w-full items-center gap-2.5 rounded-action px-2 text-left transition-colors"
+                    class="flex w-full items-center gap-2.5 rounded-control px-2 text-left transition-colors"
                     :class="
                         item.id !== null && selectedId === item.id
                             ? 'bg-surface-active'

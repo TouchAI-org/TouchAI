@@ -36,20 +36,7 @@ const CUSTOM_FONT_SIZES = [
     '3xl',
 ];
 
-const CUSTOM_RADII = [
-    'xs',
-    'sm',
-    'md',
-    'lg',
-    'xl',
-    '2xl',
-    'action',
-    'control',
-    'card',
-    'panel',
-    'full',
-    'none',
-];
+const CUSTOM_RADII = ['micro', 'xs', 'control', 'card', 'panel', 'shell', 'window', 'full', 'none'];
 
 const CUSTOM_COLORS = [
     'canvas',

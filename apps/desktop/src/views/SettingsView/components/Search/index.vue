@@ -713,7 +713,7 @@
                         >
                             <button
                                 type="button"
-                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
+                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
                                 :disabled="!toolEnabled || priorityRows.length < 2"
                                 :aria-label="
                                     t('settings.search.priority.drag', {

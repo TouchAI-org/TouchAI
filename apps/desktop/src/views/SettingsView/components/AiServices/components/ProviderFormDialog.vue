@@ -285,7 +285,7 @@
                     type="checkbox"
                     :true-value="1"
                     :false-value="0"
-                    class="h-4 w-4 rounded border-border text-text-heading"
+                    class="h-4 w-4 rounded-xs border-border text-text-heading"
                 />
                 <label for="enabled" class="ml-2 text-sm text-text-secondary">
                     {{ t('settings.ai.enableAfterCreate') }}

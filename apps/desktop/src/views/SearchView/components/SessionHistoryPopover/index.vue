@@ -858,7 +858,7 @@
         width: 0.68rem;
         border: 1.5px solid var(--color-status-running);
         border-right-color: transparent;
-        border-radius: 999px;
+        border-radius: var(--radius-full);
         animation: history-status-spin var(--motion-spinner-cycle) var(--ease-linear) infinite;
     }
 
@@ -866,7 +866,7 @@
         display: inline-flex;
         width: 0.5rem;
         height: 0.5rem;
-        border-radius: 999px;
+        border-radius: var(--radius-full);
     }
 
     .history-session-status-dot--waiting {
