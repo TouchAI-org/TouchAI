@@ -8,6 +8,8 @@
 
     import Button from './Button.vue';
 
+    defineProps<{ plain?: boolean }>();
+
     const hovered = ref(false);
     const focused = ref(false);
     const { transitions } = useMotion();
@@ -19,12 +21,17 @@
 <template>
     <Button
         variant="logo"
+        :class="{
+            'hover:brightness-(--brightness-focus-image) focus-visible:bg-transparent focus-visible:brightness-(--brightness-focus-image)':
+                plain,
+        }"
         @pointerenter="hovered = $event.pointerType !== 'touch'"
         @pointerleave="hovered = false"
         @focus="focused = true"
         @blur="focused = false"
     >
         <motion.span
+            v-if="!plain"
             data-slot="logo-surround"
             aria-hidden="true"
             class="pointer-events-none absolute inset-0 rounded-full bg-model-logo-surround"

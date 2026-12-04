@@ -47,6 +47,20 @@ describe('given the main input displays a draft', () => {
         return wrapper;
     }
 
+    it('user given the TouchAI logo when editing or clearing a draft then sees no surround and can still open the picker', async () => {
+        const wrapper = await mountSearchBar();
+        const logoButton = wrapper.get('.logo-container button');
+
+        for (const queryText of ['', 'Draft', '']) {
+            await wrapper.setProps({ queryText });
+            const logo = logoButton.get('img[alt="TouchAI"]');
+            expect(logo.classes()).not.toContain('hairline');
+            expect(logoButton.find('[data-slot="logo-surround"]').exists()).toBe(false);
+        }
+        await logoButton.trigger('click');
+        expect(wrapper.emitted('requestToggleModelDropdown')).toHaveLength(1);
+    });
+
     it('user opens a single-line draft and sees it vertically centred in the window', async () => {
         const wrapper = await mountSearchBar();
         const searchBar = wrapper.get('[data-testid="search-bar"]');
