@@ -56,8 +56,8 @@ export const window = {
         return invoke('clear_session_status_reminder_notifications');
     },
 
-    openSettingsWindow(): Promise<void> {
-        return invoke('open_settings_window');
+    openSettingsWindow(target?: 'models' | 'default-model'): Promise<void> {
+        return invoke('open_settings_window', target ? { target } : undefined);
     },
 
     closeTrayMenu(): Promise<void> {

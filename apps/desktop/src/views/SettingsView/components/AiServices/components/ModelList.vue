@@ -8,7 +8,7 @@
     import { SearchField } from '@components/ui/search-field';
     import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
-    import { computed, ref } from 'vue';
+    import { computed, onDeactivated, ref, watch } from 'vue';
 
     import type { Model, ModelPatch, NewModel, Provider } from '@/app/api/models/administration';
     import { t, tp } from '@/i18n';
@@ -149,6 +149,16 @@
     const showEditDialog = ref(false);
     const editingModel = ref<Model | null>(null);
     const searchQuery = ref('');
+    const defaultGuide = ref<{ modelId: number; sequence: number } | null>(null);
+    watch(
+        () => props.providerId,
+        () => {
+            defaultGuide.value = null;
+        }
+    );
+    onDeactivated(() => {
+        defaultGuide.value = null;
+    });
 
     // 计算 placeholder 文本
     const searchPlaceholder = computed(() => {
@@ -190,7 +200,13 @@
         });
     }
 
-    defineExpose({ scrollToDefaultModel });
+    function guideFirstModel(sequence: number) {
+        searchQuery.value = '';
+        const model = modelGroups.value[0]?.models[0];
+        defaultGuide.value = model ? { modelId: model.id, sequence } : null;
+    }
+
+    defineExpose({ scrollToDefaultModel, guideFirstModel });
 
     const startCreate = () => {
         isAddDialogMounted.value = true;
@@ -348,6 +364,7 @@
                 :key="`${providerId}:${group.renderKey}`"
                 :group="group"
                 :default-model-id="defaultModelId"
+                :default-guide="defaultGuide"
                 @update="(id, data) => emit('update', id, data)"
                 @delete="(id) => emit('delete', id)"
                 @delete-group="handleDeleteGroup"

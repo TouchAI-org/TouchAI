@@ -40,12 +40,14 @@
     import { useModelDiscoveryApi } from '@/app/api/models/discovery';
     import { useModelMetadataApi } from '@/app/api/models/metadata';
     import { AppEvent, eventService } from '@/app/api/settings/events';
+    import type { ModelSetupRequest } from '@/app/api/windows/contracts';
     import { locale, t } from '@/i18n';
     import { formatDateTime } from '@/i18n/format';
 
     defineOptions({
         name: 'SettingsAiServicesSection',
     });
+    const props = defineProps<{ modelSetupRequest?: ModelSetupRequest | null }>();
 
     import BadgedLogo from './components/BadgedLogo.vue';
     import ModelList from './components/ModelList.vue';
@@ -85,6 +87,7 @@
 
     const contentScrollRef = ref<HTMLElement | null>(null);
     const modelListRef = ref<InstanceType<typeof ModelList> | null>(null);
+    const providerListRef = ref<InstanceType<typeof ProviderList> | null>(null);
     const { scrollFadeStyle } = useScrollFade(contentScrollRef);
 
     const providerMenuItems = [
@@ -129,6 +132,48 @@
     const refreshingProviderId = ref<number | null>(null);
     const instanceId = crypto.randomUUID();
     let unlistenAiModelsUpdated: (() => void) | null = null;
+    let guidedRequestId: number | null = null;
+
+    watch(
+        [() => props.modelSetupRequest, loading],
+        async ([request, busy], _previous, onCleanup) => {
+            if (!request || busy || error.value || request.id === guidedRequestId) return;
+            let cancelled = false;
+            onCleanup(() => {
+                cancelled = true;
+            });
+            providerListRef.value?.clearSearch();
+            if (request.target !== 'default-model') return;
+            try {
+                const models = await findModelsWithProvider();
+                if (cancelled || lifetime.signal.aborted) return;
+                const configured = providers.value.filter((provider) =>
+                    models.some((model) => model.provider_id === provider.id)
+                );
+                const provider =
+                    configured.find((provider) => provider.enabled === 1) ?? configured[0];
+                if (!provider) return;
+                setCachedModels(
+                    provider.id,
+                    models.filter((model) => model.provider_id === provider.id)
+                );
+                await selectProvider(provider.id);
+                await nextTick();
+                if (
+                    cancelled ||
+                    lifetime.signal.aborted ||
+                    selectedProviderId.value !== provider.id
+                )
+                    return;
+                guidedRequestId = request.id;
+                modelListRef.value?.guideFirstModel(request.id);
+            } catch (error) {
+                log.error('[AiServicesView] Failed to locate default model action:', error);
+                alert.error(t('settings.ai.loadModelsFailed'));
+            }
+        },
+        { flush: 'post' }
+    );
 
     interface RefreshModelsNotificationOptions {
         success?: boolean;
@@ -873,6 +918,7 @@
 <template>
     <div class="flex h-full bg-surface-raised">
         <ProviderList
+            ref="providerListRef"
             :providers="providers"
             :selected-provider-id="selectedProviderId"
             :default-model-provider-ids="defaultModelProviderIds"

@@ -225,6 +225,7 @@ export const config = {
         ],
         path.join(__dirname, 'test/specs/agent-core.e2e.js'),
         path.join(__dirname, 'test/specs/agent-tools.e2e.js'),
+        path.join(__dirname, 'test/specs/model-setup.e2e.js'),
         path.join(__dirname, 'test/specs/data-management.e2e.js'),
         path.join(__dirname, 'test/specs/data-management-integrity.e2e.js'),
         path.join(__dirname, 'test/specs/data-management-interactions.e2e.js'),

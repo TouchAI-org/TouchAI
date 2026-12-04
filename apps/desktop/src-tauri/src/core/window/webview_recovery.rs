@@ -87,6 +87,7 @@ pub(crate) enum ShowIntent {
     Focus,
     SearchSurface(SearchSurfaceShowSource),
     Settings { show_updates: bool },
+    SettingsModels(crate::core::window::settings::ModelSettingsTarget),
 }
 
 #[derive(Debug, Default)]
@@ -443,6 +444,12 @@ impl WebviewRecoveryRuntime {
 
 fn merge_show_intent(pending: Option<ShowIntent>, incoming: ShowIntent) -> ShowIntent {
     match (pending, incoming) {
+        (
+            Some(pending @ ShowIntent::SettingsModels(_)),
+            ShowIntent::Settings {
+                show_updates: false,
+            },
+        ) => pending,
         (
             Some(ShowIntent::Settings { show_updates: true }),
             ShowIntent::Settings {
@@ -902,6 +909,15 @@ fn show_recovered_window<R: Runtime>(window: &WebviewWindow<R>, intent: Option<S
                 }
                 return;
             }
+            Some(ShowIntent::SettingsModels(target)) => {
+                if let Err(error) = crate::core::window::settings::show_model_settings_window(
+                    &app_for_main_thread,
+                    target,
+                ) {
+                    log::warn!("Failed to show recovered model settings: {}", error);
+                }
+                return;
+            }
             Some(ShowIntent::Focus) | None => {}
         }
 
@@ -1124,6 +1140,25 @@ mod tests {
         NavigationCompletion, ProcessFailureKind, RecoveryAction, RecoveryDecision,
         RecoveryPolicyState, ShowIntent, ShowReadiness, WebviewRecoveryRuntime,
     };
+
+    #[test]
+    fn user_requests_model_setup_during_recovery_when_settings_is_reopened_then_keeps_the_guide() {
+        use crate::core::window::settings::ModelSettingsTarget;
+        let guide = ShowIntent::SettingsModels(ModelSettingsTarget::DefaultModel);
+        assert_eq!(
+            super::merge_show_intent(
+                Some(guide),
+                ShowIntent::Settings {
+                    show_updates: false
+                }
+            ),
+            guide
+        );
+        assert_eq!(
+            super::merge_show_intent(Some(guide), ShowIntent::Settings { show_updates: true }),
+            ShowIntent::Settings { show_updates: true }
+        );
+    }
 
     fn recovery_decision(
         state: &mut RecoveryPolicyState,

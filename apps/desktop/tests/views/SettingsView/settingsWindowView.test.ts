@@ -107,7 +107,8 @@ vi.mock('@/views/SettingsView/components/AiServices/index.vue', () => ({
     __esModule: true,
     default: {
         name: 'SettingsAiServicesSection',
-        setup() {
+        props: ['modelSetupRequest'],
+        setup(props: { modelSetupRequest?: { target: string; id: number } | null }) {
             const targetVisible = ref(false);
             const modelFilter = ref('');
             onMounted(() => {
@@ -116,18 +117,26 @@ vi.mock('@/views/SettingsView/components/AiServices/index.vue', () => ({
                 };
             });
             return () =>
-                h('section', { 'data-testid': 'ai-services-view-stub' }, [
-                    h('input', {
-                        'data-testid': 'ai-services-model-filter',
-                        value: modelFilter.value,
-                        onInput: (event: Event) => {
-                            modelFilter.value = (event.target as HTMLInputElement).value;
-                        },
-                    }),
-                    targetVisible.value
-                        ? h('div', { 'data-settings-search-target': 'models' })
-                        : null,
-                ]);
+                h(
+                    'section',
+                    {
+                        'data-testid': 'ai-services-view-stub',
+                        'data-target': props.modelSetupRequest?.target,
+                        'data-request': props.modelSetupRequest?.id,
+                    },
+                    [
+                        h('input', {
+                            'data-testid': 'ai-services-model-filter',
+                            value: modelFilter.value,
+                            onInput: (event: Event) => {
+                                modelFilter.value = (event.target as HTMLInputElement).value;
+                            },
+                        }),
+                        targetVisible.value
+                            ? h('div', { 'data-settings-search-target': 'models' })
+                            : null,
+                    ]
+                );
         },
     },
 }));
@@ -238,6 +247,52 @@ describe('user opens the settings window', () => {
         delete document.documentElement.dataset.windowSurface;
         Reflect.deleteProperty(config.global.provide, updatesApiKey);
         vi.useRealTimers();
+    });
+
+    it.each(['models', 'default-model'])(
+        'user requests %s when settings is closed then opens the requested models section',
+        async (target) => {
+            const originalUrl = window.location.href;
+            window.history.replaceState(null, '', `#/settings?section=${target}`);
+            const wrapper = mount(SettingsWindowView, {
+                global: { stubs: { NavigationSidebar: navigationSidebarStub } },
+            });
+            try {
+                await flushPromises();
+                expect(
+                    wrapper.get('[data-testid="ai-services-view-stub"]').attributes('data-target')
+                ).toBe(target);
+            } finally {
+                wrapper.unmount();
+                window.history.replaceState(null, '', originalUrl);
+            }
+        }
+    );
+
+    it('user requests a model guide when settings is already open then navigates there and accepts later guidance again', async () => {
+        const wrapper = mount(SettingsWindowView, {
+            global: { stubs: { NavigationSidebar: navigationSidebarStub } },
+        });
+        try {
+            await flushPromises();
+            await emit(AppEvent.SETTINGS_SHOW_MODELS, 'default-model');
+            await flushPromises();
+            const first = wrapper
+                .get('[data-testid="ai-services-view-stub"]')
+                .attributes('data-request');
+            expect(
+                wrapper.get('[data-testid="ai-services-view-stub"]').attributes('data-target')
+            ).toBe('default-model');
+            wrapper.findComponent({ name: 'NavigationSidebar' }).vm.$emit('navigate', 'general');
+            await flushPromises();
+            await emit(AppEvent.SETTINGS_SHOW_MODELS, 'default-model');
+            await flushPromises();
+            expect(
+                wrapper.get('[data-testid="ai-services-view-stub"]').attributes('data-request')
+            ).not.toBe(first);
+        } finally {
+            wrapper.unmount();
+        }
     });
 
     it('user checks for updates each time a settings window mounts', async () => {

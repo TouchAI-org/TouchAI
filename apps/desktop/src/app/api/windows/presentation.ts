@@ -4,6 +4,7 @@ import type {
     ComputerUseFeedback,
     DiagnosticBundlePreview,
     DiagnosticModeStatus,
+    ModelSettingsTarget,
     ResizeWindowHeightParams,
     SearchPanelResizeCommit,
     SearchSurfacePreparation,
@@ -58,7 +59,7 @@ export interface SearchWindowApi extends WindowChromeApi {
     dragSearchWindow(): Promise<void>;
     hideSearchWindow(): Promise<void>;
     reconcileSearchWindowBlur(): Promise<void>;
-    openSettingsWindow(): Promise<void>;
+    openSettingsWindow(target?: ModelSettingsTarget): Promise<void>;
     getSearchWindowRendererEpoch(): Promise<number>;
     markSearchWindowReady(rendererEpoch: number): Promise<SearchSurfacePreparation | null>;
     setSearchSurfaceHideOnAppBlur(value: boolean): Promise<void>;

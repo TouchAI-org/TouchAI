@@ -80,7 +80,14 @@
                 @resize="scheduleNavigationMeasure"
             >
                 <template #default="{ item }">
+                    <ModelSetupCard
+                        v-if="item.id === modelSetupMessageId"
+                        :disabled="isLoading"
+                        @retry="emit('retryModelSetup')"
+                        @choose-model="emit('chooseSetupModel')"
+                    />
                     <MessageItem
+                        v-else
                         :key="rowKeys.get(item.id)"
                         :message="item"
                         :editing="item.id === editingPendingMessageId"
@@ -190,6 +197,7 @@
     import ConversationReadingColumn from './components/ConversationReadingColumn.vue';
     import ConversationToolbar from './components/ConversationToolbar.vue';
     import MessageItem from './components/MessageItem.vue';
+    import ModelSetupCard from './components/ModelSetupCard.vue';
     import {
         type NavigationTarget,
         resolveDesiredOffset,
@@ -205,6 +213,7 @@
 
     interface Props {
         messages: SessionMessage[];
+        modelSetupMessageId?: string | null;
         pendingMessages?: PendingUserMessage[];
         editingPendingMessageId?: string | null;
         isLoading: boolean;
@@ -219,6 +228,7 @@
     }
 
     const props = withDefaults(defineProps<Props>(), {
+        modelSetupMessageId: null,
         pendingMessages: () => [],
         editingPendingMessageId: null,
         autoCollapseContentHeight: undefined,
@@ -228,6 +238,8 @@
 
     const emit = defineEmits<{
         regenerateMessage: [messageId: string];
+        retryModelSetup: [];
+        chooseSetupModel: [];
         pinChange: [isPinned: boolean];
         maximizeToggle: [];
         newSession: [];

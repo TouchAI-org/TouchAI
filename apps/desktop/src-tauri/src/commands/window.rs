@@ -193,8 +193,16 @@ pub fn get_search_window_renderer_epoch<R: Runtime>(
 }
 
 #[tauri::command]
-pub async fn open_settings_window<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    crate::core::window::build_settings_window(&app).await
+pub async fn open_settings_window<R: Runtime>(
+    app: AppHandle<R>,
+    target: Option<crate::core::window::settings::ModelSettingsTarget>,
+) -> Result<(), String> {
+    match target {
+        Some(target) => {
+            crate::core::window::settings::build_model_settings_window(&app, target).await
+        }
+        None => crate::core::window::build_settings_window(&app).await,
+    }
 }
 
 #[tauri::command]

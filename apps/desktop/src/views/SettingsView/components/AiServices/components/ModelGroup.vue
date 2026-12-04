@@ -4,7 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { useConfirm } from '@composables/useConfirm';
-    import { ref } from 'vue';
+    import { ref, watch } from 'vue';
 
     import type { Model, ModelPatch } from '@/app/api/models/administration';
     import { t } from '@/i18n';
@@ -19,6 +19,7 @@
     interface Props {
         group: ModelGroup;
         defaultModelId: number | null;
+        defaultGuide?: { modelId: number; sequence: number } | null;
     }
 
     interface Emits {
@@ -35,6 +36,13 @@
     const { confirm } = useConfirm();
 
     const isExpanded = ref(true);
+    watch(
+        () => props.defaultGuide,
+        (guide) => {
+            if (guide && props.group.models.some((model) => model.id === guide.modelId))
+                isExpanded.value = true;
+        }
+    );
 
     const toggleExpand = () => {
         isExpanded.value = !isExpanded.value;
@@ -106,6 +114,9 @@
                     :key="model.id"
                     :model="model"
                     :is-default="model.id === defaultModelId"
+                    :guide-sequence="
+                        defaultGuide?.modelId === model.id ? defaultGuide.sequence : undefined
+                    "
                     @update="(data) => emit('update', model.id, data)"
                     @delete="emit('delete', model.id)"
                     @set-default="emit('set-default', model.id)"
