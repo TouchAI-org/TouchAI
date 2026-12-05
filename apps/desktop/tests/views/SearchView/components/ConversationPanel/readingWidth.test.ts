@@ -1,6 +1,6 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick } from 'vue';
+import { nextTick } from 'vue';
 
 import ConversationReadingColumn from '@/views/SearchView/components/ConversationPanel/components/ConversationReadingColumn.vue';
 
@@ -8,33 +8,6 @@ enableAutoUnmount(afterEach);
 
 describe('user reads a conversation with adjustable margins', () => {
     let resize: (available: number) => void;
-    const TooltipProbe = defineComponent({
-        name: 'UiTooltip',
-        props: {
-            reference: {
-                type: Object,
-                default: null,
-            },
-            side: {
-                type: String,
-                default: '',
-            },
-        },
-        setup(props, { slots }) {
-            return () =>
-                h(
-                    'span',
-                    {
-                        'data-tooltip-reference-top':
-                            (
-                                props.reference as { getBoundingClientRect: () => DOMRect } | null
-                            )?.getBoundingClientRect().top ?? '',
-                        'data-tooltip-side': props.side,
-                    },
-                    slots.default?.()
-                );
-        },
-    });
 
     beforeEach(() => {
         vi.stubGlobal(
@@ -84,7 +57,8 @@ describe('user reads a conversation with adjustable margins', () => {
             await pointer(handle.element, 'pointerdown', start);
             await pointer(handle.element, 'pointermove', { ...start, clientX: 500 + delta });
             expect(handle.attributes('aria-valuenow')).toBe('1200');
-            expect(column.text()).toContain('1200 px');
+            expect(handle.attributes('aria-valuetext')).toBe('1200 px');
+            expect(column.text()).not.toContain('1200 px');
             expect(column.emitted('commit')).toBeUndefined();
             await pointer(handle.element, 'pointerup', { ...start, clientX: 500 + delta });
             expect(column.emitted('commit')).toEqual([[1200]]);
@@ -128,48 +102,6 @@ describe('user reads a conversation with adjustable margins', () => {
         await nextTick();
         expect(column.get('[role="separator"]').attributes('aria-valuenow')).toBe('1600');
         expect(column.emitted('commit')).toBeUndefined();
-    });
-
-    it('user sees the resize hint stay next to the pointer along either edge', async () => {
-        const column = mount(ConversationReadingColumn, {
-            props: { width: 880, controls: 'messages' },
-            global: {
-                stubs: {
-                    UiTooltip: TooltipProbe,
-                },
-            },
-        });
-        resize(1744);
-        await nextTick();
-
-        const [left, right] = column.findAll('[role="separator"]');
-        const move = (handle: Element, clientX: number, y: number) => {
-            const event = new PointerEvent('pointermove', {
-                bubbles: true,
-                cancelable: true,
-                pointerId: 1,
-                pointerType: 'mouse',
-                clientX,
-                clientY: y,
-            });
-            Object.defineProperty(event, 'offsetY', { value: y });
-            handle.dispatchEvent(event);
-        };
-
-        move(right!.element, 1400, 312);
-        move(left!.element, 300, 428);
-        await nextTick();
-
-        expect(
-            column
-                .findAll('[data-tooltip-reference-top]')
-                .map((probe) => probe.attributes('data-tooltip-reference-top'))
-        ).toEqual(['428', '312']);
-        expect(
-            column
-                .findAll('[data-tooltip-side]')
-                .map((probe) => probe.attributes('data-tooltip-side'))
-        ).toEqual(['left', 'right']);
     });
 
     it('user presses Escape during a drag and the original width survives the release', async () => {
