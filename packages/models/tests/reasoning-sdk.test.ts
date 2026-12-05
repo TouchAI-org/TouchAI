@@ -60,6 +60,30 @@ function wire(driver: 'openai' | 'google' | 'anthropic', config?: Partial<AiProv
 }
 
 describe('given official SDK reasoning with explicit TouchAI cost limits', () => {
+    it.each(['gpt-6-sol', 'gpt-6-luna'])(
+        'user enables tools with %s and Chat Completions disables reasoning without changing tool-free or Responses requests',
+        async (model) => {
+            const tools: NonNullable<AiRequestOptions['tools']> = [
+                {
+                    name: 'read',
+                    description: 'Read a document',
+                    input_schema: { type: 'object', properties: {} },
+                },
+            ];
+            const chat = wire('openai', { config: { reasoning: { format: 'openai' } } });
+            expect(await chat({ model, tools, reasoningLevel: 'high' })).toMatchObject({
+                reasoning_effort: 'none',
+                tools: [{ type: 'function', function: { name: 'read' } }],
+            });
+            expect((await chat({ model, reasoningLevel: 'high' })).reasoning_effort).toBe('high');
+            expect(await wire('openai')({ model, tools, reasoningLevel: 'high' })).toMatchObject({
+                store: false,
+                reasoning: { effort: 'high' },
+                tools: [{ type: 'function', name: 'read' }],
+            });
+        }
+    );
+
     it('user requests an unsupported intermediate effort and the official model rounds down without changing the max default', async () => {
         const request = wire('openai', { config: { reasoning: { format: 'openai' } } });
         expect((await request({ model: 'gpt-6-sol' })).reasoning_effort).toBe('xhigh');
