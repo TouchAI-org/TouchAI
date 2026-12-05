@@ -13,7 +13,7 @@ work in the current branch history.
 | Provider search and metadata refresh match skills controls; balance sidebar spacing | `2528586d`, `4359272e`, `b79a3546` | Search/filter/refresh and aligned list edges were covered in earlier handtests. |
 | Provider logo labels reveal text on hover and yield space to long titles | `4359272e` | Shared `RevealBadge` owns the expansion; implementation retained. |
 | Search-field contrast, all settings scrollports, compact log filters, remove unnecessary separators | `4359272e`, `b79a3546` | Shared fields/gutters replace local compensating writes. |
-| Remove redundant hover hints; conversation hints cannot cover toolbar or composer | `e1c59ee7`, `b7b8605d` | Shared Tooltip/HoverCard boundary retained. Width-resizer hints were missed and are removed in this batch. |
+| Remove redundant hover hints; conversation hints cannot cover toolbar or composer | `e1c59ee7`, `b7b8605d` | Shared Tooltip/HoverCard boundary retained. Width-resizer hints were missed and are removed in this batch. Follow-up also removes the reading-column hint and floating width label; drag, reset, keyboard and accessible values remain. |
 | Heatmap month labels and left/right edges align | `266d157d` | Earlier Xiaomi report confirmed complete December text and matching last-cell/SVG edge. Extreme widths were not rechecked. |
 | Browser default directory stays empty; remove redundant language description | `fdddccfa`, `93048938` | Earlier Xiaomi reports confirmed empty input and removed rendered description. |
 | Space dropdown options; allow descriptions to wrap to at most three lines | `8cf8d0f4`, `9b512290` | Earlier native and component preview evidence covered spacing and clamp behavior. |
@@ -32,7 +32,20 @@ work in the current branch history.
 | Gray skill-scope tags need a visible fill | This batch | Shared neutral tag fill and quiet edge replace the card-colored fallback. |
 | All explicit load-more controls use the outlined button | This batch, approved | User approved the before/after proposal on 2026-12-05. Privacy records and storage picker now share the existing built-in/MCP button variant. Automatic pagination is not changed. |
 | Occasional white native shell | Unconfirmed | Earlier investigation did not reproduce the reported expanded-window case. Existing native surface recovery is not proof that this symptom is solved. |
-| Screenshot request failure | Cause not established | Existing logs omit the original provider/status/stream failure. No speculative fix or claim of resolution. |
+| Screenshot request failure | Diagnostic omission found; original failure cause not established | Core retained the cause in the rejected completion, but Desktop projected only its code and never emitted the declared request-failure diagnostic. This follow-up connects that event to the actual rejection and reads bounded cause metadata; it does not claim to reconstruct the old failure. |
+
+## Request-failure follow-up acceptance
+
+- Given a provider or persistence failure wrapped by Agent Core, when the task
+  rejects, local diagnostics receive its classification, underlying error type,
+  available HTTP status and task/turn identifiers before resources are released.
+- The original rejected completion and failed UI state remain intact. Cancelling
+  a request does not produce a request-failed event; a diagnostic failure cannot
+  replace the request's failure or prevent cleanup.
+- Error messages, response bodies, request bodies, headers and credentials are
+  excluded from the event. Cause traversal is bounded and tolerates cycles.
+- Regression expectations are added for later CI execution. Per the user's
+  instruction, no unit, visual, E2E or performance suite is run locally.
 
 ## This batch's verification
 
