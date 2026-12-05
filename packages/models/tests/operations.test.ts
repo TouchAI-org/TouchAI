@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelsHost } from '../src/contracts';
-import { requireModelOperation } from '../src/contracts';
+import { AiError, requireModelOperation } from '../src/contracts';
 import { AnthropicProviderAdapter } from '../src/providers/anthropic';
 import { CohereProviderAdapter } from '../src/providers/cohere';
 import { GoogleProviderAdapter } from '../src/providers/google';
@@ -24,6 +24,82 @@ function host(fetch: typeof globalThis.fetch): ModelsHost {
 }
 
 describe('user invokes a typed model operation', () => {
+    it.each([
+        ['network failure', () => new TypeError('Failed to fetch'), 'NETWORK_ERROR', true],
+        ['timeout', () => new Error('Body read timeout'), 'TIMEOUT', true],
+        [
+            'cancellation',
+            () => new DOMException('Aborted', 'AbortError'),
+            'REQUEST_CANCELLED',
+            false,
+        ],
+    ] as const)(
+        'user encounters a %s after successful headers and receives the transport error without an automatic retry',
+        async (_case, cause, code, retryable) => {
+            let sent = 0;
+            const provider = new OpenAIProviderAdapter(
+                { apiEndpoint: 'https://fixture.invalid' },
+                host(async () => {
+                    if (++sent === 1)
+                        return new Response(
+                            new ReadableStream({
+                                start(controller) {
+                                    controller.error(cause());
+                                },
+                            }),
+                            { status: 200, headers: { 'content-type': 'application/json' } }
+                        );
+                    return Response.json({ data: [{ index: 0, embedding: [1, 2] }] });
+                })
+            );
+            try {
+                const request = { model: 'embedding', values: ['text'] };
+                const failure = await provider.operations.embedding!(request).catch(
+                    (error: unknown) => error
+                );
+                expect(failure).toBeInstanceOf(AiError);
+                expect(failure).toMatchObject({ code });
+                expect((failure as AiError).isRetryable()).toBe(retryable);
+                expect(sent).toBe(1);
+                await expect(provider.operations.embedding!(request)).resolves.toMatchObject({
+                    vectors: [[1, 2]],
+                });
+            } finally {
+                provider.dispose();
+            }
+        }
+    );
+
+    it.each(['not JSON', '{"data":"malformed"}', 'Failed to fetch', '{"data":"network timeout"}'])(
+        'user receives a non-retryable response error for a malformed successful payload %s',
+        async (body) => {
+            let sent = 0;
+            const provider = new OpenAIProviderAdapter(
+                { apiEndpoint: 'https://fixture.invalid' },
+                host(async () =>
+                    ++sent === 1
+                        ? new Response(body, { headers: { 'content-type': 'application/json' } })
+                        : Response.json({ data: [{ index: 0, embedding: [1, 2] }] })
+                )
+            );
+            try {
+                const request = { model: 'embedding', values: ['text'] };
+                const failure = await provider.operations.embedding!(request).catch(
+                    (error: unknown) => error
+                );
+                expect(failure).toBeInstanceOf(AiError);
+                expect(failure).toMatchObject({ code: 'INVALID_RESPONSE' });
+                expect((failure as AiError).isRetryable()).toBe(false);
+                expect(sent).toBe(1);
+                await expect(provider.operations.embedding!(request)).resolves.toMatchObject({
+                    vectors: [[1, 2]],
+                });
+            } finally {
+                provider.dispose();
+            }
+        }
+    );
+
     it('user explicitly selects emulation and receives labeled answers without native probability distributions', async () => {
         const requests: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
         const provider = new OpenAIProviderAdapter(

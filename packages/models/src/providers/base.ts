@@ -312,16 +312,32 @@ export abstract class AiSdkProviderBase implements AiProvider {
                 throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION, undefined, undefined, {
                     cause,
                 });
-            const apiError = extractApiCallError(cause);
             if (
                 InvalidResponseDataError.isInstance(cause) ||
                 TypeValidationError.isInstance(cause) ||
-                JSONParseError.isInstance(cause) ||
-                (apiError?.statusCode !== undefined &&
-                    apiError.statusCode >= 200 &&
-                    apiError.statusCode < 300)
+                JSONParseError.isInstance(cause)
             )
                 throw new AiError(AiErrorCode.INVALID_RESPONSE, undefined, undefined, { cause });
+            const apiError = extractApiCallError(cause);
+            if (
+                apiError?.statusCode !== undefined &&
+                apiError.statusCode >= 200 &&
+                apiError.statusCode < 300
+            ) {
+                // A captured body failed validation; its text must not imply a transport error.
+                const transport =
+                    apiError.responseBody === undefined ? AiError.fromError(cause) : undefined;
+                if (
+                    transport &&
+                    [
+                        AiErrorCode.NETWORK_ERROR,
+                        AiErrorCode.TIMEOUT,
+                        AiErrorCode.REQUEST_CANCELLED,
+                    ].includes(transport.code)
+                )
+                    throw transport;
+                throw new AiError(AiErrorCode.INVALID_RESPONSE, undefined, undefined, { cause });
+            }
             if (InvalidArgumentError.isInstance(cause))
                 throw new AiError(AiErrorCode.UNSUPPORTED_INPUT, undefined, undefined, { cause });
             throw this.classifyError(cause) ?? AiError.fromError(cause);
