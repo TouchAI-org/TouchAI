@@ -195,39 +195,36 @@ export function createSdkOperations(models: OperationModels, run: Run): ModelOpe
     if (models.rerank)
         operations.rerank = (request) =>
             run(request.signal, async (signal) => {
-                const ids = new Set(request.documents.map((document) => document.id));
+                const documents = request.documents.map(({ id, text }) => ({ id, text }));
+                const topN = request.topN;
+                const ids = new Set(documents.map((document) => document.id));
                 requireInput(
-                    request.documents.length > 0 &&
-                        request.documents.length <= 2048 &&
-                        ids.size === request.documents.length &&
+                    documents.length > 0 &&
+                        documents.length <= 2048 &&
+                        ids.size === documents.length &&
                         !ids.has(''),
                     'Rerank requires 1 to 2048 uniquely identified documents'
                 );
                 requireInput(
-                    request.topN === undefined ||
-                        (Number.isInteger(request.topN) &&
-                            request.topN > 0 &&
-                            request.topN <= request.documents.length),
+                    topN === undefined ||
+                        (Number.isInteger(topN) && topN > 0 && topN <= documents.length),
                     'Invalid rerank topN'
                 );
                 const result = await rerank({
                     model: models.rerank!(request.model),
                     query: request.query,
-                    documents: request.documents.map((document) => document.text),
-                    topN: request.topN,
+                    documents: documents.map((document) => document.text),
+                    topN,
                     providerOptions: request.providerOptions,
                     abortSignal: signal,
                     maxRetries: 0,
                     telemetry: { isEnabled: false },
                 });
                 const indexes = new Set<number>();
-                if (
-                    !result.ranking.length ||
-                    result.ranking.length > (request.topN ?? request.documents.length)
-                )
+                if (!result.ranking.length || result.ranking.length > (topN ?? documents.length))
                     invalid('Unexpected rerank result count');
                 const ranking = result.ranking.map(({ originalIndex: index, score }) => {
-                    const document = request.documents[index]!;
+                    const document = documents[index]!;
                     if (indexes.has(index) || !Number.isFinite(score))
                         invalid('Invalid rerank index or score');
                     indexes.add(index);

@@ -1248,6 +1248,41 @@ describe('user invokes a typed model operation', () => {
         ).toMatchObject({ scoreKind: 'relevance', ranking: [{ id: 'two', index: 1, score: 0.9 }] });
     });
 
+    it.each(['reorder documents', 'edit records', 'remove documents', 'change the result limit'])(
+        'user can %s while reranking and scores retain the original document identities',
+        async (change) => {
+            const documents = [
+                { id: 'one', text: 'first' },
+                { id: 'two', text: 'second' },
+            ];
+            const request = { model: 'rerank', query: 'second', documents, topN: 2 };
+            const submitted: unknown[] = [];
+            const provider = new CohereProviderAdapter(
+                { apiEndpoint: 'https://fixture.invalid' },
+                host(async (_url, init) => {
+                    submitted.push(JSON.parse(String(init?.body)));
+                    if (change === 'reorder documents') documents.reverse();
+                    else if (change === 'edit records') {
+                        documents[1]!.id = 'replacement';
+                        documents[1]!.text = 'different text';
+                    } else if (change === 'remove documents') documents.splice(0);
+                    else request.topN = 0;
+                    return Response.json({ results: [{ index: 1, relevance_score: 0.9 }] });
+                })
+            );
+            try {
+                await expect(provider.operations.rerank!(request)).resolves.toMatchObject({
+                    ranking: [{ id: 'two', index: 1, score: 0.9 }],
+                });
+                expect(submitted).toEqual([
+                    expect.objectContaining({ documents: ['first', 'second'], top_n: 2 }),
+                ]);
+            } finally {
+                provider.dispose();
+            }
+        }
+    );
+
     it('user rejects invalid rerank indexes before consuming a ranking', async () => {
         const provider = new CohereProviderAdapter(
             { apiEndpoint: 'https://fixture.invalid' },
