@@ -2,37 +2,63 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
-for (const width of [420, 750]) {
-    test(`user follows work at ${width}px and reads the start when the process folds`, async ({
+for (const [width, finalPhase] of [
+    [420, 'unmarked'],
+    [750, 'declared'],
+] as const) {
+    test(`user follows work at ${width}px and sees the prompt at the top from the first answer line`, async ({
         page,
     }, testInfo) => {
         await page.setViewportSize({ width: width + 48, height: 820 });
+        const story =
+            finalPhase === 'unmarked' ? 'automatic-scrolling-unmarked' : 'automatic-scrolling';
         await page.goto(
-            `/iframe.html?id=views-searchview-conversation-layout--automatic-scrolling&viewMode=story&args=width:${width}`
+            `/iframe.html?id=views-searchview-conversation-layout--${story}&viewMode=story&args=width:${width}`
         );
         const card = page.getByTestId('conversation-layout');
         const viewport = card.locator('.reading-viewport');
+        const bubble = viewport
+            .locator('[data-message-id="live-question"]')
+            .getByTestId('user-message-bubble');
+        const toolbar = card.locator('.toolbar-fade-overlay');
         const reply = viewport.locator('[data-message-id="live-reply"]');
+        const expectPromptAtTop = async () => {
+            await expect
+                .poll(async () => {
+                    const bubbleBox = await bubble.boundingBox();
+                    if (!bubbleBox) return Infinity;
+                    const toolbarBox = (await toolbar.boundingBox())!;
+                    return Math.abs(bubbleBox.y - (toolbarBox.y + toolbarBox.height + 8));
+                })
+                .toBeLessThanOrEqual(1);
+        };
         await page.getByRole('button', { name: 'Start work' }).click({ timeout: 45_000 });
         await expect(reply.locator('[data-run-trigger]')).toHaveAttribute('aria-expanded', 'true');
         await expect
             .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
             .toBeLessThanOrEqual(2);
         await page.getByRole('button', { name: 'Start final reply' }).click();
-        await expect(reply.locator('[data-run-trigger]')).toHaveAttribute('aria-expanded', 'false');
+        await expect(
+            reply.getByText('The beginning of this reply.', { exact: true })
+        ).toBeAttached();
+        await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'true');
+        await expectPromptAtTop();
+        await expect(reply.locator('[data-run-trigger]')).toHaveAttribute(
+            'aria-expanded',
+            String(finalPhase === 'unmarked')
+        );
         await page.getByRole('button', { name: 'Finish reply' }).click();
         const savedReply = viewport.locator('[data-message-id="saved-reply"]');
         await expect(savedReply.getByText('30: Details for the reader.')).toBeAttached();
         await page.evaluate(() => document.fonts.ready);
+        await expectPromptAtTop();
         await card.screenshot({
             path: testInfo.outputPath('reply-at-rest.png'),
             animations: 'disabled',
         });
-        const opening = savedReply.getByText('The beginning of this reply.', { exact: true });
-        await expect(opening).toBeInViewport();
-        const answerTop = (await opening.boundingBox())!.y;
-        const toolbar = (await card.locator('.toolbar-fade-overlay').boundingBox())!;
-        expect(answerTop).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+        await expect(
+            savedReply.getByText('The beginning of this reply.', { exact: true })
+        ).toBeInViewport();
     });
 }
 
@@ -50,6 +76,8 @@ test('user reading earlier messages stays there when the live process folds', as
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
     await page.getByRole('button', { name: 'Start final reply' }).click();
+    await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'true');
+    expect(await viewport.evaluate((el) => el.scrollTop)).toBe(0);
     await page.getByRole('button', { name: 'Finish reply' }).click();
     await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'false');
     await expect(viewport.locator('[data-message-id="question-0"]')).toBeInViewport();

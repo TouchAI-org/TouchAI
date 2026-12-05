@@ -30,6 +30,7 @@
         tooltipFixtures?: boolean;
         previousTurns?: number;
         automaticScroll?: boolean;
+        finalPhase?: 'declared' | 'unmarked';
         request?: 'approval' | 'questions';
     }>();
     const protectedText = '请联系 ada@example.test';
@@ -190,7 +191,16 @@
                                 paragraphs('Working through the request.'),
                                 working
                             ),
-                            ...(content ? [createTextPart(content, 'final_answer')] : []),
+                            ...(content
+                                ? [
+                                      createTextPart(
+                                          content,
+                                          props.finalPhase === 'unmarked'
+                                              ? undefined
+                                              : 'final_answer'
+                                      ),
+                                  ]
+                                : []),
                         ],
                     }
                 );

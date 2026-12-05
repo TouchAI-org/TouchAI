@@ -25,6 +25,7 @@
                     ? 'border border-dashed border-message-muted bg-transparent'
                     : 'bg-message-bubble',
             ]"
+            data-slot="user-message-bubble"
             data-testid="user-message-bubble"
             :data-pending-delivery="message.pendingDelivery"
             :data-editing="isEditing ? 'true' : undefined"

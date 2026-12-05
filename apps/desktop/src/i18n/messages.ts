@@ -181,7 +181,7 @@ const zhCNMessages = {
     'conversation.width.leftEdge': '调整消息列左边缘',
     'conversation.width.rightEdge': '调整消息列右边缘',
     'settings.general.outputScroll.auto': '自动',
-    'settings.general.outputScroll.autoDescription': '跟踪工作过程，收起后从本轮回复开头阅读',
+    'settings.general.outputScroll.autoDescription': '跟踪工作过程，正文开始时回到本轮提问',
     'settings.general.outputScroll.follow': '跟踪输出',
     'settings.general.outputScroll.followDescription': '输出时自动滚动到最新内容',
     'settings.general.outputScroll.stay': '保持原位',
@@ -1909,7 +1909,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'conversation.width.rightEdge': 'Resize right message margin',
     'settings.general.outputScroll.auto': 'Auto',
     'settings.general.outputScroll.autoDescription':
-        'Follow the work, then read from the start of the reply when it folds',
+        'Follow the work, then return to the prompt as the answer begins',
     'settings.general.outputScroll.follow': 'Follow output',
     'settings.general.outputScroll.followDescription':
         'Automatically scroll to the latest content while output streams',
