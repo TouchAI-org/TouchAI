@@ -71,7 +71,7 @@ describe('given pending user messages during a running turn', () => {
         }
     });
 
-    it.each(['length', 'content-filter'])(
+    it.each(['content-filter', 'error'])(
         'user corrects a reply stopped by %s and the input remains pending rather than bypassing the stop',
         async (finishReason) => {
             let immediate = false;
@@ -275,120 +275,131 @@ describe('given pending user messages during a running turn', () => {
             await agent.dispose();
         }
     });
-    it('user steers during an answer and the next request follows the complete answer with the new input', async () => {
-        const store = memoryPersistence();
-        const saved: unknown[] = [];
-        let immediate = false;
-        let round = 0;
-        const fixture = fixtureHost({
-            persistence: {
-                ...store.persistence,
-                assistant: async (parts) => {
-                    saved.push(structuredClone(parts));
-                    return { key: 'partial', order: 1, fingerprint: 'partial-hash' };
-                },
-            },
-            prepare: () => ({
-                pendingMessages: {
-                    hasImmediate: () => immediate,
-                    deliver: async () => {
-                        immediate = false;
-                        return { messages: [{ role: 'user', content: 'Steer this' }] };
+    it.each(['stop', 'length', undefined])(
+        'user steers during an answer ending with %s and the next request follows the preserved answer with the new input',
+        async (finishReason) => {
+            const store = memoryPersistence();
+            const saved: unknown[] = [];
+            let immediate = false;
+            let round = 0;
+            const fixture = fixtureHost({
+                persistence: {
+                    ...store.persistence,
+                    assistant: async (parts) => {
+                        saved.push(structuredClone(parts));
+                        return { key: 'partial', order: 1, fingerprint: 'partial-hash' };
                     },
                 },
-            }),
-            stream: async function* () {
-                if (++round === 1) {
-                    yield { content: 'Partial answer', done: false };
-                    yield { content: ' completed', done: true };
-                } else yield* text('Done');
-            },
-        });
-        const agent = createAgent(fixture.host);
-        const task = agent.start({ prompt: 'First' });
-        agent.subscribe(task.taskId, (event) => {
-            if (event.type === 'stream' && event.chunk.content === 'Partial answer')
-                immediate = true;
-        });
-        try {
-            expect((await task.completion).response).toBe('Partial answer completedDone');
-            expect(saved).toEqual([[{ type: 'text', content: 'Partial answer completed' }]]);
-            expect(fixture.requests[1]?.messages.slice(-2)).toEqual([
-                {
-                    role: 'assistant',
-                    content: [{ type: 'text', text: 'Partial answer completed' }],
-                },
-                { role: 'user', content: 'Steer this' },
-            ]);
-            expect(store.terminals[0]?.outputParts).toEqual([{ type: 'text', content: 'Done' }]);
-        } finally {
-            await agent.dispose();
-        }
-    });
-
-    it('user steers after tool streaming begins and delivery waits for the full call and every sibling result', async () => {
-        const sibling = deferred<void>();
-        const entered = deferred<void>();
-        const delivered = deferred<void>();
-        let immediate = false;
-        let round = 0;
-        const fixture = fixtureHost({
-            prepare: () => ({
-                pendingMessages: {
-                    hasImmediate: () => immediate,
-                    deliver: async () => {
-                        immediate = false;
-                        delivered.resolve();
-                        return { messages: [{ role: 'user', content: 'Steer this' }] };
+                prepare: () => ({
+                    pendingMessages: {
+                        hasImmediate: () => immediate,
+                        deliver: async () => {
+                            immediate = false;
+                            return { messages: [{ role: 'user', content: 'Steer this' }] };
+                        },
                     },
+                }),
+                stream: async function* () {
+                    if (++round === 1) {
+                        yield { content: 'Partial answer', done: false };
+                        yield { content: ' completed', done: true, finishReason };
+                    } else yield* text('Done');
                 },
-            }),
-            stream: async function* () {
-                if (++round === 1) {
-                    yield {
-                        content: '',
-                        done: false,
-                        toolCallDeltas: [
-                            {
-                                index: 0,
-                                callId: 'call-0',
-                                name: 'builtin__read',
-                                argumentsBuffer: '{}',
-                                isComplete: false,
-                            },
-                        ],
-                    };
-                    immediate = true;
-                    yield { content: '', done: false, reasoningState: 'end' };
-                    yield* tools(['builtin__read', 'builtin__read']);
-                } else yield* text('Done');
-            },
-            execute: async (call) => {
-                if (call.id === 'call-1') {
-                    entered.resolve();
-                    await sibling.promise;
-                }
-                return { result: call.id, isError: false, sideEffect: 'completed' };
-            },
-        });
-        const agent = createAgent(fixture.host);
-        try {
+            });
+            const agent = createAgent(fixture.host);
             const task = agent.start({ prompt: 'First' });
-            await entered.promise;
-            expect(fixture.requests).toHaveLength(1);
-            sibling.resolve();
-            await task.completion;
-            await delivered.promise;
-            expect(fixture.requests[1]?.messages.slice(-3)).toMatchObject([
-                { role: 'tool', content: 'call-0' },
-                { role: 'tool', content: 'call-1' },
-                { role: 'user', content: 'Steer this' },
-            ]);
-        } finally {
-            sibling.resolve();
-            await agent.dispose();
+            agent.subscribe(task.taskId, (event) => {
+                if (event.type === 'stream' && event.chunk.content === 'Partial answer')
+                    immediate = true;
+            });
+            try {
+                const result = await task.completion;
+                expect(result.response).toBe('Partial answer completedDone');
+                expect(result.calls[0]?.finishReason).toBe(finishReason);
+                expect(saved).toEqual([[{ type: 'text', content: 'Partial answer completed' }]]);
+                expect(fixture.requests[1]?.messages.slice(-2)).toEqual([
+                    {
+                        role: 'assistant',
+                        content: [{ type: 'text', text: 'Partial answer completed' }],
+                    },
+                    { role: 'user', content: 'Steer this' },
+                ]);
+                expect(store.terminals[0]?.outputParts).toEqual([
+                    { type: 'text', content: 'Done' },
+                ]);
+            } finally {
+                await agent.dispose();
+            }
         }
-    });
+    );
+
+    it.each(['streaming', 'execution'])(
+        'user steers during tool %s and delivery waits for the full call and every sibling result',
+        async (arrival) => {
+            const sibling = deferred<void>();
+            const entered = deferred<void>();
+            const delivered = deferred<void>();
+            let immediate = false;
+            let round = 0;
+            const fixture = fixtureHost({
+                prepare: () => ({
+                    pendingMessages: {
+                        hasImmediate: () => immediate,
+                        deliver: async () => {
+                            immediate = false;
+                            delivered.resolve();
+                            return { messages: [{ role: 'user', content: 'Steer this' }] };
+                        },
+                    },
+                }),
+                stream: async function* () {
+                    if (++round === 1) {
+                        yield {
+                            content: '',
+                            done: false,
+                            toolCallDeltas: [
+                                {
+                                    index: 0,
+                                    callId: 'call-0',
+                                    name: 'builtin__read',
+                                    argumentsBuffer: '{}',
+                                    isComplete: false,
+                                },
+                            ],
+                        };
+                        if (arrival === 'streaming') immediate = true;
+                        yield { content: '', done: false, reasoningState: 'end' };
+                        yield* tools(['builtin__read', 'builtin__read']);
+                    } else yield* text('Done');
+                },
+                execute: async (call) => {
+                    if (call.id === 'call-1') {
+                        entered.resolve();
+                        await sibling.promise;
+                    }
+                    return { result: call.id, isError: false, sideEffect: 'completed' };
+                },
+            });
+            const agent = createAgent(fixture.host);
+            try {
+                const task = agent.start({ prompt: 'First' });
+                await entered.promise;
+                if (arrival === 'execution') immediate = true;
+                expect(fixture.requests).toHaveLength(1);
+                sibling.resolve();
+                await task.completion;
+                await delivered.promise;
+                expect(fixture.requests[1]?.messages.slice(-3)).toMatchObject([
+                    { role: 'tool', content: 'call-0' },
+                    { role: 'tool', content: 'call-1' },
+                    { role: 'user', content: 'Steer this' },
+                ]);
+            } finally {
+                sibling.resolve();
+                await agent.dispose();
+            }
+        }
+    );
 
     it.each(['answer', 'tool round'] as const)(
         'user retries after inserting a skill during an %s then receives private context without leaking it into saved checkpoints or events',

@@ -348,7 +348,7 @@ export async function consumeStep(
                 steered =
                     !toolCalls.length &&
                     Boolean(binding.pendingMessages?.hasImmediate()) &&
-                    !['length', 'content-filter', 'error'].includes(finishReason ?? '');
+                    !['content-filter', 'error'].includes(finishReason ?? '');
                 break;
             }
             interrupt();
