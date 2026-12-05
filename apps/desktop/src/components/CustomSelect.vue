@@ -143,7 +143,7 @@
                     disabled,
                 'bg-surface-selected': isOpen && triggerVariant === 'default',
             }"
-            :icon-class="triggerVariant === 'icon' ? 'hidden' : isOpen ? 'rotate-180' : ''"
+            :icon-class="triggerVariant === 'icon' ? 'hidden' : ''"
             :disabled="disabled"
             :as="triggerAs"
             :data-testid="triggerTestId || undefined"

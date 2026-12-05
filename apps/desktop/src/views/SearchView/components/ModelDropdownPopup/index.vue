@@ -21,6 +21,7 @@
         <div
             ref="dropdownListRef"
             class="popover-scrollport flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
+            data-dropdown-list
         >
             <ListRow
                 v-for="(model, index) in models"
@@ -33,7 +34,7 @@
                 "
                 :state="modelRowState(index)"
                 :aria-current="isCurrentModel(model) ? 'true' : undefined"
-                class="model-dropdown-row"
+                class="t-dropdown-option model-dropdown-row"
                 @mouseenter="highlightedIndex = index"
                 @click="handleSelect(model.id)"
             >

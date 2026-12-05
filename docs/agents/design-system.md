@@ -680,6 +680,16 @@ border. Use `appearance="text"` where a header only has room for coloured text, 
 
 ### Picker state
 
+Dropdowns share the spring-and-blur motion in `styles/motion.css`: a 600ms anchored
+panel entrance, 400ms choice reveal and chevron rotation, and 250ms exit at standard
+speed. Choice delays are 0/100/200ms and capped at 200ms for long lists. The spring
+curve is generated with the installed Motion implementation; CSS presence keeps
+Reka responsible for unmounting and focus restoration. Selects, searchable fields,
+action menus and model/history overlays use the same tokens. Hover colours remain
+the existing row roles; enabled choices have a small press scale. Reduced motion
+removes blur, offset, scale and delays. Filtering does not replay the panel entrance,
+and searchable fields preserve their results until the exit finishes.
+
 The model picker names its two states without text badges:
 
 - **Current** — the row the picker will send with carries `--color-row-selected` as a

@@ -506,14 +506,14 @@ describe('user gets a dropdown wired to their own attributes and test ids', () =
         wrapper.unmount();
     });
 
-    it('user sees the chevron rotate while the list is open', async () => {
+    it('user given a closed dropdown when opening it then receives the expanded trigger state', async () => {
         const wrapper = mountSelect();
 
-        expect(wrapper.html()).not.toContain('rotate-180');
+        expect(triggerOf(wrapper).attributes('aria-expanded')).toBe('false');
 
         await openList(wrapper);
 
-        expect(wrapper.html()).toContain('rotate-180');
+        expect(triggerOf(wrapper).attributes('aria-expanded')).toBe('true');
 
         wrapper.unmount();
     });

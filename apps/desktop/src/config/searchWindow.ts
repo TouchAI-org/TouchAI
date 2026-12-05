@@ -44,18 +44,6 @@ export const SEARCH_SURFACE_MOTION = {
 export const SEARCH_SURFACE_EASING = `cubic-bezier(${SEARCH_SURFACE_MOTION.easing.join(', ')})`;
 export const SEARCH_SURFACE_REVEAL_EASING = `cubic-bezier(${SEARCH_SURFACE_MOTION.revealEasing.join(', ')})`;
 
-/** Shared timing for the in-window model/history overlays. */
-export const SEARCH_OVERLAY_MOTION = {
-    openDurationMs: 180,
-    closeDurationMs: 150,
-    enterOffsetPx: 4,
-    enterScale: 0.97,
-    closingScale: 0.99,
-    easing: [0.22, 1, 0.36, 1] as const,
-} as const;
-
-export const SEARCH_OVERLAY_EASING = `cubic-bezier(${SEARCH_OVERLAY_MOTION.easing.join(', ')})`;
-
 export function resolveSearchWindowDefaultSize(
     preset: SearchWindowSizePreset
 ): SearchWindowDefaultSize {

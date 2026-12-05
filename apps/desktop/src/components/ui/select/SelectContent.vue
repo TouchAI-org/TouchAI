@@ -63,6 +63,7 @@
             <SelectViewport
                 class="flex min-h-0 flex-col gap-1 [&>*]:shrink-0"
                 data-scrollbar="hidden"
+                data-dropdown-list
             >
                 <slot />
             </SelectViewport>

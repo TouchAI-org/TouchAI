@@ -29,7 +29,7 @@
         data-focus-managed
         :class="
             cn(
-                'flex h-9 w-full items-center justify-between rounded-control border border-border bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+                't-dropdown-trigger flex h-9 w-full items-center justify-between rounded-control border border-border bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
                 props.class
             )
         "
@@ -38,7 +38,7 @@
         <SelectIcon as-child>
             <AppIcon
                 name="chevron-down"
-                :class="cn('h-4 w-4 text-text-secondary transition-transform', props.iconClass)"
+                :class="cn('t-dropdown-chevron h-4 w-4 text-text-secondary', props.iconClass)"
             />
         </SelectIcon>
     </SelectTrigger>
