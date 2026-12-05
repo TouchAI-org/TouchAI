@@ -24,8 +24,16 @@ own animation lifecycles; no dependency or persisted data shape changes.
   records fade in. Initial loading, filtering and existing rows stay immediate.
 - Given operation success or failure, the status icon changes with a short
   fade/scale while the dialog stays mounted. Ordinary dialogs settle gently.
+- Given a hidden launcher, opening it with the global shortcut briefly resolves
+  a soft blur on the prepared card. The input accepts focus during the reveal,
+  and the card's bounds and native hit region stay fixed. Focusing an already
+  visible launcher, resizing it, or showing it maximized does not replay the blur.
+- Given an in-app dialog, its card resolves from blur with the dropdown spring.
+  Forms, confirmations, status dialogs and the required update card share the
+  entrance. The backdrop, keyboard focus and dismissal keep their own lifecycles.
 - Given slower/faster or reduced motion, CSS and JavaScript animations follow
-  the same policy, including reasoning disclosure, drag settling and chart zoom.
+  the same policy, including launcher and dialog entrances, reasoning disclosure,
+  drag settling and chart zoom.
 
 ## Evidence
 
@@ -36,7 +44,10 @@ rows and operation loading/success/error. These are browser component recordings
 not recordings of the native Xiaomi window. Native deployment is verified
 separately against the exact pushed commit and executable hash.
 
-This is a presentation change. Following the user's instruction, verification is
-limited to targeted type/lint/format checks, direct recorded interactions and the
-isolated application build. No repeated unit, E2E or performance suites. The
-existing main-window geometry and streaming output paths remain outside scope.
+Launcher and dialog entrance checks sample the real motion stylesheet in Chromium.
+They check that the blur clears, input and actions stay usable, and the launcher
+does not move. The launcher uses the current native show protocol and adds no IPC,
+wait for a frame, or measurement to it. Recheck shortcut activation and dialogs in
+the isolated build. Keep verification focused on the affected flows, without
+repeated unit or performance suites. Main-window geometry and streaming output
+paths remain outside scope.

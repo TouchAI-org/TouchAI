@@ -141,7 +141,8 @@
     });
 
     const viewReady = ref(false);
-    const { duration, setWindowVisible } = useMotion();
+    const { duration, reducedMotion, setWindowVisible, windowVisible } = useMotion();
+    const surfaceArrival = ref<'prepared' | 'shown'>();
     const surfaceAnimationDuration = computed(() => duration(SEARCH_SURFACE_MOTION.durationMs));
     const searchBar = ref<SearchBarHandle>();
     const draft = reactive<SearchDraftState>({
@@ -1287,7 +1288,14 @@
         onSurfaceVisibilityChange: (visible) => {
             setWindowVisible(visible);
             surfaceHiding.value = !visible;
-            if (visible) handleHostViewportChange();
+            if (!visible) {
+                surfaceArrival.value = undefined;
+                return;
+            }
+            if (surfaceArrival.value === 'prepared') {
+                surfaceArrival.value = reducedMotion.value ? undefined : 'shown';
+            }
+            handleHostViewportChange();
         },
         onSurfaceHidden: clearSurfaceUiAfterHidden,
         handleSearchSurfaceCommand: (payload) => {
@@ -1321,7 +1329,12 @@
             };
         },
         settle: settleSearchSurfaceViewport,
-        beforeMeasure: (isCurrent) => clearIdleSessionOnEntry(isCurrent, false),
+        beforeMeasure: async (isCurrent) => {
+            await clearIdleSessionOnEntry(isCurrent, false);
+            if (!isCurrent() || windowVisible.value) return;
+            surfaceArrival.value =
+                reducedMotion.value || effectiveWindowMaximized.value ? undefined : 'prepared';
+        },
         flush: (preparation) =>
             searchWindowRegionReporter.flushPrepared('surface-preparation', preparation),
         requestHostRefresh: async () => {
@@ -1330,6 +1343,7 @@
         onShown: handleSearchSurfaceShown,
         onHidden: handleSearchSurfaceHidden,
         onError: (error) => {
+            surfaceArrival.value = undefined;
             const surface = pageContainer.value?.getBoundingClientRect();
             const card = searchViewCard.value?.getBoundingClientRect();
             log.error('[SearchView] Failed to commit search surface preparation:', error, {
@@ -3247,9 +3261,10 @@
                         ref="searchViewCard"
                         data-testid="search-view-card"
                         data-tooltip-boundary="window"
+                        :data-surface-arrival="surfaceArrival"
                         :style="cardStyle"
                         :class="[
-                            'search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
+                            't-window-arrival search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
                             isCardGrowing ? 'search-view-surface-card--revealing' : '',
                             !settledWindowMaximized ? 'search-surface-elevated' : '',
                             // The card always equals the host interior. A conversation

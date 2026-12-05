@@ -174,7 +174,10 @@
         aria-modal="true"
         aria-labelledby="app-update-required-title"
     >
-        <section class="hairline w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover">
+        <section
+            class="t-modal hairline w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover"
+            data-state="open"
+        >
             <div class="flex items-start gap-4">
                 <div
                     class="flex h-11 w-11 shrink-0 items-center justify-center rounded-panel bg-status-danger-surface text-status-danger"
