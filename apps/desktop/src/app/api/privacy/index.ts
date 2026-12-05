@@ -1,5 +1,6 @@
 import { inject, type InjectionKey } from 'vue';
 
+import type { ModelPurpose } from '@/modules/models/public';
 import type {
     PrivacyFilterDownloadProgress,
     PrivacyFilterFailureAction,
@@ -10,6 +11,7 @@ import type {
     PrivacyFilterSettings,
     PrivacyFilterSpan,
     PrivacyProtectionDetails,
+    PrivacyProtectionKind,
     PrivacyProtectionRecord,
     PrivacyRestoredSpan,
     PrivacyReviewAnnotation,
@@ -17,6 +19,19 @@ import type {
 } from '@/modules/privacy/public';
 
 export * from '@/modules/privacy/public';
+
+/** No raw content, credentials or reusable permission token reaches the presenter. */
+export interface PrivacyOperationApproval {
+    purpose: ModelPurpose;
+    recipient: string;
+    model: string;
+    kinds: PrivacyProtectionKind[];
+    inspection: 'complete' | 'uninspectable' | 'failed';
+}
+export type PrivacyOperationApprovalHandler = (
+    request: PrivacyOperationApproval,
+    signal: AbortSignal
+) => Promise<boolean>;
 
 export interface PrivacySettingsApi {
     initialize(): Promise<void>;
@@ -32,6 +47,8 @@ export interface PrivacySettingsApi {
 
 /** Window-scoped commands and memory-only review state, assembled before mounting. */
 export interface PrivacyApi extends PrivacySettingsApi {
+    requestOperationApproval: PrivacyOperationApprovalHandler;
+    registerOperationApproval(handler: PrivacyOperationApprovalHandler): () => void;
     getRecords(): Promise<PrivacyProtectionRecord[]>;
     getDetailRecordIds(): Promise<string[]>;
     getRecordDetails(id: string): Promise<PrivacyProtectionDetails | null>;

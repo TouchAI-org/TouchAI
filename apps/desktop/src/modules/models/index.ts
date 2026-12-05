@@ -9,7 +9,11 @@ export { buildMetadataList } from './metadata/catalog.io';
 export type { ModelMetadata } from './metadata/create.io';
 export { createModelMetadata, MODEL_METADATA_CHECK_INTERVAL_MS } from './metadata/create.io';
 export { syncAllModelsMetadata } from './metadata/sync.io';
-export type { OperationCallRecord } from './operations';
+export type {
+    OperationCallRecord,
+    OperationPrivacyContext,
+    OperationPrivacyLease,
+} from './operations';
 export { createOperationRunner } from './operations';
 export * from './purposes';
 export type { ModelSelection } from './selection.io';

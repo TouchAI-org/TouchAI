@@ -19,7 +19,15 @@ export function normalizePrivacyFilterModelId(value: unknown): PrivacyFilterMode
         ? value
         : DEFAULT_PRIVACY_MODEL_ID;
 }
-export const PRIVACY_FILTER_SETTINGS_VERSION = 2;
+export const PRIVACY_FILTER_SETTINGS_VERSION = 3;
+
+export type PrivacyOperationMode = 'allow' | 'ask' | 'deny';
+
+function operationMode(value: unknown, enabled: boolean): PrivacyOperationMode {
+    // Missing fields belong to legacy settings; invalid explicit policies fail closed.
+    if (value === undefined) return enabled ? 'deny' : 'allow';
+    return value === 'allow' || value === 'ask' ? value : 'deny';
+}
 
 export const PRIVACY_DATA_TYPES = [
     'email',
@@ -55,6 +63,7 @@ export const RULE_DATA_TYPES: readonly PrivacyDataType[] = [
 export interface PrivacyFilterSettings {
     version: typeof PRIVACY_FILTER_SETTINGS_VERSION;
     enabled: boolean;
+    operationMode: PrivacyOperationMode;
     /** Fine-grained categories, including `secrets` when enabled. */
     categories: Record<PrivacyFilterCategory, boolean>;
     useLocalModel: boolean;
@@ -67,6 +76,7 @@ export interface PrivacyFilterSettings {
 export const DEFAULT_PRIVACY_FILTER_SETTINGS: PrivacyFilterSettings = {
     version: PRIVACY_FILTER_SETTINGS_VERSION,
     enabled: false,
+    operationMode: 'allow',
     categories: {
         secrets: true,
         email: true,
@@ -90,6 +100,7 @@ const settingsSchema = z
     .object({
         version: z.number().int().optional(),
         enabled: z.boolean().optional(),
+        operationMode: z.unknown().optional(),
         maskSecrets: z.boolean().optional(),
         maskPersonalData: z.boolean().optional(),
         personalDataTypes: z.record(z.string(), z.boolean()).optional(),
@@ -154,6 +165,7 @@ export function normalizePrivacyFilterSettings(value: unknown): PrivacyFilterSet
     return {
         version: PRIVACY_FILTER_SETTINGS_VERSION,
         enabled: data.enabled ?? DEFAULT_PRIVACY_FILTER_SETTINGS.enabled,
+        operationMode: operationMode(data.operationMode, data.enabled ?? false),
         categories,
         useLocalModel: data.useLocalModel ?? DEFAULT_PRIVACY_FILTER_SETTINGS.useLocalModel,
         confidenceThreshold,
