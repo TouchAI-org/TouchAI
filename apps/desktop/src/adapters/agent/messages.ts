@@ -115,6 +115,7 @@ export function createAgentMessageAdapter() {
         return typeof content === 'string'
             ? content
             : content.map((part: AiContentPart) => {
+                  if (part.type === 'asset') throw new AgentError('UNSUPPORTED_OUTPUT');
                   if (part.type !== 'image' && part.type !== 'file') return structuredClone(part);
                   const stored = part.resourceKey ? media.get(part.resourceKey) : undefined;
                   if (!stored) throw new Error('RESOURCE_BINDING_NOT_FOUND');

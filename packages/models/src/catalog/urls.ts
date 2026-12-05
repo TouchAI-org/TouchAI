@@ -55,6 +55,14 @@ export function getProviderApiTargets(
                     ? '/responses'
                     : '/chat/completions';
             break;
+        case 'typesafe':
+            sdkBaseUrl = withRootPath('/v1');
+            generationPath = '/systemone';
+            break;
+        case 'cohere':
+            sdkBaseUrl = withRootPath('/v2');
+            generationPath = '/rerank';
+            break;
         case 'anthropic':
             sdkBaseUrl = withRootPath('/v1');
             generationPath = '/messages';
@@ -93,6 +101,9 @@ export function getProviderApiTargets(
         normalizedBaseUrl,
         sdkBaseUrl,
         generationTarget: sdkBaseUrl + generationPath,
-        discoveryTarget: `${sdkBaseUrl}/models`,
+        discoveryTarget:
+            driver === 'cohere'
+                ? `${sdkBaseUrl.replace(/\/v2$/, '/v1')}/models?endpoint=rerank`
+                : `${sdkBaseUrl}/models`,
     };
 }

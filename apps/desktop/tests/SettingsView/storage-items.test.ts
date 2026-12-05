@@ -207,6 +207,39 @@ describe('given cleanup items span ranges and multiple pages', () => {
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
         expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
     });
+
+    it('user searches a visible selected file then waits for results and retains its exclusion after searching again', async () => {
+        await openLogs();
+        const input = document.querySelector<HTMLInputElement>(
+            '[data-testid="storage-items-search"]'
+        )!;
+        input.value = 'Log 0';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await flushPromises();
+
+        expect(control('storage-item-log-0').disabled).toBe(true);
+        control('storage-item-log-0').click();
+        await flushPromises();
+        expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('true');
+
+        await vi.advanceTimersByTimeAsync(250);
+        await flushPromises();
+        expect(control('storage-item-log-0').disabled).toBe(false);
+        await click('storage-item-log-0');
+        expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('false');
+
+        await search('');
+        await search('Log 0');
+        expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('false');
+        await click('storage-cleanup-confirm');
+        expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toMatchObject({
+            selection: {
+                itemPeriods: { activity: [{ start: 0, end: cutoff }] },
+                excludedItems: { activity: ['log-0'] },
+            },
+        });
+    });
+
     it('user opens selected details then sees files directly in the same dialog with a full range estimate', async () => {
         await openLogs();
         expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);

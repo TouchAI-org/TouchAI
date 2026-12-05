@@ -73,7 +73,6 @@
     },
     "pnpm": {
         "overrides": {
-            "@ai-sdk/provider-utils": "4.0.57",
             "@vitest/coverage-v8": "4.1.12",
             "dompurify": "3.4.17",
             "serialize-javascript": "7.1.4",
@@ -92,7 +91,8 @@
             "glob": "14.0.2",
             "minimatch": "11.0.4",
             "@esbuild-kit/core-utils>esbuild": "0.25.12",
-            "unifont>undici": "8.12.3"
+            "unifont>undici": "8.12.3",
+            "@ai-sdk/provider-utils@^4": "4.0.57"
         }
     },
     "lint-staged": {
@@ -128,5 +128,8 @@
     "bugs": {
         "url": "https://github.com/TouchAI-org/TouchAI/issues"
     },
-    "homepage": "https://github.com/TouchAI-org/TouchAI#readme"
+    "homepage": "https://github.com/TouchAI-org/TouchAI#readme",
+    "engines": {
+        "node": ">=22"
+    }
 }

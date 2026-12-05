@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { deferred, fixtureHost, memoryPersistence } from './fixtures';
 
-const content = (parts: readonly OutputPart[]) => parts.map((part) => part.content).join('');
+const content = (parts: readonly OutputPart[]) =>
+    parts.map((part) => (part.type === 'media' ? '' : part.content)).join('');
 
 describe('given streamed output reaches the host persistence boundary', () => {
     it('user keeps one active save and the latest pending output while a slow save applies backpressure', async () => {

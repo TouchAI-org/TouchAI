@@ -4,6 +4,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 
 import { toModelInfo } from '../catalog/modelList';
 import { AiError, AiErrorCode } from '../contracts/errors';
+import type { ModelEmbeddingRequest, ModelOperationCapabilities } from '../contracts/operations';
 import type { ReasoningProtocol } from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import { AiSdkProviderBase } from './base';
@@ -38,6 +39,27 @@ export class GoogleProviderAdapter extends AiSdkProviderBase {
         return this.sdkProvider.chat(modelId);
     }
 
+    protected override getOperationModels() {
+        return {
+            embedding: (id: string) => this.sdkProvider.embeddingModel(id),
+            image: (id: string) => this.sdkProvider.imageModel(id),
+            embeddingOptions: (request: ModelEmbeddingRequest) => ({
+                ...request.providerOptions,
+                google: {
+                    ...request.providerOptions?.google,
+                    ...(request.purpose
+                        ? {
+                              taskType:
+                                  request.purpose === 'query'
+                                      ? 'RETRIEVAL_QUERY'
+                                      : 'RETRIEVAL_DOCUMENT',
+                          }
+                        : {}),
+                },
+            }),
+        };
+    }
+
     protected getDiscoveryHeaders(): Record<string, string> {
         return {
             ...(this.apiKey
@@ -52,20 +74,29 @@ export class GoogleProviderAdapter extends AiSdkProviderBase {
     protected parseModelList(payload: unknown) {
         const parsed = googleModelsSchema.parse(payload);
 
-        return parsed.models
-            .filter((model) => {
-                const methods = model.supportedGenerationMethods ?? [];
-                return (
-                    methods.length === 0 ||
-                    methods.some((method) =>
-                        ['generatecontent', 'streamgeneratecontent'].includes(method.toLowerCase())
-                    )
-                );
-            })
-            .map((model) => {
-                const normalizedId = model.name.replace(/^models\//, '');
-                return toModelInfo(model, { id: normalizedId, name: model.displayName });
-            });
+        return parsed.models.map((model) => {
+            const normalizedId = model.name.replace(/^models\//, '');
+            const info = toModelInfo(model, { id: normalizedId, name: model.displayName });
+            const methods =
+                model.supportedGenerationMethods?.map((method) => method.toLowerCase()) ?? [];
+            const operations: ModelOperationCapabilities = {};
+            if (
+                methods.some((method) =>
+                    ['generatecontent', 'streamgeneratecontent'].includes(method)
+                )
+            )
+                operations.language = {};
+            if (
+                methods.some((method) =>
+                    ['embedcontent', 'batchembedcontents', 'embedtext'].includes(method)
+                )
+            )
+                operations.embedding = {};
+            // predict is also used by non-image models; it is not an image capability claim.
+            return methods.length
+                ? { ...info, capabilities: { ...info.capabilities, operations } }
+                : info;
+        });
     }
 
     protected classifyApiCallError(_statusCode: number | undefined, data: unknown): AiError | null {
