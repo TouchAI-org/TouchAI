@@ -574,7 +574,8 @@ Settings notifications adapt Kobra's compact capsule presentation with the insta
 Vue Sonner queue, timers, stacking and dismissal. `ui/Sonner` owns their translucent
 popover fill, neutral text, status-coloured glyphs and internal close control. Motion
 for Vue reveals the message; reduced motion removes its blur. Both desktop and narrow
-viewports use the titlebar-safe offset, including enter/exit clipping. Long messages wrap
+viewports place notifications 40px below the title bar to clear the top scroll fade,
+and clip the entrance and exit at that offset. Long messages wrap
 within a 32rem limit and the window gutter; keyboard focus uses a fill, never a ring.
 The singleton renderer created by `useAlert` mounts under `body`, so Settings puts the
 offset on the document root while its surface is present; keep it there rather than on
