@@ -1,7 +1,6 @@
 // Copyright (c) 2026. 閸楀啳鐦? Licensed under GPL v3.
 
 import { useMotion } from '@composables/useMotion';
-import { animate } from 'motion-v';
 import { computed, nextTick, onUnmounted, type Ref, ref, shallowRef, watch } from 'vue';
 
 import { log } from '@/app/api/diagnostics';
@@ -98,8 +97,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const cardAnimation = shallowRef<Animation | null>(null);
     const maximizeFrame = shallowRef<ScreenPanelFrame | null>(null);
     let restorePanelFrame: ScreenPanelFrame | null = null;
-    let maximizeAnimation: ReturnType<typeof animate> | null = null;
-    let finishMaximizeAnimation: (() => void) | null = null;
+    let maximizeAnimation: Animation | null = null;
     // Hold the previous layout until native bounds can contain the next frame.
     const cardHeight = computed(() => activeHeightChange.value?.fromHeight ?? currentHeight.value);
     const monitorHost = ref(false);
@@ -227,10 +225,8 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         const generation = ++commitGeneration;
         isMaximizeTransitioning.value = false;
         cancelCardAnimation();
-        maximizeAnimation?.stop();
-        finishMaximizeAnimation?.();
+        maximizeAnimation?.cancel();
         maximizeAnimation = null;
-        finishMaximizeAnimation = null;
         maximizeFrame.value = null;
         activeHeightChange.value = null;
         return generation;
@@ -276,7 +272,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     watch(reducedMotion, (reduced) => {
         if (reduced) {
             cardAnimation.value?.finish();
-            maximizeAnimation?.complete();
+            maximizeAnimation?.finish();
         }
     });
 
@@ -1170,46 +1166,37 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         generation: number
     ) {
         const duration = motionDuration(SEARCH_SURFACE_MOTION.durationMs);
-        if (
-            reducedMotion.value ||
-            duration <= 0 ||
-            (!options.card?.value && !options.frame?.value)
-        ) {
+        const element = options.frame?.value;
+        if (reducedMotion.value || duration <= 0 || !element) {
             maximizeFrame.value = to;
             return;
         }
-        await new Promise<void>((resolve) => {
-            finishMaximizeAnimation = resolve;
-            maximizeAnimation = animate(0, 1, {
-                duration: duration / 1000,
-                ease: [...SEARCH_SURFACE_MOTION.easing],
-                onUpdate: (progress) => {
-                    if (!isCurrentGeometry(generation)) return;
-                    // All four edges share one clock; content reflows without scaling its type.
-                    const frame = {
-                        left: from.left + (to.left - from.left) * progress,
-                        top: from.top + (to.top - from.top) * progress,
-                        width: from.width + (to.width - from.width) * progress,
-                        height: from.height + (to.height - from.height) * progress,
-                    };
-                    const element = options.frame?.value;
-                    if (element) {
-                        // Keep Vue and the conversation tree out of the animation clock.
-                        Object.assign(element.style, {
-                            left: `${frame.left - hostOrigin.value.x / scaleFactor()}px`,
-                            top: `${frame.top - hostOrigin.value.y / scaleFactor()}px`,
-                            width: `${frame.width}px`,
-                            height: `${frame.height}px`,
-                        });
-                    } else maximizeFrame.value = frame;
-                },
-                onComplete: resolve,
-            });
+        const keyframe = (frame: ScreenPanelFrame) => ({
+            left: `${frame.left - hostOrigin.value.x / scaleFactor()}px`,
+            top: `${frame.top - hostOrigin.value.y / scaleFactor()}px`,
+            width: `${frame.width}px`,
+            height: `${frame.height}px`,
         });
-        if (isCurrentGeometry(generation)) {
-            maximizeAnimation = null;
-            finishMaximizeAnimation = null;
-            maximizeFrame.value = to;
+        // The browser samples all edges together with layout, without a competing JS frame loop.
+        // Animate dimensions rather than scale so text retains its actual size.
+        const animation = element.animate([keyframe(from), keyframe(to)], {
+            duration,
+            easing: SEARCH_SURFACE_EASING,
+            fill: 'both',
+        });
+        maximizeAnimation = animation;
+        try {
+            await animation.finished;
+            if (isCurrentGeometry(generation)) {
+                maximizeFrame.value = to;
+                // Commit the final layout before removing the animation's fill.
+                await nextTick();
+            }
+        } catch (error) {
+            if (!(error instanceof DOMException && error.name === 'AbortError')) throw error;
+        } finally {
+            if (maximizeAnimation === animation) maximizeAnimation = null;
+            animation.cancel();
         }
     }
 

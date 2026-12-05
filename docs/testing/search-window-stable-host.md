@@ -22,6 +22,10 @@ showed a displaced old WebView frame during maximize and restore.
 - Given reduced motion or a failed native region preparation, the panel either
   changes immediately or retains its previous accepted state; it never leaves an
   invisible desktop-sized input target.
+- Given a conversation with long text, when maximizing or restoring, all four edges
+  keep moving together and text retains its size. Interrupting the transition starts
+  at the currently painted rectangle; finishing or leaving the view retains no
+  active animation.
 - Given new default dimensions selected while maximized, restoring applies the
   pending dimensions and remeasures the current content.
 - Given a maximized conversation, when creating a new session from the toolbar or
