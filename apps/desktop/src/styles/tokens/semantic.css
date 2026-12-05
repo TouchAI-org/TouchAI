@@ -309,7 +309,7 @@
     );
 
     --spacing-settings-titlebar: calc(var(--spacing) * 9);
-    --spacing-notification-titlebar-clearance: calc(var(--spacing) * 3);
+    --spacing-notification-titlebar-clearance: calc(var(--spacing) * 10);
     --radius-window: var(--radius-shell);
 
     --shadow-window-stroke: var(--shadow-window-ring);
