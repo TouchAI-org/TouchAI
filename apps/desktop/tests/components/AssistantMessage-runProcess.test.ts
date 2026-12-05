@@ -371,7 +371,7 @@ describe('given work has not completed successfully', () => {
     });
 
     it.each(['completed', 'failed', 'cancelled'] as const)(
-        'user keeps earlier work open during a priority split and folds it only when the task is completed (%s)',
+        'user sees steering inside one process with the final answer outside when the task ends as %s',
         async (status) => {
             const { projection, snapshot, message } = startRun();
             projection.handleChunk({ content: 'Checking the file', done: false });
@@ -390,6 +390,8 @@ describe('given work has not completed successfully', () => {
             ]);
             await wrapper.setProps({ message: message() });
             await expectLockedOpen(wrapper);
+            expect(wrapper.findAll('[data-run-process]')).toHaveLength(1);
+            expect(wrapper.get('[data-run-body]').text()).toContain('Also check tests');
             projection.handleChunk({ content: 'Tests checked', done: false });
             if (status === 'completed') projection.markCompleted();
             else if (status === 'failed') projection.markFailed('Connection lost');
@@ -402,6 +404,10 @@ describe('given work has not completed successfully', () => {
             } else {
                 await expectLockedOpen(wrapper);
             }
+            expect(wrapper.findAll('[data-run-process]')).toHaveLength(1);
+            expect(wrapper.get('[data-run-body]').text()).toContain('Also check tests');
+            expect(wrapper.get('[data-run-body]').text()).not.toContain('Tests checked');
+            expect(wrapper.text()).toContain('Tests checked');
         }
     );
 

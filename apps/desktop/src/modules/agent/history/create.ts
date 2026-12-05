@@ -5,7 +5,13 @@ import { z } from '@/utils/zod';
 import { storedAssistantAssets } from '../contracts/assistantAsset';
 import { readContextSummary } from '../contracts/context';
 import { readStoredText as getMessageText } from '../contracts/contextRead';
-import type { SelectedSkill, SessionMessage, ToolCallInfo, WidgetInfo } from '../contracts/history';
+import type {
+    SelectedSkill,
+    SessionMessage,
+    ToolCallInfo,
+    UserMessageData,
+    WidgetInfo,
+} from '../contracts/history';
 import { createInputHistorySnapshot } from '../contracts/history';
 import type {
     HistoryAttempt as SessionTurnAttemptHistoryRow,
@@ -385,18 +391,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
         );
     }
 
-    /**
-     * 将持久化层拆开的 agent loop 组装为 UI 中的一条 assistant 对话消息。
-     *
-     * 规则：
-     * - `user` 行始终单独保留；
-     * - 同一个 `user` 之后直到下一个 `user` 之前的非 user 行，合并成一个 assistant message；
-     * - `tool_call` 行里的文本、推理和工具调用都按原始顺序放回 parts；
-     * - 工具结果直接来自 tool_call 片段自身的 data.output，不再有独立结果行。
-     *
-     * @param entries 已聚合的持久化历史记录。
-     * @returns UI 可直接消费的对话历史。
-     */
+    /** Restore output in stored order; tool results stay with their calls. */
     function appendAssistantOutput(
         message: SessionMessage,
         parts: MessagePartEntity[],
@@ -473,12 +468,16 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
     function convertEntriesToSessionHistory(
         entries: PersistedHistoryEntry[],
-        inputSnapshotsByMessageId: Map<number, PromptInputSnapshot>
+        inputSnapshotsByMessageId: Map<number, PromptInputSnapshot>,
+        turns: SessionTurnHistoryRow[]
     ): SessionHistoryBuildResult {
         const history: SessionMessage[] = [];
         const historyIndexByPersistedMessageId = new Map<number, number>();
         let activeAssistantMessage: SessionMessage | null = null;
-        let activeAssistantEntryIds: number[] = [];
+        const activeAssistantEntryIds = new Set<number>();
+        const turnsByPromptId = new Map(turns.map((turn) => [turn.prompt_message_id, turn]));
+        const entryIndexes = new Map(entries.map((entry, index) => [entry.id, index]));
+        let activeTurn: SessionTurnHistoryRow | undefined;
         const widgetsByCallId = new Map<string, WidgetTarget>();
         const widgetsByWidgetId = new Map<string, WidgetTarget>();
         const widgetLookups: WidgetTargetLookups = {
@@ -515,7 +514,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 historyIndexByPersistedMessageId.set(entryId, historyIndex);
             }
             activeAssistantMessage = null;
-            activeAssistantEntryIds = [];
+            activeAssistantEntryIds.clear();
         };
 
         const ensureAssistantMessage = (entry: PersistedHistoryEntry): SessionMessage => {
@@ -529,9 +528,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 };
             }
 
-            if (!activeAssistantEntryIds.includes(entry.id)) {
-                activeAssistantEntryIds.push(entry.id);
-            }
+            activeAssistantEntryIds.add(entry.id);
 
             return activeAssistantMessage;
         };
@@ -626,15 +623,14 @@ export function createSessionHistory(host: SessionHistoryHost) {
             );
         };
 
-        for (const entry of entries) {
+        for (const [entryIndex, entry] of entries.entries()) {
             if (entry.role === 'user') {
-                flushAssistantMessage();
+                const promptTurn = turnsByPromptId.get(entry.id);
                 const inputSnapshot = inputSnapshotsByMessageId.get(entry.id);
-                const historyIndex = history.length;
                 const content = getMessageText(entry.parts);
-                history.push({
+                const user: UserMessageData = {
                     id: `user-${entry.id}`,
-                    role: 'user',
+                    sourceMessageId: entry.id,
                     content,
                     attachments: entry.attachments?.length ? entry.attachments : undefined,
                     inputSnapshot: createInputHistorySnapshot({
@@ -644,10 +640,31 @@ export function createSessionHistory(host: SessionHistoryHost) {
                         editorDoc: inputSnapshot?.editorDoc,
                         excludeFromHistory: inputSnapshot?.excludeFromHistory,
                     }),
-                    parts: [],
                     timestamp: parseDbDateTimestamp(entry.created_at),
-                });
-                historyIndexByPersistedMessageId.set(entry.id, historyIndex);
+                };
+                // A new prompt is authoritative even when two turns share a timestamp.
+                // Without a turn record, retain the legacy standalone-user boundary.
+                const responseIndex = activeTurn?.response_message_id
+                    ? entryIndexes.get(activeTurn.response_message_id)
+                    : undefined;
+                const isSteer =
+                    !promptTurn &&
+                    activeTurn &&
+                    (entryIndex <= (responseIndex ?? -1) ||
+                        user.timestamp <=
+                            Math.max(
+                                parseDbDateTimestamp(activeTurn.created_at) +
+                                    turnDurationMs(activeTurn),
+                                parseDbDateTimestamp(activeTurn.updated_at)
+                            ));
+                if (isSteer) {
+                    ensureAssistantMessage(entry).parts.push({ ...user, type: 'user_message' });
+                } else {
+                    flushAssistantMessage();
+                    activeTurn = promptTurn;
+                    historyIndexByPersistedMessageId.set(entry.id, history.length);
+                    history.push({ ...user, role: 'user', parts: [] });
+                }
                 continue;
             }
 
@@ -826,25 +843,23 @@ export function createSessionHistory(host: SessionHistoryHost) {
      * Restore the authoritative whole-turn duration, including final answer streaming.
      * Older rows without duration_ms fall back to the turn timestamps.
      */
+    function turnDurationMs(turn: SessionTurnHistoryRow): number {
+        const duration = turn.duration_ms;
+        return typeof duration === 'number' && Number.isFinite(duration) && duration >= 0
+            ? duration
+            : Math.max(
+                  0,
+                  parseDbDateTimestamp(turn.updated_at) - parseDbDateTimestamp(turn.created_at)
+              );
+    }
+
     function attachTurnRunState(
         buildResult: SessionHistoryBuildResult,
         turns: SessionTurnHistoryRow[]
     ): void {
-        const turnPromptIndexes = new Set(
-            turns.map((turn) =>
-                resolvePromptAnchorIndex(turn, buildResult.historyIndexByPersistedMessageId)
-            )
-        );
         for (const turn of turns) {
             const startedAt = parseDbDateTimestamp(turn.created_at);
-            const recordedDuration = turn.duration_ms;
-            const fallbackDuration = parseDbDateTimestamp(turn.updated_at) - startedAt;
-            const durationMs =
-                typeof recordedDuration === 'number' &&
-                Number.isFinite(recordedDuration) &&
-                recordedDuration >= 0
-                    ? recordedDuration
-                    : Math.max(0, fallbackDuration);
+            const durationMs = turnDurationMs(turn);
             const promptIndex = resolvePromptAnchorIndex(
                 turn,
                 buildResult.historyIndexByPersistedMessageId
@@ -857,37 +872,16 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 buildResult.history[responseIndex ?? -1]?.role === 'assistant'
                     ? responseIndex
                     : undefined;
-            const firstIndex = promptIndex === null ? responseMessageIndex : promptIndex + 1;
-            if (firstIndex === undefined) {
-                continue;
-            }
-            const endedAt = Math.max(startedAt + durationMs, parseDbDateTimestamp(turn.updated_at));
-            const lastIndex = responseMessageIndex ?? buildResult.history.length - 1;
-            for (let index = firstIndex; index <= lastIndex; index += 1) {
-                if (turnPromptIndexes.has(index)) {
-                    break;
-                }
-                const message = buildResult.history[index];
-                const boundary = buildResult.history[index + 1];
-                if (responseMessageIndex === undefined && message && message.timestamp > endedAt) {
-                    break;
-                }
-                if (message?.role !== 'assistant') {
-                    continue;
-                }
-                const hasPriorityBoundary =
-                    boundary?.role === 'user' &&
-                    !turnPromptIndexes.has(index + 1) &&
-                    boundary.timestamp <= endedAt;
-                message.runStartedAt = startedAt;
-                message.runStatus =
-                    turn.status === 'pending' || turn.status === 'streaming'
-                        ? 'interrupted'
-                        : turn.status;
-                message.runDurationMs = hasPriorityBoundary
-                    ? Math.min(durationMs, Math.max(0, boundary.timestamp - startedAt))
-                    : Math.max(message.runDurationMs ?? 0, durationMs);
-            }
+            const messageIndex =
+                responseMessageIndex ?? (promptIndex === null ? undefined : promptIndex + 1);
+            const message = buildResult.history[messageIndex ?? -1];
+            if (message?.role !== 'assistant') continue;
+            message.runStartedAt = startedAt;
+            message.runStatus =
+                turn.status === 'pending' || turn.status === 'streaming'
+                    ? 'interrupted'
+                    : turn.status;
+            message.runDurationMs = durationMs;
         }
     }
 
@@ -1140,7 +1134,8 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
         const buildResult = convertEntriesToSessionHistory(
             await buildPersistedEntries(messages, resolveServerName),
-            inputSnapshotsByMessageId
+            inputSnapshotsByMessageId,
+            turns
         );
         attachTurnRunState(buildResult, turns);
         return injectDerivedRequestStatuses(buildResult, turns, attempts);

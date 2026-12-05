@@ -12,6 +12,7 @@ import {
     type InputHistorySnapshot,
     type PendingToolApproval,
     type SessionMessage,
+    type UserMessageData,
 } from '@/app/api/agent/history';
 import { log } from '@/app/api/diagnostics';
 import type { SearchSurfaceCommandEvent } from '@/app/api/search/events';
@@ -237,24 +238,23 @@ export function extractSessionInputHistoryEntries(
     messages: SessionMessage[]
 ): InputHistorySnapshot[] {
     return messages
-        .map((message) => ({
-            message,
-            snapshot: createInputHistorySnapshot({
+        .flatMap((message): UserMessageData[] =>
+            message.role === 'user'
+                ? [message]
+                : message.parts.filter((part) => part.type === 'user_message')
+        )
+        .map((message) =>
+            createInputHistorySnapshot({
                 text: message.inputSnapshot?.text ?? message.content,
                 attachments: message.inputSnapshot?.attachments ?? message.attachments ?? [],
                 skills: message.inputSnapshot?.skills,
                 editorDoc: message.inputSnapshot?.editorDoc,
                 excludeFromHistory: message.inputSnapshot?.excludeFromHistory,
-            }),
-        }))
-        .filter(({ message, snapshot }) => {
-            return (
-                message.role === 'user' &&
-                snapshot.excludeFromHistory !== true &&
-                hasInputHistorySnapshotContent(snapshot)
-            );
-        })
-        .map(({ snapshot }) => snapshot);
+            })
+        )
+        .filter((snapshot) => {
+            return snapshot.excludeFromHistory !== true && hasInputHistorySnapshotContent(snapshot);
+        });
 }
 
 export function createSessionInputHistoryBrowseState(

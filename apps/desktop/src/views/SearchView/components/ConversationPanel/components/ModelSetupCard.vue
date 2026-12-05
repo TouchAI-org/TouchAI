@@ -77,7 +77,7 @@
 </script>
 
 <template>
-    <div class="mb-4">
+    <div>
         <AssistantReplyCard
             icon="llm"
             :title="
