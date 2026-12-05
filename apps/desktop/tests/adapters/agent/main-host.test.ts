@@ -1,13 +1,27 @@
 import { clearMocks, mockWindows } from '@tauri-apps/api/mocks';
+import { getTauriInvokeCalls } from '@tests/utils/tauri';
 import type { AgentHost } from '@touchai/agent-core/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { assembleAgentHost, type MainAgentAssembly } from '@/app/composition/main';
+import {
+    flushObservability,
+    initObservability,
+    resetObservabilityForTests,
+} from '@/platform/diagnostics';
+import type { LogEnvelope } from '@/platform/diagnostics/types';
 
 afterEach(() => {
+    resetObservabilityForTests();
     clearMocks();
     window.location.hash = '';
 });
+
+function loggedRequestFailures() {
+    return getTauriInvokeCalls('obs_ingest')
+        .flatMap((call) => (call.payload as { batch: LogEnvelope[] }).batch)
+        .filter((entry) => entry.event === 'agent.request.failed');
+}
 
 function fixture(): MainAgentAssembly {
     const host: AgentHost = {
@@ -121,6 +135,67 @@ describe('given execution assembly uses the real native window identity', () => 
             const started = await assembly.sessions.startTask({ prompt: 'request' });
             expect((await started.completion).response).toBe('answer');
             expect(assembly.sessions.getTaskSnapshot(started.taskId)?.status).toBe('completed');
+        } finally {
+            await assembly.dispose();
+        }
+    });
+
+    it('user receives the original provider failure and can diagnose its status without private payloads in logs', async () => {
+        mockWindows('main');
+        initObservability();
+        const input = fixture();
+        const prepare = input.host.prepareTurn;
+        const providerFailure = Object.assign(
+            new Error('private-provider-response fixture-secret'),
+            {
+                name: 'AI_APICallError',
+                statusCode: 400,
+            }
+        );
+        input.host.prepareTurn = async (request, scope) => ({
+            ...(await prepare(request, scope)),
+            stream: async function* () {
+                yield { content: 'partial answer', done: false };
+                throw providerFailure;
+            },
+        });
+        const assembly = assembleAgentHost(input);
+        try {
+            const started = await assembly.sessions.startTask({ prompt: 'private-user-request' });
+            await expect(started.completion).rejects.toMatchObject({
+                code: 'API_ERROR',
+                cause: providerFailure,
+            });
+            expect(assembly.sessions.getTaskSnapshot(started.taskId)?.status).toBe('failed');
+            await flushObservability();
+            const failures = loggedRequestFailures();
+            expect(failures).toHaveLength(1);
+            expect(failures[0]).toMatchObject({
+                attrs: {
+                    'error.code': 'provider.bad_request',
+                    'error.type': 'AI_APICallError',
+                    'http.response.status_code': 400,
+                    'gen_ai.request.model': 'fixture',
+                    retryable: false,
+                },
+                msg: `task=${started.taskId} turn=turn:1 attempt=1`,
+            });
+            expect(JSON.stringify(failures)).not.toMatch(/private-|fixture-secret|partial answer/);
+        } finally {
+            await assembly.dispose();
+        }
+    });
+
+    it('user cancels a request and diagnostics do not misreport cancellation as a failed request', async () => {
+        mockWindows('main');
+        initObservability();
+        const assembly = assembleAgentHost(fixture());
+        try {
+            const started = await assembly.sessions.startTask({ prompt: 'cancel this request' });
+            assembly.sessions.cancelTask(started.taskId);
+            await expect(started.completion).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' });
+            await flushObservability();
+            expect(loggedRequestFailures()).toEqual([]);
         } finally {
             await assembly.dispose();
         }
