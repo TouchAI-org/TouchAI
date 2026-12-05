@@ -16,7 +16,7 @@ export function mountStreamingRun() {
                     RunProcessBlock,
                     {
                         isStreaming: true,
-                        isCompleted: false,
+                        canCollapse: answerStarted.value,
                         isAnswerStreaming: answerStarted.value,
                         timestamp: startedAt,
                         startedAt,

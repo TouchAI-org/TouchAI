@@ -307,7 +307,7 @@ describe('given preferences belong to production main and views are bounded clie
                 fixture.database
                     .prepare("SELECT value FROM settings WHERE key = 'output_scroll_behavior'")
                     .get()
-            ).toEqual({ value: 'follow_output' });
+            ).toEqual({ value: 'auto' });
         } finally {
             await client.dispose();
         }

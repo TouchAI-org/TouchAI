@@ -170,7 +170,7 @@ describe('user changes general settings', () => {
         const sendShortcutRow = wrapper.get('[data-settings-search-target="send-shortcut"]');
         expect(sendShortcutRow.get('label').text()).toBe('发送快捷键');
         expect(sendShortcutRow.text()).not.toContain('插队');
-        expect(wrapper.text()).toContain('输出时滚动策略');
+        expect(wrapper.text()).toContain('滚动体验');
         expect(wrapper.text()).toContain('界面语言');
         expect(wrapper.find('[data-testid="settings-language-section"]').text()).not.toContain(
             '控制 TouchAI 界面使用的显示语言'

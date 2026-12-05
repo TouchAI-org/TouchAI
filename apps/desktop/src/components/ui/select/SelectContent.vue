@@ -54,7 +54,7 @@
             v-bind="contentProps"
             :class="
                 cn(
-                    'hairline relative z-50 flex max-h-[var(--reka-select-content-available-height)] min-w-32 flex-col overflow-hidden rounded-panel bg-popover p-1.5 text-popover-foreground shadow-popover',
+                    'hairline relative z-50 flex max-h-[var(--reka-select-content-available-height)] min-w-32 flex-col overflow-hidden rounded-panel bg-popover p-1.5 font-serif text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )

@@ -17,6 +17,20 @@
 - Given the first request waiting for a reply with no pending messages, the
   loading row retains the existing space above the composer.
 
+## Scroll experience
+
+- Given a profile without a saved scroll preference, General settings shows
+  **Auto** first and selected in **Conversation scrolling**. Existing saved
+  preferences retain their behavior.
+- Given Auto and a reader following a live reply, work scrolls to the latest
+  output. When the process folds for the final answer, the viewport aligns that
+  reply under the toolbar and keeps its start visible as the answer grows.
+  For an answer without a work phase to fold, this happens on completion.
+- Given a reader who has scrolled away, the fold respects their position. Manual
+  scroll or navigation takes priority over the automatic answer anchor.
+- Given an open select menu, option titles and descriptions use the shared serif
+  typeface. Descriptions still wrap to at most three lines.
+
 ## Ownership and verification
 
 `ConversationPanel` owns inter-message padding. Message bodies do not own trailing
@@ -36,6 +50,10 @@ History without turn records retains its legacy per-user boundaries. Database ro
 and persisted JSON shapes are unchanged. Only the whole-turn duration is exposed;
 the obsolete partial-duration transport has been removed.
 
-Behavior expectations were updated, but automated and visual test suites were not
-run at the user's request. Validation is limited to static checks and the deployment
-build; load-more screenshots are a separately requested design preview.
+Row spacing and steering were checked separately. The scroll experience uses
+the existing navigation anchor and follows the reply's stable row key, so saving
+the reply or measuring its remaining output cannot switch the reader to the tail.
+The browser checks exercise the fold in a virtualized conversation at 420px and
+750px, an earlier reading position, and the font and line limits in both select
+menus. Release performance evidence requires the native app on the same device
+and WebView as the baseline.

@@ -2,6 +2,60 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
+for (const width of [420, 750]) {
+    test(`user follows work at ${width}px and reads the start when the process folds`, async ({
+        page,
+    }, testInfo) => {
+        await page.setViewportSize({ width: width + 48, height: 820 });
+        await page.goto(
+            `/iframe.html?id=views-searchview-conversation-layout--automatic-scrolling&viewMode=story&args=width:${width}`
+        );
+        const card = page.getByTestId('conversation-layout');
+        const viewport = card.locator('.reading-viewport');
+        const reply = viewport.locator('[data-message-id="live-reply"]');
+        await page.getByRole('button', { name: 'Start work' }).click({ timeout: 45_000 });
+        await expect(reply.locator('[data-run-trigger]')).toHaveAttribute('aria-expanded', 'true');
+        await expect
+            .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+            .toBeLessThanOrEqual(2);
+        await page.getByRole('button', { name: 'Start final reply' }).click();
+        await expect(reply.locator('[data-run-trigger]')).toHaveAttribute('aria-expanded', 'false');
+        await page.getByRole('button', { name: 'Finish reply' }).click();
+        const savedReply = viewport.locator('[data-message-id="saved-reply"]');
+        await expect(savedReply.getByText('30: Details for the reader.')).toBeAttached();
+        await page.evaluate(() => document.fonts.ready);
+        await card.screenshot({
+            path: testInfo.outputPath('reply-at-rest.png'),
+            animations: 'disabled',
+        });
+        const opening = savedReply.getByText('The beginning of this reply.', { exact: true });
+        await expect(opening).toBeInViewport();
+        const answerTop = (await opening.boundingBox())!.y;
+        const toolbar = (await card.locator('.toolbar-fade-overlay').boundingBox())!;
+        expect(answerTop).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+    });
+}
+
+test('user reading earlier messages stays there when the live process folds', async ({ page }) => {
+    await page.setViewportSize({ width: 798, height: 820 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--automatic-scrolling&viewMode=story'
+    );
+    const viewport = page.locator('.reading-viewport');
+    await page.getByRole('button', { name: 'Start work' }).click({ timeout: 45_000 });
+    await expect
+        .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+        .toBeLessThanOrEqual(2);
+    await viewport.focus();
+    await page.keyboard.press('Home');
+    await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    await page.getByRole('button', { name: 'Start final reply' }).click();
+    await page.getByRole('button', { name: 'Finish reply' }).click();
+    await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'false');
+    await expect(viewport.locator('[data-message-id="question-0"]')).toBeInViewport();
+    expect(await viewport.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
 test('user opening a long conversation can reach either end without mounting the entire history', async ({
     page,
 }) => {
