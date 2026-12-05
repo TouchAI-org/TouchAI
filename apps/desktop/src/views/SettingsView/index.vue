@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import LoadingState from '@components/LoadingState.vue';
+    import { useContentMotion } from '@composables/useContentMotion';
     import { useScrollFade } from '@composables/useScrollFade';
     import {
         type Component,
@@ -38,6 +39,7 @@
     import type { SettingsSearchResult } from './settingsSearch';
 
     const updates = useUpdatesApi();
+    const vContentMotion = useContentMotion();
 
     defineOptions({
         name: 'SettingsWindowView',
@@ -543,11 +545,16 @@
                         >
                             <div
                                 :ref="setContentScrollElement"
+                                v-content-motion="
+                                    resolvedSection && activeContentSection.scrollable
+                                        ? resolvedSection
+                                        : null
+                                "
                                 :data-scrollbar="
                                     activeContentSection.scrollable ? 'hidden' : undefined
                                 "
                                 :class="[
-                                    't-page h-full w-full',
+                                    'h-full w-full',
                                     activeContentSection.scrollable
                                         ? 'settings-scrollbar settings-scroll-fade overflow-y-auto'
                                         : '',

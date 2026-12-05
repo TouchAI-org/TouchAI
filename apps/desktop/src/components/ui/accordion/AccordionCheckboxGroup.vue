@@ -79,15 +79,16 @@
                         {{ trailing }}
                     </span>
                     <AppIcon
-                        :name="open ? 'chevron-down' : 'chevron-right'"
-                        class="size-3.5 shrink-0 text-muted-foreground"
+                        name="chevron-right"
+                        class="t-rotate-indicator size-3.5 shrink-0 text-muted-foreground"
+                        :class="{ 'rotate-90': open }"
                         aria-hidden="true"
                     />
                 </AccordionTrigger>
             </AccordionHeader>
         </div>
-        <AccordionContent :class="appearance === 'row' ? 'pb-3' : 'settings-row-group'">
-            <slot />
+        <AccordionContent class="t-accordion" :inert="!open">
+            <div :class="appearance === 'row' ? 'pb-3' : 'settings-row-group'"><slot /></div>
         </AccordionContent>
     </AccordionItem>
 </template>

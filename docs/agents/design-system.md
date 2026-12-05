@@ -690,6 +690,16 @@ the existing row roles; enabled choices have a small press scale. Reduced motion
 removes blur, offset, scale and delays. Filtering does not replay the panel entrance,
 and searchable fields preserve their results until the exit finishes.
 
+Date popovers use this panel entrance without staggering individual dates. Ordinary
+dialogs use the same spring curve at the shared slow duration and retain Reka's
+exit lifecycle. Content changes use `MotionContent` / `useContentMotion`: a short
+arrival on a stable wrapper, keyed by navigation or a meaningful state, never by
+streamed text. Only reply-card state changes opt into intrinsic-height observation.
+Small editable collections use `MotionList` with stable presentation keys and
+inert outgoing rows. Successful additions and load-more batches use `useItemMotion`
+for a single short fade; initial hydration and search filtering do not mark items.
+All of these consume the window's shared speed and reduced-motion policy.
+
 The model picker names its two states without text badges:
 
 - **Current** — the row the picker will send with carries `--color-row-selected` as a

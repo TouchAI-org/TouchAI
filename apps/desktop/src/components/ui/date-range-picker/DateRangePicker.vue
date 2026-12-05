@@ -91,13 +91,15 @@
                 :disabled="disabled"
                 :aria-label="`${label}: ${displayValue}`"
                 :data-testid="testId('trigger')"
-                class="t-control flex h-9 w-full items-center justify-between gap-2 rounded-control border border-transparent bg-surface-sunken px-3 py-2 text-left font-serif text-compact text-text-heading hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+                class="t-control t-dropdown-trigger flex h-9 w-full items-center justify-between gap-2 rounded-control border border-transparent bg-surface-sunken px-3 py-2 text-left font-serif text-compact text-text-heading hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
             >
                 <span class="truncate">{{ displayValue }}</span>
-                <AppIcon name="chevron-down" class="size-4 shrink-0 text-text-secondary" />
+                <AppIcon
+                    name="chevron-down"
+                    class="t-dropdown-chevron size-4 shrink-0 text-text-secondary"
+                />
             </PopoverTrigger>
             <PopoverContent
-                v-if="open"
                 align="end"
                 side="bottom"
                 :side-flip="false"

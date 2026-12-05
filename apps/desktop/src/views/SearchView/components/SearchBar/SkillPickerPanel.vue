@@ -1,6 +1,7 @@
 <template>
     <ResultPanel
         ref="panel"
+        class="t-page"
         data-testid="skill-picker-panel"
         :list-id="picker.listId"
         :list-label="t('skills.title')"

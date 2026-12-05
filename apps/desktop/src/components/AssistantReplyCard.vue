@@ -2,6 +2,7 @@
 <script setup lang="ts">
     import type { AppIconName } from '@components/appIconMap';
     import EmptyState from '@components/EmptyState.vue';
+    import MotionContent from '@components/MotionContent.vue';
     import { Card } from '@components/ui/card';
 
     defineProps<{ title: string; icon?: AppIconName; description?: string }>();
@@ -20,16 +21,17 @@
                 <slot name="actions" />
             </div>
         </template>
-        <EmptyState
-            v-else
-            data-reply-empty
-            :title="title"
-            :icon="icon"
-            :description="description"
-            size="compact"
-        >
-            <template v-if="$slots.actions" #actions><slot name="actions" /></template>
-        </EmptyState>
+        <MotionContent v-else :content-key="title" resize>
+            <EmptyState
+                data-reply-empty
+                :title="title"
+                :icon="icon"
+                :description="description"
+                size="compact"
+            >
+                <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+            </EmptyState>
+        </MotionContent>
     </Card>
 </template>
 

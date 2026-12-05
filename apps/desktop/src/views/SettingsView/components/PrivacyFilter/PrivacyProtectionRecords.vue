@@ -8,6 +8,7 @@
     import MetricCards from '@components/ui/metric-cards/MetricCards.vue';
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
+    import { useItemMotion } from '@composables/useContentMotion';
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -41,6 +42,18 @@
     const clearing = ref(false);
     const loadFailed = ref(false);
     const visibleLimit = ref(PAGE_SIZE);
+    const addedIds = ref(new Set<string>());
+    const vItemMotion = useItemMotion();
+    async function showMore() {
+        addedIds.value = new Set(
+            filteredRecords.value
+                .slice(visibleLimit.value, visibleLimit.value + PAGE_SIZE)
+                .map((record) => record.id)
+        );
+        visibleLimit.value += PAGE_SIZE;
+        await nextTick();
+        addedIds.value = new Set();
+    }
     const rangeDays = ref<RangeDays>(PRIVACY_FILTER_RECORDS_RETENTION_DAYS);
     const categoryFilter = ref<CategoryFilter>('all');
     const modeFilter = ref<ModeFilter>('all');
@@ -559,6 +572,7 @@
                         <li
                             v-for="record in group.records"
                             :key="record.id"
+                            v-item-motion="addedIds.has(record.id) ? record.id : null"
                             data-testid="privacy-protection-record"
                             :data-direction="record.direction ?? 'mask'"
                             class="min-w-0 rounded-panel border border-border-subtle bg-settings-surface"
@@ -685,7 +699,7 @@
                 variant="outline-neutral"
                 data-testid="privacy-protection-records-more"
                 :disabled="disabled"
-                @click="visibleLimit += PAGE_SIZE"
+                @click="showMore"
             >
                 {{ t('settings.privacyFilter.records.more') }}
             </Button>

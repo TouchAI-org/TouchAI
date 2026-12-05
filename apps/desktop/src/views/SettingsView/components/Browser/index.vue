@@ -2,6 +2,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
     import EmptyState from '@components/EmptyState.vue';
+    import MotionList from '@components/MotionList.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
@@ -680,22 +681,28 @@
                                 <AppIcon name="plus" class="h-5 w-5" />
                             </button>
                         </div>
-                        <DomainRuleInput
-                            v-if="addingBlockedDomain"
-                            v-model="blockedDomainDraft"
-                            class="mb-2"
-                            :disabled="!draft.enabled"
-                            :label="t('settings.browser.blockedDomains')"
-                            placeholder="example.com"
-                            @submit="addDomain('blocked')"
-                            @cancel="cancelAddingDomain('blocked')"
-                        />
-                        <div v-if="draft.blockedDomains.length > 0" class="space-y-2">
-                            <div
-                                v-for="rule in draft.blockedDomains"
-                                :key="rule.domain"
-                                class="flex gap-2"
-                            >
+                        <MotionList
+                            :items="addingBlockedDomain ? ['draft'] : []"
+                            :item-key="(item) => item"
+                            :gap="false"
+                        >
+                            <DomainRuleInput
+                                v-model="blockedDomainDraft"
+                                class="mb-2"
+                                :disabled="!draft.enabled"
+                                :label="t('settings.browser.blockedDomains')"
+                                placeholder="example.com"
+                                @submit="addDomain('blocked')"
+                                @cancel="cancelAddingDomain('blocked')"
+                            />
+                        </MotionList>
+                        <MotionList
+                            v-slot="{ item: rule }"
+                            :items="draft.blockedDomains"
+                            :item-key="(rule) => rule.domain"
+                            class="-mt-2"
+                        >
+                            <div class="flex gap-2">
                                 <Input
                                     variant="filled"
                                     :model-value="rule.domain"
@@ -714,9 +721,9 @@
                                     <AppIcon name="x" class="h-5 w-5" />
                                 </button>
                             </div>
-                        </div>
+                        </MotionList>
                         <EmptyState
-                            v-else-if="!addingBlockedDomain"
+                            v-if="!draft.blockedDomains.length && !addingBlockedDomain"
                             :title="t('settings.browser.blockedDomains.emptyTitle')"
                             :description="t('settings.browser.blockedDomains.empty')"
                         >
@@ -745,22 +752,28 @@
                                 <AppIcon name="plus" class="h-5 w-5" />
                             </button>
                         </div>
-                        <DomainRuleInput
-                            v-if="addingAllowedDomain"
-                            v-model="allowedDomainDraft"
-                            class="mb-2"
-                            :disabled="!draft.enabled"
-                            :label="t('settings.browser.allowedDomains')"
-                            placeholder="github.com"
-                            @submit="addDomain('allowed')"
-                            @cancel="cancelAddingDomain('allowed')"
-                        />
-                        <div v-if="draft.allowedDomains.length > 0" class="space-y-2">
-                            <div
-                                v-for="rule in draft.allowedDomains"
-                                :key="rule.domain"
-                                class="flex gap-2"
-                            >
+                        <MotionList
+                            :items="addingAllowedDomain ? ['draft'] : []"
+                            :item-key="(item) => item"
+                            :gap="false"
+                        >
+                            <DomainRuleInput
+                                v-model="allowedDomainDraft"
+                                class="mb-2"
+                                :disabled="!draft.enabled"
+                                :label="t('settings.browser.allowedDomains')"
+                                placeholder="github.com"
+                                @submit="addDomain('allowed')"
+                                @cancel="cancelAddingDomain('allowed')"
+                            />
+                        </MotionList>
+                        <MotionList
+                            v-slot="{ item: rule }"
+                            :items="draft.allowedDomains"
+                            :item-key="(rule) => rule.domain"
+                            class="-mt-2"
+                        >
+                            <div class="flex gap-2">
                                 <Input
                                     variant="filled"
                                     :model-value="rule.domain"
@@ -779,9 +792,9 @@
                                     <AppIcon name="x" class="h-5 w-5" />
                                 </button>
                             </div>
-                        </div>
+                        </MotionList>
                         <EmptyState
-                            v-else-if="!addingAllowedDomain"
+                            v-if="!draft.allowedDomains.length && !addingAllowedDomain"
                             :title="t('settings.browser.allowedDomains.emptyTitle')"
                             :description="t('settings.browser.allowedDomains.empty')"
                         >

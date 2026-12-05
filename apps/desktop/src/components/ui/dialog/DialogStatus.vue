@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import type { AppIconName } from '@components/appIconMap';
+    import { useContentMotion } from '@composables/useContentMotion';
     import {
         AlertDialogDescription,
         AlertDialogTitle,
@@ -8,6 +9,7 @@
         DialogTitle,
     } from 'reka-ui';
 
+    const vContentMotion = useContentMotion();
     withDefaults(
         defineProps<{
             title: string;
@@ -34,10 +36,15 @@
             class="mb-4 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text-heading"
             aria-hidden="true"
         >
-            <AppIcon :name="icon" class="size-6" :class="{ 'animate-spin': spinning }" />
+            <Transition name="t-icon" mode="out-in">
+                <span :key="icon" class="flex">
+                    <AppIcon :name="icon" class="size-6" :class="{ 'animate-spin': spinning }" />
+                </span>
+            </Transition>
         </div>
         <component
             :is="alert ? AlertDialogTitle : DialogTitle"
+            v-content-motion="title"
             class="font-serif text-base font-semibold text-text-heading"
         >
             {{ title }}

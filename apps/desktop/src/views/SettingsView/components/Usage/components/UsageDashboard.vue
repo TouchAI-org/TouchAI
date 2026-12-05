@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import MetricCards, { type MetricCard } from '@components/ui/metric-cards/MetricCards.vue';
     import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
+    import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import {
@@ -293,7 +294,7 @@
      * window from the full range to 15 seconds reads as a camera push-in, with
      * no crossfade between layers.
      */
-    const ZOOM_MS = 760;
+    const { transitions, reducedMotion, windowVisible } = useMotion();
     const zoom = ref(0);
     let zoomRaf = 0;
     let zoomFrom = 0;
@@ -307,13 +308,19 @@
 
     function animateZoom(target: number): void {
         if (zoomRaf) cancelAnimationFrame(zoomRaf);
+        zoomRaf = 0;
+        if (reducedMotion.value || !windowVisible.value || zoom.value === target) {
+            zoom.value = target;
+            return;
+        }
+        const zoomDuration = transitions.value.slow.duration * 1000;
         zoomFrom = zoom.value;
         zoomTo = target;
         zoomStart = performance.now();
 
         const step = (): void => {
             const elapsed = performance.now() - zoomStart;
-            const progress = Math.min(1, elapsed / ZOOM_MS);
+            const progress = zoomDuration > 0 ? Math.min(1, elapsed / zoomDuration) : 1;
             zoom.value = zoomFrom + (zoomTo - zoomFrom) * ease(progress);
             if (progress < 1) {
                 zoomRaf = requestAnimationFrame(step);
@@ -326,8 +333,8 @@
     }
 
     watch(
-        liveMode,
-        (active) => {
+        [liveMode, reducedMotion, windowVisible],
+        ([active]) => {
             // Stop scheduling frames once the component is gone.
             if (disposed) return;
             animateZoom(active ? 1 : 0);

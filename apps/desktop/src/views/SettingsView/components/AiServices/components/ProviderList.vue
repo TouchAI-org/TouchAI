@@ -5,6 +5,7 @@
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
     import { SearchField } from '@components/ui/search-field';
+    import { useItemMotion } from '@composables/useContentMotion';
     import { computed, ref } from 'vue';
 
     import type { Provider } from '@/app/api/models/administration';
@@ -15,6 +16,7 @@
 
     interface Props {
         providers: Provider[];
+        addedProviderId?: number | null;
         selectedProviderId: number | null;
         defaultModelProviderIds: Set<number>;
         updatingMetadata?: boolean;
@@ -31,10 +33,12 @@
     }
 
     const props = withDefaults(defineProps<Props>(), {
+        addedProviderId: null,
         updatingMetadata: false,
         metadataUpdatedText: '',
     });
     const emit = defineEmits<Emits>();
+    const vItemMotion = useItemMotion();
     const query = ref('');
     defineExpose({
         clearSearch: () => {
@@ -94,6 +98,7 @@
             <ProviderCard
                 v-for="provider in filteredProviders"
                 :key="provider.id"
+                v-item-motion="provider.id === addedProviderId ? provider.id : null"
                 :provider="provider"
                 :is-selected="provider.id === selectedProviderId"
                 :has-default-model="defaultModelProviderIds.has(provider.id)"

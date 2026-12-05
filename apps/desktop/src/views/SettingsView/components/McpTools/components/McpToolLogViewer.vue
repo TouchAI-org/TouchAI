@@ -3,8 +3,9 @@
 <script setup lang="ts">
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
+    import { useItemMotion } from '@composables/useContentMotion';
     import { useListFilter } from '@composables/useListFilter';
-    import { onMounted, ref } from 'vue';
+    import { nextTick, onMounted, ref } from 'vue';
 
     import { log as appLog } from '@/app/api/diagnostics';
     import type { McpToolLogSummary } from '@/app/api/tools/mcpAdministration';
@@ -20,6 +21,8 @@
     }
 
     const props = defineProps<Props>();
+    const vItemMotion = useItemMotion();
+    const addedIds = ref(new Set<number>());
     const { findMcpToolLogById, findMcpToolLogSummariesByServerId } = useMcpAdministrationApi();
 
     // 列表只拿摘要；完整 input/output 在展开时按 id 拉取。
@@ -65,7 +68,10 @@
                 limit: PAGE_SIZE,
                 offset: logs.value.length,
             });
+            addedIds.value = new Set(moreLogs.map((log) => log.id));
             logs.value.push(...moreLogs);
+            await nextTick();
+            addedIds.value = new Set();
             hasMore.value = moreLogs.length === PAGE_SIZE;
         } catch (error) {
             appLog.error('Failed to load more logs:', error);
@@ -138,6 +144,7 @@
                 <ToolLogEntry
                     v-for="log in filteredLogs"
                     :key="log.id"
+                    v-item-motion="addedIds.has(log.id) ? log.id : null"
                     :name="log.tool_name"
                     :status="log.status"
                     :created-at="log.created_at"
