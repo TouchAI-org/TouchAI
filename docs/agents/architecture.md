@@ -63,4 +63,3 @@ Owner pages for areas with their own invariants and contracts:
 | Area               | Page                         | Read it when                                                                                     |
 | ------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------ |
 | Product analytics  | [analytics.md](analytics.md) | Touching the event registry, consent, the delivery queue, the sender, or export/import scrubbing |
-| Model capabilities | [model-capabilities.md](model-capabilities.md) | Extending model operations, publishing Agent media or binding a model to a Desktop purpose |
