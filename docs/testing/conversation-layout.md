@@ -23,11 +23,11 @@
   **Auto** first and selected in **Conversation scrolling**. Existing saved
   preferences retain their behavior.
 - Given Auto and a reader following a live reply, work scrolls to the latest
-  output. When the process folds for the final answer, the viewport aligns that
-  reply under the toolbar and keeps its start visible as the answer grows.
-  For an answer without a work phase to fold, this happens on completion.
-- Given a reader who has scrolled away, the fold respects their position. Manual
-  scroll or navigation takes priority over the automatic answer anchor.
+  output. As soon as the answer text begins, the current turn's prompt bubble
+  aligns below the toolbar, even when the answer is still only a line long.
+  Later text and saving the reply leave that position intact.
+- Given a reader who has scrolled away, the start of the answer respects their
+  position. Manual scroll or navigation takes priority over automatic alignment.
 - Given an open select menu, option titles and descriptions use the shared serif
   typeface. Descriptions still wrap to at most three lines.
 
@@ -50,10 +50,11 @@ History without turn records retains its legacy per-user boundaries. Database ro
 and persisted JSON shapes are unchanged. Only the whole-turn duration is exposed;
 the obsolete partial-duration transport has been removed.
 
-Row spacing and steering were checked separately. The scroll experience uses
-the existing navigation anchor and follows the reply's stable row key, so saving
-the reply or measuring its remaining output cannot switch the reader to the tail.
-The browser checks exercise the fold in a virtualized conversation at 420px and
-750px, an earlier reading position, and the font and line limits in both select
-menus. Release performance evidence requires the native app on the same device
-and WebView as the baseline.
+Row spacing and steering were checked separately. Automatic alignment attaches to
+the prompt and follows the reply's stable row key when the live reply is saved.
+Scroll room for a short answer does not count toward the measured window height.
+Visible text without a declared phase can start alignment while the model has no
+active work, but it does not trigger an early fold. The browser checks cover both
+phase cases at 420px and 750px and a reader who is viewing earlier messages.
+Release performance evidence requires the native app on the same device and
+WebView as the baseline.

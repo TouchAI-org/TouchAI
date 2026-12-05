@@ -48,7 +48,7 @@ describe('user captures a shortcut in general settings', () => {
         expect(scrollSelect.text()).toBe('Auto');
         const options = await openSettingsSelect(scrollSelect);
         expect(options[0]?.text()).toContain(
-            'Follow the work, then read from the start of the reply when it folds'
+            'Follow the work, then return to the prompt as the answer begins'
         );
         expect(options.map((option) => option.text()).join(' ')).toContain(
             'Automatically scroll to the latest content while output streams'

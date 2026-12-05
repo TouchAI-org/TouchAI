@@ -286,6 +286,14 @@
     const firstRowKey = computed(() => rowKeys.value.get(conversationMessages.value[0]?.id ?? ''));
     const latestMessageId = computed(() => props.messages[props.messages.length - 1]?.id);
     const latestRowKey = computed(() => rowKeys.value.get(latestMessageId.value ?? ''));
+    const latestPromptId = computed(() => {
+        const messages = props.messages;
+        for (let index = messages.length - 1; index >= 0; index -= 1) {
+            const message = messages[index];
+            if (message?.role === 'user') return message.id;
+        }
+        return undefined;
+    });
     const outputGrowth = provideOutputGrowth(
         () => firstRowKey.value,
         () => props.autoCollapseContentHeight,
@@ -359,7 +367,7 @@
     const navigationMessageId = computed(() => {
         const target = navigationTarget.value;
         if (target && 'replyKey' in target) {
-            return latestRowKey.value === target.replyKey ? latestMessageId.value : undefined;
+            return latestRowKey.value === target.replyKey ? latestPromptId.value : undefined;
         }
         return target?.messageId;
     });
@@ -380,6 +388,7 @@
         return undefined;
     });
     let navigationMeasurePending = false;
+    let readingScrollRoom = 0;
     const conversationToolbar = ref<{
         getHistoryAnchor: () => HTMLElement | null;
     } | null>(null);
@@ -530,7 +539,7 @@
     }
 
     function revealLatestContent() {
-        cancelNavigation();
+        resetNavigation();
         conversationScroller.value?.scrollToEnd('auto');
         showScrollToBottom.value = false;
     }
@@ -554,6 +563,15 @@
 
     function handleContentResize(height: number) {
         outputGrowth.considerHeight(height);
+        const viewport = scrollViewport.value;
+        if (viewport && readingScrollRoom && !navigationTarget.value) {
+            setReadingScrollRoom(
+                Math.min(
+                    readingScrollRoom,
+                    requiredReadingScrollRoom(viewport.scrollTop, height, viewport)
+                )
+            );
+        }
         scheduleNavigationMeasure();
         emit('contentResize', height);
     }
@@ -581,7 +599,7 @@
     }
 
     function handleFollowChange(following: boolean) {
-        if (following) cancelNavigation();
+        if (following) resetNavigation();
     }
 
     function handleAnswerPhaseChange(messageId: string, reading: boolean) {
@@ -606,6 +624,7 @@
             }
             return;
         }
+        if (automaticReadingKey.value === replyKey || !latestPromptId.value) return;
         automaticReadingKey.value = replyKey;
         if (scroller.getState().following) {
             anchorMessage({ replyKey });
@@ -634,6 +653,7 @@
     }
 
     function anchorMessage(target: NavigationTarget) {
+        if (!('replyKey' in target)) setReadingScrollRoom(0);
         conversationScroller.value?.setFollowing(false);
         navigationTarget.value = target;
         scheduleNavigationMeasure();
@@ -653,7 +673,11 @@
                 `[data-message-id="${CSS.escape(id)}"]`
             );
             if (!element) return;
-            const rect = element.getBoundingClientRect();
+            const automatic = 'replyKey' in target;
+            const bubble = automatic
+                ? element.querySelector<HTMLElement>('[data-slot="user-message-bubble"]')
+                : null;
+            const rect = (bubble ?? element).getBoundingClientRect();
             const desiredOffset =
                 'replyKey' in target
                     ? Number.parseFloat(getComputedStyle(viewport).paddingTop) || 0
@@ -667,16 +691,41 @@
                 rect.top - viewport.getBoundingClientRect().top,
                 desiredOffset
             );
+            const requestedTop = Math.max(0, viewport.scrollTop + correction);
+            if (automatic) {
+                setReadingScrollRoom(
+                    requiredReadingScrollRoom(requestedTop, getContentHeight(), viewport)
+                );
+            }
             const top = Math.min(
                 Math.max(0, viewport.scrollHeight - viewport.clientHeight),
-                Math.max(0, viewport.scrollTop + correction)
+                requestedTop
             );
             if (Math.abs(top - viewport.scrollTop) > 1) viewport.scrollTop = top;
         });
     }
 
+    function requiredReadingScrollRoom(top: number, contentHeight: number, viewport: HTMLElement) {
+        return top > 1 && contentHeight > 0
+            ? Math.max(0, Math.ceil(top + viewport.clientHeight - contentHeight))
+            : 0;
+    }
+
+    function setReadingScrollRoom(height: number): void {
+        const viewport = scrollViewport.value;
+        if (!viewport || readingScrollRoom === height) return;
+        readingScrollRoom = height;
+        if (height) viewport.style.setProperty('--reading-scroll-room', `${height}px`);
+        else viewport.style.removeProperty('--reading-scroll-room');
+    }
+
     function cancelNavigation(): void {
         navigationTarget.value = null;
+    }
+
+    function resetNavigation(): void {
+        cancelNavigation();
+        setReadingScrollRoom(0);
     }
 
     function handleNavigationKeydown(event: KeyboardEvent): void {
@@ -703,12 +752,12 @@
     }
 
     function scrollToBottom() {
-        cancelNavigation();
+        resetNavigation();
         conversationScroller.value?.scrollToEnd('smooth');
         showScrollToBottom.value = false;
     }
 
-    watch(firstRowKey, cancelNavigation);
+    watch(firstRowKey, resetNavigation);
     watch(navigationMessageId, scheduleNavigationMeasure);
 
     watch(displayMessages, async (messages, previousMessages) => {
@@ -753,6 +802,7 @@
         async (mode) => {
             if (mode !== 'auto') {
                 automaticReadingKey.value = undefined;
+                setReadingScrollRoom(0);
                 if (navigationTarget.value && 'replyKey' in navigationTarget.value) {
                     cancelNavigation();
                 }
@@ -778,10 +828,18 @@
         refreshScrollToBottomVisibility();
     });
 
-    onBeforeUnmount(cancelNavigation);
+    onBeforeUnmount(resetNavigation);
 </script>
 
 <style scoped>
+    /* Reserve a scroll range without increasing the measured conversation height. */
+    :deep(.reading-viewport)::after {
+        content: '';
+        display: block;
+        height: var(--reading-scroll-room, 0px);
+        pointer-events: none;
+    }
+
     .queue-message-item--sortable :deep([data-queue-drag-handle]) {
         cursor: grab;
         user-select: none;

@@ -79,7 +79,7 @@
     import ActionButton from '@components/ActionButton.vue';
     import { CopyButton } from '@components/ui/copy-button';
     import LoadingDots from '@components/ui/loading-dots/LoadingDots.vue';
-    import { computed, provide, watch } from 'vue';
+    import { computed, onMounted, provide, watch } from 'vue';
 
     import type { SessionMessage } from '@/app/api/agent/history';
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
@@ -273,8 +273,9 @@
             )
     );
 
+    const runSplit = computed(() => splitAssistantRun(props.message.parts));
     const runSections = computed(() => {
-        const split = splitAssistantRun(props.message.parts);
+        const split = runSplit.value;
         const run = renderParts(split.run);
         const tail = renderParts(split.tail);
         if (!hasRunActivity(run)) {
@@ -306,20 +307,23 @@
     });
     const isStreaming = computed(() => Boolean(props.message.isStreaming));
     const answerTextPart = computed(() => {
-        const tail = splitAssistantRun(props.message.parts).tail;
-        return [...tail]
-            .reverse()
-            .find(
-                (part): part is Extract<SessionMessage['parts'][number], { type: 'text' }> =>
-                    part.type === 'text' && part.content.trim().length > 0
-            );
+        const tail = runSplit.value.tail;
+        for (let index = tail.length - 1; index >= 0; index -= 1) {
+            const part = tail[index];
+            if (part?.type === 'text' && /\S/.test(part.content)) return part;
+        }
+        return undefined;
     });
-    const isAnswerStreaming = computed(
+    const hasAnswerText = computed(() => {
+        const part = answerTextPart.value;
+        return Boolean(part && (part.phase === undefined || part.phase === 'final_answer'));
+    });
+    const isReadingStreamingAnswer = computed(
         () =>
             isStreaming.value &&
+            !isRequestStateMessage.value &&
             !props.message.statusText &&
-            runSections.value.run.length > 0 &&
-            answerTextPart.value?.phase === 'final_answer' &&
+            hasAnswerText.value &&
             !props.message.parts.some(
                 (part) =>
                     (part.type === 'reasoning' && part.isStreaming) ||
@@ -330,17 +334,35 @@
             ) &&
             !props.message.approvals?.some((approval) => approval.status === 'pending')
     );
+    const isAnswerStreaming = computed(
+        () =>
+            isReadingStreamingAnswer.value &&
+            answerTextPart.value?.phase === 'final_answer' &&
+            runSections.value.run.length > 0
+    );
     const canCollapseRun = computed(() =>
         isStreaming.value ? isAnswerStreaming.value : props.message.runStatus === 'completed'
     );
-    watch([canCollapseRun, isStreaming], ([reading, streaming], [wasReading, wasStreaming]) => {
-        if (
-            reading !== wasReading &&
-            (streaming || (reading && wasStreaming)) &&
-            !isRequestStateMessage.value
-        ) {
-            emit('answerPhaseChange', props.message.id, reading);
+    watch(
+        [isReadingStreamingAnswer, isStreaming],
+        ([reading, streaming], [wasReading, wasStreaming]) => {
+            if (isRequestStateMessage.value) return;
+            if (streaming && reading !== wasReading) {
+                emit('answerPhaseChange', props.message.id, reading);
+            } else if (
+                !streaming &&
+                wasStreaming &&
+                !wasReading &&
+                props.message.runStatus === 'completed' &&
+                hasAnswerText.value
+            ) {
+                // The first visible text and completion can arrive in a single update.
+                emit('answerPhaseChange', props.message.id, true);
+            }
         }
+    );
+    onMounted(() => {
+        if (isReadingStreamingAnswer.value) emit('answerPhaseChange', props.message.id, true);
     });
     const showMessageActions = computed(() => {
         return !props.message.isStreaming && !isRequestStateMessage.value;

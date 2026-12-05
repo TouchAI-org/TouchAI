@@ -22,6 +22,9 @@ export const FollowUp: StoryObj<typeof meta> = { args: { previousTurns: 1 } };
 export const AutomaticScrolling: StoryObj<typeof meta> = {
     args: { previousTurns: 12, automaticScroll: true },
 };
+export const AutomaticScrollingUnmarked: StoryObj<typeof meta> = {
+    args: { ...AutomaticScrolling.args, finalPhase: 'unmarked' },
+};
 export const Wide: StoryObj<typeof meta> = { args: { width: 1200 } };
 export const Approval: StoryObj<typeof meta> = { args: { request: 'approval' } };
 export const Questions: StoryObj<typeof meta> = { args: { request: 'questions' } };
