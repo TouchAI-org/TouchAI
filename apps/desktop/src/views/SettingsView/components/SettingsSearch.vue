@@ -120,42 +120,53 @@
             </button>
         </div>
 
-        <div
-            v-if="searching"
-            :id="listId"
-            ref="resultsRef"
-            role="listbox"
-            :aria-label="t('settings.sidebar.searchResults')"
-            class="settings-scrollbar mt-2 min-h-0 space-y-1 overflow-y-auto p-1"
-            data-scrollbar="hidden"
-            data-testid="settings-search-results"
-        >
-            <button
-                v-for="(result, index) in results"
-                :id="`${listId}-${index}`"
-                :key="result.id"
-                type="button"
-                role="option"
-                :aria-selected="activeIndex === index"
-                :class="[
-                    'flex w-full items-start gap-2.5 rounded-control px-3 py-2.5 text-left transition-colors',
-                    activeIndex === index
-                        ? 'bg-surface-selected text-text-heading'
-                        : 'text-text-primary hover:bg-surface-hover-soft',
-                ]"
-                @click="selectResult(result)"
+        <Transition name="t-panel">
+            <div
+                v-if="searching"
+                :id="listId"
+                ref="resultsRef"
+                role="listbox"
+                :aria-label="t('settings.sidebar.searchResults')"
+                class="settings-scrollbar mt-2 min-h-0 space-y-1 overflow-y-auto p-1"
+                data-scrollbar="hidden"
+                data-testid="settings-search-results"
             >
-                <AppIcon :name="result.icon" class="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary" />
-                <span class="min-w-0">
-                    <span class="block text-compact leading-5 break-words">{{ result.label }}</span>
-                    <span class="mt-0.5 block text-caption leading-4 text-text-tertiary">
-                        {{ result.sectionLabel }}
+                <button
+                    v-for="(result, index) in results"
+                    :id="`${listId}-${index}`"
+                    :key="result.id"
+                    type="button"
+                    role="option"
+                    :aria-selected="activeIndex === index"
+                    :class="[
+                        'flex w-full items-start gap-2.5 rounded-control px-3 py-2.5 text-left transition-colors',
+                        activeIndex === index
+                            ? 'bg-surface-selected text-text-heading'
+                            : 'text-text-primary hover:bg-surface-hover-soft',
+                    ]"
+                    @click="selectResult(result)"
+                >
+                    <AppIcon
+                        :name="result.icon"
+                        class="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary"
+                    />
+                    <span class="min-w-0">
+                        <span class="block text-compact leading-5 break-words">
+                            {{ result.label }}
+                        </span>
+                        <span class="mt-0.5 block text-caption leading-4 text-text-tertiary">
+                            {{ result.sectionLabel }}
+                        </span>
                     </span>
-                </span>
-            </button>
-            <p v-if="!results.length" role="status" class="px-3 py-5 text-xs text-text-tertiary">
-                {{ t('settings.sidebar.noSearchResults') }}
-            </p>
-        </div>
+                </button>
+                <p
+                    v-if="!results.length"
+                    role="status"
+                    class="px-3 py-5 text-xs text-text-tertiary"
+                >
+                    {{ t('settings.sidebar.noSearchResults') }}
+                </p>
+            </div>
+        </Transition>
     </div>
 </template>

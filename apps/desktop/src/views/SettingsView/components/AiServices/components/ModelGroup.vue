@@ -4,6 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { useConfirm } from '@composables/useConfirm';
+    import { useItemMotion } from '@composables/useContentMotion';
     import { ref, watch } from 'vue';
 
     import type { Model, ModelPatch } from '@/app/api/models/administration';
@@ -19,6 +20,7 @@
     interface Props {
         group: ModelGroup;
         defaultModelId: number | null;
+        addedModelId?: number | null;
         defaultGuide?: { modelId: number; sequence: number } | null;
     }
 
@@ -32,6 +34,7 @@
 
     const props = defineProps<Props>();
     const emit = defineEmits<Emits>();
+    const vItemMotion = useItemMotion();
 
     const { confirm } = useConfirm();
 
@@ -112,6 +115,7 @@
                 <ModelCard
                     v-for="model in group.models"
                     :key="model.id"
+                    v-item-motion="model.id === addedModelId ? model.id : null"
                     :model="model"
                     :is-default="model.id === defaultModelId"
                     :guide-sequence="

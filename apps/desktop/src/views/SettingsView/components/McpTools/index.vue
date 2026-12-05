@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
+    import MotionContent from '@components/MotionContent.vue';
     import { Button } from '@components/ui/button';
     import { useContextMenu } from '@composables/useContextMenu.ts';
     import { useScrollFade } from '@composables/useScrollFade';
@@ -449,16 +450,18 @@
                     class="settings-scrollbar settings-scroll-fade flex-1 overflow-y-auto"
                     :style="scrollFadeStyle"
                 >
-                    <McpServerConfig
-                        v-if="activeTab === 'config'"
-                        :server="selectedServer"
-                        @updated="handleServerUpdated"
-                        @deleted="handleServerDeleted"
-                        @cancelled="handleServerCancelled"
-                        @show-alert="handleShowAlert"
-                    />
-                    <McpToolList v-if="activeTab === 'tools'" :server="selectedServer" />
-                    <McpToolLogViewer v-if="activeTab === 'logs'" :server="selectedServer" />
+                    <MotionContent :content-key="`${selectedServer.id}:${activeTab}`">
+                        <McpServerConfig
+                            v-if="activeTab === 'config'"
+                            :server="selectedServer"
+                            @updated="handleServerUpdated"
+                            @deleted="handleServerDeleted"
+                            @cancelled="handleServerCancelled"
+                            @show-alert="handleShowAlert"
+                        />
+                        <McpToolList v-if="activeTab === 'tools'" :server="selectedServer" />
+                        <McpToolLogViewer v-if="activeTab === 'logs'" :server="selectedServer" />
+                    </MotionContent>
                 </div>
             </template>
         </div>

@@ -7,6 +7,7 @@
     import ModelLogo from '@components/ModelLogo.vue';
     import SearchableSelect from '@components/SearchableSelect.vue';
     import { Button } from '@components/ui/button';
+    import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
     import type { SortableEvent } from 'vue-draggable-plus';
     import { VueDraggable } from 'vue-draggable-plus';
@@ -51,6 +52,7 @@
     }
 
     const props = defineProps<Props>();
+    const { transitions } = useMotion();
     const emit = defineEmits<Emits>();
 
     const rawProviderLogos = import.meta.glob<{ default: string }>('@assets/logos/providers/*', {
@@ -487,7 +489,7 @@
                 class="mt-4 space-y-3"
                 handle=".upgrade-model-drag-handle"
                 draggable=".upgrade-model-chain-card"
-                :animation="180"
+                :animation="transitions.quick.duration * 1000"
                 :disabled="loading || chainRows.length < 2"
                 :force-fallback="true"
                 :fallback-on-body="true"

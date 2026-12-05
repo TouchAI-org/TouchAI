@@ -18,6 +18,7 @@
     interface Props {
         providerId: number;
         models: Model[];
+        addedModelId?: number | null;
         defaultModelId: number | null;
         provider: Provider | undefined;
         refreshing?: boolean;
@@ -363,6 +364,7 @@
                 v-for="group in modelGroups"
                 :key="`${providerId}:${group.renderKey}`"
                 :group="group"
+                :added-model-id="addedModelId"
                 :default-model-id="defaultModelId"
                 :default-guide="defaultGuide"
                 @update="(id, data) => emit('update', id, data)"

@@ -8,6 +8,7 @@
     import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
     import { useConfirm } from '@composables/useConfirm';
+    import { useContentMotion } from '@composables/useContentMotion';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import {
@@ -24,6 +25,7 @@
     import { useSettingsResizablePanel } from '../../composables/useSettingsResizablePanel';
 
     const panel = useSettingsResizablePanel();
+    const vContentMotion = useContentMotion();
     const { confirm } = useConfirm();
     const skills = ref<SkillMetadata[]>([]);
     const selectedPath = ref<string | null>(null);
@@ -398,6 +400,7 @@
                         </div>
                         <pre
                             v-if="content !== null"
+                            v-content-motion="selectedPath"
                             class="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground select-text"
                             data-no-i18n="true"
                             translate="no"

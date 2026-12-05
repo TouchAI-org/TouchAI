@@ -5,6 +5,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import LoadingState from '@components/LoadingState.vue';
+    import MotionContent from '@components/MotionContent.vue';
     import { Button } from '@components/ui/button';
     import { useAlert } from '@composables/useAlert.ts';
     import { useContextMenu } from '@composables/useContextMenu.ts';
@@ -114,6 +115,8 @@
     );
 
     const providers = ref<Provider[]>([]);
+    const addedProviderId = ref<number | null>(null);
+    const addedModelId = ref<number | null>(null);
     const modelsCache = ref<Map<number, ModelWithProvider[]>>(new Map()); // 缓存每个服务商的模型
     const selectedProviderId = ref<number | null>(null);
     const defaultModelId = ref<number | null>(null);
@@ -561,7 +564,10 @@
                       },
                       create
                   ));
+            addedProviderId.value = createdProvider.id;
             providers.value = [...providers.value, createdProvider];
+            await nextTick();
+            addedProviderId.value = null;
             selectedProviderId.value = createdProvider.id;
             showAddDialog.value = false;
             await refreshSelectedProviderModelsAfterConfigChange();
@@ -625,6 +631,7 @@
     const handleCreateModel = async (data: NewModel) => {
         try {
             const createdModel = await createModel(data);
+            addedModelId.value = createdModel.id;
             const provider = providers.value.find((item) => item.id === createdModel.provider_id);
             if (provider) {
                 const providerModels = modelsCache.value.get(createdModel.provider_id) || [];
@@ -635,6 +642,8 @@
             } else if (selectedProviderId.value) {
                 await loadModelsForProvider(selectedProviderId.value, true);
             }
+            await nextTick();
+            addedModelId.value = null;
             await broadcastModelsUpdated();
             alert.success(t('settings.ai.createSucceeded'));
         } catch (err) {
@@ -920,6 +929,7 @@
         <ProviderList
             ref="providerListRef"
             :providers="providers"
+            :added-provider-id="addedProviderId"
             :selected-provider-id="selectedProviderId"
             :default-model-provider-ids="defaultModelProviderIds"
             :updating-metadata="updatingMetadata"
@@ -999,29 +1009,34 @@
                         </div>
                     </div>
 
-                    <ProviderConfig
-                        v-if="selectedProvider"
-                        :key="selectedProvider.id"
-                        :provider="selectedProvider"
-                        data-settings-search-target="provider-config"
-                        @update="handleUpdateProvider"
-                    />
+                    <MotionContent :content-key="selectedProviderId">
+                        <div class="space-y-8">
+                            <ProviderConfig
+                                v-if="selectedProvider"
+                                :key="selectedProvider.id"
+                                :provider="selectedProvider"
+                                data-settings-search-target="provider-config"
+                                @update="handleUpdateProvider"
+                            />
 
-                    <ModelList
-                        v-if="selectedProvider"
-                        ref="modelListRef"
-                        :provider-id="selectedProvider.id"
-                        :models="selectedProviderModels"
-                        :default-model-id="defaultModelId"
-                        :provider="selectedProvider"
-                        data-settings-search-target="models"
-                        :refreshing="refreshing"
-                        @create="handleCreateModel"
-                        @update="handleUpdateModel"
-                        @delete="handleDeleteModel"
-                        @set-default="handleSetDefaultModel"
-                        @refresh="handleRefreshModels"
-                    />
+                            <ModelList
+                                v-if="selectedProvider"
+                                ref="modelListRef"
+                                :provider-id="selectedProvider.id"
+                                :models="selectedProviderModels"
+                                :added-model-id="addedModelId"
+                                :default-model-id="defaultModelId"
+                                :provider="selectedProvider"
+                                data-settings-search-target="models"
+                                :refreshing="refreshing"
+                                @create="handleCreateModel"
+                                @update="handleUpdateModel"
+                                @delete="handleDeleteModel"
+                                @set-default="handleSetDefaultModel"
+                                @refresh="handleRefreshModels"
+                            />
+                        </div>
+                    </MotionContent>
                 </div>
             </div>
         </div>

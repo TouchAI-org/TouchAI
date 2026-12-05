@@ -132,7 +132,7 @@
     pointer-events: none;
 }
 .t-modal[data-state='open'] {
-    animation: t-modal-in var(--duration-fast) var(--ease-smooth-out) both;
+    animation: t-modal-in var(--duration-slow) var(--ease-dropdown-spring) both;
 }
 .t-modal[data-state='closed'] {
     animation: t-modal-out var(--duration-quick) var(--ease-smooth-out) both;
@@ -142,7 +142,10 @@
     --motion-menu-offset: calc(-1 * var(--dropdown-offset));
     transform-origin: var(
         --reka-dropdown-menu-content-transform-origin,
-        var(--reka-select-content-transform-origin, top center)
+        var(
+            --reka-select-content-transform-origin,
+            var(--reka-popover-content-transform-origin, top center)
+        )
     );
 }
 .t-dropdown[data-side='top'] {
@@ -409,6 +412,64 @@
     opacity: 1;
     visibility: visible;
     transition-delay: 0s;
+}
+
+.t-list-row {
+    display: grid;
+    grid-template-rows: 1fr;
+}
+.t-list-row-inner {
+    min-height: 0;
+}
+.t-list-enter-active,
+.t-list-leave-active {
+    transition:
+        grid-template-rows var(--duration-fast) var(--ease-smooth-out),
+        opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.t-list-enter-active > .t-list-row-inner,
+.t-list-leave-active > .t-list-row-inner {
+    overflow: hidden;
+}
+.t-list-enter-from,
+.t-list-leave-to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+}
+.t-list-leave-active {
+    pointer-events: none;
+}
+
+/* Reka supplies the measured intrinsic size and owns presence and focus. */
+.t-accordion {
+    overflow: hidden;
+}
+.t-accordion[data-state='open'] {
+    animation: t-accordion-in var(--duration-fast) var(--ease-smooth-out);
+}
+.t-accordion[data-state='closed'] {
+    animation: t-accordion-out var(--duration-quick) var(--ease-smooth-out);
+    pointer-events: none;
+}
+@keyframes t-accordion-in {
+    from {
+        height: 0;
+        opacity: 0;
+    }
+    to {
+        height: var(--reka-accordion-content-height);
+        opacity: 1;
+    }
+}
+@keyframes t-accordion-out {
+    from {
+        height: var(--reka-accordion-content-height);
+        opacity: 1;
+    }
+    to {
+        height: 0;
+        opacity: 0;
+    }
 }
 
 .t-tabs-indicator {

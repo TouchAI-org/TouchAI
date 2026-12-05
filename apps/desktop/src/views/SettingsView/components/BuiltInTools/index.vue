@@ -4,6 +4,7 @@
     import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
     import LoadingState from '@components/LoadingState.vue';
+    import MotionContent from '@components/MotionContent.vue';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -275,13 +276,15 @@
                     class="settings-scrollbar settings-scroll-fade min-h-0 flex-1 overflow-y-auto bg-settings-surface"
                     :style="scrollFadeStyle"
                 >
-                    <BuiltInToolConfig
-                        v-if="activeTab === 'config'"
-                        :tool="selectedTool"
-                        :saving="saving"
-                        @save="handleSave"
-                    />
-                    <BuiltInToolLogViewer v-else :tool="selectedTool" />
+                    <MotionContent :content-key="`${selectedTool.id}:${activeTab}`">
+                        <BuiltInToolConfig
+                            v-if="activeTab === 'config'"
+                            :tool="selectedTool"
+                            :saving="saving"
+                            @save="handleSave"
+                        />
+                        <BuiltInToolLogViewer v-else :tool="selectedTool" />
+                    </MotionContent>
                 </div>
             </template>
         </div>

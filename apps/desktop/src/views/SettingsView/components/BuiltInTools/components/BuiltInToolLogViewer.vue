@@ -3,8 +3,9 @@
 <script setup lang="ts">
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
+    import { useItemMotion } from '@composables/useContentMotion';
     import { useListFilter } from '@composables/useListFilter';
-    import { onMounted, ref, watch } from 'vue';
+    import { nextTick, onMounted, ref, watch } from 'vue';
 
     import { log as appLog } from '@/app/api/diagnostics';
     import { useToolsAdministrationApi } from '@/app/api/tools/administration';
@@ -25,6 +26,8 @@
 
     const props = defineProps<Props>();
     const queries = useToolsAdministrationApi();
+    const vItemMotion = useItemMotion();
+    const addedIds = ref(new Set<number>());
 
     // 列表只拿摘要；完整 input/output 在展开时按 id 拉取。
     const logs = ref<BuiltInToolLogSummary[]>([]);
@@ -70,7 +73,10 @@
                 limit: PAGE_SIZE,
                 offset: logs.value.length,
             });
+            addedIds.value = new Set(moreLogs.map((log) => log.id));
             logs.value.push(...moreLogs);
+            await nextTick();
+            addedIds.value = new Set();
             hasMore.value = moreLogs.length === PAGE_SIZE;
         } catch (error) {
             appLog.error('[BuiltInToolLogViewer] Failed to load more logs:', error);
@@ -154,6 +160,7 @@
                 <ToolLogEntry
                     v-for="log in filteredLogs"
                     :key="log.id"
+                    v-item-motion="addedIds.has(log.id) ? log.id : null"
                     :name="getBuiltInToolDisplayName(props.tool)"
                     :status="log.status"
                     :created-at="log.created_at"

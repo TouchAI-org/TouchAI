@@ -311,8 +311,8 @@
         grid-template-rows: 0fr;
         opacity: 0;
         transition:
-            grid-template-rows 400ms cubic-bezier(0.23, 1, 0.32, 1),
-            opacity 250ms ease;
+            grid-template-rows var(--duration-slow) var(--ease-smooth-out),
+            opacity var(--duration-fast) var(--ease-smooth-out);
     }
 
     .reasoning-trace-expanded {
