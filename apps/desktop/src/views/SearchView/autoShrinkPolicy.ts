@@ -91,6 +91,8 @@ function buildLatestCompletedMessageMarkerParts(
                     return `${part.type}:${part.id}:${part.toolCall.id}`;
                 case 'approval':
                     return `${part.type}:${part.id}:${part.callId}`;
+                case 'image':
+                    return `${part.type}:${part.id}:${part.asset.key}`;
                 case 'widget':
                     return `${part.type}:${part.id}:${part.widgetId}`;
                 case 'context_compaction':

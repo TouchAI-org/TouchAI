@@ -316,6 +316,14 @@ export class SessionTaskProjection {
         // The retry text describes the wait, not the answer; the next attempt's output replaces it.
         assistantMessage.statusText = undefined;
 
+        if (chunk.asset) {
+            this.finishReasoningPart(assistantMessage);
+            assistantMessage.parts.push({
+                id: crypto.randomUUID(),
+                type: 'image',
+                asset: chunk.asset.reference,
+            });
+        }
         if (chunk.reasoningState === 'start') {
             this.finishReasoningPart(assistantMessage);
             assistantMessage.parts.push(createReasoningPart('', true));
@@ -659,6 +667,7 @@ export class SessionTaskProjection {
         );
 
         return message.parts.some((part) => {
+            if (part.type === 'image') return true;
             if (part.type === 'context_compaction') return part.state === 'compacted';
             if (part.type === 'text' || part.type === 'reasoning') {
                 return !!part.content.trim();

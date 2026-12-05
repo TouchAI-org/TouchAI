@@ -1,3 +1,5 @@
+import { isLanguageProviderDriver } from '@touchai/models/catalog';
+
 import {
     createModel,
     deleteModel,
@@ -76,7 +78,12 @@ export function createModelAdministration() {
             write(async () => {
                 const providerPatch = providerPatchSchema.parse(input.providerPatch);
                 await requireProvider(input.id);
-                if (providerPatch.enabled === 0) await guardDefaultProvider(input.id);
+                if (
+                    providerPatch.enabled === 0 ||
+                    (providerPatch.driver && !isLanguageProviderDriver(providerPatch.driver))
+                ) {
+                    await guardDefaultProvider(input.id);
+                }
                 await updateProvider({ id: input.id, providerPatch });
             }),
         deleteProvider: ({ id }) =>
@@ -96,7 +103,8 @@ export function createModelAdministration() {
                     (candidate) => candidate.id === modelId
                 );
                 requireOpen();
-                if (!model) throw new ModelAdministrationError('MODEL_NOT_FOUND');
+                if (!model || !isLanguageProviderDriver(model.provider_driver))
+                    throw new ModelAdministrationError('MODEL_NOT_FOUND');
                 // Existing settings behavior activates first; the default flags remain one native transaction.
                 if (model.provider_enabled === 0)
                     await updateProvider({ id: model.provider_id, providerPatch: { enabled: 1 } });

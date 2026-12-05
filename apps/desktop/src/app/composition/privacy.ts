@@ -1,11 +1,19 @@
-import type { PrivacyApi, PrivacySettingsApi } from '@/app/api/privacy';
+import type {
+    PrivacyApi,
+    PrivacyOperationApprovalHandler,
+    PrivacySettingsApi,
+} from '@/app/api/privacy';
 import { createPrivacyAdministration, createPrivacyReview } from '@/modules/privacy';
 import { log } from '@/platform/diagnostics';
+import { awaitAbortable, combineAbortSignals } from '@/utils/abort';
 
 export function assemblePrivacyWindow(settings: PrivacySettingsApi) {
     const administration = createPrivacyAdministration();
     const review = createPrivacyReview();
     let disposed = false;
+    let presenter:
+        | { handler: PrivacyOperationApprovalHandler; lifetime: AbortController }
+        | undefined;
     let clearedGeneration = -1;
     const clearAtGeneration = (generation: number) => {
         if (disposed || generation <= clearedGeneration) return;
@@ -23,9 +31,35 @@ export function assemblePrivacyWindow(settings: PrivacySettingsApi) {
             else unlisten = stop;
         })
         .catch(() => log.warn('[PrivacyProtection] Could not subscribe to cleared review records'));
-    const api: PrivacyApi = Object.freeze({
+    const api = Object.freeze<PrivacyApi>({
         ...settings,
         ...administration,
+        registerOperationApproval(handler) {
+            presenter?.lifetime.abort();
+            if (disposed) return () => {};
+            const current = { handler, lifetime: new AbortController() };
+            presenter = current;
+            return () => {
+                current.lifetime.abort();
+                if (presenter === current) presenter = undefined;
+            };
+        },
+        async requestOperationApproval(request, signal) {
+            signal.throwIfAborted();
+            const current = presenter;
+            if (disposed || !current) return false;
+            const combined = combineAbortSignals([signal, current.lifetime.signal]);
+            try {
+                const approved = await awaitAbortable(
+                    () => current.handler(request, combined.signal),
+                    combined.signal
+                );
+                combined.signal.throwIfAborted();
+                return approved === true;
+            } finally {
+                combined.dispose();
+            }
+        },
         getReviewSnapshot: review.getReviewSnapshot,
         subscribeReview: review.subscribeReview,
         publishPrivacyReview: review.publishPrivacyReview,
@@ -46,6 +80,8 @@ export function assemblePrivacyWindow(settings: PrivacySettingsApi) {
         dispose() {
             if (disposed) return;
             disposed = true;
+            presenter?.lifetime.abort();
+            presenter = undefined;
             unlisten?.();
             review.dispose();
         },

@@ -61,3 +61,25 @@ export function createAttachmentRemoteRefStore(binding: {
         },
     };
 }
+
+/** The remote reference belongs to one occurrence. Identical pixels can have different signatures. */
+export function createAssistantContinuationStore() {
+    return {
+        async read(key: { attachmentId: number; providerId: number; transportKind: string }) {
+            return (await findAttachmentRemoteRef(key))?.remote_ref;
+        },
+        async write(
+            key: { attachmentId: number; providerId: number; transportKind: string },
+            mediaType: string,
+            signature: string
+        ) {
+            await upsertAttachmentRemoteRef({
+                attachment_id: key.attachmentId,
+                provider_id: key.providerId,
+                transport_kind: key.transportKind,
+                remote_ref: signature,
+                mime_type: mediaType,
+            });
+        },
+    };
+}

@@ -6,6 +6,7 @@ import {
     updateModelLastUsed,
 } from '@database/queries/models';
 import {
+    isLanguageProviderDriver,
     parseLanguageProviderDriver,
     parseModelModalities,
     parseProviderConfigJson,
@@ -59,7 +60,7 @@ export function createModelSelection() {
                   modelId: reference!.modelId!,
               })
             : await findDefaultModelWithProvider();
-        if (!model)
+        if (!model || !isLanguageProviderDriver(model.provider_driver))
             throw new ModelConfigurationError(explicit ? 'MODEL_NOT_FOUND' : 'NO_ACTIVE_MODEL');
         if (model.provider_enabled === 0) throw new ModelConfigurationError('PROVIDER_DISABLED');
         const state = await readConnectionState(model.provider_id);

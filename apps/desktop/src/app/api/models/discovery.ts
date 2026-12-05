@@ -2,7 +2,10 @@ import type { ModelInfo } from '@touchai/models/contracts';
 import { inject, type InjectionKey } from 'vue';
 
 export interface ModelDiscoveryApi {
-    listModels(providerId: number, options?: { signal?: AbortSignal }): Promise<ModelInfo[]>;
+    listModels(
+        providerId: number,
+        options?: { signal?: AbortSignal; includeNonLanguage?: boolean }
+    ): Promise<ModelInfo[]>;
 }
 
 export const modelDiscoveryApiKey: InjectionKey<ModelDiscoveryApi> = Symbol(

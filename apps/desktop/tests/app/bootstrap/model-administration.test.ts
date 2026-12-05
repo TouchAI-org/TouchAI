@@ -62,6 +62,18 @@ describe('given production model configuration ownership', () => {
         ).toEqual({ is_default: 1 });
     });
 
+    it('user keeps the chat default when editing its connection to a decision-only driver', async () => {
+        const fixture = await main();
+        const api = settings().modelAdministration!;
+        await expect(
+            api.updateProvider({ id: 1, providerPatch: { driver: 'typesafe' } })
+        ).rejects.toMatchObject({ code: 'PROVIDER_HAS_DEFAULT_MODEL' });
+        expect((await api.findProviderById({ id: 1 }))?.driver).toBe('openai-compatible');
+        expect(
+            fixture.database.prepare('SELECT id FROM models WHERE is_default = 1').get()?.id
+        ).toBe(1);
+    });
+
     it('user given a disabled provider when choosing its model as default then preserves the existing activation and native default transaction', async () => {
         const fixture = await main();
         fixture.database.exec(`INSERT INTO providers (id, name, driver, api_endpoint, logo, enabled)
@@ -145,5 +157,33 @@ describe('given production model configuration ownership', () => {
         expect(fixture.database.prepare('SELECT name FROM providers WHERE id = 1').get()).toEqual({
             name: 'Admitted',
         });
+    });
+});
+
+describe('given a main window observing configured model purposes', () => {
+    it('user sees image generation appear and disappear when settings binds and clears a model', async () => {
+        const fixture = await main();
+        const observed: boolean[] = [];
+        const stop = fixture.window.purposeAvailability!.observe('image', (value) =>
+            observed.push(value)
+        );
+        const client = settings();
+        expect(client.purposeAvailability).toBeUndefined();
+        const { createPurposeBinding } = await import('@/app/api/models/operations');
+        const value = await createPurposeBinding(
+            {
+                providerId: 1,
+                driver: 'openai-compatible',
+                apiEndpoint: 'https://fixture.invalid/v1',
+            },
+            'raster'
+        );
+        const purposes = client.modelPurposes!;
+        await purposes.write('image', value);
+        await purposes.write('embedding', value);
+        await purposes.write('image', '');
+        stop();
+        await purposes.write('image', value);
+        expect(observed).toEqual([false, true, false]);
     });
 });

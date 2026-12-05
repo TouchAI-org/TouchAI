@@ -82,6 +82,12 @@ export interface ToolCallInfo {
     structuredPayload?: AgentStructuredPayload;
 }
 
+export interface AssistantImagePart {
+    id: string;
+    type: 'image';
+    asset: import('@touchai/models/contracts').ModelAssetReference;
+}
+
 export interface TextMessagePart {
     id: string;
     type: 'text';
@@ -126,6 +132,7 @@ export interface ContextCompactionMessagePart {
 }
 
 export type SessionPart =
+    | AssistantImagePart
     | TextMessagePart
     | ReasoningMessagePart
     | ToolCallMessagePart

@@ -8,7 +8,7 @@ export interface CheckpointBoundary {
     executedBuiltInToolIds: readonly string[];
     response: string;
     reasoning: string;
-    outputParts: readonly { type: 'text' | 'reasoning'; content: string }[];
+    outputParts: readonly import('./persistence').PersistedOutputPart[];
 }
 
 export interface PersistenceCheckpoint extends CheckpointBoundary {

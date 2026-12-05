@@ -899,13 +899,25 @@ export class PersistenceProjector {
         const row = await findContextMessageRow(this.sessionId, messageId);
         if (!row || row.role !== 'tool_call') return undefined;
         const output = row.parts.filter(
-            (part) => part.type === 'text' || part.type === 'reasoning'
+            (part) =>
+                part.type === 'text' ||
+                part.type === 'reasoning' ||
+                (part.type === 'attachment' && !JSON.parse(part.data).toolCallId)
         );
         const drafts = normalizeOutputParts(expected.outputParts);
         if (
             output.length !== drafts.length ||
             output.some((part, index) => {
                 const draft = drafts[index]!;
+                if (draft.type === 'attachment')
+                    return (
+                        part.type !== 'attachment' ||
+                        canonicalJson(JSON.parse(part.data)) !==
+                            canonicalJson({
+                                attachmentId: draft.attachmentId,
+                                originPath: draft.originPath,
+                            })
+                    );
                 return (
                     part.type !== draft.type ||
                     part.content !== draft.content ||
@@ -940,7 +952,7 @@ export class PersistenceProjector {
             }))
         );
         if (
-            row.attachments.length !== attachments.length ||
+            row.attachments.filter((a) => a.tool_call_id).length !== attachments.length ||
             attachments.some(
                 (attachment) =>
                     !row.attachments.some(
@@ -1324,7 +1336,15 @@ export class PersistenceProjector {
                 ? persistedParts.map((part, sortOrder) => ({
                       message_id: messageId,
                       type: part.type,
-                      content: part.content,
+                      content: part.type === 'attachment' ? '' : part.content,
+                      ...(part.type === 'attachment'
+                          ? {
+                                data: JSON.stringify({
+                                    attachmentId: part.attachmentId,
+                                    originPath: part.originPath,
+                                }),
+                            }
+                          : {}),
                       ...(part.type === 'reasoning' && part.providerOptions
                           ? { data: JSON.stringify(part.providerOptions) }
                           : {}),

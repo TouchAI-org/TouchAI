@@ -39,6 +39,7 @@ import { createPublicWidgetStream, createToolAudit, createWidgetDrafts } from '@
 import { awaitAbortable } from '@/utils/abort';
 import { collapseWhitespace, truncateText } from '@/utils/text';
 
+import { assistantProviderOptions, publishAssistantImage } from './assistantMedia';
 import { findUnsupportedSessionAttachmentTypes } from './historyTransport';
 import type { TaskModelLease } from './modelBindings';
 import {
@@ -551,6 +552,27 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                       diagnostics,
                   })
                 : undefined,
+            media: {
+                async publish(media, scope) {
+                    const check = async () => {
+                        scope.signal.throwIfAborted();
+                        if (
+                            !record.persistence.isCurrentScope(scope) ||
+                            !(await lease.connection.isCurrent?.())
+                        )
+                            throw new Error('PROVIDER_BINDING_REVOKED');
+                    };
+                    await check();
+                    const asset = await publishAssistantImage(
+                        media,
+                        configured.connection,
+                        configured.summary.modelId,
+                        scope.signal
+                    );
+                    await check();
+                    return asset;
+                },
+            },
             release: lease.release,
             async *stream(request: AiRequestOptions, scope: AgentScope) {
                 scope.signal.throwIfAborted();
@@ -575,6 +597,12 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                               },
                           })
                         : undefined,
+                    restoreAssistantImage: (asset) =>
+                        assistantProviderOptions(
+                            asset,
+                            configured.connection,
+                            configured.summary.modelId
+                        ),
                     connection: lease.connection,
                     messages: record.messages,
                     languageContext: record.snapshot.modelLanguageContext,
