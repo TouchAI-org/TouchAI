@@ -41,10 +41,14 @@ describe('user captures a shortcut in general settings', () => {
         expect(wrapper.text()).toContain('Start minimized');
         expect(wrapper.text()).toContain('Window size');
         expect(wrapper.text()).toContain('Conversation experience');
-        expect(wrapper.text()).toContain('Output scroll behavior');
-        expect(wrapper.text()).toContain('Follow output');
-        const options = await openSettingsSelect(
-            wrapper.get('[data-settings-search-target="output-scroll"] [role="combobox"]')
+        expect(wrapper.text()).toContain('Conversation scrolling');
+        const scrollSelect = wrapper.get(
+            '[data-settings-search-target="output-scroll"] [role="combobox"]'
+        );
+        expect(scrollSelect.text()).toBe('Auto');
+        const options = await openSettingsSelect(scrollSelect);
+        expect(options[0]?.text()).toContain(
+            'Follow the work, then read from the start of the reply when it folds'
         );
         expect(options.map((option) => option.text()).join(' ')).toContain(
             'Automatically scroll to the latest content while output streams'
@@ -57,6 +61,6 @@ describe('user captures a shortcut in general settings', () => {
         expect(wrapper.text()).not.toContain('Toggle window maximize');
         expect(wrapper.text()).not.toContain('Toggle the search window maximized state.');
         expect(wrapper.text()).not.toContain('常规设置');
-        expect(wrapper.text()).not.toContain('输出时滚动策略');
+        expect(wrapper.text()).not.toContain('滚动体验');
     });
 });

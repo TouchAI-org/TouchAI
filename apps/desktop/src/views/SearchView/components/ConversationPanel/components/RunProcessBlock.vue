@@ -59,7 +59,7 @@
 
     const props = defineProps<{
         isStreaming: boolean;
-        isCompleted: boolean;
+        canCollapse: boolean;
         isAnswerStreaming?: boolean;
         statusText?: string;
         startedAt?: number;
@@ -72,10 +72,7 @@
 
     const { windowVisible } = useMotion();
     const contentId = useId();
-    const canCollapse = computed(() =>
-        props.isStreaming ? props.isAnswerStreaming === true : props.isCompleted
-    );
-    const isExpanded = ref(!canCollapse.value);
+    const isExpanded = ref(!props.canCollapse);
     const now = ref(Date.now());
     const finishedAt = ref<number | undefined>(props.endedAt);
     let elapsedTimer: ReturnType<typeof setInterval> | null = null;
@@ -136,7 +133,7 @@
     }
 
     function toggleExpanded() {
-        if (!canCollapse.value) {
+        if (!props.canCollapse) {
             return;
         }
         isExpanded.value = !isExpanded.value;
@@ -181,9 +178,12 @@
 
     watch(windowVisible, handleVisibilityChange);
 
-    watch(canCollapse, (collapsible) => {
-        isExpanded.value = !collapsible;
-    });
+    watch(
+        () => props.canCollapse,
+        (collapsible) => {
+            isExpanded.value = !collapsible;
+        }
+    );
 
     watch(
         () => props.isStreaming,

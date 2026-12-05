@@ -273,10 +273,11 @@
     }
 
     function setFollowing(next: boolean): void {
-        if (!next) measureUpdatesFollowing = false;
-        if (following.value === next) return;
-        following.value = next;
-        emit('followChange', next);
+        const shouldFollow = props.followOutput && next;
+        if (!shouldFollow) measureUpdatesFollowing = false;
+        if (following.value === shouldFollow) return;
+        following.value = shouldFollow;
+        emit('followChange', shouldFollow);
     }
 
     function emitState(state: MessageScrollerState): void {

@@ -46,7 +46,7 @@
             :id="scrollerId"
             ref="conversationScroller"
             :items="messageRailItems"
-            :follow-output="outputScrollBehavior === 'follow_output'"
+            :follow-output="followsOutput"
             :follow-threshold="56"
             :smooth="false"
             :busy="isLoading"
@@ -101,6 +101,7 @@
                                 item.id !== editingPendingMessageId
                             "
                             @regenerate="handleRegenerateMessage"
+                            @answer-phase-change="handleAnswerPhaseChange"
                             @pending-action="handlePendingAction"
                         />
                     </div>
@@ -283,6 +284,8 @@
         conversationRowKeys(conversationMessages.value, previous)
     );
     const firstRowKey = computed(() => rowKeys.value.get(conversationMessages.value[0]?.id ?? ''));
+    const latestMessageId = computed(() => props.messages[props.messages.length - 1]?.id);
+    const latestRowKey = computed(() => rowKeys.value.get(latestMessageId.value ?? ''));
     const outputGrowth = provideOutputGrowth(
         () => firstRowKey.value,
         () => props.autoCollapseContentHeight,
@@ -353,6 +356,13 @@
         ].join(' ')
     );
     const navigationTarget = ref<NavigationTarget | null>(null);
+    const navigationMessageId = computed(() => {
+        const target = navigationTarget.value;
+        if (target && 'replyKey' in target) {
+            return latestRowKey.value === target.replyKey ? latestMessageId.value : undefined;
+        }
+        return target?.messageId;
+    });
     function rowContainsMessage(row: SessionMessage, id: string | undefined) {
         return (
             row.id === id ||
@@ -361,11 +371,13 @@
     }
     const mountedIndexes = computed(() => {
         if (!virtualizeMessages.value) return conversationMessages.value.map((_, index) => index);
-        if (!navigationTarget.value) return undefined;
-        const index = conversationMessages.value.findIndex((message) =>
-            rowContainsMessage(message, navigationTarget.value?.id)
-        );
-        return index < 0 ? undefined : [index];
+        const id = navigationMessageId.value;
+        if (!id) return undefined;
+        const messages = conversationMessages.value;
+        for (let index = messages.length - 1; index >= 0; index -= 1) {
+            if (rowContainsMessage(messages[index]!, id)) return [index];
+        }
+        return undefined;
     });
     let navigationMeasurePending = false;
     const conversationToolbar = ref<{
@@ -374,6 +386,14 @@
     const settingsStore = useSettingsStore();
     const { conversationContentWidth, outputScrollBehavior, searchKeybindings } =
         storeToRefs(settingsStore);
+    // The row key survives the live message being replaced by its saved version.
+    const automaticReadingKey = ref<string>();
+    const followsOutput = computed(
+        () =>
+            outputScrollBehavior.value === 'follow_output' ||
+            (outputScrollBehavior.value === 'auto' &&
+                (!automaticReadingKey.value || automaticReadingKey.value !== latestRowKey.value))
+    );
     const scrollerId = useId();
     const showScrollToBottom = ref(false);
     const USER_MESSAGE_SCROLL_GAP = 12;
@@ -534,6 +554,7 @@
 
     function handleContentResize(height: number) {
         outputGrowth.considerHeight(height);
+        scheduleNavigationMeasure();
         emit('contentResize', height);
     }
 
@@ -551,13 +572,44 @@
     }
 
     function handleScrollerStateChange(state: MessageScrollerState) {
-        viewportHeight.value = state.clientHeight;
+        if (viewportHeight.value !== state.clientHeight) {
+            viewportHeight.value = state.clientHeight;
+            scheduleNavigationMeasure();
+        }
         showScrollToBottom.value = state.overflowing && !state.atEnd;
         emit('latestContentVisibilityChange', state.atEnd);
     }
 
     function handleFollowChange(following: boolean) {
         if (following) cancelNavigation();
+    }
+
+    function handleAnswerPhaseChange(messageId: string, reading: boolean) {
+        const scroller = conversationScroller.value;
+        const replyKey = latestRowKey.value;
+        if (
+            outputScrollBehavior.value !== 'auto' ||
+            messageId !== latestMessageId.value ||
+            !scroller ||
+            !replyKey
+        ) {
+            return;
+        }
+        if (!reading) {
+            const target = navigationTarget.value;
+            if (
+                automaticReadingKey.value === replyKey &&
+                ((target && 'replyKey' in target && target.replyKey === replyKey) ||
+                    scroller.isAtEnd())
+            ) {
+                automaticReadingKey.value = undefined;
+            }
+            return;
+        }
+        automaticReadingKey.value = replyKey;
+        if (scroller.getState().following) {
+            anchorMessage({ replyKey });
+        }
     }
 
     function scrollToMessageById(
@@ -571,16 +623,20 @@
         ) {
             return false;
         }
-        conversationScroller.value?.setFollowing(false);
         // Mount the target first. scrollToIndex's own resize correction would race
         // the virtualizer's relative compensation when neighbouring rows are measured.
-        navigationTarget.value = {
-            id: messageId,
+        anchorMessage({
+            messageId,
             align: options.align ?? 'center',
             gap: options.offset ?? 0,
-        };
-        scheduleNavigationMeasure();
+        });
         return true;
+    }
+
+    function anchorMessage(target: NavigationTarget) {
+        conversationScroller.value?.setFollowing(false);
+        navigationTarget.value = target;
+        scheduleNavigationMeasure();
     }
 
     function scheduleNavigationMeasure(): void {
@@ -590,19 +646,23 @@
         void nextTick(() => {
             navigationMeasurePending = false;
             const target = navigationTarget.value;
+            const id = navigationMessageId.value;
             const viewport = scrollViewport.value;
-            if (!target || !viewport) return;
+            if (!target || !id || !viewport) return;
             const element = viewport.querySelector<HTMLElement>(
-                `[data-message-id="${CSS.escape(target.id)}"]`
+                `[data-message-id="${CSS.escape(id)}"]`
             );
             if (!element) return;
             const rect = element.getBoundingClientRect();
-            const desiredOffset = resolveDesiredOffset(
-                target.align,
-                target.gap,
-                rect.height,
-                viewport.clientHeight
-            );
+            const desiredOffset =
+                'replyKey' in target
+                    ? Number.parseFloat(getComputedStyle(viewport).paddingTop) || 0
+                    : resolveDesiredOffset(
+                          target.align,
+                          target.gap,
+                          rect.height,
+                          viewport.clientHeight
+                      );
             const correction = resolveNavigationCorrection(
                 rect.top - viewport.getBoundingClientRect().top,
                 desiredOffset
@@ -649,6 +709,7 @@
     }
 
     watch(firstRowKey, cancelNavigation);
+    watch(navigationMessageId, scheduleNavigationMeasure);
 
     watch(displayMessages, async (messages, previousMessages) => {
         const newLength = messages.length;
@@ -669,8 +730,12 @@
 
         await nextTick();
 
-        if (outputScrollBehavior.value === 'follow_output') {
-            if (latestAppendedUserMessage) {
+        if (followsOutput.value) {
+            if (
+                latestAppendedUserMessage &&
+                (outputScrollBehavior.value === 'follow_output' ||
+                    !latestAppendedUserMessage.pendingDelivery)
+            ) {
                 revealLatestContent();
             }
             return;
@@ -686,8 +751,14 @@
     watch(
         outputScrollBehavior,
         async (mode) => {
+            if (mode !== 'auto') {
+                automaticReadingKey.value = undefined;
+                if (navigationTarget.value && 'replyKey' in navigationTarget.value) {
+                    cancelNavigation();
+                }
+            }
             await nextTick();
-            if (mode === 'follow_output') {
+            if (followsOutput.value) {
                 revealLatestContent();
                 return;
             }
@@ -700,7 +771,7 @@
         scrollViewport.value = conversationScroller.value?.getViewportElement() ?? null;
         await settingsStore.initialize();
         await nextTick();
-        if (outputScrollBehavior.value === 'follow_output') {
+        if (followsOutput.value) {
             conversationScroller.value?.scrollToEnd('auto');
             return;
         }

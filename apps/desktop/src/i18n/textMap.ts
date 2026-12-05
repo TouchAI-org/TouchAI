@@ -54,15 +54,14 @@ export const zhToEnTextMap = {
     全局快捷键: 'Global shortcut',
     开机自启动: 'Start on boot',
     启动时最小化: 'Start minimized',
-    输出滚动策略: 'Output scroll behavior',
+    滚动体验: 'Conversation scrolling',
     搜索窗口默认尺寸: 'Default search window size',
     '用于呼出主搜索窗口的全局快捷键。': 'Global shortcut used to open the main search window.',
     '控制 TouchAI 是否在系统启动时自动启动。':
         'Controls whether TouchAI starts automatically when the system starts.',
     '控制 TouchAI 是否在启动后默认隐藏到系统托盘。':
         'Controls whether TouchAI hides to the system tray after startup.',
-    '控制对话输出流式更新时的滚动行为。':
-        'Controls scrolling behavior while conversation output streams.',
+    '设置工作过程和回复的滚动方式。': 'Sets how to scroll through work and replies.',
     '控制搜索窗口超时恢复和空态时使用的默认尺寸档位。':
         'Controls the default search window size used for idle restore and empty state.',
     '修改时会立即尝试重新注册全局快捷键。':
@@ -425,7 +424,6 @@ export const zhToEnTextMap = {
     系统启动时自动运行TouchAI: 'Run TouchAI automatically when the system starts',
     启动后隐藏到系统托盘: 'Hide to the system tray after startup',
     对话设置: 'Conversation settings',
-    输出时滚动策略: 'Output scroll behavior',
     默认尺寸: 'Default size',
     搜索窗口: 'Search window',
     语言: 'Language',

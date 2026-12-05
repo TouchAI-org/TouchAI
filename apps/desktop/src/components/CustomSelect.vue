@@ -241,7 +241,7 @@
                         />
                         <div class="min-w-0 flex-1">
                             <span
-                                class="block truncate font-serif font-medium"
+                                class="block truncate font-medium"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >

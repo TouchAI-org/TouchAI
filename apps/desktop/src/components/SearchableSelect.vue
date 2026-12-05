@@ -343,7 +343,7 @@
         >
             <div
                 v-if="isOpen"
-                class="t-dropdown hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 shadow-popover"
+                class="t-dropdown hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 font-serif shadow-popover"
                 data-side="bottom"
             >
                 <div class="mb-1.5 border-b border-hairline pb-1.5">
@@ -395,7 +395,7 @@
                             :selected="option.value === modelValue"
                         >
                             <span
-                                class="truncate font-serif text-sm font-medium"
+                                class="truncate text-sm font-medium"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >

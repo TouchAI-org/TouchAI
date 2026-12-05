@@ -2,7 +2,11 @@
     import { HoverCardRoot, HoverCardTrigger } from 'reka-ui';
     import { computed, ref } from 'vue';
 
-    import { createTextPart, type SessionMessage } from '@/app/api/agent/history';
+    import {
+        createReasoningPart,
+        createTextPart,
+        type SessionMessage,
+    } from '@/app/api/agent/history';
     import {
         DEFAULT_PRIVACY_FILTER_SETTINGS,
         type PrivacyReviewAnnotation,
@@ -25,6 +29,7 @@
         privacy?: boolean;
         tooltipFixtures?: boolean;
         previousTurns?: number;
+        automaticScroll?: boolean;
         request?: 'approval' | 'questions';
     }>();
     const protectedText = '请联系 ada@example.test';
@@ -135,6 +140,15 @@
     const noop = async () => {};
     const firstReply = ref('');
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
+    const replyStage = ref<'idle' | 'working' | 'answering' | 'finished'>('idle');
+    const replyStartedAt = ref(Date.now());
+    function startWork() {
+        replyStartedAt.value = Date.now();
+        replyStage.value = 'working';
+    }
+    const answerOpening = 'The beginning of this reply.';
+    const paragraphs = (text: string) =>
+        Array.from({ length: 30 }, (_, index) => `${index + 1}: ${text}`).join('\n\n');
     const visibleMessages = computed<SessionMessage[]>(() => {
         if (props.previousTurns) {
             const turns = Array.from({ length: props.previousTurns }, (_, index) => [
@@ -151,6 +165,33 @@
                         content,
                         isStreaming: true,
                         parts: content ? [createTextPart(content)] : [],
+                    }
+                );
+            }
+            if (replyStage.value !== 'idle') {
+                const working = replyStage.value === 'working';
+                const finished = replyStage.value === 'finished';
+                const content = working
+                    ? ''
+                    : finished
+                      ? `${answerOpening}\n\n${paragraphs('Details for the reader.')}`
+                      : answerOpening;
+                turns.push(
+                    { ...shortMessages[0]!, id: 'live-question' },
+                    {
+                        ...shortMessages[1]!,
+                        id: finished ? 'saved-reply' : 'live-reply',
+                        content,
+                        timestamp: replyStartedAt.value,
+                        isStreaming: !finished,
+                        runStatus: finished ? 'completed' : 'running',
+                        parts: [
+                            createReasoningPart(
+                                paragraphs('Working through the request.'),
+                                working
+                            ),
+                            ...(content ? [createTextPart(content, 'final_answer')] : []),
+                        ],
                     }
                 );
             }
@@ -215,7 +256,12 @@
                 </div>
                 <ConversationPanel
                     :messages="visibleMessages"
-                    :is-loading="Boolean(waiting) || followUp !== 'idle'"
+                    :is-loading="
+                        Boolean(waiting) ||
+                        followUp !== 'idle' ||
+                        replyStage === 'working' ||
+                        replyStage === 'answering'
+                    "
                     :error="null"
                     :is-pinned="false"
                     :history-open="false"
@@ -245,7 +291,12 @@
         </div>
         <Button v-if="request" class="mt-4" @click="openRequest">显示请求</Button>
         <Button v-if="waiting" class="mt-4" @click="firstReply = '可以。'">显示首行回复</Button>
-        <template v-if="previousTurns">
+        <template v-if="automaticScroll">
+            <Button @click="startWork">Start work</Button>
+            <Button @click="replyStage = 'answering'">Start final reply</Button>
+            <Button @click="replyStage = 'finished'">Finish reply</Button>
+        </template>
+        <template v-else-if="previousTurns">
             <Button @click="followUp = 'waiting'">Send follow-up</Button>
             <Button @click="followUp = 'answered'">Receive first token</Button>
         </template>

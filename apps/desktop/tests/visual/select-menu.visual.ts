@@ -103,9 +103,9 @@ test('user opens a menu near the window edge and can scroll to the last option w
 });
 
 for (const field of ['select', 'searchable'] as const) {
-    test(`user given a long ${field} description then sees it wrap for three lines before truncating`, async ({
+    test(`user reads a ${field} description in the same serif face with up to three lines`, async ({
         page,
-    }) => {
+    }, testInfo) => {
         await page.setViewportSize({ width: 420, height: 650 });
         await page.goto(
             `/iframe.html?id=views-settings-controls--select-fields&viewMode=story&args=longDescriptions:true`
@@ -129,6 +129,11 @@ for (const field of ['select', 'searchable'] as const) {
                       .first()
                       .getByText(/^OpenAI description/);
         await expect(description).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await description.locator('..').screenshot({
+            path: testInfo.outputPath('description.png'),
+            animations: 'disabled',
+        });
 
         const layout = await description.evaluate((element) => {
             const style = getComputedStyle(element);
@@ -139,8 +144,11 @@ for (const field of ['select', 'searchable'] as const) {
                 lineClamp: style.webkitLineClamp,
                 whiteSpace: style.whiteSpace,
                 textOverflow: style.textOverflow,
+                fontFamily: style.fontFamily,
+                titleFontFamily: getComputedStyle(element.previousElementSibling!).fontFamily,
             };
         });
+        expect(layout.fontFamily).toBe(layout.titleFontFamily);
         expect(layout.lineClamp).toBe('3');
         expect(layout.whiteSpace).toBe('normal');
         expect(layout.height).toBeCloseTo(layout.lineHeight * 3, 0);

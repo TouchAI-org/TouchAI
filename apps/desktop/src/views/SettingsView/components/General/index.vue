@@ -34,6 +34,11 @@
             description: string;
         }> => [
             {
+                value: 'auto',
+                label: t('settings.general.outputScroll.auto'),
+                description: t('settings.general.outputScroll.autoDescription'),
+            },
+            {
                 value: 'follow_output',
                 label: t('settings.general.outputScroll.follow'),
                 description: t('settings.general.outputScroll.followDescription'),
@@ -309,11 +314,15 @@
                         label-as="label"
                         label-class="block"
                         :label="t('settings.general.outputScrollBehavior')"
-                        :label-attrs="{ 'data-testid': 'settings-general-row-label' }"
+                        :label-attrs="{
+                            'data-testid': 'settings-general-row-label',
+                            for: 'output-scroll',
+                        }"
                         control-class="ml-auto w-[180px]"
                         :control-attrs="{ 'data-testid': 'settings-general-control' }"
                     >
                         <CustomSelect
+                            id="output-scroll"
                             v-model="settings.outputScrollBehavior"
                             :options="outputScrollBehaviorOptions"
                             @update:model-value="saveOutputScrollBehavior"

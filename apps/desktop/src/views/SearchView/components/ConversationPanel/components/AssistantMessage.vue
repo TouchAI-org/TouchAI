@@ -13,7 +13,7 @@
                         <RunProcessBlock
                             v-if="showRunProcess"
                             :is-streaming="isStreaming"
-                            :is-completed="message.runStatus === 'completed'"
+                            :can-collapse="canCollapseRun"
                             :is-answer-streaming="isAnswerStreaming"
                             :status-text="isStreaming ? message.statusText : undefined"
                             :started-at="runTiming.startedAt"
@@ -79,7 +79,7 @@
     import ActionButton from '@components/ActionButton.vue';
     import { CopyButton } from '@components/ui/copy-button';
     import LoadingDots from '@components/ui/loading-dots/LoadingDots.vue';
-    import { computed, provide } from 'vue';
+    import { computed, provide, watch } from 'vue';
 
     import type { SessionMessage } from '@/app/api/agent/history';
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
@@ -112,6 +112,7 @@
 
     const emit = defineEmits<{
         regenerate: [messageId: string];
+        answerPhaseChange: [messageId: string, reading: boolean];
     }>();
 
     const privacy = usePrivacyStore();
@@ -329,6 +330,18 @@
             ) &&
             !props.message.approvals?.some((approval) => approval.status === 'pending')
     );
+    const canCollapseRun = computed(() =>
+        isStreaming.value ? isAnswerStreaming.value : props.message.runStatus === 'completed'
+    );
+    watch([canCollapseRun, isStreaming], ([reading, streaming], [wasReading, wasStreaming]) => {
+        if (
+            reading !== wasReading &&
+            (streaming || (reading && wasStreaming)) &&
+            !isRequestStateMessage.value
+        ) {
+            emit('answerPhaseChange', props.message.id, reading);
+        }
+    });
     const showMessageActions = computed(() => {
         return !props.message.isStreaming && !isRequestStateMessage.value;
     });
