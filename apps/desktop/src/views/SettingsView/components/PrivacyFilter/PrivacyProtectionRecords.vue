@@ -506,7 +506,8 @@
         <p v-if="loadFailed" class="text-xs text-text-danger" role="alert">
             {{ t('settings.privacyFilter.records.loadFailed') }}
             <Button
-                variant="ghost-neutral"
+                variant="ghost"
+                size="sm"
                 data-testid="privacy-protection-records-retry"
                 :disabled="disabled || loading || clearing"
                 @click="refresh"
@@ -675,7 +676,8 @@
         </div>
         <div v-if="visibleLimit < filteredRecords.length" class="flex justify-center">
             <Button
-                variant="ghost-neutral"
+                variant="ghost"
+                size="sm"
                 data-testid="privacy-protection-records-more"
                 :disabled="disabled"
                 @click="visibleLimit += PAGE_SIZE"
