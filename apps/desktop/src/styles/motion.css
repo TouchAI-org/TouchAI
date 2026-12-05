@@ -26,6 +26,9 @@
     --scale-medium: 0.97;
     --scale-small: 0.98;
     --scale-tiny: 0.99;
+    --surface-blur: 10px;
+    --dialog-arrival-scale: var(--scale-large);
+    --window-arrival-opacity: 0.9;
     --motion-status-cycle: 1400ms;
     --motion-loading-cycle: 2600ms;
     --motion-spinner-cycle: 800ms;
@@ -38,9 +41,8 @@
     --dropdown-offset: 5px;
     --dropdown-item-offset: 10px;
     --dropdown-scale: 0.95;
-    --dropdown-blur: 10px;
     /* Motion spring({ duration: 600, bounce: 0.25, keyframes: [0, 1] }). */
-    --ease-dropdown-spring: linear(
+    --ease-surface-spring: linear(
         0,
         0.0947,
         0.2926,
@@ -131,8 +133,13 @@
     animation: t-overlay-out var(--duration-quick) var(--ease-smooth-out) both;
     pointer-events: none;
 }
+.t-modal {
+    --surface-arrival-opacity: 0;
+    --surface-arrival-transform: scale(var(--dialog-arrival-scale));
+    --surface-arrival-blur: calc(var(--surface-blur) * 0.6);
+}
 .t-modal[data-state='open'] {
-    animation: t-modal-in var(--duration-slow) var(--ease-dropdown-spring) both;
+    animation: t-surface-in var(--duration-slow) var(--ease-surface-spring) backwards;
 }
 .t-modal[data-state='closed'] {
     animation: t-modal-out var(--duration-quick) var(--ease-smooth-out) both;
@@ -140,6 +147,9 @@
 }
 .t-dropdown {
     --motion-menu-offset: calc(-1 * var(--dropdown-offset));
+    --surface-arrival-opacity: 0;
+    --surface-arrival-transform: translateY(var(--motion-menu-offset)) scale(var(--dropdown-scale));
+    --surface-arrival-blur: var(--surface-blur);
     transform-origin: var(
         --reka-dropdown-menu-content-transform-origin,
         var(
@@ -177,7 +187,7 @@
 }
 .t-dropdown[data-state='open'],
 .t-dropdown-enter-active {
-    animation: t-dropdown-in var(--dropdown-enter-duration) var(--ease-dropdown-spring) backwards;
+    animation: t-surface-in var(--dropdown-enter-duration) var(--ease-surface-spring) backwards;
 }
 .t-dropdown[data-state='closed'],
 .t-dropdown-leave-active {
@@ -185,11 +195,11 @@
     pointer-events: none;
 }
 .t-dropdown[data-motion-state] {
-    opacity: 0;
-    transform: translateY(var(--motion-menu-offset)) scale(var(--dropdown-scale));
-    filter: blur(var(--dropdown-blur));
+    opacity: var(--surface-arrival-opacity);
+    transform: var(--surface-arrival-transform);
+    filter: blur(var(--surface-arrival-blur));
     transition:
-        transform var(--dropdown-enter-duration) var(--ease-dropdown-spring),
+        transform var(--dropdown-enter-duration) var(--ease-surface-spring),
         opacity var(--dropdown-enter-duration) var(--ease-smooth-out),
         filter var(--dropdown-enter-duration) var(--ease-smooth-out);
 }
@@ -207,6 +217,19 @@
     transition-timing-function: var(--ease-smooth-out);
 }
 
+.t-window-arrival {
+    --surface-arrival-opacity: var(--window-arrival-opacity);
+    --surface-arrival-transform: none;
+    --surface-arrival-blur: calc(var(--surface-blur) * 0.3);
+}
+.t-window-arrival[data-surface-arrival='prepared'] {
+    opacity: var(--surface-arrival-opacity);
+    filter: blur(var(--surface-arrival-blur));
+}
+.t-window-arrival[data-surface-arrival='shown'] {
+    animation: t-surface-in var(--duration-quick) var(--ease-smooth-out) backwards;
+}
+
 /* Cap the stagger at two steps so every choice settles within the panel entrance. */
 [data-dropdown-list] > * {
     --dropdown-item-delay: calc(2 * var(--dropdown-stagger));
@@ -219,7 +242,7 @@
 }
 .t-dropdown[data-state='open'] [data-dropdown-list] > *,
 .t-dropdown[data-state='open'][data-dropdown-list] > * {
-    animation: t-dropdown-item-in var(--dropdown-item-duration) var(--ease-dropdown-spring)
+    animation: t-dropdown-item-in var(--dropdown-item-duration) var(--ease-surface-spring)
         var(--dropdown-item-delay) backwards;
 }
 .t-dropdown[data-state='closed'] [data-dropdown-list] > *,
@@ -230,7 +253,7 @@
 .t-dropdown[data-motion-state='open'] [data-dropdown-list] > * {
     transition:
         opacity var(--dropdown-item-duration) var(--ease-smooth-out) var(--dropdown-item-delay),
-        transform var(--dropdown-item-duration) var(--ease-dropdown-spring)
+        transform var(--dropdown-item-duration) var(--ease-surface-spring)
             var(--dropdown-item-delay),
         filter var(--dropdown-item-duration) var(--ease-smooth-out) var(--dropdown-item-delay),
         background-color var(--dropdown-item-duration) var(--ease-in-out),
@@ -250,7 +273,7 @@
 .t-dropdown[data-motion-state='closing'] [data-dropdown-list] > * {
     opacity: 0;
     transform: translateX(var(--dropdown-item-offset)) scale(var(--dropdown-scale));
-    filter: blur(var(--dropdown-blur));
+    filter: blur(var(--surface-blur));
 }
 .t-dropdown-option {
     transition:
@@ -262,7 +285,7 @@
     scale: var(--dropdown-scale);
 }
 .t-dropdown-chevron {
-    transition: transform var(--dropdown-item-duration) var(--ease-dropdown-spring);
+    transition: transform var(--dropdown-item-duration) var(--ease-surface-spring);
 }
 .t-dropdown-trigger[aria-expanded='true'] .t-dropdown-chevron {
     transform: rotate(180deg);
@@ -502,16 +525,6 @@
         opacity: 0;
     }
 }
-@keyframes t-modal-in {
-    from {
-        opacity: 0;
-        scale: var(--scale-large);
-    }
-    to {
-        opacity: 1;
-        scale: 1;
-    }
-}
 @keyframes t-modal-out {
     from {
         opacity: 1;
@@ -522,11 +535,11 @@
         scale: var(--scale-small);
     }
 }
-@keyframes t-dropdown-in {
+@keyframes t-surface-in {
     from {
-        opacity: 0;
-        transform: translateY(var(--motion-menu-offset)) scale(var(--dropdown-scale));
-        filter: blur(var(--dropdown-blur));
+        opacity: var(--surface-arrival-opacity);
+        transform: var(--surface-arrival-transform);
+        filter: blur(var(--surface-arrival-blur));
     }
     to {
         opacity: 1;
@@ -541,16 +554,16 @@
         filter: none;
     }
     to {
-        opacity: 0;
-        transform: translateY(var(--motion-menu-offset)) scale(var(--dropdown-scale));
-        filter: blur(var(--dropdown-blur));
+        opacity: var(--surface-arrival-opacity);
+        transform: var(--surface-arrival-transform);
+        filter: blur(var(--surface-arrival-blur));
     }
 }
 @keyframes t-dropdown-item-in {
     from {
         opacity: 0;
         transform: translateX(var(--dropdown-item-offset)) scale(var(--dropdown-scale));
-        filter: blur(var(--dropdown-blur));
+        filter: blur(var(--surface-blur));
     }
     to {
         transform: none;
@@ -561,7 +574,7 @@
     to {
         opacity: 0;
         transform: translateX(var(--dropdown-item-offset)) scale(var(--dropdown-scale));
-        filter: blur(var(--dropdown-blur));
+        filter: blur(var(--surface-blur));
     }
 }
 @keyframes t-page-in {
@@ -599,18 +612,22 @@
     scale: 1;
 }
 :root[data-reduced-motion] {
+    --surface-blur: 0px;
+    --dialog-arrival-scale: 1;
+    --window-arrival-opacity: 1;
     --dropdown-offset: 0px;
     --dropdown-item-offset: 0px;
     --dropdown-scale: 1;
-    --dropdown-blur: 0px;
 }
 
 @media (prefers-reduced-motion: reduce) {
     :root {
+        --surface-blur: 0px;
+        --dialog-arrival-scale: 1;
+        --window-arrival-opacity: 1;
         --dropdown-offset: 0px;
         --dropdown-item-offset: 0px;
         --dropdown-scale: 1;
-        --dropdown-blur: 0px;
     }
     *,
     *::before,

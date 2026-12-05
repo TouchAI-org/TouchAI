@@ -690,9 +690,15 @@ the existing row roles; enabled choices have a small press scale. Reduced motion
 removes blur, offset, scale and delays. Filtering does not replay the panel entrance,
 and searchable fields preserve their results until the exit finishes.
 
-Date popovers use this panel entrance without staggering individual dates. Ordinary
-dialogs use the same spring curve at the shared slow duration and retain Reka's
-exit lifecycle. Content changes use `MotionContent` / `useContentMotion`: a short
+Date popovers use this panel entrance without staggering individual dates. App
+dialogs share the surface entrance with a softer blur, a centered scale and the
+same spring at the shared slow duration. The backdrop and Reka exit stay separate.
+The launcher uses the same entrance on its card with a slight blur and the shared
+quick duration. Prepare the starting appearance while the window is hidden, then
+start the reveal with native show. Focus stays immediate and the card never moves
+or scales. Do not replay on refocus, resize or a maximized show.
+
+Content changes use `MotionContent` / `useContentMotion`: a short
 arrival on a stable wrapper, keyed by navigation or a meaningful state, never by
 streamed text. Only reply-card state changes opt into intrinsic-height observation.
 Small editable collections use `MotionList` with stable presentation keys and
