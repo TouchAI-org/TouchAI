@@ -128,7 +128,7 @@ exports[`user sees a badge > user sees a display tag > user tone=blue 尺寸 sm 
 
 exports[`user sees a badge > user sees a display tag > user tone=gray 尺寸 sm 稳定性 1`] = `
 [
-  "bg-card",
+  "bg-surface-neutral-soft",
   "break-words",
   "font-medium",
   "inline-flex",
@@ -139,6 +139,7 @@ exports[`user sees a badge > user sees a display tag > user tone=gray 尺寸 sm 
   "px-1",
   "py-0.5",
   "rounded-xs",
+  "shadow-badge",
   "text-2xs",
   "text-center",
   "text-text-secondary",

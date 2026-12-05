@@ -503,9 +503,7 @@
                     </template>
                     <div v-if="hasUnloaded" class="flex justify-center py-2">
                         <Button
-                            variant="link"
-                            size="sm"
-                            class="h-auto px-3 py-0 text-caption font-normal text-muted-foreground"
+                            variant="outline-neutral"
                             data-testid="storage-items-more"
                             :disabled="locked || busy"
                             @click="loadMore"

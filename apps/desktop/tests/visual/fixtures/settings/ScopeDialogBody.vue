@@ -7,7 +7,7 @@
     import ScopeDialog from '@/views/SettingsView/components/DataManagement/components/ScopeDialog.vue';
 
     const expanded = ref<string[]>(['settings', 'data']);
-    const selected = ref<Record<string, boolean>>({
+    const selected = ref({
         preferences: true,
         models: false,
         conversations: false,
@@ -35,24 +35,28 @@
                     <CheckboxOption
                         label="Preferences"
                         :checked="selected.preferences"
-                        @update:checked="selected.preferences = $event"
+                        @update:checked="selected.preferences = $event === true"
                     />
                     <CheckboxOption
                         label="Models"
                         :checked="selected.models"
-                        @update:checked="selected.models = $event"
+                        @update:checked="selected.models = $event === true"
                     />
                 </AccordionCheckboxGroup>
-                <AccordionCheckboxGroup value="data" :label="t('settings.backup.scope.data')">
+                <AccordionCheckboxGroup
+                    value="data"
+                    :label="t('settings.backup.scope.data')"
+                    :checked="selected.conversations && selected.searchHistory"
+                >
                     <CheckboxOption
                         :label="t('settings.backup.scope.conversations')"
                         :checked="selected.conversations"
-                        @update:checked="selected.conversations = $event"
+                        @update:checked="selected.conversations = $event === true"
                     />
                     <CheckboxOption
                         :label="t('settings.backup.scope.searchHistory')"
                         :checked="selected.searchHistory"
-                        @update:checked="selected.searchHistory = $event"
+                        @update:checked="selected.searchHistory = $event === true"
                     />
                 </AccordionCheckboxGroup>
             </Accordion>

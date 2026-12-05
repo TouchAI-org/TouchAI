@@ -106,9 +106,9 @@ describe('user sees a badge', () => {
             expect(classes.some((name) => name.startsWith('hover:'))).toBe(false);
         });
 
-        it('user tone=gray 使用 gray 色板（toggle 族不使用这个 tone）', () => {
+        it('user sees a gray display tag with a distinct neutral fill on a card', () => {
             const classes = mountBadge({ variant: 'tag', size: 'md', tone: 'gray' }).classes();
-            expect(classes).toContain('bg-card');
+            expect(classes).toContain('bg-surface-neutral-soft');
             expect(classes).toContain('text-text-secondary');
         });
 
