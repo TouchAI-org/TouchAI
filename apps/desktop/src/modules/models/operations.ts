@@ -21,6 +21,15 @@ import {
 } from './purposes';
 
 export type OperationInput<T> = Omit<T, 'model' | 'providerOptions'>;
+export interface OperationPrivacyContext {
+    purpose: ModelPurpose;
+    apiEndpoint: string;
+    model: string;
+}
+export interface OperationPrivacyLease {
+    authorize(): void;
+    dispose(): void;
+}
 export interface OperationCallRecord {
     purpose: ModelPurpose;
     model: string;
@@ -33,7 +42,11 @@ export function createOperationRunner(host: {
     models: Pick<ModelsModule, 'createConnection'>;
     readConnection: ModelsModuleHost['readConnectionState'];
     binding(purpose: ModelPurpose): Promise<string>;
-    protect(data: object, signal: AbortSignal): Promise<() => void>;
+    protect(
+        data: object,
+        signal: AbortSignal,
+        context: OperationPrivacyContext
+    ): Promise<OperationPrivacyLease>;
     record(call: OperationCallRecord): Promise<void>;
     warn(): void;
 }) {
@@ -51,6 +64,7 @@ export function createOperationRunner(host: {
         const { signal, dispose } = combineAbortSignals([lifetime.signal, input.signal]);
         active++;
         let connection: ReturnType<ModelsModule['createConnection']> | undefined;
+        let privacy: OperationPrivacyLease | undefined;
         let call: OperationCallRecord | undefined;
         const started = performance.now();
         try {
@@ -68,12 +82,16 @@ export function createOperationRunner(host: {
                 throw new AiError(AiErrorCode.INVALID_CONFIG);
             if (!supportsPurpose(profile.driver, purpose))
                 throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION);
-            const checkPrivacy = await awaitAbortable(() => host.protect(data, signal), signal);
+            privacy = await host.protect(data, signal, {
+                purpose,
+                apiEndpoint: profile.apiEndpoint,
+                model: ref.model,
+            });
             const authorize = async () => {
                 if ((await host.binding(purpose)) !== binding)
                     throw new AiError(AiErrorCode.INVALID_CONFIG);
                 signal.throwIfAborted();
-                checkPrivacy();
+                privacy!.authorize();
             };
             connection = host.models.createConnection(profile, async () => {
                 await authorize();
@@ -101,6 +119,7 @@ export function createOperationRunner(host: {
             return result;
         } finally {
             connection?.dispose();
+            privacy?.dispose();
             dispose();
             active--;
             if (call) {

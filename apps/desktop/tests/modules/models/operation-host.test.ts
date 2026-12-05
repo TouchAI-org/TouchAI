@@ -31,7 +31,7 @@ async function fixture() {
         }),
     });
     const binding = await createPurposeBinding(profile, 'vector');
-    const protect = vi.fn(async () => () => {});
+    const protect = vi.fn(async () => ({ authorize() {}, dispose() {} }));
     const record = vi.fn(async () => {});
     const runner = createOperationRunner({
         models,
@@ -92,23 +92,32 @@ describe('sensitive operation inputs', () => {
         let enabled = true;
         const protect = createOperationPrivacy({
             initialize: async () => {},
+            subscribeSettings: () => () => {},
+            requestOperationApproval: async () => false,
             getPrivacyFilterSettings: () => ({
                 ...DEFAULT_PRIVACY_FILTER_SETTINGS,
                 enabled,
+                operationMode: 'deny',
                 useLocalModel: false,
                 maskedWords: ['privateword'],
             }),
             getPrivacyFilterModelId: () => 'openai-privacy-filter',
         });
         const signal = new AbortController().signal;
-        await expect(protect({ values: ['privateword'] }, signal)).rejects.toMatchObject({
+        const context = {
+            purpose: 'embedding' as const,
+            apiEndpoint: 'https://provider.test/v1',
+            model: 'vector',
+        };
+        await expect(protect({ values: ['privateword'] }, signal, context)).rejects.toMatchObject({
             code: 'PRIVACY_FILTER_BLOCKED',
         });
         await expect(
-            protect({ state: [{ type: 'file', data: new Uint8Array([1]) }] }, signal)
+            protect({ state: [{ type: 'file', data: new Uint8Array([1]) }] }, signal, context)
         ).rejects.toMatchObject({ code: 'PRIVACY_FILTER_BLOCKED' });
-        const authorize = await protect({ values: ['public'] }, signal);
+        const lease = await protect({ values: ['public'] }, signal, context);
         enabled = false;
-        expect(authorize).toThrow();
+        expect(lease.authorize).toThrow();
+        lease.dispose();
     });
 });
