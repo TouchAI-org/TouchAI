@@ -127,6 +127,14 @@ foreground. Default tags and keyboard hints stay neutral. An enabled toggle chip
 that same tone tint and steps one ramp stop darker on hover; the `neutral` and `gray`
 tones use the interface fill instead. A toggle never takes the charcoal control fill,
 which belongs to primary actions.
+Neutral display tags use `surface-neutral-soft` and the same quiet badge edge so
+scope labels remain visible against card surfaces. Resizable separators retain
+accessible names, keyboard controls and resize cursors without hover tooltips.
+Composer attachment thumbnails use equal top, bottom and leading insets. Their
+inner corner derives from the card radius minus that inset and the hairline, so
+file icons and image previews follow the same concentric geometry.
+Explicit load-more controls use `Button` with `outline-neutral`, centered under
+their list. They share the component's size and padding without link-style overrides.
 Model tags and highlighted picker rows use the inset `--shadow-hairline` at half the
 strength of the content edge. Editing an input changes its focus fill,
 without adding a bottom stroke.
@@ -333,7 +341,7 @@ hint. Rich hint content remains hoverable and scrollable.
 
 A hint must add information that the surrounding UI does not already provide. Keep
 hints for hidden semantics, complete values that the layout actually truncates,
-shortcuts, timestamps, resize affordances, chart samples, and security-sensitive
+shortcuts, timestamps, chart samples, and security-sensitive
 destinations. Do not wrap a visible label, value, row, input, path or settings control
 just to repeat its text. Standard self-explanatory icons such as copy, edit, delete,
 reveal, refresh, cancel and window controls keep their accessible names and focus

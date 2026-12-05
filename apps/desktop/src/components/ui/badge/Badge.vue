@@ -70,12 +70,14 @@
         class: '',
     });
 
-    const tagTones: Partial<Record<BadgeTone, string>> = {
+    const tagTones: Record<BadgeTone, string> = {
         blue: 'bg-badge-blue text-badge-blue-foreground',
         green: 'bg-badge-green text-badge-green-foreground',
         purple: 'bg-badge-purple text-badge-purple-foreground',
         orange: 'bg-badge-orange text-badge-orange-foreground',
         indigo: 'bg-badge-indigo text-badge-indigo-foreground',
+        gray: 'bg-surface-neutral-soft text-text-secondary',
+        neutral: 'bg-surface-neutral-soft text-text-secondary',
     };
     /* A toggle that is on keeps its tone's tint; only the neutral tones fall back to
      * the interface fill, so an enabled chip never reads as a primary action. */
@@ -98,8 +100,7 @@
         }
         if (props.variant === 'input') return 'bg-surface-active text-text-primary';
         if (props.variant === 'tag') {
-            const tone = tagTones[props.tone];
-            return tone ? `${tone} shadow-badge` : 'bg-card text-text-secondary';
+            return `${tagTones[props.tone]} shadow-badge`;
         }
         if (props.variant === 'toggle') {
             return props.active

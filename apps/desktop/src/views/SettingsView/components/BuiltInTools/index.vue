@@ -4,7 +4,6 @@
     import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
     import LoadingState from '@components/LoadingState.vue';
-    import { Tooltip } from '@components/ui/tooltip';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -241,20 +240,19 @@
                 @toggle-enabled="handleToggleEnabled"
             />
 
-            <Tooltip as-child :text="t('settings.builtInTools.resizeList')">
-                <div
-                    data-testid="settings-built-in-tools-panel-resizer"
-                    role="separator"
-                    aria-orientation="vertical"
-                    :aria-valuemin="panelMinWidth"
-                    :aria-valuemax="panelMaxWidth"
-                    :aria-valuenow="panelWidth"
-                    tabindex="0"
-                    class="settings-side-panel-resizer"
-                    @keydown="handleResizeKeyDown"
-                    @pointerdown="handleResizePointerDown"
-                />
-            </Tooltip>
+            <div
+                data-testid="settings-built-in-tools-panel-resizer"
+                role="separator"
+                :aria-label="t('settings.builtInTools.resizeList')"
+                aria-orientation="vertical"
+                :aria-valuemin="panelMinWidth"
+                :aria-valuemax="panelMaxWidth"
+                :aria-valuenow="panelWidth"
+                tabindex="0"
+                class="settings-side-panel-resizer"
+                @keydown="handleResizeKeyDown"
+                @pointerdown="handleResizePointerDown"
+            />
         </div>
 
         <div class="flex min-w-0 flex-1 flex-col">

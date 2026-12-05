@@ -535,23 +535,22 @@
             </div>
         </div>
 
-        <Tooltip as-child :text="t('settings.sidebar.resizeHint')">
-            <div
-                data-testid="settings-sidebar-resizer"
-                role="separator"
-                aria-orientation="vertical"
-                :aria-valuemin="
-                    isCollapsed ? SETTINGS_SIDEBAR_COLLAPSED_WIDTH : SETTINGS_SIDEBAR_MIN_WIDTH
-                "
-                :aria-valuemax="sidebarMaxWidth"
-                :aria-valuenow="sidebarWidth"
-                :aria-expanded="!isTargetCollapsed"
-                tabindex="0"
-                class="absolute top-0 right-[-3px] z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-surface-hover"
-                @keydown="handleResizeKeyDown"
-                @pointerdown="handleResizePointerDown"
-            />
-        </Tooltip>
+        <div
+            data-testid="settings-sidebar-resizer"
+            role="separator"
+            :aria-label="t('settings.sidebar.resizeHint')"
+            aria-orientation="vertical"
+            :aria-valuemin="
+                isCollapsed ? SETTINGS_SIDEBAR_COLLAPSED_WIDTH : SETTINGS_SIDEBAR_MIN_WIDTH
+            "
+            :aria-valuemax="sidebarMaxWidth"
+            :aria-valuenow="sidebarWidth"
+            :aria-expanded="!isTargetCollapsed"
+            tabindex="0"
+            class="absolute top-0 right-[-3px] z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-surface-hover"
+            @keydown="handleResizeKeyDown"
+            @pointerdown="handleResizePointerDown"
+        />
     </div>
 </template>
 

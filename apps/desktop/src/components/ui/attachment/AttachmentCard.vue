@@ -161,25 +161,31 @@
     [data-attachment-content]:focus-visible [data-attachment-preview-mark] {
         opacity: 1;
     }
-    /* An inline tag sits inside one composer line, so it must stay shorter than the
-     * line box: 24px thumbnail plus 2px padding is 28px against a 32px line. */
+    /* The inline thumbnail's equal insets keep the corners concentric and the
+     * complete tag, including its hairline, below the 32px composer line. */
     [data-attachment-card][data-inline] {
+        --attachment-inset: calc(var(--spacing) / 2);
+        --attachment-inner-radius: max(
+            0px,
+            calc(var(--radius-card) - var(--attachment-inset) - var(--stroke-hairline))
+        );
         width: auto;
         max-width: min(100%, calc(var(--spacing) * 64));
         min-height: 0;
-        padding: calc(var(--spacing) / 2) calc(var(--spacing) * 2);
+        padding: var(--attachment-inset) calc(var(--spacing) * 2) var(--attachment-inset)
+            var(--attachment-inset);
     }
     [data-inline] > [data-attachment-content] {
         display: inline-flex;
         min-width: 0;
         align-items: center;
         gap: inherit;
-        border-radius: var(--radius-control);
+        border-radius: var(--attachment-inner-radius);
     }
     [data-attachment-card][data-inline] [data-attachment-thumbnail] {
         width: calc(var(--spacing) * 6);
         height: calc(var(--spacing) * 6);
-        border-radius: var(--radius-xs);
+        border-radius: var(--attachment-inner-radius);
     }
     [data-attachment-card][data-image-layout] {
         max-width: 100%;

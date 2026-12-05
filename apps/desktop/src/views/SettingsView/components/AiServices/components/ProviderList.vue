@@ -5,7 +5,6 @@
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
     import { SearchField } from '@components/ui/search-field';
-    import { Tooltip } from '@components/ui/tooltip';
     import { computed, ref } from 'vue';
 
     import type { Provider } from '@/app/api/models/administration';
@@ -117,19 +116,18 @@
             </Button>
         </div>
 
-        <Tooltip as-child :text="t('settings.ai.resizeProviderList')">
-            <div
-                data-testid="settings-ai-services-panel-resizer"
-                role="separator"
-                aria-orientation="vertical"
-                :aria-valuemin="panelMinWidth"
-                :aria-valuemax="panelMaxWidth"
-                :aria-valuenow="panelWidth"
-                tabindex="0"
-                class="settings-side-panel-resizer"
-                @keydown="handleResizeKeyDown"
-                @pointerdown="handleResizePointerDown"
-            />
-        </Tooltip>
+        <div
+            data-testid="settings-ai-services-panel-resizer"
+            role="separator"
+            :aria-label="t('settings.ai.resizeProviderList')"
+            aria-orientation="vertical"
+            :aria-valuemin="panelMinWidth"
+            :aria-valuemax="panelMaxWidth"
+            :aria-valuenow="panelWidth"
+            tabindex="0"
+            class="settings-side-panel-resizer"
+            @keydown="handleResizeKeyDown"
+            @pointerdown="handleResizePointerDown"
+        />
     </div>
 </template>

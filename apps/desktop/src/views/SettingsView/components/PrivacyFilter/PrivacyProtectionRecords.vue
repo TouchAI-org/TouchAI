@@ -9,8 +9,8 @@
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
     import { useMotion } from '@composables/useMotion';
-    import { motion } from 'motion-v';
-    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { AnimatePresence, motion } from 'motion-v';
+    import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import {
@@ -304,8 +304,10 @@
         readyRecordIds.value = new Set();
     }
 
-    function detailsReady(record: PrivacyProtectionRecord): void {
-        if (!expandedRecordIds.value.has(record.id)) return;
+    async function detailsReady(record: PrivacyProtectionRecord): Promise<void> {
+        // Measure the loaded detail content, not the preceding loading placeholder.
+        await nextTick();
+        if (unmounted || !expandedRecordIds.value.has(record.id)) return;
         readyRecordIds.value = new Set([...readyRecordIds.value, record.id]);
     }
 
@@ -651,24 +653,28 @@
                                     />
                                 </span>
                             </button>
-                            <motion.div
-                                v-if="isExpanded(record)"
-                                :id="`privacy-protection-details-${record.id}`"
-                                class="overflow-hidden"
-                                :initial="{ height: 0, opacity: 0 }"
-                                :animate="
-                                    readyRecordIds.has(record.id)
-                                        ? { height: 'auto', opacity: 1 }
-                                        : { height: 0, opacity: 0 }
-                                "
-                                :transition="transitions.fast"
-                                data-testid="privacy-protection-record-expansion"
-                            >
-                                <PrivacyProtectionDetails
-                                    :record="record"
-                                    @ready="detailsReady(record)"
-                                />
-                            </motion.div>
+                            <AnimatePresence>
+                                <motion.div
+                                    v-if="isExpanded(record)"
+                                    :id="`privacy-protection-details-${record.id}`"
+                                    :key="record.id"
+                                    class="overflow-hidden"
+                                    :initial="{ height: 0, opacity: 0 }"
+                                    :animate="
+                                        readyRecordIds.has(record.id)
+                                            ? { height: 'auto', opacity: 1 }
+                                            : { height: 0, opacity: 0 }
+                                    "
+                                    :exit="{ height: 0, opacity: 0 }"
+                                    :transition="transitions.slow"
+                                    data-testid="privacy-protection-record-expansion"
+                                >
+                                    <PrivacyProtectionDetails
+                                        :record="record"
+                                        @ready="detailsReady(record)"
+                                    />
+                                </motion.div>
+                            </AnimatePresence>
                         </li>
                     </ul>
                 </div>
@@ -676,8 +682,7 @@
         </div>
         <div v-if="visibleLimit < filteredRecords.length" class="flex justify-center">
             <Button
-                variant="ghost"
-                size="sm"
+                variant="outline-neutral"
                 data-testid="privacy-protection-records-more"
                 :disabled="disabled"
                 @click="visibleLimit += PAGE_SIZE"

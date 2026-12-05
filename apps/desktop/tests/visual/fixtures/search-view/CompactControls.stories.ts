@@ -85,6 +85,21 @@ export const ReferenceQuestions: Story = {
 export const Skills: Story = { args: { mode: 'skills' } };
 export const Files: Story = { args: { mode: 'files' } };
 export const Caret: Story = { args: { mode: 'caret' } };
+export const FileDraft: Story = {
+    args: {
+        mode: 'caret',
+        height: 112,
+        initialAttachments: [
+            {
+                id: 'draft-file',
+                type: 'file',
+                name: '2025-07-11 项目记录.pdf',
+                path: 'draft-file.pdf',
+                originPath: 'draft-file.pdf',
+            },
+        ],
+    },
+};
 export const ImageDraft: Story = {
     args: {
         mode: 'caret',
