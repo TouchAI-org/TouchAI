@@ -128,13 +128,31 @@ export interface ContextCompactionMessagePart {
     state: 'compacting' | 'compacted';
 }
 
+/** User input shared by standalone prompts and in-turn steer parts. */
+export interface UserMessageData {
+    id: string;
+    /** Local presentation binding; never serialized into message parts. */
+    sourceMessageId?: number;
+    content: string;
+    attachments?: AttachmentReference[];
+    inputSnapshot?: InputHistorySnapshot;
+    timestamp: number;
+    pendingDelivery?: 'queue' | 'priority';
+}
+
+/** Presentation of a delivered steer at its original position within one reply. */
+export interface UserMessagePart extends UserMessageData {
+    type: 'user_message';
+}
+
 export type SessionPart =
     | TextMessagePart
     | ReasoningMessagePart
     | ToolCallMessagePart
     | ApprovalMessagePart
     | WidgetMessagePart
-    | ContextCompactionMessagePart;
+    | ContextCompactionMessagePart
+    | UserMessagePart;
 
 /**
  * 会话区里真正被渲染出来的 widget 实体。
@@ -304,33 +322,25 @@ export function getInputHistorySnapshotKey(snapshot: InputHistorySnapshot): stri
     });
 }
 
-export interface SessionMessage {
-    id: string;
-    /** Local presentation binding; never serialized into message parts. */
-    sourceMessageId?: number;
+export interface SessionMessage extends UserMessageData {
     role: 'user' | 'assistant';
-    content: string;
     reasoning?: string;
     /**
      * 当同一轮已经有可见回复时，取消/失败等收尾状态应挂在当前 assistant 消息上，
      * 而不是额外拆成一条新的 assistant turn。
      */
     statusText?: string;
-    attachments?: AttachmentReference[];
-    inputSnapshot?: InputHistorySnapshot;
     approvals?: ToolApprovalInfo[];
     widgets?: WidgetInfo[];
     parts: SessionPart[];
-    timestamp: number;
     runStartedAt?: number;
-    /** Elapsed turn time when this bubble closes, including earlier attempts and splits. */
+    /** Elapsed turn time, including retries and in-turn steering. */
     runDurationMs?: number;
     runStatus?: 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
     isStreaming?: boolean;
     isCancelled?: boolean;
     isError?: boolean;
     isRetrying?: boolean;
-    pendingDelivery?: 'queue' | 'priority';
 }
 
 export interface LoadedSessionInfo {

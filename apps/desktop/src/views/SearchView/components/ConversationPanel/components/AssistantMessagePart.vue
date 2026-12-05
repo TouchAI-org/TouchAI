@@ -1,8 +1,14 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
+    <UserMessage
+        v-if="part.type === 'user_message'"
+        :message="part"
+        :data-message-id="part.id"
+        :data-message-scroller-item="part.id"
+    />
     <ReasoningBlock
-        v-if="part.type === 'reasoning'"
+        v-else-if="part.type === 'reasoning'"
         :content="part.content"
         :is-streaming="part.isStreaming"
         :started-at="part.startedAt"
@@ -39,6 +45,7 @@
     import ReasoningBlock from './ReasoningBlock.vue';
     import ToolApprovalHistoryCard from './ToolApprovalHistoryCard.vue';
     import ToolCallItem from './ToolCallItem.vue';
+    import UserMessage from './UserMessage.vue';
     import WidgetFrame from './WidgetFrame.vue';
 
     defineProps<{

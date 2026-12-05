@@ -4,6 +4,7 @@ import type {
     ContextCompactionMessagePart,
     ToolApprovalInfo,
     ToolCallInfo,
+    UserMessagePart,
     WidgetInfo,
 } from '@/app/api/agent/history';
 import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
@@ -11,6 +12,7 @@ import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
 /** One normalized conversation part with only the fields needed for rendering. */
 export type RenderedMessagePart =
     | (ContextCompactionMessagePart & { key: string })
+    | (UserMessagePart & { key: string })
     | {
           key: string;
           type: 'reasoning';

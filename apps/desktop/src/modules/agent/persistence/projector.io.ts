@@ -92,7 +92,6 @@ interface PersistenceProjectorModel {
 interface PersistedPendingMessage {
     source: ContextMessageSource;
     timestamp: number;
-    precedingRunDurationMs?: number;
 }
 
 export interface PersistenceProjectorOptions {
@@ -882,9 +881,6 @@ export class PersistenceProjector {
                     sources.set(message.id, {
                         source: await contextMessageSource(row),
                         timestamp,
-                        precedingRunDurationMs: turn
-                            ? Math.max(0, timestamp - parseDbDateTimestamp(turn.created_at))
-                            : undefined,
                     });
                 }
             }

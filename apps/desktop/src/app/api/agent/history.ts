@@ -17,6 +17,8 @@ export type {
     ToolCallInfo,
     ToolCallMessagePart,
     ToolExecutionSource,
+    UserMessageData,
+    UserMessagePart,
     WidgetInfo,
     WidgetMessagePart,
 } from '@/modules/agent/public';

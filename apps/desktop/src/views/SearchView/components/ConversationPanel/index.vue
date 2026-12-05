@@ -79,24 +79,31 @@
                 "
                 @resize="scheduleNavigationMeasure"
             >
-                <template #default="{ item }">
-                    <ModelSetupCard
-                        v-if="item.id === modelSetupMessageId"
-                        :disabled="isLoading"
-                        @retry="emit('retryModelSetup')"
-                        @choose-model="emit('chooseSetupModel')"
-                    />
-                    <MessageItem
-                        v-else
+                <template #default="{ item, index }">
+                    <div
                         :key="rowKeys.get(item.id)"
-                        :message="item"
-                        :editing="item.id === editingPendingMessageId"
-                        :actions-disabled="
-                            Boolean(editingPendingMessageId) && item.id !== editingPendingMessageId
-                        "
-                        @regenerate="handleRegenerateMessage"
-                        @pending-action="handlePendingAction"
-                    />
+                        class="flow-root"
+                        :class="messageSpacingClass(item, index)"
+                    >
+                        <!-- Virtua measures the outer row's content box; keep spacing inside it. -->
+                        <ModelSetupCard
+                            v-if="item.id === modelSetupMessageId"
+                            :disabled="isLoading"
+                            @retry="emit('retryModelSetup')"
+                            @choose-model="emit('chooseSetupModel')"
+                        />
+                        <MessageItem
+                            v-else
+                            :message="item"
+                            :editing="item.id === editingPendingMessageId"
+                            :actions-disabled="
+                                Boolean(editingPendingMessageId) &&
+                                item.id !== editingPendingMessageId
+                            "
+                            @regenerate="handleRegenerateMessage"
+                            @pending-action="handlePendingAction"
+                        />
+                    </div>
                 </template>
             </Virtualizer>
             <VueDraggable
@@ -122,6 +129,7 @@
                     :data-message-id="message.id"
                     :data-message-role="message.role"
                     :data-message-scroller-item="message.id"
+                    class="flow-root pb-4"
                     :class="
                         queuedDisplayMessages.length > 1
                             ? 'queue-message-item--sortable'
@@ -283,6 +291,15 @@
     const virtualizeMessages = computed(
         () => !outputGrowth.holding.value && conversationMessages.value.length >= 12
     );
+    function messageSpacingClass(item: SessionMessage, index: number) {
+        const hasFollowingMessage =
+            index < conversationMessages.value.length - 1 || queuedDisplayMessages.value.length > 0;
+        const isCompactTail =
+            item.id !== props.modelSetupMessageId &&
+            item.role === 'assistant' &&
+            (item.isStreaming || item.isCancelled || item.isRetrying || item.isError);
+        return hasFollowingMessage || !isCompactTail ? 'pb-4' : undefined;
+    }
     function messageRowProps({ item }: { item: SessionMessage }) {
         return {
             'data-message-id': item.id,
@@ -336,11 +353,17 @@
         ].join(' ')
     );
     const navigationTarget = ref<NavigationTarget | null>(null);
+    function rowContainsMessage(row: SessionMessage, id: string | undefined) {
+        return (
+            row.id === id ||
+            row.parts.some((part) => part.type === 'user_message' && part.id === id)
+        );
+    }
     const mountedIndexes = computed(() => {
         if (!virtualizeMessages.value) return conversationMessages.value.map((_, index) => index);
         if (!navigationTarget.value) return undefined;
-        const index = conversationMessages.value.findIndex(
-            (message) => message.id === navigationTarget.value?.id
+        const index = conversationMessages.value.findIndex((message) =>
+            rowContainsMessage(message, navigationTarget.value?.id)
         );
         return index < 0 ? undefined : [index];
     });
@@ -544,7 +567,7 @@
         if (
             !virtualizeMessages.value ||
             !messageVirtualizer.value ||
-            !conversationMessages.value.some(({ id }) => id === messageId)
+            !conversationMessages.value.some((row) => rowContainsMessage(row, messageId))
         ) {
             return false;
         }

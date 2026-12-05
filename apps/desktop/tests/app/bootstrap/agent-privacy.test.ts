@@ -150,7 +150,10 @@ describe('given the production main host owns privacy and Core sees only neutral
         first.finish();
         await started.completion;
         const snapshot = fixture.window.api.getTaskSnapshot(started.taskId)!;
-        const delivered = snapshot.sessionHistory.find((message) => message.id === pending.id)!;
+        const delivered = snapshot.sessionHistory
+            .flatMap((message) => message.parts)
+            .find((part) => part.type === 'user_message' && part.id === pending.id)!;
+        if (delivered.type !== 'user_message') throw new Error('Missing delivered steer');
         expect(delivered.content).toBe(original);
         expect(delivered.sourceMessageId).toBeGreaterThan(0);
         expect(

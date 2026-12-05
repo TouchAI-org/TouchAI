@@ -448,12 +448,7 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    /**
-     * 把已在工具边界投递的插队消息从待发送区转成普通用户消息。
-     *
-     * 当前 assistant 气泡先收口，用户消息插在它和下一段 assistant 输出之间；
-     * 随后的模型增量会进入新的流式气泡。
-     */
+    /** Delivered steering stays inside the current reply, at the tool boundary. */
     deliverPendingUserMessages(messages: DeliveredPendingUserMessage[]): void {
         if (messages.length === 0) {
             return;
@@ -472,16 +467,11 @@ export class SessionTaskProjection {
             (message) => !deliveredIds.has(message.id)
         );
 
-        const assistantMessage = this.getActiveAssistantMessage();
-        if (assistantMessage) {
-            this.clearPendingCompaction(assistantMessage);
-            this.finishReasoningPart(assistantMessage);
-            assistantMessage.isStreaming = false;
-            this.freezeRunDuration(assistantMessage, deliveredMessages[0]?.precedingRunDurationMs);
-            if (!this.hasVisibleAssistantContent(assistantMessage)) {
-                this.removeSessionMessageById(assistantMessage.id);
-            }
-        }
+        const assistantMessage =
+            this.getActiveAssistantMessage() ?? this.createStreamingAssistantMessage();
+        this.clearPendingCompaction(assistantMessage);
+        this.finishReasoningPart(assistantMessage);
+        this.closeTextBlock();
 
         for (const message of deliveredMessages) {
             const snapshot = createInputHistorySnapshot({
@@ -491,23 +481,19 @@ export class SessionTaskProjection {
                 excludeFromHistory: message.inputSnapshot?.excludeFromHistory,
                 skills: message.inputSnapshot?.skills,
             });
-            this.snapshot.sessionHistory.push({
+            assistantMessage.parts.push({
+                type: 'user_message',
                 id: message.id,
                 sourceMessageId: message.sourceMessageId,
-                role: 'user',
                 content: message.prompt,
                 attachments: message.attachments.length
                     ? cloneValue(message.attachments)
                     : undefined,
                 inputSnapshot: cloneInputHistorySnapshot(snapshot) ?? undefined,
-                parts: [],
                 timestamp: message.timestamp ?? Date.now(),
             });
         }
 
-        this.response = '';
-        this.reasoning = '';
-        this.createStreamingAssistantMessage();
         this.touch();
         this.publish();
     }
@@ -753,6 +739,7 @@ export class SessionTaskProjection {
 
         return message.parts.some((part) => {
             if (part.type === 'context_compaction') return part.state === 'compacted';
+            if (part.type === 'user_message') return true;
             if (part.type === 'text' || part.type === 'reasoning') {
                 return !!part.content.trim();
             }

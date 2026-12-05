@@ -2,7 +2,7 @@
 
 <template>
     <div
-        class="mb-4 flex flex-col items-end"
+        class="flex flex-col items-end"
         @pointerdown="actionsFocused = false"
         @pointerleave="actionsHovered = false"
         @focusin="handleFocusIn"
@@ -176,7 +176,7 @@
     import { motion } from 'motion-v';
     import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-    import type { SessionMessage } from '@/app/api/agent/history';
+    import type { UserMessageData } from '@/app/api/agent/history';
     import { log } from '@/app/api/diagnostics';
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
@@ -193,7 +193,7 @@
     const COLLAPSIBLE_CHARACTER_THRESHOLD = 600;
 
     interface Props {
-        message: SessionMessage;
+        message: UserMessageData;
         editing?: boolean;
         actionsDisabled?: boolean;
     }

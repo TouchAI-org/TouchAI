@@ -1,10 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <div
-        class="flex justify-start"
-        :class="message.isStreaming || isRequestStateMessage ? 'mb-0' : 'mb-4'"
-    >
+    <div class="flex justify-start">
         <div class="w-full break-words">
             <div class="text-reading leading-[1.8]">
                 <!-- 正常 AI 消息 -->
@@ -179,6 +176,10 @@
         let textIndex = 0;
         let reasoningIndex = 0;
         for (const part of source) {
+            if (part.type === 'user_message') {
+                parts.push({ ...part, key: `user:${part.sourceMessageId ?? part.id}` });
+                continue;
+            }
             if (part.type === 'context_compaction') {
                 parts.push({ ...part, key: `compaction:${part.id}` });
                 continue;
@@ -264,7 +265,9 @@
             !props.message.statusText &&
             !askUser.current &&
             !props.message.parts.some(
-                (part) => part.type !== 'text' || part.content.trim().length > 0
+                (part) =>
+                    part.type !== 'user_message' &&
+                    (part.type !== 'text' || part.content.trim().length > 0)
             )
     );
 
@@ -282,7 +285,7 @@
             !tailHasVisibleContent &&
             !props.message.isStreaming &&
             props.message.runStatus === 'completed' &&
-            !run.some((part) => part.type === 'tool_call')
+            !run.some((part) => part.type === 'tool_call' || part.type === 'user_message')
         ) {
             return { run: [], tail: renderedParts.value };
         }

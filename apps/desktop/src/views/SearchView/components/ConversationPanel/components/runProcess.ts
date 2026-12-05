@@ -6,8 +6,14 @@
  * Process parts are reasoning, tool calls, approvals and context compaction before
  * the answer. Content after the last process part stays outside the folded row.
  */
-const RUN_PART_TYPES = new Set(['reasoning', 'tool_call', 'approval', 'context_compaction']);
-const RUN_ACTIVITY_PART_TYPES = new Set(['reasoning', 'tool_call']);
+const RUN_PART_TYPES = new Set([
+    'reasoning',
+    'tool_call',
+    'approval',
+    'context_compaction',
+    'user_message',
+]);
+const RUN_ACTIVITY_PART_TYPES = new Set(['reasoning', 'tool_call', 'user_message']);
 
 interface RunTimingPart {
     type: string;
@@ -44,7 +50,7 @@ export function splitAssistantRun<T extends { type: string }>(
     };
 }
 
-/** Fold only real reasoning or tool work; keep plain text and compaction as-is. */
+/** Fold reasoning, tools and in-turn steering; keep plain text and compaction as-is. */
 export function hasRunActivity(parts: readonly { type: string }[]): boolean {
     return parts.some((part) => RUN_ACTIVITY_PART_TYPES.has(part.type));
 }
