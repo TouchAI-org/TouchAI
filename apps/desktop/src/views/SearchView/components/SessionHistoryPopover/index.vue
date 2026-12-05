@@ -66,7 +66,7 @@
                         {{ group.label }}
                     </div>
 
-                    <div class="space-y-1">
+                    <div class="space-y-1" data-dropdown-list>
                         <ListRow
                             v-for="session in group.sessions"
                             :key="session.id"
@@ -77,7 +77,7 @@
                             "
                             type="button"
                             :state="sessionRowState(session.id)"
-                            class="history-session-row"
+                            class="t-dropdown-option history-session-row"
                             data-drag-exclude="true"
                             @mouseenter="highlightedSessionId = session.id"
                             @click="handleOpenSession(session.id)"

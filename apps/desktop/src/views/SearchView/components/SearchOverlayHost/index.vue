@@ -12,8 +12,7 @@
         watch,
     } from 'vue';
 
-    import { useMotion } from '@/composables/useMotion';
-    import { SEARCH_OVERLAY_EASING, SEARCH_OVERLAY_MOTION } from '@/config/searchWindow';
+    import { motionSeconds, useMotion } from '@/composables/useMotion';
 
     import {
         calculateSearchOverlayPosition,
@@ -111,18 +110,7 @@
             ? 'closing'
             : overlayPhase.value
     );
-    const { reducedMotion, duration } = useMotion();
-    const overlayMotionStyle = computed(
-        () =>
-            ({
-                '--dropdown-open-dur': `${duration(SEARCH_OVERLAY_MOTION.openDurationMs)}ms`,
-                '--dropdown-close-dur': `${duration(SEARCH_OVERLAY_MOTION.closeDurationMs)}ms`,
-                '--dropdown-enter-offset': `${SEARCH_OVERLAY_MOTION.enterOffsetPx}px`,
-                '--dropdown-enter-scale': SEARCH_OVERLAY_MOTION.enterScale,
-                '--dropdown-closing-scale': SEARCH_OVERLAY_MOTION.closingScale,
-                '--dropdown-ease': SEARCH_OVERLAY_EASING,
-            }) as CSSProperties
-    );
+    const { reducedMotion } = useMotion();
     let resizeObserver: ResizeObserver | null = null;
     let positionFrame: number | null = null;
     let openTransitionFrame: number | null = null;
@@ -293,10 +281,10 @@
 
             closeTransitionElement = motionElement;
             motionElement.addEventListener('transitionend', handleCloseTransitionEnd);
-            closeTimer = setTimeout(
-                () => finishCloseTransition(token),
-                duration(SEARCH_OVERLAY_MOTION.closeDurationMs)
+            const closeDuration = Math.max(
+                ...getComputedStyle(motionElement).transitionDuration.split(',').map(motionSeconds)
             );
+            closeTimer = setTimeout(() => finishCloseTransition(token), closeDuration * 1000);
         });
     }
 
@@ -491,7 +479,6 @@
             :data-motion-state="overlayMotionState"
             :data-origin="overlayOrigin"
             data-search-overlay-motion="true"
-            :style="overlayMotionStyle"
         >
             <slot />
         </div>
@@ -501,65 +488,5 @@
 <style scoped>
     [data-search-overlay-host='true']:not([data-motion-state='open']) {
         pointer-events: none;
-    }
-
-    .t-dropdown {
-        transform-origin: top left;
-        transform: translateY(calc(-1 * var(--dropdown-enter-offset)))
-            scale(var(--dropdown-enter-scale));
-        overflow: visible;
-        opacity: 0;
-        pointer-events: auto;
-        transition:
-            transform var(--dropdown-open-dur) var(--dropdown-ease),
-            opacity var(--dropdown-open-dur) var(--dropdown-ease);
-        animation: none;
-    }
-
-    .t-dropdown[data-origin='top-end'] {
-        transform-origin: top right;
-    }
-
-    .t-dropdown[data-origin='top-center'] {
-        transform-origin: top center;
-    }
-
-    .t-dropdown[data-origin='bottom-start'] {
-        transform: translateY(var(--dropdown-enter-offset)) scale(var(--dropdown-enter-scale));
-        transform-origin: bottom left;
-    }
-
-    .t-dropdown[data-origin='bottom-center'] {
-        transform: translateY(var(--dropdown-enter-offset)) scale(var(--dropdown-enter-scale));
-        transform-origin: bottom center;
-    }
-
-    .t-dropdown[data-origin='bottom-end'] {
-        transform: translateY(var(--dropdown-enter-offset)) scale(var(--dropdown-enter-scale));
-        transform-origin: bottom right;
-    }
-
-    .t-dropdown[data-motion-state='entering'] {
-        transition: none;
-    }
-
-    .t-dropdown[data-motion-state='open'] {
-        transform: none;
-        opacity: 1;
-    }
-
-    .t-dropdown[data-motion-state='closing'] {
-        transform: scale(var(--dropdown-closing-scale));
-        opacity: 0;
-        pointer-events: none;
-        transition:
-            transform var(--dropdown-close-dur) var(--dropdown-ease),
-            opacity var(--dropdown-close-dur) var(--dropdown-ease);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .t-dropdown {
-            transition: none !important;
-        }
     }
 </style>

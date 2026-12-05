@@ -26,7 +26,7 @@
         data-focus-managed
         :class="
             cn(
-                'relative w-full cursor-pointer rounded-control text-left transition-colors outline-none select-none',
+                't-dropdown-option relative w-full cursor-pointer rounded-control text-left outline-none select-none',
                 'data-[highlighted]:bg-row-hover',
                 'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
                 props.class

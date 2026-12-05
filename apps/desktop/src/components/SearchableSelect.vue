@@ -166,6 +166,7 @@
             return;
         }
 
+        resetSearch();
         isOpen.value = true;
         focusSearchInput();
     }
@@ -176,6 +177,9 @@
         }
 
         isOpen.value = false;
+    }
+
+    function resetSearch() {
         searchQuery.value = '';
         itemRefs.value = [];
     }
@@ -190,6 +194,7 @@
     }
 
     function selectOption(option: T) {
+        if (!isOpen.value) return;
         emit('update:modelValue', option.value);
         closeDropdown();
     }
@@ -275,17 +280,6 @@
         }
     });
 
-    watch(
-        () => props.modelValue,
-        () => {
-            if (isOpen.value) {
-                return;
-            }
-
-            searchQuery.value = '';
-        }
-    );
-
     watch(isOpen, (open) => {
         if (open) {
             highlightedIndex.value = Math.max(
@@ -309,7 +303,7 @@
         <button
             type="button"
             :disabled="disabled"
-            class="flex h-10 w-full items-center justify-between rounded-control border px-3 py-2 text-left font-serif text-sm transition-colors"
+            class="t-dropdown-trigger flex h-10 w-full items-center justify-between rounded-control border px-3 py-2 text-left font-serif text-sm transition-colors"
             :class="{
                 'border-border bg-surface-selected text-text-heading': isOpen && !disabled,
                 'border-border bg-surface-raised text-text-heading hover:border-border':
@@ -337,20 +331,20 @@
             </div>
             <AppIcon
                 name="chevron-down"
-                :class="`ml-3 h-4 w-4 flex-shrink-0 text-text-tertiary transition-transform ${
-                    isOpen ? 'rotate-180' : ''
-                }`"
+                class="t-dropdown-chevron ml-3 h-4 w-4 flex-shrink-0 text-text-tertiary"
             />
         </button>
 
         <Transition
-            name="t-panel"
+            name="t-dropdown"
             @before-leave="(element) => element.setAttribute('inert', '')"
             @before-enter="(element) => element.removeAttribute('inert')"
+            @after-leave="!isOpen && resetSearch()"
         >
             <div
                 v-if="isOpen"
-                class="hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 shadow-popover"
+                class="t-dropdown hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 shadow-popover"
+                data-side="bottom"
             >
                 <div class="mb-1.5 border-b border-hairline pb-1.5">
                     <div class="relative">
@@ -369,7 +363,7 @@
                     </div>
                 </div>
 
-                <div class="max-h-64 overflow-y-auto" data-scrollbar="hidden">
+                <div class="max-h-64 overflow-y-auto" data-scrollbar="hidden" data-dropdown-list>
                     <button
                         v-for="(option, index) in filteredOptions"
                         :key="`${option.value}:${index}`"
@@ -381,7 +375,7 @@
                             }
                         "
                         type="button"
-                        class="flex w-full flex-col rounded-control px-3 py-2 text-left transition-colors"
+                        class="t-dropdown-option flex w-full flex-col rounded-control px-3 py-2 text-left"
                         :aria-selected="option.value === modelValue"
                         :class="[
                             index === highlightedIndex
@@ -391,7 +385,8 @@
                                   : 'text-text-heading hover:bg-surface-hover',
                         ]"
                         @mouseenter="highlightedIndex = index"
-                        @mousedown.prevent="selectOption(option)"
+                        @mousedown.prevent
+                        @click="selectOption(option)"
                     >
                         <slot
                             name="option"
