@@ -58,6 +58,25 @@ Window labels, event ordering, and session identity are cross-window contracts. 
 
 ## Subsystems
 
+### Model catalog classification
+
+Models.dev types are hints, not endpoint support declarations. Main's existing metadata owner
+persists them in `llm_metadata.model_type` and supplements discovery with `ModelInfo.catalogType`.
+Only exact, case-sensitive model IDs and explicitly declared canonical identities receive typed
+rows; the heuristic alias table remains limited to existing limits/pricing metadata matching.
+Conflicting types or ambiguous identities remain unknown. No supplier mapping is required.
+
+Endpoint/official SDK `capabilities.operations` remains authoritative and can contain multiple
+operations. Purpose selection lists declared support first, matching catalog hints next, and
+unknown candidates last; a catalog mismatch alone never excludes another possible operation.
+Neither a chat classification nor structured output implies native Decision. Manual purpose
+configuration remains available, and saving a binding is not a successful invocation test.
+
+The additive catalog-type migration invalidates only the old ETag and last-check marker so the
+next refresh cannot reuse a type-less projection via HTTP 304. Existing metadata and manual
+overrides are preserved. Older backups upgrade on the existing temporary-copy import path;
+downgrading to an older app requires a pre-upgrade backup because migration history is checked.
+
 Owner pages for areas with their own invariants and contracts:
 
 | Area               | Page                         | Read it when                                                                                     |

@@ -53,6 +53,7 @@ function flattenCatalog(catalog: ModelCatalog): NewLlmMetadata[] {
         metadataList.push({
             model_id: modelId,
             name: model.name,
+            model_type: model.type ?? null,
             attachment: model.attachment ? 1 : 0,
             modalities: JSON.stringify(
                 model.modalities ?? {

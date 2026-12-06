@@ -1,4 +1,4 @@
-import type { ModelInfo } from '@touchai/models/contracts';
+import { modelCatalogTypes, type ModelInfo } from '@touchai/models/contracts';
 import { z } from 'zod';
 
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
@@ -43,6 +43,7 @@ const modelsSchema = z.array(
     z.object({
         id: z.string(),
         name: z.string(),
+        catalogType: z.enum(modelCatalogTypes).optional(),
         capabilities: z
             .object({
                 operations: z

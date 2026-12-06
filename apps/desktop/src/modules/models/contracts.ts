@@ -3,6 +3,7 @@ import type {
     AiProviderConfig,
     AiRequestOptions,
     ModelDiagnostic,
+    ModelInfo,
     ModelsHost,
     ProviderDriver,
 } from '@touchai/models/contracts';
@@ -68,6 +69,7 @@ export interface ModelsModuleHost {
     }): AiProvider;
     fetch: ModelsHost['fetch'];
     readConnectionState(providerId: number): Promise<ProviderConnectionState | null>;
+    classifyModels?(models: readonly ModelInfo[], signal?: AbortSignal): Promise<ModelInfo[]>;
     createResources(options: {
         providerId?: number;
         bindingUpdatedAt: string | null;

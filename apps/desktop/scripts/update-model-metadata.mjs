@@ -143,6 +143,7 @@ export function buildCatalog(rawCatalog) {
     }
 
     const groups = new Map();
+    const typeDeclarations = new Map();
 
     for (const [providerId, provider] of Object.entries(rawCatalog)) {
         if (!isPlainObject(provider) || !isPlainObject(provider.models)) {
@@ -162,11 +163,27 @@ export function buildCatalog(rawCatalog) {
             const entries = groups.get(canonicalId) ?? [];
             entries.push({ providerId, modelKey, model, canonicalId });
             groups.set(canonicalId, entries);
+            if (
+                typeof model.type === 'string' &&
+                model.type.length > 0 &&
+                model.type.length <= 64
+            ) {
+                const identity =
+                    typeof model.canonical_model_id === 'string' && model.canonical_model_id
+                        ? model.canonical_model_id
+                        : modelKey;
+                const previous = typeDeclarations.get(identity);
+                typeDeclarations.set(
+                    identity,
+                    previous === undefined || previous === model.type ? model.type : null
+                );
+            }
         }
     }
 
     const providerIds = new Set(Object.keys(rawCatalog));
     const models = new Map();
+    const identities = new Map();
     const aliasCandidates = new Map();
 
     const offerAlias = (alias, canonicalId, priority) => {
@@ -224,6 +241,33 @@ export function buildCatalog(rawCatalog) {
 
         models.set(canonicalId, record);
 
+        for (const { modelKey, model } of entries) {
+            const explicitCanonicalId =
+                typeof model.canonical_model_id === 'string'
+                    ? model.canonical_model_id || undefined
+                    : undefined;
+            const declaration = typeDeclarations.get(explicitCanonicalId ?? modelKey);
+            const type = declaration ?? undefined;
+            for (const id of [modelKey, model.id, model.canonical_model_id]) {
+                if (typeof id !== 'string' || !id) continue;
+                const previous = identities.get(id);
+                if (
+                    declaration === null ||
+                    (previous?.type && type && previous.type !== type) ||
+                    (previous?.explicitCanonicalId &&
+                        explicitCanonicalId &&
+                        previous.explicitCanonicalId !== explicitCanonicalId)
+                ) {
+                    identities.set(id, null);
+                } else if (previous === undefined) {
+                    identities.set(id, { canonicalId, type, explicitCanonicalId });
+                } else if (previous) {
+                    previous.type ??= type;
+                    previous.explicitCanonicalId ??= explicitCanonicalId;
+                }
+            }
+        }
+
         for (const entry of entries) {
             const priority = aliasPriority(entry, providerIds);
             offerAlias(entry.modelKey, canonicalId, priority);
@@ -243,6 +287,16 @@ export function buildCatalog(rawCatalog) {
     const alias = new Map();
     for (const [key, candidate] of aliasCandidates) {
         alias.set(key, candidate.canonicalId);
+    }
+
+    // Typed identities get exact-key rows; the legacy alias table also contains fuzzy/family names.
+    for (const [id, identity] of identities) {
+        if (identity?.type) {
+            models.set(id, {
+                ...(models.get(id) ?? { ...models.get(identity.canonicalId), id }),
+                type: identity.type,
+            });
+        }
     }
 
     return {

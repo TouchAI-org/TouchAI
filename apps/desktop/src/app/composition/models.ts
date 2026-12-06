@@ -18,21 +18,22 @@ export function assembleModels(
 ) {
     const registry = createProviderRegistry();
     const fetch = createTauriFetch(userAgent);
+    const metadata = createModelMetadata({
+        fetch,
+        report: (error) => log.warn('[Models] Metadata refresh failed', error),
+    });
     const connections = createModelsModule({
         createProvider: registry.createConnection,
         fetch,
         resolveAssistantImage,
         readConnectionState,
+        classifyModels: metadata.classify,
         createResources: (options) =>
             createAttachmentRemoteRefs({
                 ...options,
                 store: createAttachmentRemoteRefStore(options),
             }),
         diagnostics: (event) => log.warn('[Models]', event),
-    });
-    const metadata = createModelMetadata({
-        fetch,
-        report: (error) => log.warn('[Models] Metadata refresh failed', error),
     });
     const administration = createModelAdministration();
     return Object.freeze({

@@ -19,6 +19,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         createProvider: inputHost.createProvider.bind(inputHost),
         fetch: inputHost.fetch.bind(inputHost),
         readConnectionState: inputHost.readConnectionState.bind(inputHost),
+        classifyModels: inputHost.classifyModels?.bind(inputHost),
         createResources: inputHost.createResources.bind(inputHost),
         resolveAssistantImage: inputHost.resolveAssistantImage?.bind(inputHost),
         diagnostics: inputHost.diagnostics?.bind(inputHost),
@@ -139,10 +140,13 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
             const cancel = () => connection.dispose();
             signal?.addEventListener('abort', cancel, { once: true });
             try {
-                return await awaitAbortable(
+                const models = await awaitAbortable(
                     () => connection.provider.listModels({ includeNonLanguage }),
                     signal
                 );
+                return host.classifyModels
+                    ? await awaitAbortable(() => host.classifyModels!(models, signal), signal)
+                    : models;
             } finally {
                 signal?.removeEventListener('abort', cancel);
                 connection.dispose();

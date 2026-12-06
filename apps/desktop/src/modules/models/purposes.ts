@@ -1,4 +1,4 @@
-import type { ModelInfo, ProviderDriver } from '@touchai/models/contracts';
+import type { ModelCatalogType, ModelInfo, ProviderDriver } from '@touchai/models/contracts';
 
 import { sha256Text } from '@/utils/hash';
 
@@ -28,9 +28,26 @@ export function supportsPurpose(driver: ProviderDriver, purpose: ModelPurpose): 
 }
 export function purposeModels(models: readonly ModelInfo[], purpose: ModelPurpose): ModelInfo[] {
     const operation = purpose === 'decision-emulated' ? 'language' : purpose;
-    return models.filter(
-        ({ capabilities }) => !capabilities?.operations || operation in capabilities.operations
-    );
+    const hint: Partial<Record<ModelPurpose, ModelCatalogType>> = {
+        'decision-emulated': 'chat',
+        embedding: 'embedding',
+        rerank: 'reranking',
+        image: 'image',
+    };
+    // A type is non-exhaustive: prioritize it, but never hide another possible operation.
+    const declared: ModelInfo[] = [];
+    const suggested: ModelInfo[] = [];
+    const unknown: ModelInfo[] = [];
+    for (const model of models) {
+        if (model.capabilities?.operations) {
+            if (operation in model.capabilities.operations) declared.push(model);
+        } else if (hint[purpose] !== undefined && model.catalogType === hint[purpose]) {
+            suggested.push(model);
+        } else {
+            unknown.push(model);
+        }
+    }
+    return [...declared, ...suggested, ...unknown];
 }
 export interface BindingDestination {
     providerId?: number;

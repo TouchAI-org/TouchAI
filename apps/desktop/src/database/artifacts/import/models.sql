@@ -107,14 +107,14 @@ WHERE EXISTS (
 );
 
 INSERT INTO main.llm_metadata (
-    model_id, name, attachment, modalities, open_weights, reasoning, reasoning_options,
+    model_id, name, model_type, attachment, modalities, open_weights, reasoning, reasoning_options,
     release_date, temperature, tool_call, knowledge, [limit],
     input_cost_per_million, output_cost_per_million, cache_read_cost_per_million,
     cache_write_cost_per_million, reasoning_cost_per_million, cost_currency, cost_tiers,
     created_at, updated_at
 )
 SELECT
-    model_id, name, attachment, modalities, open_weights, reasoning, reasoning_options,
+    model_id, name, model_type, attachment, modalities, open_weights, reasoning, reasoning_options,
     release_date, temperature, tool_call, knowledge, [limit],
     input_cost_per_million, output_cost_per_million, cache_read_cost_per_million,
     cache_write_cost_per_million, reasoning_cost_per_million, cost_currency, cost_tiers,
