@@ -144,18 +144,27 @@ async function start() {
     return { panel, thought, bash, open, growTo, replaceTraceWithAnswer };
 }
 
-async function startAutomaticReading() {
+async function startAutomaticReading({ deferSmooth = false, reducedMotion = false } = {}) {
     scrollSettings.mode = 'auto';
+    vi.stubGlobal('matchMedia', () => ({
+        matches: reducedMotion,
+        addEventListener() {},
+        removeEventListener() {},
+    }));
     const { panel } = await start();
     const scroller = panel.getComponent(MessageScroller);
     const viewport = scroller.vm.getViewportElement()!;
+    const scrollRequests: ScrollToOptions[] = [];
     Object.defineProperties(viewport, {
         scrollHeight: { configurable: true, value: 1_200 },
         clientHeight: { configurable: true, value: 400 },
         scrollTo: {
             configurable: true,
-            value: ({ top }: ScrollToOptions) => {
-                viewport.scrollTop = top ?? 0;
+            value: (options: ScrollToOptions) => {
+                scrollRequests.push(options);
+                if (!deferSmooth || options.behavior !== 'smooth') {
+                    viewport.scrollTop = options.top ?? 0;
+                }
             },
         },
     });
@@ -168,10 +177,144 @@ async function startAutomaticReading() {
     );
     scroller.vm.scrollToEnd('auto');
     await flushPromises();
-    return { panel, scroller, viewport };
+    return { panel, scroller, viewport, scrollRequests };
 }
 
 describe('given a conversation growing from the compact search bar', () => {
+    it.each([undefined, 'final_answer'] as const)(
+        'user enters reading for %s text with a smooth scroll that new output does not restart',
+        async (phase) => {
+            const { panel, viewport, scrollRequests } = await startAutomaticReading({
+                deferSmooth: true,
+            });
+            const messages = turn('first', false, false);
+            const reply = messages[1]!;
+            reply.parts.push({ id: 'answer', type: 'text', phase, content: 'The answer' });
+            if (!phase) {
+                reply.isStreaming = false;
+                reply.runStatus = 'completed';
+            }
+            await panel.setProps({ messages, isLoading: Boolean(phase) });
+            await flushPromises();
+
+            expect(viewport.scrollTop).toBe(800);
+            expect(scrollRequests.at(-1)).toEqual({ top: 120, behavior: 'smooth' });
+            const requested = scrollRequests.at(-1);
+            viewport.scrollTop = 480;
+            viewport.dispatchEvent(new Event('scroll'));
+            const content = panel.get('[role="log"]').element;
+            notifySize.get(content)?.();
+            await flushPromises();
+            expect(viewport.scrollTop).toBe(480);
+            expect(scrollRequests.at(-1)).toBe(requested);
+
+            viewport.scrollTop = 120;
+            viewport.dispatchEvent(new Event('scrollend'));
+            await flushPromises();
+            expect(viewport.scrollTop).toBe(120);
+        }
+    );
+
+    it('user scrolling during automatic positioning interrupts the animation and keeps control', async () => {
+        const { panel, viewport, scrollRequests } = await startAutomaticReading({
+            deferSmooth: true,
+        });
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'Answer',
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+        expect(scrollRequests.at(-1)).toEqual({ top: 120, behavior: 'smooth' });
+
+        viewport.scrollTop = 480;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+        expect(scrollRequests.at(-1)).toEqual({ top: 480, behavior: 'instant' });
+        viewport.scrollTop = 360;
+        await panel.setProps({
+            isLoading: false,
+            messages: [
+                messages[0]!,
+                { ...messages[1]!, isStreaming: false, runStatus: 'completed' },
+            ],
+        });
+        await flushPromises();
+        expect(viewport.scrollTop).toBe(360);
+    });
+
+    it('user starts the scroll animation from the existing position when folding removes most of the content', async () => {
+        const { panel, viewport, scrollRequests } = await startAutomaticReading({
+            deferSmooth: true,
+        });
+        const content = panel.get('[role="log"]').element;
+        const contentHeight = () =>
+            panel.get('[data-run-trigger]').attributes('aria-expanded') === 'true' ? 1_200 : 200;
+        vi.spyOn(content, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, 0, 700, contentHeight())
+        );
+        let position = viewport.scrollTop;
+        Object.defineProperties(viewport, {
+            scrollHeight: {
+                configurable: true,
+                get: () =>
+                    contentHeight() +
+                    (Number.parseFloat(viewport.style.getPropertyValue('--reading-scroll-room')) ||
+                        0),
+            },
+            scrollTop: {
+                configurable: true,
+                get: () => {
+                    position = Math.min(
+                        position,
+                        Math.max(0, viewport.scrollHeight - viewport.clientHeight)
+                    );
+                    return position;
+                },
+                set: (value: number) => {
+                    position = value;
+                },
+            },
+        });
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'Answer',
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+
+        expect(panel.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(viewport.scrollTop).toBe(800);
+        expect(scrollRequests.at(-1)).toEqual({ top: 120, behavior: 'smooth' });
+        viewport.scrollTop = 120;
+        viewport.dispatchEvent(new Event('scrollend'));
+        expect(viewport.scrollTop).toBe(120);
+        expect(viewport.scrollHeight).toBe(520);
+    });
+
+    it('user with reduced motion reaches the answer position without a scroll animation', async () => {
+        const { panel, viewport, scrollRequests } = await startAutomaticReading({
+            deferSmooth: true,
+            reducedMotion: true,
+        });
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'Answer',
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+        expect(viewport.scrollTop).toBe(120);
+        expect(scrollRequests.at(-1)).toEqual({ top: 120, behavior: 'instant' });
+    });
+
     it('user follows unmarked text and only returns to the prompt when the whole turn completes', async () => {
         const { panel, viewport } = await startAutomaticReading();
         const messages = turn('first', false, false);

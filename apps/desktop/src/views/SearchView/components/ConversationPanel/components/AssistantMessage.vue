@@ -186,6 +186,7 @@
                 continue;
             }
             if (part.type === 'reasoning') {
+                if (!part.content.trim()) continue;
                 parts.push({
                     ...part,
                     key: `reasoning:${reasoningIndex++}`,
@@ -269,7 +270,8 @@
             !props.message.parts.some(
                 (part) =>
                     part.type !== 'user_message' &&
-                    (part.type !== 'text' || part.content.trim().length > 0)
+                    ((part.type !== 'text' && part.type !== 'reasoning') ||
+                        part.content.trim().length > 0)
             )
     );
 

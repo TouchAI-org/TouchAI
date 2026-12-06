@@ -250,6 +250,10 @@ Unmarked text, `commentary` and `partial_answer` continue following until the wh
 turn completes successfully; an individual text block or model request ending is
 not sufficient. Completion does not repeat an earlier answer-start jump. A reader
 who has scrolled up keeps their position at both transitions.
+Automatic positioning uses native smooth scrolling and reserves its starting scroll
+range before work folds. Streaming resizes do not restart a scroll to the same
+destination. Wheel, touch, pointer or scrolling keys interrupt it immediately;
+reduced motion skips the animation.
 
 Conversation prose, reasoning text and literal command/output text are selectable.
 Use `select-text` on the text owner and keep title bars, buttons, labels, status
@@ -376,6 +380,8 @@ edge to the user bubble and the lower inset from the loading indicator to the co
 Both gaps are 24px. The three-dot indicator is visible only while waiting for the first
 reply part. Reasoning, tool calls, approval, compaction or answer text replace it;
 later pauses between tools do not bring it back. Empty text chunks keep it visible.
+An empty reasoning-start event also keeps the dots visible; the thought appears
+only after its first non-whitespace character arrives.
 Retry status stays in the work header. Show activity where it happens: executing tool labels and live
 thoughts share the same text sweep. Output, approval prompts and settled labels stay
 still. Reduced motion keeps the labels readable without animation. A retry uses the

@@ -175,6 +175,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
     import { Button } from '@components/ui/button';
+    import { useMotion } from '@composables/useMotion';
     import { storeToRefs } from 'pinia';
     import { Virtualizer, type VirtualizerHandle } from 'virtua/vue';
     import {
@@ -389,7 +390,9 @@
         return undefined;
     });
     let navigationMeasurePending = false;
+    let animatedNavigationTop: number | null = null;
     let readingScrollRoom = 0;
+    const { reducedMotion, windowVisible } = useMotion();
     const conversationToolbar = ref<{
         getHistoryAnchor: () => HTMLElement | null;
     } | null>(null);
@@ -655,7 +658,16 @@
     }
 
     function anchorMessage(target: NavigationTarget) {
-        if (!('replyKey' in target)) setReadingScrollRoom(0);
+        cancelNavigation();
+        const viewport = scrollViewport.value;
+        if ('replyKey' in target && viewport) {
+            // Reserve the starting position before folding can clamp the native scroll range.
+            setReadingScrollRoom(
+                Math.max(readingScrollRoom, viewport.scrollTop + viewport.clientHeight)
+            );
+        } else {
+            setReadingScrollRoom(0);
+        }
         conversationScroller.value?.setFollowing(false);
         navigationTarget.value = target;
         scheduleNavigationMeasure();
@@ -696,15 +708,49 @@
             const requestedTop = Math.max(0, viewport.scrollTop + correction);
             if (automatic) {
                 setReadingScrollRoom(
-                    requiredReadingScrollRoom(requestedTop, getContentHeight(), viewport)
+                    requiredReadingScrollRoom(
+                        Math.max(requestedTop, viewport.scrollTop),
+                        getContentHeight(),
+                        viewport
+                    )
                 );
             }
             const top = Math.min(
                 Math.max(0, viewport.scrollHeight - viewport.clientHeight),
                 requestedTop
             );
-            if (Math.abs(top - viewport.scrollTop) > 1) viewport.scrollTop = top;
+            if (animatedNavigationTop !== null && Math.abs(top - animatedNavigationTop) <= 1)
+                return;
+            if (Math.abs(top - viewport.scrollTop) <= 1) return;
+            if (!automatic) {
+                viewport.scrollTop = top;
+                return;
+            }
+            const smooth = !reducedMotion.value && windowVisible.value;
+            animatedNavigationTop = smooth ? top : null;
+            viewport.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
+            if (!smooth) releaseNavigationScrollRoom();
         });
+    }
+
+    function releaseNavigationScrollRoom(): void {
+        const viewport = scrollViewport.value;
+        if (!viewport || !readingScrollRoom) return;
+        setReadingScrollRoom(
+            requiredReadingScrollRoom(viewport.scrollTop, getContentHeight(), viewport)
+        );
+    }
+
+    function handleNavigationScrollEnd(): void {
+        const viewport = scrollViewport.value;
+        if (
+            animatedNavigationTop === null ||
+            !viewport ||
+            Math.abs(viewport.scrollTop - animatedNavigationTop) > 1
+        )
+            return;
+        animatedNavigationTop = null;
+        releaseNavigationScrollRoom();
     }
 
     function requiredReadingScrollRoom(top: number, contentHeight: number, viewport: HTMLElement) {
@@ -723,6 +769,12 @@
 
     function cancelNavigation(): void {
         navigationTarget.value = null;
+        if (animatedNavigationTop !== null) {
+            animatedNavigationTop = null;
+            const viewport = scrollViewport.value;
+            viewport?.scrollTo({ top: viewport.scrollTop, behavior: 'instant' });
+            releaseNavigationScrollRoom();
+        }
     }
 
     function resetNavigation(): void {
@@ -821,6 +873,7 @@
 
     onMounted(async () => {
         scrollViewport.value = conversationScroller.value?.getViewportElement() ?? null;
+        scrollViewport.value?.addEventListener('scrollend', handleNavigationScrollEnd);
         await settingsStore.initialize();
         await nextTick();
         if (followsOutput.value) {
@@ -830,7 +883,10 @@
         refreshScrollToBottomVisibility();
     });
 
-    onBeforeUnmount(resetNavigation);
+    onBeforeUnmount(() => {
+        resetNavigation();
+        scrollViewport.value?.removeEventListener('scrollend', handleNavigationScrollEnd);
+    });
 </script>
 
 <style scoped>

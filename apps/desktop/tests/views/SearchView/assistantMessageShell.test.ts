@@ -249,6 +249,29 @@ describe('user waits for a streaming answer', () => {
         expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
     });
 
+    it.each(['', ' \n'])(
+        'user keeps loading after thinking starts with %j until the first visible character arrives',
+        async (content) => {
+            const wrapper = render({ isStreaming: true });
+            const reason = { id: 'reason', type: 'reasoning' as const, content, isStreaming: true };
+            await wrapper.setProps({ message: { ...wrapper.props('message'), parts: [reason] } });
+
+            expect(wrapper.get('[data-slot="loading-dots"]').attributes('aria-label')).toBe(
+                '等待模型响应'
+            );
+            expect(wrapper.find('.reasoning-section').exists()).toBe(false);
+
+            await wrapper.setProps({
+                message: {
+                    ...wrapper.props('message'),
+                    parts: [{ ...reason, content: 'First thought' }],
+                },
+            });
+            expect(wrapper.find('[data-slot="loading-dots"]').exists()).toBe(false);
+            expect(wrapper.find('.reasoning-section').exists()).toBe(true);
+        }
+    );
+
     it.each<SessionMessage['parts']>([
         [
             {
@@ -258,7 +281,6 @@ describe('user waits for a streaming answer', () => {
                 isStreaming: true,
             },
         ],
-        [{ id: 'reason', type: 'reasoning', content: '', isStreaming: true }],
         [
             {
                 id: 'tool',
