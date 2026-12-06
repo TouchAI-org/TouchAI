@@ -320,20 +320,55 @@ describe('given work has not completed successfully', () => {
         expect(wrapper.text()).toContain('I will check the file');
     });
 
-    it('user waits for an unclassified streamed answer to finish before folding work', async () => {
+    it.each([undefined, 'commentary', 'partial_answer'] as const)(
+        'user keeps %s text open until the whole turn finishes and then enters reading',
+        async (phase) => {
+            const { projection, message } = startRun();
+            const wrapper = render(message());
+
+            projection.handleChunk({
+                content: '',
+                done: false,
+                textState: 'start',
+                textPhase: phase,
+            });
+            projection.handleChunk({ content: 'Here is the answer', done: false });
+            await wrapper.setProps({ message: message() });
+            expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+            expect(wrapper.emitted('answerPhaseChange')).toBeUndefined();
+
+            projection.handleChunk({
+                content: '',
+                done: false,
+                textState: 'end',
+                textPhase: phase,
+            });
+            projection.handleChunk({ content: '', done: true });
+            await wrapper.setProps({ message: message() });
+            expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+            expect(wrapper.emitted('answerPhaseChange')).toBeUndefined();
+
+            projection.markCompleted(1_000);
+            await wrapper.setProps({ message: message() });
+            expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+            expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
+            expect(wrapper.get('.markdown[data-final="true"]').text()).toBe('Here is the answer');
+            expect(wrapper.emitted('answerPhaseChange')).toEqual([[message().id, true]]);
+        }
+    );
+
+    it('user waits for confirmed turn completion when the stream stops before its final status arrives', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
-
-        projection.handleChunk({ content: 'Here is the answer', done: false });
-        await wrapper.setProps({ message: message() });
-        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+        projection.handleChunk({ content: 'The answer', done: false });
+        await wrapper.setProps({ message: { ...message(), isStreaming: false } });
+        await expectLockedOpen(wrapper);
         expect(wrapper.emitted('answerPhaseChange')).toBeUndefined();
 
         projection.markCompleted(1_000);
         await wrapper.setProps({ message: message() });
+
         expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
-        expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
-        expect(wrapper.get('.markdown[data-final="true"]').text()).toBe('Here is the answer');
         expect(wrapper.emitted('answerPhaseChange')).toEqual([[message().id, true]]);
     });
 

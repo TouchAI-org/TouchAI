@@ -10,8 +10,17 @@ WHERE NOT EXISTS (SELECT 1 FROM providers WHERE name = 'OpenAI');
 INSERT INTO providers (
     name, driver, api_endpoint, api_key, config_json, logo, enabled, is_builtin
 )
-SELECT 'Magpie', 'openai-compatible', 'http://127.0.0.1:3425/v1', NULL, NULL, 'magpie.png', 0, 1
+SELECT 'Magpie', 'openai', 'http://127.0.0.1:3425/v1', NULL, NULL, 'magpie.png', 0, 1
 WHERE NOT EXISTS (SELECT 1 FROM providers WHERE name = 'Magpie');
+
+-- Upgrade the old built-in default once, so later driver choices remain explicit.
+UPDATE providers
+SET driver = 'openai', updated_at = CURRENT_TIMESTAMP
+WHERE name = 'Magpie' AND is_builtin = 1 AND driver = 'openai-compatible'
+  AND NOT EXISTS (SELECT 1 FROM touchai_meta WHERE key = 'magpie_openai_driver');
+
+INSERT OR IGNORE INTO touchai_meta (key, value)
+VALUES ('magpie_openai_driver', '1');
 
 INSERT INTO providers (
     name, driver, api_endpoint, api_key, config_json, logo, enabled, is_builtin

@@ -244,6 +244,13 @@ returning to the end resumes following. Finished thoughts start at the first lin
 on review unless the reader has already chosen a position. Folding a thought keeps
 that position; automatic scrolling does not count as reading.
 
+In automatic conversation scrolling, only an explicit `final_answer` starts early
+reading: fold the work and align the current user bubble with the top reading inset.
+Unmarked text, `commentary` and `partial_answer` continue following until the whole
+turn completes successfully; an individual text block or model request ending is
+not sufficient. Completion does not repeat an earlier answer-start jump. A reader
+who has scrolled up keeps their position at both transitions.
+
 Conversation prose, reasoning text and literal command/output text are selectable.
 Use `select-text` on the text owner and keep title bars, buttons, labels, status
 chrome and other controls non-selectable. A selectable command or summary nested in

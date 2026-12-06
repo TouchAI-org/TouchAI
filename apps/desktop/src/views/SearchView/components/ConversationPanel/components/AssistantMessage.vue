@@ -314,20 +314,12 @@
         }
         return undefined;
     });
-    const hasAnswerText = computed(() => {
-        const part = answerTextPart.value;
-        // Some providers only attach the text phase at text-end; unknown streaming text is not final yet.
-        return Boolean(
-            part &&
-            (part.phase === 'final_answer' || (!isStreaming.value && part.phase === undefined))
-        );
-    });
     const isReadingStreamingAnswer = computed(
         () =>
             isStreaming.value &&
             !isRequestStateMessage.value &&
             !props.message.statusText &&
-            hasAnswerText.value &&
+            answerTextPart.value?.phase === 'final_answer' &&
             !props.message.parts.some(
                 (part) =>
                     (part.type === 'reasoning' && part.isStreaming) ||
@@ -338,30 +330,26 @@
             ) &&
             !props.message.approvals?.some((approval) => approval.status === 'pending')
     );
+    const isReadingAnswer = computed(
+        () =>
+            isReadingStreamingAnswer.value ||
+            (!isStreaming.value &&
+                props.message.runStatus === 'completed' &&
+                Boolean(answerTextPart.value))
+    );
     const isAnswerStreaming = computed(
         () => isReadingStreamingAnswer.value && runSections.value.run.length > 0
     );
     const canCollapseRun = computed(() =>
         isStreaming.value ? isAnswerStreaming.value : props.message.runStatus === 'completed'
     );
-    watch(
-        [isReadingStreamingAnswer, isStreaming],
-        ([reading, streaming], [wasReading, wasStreaming]) => {
-            if (isRequestStateMessage.value) return;
-            if (streaming && reading !== wasReading) {
-                emit('answerPhaseChange', props.message.id, reading);
-            } else if (
-                !streaming &&
-                wasStreaming &&
-                !wasReading &&
-                props.message.runStatus === 'completed' &&
-                hasAnswerText.value
-            ) {
-                // The first visible text and completion can arrive in a single update.
-                emit('answerPhaseChange', props.message.id, true);
-            }
+    watch(isReadingAnswer, (reading) => {
+        if (isRequestStateMessage.value) return;
+        // A text block ending is not turn completion. Preserve reading through final delivery.
+        if (reading || isStreaming.value) {
+            emit('answerPhaseChange', props.message.id, reading);
         }
-    );
+    });
     onMounted(() => {
         if (isReadingStreamingAnswer.value) emit('answerPhaseChange', props.message.id, true);
     });

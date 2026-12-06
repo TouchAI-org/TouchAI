@@ -28,6 +28,12 @@ views / components
 - Native calls go through `platform/native/invoke.ts`. Run `pnpm check:architecture` to check dependency boundaries, public entries, runtime cycles, registered IPC commands and database drift. Database generation runs in a temporary copy; updating its artifact baseline requires explicit approval for the database change.
 - The Rust runtime owns the SQLite pool, migrations, transactions, backup/import, and query execution. The frontend owns business orchestration through Drizzle. Do not add a second schema definition on the Rust side.
 
+The built-in Magpie provider uses the OpenAI driver and Responses API so upstream
+text phases can reach presentation. The seed upgrades the previous built-in driver
+once, preserving connection details and later explicit driver choices. Magpie may
+translate a provider that supplies no early phase; unknown text still waits for
+successful whole-turn completion before automatic reading begins.
+
 Code lives in `apps/desktop/src/{views,components,composables,stores}/` for UI, `app/` for composition and workflows, `modules/` for business owners, `platform/` for native I/O, `database/` for data, and `apps/desktop/src-tauri/src/{commands,core}/` for native.
 
 ## TypeScript and Rust are one contract

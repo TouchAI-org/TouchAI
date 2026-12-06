@@ -144,7 +144,96 @@ async function start() {
     return { panel, thought, bash, open, growTo, replaceTraceWithAnswer };
 }
 
+async function startAutomaticReading() {
+    scrollSettings.mode = 'auto';
+    const { panel } = await start();
+    const scroller = panel.getComponent(MessageScroller);
+    const viewport = scroller.vm.getViewportElement()!;
+    Object.defineProperties(viewport, {
+        scrollHeight: { configurable: true, value: 1_200 },
+        clientHeight: { configurable: true, value: 400 },
+        scrollTo: {
+            configurable: true,
+            value: ({ top }: ScrollToOptions) => {
+                viewport.scrollTop = top ?? 0;
+            },
+        },
+    });
+    vi.spyOn(viewport, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, 0, 700, 400)
+    );
+    const prompt = panel.get('[data-message-id="first"]').element;
+    vi.spyOn(prompt, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, 120 - viewport.scrollTop, 700, 80)
+    );
+    scroller.vm.scrollToEnd('auto');
+    await flushPromises();
+    return { panel, scroller, viewport };
+}
+
 describe('given a conversation growing from the compact search bar', () => {
+    it('user follows unmarked text and only returns to the prompt when the whole turn completes', async () => {
+        const { panel, viewport } = await startAutomaticReading();
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({ id: 'answer', type: 'text', content: 'The answer' });
+        await panel.setProps({ messages });
+        await flushPromises();
+
+        expect(viewport.scrollTop).toBe(800);
+        expect(panel.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+        expect(panel.emitted('automaticReadingStart')).toBeUndefined();
+
+        await panel.setProps({
+            isLoading: false,
+            messages: [
+                messages[0]!,
+                { ...messages[1]!, isStreaming: false, runStatus: 'completed' },
+            ],
+        });
+        await flushPromises();
+
+        expect(viewport.scrollTop).toBe(120);
+        expect(panel.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+    });
+
+    it.each([
+        { phase: undefined, pause: 'before answer' },
+        { phase: undefined, pause: 'before completion' },
+        { phase: 'final_answer', pause: 'before answer' },
+        { phase: 'final_answer', pause: 'before completion' },
+    ] as const)(
+        'user scrolls up $pause and keeps their position when $phase output finishes',
+        async ({ phase, pause }) => {
+            const { panel, scroller, viewport } = await startAutomaticReading();
+            const scrollUp = async () => {
+                viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+                viewport.scrollTop = 40;
+                viewport.dispatchEvent(new Event('scroll'));
+                await nextTick();
+                expect(scroller.vm.getState().following).toBe(false);
+            };
+            if (pause === 'before answer') await scrollUp();
+            const messages = turn('first', false, false);
+            messages[1]!.parts.push({ id: 'answer', type: 'text', phase, content: 'The answer' });
+            await panel.setProps({ messages });
+            await flushPromises();
+            if (pause === 'before answer') expect(viewport.scrollTop).toBe(40);
+            else await scrollUp();
+
+            await panel.setProps({
+                isLoading: false,
+                messages: [
+                    messages[0]!,
+                    { ...messages[1]!, isStreaming: false, runStatus: 'completed' },
+                ],
+            });
+            await flushPromises();
+
+            expect(viewport.scrollTop).toBe(40);
+            expect(scroller.vm.getState().following).toBe(false);
+        }
+    );
+
     it.each(['auto', 'follow_output'])(
         'user in %s mode starts an answer and only automatic reading reserves the window before work folds',
         async (mode) => {
