@@ -604,6 +604,13 @@ export function getEditorJSON(editor: Editor): JSONContent {
     return editor.getJSON();
 }
 
+/** Focus in the current input dispatch without restarting composition or scrolling the page. */
+export function focusEditor(editor: Editor, position?: 'end') {
+    if (editor.isDestroyed || !editor.isEditable || editor.view.composing) return;
+    if (position === 'end') editor.commands.setTextSelection(Selection.atEnd(editor.state.doc).to);
+    if (position || !editor.view.hasFocus()) editor.view.focus();
+}
+
 /** 从 JSON 恢复编辑器内容。 */
 export function setEditorJSON(editor: Editor, json: JSONContent) {
     editor.commands.setContent(json);

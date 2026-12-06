@@ -2934,17 +2934,6 @@
         window.open(normalizedUrl, '_blank');
     }
 
-    async function focusSearchKeyboardHost() {
-        await nextTick();
-
-        if (sessionHistory.value.length > 0) {
-            conversationPanel.value?.focus();
-            return;
-        }
-
-        pageContainer.value?.focus({ preventScroll: true });
-    }
-
     async function initialize(): Promise<boolean> {
         await initializeSearchViewForFirstPaint({
             initializeSettings: () => settingsStore.initialize(),
@@ -3044,18 +3033,6 @@
             resetSessionInputHistoryTracking();
             await closeSessionHistoryOverlay();
             await controller.focusSearchInput();
-        },
-        { flush: 'post' }
-    );
-
-    watch(
-        isLoading,
-        (loading) => {
-            if (!viewReady.value || !loading || pendingToolApproval.value) {
-                return;
-            }
-
-            void focusSearchKeyboardHost();
         },
         { flush: 'post' }
     );
@@ -3242,6 +3219,8 @@
             ref="pageContainer"
             tabindex="-1"
             data-testid="search-view"
+            data-search-input-surface
+            data-search-input-background
             :style="panelStyle"
             :class="[
                 'relative flex min-h-0 w-full flex-col items-center focus:outline-none',
@@ -3260,6 +3239,7 @@
                     <div
                         ref="searchViewCard"
                         data-testid="search-view-card"
+                        data-search-input-background
                         data-tooltip-boundary="window"
                         :data-surface-arrival="surfaceArrival"
                         :style="cardStyle"
@@ -3285,6 +3265,7 @@
                     >
                         <div
                             ref="pageContent"
+                            data-search-input-background
                             :style="pageContentStyle"
                             :class="[
                                 'relative flex min-h-0 w-full flex-col',
@@ -3299,6 +3280,7 @@
                                 v-if="searchViewContentReady && sessionHistory.length > 0"
                                 ref="conversationContainer"
                                 data-testid="conversation-panel-host"
+                                data-search-input-background
                                 class="relative isolate min-h-0 w-full flex-1 overflow-hidden"
                             >
                                 <div

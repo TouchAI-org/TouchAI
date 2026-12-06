@@ -175,6 +175,10 @@ vi.mock('@/views/SearchView/components/SearchBar/utils/tiptap', () => ({
     DEFAULT_PLACEHOLDER_KEY: 'search.placeholder',
     createSearchEditorExtensions: createSearchEditorExtensionsMock,
     findSearchTagChip: vi.fn(() => null),
+    focusEditor: (editor: MockEditorInstance, position?: 'end') => {
+        if (position) editor.commands.focus(position);
+        else editor.view.dom.focus();
+    },
     getEditorJSON: vi.fn((editor: MockEditorInstance) => ({ type: 'doc', text: editor.__text })),
     getEditorText: getEditorTextMock,
     handleEditorClick: handleEditorClickMock,

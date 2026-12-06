@@ -686,3 +686,121 @@ describe('Escape confirms a running request', () => {
         }
     });
 });
+
+describe('given the main window is open for reading and composing', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    async function openSurface() {
+        const options = createOptions();
+        const surface = document.createElement('div');
+        surface.dataset.searchInputSurface = '';
+        const reading = document.createElement('div');
+        reading.dataset.searchInputBackground = '';
+        reading.tabIndex = -1;
+        const composer = document.createElement('textarea');
+        composer.value = 'existing draft';
+        surface.append(reading, composer);
+        document.body.append(surface);
+        options.controller.focusSearchInput = async () => composer.focus({ preventScroll: true });
+        const mounted = await mountComposable(() => useSearchKeyboard(options));
+        reading.focus();
+        return { options, surface, reading, composer, ...mounted };
+    }
+
+    it.each([{ key: 'a' }, { key: 'Dead' }, { key: 'Process', keyCode: 229 }])(
+        'user starts typing $key while reading and gets editor focus before native input',
+        async (key) => {
+            const { reading, composer, unmount } = await openSurface();
+            try {
+                const event = new KeyboardEvent('keydown', {
+                    ...key,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                reading.dispatchEvent(event);
+                expect(document.activeElement).toBe(composer);
+                expect(event.defaultPrevented).toBe(false);
+                expect(composer.value).toBe('existing draft');
+            } finally {
+                unmount();
+            }
+        }
+    );
+
+    it('user clicks conversation whitespace and can type immediately without waiting for a frame', async () => {
+        const { reading, composer, unmount } = await openSurface();
+        try {
+            reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+            reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            expect(document.activeElement).toBe(composer);
+        } finally {
+            unmount();
+        }
+    });
+
+    it('user drags from whitespace and retains the reading focus', async () => {
+        const { reading, unmount } = await openSurface();
+        try {
+            reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+            reading.dispatchEvent(
+                new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 20 })
+            );
+            reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            expect(document.activeElement).toBe(reading);
+        } finally {
+            unmount();
+        }
+    });
+
+    it.each(['input', 'button', 'select'])(
+        'user types in a focused %s and keeps its own keyboard interaction',
+        async (tag) => {
+            const { surface, composer, unmount } = await openSurface();
+            try {
+                const target = document.createElement(tag);
+                surface.append(target);
+                target.focus();
+                target.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+                expect(document.activeElement).toBe(target);
+                expect(composer.value).toBe('existing draft');
+            } finally {
+                unmount();
+            }
+        }
+    );
+
+    it('user begins composing and an unflagged confirmation key cannot submit the draft', async () => {
+        const { options, composer, unmount } = await openSurface();
+        try {
+            options.queryText.value = 'existing draft';
+            composer.focus();
+            composer.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+            const event = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            composer.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+            expect(options.handleSubmit).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(composer);
+        } finally {
+            unmount();
+        }
+    });
+
+    it('user types while an image preview is open and keeps focus outside the composer', async () => {
+        const { options, reading, unmount } = await openSurface();
+        try {
+            options.imagePreviewOpen = ref(true);
+            reading.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+            reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+            reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            expect(document.activeElement).toBe(reading);
+        } finally {
+            unmount();
+        }
+    });
+});

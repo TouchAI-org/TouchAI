@@ -145,6 +145,41 @@ describe('given an existing draft in the real search editor', () => {
         input.vm.insertTextAtCursor('!');
         expect(input.vm.captureInputHistorySnapshot().text).toBe('Hello world!');
     });
+
+    it('user is composing in the middle of a draft and a blank editor click preserves that composition position', async () => {
+        const { editor } = await open('Hello world');
+        editor.commands.setTextSelection(4);
+        editor.view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+        expect(editor.view.composing).toBe(true);
+
+        await wrapper!.get('[data-testid="search-editor-host"]').trigger('click');
+        expect(editor.state.selection.from).toBe(4);
+        expect(editor.view.composing).toBe(true);
+        expect(document.activeElement).toBe(editor.view.dom);
+        editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    });
+
+    it('user is composing when an older draft arrives and retains the current editor text', async () => {
+        const input = mount(SearchBar, {
+            props: { queryText: 'Current draft', startDragging: async () => {} },
+            attachTo: document.body,
+            global: {
+                plugins: [createPinia()],
+                provide: { [searchApiKey as symbol]: createTestSearchHost().api },
+            },
+        });
+        wrapper = input;
+        await flushPromises();
+        const editor = input.getComponent(EditorContent).props('editor')!;
+        editor.view.focus();
+        editor.view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+        await input.setProps({ queryText: 'Older draft' });
+        expect(input.vm.captureInputHistorySnapshot().text).toBe('Current draft');
+        editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+        await flushPromises();
+        expect(input.vm.captureInputHistorySnapshot().text).toBe('Current draft');
+        expect(input.emitted('update:queryText')?.at(-1)).toEqual(['Current draft']);
+    });
 });
 import { createTestSearchHost } from '@tests/utils/searchHost';
 

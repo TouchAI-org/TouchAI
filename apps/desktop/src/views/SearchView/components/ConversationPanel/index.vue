@@ -82,6 +82,7 @@
                 <template #default="{ item, index }">
                     <div
                         :key="rowKeys.get(item.id)"
+                        data-search-input-background
                         class="flow-root"
                         :class="messageSpacingClass(item, index)"
                     >
@@ -94,6 +95,7 @@
                         />
                         <MessageItem
                             v-else
+                            data-search-input-background
                             :message="item"
                             :editing="item.id === editingPendingMessageId"
                             :actions-disabled="
@@ -127,6 +129,7 @@
                     v-for="message in queuedDisplayMessages"
                     :key="message.id"
                     :data-queue-message="message.id"
+                    data-search-input-background
                     :data-message-id="message.id"
                     :data-message-role="message.role"
                     :data-message-scroller-item="message.id"
@@ -138,6 +141,7 @@
                     "
                 >
                     <MessageItem
+                        data-search-input-background
                         :message="message"
                         :editing="message.id === editingPendingMessageId"
                         :actions-disabled="
@@ -316,6 +320,7 @@
             'data-message-id': item.id,
             'data-message-role': item.role,
             'data-message-scroller-item': item.id,
+            'data-search-input-background': '',
             // Short conversations need their natural height before the native window grows.
             style: virtualizeMessages.value
                 ? undefined

@@ -29,6 +29,7 @@ import {
     createSearchEditorExtensions,
     DEFAULT_PLACEHOLDER_KEY,
     findSearchTagChip,
+    focusEditor,
     getEditorJSON,
     getEditorText,
     handleEditorClick,
@@ -383,7 +384,13 @@ export function useSearchInput(
                     compositionend() {
                         queueMicrotask(() => {
                             const ed = editor.value;
-                            if (ed && !ed.isDestroyed) refreshAutocomplete(ed);
+                            if (!ed || ed.isDestroyed || ed.view.composing) return;
+                            // The native edit wins over controlled echoes received while composing.
+                            searchQuery.value = getEditorText(ed);
+                            onInput();
+                            syncControlledModelOverrideToEditor();
+                            syncControlledAttachmentsToEditor();
+                            refreshAutocomplete(ed);
                         });
                         return false;
                     },
@@ -511,6 +518,7 @@ export function useSearchInput(
      * @returns void
      */
     function syncControlledQueryToEditor(nextQuery: string) {
+        if (editor.value?.view.composing) return;
         searchQuery.value = nextQuery;
 
         const ed = editor.value;
@@ -595,7 +603,7 @@ export function useSearchInput(
      */
     function syncControlledModelOverrideToEditor() {
         const ed = editor.value;
-        if (!ed) {
+        if (!ed || ed.view.composing) {
             return;
         }
 
@@ -706,7 +714,7 @@ export function useSearchInput(
 
     function syncControlledAttachmentsToEditor() {
         const ed = editor.value;
-        if (!ed) {
+        if (!ed || ed.view.composing) {
             return;
         }
 
@@ -791,7 +799,7 @@ export function useSearchInput(
 
         const restoredText = getEditorText(ed);
         searchQuery.value = restoredText;
-        ed.commands.focus('end');
+        focusEditor(ed, 'end');
         syncEditorDerivedState(ed);
         scrollCursorIntoView();
         refreshAutocomplete(ed);
@@ -898,7 +906,7 @@ export function useSearchInput(
 
         // The surface lifecycle owns focus. Tiptap's command defers it to RAF,
         // which can steal focus from an overlay opened before that frame runs.
-        ed.view.focus();
+        focusEditor(ed);
     }
 
     /**
@@ -942,7 +950,7 @@ export function useSearchInput(
         // Only the outer host is blank here; clicks inside ProseMirror already
         // carry the browser's caret or range and must not reset it to the end.
         if (isBlankEditorAreaTarget(target) && !ed.view.dom.contains(target)) {
-            ed.commands.focus('end');
+            focusEditor(ed, 'end');
             return;
         }
 
@@ -979,7 +987,7 @@ export function useSearchInput(
         }
 
         if (offsetNode === target && offset >= target.childNodes.length) {
-            ed.commands.focus('end');
+            focusEditor(ed, 'end');
         }
     }
 

@@ -33,6 +33,7 @@ import {
     type SearchKeybindings,
 } from '@/config/searchKeybindings';
 import { type MessageKey, type MessageParams, t } from '@/i18n';
+import { useAskUserStore } from '@/stores/askUser';
 import { useSettingsStore } from '@/stores/settings';
 import { normalizeLocalShortcutString } from '@/utils/shortcuts';
 
@@ -43,6 +44,7 @@ import type {
     SearchBarHandle,
     SearchPageController,
 } from '../types';
+import { createSearchInputFocus } from './searchInputFocus';
 import type { createSearchInteractionContext, UseSearchKeyboardOptions } from './searchInteraction';
 import { createSearchKeydownHandler } from './searchInteraction';
 import { createSessionStatusReminderCoordinator } from './sessionStatusReminder';
@@ -1095,7 +1097,29 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         hideSearchWindow,
     } = options;
 
-    const handleKeyDown = createSearchKeydownHandler(options);
+    const keyboard = createSearchKeydownHandler(options);
+    const askUser = useAskUserStore();
+    const inputFocus = createSearchInputFocus({
+        available: () =>
+            viewReady.value &&
+            !options.imagePreviewOpen?.value &&
+            !askUser.current &&
+            !options.pendingToolApproval.value &&
+            !modelDropdownState.value.isOpen &&
+            !sessionHistoryOverlayOpen.value &&
+            !options.getActiveOverlaySurface() &&
+            !options.controller.isQuickSearchContextMenuOpen(),
+        focus: () => {
+            void options.controller.focusSearchInput();
+        },
+    });
+
+    function handleKeyDown(event: KeyboardEvent) {
+        if (inputFocus.isComposing()) return;
+        // Existing shortcuts get first refusal; unconsumed text keeps its native default.
+        void keyboard(event);
+        inputFocus.handleKeyDown(event);
+    }
 
     function handleSearchWindowMouseDown(event: MouseEvent) {
         if (!viewReady.value) {
@@ -1121,6 +1145,7 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         if (sessionHistoryOverlayOpen.value) {
             void hideAllOverlays();
         }
+        inputFocus.handleMouseDown(event);
     }
 
     function handleSearchWindowClick(event: MouseEvent) {
@@ -1135,18 +1160,30 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
 
     onMounted(() => {
         window.addEventListener('keydown', handleKeyDown, true);
+        window.addEventListener('compositionstart', inputFocus.handleCompositionStart, true);
+        window.addEventListener('compositionend', inputFocus.handleCompositionEnd, true);
+        window.addEventListener('mousemove', inputFocus.handleMouseMove, true);
+        window.addEventListener('mouseup', inputFocus.handleMouseUp, true);
+        window.addEventListener('blur', inputFocus.reset);
         document.addEventListener('mousedown', handleSearchWindowMouseDown, true);
         document.body.addEventListener('click', handleSearchWindowClick);
     });
 
     onUnmounted(() => {
         window.removeEventListener('keydown', handleKeyDown, true);
+        window.removeEventListener('compositionstart', inputFocus.handleCompositionStart, true);
+        window.removeEventListener('compositionend', inputFocus.handleCompositionEnd, true);
+        window.removeEventListener('mousemove', inputFocus.handleMouseMove, true);
+        window.removeEventListener('mouseup', inputFocus.handleMouseUp, true);
+        window.removeEventListener('blur', inputFocus.reset);
+        inputFocus.reset();
         document.removeEventListener('mousedown', handleSearchWindowMouseDown, true);
         document.body.removeEventListener('click', handleSearchWindowClick);
     });
 
     return {
-        routeSearchSurfaceCommand: handleKeyDown.routeSearchSurfaceCommand,
-        requestStopConfirmationActive: handleKeyDown.requestStopConfirmationActive,
+        routeSearchSurfaceCommand: (payload: SearchSurfaceCommandEvent) =>
+            !inputFocus.isComposing() && keyboard.routeSearchSurfaceCommand(payload),
+        requestStopConfirmationActive: keyboard.requestStopConfirmationActive,
     };
 }

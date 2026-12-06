@@ -841,6 +841,7 @@
             <div class="min-h-0 min-w-0 flex-1">
                 <section
                     ref="viewport"
+                    data-slot="message-scroller-viewport"
                     tabindex="0"
                     :aria-label="label"
                     :data-scrollbar="scrollbar"
