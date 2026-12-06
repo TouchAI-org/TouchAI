@@ -11,6 +11,7 @@ import {
     readStoredToolCall,
 } from '@/modules/agent';
 import type { SessionReadModel, StoredContextPart } from '@/modules/agent/contracts';
+import { storedAssistantAssets } from '@/modules/agent/contracts';
 import {
     type AttachmentCapabilities,
     type AttachmentContentPart as AiContentPart,
@@ -35,8 +36,14 @@ function readReasoningProviderOptions(data: string): Record<string, JsonObject> 
     }
 }
 
-function buildAssistantTransportContent(row: { parts: StoredContextPart[] }): AiMessage['content'] {
+function buildAssistantTransportContent(row: {
+    parts: StoredContextPart[];
+    attachments: import('@/modules/agent/contracts').StoredContextAttachment[];
+}): AiMessage['content'] {
+    const images = storedAssistantAssets(row.attachments);
     return row.parts.flatMap((part): AiContentPart[] => {
+        const asset = part.type === 'attachment' ? images.get(part.sort_order) : undefined;
+        if (asset) return [{ type: 'asset', asset }];
         if (part.type === 'text' && part.content.trim()) {
             return [{ type: 'text', text: part.content }];
         }

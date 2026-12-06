@@ -107,6 +107,36 @@ describe('given queued messages belong to the injected main agent', () => {
         expect(agent.response.value).toBe('Still responding');
     });
 
+    it('user promotes a queued correction before visible output and receives it once in the replacement answer', async () => {
+        const agent = mounted!.result;
+        const channel = streamingResponse();
+        network.replies.push(channel.response, response('Corrected answer'));
+        try {
+            const sending = agent.sendRequest('Initial prompt');
+            await waitForGenerationRequests(1);
+            const correction = agent.enqueueUserMessage(
+                { prompt: 'Correct before output' },
+                'queue'
+            )!;
+            expect(agent.promotePendingUserMessage(correction.id)).toBe(true);
+            await sending;
+            await waitForGenerationRequests(2);
+            expect(agent.response.value).toBe('Corrected answer');
+            expect(agent.pendingUserMessages.value).toEqual([]);
+            const users = (network.requests[1]?.messages as { role: string; content: string }[])
+                .filter((message) => message.role === 'user')
+                .map((message) => message.content);
+            expect(users).toEqual(['Initial prompt', 'Correct before output']);
+            expect(
+                agent.sessionHistory.value
+                    .filter((message) => message.role === 'user')
+                    .map((message) => message.content)
+            ).toEqual(['Initial prompt', 'Correct before output']);
+        } finally {
+            channel.finish();
+        }
+    });
+
     it('user cancels while editing a queued prompt and reopening keeps it held until the edit is released', async () => {
         const agent = mounted!.result;
         const channel = streamingResponse();

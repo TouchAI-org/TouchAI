@@ -49,9 +49,23 @@ export interface ModelCapabilities {
 export interface ModelInfo {
     id: string;
     name: string;
+    /** Catalog classification only, not an exhaustive or verified endpoint capability. */
+    catalogType?: ModelCatalogType;
     /** Upstream declarations or official SDK catalog metadata; unknown fields stay absent. */
     capabilities?: ModelCapabilities;
 }
+
+export const modelCatalogTypes = [
+    'chat',
+    'embedding',
+    'image',
+    'reranking',
+    'video',
+    'transcription',
+    'speech',
+    'realtime',
+] as const;
+export type ModelCatalogType = (typeof modelCatalogTypes)[number];
 
 export interface ProviderReasoningConfig {
     /** 显式指定编码格式；缺省时由 driver 推断。 */

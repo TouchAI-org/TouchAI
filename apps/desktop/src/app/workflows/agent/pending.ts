@@ -45,6 +45,7 @@ export function createPendingMessageDelivery(input: {
     const { queue, projector, adapter } = input;
     return {
         hasImmediate: () => queue.hasImmediate(),
+        subscribe: queue.subscribe?.bind(queue),
         async deliver(scope) {
             const pending = queue.claimPriority();
             if (!pending.length) return { messages: [] };

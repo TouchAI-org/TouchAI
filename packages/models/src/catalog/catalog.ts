@@ -31,6 +31,7 @@ const rawCostSchema = z.object({
 const rawModelSchema = z.object({
     id: z.string().min(1),
     name: z.string().min(1),
+    type: z.string().min(1).max(64).optional().catch(undefined),
     family: z.string().optional(),
     attachment: z.boolean().catch(false),
     modalities: modelModalitiesSchema.optional(),
@@ -190,6 +191,7 @@ export function buildCatalog(rawData: unknown): ModelCatalog {
     }
 
     const groups = new Map<string, SourceEntry[]>();
+    const typeDeclarations = new Map<string, string | null>();
 
     for (const [providerId, rawProvider] of Object.entries(rawCatalog)) {
         const parsedProvider = rawProviderSchema.safeParse(rawProvider);
@@ -202,11 +204,23 @@ export function buildCatalog(rawData: unknown): ModelCatalog {
             const entries = groups.get(canonicalId) ?? [];
             entries.push({ providerId, modelKey, model, canonicalId });
             groups.set(canonicalId, entries);
+            if (model.type) {
+                const identity = model.canonical_model_id || modelKey;
+                const previous = typeDeclarations.get(identity);
+                typeDeclarations.set(
+                    identity,
+                    previous === undefined || previous === model.type ? model.type : null
+                );
+            }
         }
     }
 
     const providerIds = new Set(Object.keys(rawCatalog));
-    const models: Record<string, CatalogModel> = {};
+    const models: Record<string, CatalogModel> = Object.create(null);
+    const identities = new Map<
+        string,
+        { canonicalId: string; type?: string; explicitCanonicalId?: string } | null
+    >();
     const aliasCandidates = new Map<string, { canonicalId: string; priority: number }>();
 
     const offerAlias = (alias: string, canonicalId: string, priority: number): void => {
@@ -230,7 +244,7 @@ export function buildCatalog(rawData: unknown): ModelCatalog {
         aliasCandidates.set(key, { canonicalId, priority });
     };
 
-    for (const canonicalId of Object.keys(Object.fromEntries(groups)).sort()) {
+    for (const canonicalId of [...groups.keys()].sort()) {
         const entries = groups.get(canonicalId)!;
 
         entries.sort((left, right) => {
@@ -266,6 +280,30 @@ export function buildCatalog(rawData: unknown): ModelCatalog {
 
         models[canonicalId] = record as CatalogModel;
 
+        for (const { modelKey, model } of entries) {
+            const declaration = typeDeclarations.get(model.canonical_model_id || modelKey);
+            const type = declaration ?? undefined;
+            for (const id of [modelKey, model.id, model.canonical_model_id]) {
+                if (!id) continue;
+                const previous = identities.get(id);
+                const explicitCanonicalId = model.canonical_model_id || undefined;
+                if (
+                    declaration === null ||
+                    (previous?.type && type && previous.type !== type) ||
+                    (previous?.explicitCanonicalId &&
+                        explicitCanonicalId &&
+                        previous.explicitCanonicalId !== explicitCanonicalId)
+                ) {
+                    identities.set(id, null);
+                } else if (previous === undefined) {
+                    identities.set(id, { canonicalId, type, explicitCanonicalId });
+                } else if (previous) {
+                    previous.type ??= type;
+                    previous.explicitCanonicalId ??= explicitCanonicalId;
+                }
+            }
+        }
+
         for (const entry of entries) {
             const priority = aliasPriority(entry, providerIds);
             offerAlias(entry.modelKey, canonicalId, priority);
@@ -285,6 +323,16 @@ export function buildCatalog(rawData: unknown): ModelCatalog {
     const alias: Record<string, string> = {};
     for (const key of [...aliasCandidates.keys()].sort()) {
         alias[key] = aliasCandidates.get(key)!.canonicalId;
+    }
+
+    // Typed identities get exact-key rows; the legacy alias table also contains fuzzy/family names.
+    for (const [id, identity] of identities) {
+        if (identity?.type) {
+            models[id] = {
+                ...(models[id] ?? { ...models[identity.canonicalId]!, id }),
+                type: identity.type,
+            };
+        }
     }
 
     return { models, alias };

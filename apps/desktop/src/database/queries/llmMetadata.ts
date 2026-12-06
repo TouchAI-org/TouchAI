@@ -1,7 +1,7 @@
 ﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import { expandModelIdCandidates } from '@touchai/models/catalog';
-import { and, count, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import { db } from '../index';
 import { llmMetadata, llmMetadataAliases } from '../schema';
@@ -22,6 +22,18 @@ export async function findLlmMetadataByModelId({
         .get();
 
     return result || null;
+}
+
+/** Types never follow the heuristic aliases used for limits and pricing. */
+export async function findModelCatalogTypes(modelIds: readonly string[]) {
+    if (modelIds.length === 0) return [];
+    return db
+        .select({ modelId: llmMetadata.model_id, type: llmMetadata.model_type })
+        .from(llmMetadata)
+        .where(
+            sql`${llmMetadata.model_id} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(modelIds)])}))`
+        )
+        .all();
 }
 
 /**

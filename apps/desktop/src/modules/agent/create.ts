@@ -193,6 +193,9 @@ export function createAgentSessions(input: AgentSessionHost) {
             if (task.attemptToken !== event.attemptToken || task.cancelRequested) return;
             const chunk = event.chunk;
             projection.handleChunk({
+                asset: chunk.asset
+                    ? { id: chunk.asset.id, reference: chunk.asset.reference }
+                    : undefined,
                 content: chunk.content,
                 done: chunk.done,
                 reasoning: chunk.reasoning,

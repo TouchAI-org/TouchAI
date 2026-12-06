@@ -1,5 +1,5 @@
 import { findProviderById } from '@database/queries/providers';
-import { parseLanguageProviderDriver, parseProviderConfigJson } from '@touchai/models/catalog';
+import { parseProviderConfigJson, parseProviderDriver } from '@touchai/models/catalog';
 
 import type { ModelsModuleHost } from './contracts';
 
@@ -8,8 +8,9 @@ export const readConnectionState: ModelsModuleHost['readConnectionState'] = asyn
     return provider
         ? {
               providerId: provider.id,
+              name: provider.name,
               enabled: provider.enabled === 1,
-              driver: parseLanguageProviderDriver(provider.driver),
+              driver: parseProviderDriver(provider.driver),
               apiEndpoint: provider.api_endpoint,
               apiKey: provider.api_key || undefined,
               config: parseProviderConfigJson(provider.config_json),

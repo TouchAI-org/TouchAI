@@ -25,6 +25,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,6 +38,8 @@ use crate::core::database::DatabaseRuntime;
 use files::{FileIdentity, PhysicalFile};
 
 const MAX_ENTRIES: usize = 100_000;
+pub const MAX_ATTACHMENT_BYTES: usize = 50 * 1024 * 1024;
+const MAX_ATTACHMENT_ENCODED_BYTES: usize = MAX_ATTACHMENT_BYTES.div_ceil(3) * 4;
 const MAX_ROWS: usize = 100_000;
 const MAX_JSON_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ACTIVITIES: usize = 128;
@@ -262,6 +265,9 @@ pub struct StorageRuntime {
     item_cache: Arc<Mutex<item_cache::ItemCache>>,
     item_scan: Arc<Mutex<()>>,
     item_requests: Arc<Semaphore>,
+    publication_requests: Arc<Semaphore>,
+    publication_bytes: Arc<Semaphore>,
+    publication_workers: Arc<Semaphore>,
 }
 
 struct AttachmentRow {
@@ -324,6 +330,9 @@ impl StorageRuntime {
             item_cache: Arc::new(Mutex::new(item_cache::ItemCache::default())),
             item_scan: Arc::new(Mutex::new(())),
             item_requests: Arc::new(Semaphore::new(32)),
+            publication_requests: Arc::new(Semaphore::new(32)),
+            publication_bytes: Arc::new(Semaphore::new(2 * MAX_ATTACHMENT_BYTES)),
+            publication_workers: Arc::new(Semaphore::new(2)),
         }
     }
 
@@ -535,6 +544,64 @@ impl StorageRuntime {
                 }) {
                     Ok(()) => {}
                     Err(error) => log::warn!("Attachment staging cleanup deferred: {error}"),
+                }
+            }
+            Ok(PublishedAttachment {
+                hash,
+                path: path.to_string_lossy().into_owned(),
+                size,
+            })
+        })
+        .await
+        .map_err(|_| "storage_io_failed".to_string())?
+    }
+
+    pub async fn publish_encoded_bytes(
+        &self,
+        kind: String,
+        encoded: String,
+        alias_source: Option<PathBuf>,
+    ) -> Result<PublishedAttachment, String> {
+        if !matches!(kind.as_str(), "image" | "file") {
+            return Err("storage_invalid_path".into());
+        }
+        if encoded.len() > MAX_ATTACHMENT_ENCODED_BYTES {
+            return Err("storage_payload_too_large".into());
+        }
+        let permit = self
+            .publication_requests
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| "storage_busy")?;
+        let byte_permit = self
+            .publication_bytes
+            .clone()
+            .try_acquire_many_owned(encoded.len().max(1) as u32)
+            .map_err(|_| "storage_busy")?;
+        // Normal multi-image submissions wait within a bounded byte/request budget.
+        let worker = self
+            .publication_workers
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| "storage_busy")?;
+        let guard = self.access().await;
+        let cache = self.cache.clone();
+        tokio::task::spawn_blocking(move || {
+            let _guard = guard;
+            let _permit = permit;
+            let _byte_permit = byte_permit;
+            let _worker = worker;
+            let bytes = STANDARD
+                .decode(encoded)
+                .map_err(|_| "storage_invalid_payload")?;
+            if bytes.len() > MAX_ATTACHMENT_BYTES {
+                return Err("storage_payload_too_large".into());
+            }
+            let (hash, path, size) = files::publish_attachment_bytes(&cache, &kind, &bytes)?;
+            if let Some(source) = alias_source {
+                if let Err(error) = files::reuse_managed_alias(&cache, &source, &path) {
+                    log::warn!("Attachment alias optimization unavailable: {error}");
                 }
             }
             Ok(PublishedAttachment {

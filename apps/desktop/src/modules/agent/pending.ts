@@ -35,6 +35,7 @@ export function createPendingQueues(input: {
     const sessions = new Map<number, PendingQueue>();
     const tasks = new Map<string, PendingQueue>();
     const restoring = new Set<Promise<PendingUserMessage[]>>();
+    const observers = new WeakMap<PendingQueue, Set<() => void>>();
     let disposed = false;
     let paused = false;
     let maintaining = false;
@@ -51,6 +52,13 @@ export function createPendingQueues(input: {
     };
     const publish = (queue: PendingQueue) => {
         prune(queue);
+        for (const changed of [...(observers.get(queue) ?? [])]) {
+            try {
+                changed();
+            } catch (error) {
+                input.report(error);
+            }
+        }
         const snapshot = queue.latest && input.snapshot(queue.latest);
         if (!snapshot) return;
         snapshot.pendingUserMessages = cloneTaskValue(queue.messages);
@@ -412,6 +420,15 @@ export function createPendingQueues(input: {
         },
         delivery(queue: PendingQueue): AgentPendingDelivery {
             return {
+                subscribe(changed) {
+                    if (disposed) return () => {};
+                    let listeners = observers.get(queue);
+                    if (!listeners) observers.set(queue, (listeners = new Set()));
+                    listeners.add(changed);
+                    return () => {
+                        listeners.delete(changed);
+                    };
+                },
                 claimPriority() {
                     if (!queue.active || disposed) return [];
                     const messages = queue.messages.filter(
@@ -569,8 +586,10 @@ export function createPendingQueues(input: {
         },
         dispose() {
             disposed = true;
-            for (const queue of new Set([...tasks.values(), ...sessions.values()]))
+            for (const queue of new Set([...tasks.values(), ...sessions.values()])) {
                 queue.starting?.controller.abort();
+                observers.delete(queue);
+            }
             tasks.clear();
             sessions.clear();
         },

@@ -2,6 +2,7 @@ import { parseDbDateTimestamp } from '@/utils/date';
 import { normalizeString } from '@/utils/text';
 import { z } from '@/utils/zod';
 
+import { storedAssistantAssets } from '../contracts/assistantAsset';
 import { readContextSummary } from '../contracts/context';
 import { readStoredText as getMessageText } from '../contracts/contextRead';
 import type { SelectedSkill, SessionMessage, ToolCallInfo, WidgetInfo } from '../contracts/history';
@@ -73,6 +74,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
     const log = { error: host.diagnostics.error.bind(host.diagnostics) };
     type PersistedHistoryEntry = Omit<MessageRow, 'attachments'> & {
         attachments?: Awaited<ReturnType<typeof hydratePersistedAttachments>>;
+        images: ReturnType<typeof storedAssistantAssets>;
         toolCalls?: ToolCallInfo[];
     };
 
@@ -323,6 +325,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             rows.map(async (row): Promise<PersistedHistoryEntry> => {
                 const entry: PersistedHistoryEntry = {
                     ...row,
+                    images: storedAssistantAssets(row.role === 'user' ? [] : row.attachments),
                     attachments:
                         row.role === 'user'
                             ? await hydratePersistedAttachments(row.attachments)
@@ -394,12 +397,22 @@ export function createSessionHistory(host: SessionHistoryHost) {
      * @param entries 已聚合的持久化历史记录。
      * @returns UI 可直接消费的对话历史。
      */
-    function appendAssistantOutput(message: SessionMessage, parts: MessagePartEntity[]): void {
+    function appendAssistantOutput(
+        message: SessionMessage,
+        parts: MessagePartEntity[],
+        images: PersistedHistoryEntry['images']
+    ): void {
         for (const part of parts) {
             if (part.type === 'text') {
                 if (!part.content) continue;
                 message.parts.push(createTextPart(part.content));
                 message.content += part.content;
+            } else if (part.type === 'attachment' && images.has(part.sort_order)) {
+                message.parts.push({
+                    type: 'image',
+                    id: `image-${part.id}`,
+                    asset: images.get(part.sort_order)!,
+                });
             } else if (part.type === 'reasoning') {
                 appendReasoningPart(message, part);
                 message.reasoning = `${message.reasoning ?? ''}${part.content}`;
@@ -641,10 +654,14 @@ export function createSessionHistory(host: SessionHistoryHost) {
             const assistantMessage = ensureAssistantMessage(entry);
 
             if (entry.role === 'assistant') {
-                appendAssistantOutput(assistantMessage, entry.parts);
+                appendAssistantOutput(assistantMessage, entry.parts, entry.images);
             } else if (entry.role === 'tool_call') {
                 // 只渲染工具调用之前的正文；尾部的 text 是工具结果，不应当成正文。
-                appendAssistantOutput(assistantMessage, splitToolCallRowParts(entry.parts).prose);
+                appendAssistantOutput(
+                    assistantMessage,
+                    splitToolCallRowParts(entry.parts).prose,
+                    entry.images
+                );
             }
 
             if (entry.role === 'tool_call' && entry.toolCalls?.length) {
