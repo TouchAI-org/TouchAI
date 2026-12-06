@@ -25,6 +25,7 @@ test.describe('given the launcher and dialog surfaces', () => {
         const openingFilter = await launcher.evaluate((card) => {
             card.dataset.surfaceArrival = 'shown';
             const [entrance] = card.getAnimations();
+            if (!entrance) throw new Error('Launcher entrance did not start');
             entrance.pause();
             entrance.currentTime = 0;
             return getComputedStyle(card).filter;
@@ -47,6 +48,7 @@ test.describe('given the launcher and dialog surfaces', () => {
             card.hidden = false;
             card.dataset.state = 'open';
             const [entrance] = card.getAnimations();
+            if (!entrance) throw new Error('Dialog entrance did not start');
             entrance.pause();
             entrance.currentTime = 0;
             return getComputedStyle(card).filter;
