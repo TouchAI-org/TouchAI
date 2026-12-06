@@ -697,7 +697,6 @@ describe('given the main window is open for reading and composing', () => {
         const surface = document.createElement('div');
         surface.dataset.searchInputSurface = '';
         const reading = document.createElement('div');
-        reading.dataset.searchInputBackground = '';
         reading.tabIndex = -1;
         const composer = document.createElement('textarea');
         composer.value = 'existing draft';
@@ -710,7 +709,7 @@ describe('given the main window is open for reading and composing', () => {
     }
 
     it.each([{ key: 'a' }, { key: 'Dead' }, { key: 'Process', keyCode: 229 }])(
-        'user starts typing $key while reading and gets editor focus before native input',
+        'user starts typing $key while reading and keeps focus and the draft unchanged',
         async (key) => {
             const { reading, composer, unmount } = await openSurface();
             try {
@@ -720,7 +719,7 @@ describe('given the main window is open for reading and composing', () => {
                     cancelable: true,
                 });
                 reading.dispatchEvent(event);
-                expect(document.activeElement).toBe(composer);
+                expect(document.activeElement).toBe(reading);
                 expect(event.defaultPrevented).toBe(false);
                 expect(composer.value).toBe('existing draft');
             } finally {
@@ -735,6 +734,7 @@ describe('given the main window is open for reading and composing', () => {
             reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
             reading.focus();
             reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            reading.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
             expect(document.activeElement).toBe(composer);
         } finally {
             unmount();
@@ -749,19 +749,23 @@ describe('given the main window is open for reading and composing', () => {
             layout.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
             reading.focus();
             layout.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            layout.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
             expect(document.activeElement).toBe(composer);
         } finally {
             unmount();
         }
     });
 
-    it('user returns to the reading surface and has an editable focus before the first input-method key', async () => {
+    it('user leaves the composer for reading and keeps focus outside it after reading focus clears', async () => {
         const { reading, composer, unmount } = await openSurface();
         try {
             composer.focus();
             reading.focus();
-            // Windows IMEs choose their text client before a DOM keydown is delivered.
-            expect(document.activeElement).toBe(composer);
+            await flushPromises();
+            expect(document.activeElement).toBe(reading);
+            reading.blur();
+            await flushPromises();
+            expect(document.activeElement).toBe(document.body);
             expect(composer.value).toBe('existing draft');
         } finally {
             unmount();
@@ -777,6 +781,7 @@ describe('given the main window is open for reading and composing', () => {
                 new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 20 })
             );
             reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            reading.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
             expect(document.activeElement).toBe(reading);
         } finally {
             unmount();
@@ -828,6 +833,7 @@ describe('given the main window is open for reading and composing', () => {
             reading.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
             reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
             reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            reading.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
             expect(document.activeElement).toBe(reading);
         } finally {
             unmount();

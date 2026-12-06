@@ -1115,15 +1115,9 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         },
     });
 
-    watch(inputFocusAvailable, (available) => available && inputFocus.restoreFocus(), {
-        flush: 'post',
-    });
-
     function handleKeyDown(event: KeyboardEvent) {
         if (inputFocus.isComposing()) return;
-        // Existing shortcuts get first refusal; unconsumed text keeps its native default.
         void keyboard(event);
-        inputFocus.handleKeyDown(event);
     }
 
     function handleSearchWindowMouseDown(event: MouseEvent) {
@@ -1167,26 +1161,19 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         window.addEventListener('keydown', handleKeyDown, true);
         window.addEventListener('compositionstart', inputFocus.handleCompositionStart, true);
         window.addEventListener('compositionend', inputFocus.handleCompositionEnd, true);
-        document.addEventListener('focusin', inputFocus.handleFocusIn);
-        document.addEventListener('focusout', inputFocus.scheduleFocusRestore);
-        document.addEventListener('selectionchange', inputFocus.scheduleFocusRestore);
         window.addEventListener('mousemove', inputFocus.handleMouseMove, true);
-        window.addEventListener('mouseup', inputFocus.handleMouseUp, true);
+        window.addEventListener('click', inputFocus.handleClick);
         window.addEventListener('blur', inputFocus.reset);
         document.addEventListener('mousedown', handleSearchWindowMouseDown, true);
         document.body.addEventListener('click', handleSearchWindowClick);
-        inputFocus.restoreFocus();
     });
 
     onUnmounted(() => {
         window.removeEventListener('keydown', handleKeyDown, true);
         window.removeEventListener('compositionstart', inputFocus.handleCompositionStart, true);
         window.removeEventListener('compositionend', inputFocus.handleCompositionEnd, true);
-        document.removeEventListener('focusin', inputFocus.handleFocusIn);
-        document.removeEventListener('focusout', inputFocus.scheduleFocusRestore);
-        document.removeEventListener('selectionchange', inputFocus.scheduleFocusRestore);
         window.removeEventListener('mousemove', inputFocus.handleMouseMove, true);
-        window.removeEventListener('mouseup', inputFocus.handleMouseUp, true);
+        window.removeEventListener('click', inputFocus.handleClick);
         window.removeEventListener('blur', inputFocus.reset);
         inputFocus.reset();
         document.removeEventListener('mousedown', handleSearchWindowMouseDown, true);

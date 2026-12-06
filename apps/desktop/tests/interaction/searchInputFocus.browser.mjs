@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// #881: Native browser insertion must keep the first key and the editor selection.
+// #881: Background clicks restore editor focus; typing alone keeps the current focus.
 // CDP composition below exercises Chromium, not a Windows input-method service.
 const root = fileURLToPath(new URL('../..', import.meta.url)).replaceAll('\\', '/');
 const require = createRequire(`${root}/package.json`);
@@ -18,15 +18,11 @@ const { outputFiles } = await build({
             import { createSearchInputFocus } from './src/views/SearchView/composables/searchInputFocus';
             const editor = new Editor({element: document.querySelector('#editor'), extensions: [StarterKit]});
             const focus = createSearchInputFocus({available: () => true, focus: () => editor.view.focus()});
-            window.addEventListener('keydown', focus.handleKeyDown, true);
             window.addEventListener('compositionstart', focus.handleCompositionStart, true);
             window.addEventListener('compositionend', focus.handleCompositionEnd, true);
-            document.addEventListener('focusin', focus.handleFocusIn);
-            document.addEventListener('focusout', focus.scheduleFocusRestore);
-            document.addEventListener('selectionchange', focus.scheduleFocusRestore);
             document.addEventListener('mousedown', focus.handleMouseDown, true);
             window.addEventListener('mousemove', focus.handleMouseMove, true);
-            window.addEventListener('mouseup', focus.handleMouseUp, true);
+            window.addEventListener('click', focus.handleClick);
             window.addEventListener('blur', focus.reset);
             window.fixture = {
                 draft: () => editor.getText(),
@@ -70,13 +66,15 @@ try {
     await page.goto('https://focus.touchai.test/');
     await page.addScriptTag({ content: outputFiles[0].text });
 
-    await test('user starts typing while reading and retains every character at the previous caret', async () => {
+    await test('user types while reading and keeps focus there until clicking whitespace', async () => {
         await page.evaluate(() => window.fixture.prepare('Hello world', 7));
+        await page.keyboard.type('new ');
         assert.equal(
-            await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
-            true,
-            'The native text client must be ready before the first keyboard event'
+            await page.locator('#reading').evaluate((el) => el === document.activeElement),
+            true
         );
+        assert.equal(await page.evaluate(() => window.fixture.draft()), 'Hello world');
+        await page.locator('#layout-blank > div').click();
         await page.keyboard.type('new ');
         assert.equal(await page.evaluate(() => window.fixture.draft()), 'Hello new world');
         assert.equal(
@@ -97,12 +95,11 @@ try {
         assert.equal(await page.evaluate(() => window.fixture.draft()), 'Draft abc');
     });
 
-    await test('user composes after leaving reading focus and keeps preedit through a background click', async () => {
+    await test('user composes after clicking whitespace and keeps preedit through another background click', async () => {
         await page.evaluate(() => window.fixture.prepare('Draft '));
+        await page.locator('#layout-blank > div').click();
         const cdp = await page.context().newCDPSession(page);
         try {
-            // Native IMEs decide their client before DOM keydown. Do not rescue
-            // a missing first key with a synthetic Process event in this fixture.
             assert.equal(
                 await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
                 true
@@ -129,8 +126,8 @@ try {
         assert.equal(await page.evaluate(() => window.fixture.draft()), 'Draft 你好');
     });
     await test('user finishes selecting reading text and keeps the selection until clicking whitespace', async () => {
-        await page.locator('#reading-text').dblclick();
-        assert.ok(await page.evaluate(() => window.getSelection().toString().length > 0));
+        await page.locator('#reading-text').dblclick({ position: { x: 30, y: 9 } });
+        assert.ok(await page.evaluate(() => window.getSelection().toString().trim().length > 0));
         await page.locator('#layout-blank > div').click();
         assert.equal(
             await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
