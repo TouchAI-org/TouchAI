@@ -51,6 +51,7 @@ interface UseSearchWindowResizeOptions {
     overlayRequiredViewportHeight?: Ref<number | null>;
     intrinsicHeightMeasurementPending?: Readonly<Ref<boolean>>;
     sessionCount: Ref<number>;
+    sessionId?: Readonly<Ref<number | null>>;
     quickSearchOpen: Ref<boolean>;
     skillAutocompleteOpen?: Readonly<Ref<boolean>>;
     defaultSize: Ref<SearchWindowDefaultSize>;
@@ -215,6 +216,20 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
      * measurement of the conversation alone.
      */
     const measurementHold = ref(false);
+    let retainedConversationHeight = 0;
+
+    function retainConversationHeight() {
+        if (
+            !autoHeightEnabled.value ||
+            options.imagePreviewOpen?.value ||
+            !options.sessionCount.value
+        )
+            return;
+        retainedConversationHeight = Math.max(
+            retainedConversationHeight,
+            currentHeight.value - inputAreaHeight.value
+        );
+    }
 
     function cancelCardAnimation(animation = cardAnimation.value) {
         if (animation === cardAnimation.value) cardAnimation.value = null;
@@ -784,7 +799,12 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             (Number.parseFloat(style?.borderBottomWidth ?? '') || 0);
         const contentHeight = options.imagePreviewOpen?.value
             ? Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT)
-            : (options.measureContentHeight?.(el) ?? measureContentHeight(el)) + borderHeight;
+            : Math.max(
+                  (options.measureContentHeight?.(el) ?? measureContentHeight(el)) + borderHeight,
+                  retainedConversationHeight > 0
+                      ? retainedConversationHeight + inputAreaHeight.value
+                      : 0
+              );
 
         const panelHeight = resolveContentPanelHeight({
             contentHeight,
@@ -975,6 +995,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             placement: 'idle',
             reset: true,
         });
+        if (committed) retainedConversationHeight = 0;
         return committed && (await finishCompactTransition());
     }
 
@@ -1026,11 +1047,13 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         const compactHeight = options.defaultSize.value.height;
         const fromHeight = currentHeight.value || compactHeight;
         if (fromHeight <= compactHeight + 1) {
+            retainedConversationHeight = 0;
             return finishCompactTransition();
         }
 
         const committed = await commitPanelHeight(compactHeight);
         if (!committed) return false;
+        retainedConversationHeight = 0;
         return finishCompactTransition();
     }
 
@@ -1424,6 +1447,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         if (!start) return;
         await enqueueGeometry(start.generation, async () => {
             if (logicalPanelResizeStart === start) {
+                retainedConversationHeight = 0;
                 logicalPanelResizeStart = null;
                 isLogicalPanelResizing.value = false;
                 await syncSearchWindowMinSizeConstraints();
@@ -1466,6 +1490,17 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     // ---------------------------------------------------------------------
     // Watchers
     // ---------------------------------------------------------------------
+    watch(
+        () => [options.sessionId?.value, options.sessionCount.value > 0] as const,
+        ([sessionId, open], [previousId]) => {
+            // Persisting a new session assigns its ID after the conversation is already visible.
+            if (open && (previousId == null || sessionId === previousId)) return;
+            retainedConversationHeight = 0;
+            scheduleMeasurement();
+        },
+        { flush: 'sync' }
+    );
+
     let beforeImagePreview: { height: number; mode: SearchWindowHeightMode } | null = null;
     watch(
         () => options.imagePreviewOpen?.value,
@@ -1751,6 +1786,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         ),
         toggleMaximize,
         syncWindowState,
+        retainConversationHeight,
         remeasureTargetHeight,
         measureTargetHeight,
         prepareImagePreview,

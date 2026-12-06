@@ -258,6 +258,7 @@
         dragEnd: [];
         latestContentVisibilityChange: [visible: boolean];
         contentResize: [height: number];
+        automaticReadingStart: [];
         pendingAction: [action: 'sendNow' | 'edit' | 'remove' | 'cancelEdit', messageId: string];
         reorderPendingMessages: [orderedMessageIds: string[]];
     }>();
@@ -624,6 +625,7 @@
             }
             return;
         }
+        emit('automaticReadingStart');
         if (automaticReadingKey.value === replyKey || !latestPromptId.value) return;
         automaticReadingKey.value = replyKey;
         if (scroller.getState().following) {

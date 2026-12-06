@@ -19,8 +19,11 @@ useTestPrivacyWindow();
 enableAutoUnmount(afterEach);
 
 const notifySize = new Map<Element, () => void>();
+const scrollSettings = vi.hoisted(() => ({ mode: 'follow_output' }));
 beforeEach(() => {
     notifySize.clear();
+    scrollSettings.mode = 'follow_output';
+    vi.stubGlobal('CSS', { escape: (value: string) => value });
     vi.stubGlobal(
         'ResizeObserver',
         class {
@@ -43,7 +46,7 @@ vi.mock('@/stores/settings', async () => {
     const { ref } = await import('vue');
     return {
         useSettingsStore: () => ({
-            outputScrollBehavior: ref('follow_output'),
+            outputScrollBehavior: ref(scrollSettings.mode),
             initialize: async () => {},
         }),
     };
@@ -142,6 +145,33 @@ async function start() {
 }
 
 describe('given a conversation growing from the compact search bar', () => {
+    it.each(['auto', 'follow_output'])(
+        'user in %s mode starts an answer and only automatic reading reserves the window before work folds',
+        async (mode) => {
+            scrollSettings.mode = mode;
+            const { panel } = await start();
+            let processOpenAtReadingStart: string | undefined;
+            await panel.setProps({
+                onAutomaticReadingStart: () => {
+                    processOpenAtReadingStart = panel
+                        .get('[data-run-trigger]')
+                        .attributes('aria-expanded');
+                },
+            });
+            const messages = turn('first', false, false);
+            messages[1]!.parts.push({
+                id: 'answer',
+                type: 'text',
+                phase: 'final_answer',
+                content: 'Here is the answer',
+            });
+            await panel.setProps({ messages });
+
+            expect(processOpenAtReadingStart).toBe(mode === 'auto' ? 'true' : undefined);
+            expect(panel.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        }
+    );
+
     it('user keeps an opened thought and its reading position while sending a follow-up and receiving the next answer', async () => {
         const fixture = createAgentWindowFixture();
         const stream = streamingResponse();

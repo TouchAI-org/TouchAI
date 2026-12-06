@@ -893,6 +893,88 @@ describe('useSearchWindowResize', () => {
         mounted.unmount();
     });
 
+    it('user starts reading an automatic answer and keeps the work height until the answer outgrows it', async () => {
+        const sessionId = ref<number | null>(null);
+        const measured = createMeasuredElement(480);
+        const { mounted, target } = await mount({ sessionId, sessionCount: ref(2) });
+        try {
+            await flushLifecycle();
+            target.value = measured.element;
+            await flushLifecycle();
+            await mounted.result.remeasureTargetHeight();
+            expect(mounted.result.currentHeight.value).toBe(480);
+
+            // The answer phase begins before the process body is folded away.
+            mounted.result.retainConversationHeight();
+            measured.setHeight(180);
+            await mounted.result.remeasureTargetHeight();
+            expect(mounted.result.currentHeight.value).toBe(480);
+
+            sessionId.value = 1;
+            measured.setHeight(320);
+            await flushLifecycle();
+            await mounted.result.remeasureTargetHeight();
+            expect(mounted.result.currentHeight.value).toBe(480);
+
+            measured.setHeight(590);
+            await mounted.result.remeasureTargetHeight();
+            expect(mounted.result.currentHeight.value).toBe(590);
+
+            mounted.result.retainConversationHeight();
+            measured.setHeight(220);
+            await mounted.result.remeasureTargetHeight();
+            expect(mounted.result.currentHeight.value).toBe(590);
+
+            sessionId.value = 2;
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(220);
+
+            mounted.result.retainConversationHeight();
+            measured.setHeight(60);
+            await mounted.result.collapseSessionToIdle();
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(60);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user keeps the conversation height while editing and still fits a smaller display', async () => {
+        const measured = createMeasuredElement(480);
+        const input = createMeasuredElement(60);
+        const { mounted, target } = await mount({
+            inputArea: ref(input.element),
+            sessionCount: ref(2),
+        });
+        try {
+            await flushLifecycle();
+            target.value = measured.element;
+            await flushLifecycle();
+            mounted.result.retainConversationHeight();
+            measured.setHeight(180);
+            input.setHeight(120);
+            for (const observer of ResizeObserverMock.instances) {
+                if (!observer.disconnected && observer.observed.includes(input.element))
+                    observer.emit(input.element);
+            }
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(540);
+
+            measured.setHeight(600);
+            await mounted.result.remeasureTargetHeight();
+            mounted.result.retainConversationHeight();
+            currentMonitorMock.mockResolvedValue({
+                workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 640 } },
+            });
+            measured.setHeight(180);
+            await mounted.result.syncWindowState();
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(448);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
     it('user gets the full native host height as soon as content grows', async () => {
         const measured = createMeasuredElement(60);
         const { mounted, target } = await mount();

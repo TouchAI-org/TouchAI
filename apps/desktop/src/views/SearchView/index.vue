@@ -842,6 +842,7 @@
         allowLogicalPanelHeightResize,
         toggleMaximize: toggleMaximizeBase,
         syncWindowState: syncSearchWindowState,
+        retainConversationHeight,
         remeasureTargetHeight,
         measureTargetHeight,
         prepareImagePreview,
@@ -875,6 +876,7 @@
         overlayRequiredViewportHeight,
         intrinsicHeightMeasurementPending: quickSearchRevealPending,
         sessionCount: computed(() => sessionHistory.value.length),
+        sessionId: currentSessionId,
         quickSearchOpen,
         skillAutocompleteOpen,
         defaultSize: searchWindowDefaultSize,
@@ -3314,6 +3316,7 @@
                                     @pending-action="handlePendingMessageAction"
                                     @reorder-pending-messages="handlePendingMessagesReorder"
                                     @content-resize="handleConversationContentResize"
+                                    @automatic-reading-start="retainConversationHeight"
                                     @latest-content-visibility-change="
                                         handleLatestContentVisibilityChange
                                     "
