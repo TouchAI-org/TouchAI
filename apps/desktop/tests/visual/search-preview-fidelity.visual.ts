@@ -10,6 +10,7 @@ test('user watching a tool sees its title sweep until reduced motion is enabled'
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(showcase);
     const title = page.getByText('run_command', { exact: true });
+    await expect(title).toBeVisible({ timeout: 20_000 });
     await expect(title).toHaveCSS('animation-name', 't-text-shimmer');
     await expect(title).toHaveCSS('background-clip', 'text');
     await expect(page.getByText('read_file', { exact: true })).toHaveCSS('animation-name', 'none');
@@ -56,6 +57,31 @@ test('user given a short tool summary sees its duration follow the text', async 
         expect(layout.gap).toBeLessThanOrEqual(8);
         expect(layout.emptySpaceAfterTail).toBeGreaterThan(16);
     }
+});
+
+test('user reading a tool activity sees its icon centered on the text', async ({ page }) => {
+    await page.goto(
+        '/iframe.html?id=components-tool-activity-header--icon-and-summary&viewMode=story'
+    );
+    const line = page.locator('.tool-call-log-line');
+    await expect(line).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    const layout = await line.evaluate((element) => {
+        const icon = element.querySelector<SVGElement>('.tool-call-log-icon svg')!;
+        const text = element.querySelector<HTMLElement>('.tool-call-log-content')!;
+        const textRange = document.createRange();
+        textRange.selectNodeContents(text);
+
+        const iconRect = icon.getBoundingClientRect();
+        const textRect = textRange.getBoundingClientRect();
+        return {
+            iconCenter: iconRect.top + iconRect.height / 2,
+            textCenter: textRect.top + textRect.height / 2,
+        };
+    });
+
+    expect(Math.abs(layout.iconCenter - layout.textCenter)).toBeLessThanOrEqual(1);
 });
 
 test('user given a long search summary sees the engine and duration stay visible', async ({

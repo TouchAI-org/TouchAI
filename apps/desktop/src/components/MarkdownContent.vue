@@ -11,27 +11,28 @@
         @click="handleMarkdownClick"
         @copy="handleMarkdownCopy"
     >
-        <!-- markstream 1.0.6 can observe an overflowing pre as its own scroll root,
-             leaving visible long code blocks stuck in the loading fallback. -->
         <MarkdownRender
             :key="markdownRenderKey"
+            mode="chat"
             :custom-id="privacyMarkdown.hasAnnotations ? 'touchai-privacy' : 'touchai'"
-            :nodes="renderedNodes"
+            :custom-markdown-it="customizeMarkstreamMarkdownParser"
+            :content="preparsedMarkdown ? undefined : markdownParseInput.content"
+            :nodes="preparsedMarkdown ? renderedNodes : undefined"
             :final="props.final"
             :is-dark="false"
             :themes="codeBlockThemes"
             :code-block-light-theme="codeBlockLightTheme"
             :code-block-dark-theme="codeBlockDarkTheme"
-            :code-block-monaco-options="codeBlockMonacoOptions"
+            :code-block-options="codeBlockOptions"
             :viewport-priority="false"
             :render-code-blocks-as-pre="renderCodeBlocksAsPre"
             :max-live-nodes="maxLiveNodes"
-            :batch-rendering="true"
-            :initial-render-batch-size="24"
-            :render-batch-size="16"
-            :render-batch-delay="8"
-            :render-batch-budget-ms="6"
-            :typewriter="isTypewriterEnabled"
+            :batch-rendering="false"
+            :typewriter="typewriterMode"
+            :smooth-streaming="'auto'"
+            :smooth-streaming-options="smoothStreamingOptions"
+            :parse-coalesce-ms="props.parseCoalesceMs"
+            :fade="false"
             :code-block-props="codeBlockProps"
             :virtual-scroll="virtualScrollOptions"
         />
@@ -110,6 +111,7 @@
     };
 
     function configureMarkstreamLabels(locale: string): void {
+        applyMarkdownBasePlugins();
         const isEnglish = locale === 'en-US';
         setDefaultI18nMap(
             (isEnglish ? markstreamEnI18nMap : markstreamZhI18nMap) as unknown as Parameters<
@@ -122,7 +124,7 @@
         languageMap.mermaid = isEnglish ? 'Diagram' : '流程图';
     }
 
-    function getTouchAiMarkdownParser(final = false): MarkdownIt {
+    function ensureMarkdownConfigured(): void {
         if (!isConfigured) {
             // 与具体组件无关的基础插件（emoji / katex / mermaid）在模块级注册一次。
             applyMarkdownBasePlugins();
@@ -144,14 +146,27 @@
             });
             isConfigured = true;
         }
+    }
 
+    /**
+     * Markstream 2.x passes its base MarkdownIt instance to this callback.
+     * Return the configured TouchAI parser instead of treating that object as
+     * the legacy boolean `final` argument.
+     */
+    function customizeMarkstreamMarkdownParser(): MarkdownIt {
+        ensureMarkdownConfigured();
+        return streamingMarkdownParser;
+    }
+
+    function getTouchAiMarkdownParser(final = false): MarkdownIt {
+        ensureMarkdownConfigured();
         return final ? finishedMarkdownParser : streamingMarkdownParser;
     }
 </script>
 
 <script setup lang="ts">
     import MarkdownRender, {
-        type CodeBlockMonacoOptions,
+        type CodeBlockOptions,
         type ParsedNode,
         parseMarkdownToStructure,
     } from 'markstream-vue';
@@ -183,7 +198,7 @@
     const props = withDefaults(defineProps<Props>(), {
         variant: 'default',
         final: true,
-        parseCoalesceMs: 50,
+        parseCoalesceMs: 16,
         privacyAnnotations: () => [],
     });
 
@@ -287,6 +302,9 @@
         locale: locale.value,
     }));
     const markdownRenderKey = computed(() => `${markdownParseInput.value.locale}:${props.variant}`);
+    const preparsedMarkdown = computed(
+        () => privacyMarkdown.value.hasAnnotations || props.parseCoalesceMs <= 0
+    );
 
     // 外层滚动 owner 由会话面板 provide；只有存在时才启用 markstream 的虚拟适配，
     // 避免渲染器把溢出的 pre 误判为自己的滚动根；独立使用（设置页等）保持原样。
@@ -340,8 +358,15 @@
     // 流式追加时合并解析窗口：一个窗口内只重新解析一次，而不是每个 chunk 都全量解析。
     // 终态、首次渲染、空内容与显式关闭合并时立即解析，保证最终态与测试确定性。
     watch(
-        markdownParseInput,
-        (input) => {
+        [markdownParseInput, preparsedMarkdown],
+        ([input, usePreparsedNodes]) => {
+            if (!usePreparsedNodes) {
+                cancelParseCoalesce();
+                nodes.value = [];
+                renderedNodes.value = [];
+                return;
+            }
+
             const coalesceMs = props.parseCoalesceMs;
             if (coalesceMs <= 0 || input.final || nodes.value.length === 0) {
                 parseImmediately();
@@ -380,7 +405,15 @@
             containsLongCodeBlock(props.content, LONG_CODE_BLOCK_STREAMING_THRESHOLD)
     );
 
-    const isTypewriterEnabled = computed(() => props.variant !== 'reasoning');
+    const typewriterMode = computed<false | 'precise'>(() =>
+        props.variant === 'reasoning' ? false : 'precise'
+    );
+
+    const smoothStreamingOptions = Object.freeze({
+        maxCommitFps: 60,
+        maxCharsPerCommit: 8,
+        flushOnFinish: true,
+    });
 
     const codeBlockProps = Object.freeze({
         showHeader: true,
@@ -390,24 +423,19 @@
         showFontSizeButtons: false,
     });
 
-    // The prop name is retained by markstream, but 1.0.6 forwards it to stream-diffs.
-    // Keep the old code typography instead of inheriting the new renderer defaults.
-    const codeBlockMonacoOptions = computed<CodeBlockMonacoOptions>(() => ({
+    const codeBlockOptions = computed<CodeBlockOptions>(() => ({
         fontSize: 14,
         lineHeight: 19,
         fontFamily: "Consolas, 'Courier New', monospace",
         // Preserve source newlines; long code lines use the TouchAI horizontal scrollbar.
-        wordWrap: 'off',
-        diffWordWrap: 'off',
+        overflow: 'scroll',
         unsafeCSS: codeSurfaceStyles,
-        glyphMargin: false,
-        autoScrollInitial: !props.final,
     }));
 
     const codeBlockLightTheme = 'one-light';
     const codeBlockDarkTheme = 'one-dark-pro';
     // stream-diffs interprets this tuple as [dark, light], not an unordered theme list.
-    const codeBlockThemes = [codeBlockDarkTheme, codeBlockLightTheme];
+    const codeBlockThemes = [codeBlockDarkTheme, codeBlockLightTheme] as const;
     const clipboardBlockTags = new Set([
         'address',
         'article',

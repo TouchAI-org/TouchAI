@@ -245,6 +245,89 @@ describe('given a conversation growing from the compact search bar', () => {
         expect(viewport.scrollTop).toBe(360);
     });
 
+    it('user sees the reserved reading space released when smooth positioning settles without a scrollend event', async () => {
+        const { panel, viewport } = await startAutomaticReading({ deferSmooth: true });
+        const content = panel.get('[role="log"]').element;
+        vi.spyOn(content, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, 0, 700, 200)
+        );
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'Answer',
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+
+        expect(
+            Number.parseFloat(viewport.style.getPropertyValue('--reading-scroll-room'))
+        ).toBeGreaterThan(320);
+        viewport.scrollTop = 120;
+        viewport.dispatchEvent(new Event('scroll'));
+
+        await vi.waitFor(
+            () => expect(viewport.style.getPropertyValue('--reading-scroll-room')).toBe('320px'),
+            { timeout: 1_000 }
+        );
+    });
+
+    it('user interrupts before automatic positioning is measured and keeps only the scroll range they need', async () => {
+        const { panel, viewport } = await startAutomaticReading({ deferSmooth: true });
+        const content = panel.get('[role="log"]').element;
+        vi.spyOn(content, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, 0, 700, 200)
+        );
+        const querySelector = viewport.querySelector.bind(viewport);
+        vi.spyOn(viewport, 'querySelector').mockImplementation((selector: string) =>
+            selector.includes('data-message-id') ? null : querySelector(selector)
+        );
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'Answer',
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+
+        expect(viewport.style.getPropertyValue('--reading-scroll-room')).toBe('1200px');
+        viewport.scrollTop = 120;
+        viewport.dispatchEvent(new Event('scroll'));
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+        await flushPromises();
+
+        expect(viewport.style.getPropertyValue('--reading-scroll-room')).toBe('320px');
+    });
+
+    it('user interrupts a running smooth position and releases its reservation without a scrollend event', async () => {
+        const { panel, viewport, scrollRequests } = await startAutomaticReading({
+            deferSmooth: true,
+        });
+        const content = panel.get('[role="log"]').element;
+        vi.spyOn(content, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, 0, 700, 200)
+        );
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'Answer',
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+        expect(scrollRequests.at(-1)).toEqual({ top: 120, behavior: 'smooth' });
+
+        viewport.scrollTop = 480;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+        await flushPromises();
+
+        expect(viewport.style.getPropertyValue('--reading-scroll-room')).toBe('680px');
+    });
+
     it('user starts the scroll animation from the existing position when folding removes most of the content', async () => {
         const { panel, viewport, scrollRequests } = await startAutomaticReading({
             deferSmooth: true,

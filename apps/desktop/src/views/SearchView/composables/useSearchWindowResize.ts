@@ -27,6 +27,7 @@ import {
     ensureWindowRestoredFromMaximized,
     resolveAutoSessionPanelHeight,
     resolveEffectiveWindowMaximized,
+    resolveImagePreviewPanelHeight,
     resolveSearchWindowDefaultSizeApplyAction,
     resolveSearchWindowHeightPolicy,
     resolveSearchWindowMeasuredHeight,
@@ -131,7 +132,11 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         })
     );
     const minimumPanelHeight = computed(() =>
-        Math.max(SEARCH_PANEL_MIN_HEIGHT, options.defaultSize.value.height)
+        Math.max(
+            SEARCH_PANEL_MIN_HEIGHT,
+            options.defaultSize.value.height,
+            options.imagePreviewOpen?.value ? SEARCH_IMAGE_PREVIEW_MIN_HEIGHT : 0
+        )
     );
     const panelViewportHeight = computed(() =>
         workAreaHeight.value === null
@@ -168,6 +173,13 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                           : workAreaHeight.value / scaleFactor()
                   )
               )
+    );
+    const imagePreviewPanelHeight = computed(() =>
+        resolveImagePreviewPanelHeight({
+            minimumHeight: minimumPanelHeight.value,
+            availableHeight: availablePanelHeight.value,
+            fallbackHeight: Math.max(currentHeight.value || 0, options.defaultSize.value.height),
+        })
     );
     const searchWindowHeightMode = ref<SearchWindowHeightMode>(SearchWindowHeightMode.Auto);
     const searchWindowResizeConstraintsReady = ref(false);
@@ -714,7 +726,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                             panelLeft.value = null;
                             restorePanelFrame = null;
                         }
-                        await syncSearchWindowMinSizeConstraints();
+                        await syncSearchWindowMinSizeConstraints(commitOptions.reset);
                         if (!isCurrentGeometry(generation)) return false;
                         // Keep the old card visible until the OS can paint the full transition envelope.
                         await nextTick();
@@ -798,7 +810,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             (Number.parseFloat(style?.borderTopWidth ?? '') || 0) +
             (Number.parseFloat(style?.borderBottomWidth ?? '') || 0);
         const contentHeight = options.imagePreviewOpen?.value
-            ? Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT)
+            ? imagePreviewPanelHeight.value
             : Math.max(
                   (options.measureContentHeight?.(el) ?? measureContentHeight(el)) + borderHeight,
                   retainedConversationHeight > 0
@@ -810,7 +822,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             contentHeight,
             compactHeight: options.defaultSize.value.height,
             maxHeight: options.imagePreviewOpen?.value
-                ? Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT)
+                ? imagePreviewPanelHeight.value
                 : autoPanelMaxHeight.value,
         });
 
@@ -966,7 +978,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         lastAllowHeightOverride = allowHeightOverride;
     }
 
-    async function syncSearchWindowMinSizeConstraints() {
+    async function syncSearchWindowMinSizeConstraints(force = false) {
         if (!options.ready.value) return;
 
         const defaultSize = options.defaultSize.value;
@@ -974,11 +986,11 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             defaultWidth: defaultSize.width,
             defaultHeight: defaultSize.height,
             hasManagedPanel: searchWindowHeightPolicy.value.hasManagedPanel,
-            autoHeightFloor: Math.max(defaultSize.height, currentHeight.value || 0),
+            autoHeightFloor: minimumPanelHeight.value,
         });
         const constraintsKey = JSON.stringify(constraints);
 
-        if (lastResizeConstraintsKey === constraintsKey) {
+        if (!force && lastResizeConstraintsKey === constraintsKey) {
             searchWindowResizeConstraintsReady.value = true;
             return;
         }
@@ -1020,10 +1032,9 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
 
     async function prepareImagePreview() {
         if (effectiveWindowMaximized.value) return;
-        const committed = await commitPanelHeight(
-            Math.max(currentHeight.value, SEARCH_IMAGE_PREVIEW_MIN_HEIGHT),
-            { respectManualOverride: false }
-        );
+        const committed = await commitPanelHeight(imagePreviewPanelHeight.value, {
+            respectManualOverride: false,
+        });
         if (!committed) throw new Error('Image preview viewport could not be reserved');
         await cardAnimation.value?.finished.catch(() => undefined);
     }
@@ -1784,6 +1795,10 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         allowLogicalPanelHeightResize: computed(
             () => searchWindowHeightPolicy.value.allowHeightOverride
         ),
+        minimumLogicalPanelSize: computed<LogicalSearchPanelSize>(() => ({
+            width: options.defaultSize.value.width,
+            height: minimumPanelHeight.value,
+        })),
         toggleMaximize,
         syncWindowState,
         retainConversationHeight,

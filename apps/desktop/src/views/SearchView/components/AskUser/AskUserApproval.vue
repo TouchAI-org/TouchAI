@@ -39,12 +39,17 @@
 
     function ownsKeyFromGlobalScope(event: KeyboardEvent): boolean {
         const target = event.target;
+        const interactiveTarget =
+            target instanceof Element
+                ? target.closest(
+                      'button, input, textarea, select, a[href], [contenteditable="true"], [role="button"], [role="menuitem"], [role="option"]'
+                  )
+                : null;
+        if (interactiveTarget) return false;
         if (!(target instanceof HTMLElement) || target === root.value) return true;
         if (!root.value?.contains(target)) return true;
 
-        return !target.closest(
-            'button, input, textarea, select, a[href], [contenteditable="true"]'
-        );
+        return true;
     }
 
     function handleKey(event: KeyboardEvent) {

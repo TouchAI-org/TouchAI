@@ -112,6 +112,30 @@ function createOptions({
 }
 
 describe('useSearchKeyboard outside-click handling', () => {
+    it('user presses Enter on a focused control then keeps its native activation instead of submitting the draft', async () => {
+        const options = createOptions();
+        options.queryText.value = 'Keep this draft';
+        const mounted = await mountComposable(() => useSearchKeyboard(options));
+        const button = document.createElement('button');
+        document.body.appendChild(button);
+
+        try {
+            button.focus();
+            const event = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            button.dispatchEvent(event);
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(options.handleSubmit).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(button);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
     it('user given an open image preview when pressing Escape and Enter then leaves search and draft untouched', async () => {
         const options = { ...createOptions(), imagePreviewOpen: ref(true) };
         const mounted = await mountComposable(() => useSearchKeyboard(options));

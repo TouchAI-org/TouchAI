@@ -42,6 +42,7 @@ import {
     ensureWindowRestoredFromMaximized,
     resolveAutoSessionPanelHeight,
     resolveEffectiveWindowMaximized,
+    resolveImagePreviewPanelHeight,
     resolveSearchWindowDefaultSizeApplyAction,
     resolveSearchWindowHeightPolicy,
     resolveSearchWindowMeasuredHeight,
@@ -109,6 +110,28 @@ describe('resolveAutoSessionPanelHeight', () => {
                 conversationMaxHeight: 600,
             })
         ).toBe(672);
+    });
+});
+
+describe('resolveImagePreviewPanelHeight', () => {
+    it('user opening image preview from an expanded reply gets the full usable viewport', () => {
+        expect(
+            resolveImagePreviewPanelHeight({
+                minimumHeight: 420,
+                availableHeight: 888,
+                fallbackHeight: 660,
+            })
+        ).toBe(888);
+    });
+
+    it('user opening image preview before work-area geometry is ready keeps the controls usable', () => {
+        expect(
+            resolveImagePreviewPanelHeight({
+                minimumHeight: 420,
+                availableHeight: Number.POSITIVE_INFINITY,
+                fallbackHeight: 240,
+            })
+        ).toBe(420);
     });
 });
 

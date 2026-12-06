@@ -184,7 +184,7 @@
     .tool-call-log-line {
         display: flex;
         min-width: 0;
-        align-items: baseline;
+        align-items: center;
         margin: 0;
         overflow: hidden;
         color: var(--color-text-tertiary);
@@ -217,7 +217,6 @@
         align-items: center;
         justify-content: center;
         color: inherit;
-        vertical-align: -0.15em;
     }
 
     .tool-call-log-content,

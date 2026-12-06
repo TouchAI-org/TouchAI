@@ -391,6 +391,7 @@
     });
     let navigationMeasurePending = false;
     let animatedNavigationTop: number | null = null;
+    let navigationScrollSettleTimer: ReturnType<typeof setTimeout> | null = null;
     let readingScrollRoom = 0;
     const { reducedMotion, windowVisible } = useMotion();
     const conversationToolbar = ref<{
@@ -410,6 +411,7 @@
     const scrollerId = useId();
     const showScrollToBottom = ref(false);
     const USER_MESSAGE_SCROLL_GAP = 12;
+    const NAVIGATION_SCROLL_SETTLE_MS = 240;
     const RAIL_PREVIEW_SOURCE_LENGTH = 320;
     const compactionAnnouncement = ref<ContextCompactionMessagePart['state']>();
 
@@ -721,7 +723,10 @@
             );
             if (animatedNavigationTop !== null && Math.abs(top - animatedNavigationTop) <= 1)
                 return;
-            if (Math.abs(top - viewport.scrollTop) <= 1) return;
+            if (Math.abs(top - viewport.scrollTop) <= 1) {
+                if (automatic) releaseNavigationScrollRoom();
+                return;
+            }
             if (!automatic) {
                 viewport.scrollTop = top;
                 return;
@@ -729,7 +734,8 @@
             const smooth = !reducedMotion.value && windowVisible.value;
             animatedNavigationTop = smooth ? top : null;
             viewport.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
-            if (!smooth) releaseNavigationScrollRoom();
+            if (smooth) scheduleNavigationScrollSettle();
+            else releaseNavigationScrollRoom();
         });
     }
 
@@ -741,16 +747,40 @@
         );
     }
 
-    function handleNavigationScrollEnd(): void {
+    function clearNavigationScrollSettleTimer(): void {
+        if (navigationScrollSettleTimer === null) return;
+        clearTimeout(navigationScrollSettleTimer);
+        navigationScrollSettleTimer = null;
+    }
+
+    function completeNavigationScroll(): void {
+        clearNavigationScrollSettleTimer();
         const viewport = scrollViewport.value;
-        if (
-            animatedNavigationTop === null ||
-            !viewport ||
-            Math.abs(viewport.scrollTop - animatedNavigationTop) > 1
-        )
-            return;
+        if (animatedNavigationTop === null || !viewport) return;
+        const top = animatedNavigationTop;
         animatedNavigationTop = null;
+        if (Math.abs(viewport.scrollTop - top) > 1) {
+            viewport.scrollTo({ top, behavior: 'instant' });
+        }
         releaseNavigationScrollRoom();
+    }
+
+    function scheduleNavigationScrollSettle(): void {
+        if (animatedNavigationTop === null) return;
+        clearNavigationScrollSettleTimer();
+        navigationScrollSettleTimer = setTimeout(
+            completeNavigationScroll,
+            NAVIGATION_SCROLL_SETTLE_MS
+        );
+    }
+
+    function handleNavigationScroll(): void {
+        if (animatedNavigationTop === null) return;
+        scheduleNavigationScrollSettle();
+    }
+
+    function handleNavigationScrollEnd(): void {
+        completeNavigationScroll();
     }
 
     function requiredReadingScrollRoom(top: number, contentHeight: number, viewport: HTMLElement) {
@@ -769,12 +799,13 @@
 
     function cancelNavigation(): void {
         navigationTarget.value = null;
+        clearNavigationScrollSettleTimer();
+        const viewport = scrollViewport.value;
         if (animatedNavigationTop !== null) {
             animatedNavigationTop = null;
-            const viewport = scrollViewport.value;
             viewport?.scrollTo({ top: viewport.scrollTop, behavior: 'instant' });
-            releaseNavigationScrollRoom();
         }
+        releaseNavigationScrollRoom();
     }
 
     function resetNavigation(): void {
@@ -874,6 +905,9 @@
     onMounted(async () => {
         scrollViewport.value = conversationScroller.value?.getViewportElement() ?? null;
         scrollViewport.value?.addEventListener('scrollend', handleNavigationScrollEnd);
+        scrollViewport.value?.addEventListener('scroll', handleNavigationScroll, {
+            passive: true,
+        });
         await settingsStore.initialize();
         await nextTick();
         if (followsOutput.value) {
@@ -886,6 +920,7 @@
     onBeforeUnmount(() => {
         resetNavigation();
         scrollViewport.value?.removeEventListener('scrollend', handleNavigationScrollEnd);
+        scrollViewport.value?.removeEventListener('scroll', handleNavigationScroll);
     });
 </script>
 

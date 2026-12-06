@@ -296,7 +296,7 @@ describe('useSearchWindowResize', () => {
         return { mounted, target, sessionCount, quickSearchOpen, ready };
     }
 
-    it('user given a compact window when opening and closing image preview then gets usable height and returns to the input', async () => {
+    it('user given a compact window when opening and closing image preview then gets the usable viewport and returns to the input', async () => {
         const imagePreviewOpen = ref(false);
         const content = createMeasuredElement(60);
         const { mounted, target } = await mount({ imagePreviewOpen });
@@ -305,7 +305,7 @@ describe('useSearchWindowResize', () => {
         try {
             imagePreviewOpen.value = true;
             await advanceMeasurementTimers();
-            expect(mounted.result.currentHeight.value).toBe(420);
+            expect(mounted.result.currentHeight.value).toBe(888);
             imagePreviewOpen.value = false;
             await advanceMeasurementTimers();
             expect(mounted.result.currentHeight.value).toBe(60);
@@ -330,13 +330,44 @@ describe('useSearchWindowResize', () => {
         try {
             imagePreviewOpen.value = true;
             await advanceMeasurementTimers();
-            expect(mounted.result.currentHeight.value).toBe(420);
+            expect(mounted.result.currentHeight.value).toBe(888);
             imagePreviewOpen.value = false;
             await flushLifecycle();
             expect(lastCommit()).toMatchObject({
                 to: { height: 240 },
                 auto: false,
                 respectManualOverride: false,
+            });
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user given an already expanded reply when opening image preview then gets a taller viewport and keeps its resize minimum', async () => {
+        const imagePreviewOpen = ref(false);
+        const content = createMeasuredElement(600);
+        const { mounted, target } = await mount({
+            imagePreviewOpen,
+            sessionCount: ref(1),
+        });
+        target.value = content.element;
+        await flushLifecycle();
+        nativeMock.window.getSearchWindowState.mockResolvedValue(
+            createWindowState({ currentHeight: 600 })
+        );
+        await mounted.result.syncWindowState();
+
+        try {
+            expect(mounted.result.minimumLogicalPanelSize.value).toEqual({
+                width: 750,
+                height: 60,
+            });
+            imagePreviewOpen.value = true;
+            await advanceMeasurementTimers();
+            expect(mounted.result.currentHeight.value).toBe(888);
+            expect(mounted.result.minimumLogicalPanelSize.value).toEqual({
+                width: 750,
+                height: 420,
             });
         } finally {
             mounted.unmount();

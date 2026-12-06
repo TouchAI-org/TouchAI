@@ -77,9 +77,6 @@
         --markstream-code-fallback-bg: var(--touchai-code-body-bg);
         --markstream-code-fallback-fg: var(--color-code-foreground);
         --markstream-code-fallback-selection-bg: var(--color-selection-bg);
-        --vscode-editor-background: var(--touchai-code-body-bg);
-        --vscode-editor-foreground: var(--color-code-foreground);
-        --vscode-editor-selectionBackground: var(--color-selection-bg);
     }
 
     .touchai-markdown .code-block-header {
@@ -151,20 +148,6 @@
         --diffs-bg-context-gutter: var(--touchai-code-body-bg);
         --diffs-fg-number: var(--color-text-tertiary);
         --diffs-gap-block: 0px;
-    }
-
-    .touchai-markdown .code-block-container .monaco-editor,
-    .touchai-markdown .code-block-container .monaco-editor-background {
-        background-color: var(--touchai-code-body-bg) !important;
-    }
-
-    .touchai-markdown .code-block-container .monaco-editor .margin,
-    .touchai-markdown .code-block-container .monaco-editor .margin-view-overlays {
-        background-color: var(--touchai-code-body-bg) !important;
-    }
-
-    .touchai-markdown .code-block-container .monaco-editor .line-numbers {
-        color: var(--color-text-tertiary) !important;
     }
 
     .touchai-markdown .table-node th :where(figure, picture, .placeholder-layer),

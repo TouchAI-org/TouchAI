@@ -1215,6 +1215,18 @@ export function createSearchKeydownHandler(
             return;
         }
 
+        // Enter and Space activate focused controls natively. Returning here
+        // prevents the page-level submit shortcut from swallowing that action.
+        if (
+            ['Enter', ' '].includes(event.key) &&
+            event.target instanceof Element &&
+            event.target.closest(
+                'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="menuitem"], [role="option"]'
+            )
+        ) {
+            return;
+        }
+
         if (event.isComposing || event.keyCode === 229) return;
         const privacyTrigger =
             event.target instanceof HTMLElement &&

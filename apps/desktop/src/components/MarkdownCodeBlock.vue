@@ -5,11 +5,7 @@
     import { Button } from '@components/ui/button';
     import { CodeBlock } from '@components/ui/code-block';
     import { CopyButton } from '@components/ui/copy-button';
-    import {
-        type CodeBlockMonacoOptions,
-        CodeBlockNode,
-        type CodeBlockNodeProps,
-    } from 'markstream-vue';
+    import { CodeBlockNode, type CodeBlockNodeProps, type CodeBlockOptions } from 'markstream-vue';
     import { computed, onUnmounted, ref } from 'vue';
 
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
@@ -29,25 +25,25 @@
             showHeader?: boolean;
             showCopyButton?: boolean;
             showCollapseButton?: boolean;
-            monacoOptions?: CodeBlockMonacoOptions;
+            codeBlockOptions?: CodeBlockOptions;
         }>(),
         {
             showHeader: true,
             showCopyButton: true,
             showCollapseButton: true,
-            monacoOptions: undefined,
+            codeBlockOptions: undefined,
         }
     );
     const collapsed = ref(false);
     const expanded = ref(false);
     const lineCount = computed(() => props.node.code.split('\n').length);
     const longCode = computed(() => lineCount.value > 80);
-    const rendererOptions = computed<CodeBlockMonacoOptions>(() => ({
-        ...props.monacoOptions,
+    const rendererOptions = computed<CodeBlockOptions>(() => ({
+        ...props.codeBlockOptions,
         // Ordinary code follows the document. Only a labelled long preview is bounded.
-        MAX_HEIGHT:
+        maxHeight:
             (longCode.value && !expanded.value ? 40 : lineCount.value + 4) *
-            Number(props.monacoOptions?.lineHeight ?? 19),
+            Number(props.codeBlockOptions?.lineHeight ?? 19),
     }));
     let disposed = false;
 
@@ -129,7 +125,7 @@
             <CodeBlockNode
                 v-bind="$attrs"
                 :node="node"
-                :monaco-options="rendererOptions"
+                :code-block-options="rendererOptions"
                 :show-header="false"
                 :show-copy-button="false"
             />

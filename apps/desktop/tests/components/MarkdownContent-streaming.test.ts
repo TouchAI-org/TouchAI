@@ -9,7 +9,20 @@ vi.mock('markstream-vue', async (importOriginal) => {
         parseMarkdownToStructure: vi.fn(original.parseMarkdownToStructure),
         default: {
             name: 'MarkdownRender',
-            props: ['nodes', 'final', 'renderCodeBlocksAsPre'],
+            props: [
+                'content',
+                'nodes',
+                'final',
+                'mode',
+                'customMarkdownIt',
+                'renderCodeBlocksAsPre',
+                'smoothStreaming',
+                'smoothStreamingOptions',
+                'typewriter',
+                'fade',
+                'batchRendering',
+                'parseCoalesceMs',
+            ],
             template: '<div />',
         },
     };
@@ -17,6 +30,8 @@ vi.mock('markstream-vue', async (importOriginal) => {
 vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
 
 import MarkdownContent from '@components/MarkdownContent.vue';
+
+import { streamingMarkdownParser } from '@/utils/markdown/parserSetup';
 
 const mathSource =
     '用两�?`$$` 包裹：\n\n' +
@@ -228,12 +243,55 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
+    it('user sees plain streaming text paced by the renderer instead of waiting for local parse batches', () => {
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Streaming answer', final: false },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+        try {
+            expect(renderer.props('content')).toBe('Streaming answer');
+            expect(renderer.props('nodes')).toBeUndefined();
+            expect(renderer.props('mode')).toBe('chat');
+            const customizeParser = renderer.props('customMarkdownIt') as (
+                markdown: unknown
+            ) => unknown;
+            expect(customizeParser({})).toBe(streamingMarkdownParser);
+            expect(renderer.props('smoothStreaming')).toBe('auto');
+            expect(renderer.props('typewriter')).toBe('precise');
+            expect(renderer.props('fade')).toBe(false);
+            expect(renderer.props('batchRendering')).toBe(false);
+            expect(renderer.props('parseCoalesceMs')).toBe(16);
+            expect(renderer.props('smoothStreamingOptions')).toMatchObject({
+                maxCommitFps: 60,
+                maxCharsPerCommit: 8,
+                flushOnFinish: true,
+            });
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
     it('coalesces non-final content updates into one parse per window', async () => {
         vi.useFakeTimers();
         vi.mocked(parseMarkdownToStructure).mockClear();
         try {
             const wrapper = mount(MarkdownContent, {
-                props: { content: 'first', final: false },
+                props: {
+                    content: 'first',
+                    final: false,
+                    parseCoalesceMs: 80,
+                    privacyAnnotations: [
+                        {
+                            start: 0,
+                            end: 5,
+                            original: 'first',
+                            placeholder: '[EMAIL]',
+                            kind: 'email',
+                            messageId: 'test',
+                            textHash: 'test',
+                        },
+                    ],
+                },
             });
             // 首次渲染立即解析，用户不必等合并窗口。
             expect(parseMarkdownToStructure).toHaveBeenCalledTimes(1);

@@ -222,6 +222,34 @@ describe('when a tool needs the user to approve a command', () => {
         wrapper.unmount();
     });
 
+    it('user presses Enter on an unrelated focused control then the approval leaves its native activation untouched', async () => {
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        const button = document.createElement('button');
+        document.body.appendChild(button);
+        button.focus();
+        store.enqueueApproval(
+            createApprovalPayload('outside-control', { keyboardApproveDelayMs: 0 }),
+            resolve
+        );
+
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+
+        const event = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        button.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(resolve).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(button);
+
+        wrapper.unmount();
+    });
+
     it('user gets the command run when choosing to approve it', async () => {
         const store = useAskUserStore();
         const resolve = vi.fn();

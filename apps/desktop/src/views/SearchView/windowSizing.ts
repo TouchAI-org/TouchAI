@@ -58,6 +58,12 @@ export interface SearchWindowResizeConstraints {
     maxHeight: number | null;
 }
 
+export interface ImagePreviewPanelHeightInput {
+    minimumHeight: number;
+    availableHeight: number;
+    fallbackHeight: number;
+}
+
 export type SearchWindowDefaultSizeApplyAction =
     | 'skip'
     | 'reset_idle_bounds'
@@ -170,6 +176,28 @@ export function resolveSearchWindowMinimumSize(
         minHeight: height,
         maxHeight: input.hasManagedPanel ? null : input.defaultHeight,
     };
+}
+
+/**
+ * Open the image viewer into the usable panel viewport.
+ *
+ * The minimum keeps controls usable on short displays. Once a work area is
+ * known, the preview claims that space so opening it increases an already
+ * expanded conversation instead of leaving the card unchanged.
+ */
+export function resolveImagePreviewPanelHeight(input: ImagePreviewPanelHeightInput) {
+    const minimumHeight = Math.max(
+        0,
+        Math.ceil(Number.isFinite(input.minimumHeight) ? input.minimumHeight : 60)
+    );
+    if (Number.isFinite(input.availableHeight)) {
+        return Math.max(minimumHeight, Math.floor(input.availableHeight));
+    }
+
+    return Math.max(
+        minimumHeight,
+        Math.ceil(Number.isFinite(input.fallbackHeight) ? input.fallbackHeight : minimumHeight)
+    );
 }
 
 /**
