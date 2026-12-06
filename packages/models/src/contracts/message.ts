@@ -1,5 +1,6 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
+import type { ModelAssetReference, ModelMedia } from './operations';
 import type { ReasoningOption, SelectableReasoningLevel } from './reasoning';
 
 export type MediaTransportMode =
@@ -50,6 +51,7 @@ interface MediaInput {
 export type AiContentPart =
     | { type: 'text'; text: string }
     | { type: 'reasoning'; text: string; providerOptions?: Record<string, JsonObject> }
+    | { type: 'asset'; asset: ModelAssetReference; providerOptions?: Record<string, JsonObject> }
     | (MediaInput & { type: 'image'; kind: 'image'; data: string })
     | (MediaInput & {
           type: 'file';
@@ -78,6 +80,8 @@ export interface AiMessage {
  * 单次模型请求的标准化输入。
  */
 export interface AiRequestOptions {
+    /** Host explicitly opts in after implementing media publication and replay. */
+    acceptsMediaOutput?: boolean;
     model: string;
     messages: AiMessage[];
     /** Opaque conversation routing hint; never contains prompt content. */
@@ -98,6 +102,7 @@ export interface AiRequestOptions {
 }
 
 export interface AiStreamChunk {
+    media?: ModelMedia;
     content: string;
     reasoning?: string;
     /** 保留 provider 的思考边界，避免用整个消息的流式状态推断。 */
@@ -205,6 +210,8 @@ export function addAiUsage(left: AiUsage, right: AiUsage): AiUsage {
  * 非流式调用的标准响应。
  */
 export interface AiResponse {
+    /** Ordered projection for native image replies. Text-only callers keep content. */
+    parts?: ({ type: 'text'; text: string } | { type: 'media'; media: ModelMedia })[];
     content: string;
     /** @deprecated 用 usage 代替 */
     tokensUsed?: number;

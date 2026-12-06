@@ -622,6 +622,11 @@ export const zhToEnTextMap = {
         'The current model does not support files. Remove unsupported attachments or switch models.',
     '当前模型不支持图片/文件输入，请选择合适模型继续。':
         'The current model does not support image or file input. Choose a compatible model to continue.',
+    '当前版本的 TouchAI 无法显示此模型输出。':
+        'This version of TouchAI cannot display this model output.',
+    '该连接不支持此模型操作。': 'This connection does not support this model operation.',
+    '模型返回的数据无效。': 'The model returned invalid data.',
+    '决策模型拒绝回答。': 'The decision model declined to answer.',
     该模型不支持图片: 'This model does not support images.',
     该模型不支持文件: 'This model does not support files.',
     '（当前模型不支持图片）': ' (current model does not support images)',

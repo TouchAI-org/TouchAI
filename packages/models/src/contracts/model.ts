@@ -1,6 +1,6 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-export type ProviderDriver =
+export type LanguageProviderDriver =
     | 'openai'
     | 'openai-compatible'
     | 'anthropic'
@@ -14,6 +14,8 @@ export type ProviderDriver =
     | 'zhipu'
     | 'mimo';
 
+export type ProviderDriver = LanguageProviderDriver | 'typesafe' | 'cohere';
+
 export interface ModelModalities {
     input: string[];
     output: string[];
@@ -22,6 +24,7 @@ export interface ModelModalities {
 import type { AiError } from './errors';
 import type { AiRequestOptions, AiResponse, AiStreamChunk } from './message';
 import type { MediaTransportMode } from './message';
+import type { ModelOperationCapabilities, ModelOperations } from './operations';
 import type { ReasoningMode, ReasoningOption, ReasoningProtocol } from './reasoning';
 
 /**
@@ -31,6 +34,8 @@ import type { ReasoningMode, ReasoningOption, ReasoningProtocol } from './reason
  * provider 与 adapter 不感知模型表结构。
  */
 export interface ModelCapabilities {
+    /** Missing operations are unknown, not inferred from a model name or modality. */
+    operations?: ModelOperationCapabilities;
     contextLimit?: number;
     outputLimit?: number;
     modalities?: ModelModalities;
@@ -44,7 +49,7 @@ export interface ModelCapabilities {
 export interface ModelInfo {
     id: string;
     name: string;
-    /** 上游 /models 声明的能力（如有），刷新模型时优先于 models.dev 兜底值。 */
+    /** Upstream declarations or official SDK catalog metadata; unknown fields stay absent. */
     capabilities?: ModelCapabilities;
 }
 
@@ -88,10 +93,11 @@ export interface ProviderAttachmentCapabilities {
 export interface AiProvider {
     readonly name: string;
     readonly driver: ProviderDriver;
+    readonly operations?: Readonly<ModelOperations>;
     request(options: AiRequestOptions): Promise<AiResponse>;
     stream(options: AiRequestOptions): AsyncGenerator<AiStreamChunk, void, unknown>;
     testConnection(): Promise<boolean>;
-    listModels(): Promise<ModelInfo[]>;
+    listModels(options?: { includeNonLanguage?: boolean }): Promise<ModelInfo[]>;
     getApiTargets(): ProviderApiTargets;
     dispose(): void;
     classifyError?(error: unknown): AiError | null;

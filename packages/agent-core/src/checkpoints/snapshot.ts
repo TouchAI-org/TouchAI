@@ -26,9 +26,10 @@ export function snapshotMessages(messages: readonly AgentMessage[]): AgentMessag
 
 export function snapshotParts(parts: readonly OutputPart[]): OutputPart[] {
     return parts
-        .filter((part) => part.content || part.type === 'reasoning')
+        .filter((part) => part.type === 'media' || part.content || part.type === 'reasoning')
         .map((part) => ({
             ...part,
+            ...(part.type === 'media' ? { asset: snapshotValue(part.asset) } : {}),
             ...(part.providerOptions
                 ? { providerOptions: snapshotValue(part.providerOptions) }
                 : {}),

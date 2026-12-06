@@ -24,7 +24,9 @@
         "./providers/anthropic-compatible": "./src/providers/anthropic-compatible.ts",
         "./providers/openai": "./src/providers/openai.ts",
         "./providers/minimax": "./src/providers/minimax.ts",
-        "./providers/moonshot": "./src/providers/moonshot.ts"
+        "./providers/moonshot": "./src/providers/moonshot.ts",
+        "./providers/typesafe": "./src/providers/typesafe.ts",
+        "./providers/cohere": "./src/providers/cohere.ts"
     },
     "scripts": {
         "type:check": "tsc -p tsconfig.json --noEmit",
@@ -33,14 +35,19 @@
     },
     "dependencies": {
         "@ai-sdk/alibaba": "^1.0.62",
-        "@ai-sdk/anthropic": "^3.0.127",
+        "@ai-sdk/anthropic": "4.0.114",
+        "@ai-sdk/cohere": "4.0.91",
         "@ai-sdk/deepseek": "^2.0.71",
-        "@ai-sdk/google": "^3.0.130",
+        "@ai-sdk/google": "4.0.132",
         "@ai-sdk/moonshotai": "^2.0.62",
-        "@ai-sdk/openai": "^3.0.124",
-        "@ai-sdk/openai-compatible": "^2.0.81",
+        "@ai-sdk/openai": "4.0.129",
+        "@ai-sdk/openai-compatible": "3.0.99",
+        "@ai-sdk/otel": "1.0.190",
+        "@ai-sdk/provider-utils": "5.0.88",
+        "@ai-sdk/typesafe-ai": "3.0.47",
         "@ai-sdk/xai": "^3.0.139",
-        "ai": "^6.0.301",
+        "ai": "7.1.0",
+        "any-signal": "4.2.0",
         "vercel-minimax-ai-provider": "^0.0.2",
         "zhipu-ai-provider": "^0.3.1",
         "zod": "4.6.7"

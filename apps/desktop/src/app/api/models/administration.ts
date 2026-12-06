@@ -14,7 +14,7 @@ export type {
     ProviderPatch,
 } from '@/modules/models/public';
 export { ModelAdministrationError } from '@/modules/models/public';
-export type { ProviderDriver } from '@touchai/models/contracts';
+export type { LanguageProviderDriver as ProviderDriver } from '@touchai/models/contracts';
 export const modelAdministrationApiKey: InjectionKey<ModelAdministration> = Symbol(
     'touchai.models.administration'
 );
