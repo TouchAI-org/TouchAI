@@ -367,6 +367,8 @@ export class SessionTaskProjection {
         assistantMessage.statusText = undefined;
 
         if (chunk.asset) {
+            // Split visible text at media without losing the provider's open-block phase.
+            this.activeTextPartId = undefined;
             this.finishReasoningPart(assistantMessage);
             assistantMessage.parts.push({
                 id: crypto.randomUUID(),

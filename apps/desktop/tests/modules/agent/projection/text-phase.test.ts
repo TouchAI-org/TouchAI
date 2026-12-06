@@ -95,4 +95,47 @@ describe('user watches the provider text phase decide when work can fold', () =>
             { type: 'text', content: 'Final answer', phase: 'final_answer' },
         ]);
     });
+
+    it.each([undefined, 'final_answer'] as const)(
+        'user receives an image inside a text block with phase %s then keeps later text after the image',
+        (textPhase) => {
+            const reference = {
+                key: 'original',
+                name: 'original.png',
+                size: 20,
+                mediaType: 'image/png',
+            };
+            projection.handleChunk({ content: '', done: false, textState: 'start', textPhase });
+            projection.handleChunk({ content: 'Before', done: false });
+            projection.handleChunk({
+                content: '',
+                done: false,
+                asset: { id: 'image', reference },
+            });
+            projection.handleChunk({ content: 'After', done: false });
+            projection.handleChunk({ content: ' the image', done: false });
+
+            expect(snapshot.sessionHistory[1]!.parts).toMatchObject([
+                { type: 'text', content: 'Before' },
+                { type: 'image', asset: reference },
+                { type: 'text', content: 'After the image' },
+            ]);
+            expect(
+                snapshot.sessionHistory[1]!.parts.filter((part) => part.type === 'text').map(
+                    (part) => part.phase
+                )
+            ).toEqual([textPhase, textPhase]);
+            projection.handleChunk({ content: '', done: false, textState: 'end' });
+            projection.markCompleted();
+            expect(snapshot.sessionHistory[1]).toMatchObject({
+                content: 'BeforeAfter the image',
+                isStreaming: false,
+                parts: [
+                    { type: 'text', content: 'Before' },
+                    { type: 'image', asset: reference },
+                    { type: 'text', content: 'After the image' },
+                ],
+            });
+        }
+    );
 });
