@@ -19,6 +19,9 @@
 - Given an assistant reply with a work summary, no divider is visible while the
   request is running, including when the final answer starts streaming. Once the
   request finishes, the divider is visible only if the work can be collapsed.
+- Given a long thought in progress, new text keeps the end in view without flashing
+  the scrollbar. Manual scrolling still reveals the thumb and lets the reader
+  keep their place.
 
 ## Scroll experience
 

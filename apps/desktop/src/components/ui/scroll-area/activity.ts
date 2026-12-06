@@ -3,6 +3,17 @@ import { animate } from 'motion-v';
 
 const OPACITY = '--touchai-scrollbar-opacity';
 type Animation = ReturnType<typeof animate>;
+const quietPositions = new WeakMap<HTMLElement, { top: number; left: number }>();
+
+/** An automatic placement should scroll the content without revealing its scrollbar. */
+export function setScrollTopWithoutReveal(element: HTMLElement, top: number): void {
+    const previous = element.scrollTop;
+    element.scrollTop = top;
+    const actual = element.scrollTop;
+    if (actual !== previous) {
+        quietPositions.set(element, { top: actual, left: element.scrollLeft });
+    }
+}
 
 /** Native scrollports keep ownership of layout, hit testing, scrolling and dragging.
  * Reka ScrollArea requires replacing the viewport, which breaks renderer/virtualizer refs.
@@ -218,6 +229,12 @@ export function installScrollbars(document: Document): () => void {
         (event) => {
             const element = event.target === document ? document.scrollingElement : event.target;
             if (!(element instanceof HTMLElement)) return;
+            const quiet = quietPositions.get(element);
+            if (quiet) {
+                quietPositions.delete(element);
+                // A user can move the viewport before the browser delivers the queued event.
+                if (quiet.top === element.scrollTop && quiet.left === element.scrollLeft) return;
+            }
             show(element);
             hide(element);
         },

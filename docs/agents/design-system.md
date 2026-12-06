@@ -197,6 +197,8 @@ activity ends it waits 300ms, then uses the shorter fade out. Visibility never
 changes the scrollbar geometry. Reduced motion removes the fade and forced colours
 retain a visible system-colour thumb. Touch scrolling reveals temporarily without
 retaining hover. Blur, hidden documents, removed nodes and disposal clear activity.
+Automatic following in reasoning and command output scrolls the viewport without
+revealing the thumb; manual interaction still uses the shared feedback.
 
 Keep the browser's scroll, hit-testing and dragging implementation. Reka ScrollArea
 requires a replacement viewport and content wrapper; that would change the refs and

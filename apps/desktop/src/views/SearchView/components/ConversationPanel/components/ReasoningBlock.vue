@@ -4,6 +4,7 @@
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
     import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
+    import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { useMotion } from '@composables/useMotion';
     import {
         computed,
@@ -138,7 +139,7 @@
             const place = () => {
                 const end = Math.max(0, el.scrollHeight - el.clientHeight);
                 const target = following ? end : Math.min(readingTop ?? 0, end);
-                if (Math.abs(el.scrollTop - target) >= 1) el.scrollTop = target;
+                if (Math.abs(el.scrollTop - target) >= 1) setScrollTopWithoutReveal(el, target);
                 placedTop = el.scrollTop;
             };
             place();

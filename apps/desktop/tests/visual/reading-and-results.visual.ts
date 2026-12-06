@@ -1,27 +1,60 @@
 import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
+const transparentThumb = /(?:\/ 0\)|rgba\([^)]*, 0\))$/;
 
 for (const width of [420, 750]) {
-    test(`user reading a ${width}px live thought stays at its rendered end and can revisit it from the beginning`, async ({
+    test(`user follows a ${width}px live thought without a flashing scrollbar and can revisit it`, async ({
         page,
     }) => {
         await page.setViewportSize({ width, height: 700 });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.goto(
             '/iframe.html?id=views-searchview-conversation-layout--live-reasoning&viewMode=story'
         );
         const trace = page.locator('.reasoning-content');
         const button = page.locator('.reasoning-trigger');
+        const append = page.getByRole('button', { name: 'Append paragraphs' });
         await expect(button).toBeVisible({ timeout: 30_000 });
         const remaining = () =>
             trace.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
         const top = () => trace.evaluate((el) => el.scrollTop);
+        const thumb = () =>
+            trace.evaluate(
+                (el) => getComputedStyle(el, '::-webkit-scrollbar-thumb').backgroundColor
+            );
         await expect(trace.getByText(/^Thought 18:/)).toBeAttached();
         await expect.poll(top).toBeGreaterThan(0);
+        await expect.poll(thumb).toMatch(transparentThumb);
+        const appendButton = await append.elementHandle();
         for (const last of [36, 54]) {
-            await page.getByRole('button', { name: 'Append paragraphs' }).click();
+            const paint = await trace.evaluate(
+                (el, control) =>
+                    new Promise<string>((resolve) => {
+                        el.addEventListener(
+                            'scroll',
+                            () => {
+                                requestAnimationFrame(() => {
+                                    requestAnimationFrame(() => {
+                                        resolve(
+                                            getComputedStyle(el, '::-webkit-scrollbar-thumb')
+                                                .backgroundColor
+                                        );
+                                    });
+                                });
+                            },
+                            { once: true }
+                        );
+                        if (!(control instanceof HTMLButtonElement)) {
+                            throw new Error('Expected the story append button');
+                        }
+                        control.click();
+                    }),
+                appendButton
+            );
             await expect(trace.getByText(new RegExp(`^Thought ${last}:`))).toBeAttached();
             await expect.poll(remaining).toBeLessThanOrEqual(1);
+            expect(paint).toMatch(transparentThumb);
         }
         await page.getByRole('button', { name: 'Finish' }).click();
         await expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -29,6 +62,7 @@ for (const width of [420, 750]) {
         await expect(trace.getByText(/^Thought 54:/)).toBeAttached();
         await expect.poll(top).toBe(0);
         await trace.hover();
+        await expect.poll(thumb).not.toMatch(transparentThumb);
         await page.mouse.wheel(0, 180);
         await expect.poll(top).toBeGreaterThan(0);
         const readAt = await top();

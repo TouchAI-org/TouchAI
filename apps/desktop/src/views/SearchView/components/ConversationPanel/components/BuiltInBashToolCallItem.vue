@@ -117,6 +117,7 @@
     import { Card } from '@components/ui/card';
     import { CodeBlock } from '@components/ui/code-block';
     import { CodeSurface } from '@components/ui/code-surface';
+    import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { StatusPill } from '@components/ui/status-pill';
     import { useMotion } from '@composables/useMotion';
     import {
@@ -488,7 +489,7 @@
         }
 
         isSyncingOutputScroll = true;
-        element.scrollTop = maxScrollTop;
+        setScrollTopWithoutReveal(element, maxScrollTop);
         if (typeof window !== 'undefined' && 'requestAnimationFrame' in window) {
             window.requestAnimationFrame(() => {
                 isSyncingOutputScroll = false;
