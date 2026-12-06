@@ -21,6 +21,9 @@ const { outputFiles } = await build({
             window.addEventListener('keydown', focus.handleKeyDown, true);
             window.addEventListener('compositionstart', focus.handleCompositionStart, true);
             window.addEventListener('compositionend', focus.handleCompositionEnd, true);
+            document.addEventListener('focusin', focus.handleFocusIn);
+            document.addEventListener('focusout', focus.scheduleFocusRestore);
+            document.addEventListener('selectionchange', focus.scheduleFocusRestore);
             document.addEventListener('mousedown', focus.handleMouseDown, true);
             window.addEventListener('mousemove', focus.handleMouseMove, true);
             window.addEventListener('mouseup', focus.handleMouseUp, true);
@@ -55,7 +58,10 @@ try {
         route.fulfill({
             contentType: 'text/html',
             body: `<main data-search-input-surface>
-            <div id="reading" data-search-input-background tabindex="-1" style="height:180px">Reading area</div>
+            <div id="reading" tabindex="-1" style="height:180px">
+                <p id="reading-text">Reading area text to select</p>
+                <div id="layout-blank" style="height:100px"><div style="height:100%"></div></div>
+            </div>
             <div id="editor"></div><input id="filter" aria-label="Model search">
             <button id="action">Action</button>
         </main>`,
@@ -66,6 +72,11 @@ try {
 
     await test('user starts typing while reading and retains every character at the previous caret', async () => {
         await page.evaluate(() => window.fixture.prepare('Hello world', 7));
+        assert.equal(
+            await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
+            true,
+            'The native text client must be ready before the first keyboard event'
+        );
         await page.keyboard.type('new ');
         assert.equal(await page.evaluate(() => window.fixture.draft()), 'Hello new world');
         assert.equal(
@@ -76,7 +87,12 @@ try {
 
     await test('user clicks whitespace then types immediately and retains the first character', async () => {
         await page.evaluate(() => window.fixture.prepare('Draft '));
-        await page.locator('#reading').click({ position: { x: 300, y: 100 } });
+        await page.locator('#action').focus();
+        await page.locator('#layout-blank > div').click();
+        assert.equal(
+            await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
+            true
+        );
         await page.keyboard.type('abc');
         assert.equal(await page.evaluate(() => window.fixture.draft()), 'Draft abc');
     });
@@ -85,11 +101,8 @@ try {
         await page.evaluate(() => window.fixture.prepare('Draft '));
         const cdp = await page.context().newCDPSession(page);
         try {
-            await cdp.send('Input.dispatchKeyEvent', {
-                type: 'rawKeyDown',
-                key: 'Process',
-                windowsVirtualKeyCode: 229,
-            });
+            // Native IMEs decide their client before DOM keydown. Do not rescue
+            // a missing first key with a synthetic Process event in this fixture.
             assert.equal(
                 await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
                 true
@@ -100,7 +113,7 @@ try {
                 selectionEnd: 5,
             });
             assert.equal(await page.evaluate(() => window.fixture.composing()), true);
-            await page.locator('#reading').click({ position: { x: 300, y: 100 } });
+            await page.locator('#layout-blank > div').click();
             assert.equal(await page.evaluate(() => window.fixture.composing()), true);
             await cdp.send('Input.insertText', { text: '你好' });
             assert.equal(await page.evaluate(() => window.fixture.draft()), 'Draft 你好');
@@ -113,6 +126,16 @@ try {
         await page.locator('#filter').focus();
         await page.keyboard.type('model');
         assert.equal(await page.locator('#filter').inputValue(), 'model');
+        assert.equal(await page.evaluate(() => window.fixture.draft()), 'Draft 你好');
+    });
+    await test('user finishes selecting reading text and keeps the selection until clicking whitespace', async () => {
+        await page.locator('#reading-text').dblclick();
+        assert.ok(await page.evaluate(() => window.getSelection().toString().length > 0));
+        await page.locator('#layout-blank > div').click();
+        assert.equal(
+            await page.locator('.ProseMirror').evaluate((el) => el === document.activeElement),
+            true
+        );
         assert.equal(await page.evaluate(() => window.fixture.draft()), 'Draft 你好');
     });
 } finally {

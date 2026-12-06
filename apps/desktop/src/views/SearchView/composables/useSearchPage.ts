@@ -1099,19 +1099,24 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
 
     const keyboard = createSearchKeydownHandler(options);
     const askUser = useAskUserStore();
+    const inputFocusAvailable = () =>
+        viewReady.value &&
+        !options.imagePreviewOpen?.value &&
+        !askUser.current &&
+        !options.pendingToolApproval.value &&
+        !modelDropdownState.value.isOpen &&
+        !sessionHistoryOverlayOpen.value &&
+        !options.getActiveOverlaySurface() &&
+        !options.controller.isQuickSearchContextMenuOpen();
     const inputFocus = createSearchInputFocus({
-        available: () =>
-            viewReady.value &&
-            !options.imagePreviewOpen?.value &&
-            !askUser.current &&
-            !options.pendingToolApproval.value &&
-            !modelDropdownState.value.isOpen &&
-            !sessionHistoryOverlayOpen.value &&
-            !options.getActiveOverlaySurface() &&
-            !options.controller.isQuickSearchContextMenuOpen(),
+        available: inputFocusAvailable,
         focus: () => {
             void options.controller.focusSearchInput();
         },
+    });
+
+    watch(inputFocusAvailable, (available) => available && inputFocus.restoreFocus(), {
+        flush: 'post',
     });
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -1162,17 +1167,24 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         window.addEventListener('keydown', handleKeyDown, true);
         window.addEventListener('compositionstart', inputFocus.handleCompositionStart, true);
         window.addEventListener('compositionend', inputFocus.handleCompositionEnd, true);
+        document.addEventListener('focusin', inputFocus.handleFocusIn);
+        document.addEventListener('focusout', inputFocus.scheduleFocusRestore);
+        document.addEventListener('selectionchange', inputFocus.scheduleFocusRestore);
         window.addEventListener('mousemove', inputFocus.handleMouseMove, true);
         window.addEventListener('mouseup', inputFocus.handleMouseUp, true);
         window.addEventListener('blur', inputFocus.reset);
         document.addEventListener('mousedown', handleSearchWindowMouseDown, true);
         document.body.addEventListener('click', handleSearchWindowClick);
+        inputFocus.restoreFocus();
     });
 
     onUnmounted(() => {
         window.removeEventListener('keydown', handleKeyDown, true);
         window.removeEventListener('compositionstart', inputFocus.handleCompositionStart, true);
         window.removeEventListener('compositionend', inputFocus.handleCompositionEnd, true);
+        document.removeEventListener('focusin', inputFocus.handleFocusIn);
+        document.removeEventListener('focusout', inputFocus.scheduleFocusRestore);
+        document.removeEventListener('selectionchange', inputFocus.scheduleFocusRestore);
         window.removeEventListener('mousemove', inputFocus.handleMouseMove, true);
         window.removeEventListener('mouseup', inputFocus.handleMouseUp, true);
         window.removeEventListener('blur', inputFocus.reset);

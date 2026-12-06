@@ -3220,7 +3220,6 @@
             tabindex="-1"
             data-testid="search-view"
             data-search-input-surface
-            data-search-input-background
             :style="panelStyle"
             :class="[
                 'relative flex min-h-0 w-full flex-col items-center focus:outline-none',
@@ -3239,7 +3238,6 @@
                     <div
                         ref="searchViewCard"
                         data-testid="search-view-card"
-                        data-search-input-background
                         data-tooltip-boundary="window"
                         :data-surface-arrival="surfaceArrival"
                         :style="cardStyle"
@@ -3265,7 +3263,6 @@
                     >
                         <div
                             ref="pageContent"
-                            data-search-input-background
                             :style="pageContentStyle"
                             :class="[
                                 'relative flex min-h-0 w-full flex-col',
@@ -3280,7 +3277,6 @@
                                 v-if="searchViewContentReady && sessionHistory.length > 0"
                                 ref="conversationContainer"
                                 data-testid="conversation-panel-host"
-                                data-search-input-background
                                 class="relative isolate min-h-0 w-full flex-1 overflow-hidden"
                             >
                                 <div

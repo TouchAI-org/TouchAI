@@ -733,8 +733,36 @@ describe('given the main window is open for reading and composing', () => {
         const { reading, composer, unmount } = await openSurface();
         try {
             reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+            reading.focus();
             reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
             expect(document.activeElement).toBe(composer);
+        } finally {
+            unmount();
+        }
+    });
+
+    it('user clicks nested layout whitespace and gets composer focus before starting to type', async () => {
+        const { reading, composer, unmount } = await openSurface();
+        const layout = document.createElement('div');
+        reading.append(layout);
+        try {
+            layout.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+            reading.focus();
+            layout.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+            expect(document.activeElement).toBe(composer);
+        } finally {
+            unmount();
+        }
+    });
+
+    it('user returns to the reading surface and has an editable focus before the first input-method key', async () => {
+        const { reading, composer, unmount } = await openSurface();
+        try {
+            composer.focus();
+            reading.focus();
+            // Windows IMEs choose their text client before a DOM keydown is delivered.
+            expect(document.activeElement).toBe(composer);
+            expect(composer.value).toBe('existing draft');
         } finally {
             unmount();
         }
@@ -744,6 +772,7 @@ describe('given the main window is open for reading and composing', () => {
         const { reading, unmount } = await openSurface();
         try {
             reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+            reading.focus();
             reading.dispatchEvent(
                 new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 20 })
             );
@@ -795,6 +824,7 @@ describe('given the main window is open for reading and composing', () => {
         const { options, reading, unmount } = await openSurface();
         try {
             options.imagePreviewOpen = ref(true);
+            reading.focus();
             reading.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
             reading.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
             reading.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
