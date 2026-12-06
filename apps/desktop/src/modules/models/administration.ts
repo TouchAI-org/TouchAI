@@ -115,6 +115,7 @@ export interface ModelAdministration {
     findDefaultModel(): Promise<Model | undefined>;
     findModelsWithProvider(input?: { providerId?: number }): Promise<ModelWithProvider[]>;
     createModel(data: NewModel): Promise<Model>;
+    previewModelMetadata(input: { id: number; modelId: string }): Promise<Model>;
     updateModel(input: { id: number; modelPatch: ModelPatch }): Promise<void>;
     deleteModel(input: { id: number }): Promise<boolean>;
     setDefaultModel(input: { modelId: number }): Promise<void>;

@@ -24,6 +24,23 @@ function settings() {
 }
 
 describe('given production model configuration ownership', () => {
+    it('user previews and saves restored model declarations through the settings owner boundary', async () => {
+        const fixture = await main();
+        fixture.database.exec(`UPDATE models SET is_custom_metadata = 1, reasoning = 1,
+            upstream_metadata = '{"reasoning":0,"tool_call":1}' WHERE id = 1;`);
+        const api = settings().modelAdministration!;
+        const saved = (await api.findDefaultModel())!;
+        const defaults = await api.previewModelMetadata({ id: saved.id, modelId: saved.model_id });
+        expect(defaults).toMatchObject({ reasoning: 0, tool_call: 1, is_custom_metadata: 0 });
+        expect((await api.findDefaultModel())?.is_custom_metadata).toBe(1);
+        await api.updateModel({ id: saved.id, modelPatch: { is_custom_metadata: 0 } });
+        expect(await api.findDefaultModel()).toMatchObject({
+            reasoning: 0,
+            tool_call: 1,
+            is_custom_metadata: 0,
+        });
+    });
+
     it('user given ordinary windows when reading model capabilities then cannot read credentials or obtain an administration writer', async () => {
         const fixture = await main();
         expect(fixture.window.modelAdministration).toBeUndefined();
