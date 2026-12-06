@@ -84,6 +84,7 @@ function mountScroller(
         smooth?: boolean;
         scrollerItems?: MessageScrollerItem[];
         slotHtml?: string;
+        footerHtml?: string;
     } = {}
 ) {
     const scrollerItems = options.scrollerItems ?? items;
@@ -106,6 +107,7 @@ function mountScroller(
                         (item) => `<div data-message-scroller-item="${item.id}">${item.label}</div>`
                     )
                     .join(''),
+            ...(options.footerHtml ? { footer: options.footerHtml } : {}),
         },
     });
 }
@@ -698,6 +700,35 @@ describe('user follows streamed output', () => {
         }
 
         expect(scroller.getState().following).toBe(true);
+    });
+
+    it('user sees a pending footer stay outside the streamed reading viewport', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            footerHtml: '<div data-testid="pending-tail">Queued message</div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const content = wrapper.get('[data-slot="message-scroller-content"]')
+            .element as HTMLElement;
+        const footer = wrapper.get('[data-slot="message-scroller-footer"]');
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        stubRect(content, { top: 0, height: 500 });
+        stubRect(footer.element as HTMLElement, { top: 500, height: 0 });
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.contains(footer.element)).toBe(false);
+        const previousEvents = wrapper.emitted('contentResize')?.length ?? 0;
+        stubRect(footer.element as HTMLElement, { top: 500, height: 96 });
+        triggerResize();
+        await settleLayout();
+
+        expect(wrapper.emitted('contentResize')?.slice(previousEvents)).toEqual([[596]]);
     });
 
     it('user sees a wrapped streamed line pinned before the next paint', async () => {

@@ -121,15 +121,8 @@ describe('ConversationPanel intrinsic session measurement', () => {
 });
 
 describe('ConversationPanel queued message reordering', () => {
-    it('user adds a priority message ahead of an existing queue and jumps to the new message', async () => {
+    it('user adds a priority message ahead of an existing queue without shifting the reading viewport', async () => {
         scrollSettings.outputScrollBehavior = 'jump_to_top';
-        const bounds = vi
-            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-            .mockImplementation(function (this: HTMLElement) {
-                const messageId = this.getAttribute('data-message-id');
-                const top = messageId === 'priority-1' ? 300 : messageId === 'queue-1' ? 600 : 0;
-                return new DOMRect(0, top, 200, 100);
-            });
         const queueMessage = {
             id: 'queue-1',
             prompt: 'already queued',
@@ -171,6 +164,7 @@ describe('ConversationPanel queued message reordering', () => {
 
         try {
             await flushPromises();
+            expect(viewport.scrollTop).toBe(0);
             await wrapper.setProps({
                 pendingMessages: [
                     queueMessage,
@@ -184,10 +178,16 @@ describe('ConversationPanel queued message reordering', () => {
             });
             await flushPromises();
 
-            expect(viewport.scrollTop).toBe(288);
+            const footer = wrapper.get('[data-slot="message-scroller-footer"]').element;
+            const priority = wrapper.get('[data-message-id="priority-1"]').element;
+            const queued = wrapper.get('[data-message-id="queue-1"]').element;
+            expect(footer.contains(priority)).toBe(true);
+            expect(footer.contains(queued)).toBe(true);
+            expect(viewport.contains(priority)).toBe(false);
+            expect(viewport.contains(queued)).toBe(false);
+            expect(viewport.scrollTop).toBe(0);
         } finally {
             wrapper.unmount();
-            bounds.mockRestore();
         }
     });
 

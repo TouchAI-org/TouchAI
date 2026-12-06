@@ -107,48 +107,78 @@
                     </div>
                 </template>
             </Virtualizer>
-            <VueDraggable
-                v-if="queuedDisplayMessages.length > 0"
-                v-model="queuedDisplayMessages"
-                data-testid="pending-queue-list"
-                tag="div"
-                draggable="[data-queue-message]"
-                handle="[data-queue-drag-handle]"
-                filter="button, a, img"
-                :animation="160"
-                :disabled="queuedDisplayMessages.length < 2 || Boolean(editingPendingMessageId)"
-                :force-fallback="true"
-                :fallback-on-body="true"
-                :fallback-tolerance="4"
-                ghost-class="invisible"
-                @start="cancelNavigation"
-            >
+            <template #footer>
                 <div
-                    v-for="message in queuedDisplayMessages"
-                    :key="message.id"
-                    :data-queue-message="message.id"
-                    :data-message-id="message.id"
-                    :data-message-role="message.role"
-                    :data-message-scroller-item="message.id"
-                    class="flow-root pb-4"
-                    :class="
-                        queuedDisplayMessages.length > 1
-                            ? 'queue-message-item--sortable'
-                            : undefined
-                    "
+                    v-if="pendingTailDisplayMessages.length > 0"
+                    data-testid="pending-message-tail"
+                    class="conversation-pending-tail"
                 >
-                    <MessageItem
-                        :message="message"
-                        :editing="message.id === editingPendingMessageId"
-                        :actions-disabled="
-                            Boolean(editingPendingMessageId) &&
-                            message.id !== editingPendingMessageId
-                        "
-                        @regenerate="handleRegenerateMessage"
-                        @pending-action="handlePendingAction"
-                    />
+                    <div class="mx-auto w-full max-w-(--column-width) pb-4">
+                        <div
+                            v-for="message in steerDisplayMessages"
+                            :key="message.id"
+                            :data-message-id="message.id"
+                            :data-message-role="message.role"
+                            :data-testid="`pending-steer-message-${message.id}`"
+                            class="flow-root pb-4"
+                        >
+                            <MessageItem
+                                :message="message"
+                                :editing="message.id === editingPendingMessageId"
+                                :actions-disabled="
+                                    Boolean(editingPendingMessageId) &&
+                                    message.id !== editingPendingMessageId
+                                "
+                                @regenerate="handleRegenerateMessage"
+                                @pending-action="handlePendingAction"
+                            />
+                        </div>
+                        <VueDraggable
+                            v-if="queuedDisplayMessages.length > 0"
+                            v-model="queuedDisplayMessages"
+                            data-testid="pending-queue-list"
+                            tag="div"
+                            draggable="[data-queue-message]"
+                            handle="[data-queue-drag-handle]"
+                            filter="button, a, img"
+                            :animation="160"
+                            :disabled="
+                                queuedDisplayMessages.length < 2 || Boolean(editingPendingMessageId)
+                            "
+                            :force-fallback="true"
+                            :fallback-on-body="true"
+                            :fallback-tolerance="4"
+                            ghost-class="invisible"
+                            @start="cancelNavigation"
+                        >
+                            <div
+                                v-for="message in queuedDisplayMessages"
+                                :key="message.id"
+                                :data-queue-message="message.id"
+                                :data-message-id="message.id"
+                                :data-message-role="message.role"
+                                class="flow-root pb-4"
+                                :class="
+                                    queuedDisplayMessages.length > 1
+                                        ? 'queue-message-item--sortable'
+                                        : undefined
+                                "
+                            >
+                                <MessageItem
+                                    :message="message"
+                                    :editing="message.id === editingPendingMessageId"
+                                    :actions-disabled="
+                                        Boolean(editingPendingMessageId) &&
+                                        message.id !== editingPendingMessageId
+                                    "
+                                    @regenerate="handleRegenerateMessage"
+                                    @pending-action="handlePendingAction"
+                                />
+                            </div>
+                        </VueDraggable>
+                    </div>
                 </div>
-            </VueDraggable>
+            </template>
         </MessageScroller>
 
         <Transition name="t-fade">
@@ -214,7 +244,7 @@
         resolveNavigationCorrection,
     } from './navigationAnchor';
     import { provideOutputGrowth } from './outputDisclosure';
-    import { buildConversationDisplayMessages, toPendingSessionMessage } from './pendingMessages';
+    import { toPendingSessionMessage } from './pendingMessages';
     import { conversationRowKeys } from './rowKeys';
 
     defineOptions({
@@ -276,11 +306,8 @@
     const scrollViewport = ref<HTMLElement | null>(null);
     const viewportHeight = ref(0);
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
-    const displayMessages = computed<SessionMessage[]>(() =>
-        buildConversationDisplayMessages(props.messages, props.pendingMessages)
-    );
     const conversationMessages = computed(() =>
-        displayMessages.value.filter((message) => message.pendingDelivery !== 'queue')
+        props.messages.filter((message) => !message.pendingDelivery)
     );
     const rowKeys = computed<Map<string, string>>((previous) =>
         conversationRowKeys(conversationMessages.value, previous)
@@ -306,7 +333,8 @@
     );
     function messageSpacingClass(item: SessionMessage, index: number) {
         const hasFollowingMessage =
-            index < conversationMessages.value.length - 1 || queuedDisplayMessages.value.length > 0;
+            index < conversationMessages.value.length - 1 ||
+            pendingTailDisplayMessages.value.length > 0;
         const isCompactTail =
             item.id !== props.modelSetupMessageId &&
             item.role === 'assistant' &&
@@ -339,6 +367,15 @@
             );
         },
     });
+    const steerDisplayMessages = computed<SessionMessage[]>(() =>
+        props.pendingMessages
+            .filter((message) => message.delivery === 'priority')
+            .map(toPendingSessionMessage)
+    );
+    const pendingTailDisplayMessages = computed(() => [
+        ...steerDisplayMessages.value,
+        ...queuedDisplayMessages.value,
+    ]);
     const waitingForFirstReply = computed(() => {
         const messages = conversationMessages.value;
         if (!props.isLoading || messages.length !== 2 || messages[0]?.role !== 'user') return false;
@@ -845,7 +882,7 @@
     watch(firstRowKey, resetNavigation);
     watch(navigationMessageId, scheduleNavigationMeasure);
 
-    watch(displayMessages, async (messages, previousMessages) => {
+    watch(conversationMessages, async (messages, previousMessages) => {
         const newLength = messages.length;
         const oldLength = previousMessages.length;
         if (newLength === 0 && oldLength > 0) {
@@ -875,7 +912,11 @@
             return;
         }
 
-        if (outputScrollBehavior.value === 'jump_to_top' && latestAppendedUserMessage) {
+        if (
+            outputScrollBehavior.value === 'jump_to_top' &&
+            latestAppendedUserMessage &&
+            !latestAppendedUserMessage.pendingDelivery
+        ) {
             scrollToUserMessageTop(latestAppendedUserMessage.id);
         }
 
@@ -925,6 +966,10 @@
 </script>
 
 <style scoped>
+    .conversation-pending-tail {
+        padding-inline: max(calc(var(--spacing) * 6), var(--reading-gutter));
+    }
+
     /* Reserve a scroll range without increasing the measured conversation height. */
     :deep(.reading-viewport)::after {
         content: '';

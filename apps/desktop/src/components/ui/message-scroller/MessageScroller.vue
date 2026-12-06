@@ -80,6 +80,7 @@
 
     const viewport = ref<HTMLElement | null>(null);
     const content = ref<HTMLElement | null>(null);
+    const footer = ref<HTMLElement | null>(null);
     const rail = ref<HTMLElement | null>(null);
     const railHeight = ref(0);
     const overflowing = ref(false);
@@ -382,6 +383,7 @@
         const style = getComputedStyle(viewport.value);
         return (
             content.value.getBoundingClientRect().height +
+            (footer.value?.getBoundingClientRect().height ?? 0) +
             (Number.parseFloat(style.paddingTop) || 0) +
             (Number.parseFloat(style.paddingBottom) || 0)
         );
@@ -649,6 +651,7 @@
         resizeObserver = new ResizeObserver(handleResize);
         if (content.value) resizeObserver.observe(content.value);
         if (viewport.value) resizeObserver.observe(viewport.value);
+        if (footer.value) resizeObserver.observe(footer.value);
     }
 
     function handlePointerEnter(event: PointerEvent, id: string): void {
@@ -738,6 +741,16 @@
         railHeight.value = element?.clientHeight ?? 0;
     });
 
+    watch(
+        footer,
+        (element, previous) => {
+            if (previous && previous !== element) resizeObserver?.unobserve(previous);
+            if (element) resizeObserver?.observe(element);
+            handleResize();
+        },
+        { flush: 'post' }
+    );
+
     onMounted(async () => {
         setupResizeObserver();
         await nextTick();
@@ -769,8 +782,8 @@
 </script>
 
 <template>
-    <div data-slot="message-scroller" class="relative min-h-0 w-full">
-        <div class="relative flex h-full min-h-0 w-full overflow-hidden">
+    <div data-slot="message-scroller" class="relative flex h-full min-h-0 w-full flex-col">
+        <div class="relative flex min-h-0 w-full flex-1 overflow-hidden">
             <nav
                 v-if="railVisible"
                 ref="rail"
@@ -867,6 +880,9 @@
                     </div>
                 </section>
             </div>
+        </div>
+        <div v-if="$slots.footer" ref="footer" class="shrink-0" data-slot="message-scroller-footer">
+            <slot name="footer" />
         </div>
     </div>
 </template>

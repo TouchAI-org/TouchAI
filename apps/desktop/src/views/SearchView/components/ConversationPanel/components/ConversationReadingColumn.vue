@@ -200,11 +200,14 @@
 </template>
 
 <style scoped>
-    [data-slot='reading-frame'] :deep(.reading-viewport) {
+    [data-slot='reading-frame'] {
         --reading-gutter: min(
             calc((100% - min(var(--column-width), var(--default-column-width))) / 2),
             calc(var(--spacing) * 22)
         );
+    }
+
+    [data-slot='reading-frame'] :deep(.reading-viewport) {
         padding-inline: max(calc(var(--spacing) * 6), var(--reading-gutter));
     }
 
