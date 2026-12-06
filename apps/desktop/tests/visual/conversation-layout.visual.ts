@@ -4,9 +4,11 @@ test.setTimeout(90_000);
 
 for (const [width, finalPhase] of [
     [420, 'unmarked'],
+    [750, 'unmarked'],
+    [420, 'declared'],
     [750, 'declared'],
 ] as const) {
-    test(`user follows work at ${width}px and sees the prompt at the top from the first answer line`, async ({
+    test(`user follows work at ${width}px and sees folded work and the prompt from the first ${finalPhase} answer line`, async ({
         page,
     }, testInfo) => {
         await page.setViewportSize({ width: width + 48, height: 820 });
@@ -37,16 +39,41 @@ for (const [width, finalPhase] of [
         await expect
             .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
             .toBeLessThanOrEqual(2);
+        const firstAnswerFrame = reply.evaluate(
+            (element) =>
+                new Promise<number>((resolve) => {
+                    const observer = new MutationObserver(() => {
+                        if (!element.textContent?.includes('The beginning of this reply.')) return;
+                        observer.disconnect();
+                        requestAnimationFrame(() => {
+                            resolve(
+                                element.querySelector('.t-acc-panel')!.getBoundingClientRect()
+                                    .height
+                            );
+                        });
+                    });
+                    observer.observe(element, {
+                        childList: true,
+                        characterData: true,
+                        subtree: true,
+                    });
+                })
+        );
         await page.getByRole('button', { name: 'Start final reply' }).click();
+        expect(await firstAnswerFrame).toBe(0);
+        await expectPromptAtTop();
+        await card.screenshot({ path: testInfo.outputPath('first-answer-line.png') });
         await expect(
             reply.getByText('The beginning of this reply.', { exact: true })
-        ).toBeAttached();
+        ).toBeInViewport();
         await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'true');
-        await expectPromptAtTop();
-        await expect(reply.locator('[data-run-trigger]')).toHaveAttribute(
-            'aria-expanded',
-            String(finalPhase === 'unmarked')
-        );
+        await expect(reply.locator('[data-run-trigger]')).toHaveAttribute('aria-expanded', 'false');
+        expect(
+            await reply
+                .locator('.t-acc-panel')
+                .first()
+                .evaluate((el) => el.clientHeight)
+        ).toBe(0);
         await page.getByRole('button', { name: 'Finish reply' }).click();
         const savedReply = viewport.locator('[data-message-id="saved-reply"]');
         await expect(savedReply.getByText('30: Details for the reader.')).toBeAttached();
@@ -61,6 +88,31 @@ for (const [width, finalPhase] of [
         ).toBeInViewport();
     });
 }
+
+test('user sees work reopen and follows its latest output when tools resume after unmarked answer text', async ({
+    page,
+}) => {
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--automatic-scrolling-unmarked&viewMode=story'
+    );
+    const viewport = page.locator('.reading-viewport');
+    const trigger = viewport.locator('[data-message-id="live-reply"] [data-run-trigger]');
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        await page
+            .getByRole('button', { name: attempt === 0 ? 'Start work' : 'Resume work' })
+            .click({ timeout: 45_000 });
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await expect
+            .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+            .toBeLessThanOrEqual(2);
+        await expect(page.getByRole('button', { name: '滚动到最新消息' })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Start final reply' }).click();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await expect(
+            viewport.getByText('The beginning of this reply.', { exact: true })
+        ).toBeInViewport();
+    }
+});
 
 test('user reading earlier messages stays there when the live process folds', async ({ page }) => {
     await page.setViewportSize({ width: 798, height: 820 });

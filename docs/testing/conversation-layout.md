@@ -30,8 +30,13 @@
   preferences retain their behavior.
 - Given Auto and a reader following a live reply, work scrolls to the latest
   output. As soon as the answer text begins, the current turn's prompt bubble
-  aligns below the toolbar, even when the answer is still only a line long.
+  aligns below the toolbar with the process already folded and the answer's
+  beginning visible, even when the answer is still only a line long. The same
+  transition applies to providers with and without a declared final-answer phase.
   Later text and saving the reply leave that position intact.
+- Given more tool work after answer text, the process reopens and Auto resumes
+  following it. Commentary, active reasoning, tools and pending approvals do not
+  trigger the reading transition.
 - Given a reader who has scrolled away, the start of the answer respects their
   position. Manual scroll or navigation takes priority over automatic alignment.
 - Given an open select menu, option titles and descriptions use the shared serif
@@ -59,8 +64,9 @@ the obsolete partial-duration transport has been removed.
 Row spacing and steering were checked separately. Automatic alignment attaches to
 the prompt and follows the reply's stable row key when the live reply is saved.
 Scroll room for a short answer does not count toward the measured window height.
-Visible text without a declared phase can start alignment while the model has no
-active work, but it does not trigger an early fold. The browser checks cover both
-phase cases at 420px and 750px and a reader who is viewing earlier messages.
+Visible text without a declared phase uses the same reading state for folding
+and alignment while the model has no active work. The browser checks cover both
+phase cases after multiple searches at 420px and 750px, resumed work and a reader
+who is viewing earlier messages.
 Release performance evidence requires the native app on the same device and
 WebView as the baseline.

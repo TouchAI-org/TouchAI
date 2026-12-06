@@ -335,10 +335,7 @@
             !props.message.approvals?.some((approval) => approval.status === 'pending')
     );
     const isAnswerStreaming = computed(
-        () =>
-            isReadingStreamingAnswer.value &&
-            answerTextPart.value?.phase === 'final_answer' &&
-            runSections.value.run.length > 0
+        () => isReadingStreamingAnswer.value && runSections.value.run.length > 0
     );
     const canCollapseRun = computed(() =>
         isStreaming.value ? isAnswerStreaming.value : props.message.runStatus === 'completed'

@@ -5,6 +5,7 @@
     import {
         createReasoningPart,
         createTextPart,
+        createToolCallPart,
         type SessionMessage,
     } from '@/app/api/agent/history';
     import {
@@ -141,15 +142,43 @@
     const noop = async () => {};
     const firstReply = ref('');
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
-    const replyStage = ref<'idle' | 'working' | 'answering' | 'finished'>('idle');
+    const replyStage = ref<'idle' | 'working' | 'resuming' | 'answering' | 'finished'>('idle');
+    const resumedWork = ref(false);
     const replyStartedAt = ref(Date.now());
     function startWork() {
         replyStartedAt.value = Date.now();
+        resumedWork.value = false;
         replyStage.value = 'working';
+    }
+    function resumeWork() {
+        resumedWork.value = true;
+        replyStage.value = 'resuming';
     }
     const answerOpening = 'The beginning of this reply.';
     const paragraphs = (text: string) =>
         Array.from({ length: 30 }, (_, index) => `${index + 1}: ${text}`).join('\n\n');
+    const searches = Array.from({ length: 4 }, (_, index) =>
+        createToolCallPart({
+            id: `search-${index}`,
+            name: 'web_search',
+            namespacedName: 'web_search',
+            source: 'builtin',
+            arguments: { query: `Check source ${index + 1}` },
+            status: 'completed',
+            structuredPayload: {
+                kind: 'web_search_sources',
+                query: `Check source ${index + 1}`,
+                provider: 'exa',
+                status: 'done',
+                sources: Array.from({ length: 3 }, (_, source) => ({
+                    id: `source-${index}-${source}`,
+                    index: source + 1,
+                    title: `Reference ${index + 1}.${source + 1}`,
+                    url: `https://example.test/source/${index}/${source}`,
+                })),
+            },
+        })
+    );
     const visibleMessages = computed<SessionMessage[]>(() => {
         if (props.previousTurns) {
             const turns = Array.from({ length: props.previousTurns }, (_, index) => [
@@ -170,7 +199,7 @@
                 );
             }
             if (replyStage.value !== 'idle') {
-                const working = replyStage.value === 'working';
+                const working = replyStage.value === 'working' || replyStage.value === 'resuming';
                 const finished = replyStage.value === 'finished';
                 const content = working
                     ? ''
@@ -187,10 +216,24 @@
                         isStreaming: !finished,
                         runStatus: finished ? 'completed' : 'running',
                         parts: [
+                            ...searches,
                             createReasoningPart(
                                 paragraphs('Working through the request.'),
-                                working
+                                replyStage.value === 'working'
                             ),
+                            ...(resumedWork.value
+                                ? [
+                                      createTextPart('I will verify one more source.'),
+                                      createToolCallPart({
+                                          id: 'resumed-search',
+                                          name: 'web_search',
+                                          namespacedName: 'web_search',
+                                          source: 'builtin',
+                                          arguments: { query: 'Verify the answer' },
+                                          status: working ? 'executing' : 'completed',
+                                      }),
+                                  ]
+                                : []),
                             ...(content
                                 ? [
                                       createTextPart(
@@ -270,6 +313,7 @@
                         Boolean(waiting) ||
                         followUp !== 'idle' ||
                         replyStage === 'working' ||
+                        replyStage === 'resuming' ||
                         replyStage === 'answering'
                     "
                     :error="null"
@@ -304,6 +348,7 @@
         <template v-if="automaticScroll">
             <Button @click="startWork">Start work</Button>
             <Button @click="replyStage = 'answering'">Start final reply</Button>
+            <Button @click="resumeWork">Resume work</Button>
             <Button @click="replyStage = 'finished'">Finish reply</Button>
         </template>
         <template v-else-if="previousTurns">

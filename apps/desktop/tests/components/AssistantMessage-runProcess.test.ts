@@ -276,14 +276,16 @@ describe('given work has not completed successfully', () => {
         expect(wrapper.text()).toContain('I will check the file');
     });
 
-    it('user keeps text open when the provider does not declare a phase', async () => {
+    it('user sees finished work fold with the first answer text when the provider does not declare a phase', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
 
-        projection.handleChunk({ content: 'Checking one more file', done: false });
+        projection.handleChunk({ content: 'Here is the answer', done: false });
         await wrapper.setProps({ message: message() });
-        await expectLockedOpen(wrapper);
-        expect(wrapper.text()).toContain('Checking one more file');
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
+        expect(wrapper.get('.markdown[data-final="false"]').text()).toBe('Here is the answer');
+        expect(wrapper.emitted('answerPhaseChange')).toEqual([[message().id, true]]);
     });
 
     it('user keeps finished reasoning open until nonempty answer text arrives', async () => {
