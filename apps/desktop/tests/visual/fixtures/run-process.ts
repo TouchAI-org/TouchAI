@@ -9,15 +9,17 @@ export function mountStreamingRun() {
     createApp({
         setup() {
             const answerStarted = ref(false);
+            const answerFinished = ref(false);
             const startedAt = Date.now();
             return () => [
                 h('button', { onClick: () => (answerStarted.value = true) }, 'Start answer'),
+                h('button', { onClick: () => (answerFinished.value = true) }, 'Finish answer'),
                 h(
                     RunProcessBlock,
                     {
-                        isStreaming: true,
+                        isStreaming: !answerFinished.value,
                         canCollapse: answerStarted.value,
-                        isAnswerStreaming: answerStarted.value,
+                        isAnswerStreaming: answerStarted.value && !answerFinished.value,
                         timestamp: startedAt,
                         startedAt,
                     },

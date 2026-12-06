@@ -16,6 +16,9 @@
   switching between the two layouts does not remove it.
 - Given the first request waiting for a reply with no pending messages, the
   loading row retains the existing space above the composer.
+- Given an assistant reply with a work summary, no divider is visible while the
+  request is running, including when the final answer starts streaming. Once the
+  request finishes, the divider is visible only if the work can be collapsed.
 
 ## Scroll experience
 

@@ -3,7 +3,8 @@
 <template>
     <div data-run-process :aria-busy="isStreaming">
         <div
-            class="group/run flex w-full min-w-0 cursor-pointer items-center gap-1 border-b border-border-subtle/50 font-serif text-message-meta leading-relaxed text-message-muted"
+            class="group/run flex w-full min-w-0 cursor-pointer items-center gap-1 border-b font-serif text-message-meta leading-relaxed text-message-muted"
+            :class="!isStreaming && canCollapse ? 'border-border-subtle/50' : 'border-transparent'"
             data-run-row
         >
             <button
