@@ -191,6 +191,50 @@ describe('given work has not completed successfully', () => {
         expect(wrapper.get('[data-run-label]').text()).toBe('用时 5 秒');
     });
 
+    it('user keeps work visible while streamed text is waiting for its phase', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+
+        projection.handleChunk({ content: '', done: false, textState: 'start' });
+        projection.handleChunk({ content: 'Checking another detail', done: false });
+        await wrapper.setProps({ message: message() });
+
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+        expect(wrapper.emitted('answerPhaseChange')).toBeUndefined();
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'end',
+            textPhase: 'commentary',
+        });
+        await wrapper.setProps({ message: message() });
+
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+        expect(wrapper.emitted('answerPhaseChange')).toBeUndefined();
+    });
+
+    it('user sees work fold when streamed text is confirmed as the final answer', async () => {
+        const { projection, message } = startRun();
+        const wrapper = render(message());
+
+        projection.handleChunk({ content: '', done: false, textState: 'start' });
+        projection.handleChunk({ content: 'The final answer', done: false });
+        await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+
+        projection.handleChunk({
+            content: '',
+            done: false,
+            textState: 'end',
+            textPhase: 'final_answer',
+        });
+        await wrapper.setProps({ message: message() });
+
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.emitted('answerPhaseChange')?.at(-1)).toEqual([message().id, true]);
+    });
+
     it('user sees resumed tool work reopen and the next answer fold it again', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
@@ -276,15 +320,20 @@ describe('given work has not completed successfully', () => {
         expect(wrapper.text()).toContain('I will check the file');
     });
 
-    it('user sees finished work fold with the first answer text when the provider does not declare a phase', async () => {
+    it('user waits for an unclassified streamed answer to finish before folding work', async () => {
         const { projection, message } = startRun();
         const wrapper = render(message());
 
         projection.handleChunk({ content: 'Here is the answer', done: false });
         await wrapper.setProps({ message: message() });
+        expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('true');
+        expect(wrapper.emitted('answerPhaseChange')).toBeUndefined();
+
+        projection.markCompleted(1_000);
+        await wrapper.setProps({ message: message() });
         expect(wrapper.get('[data-run-trigger]').attributes('aria-expanded')).toBe('false');
         expect(wrapper.get('.t-acc-panel').attributes('aria-hidden')).toBe('true');
-        expect(wrapper.get('.markdown[data-final="false"]').text()).toBe('Here is the answer');
+        expect(wrapper.get('.markdown[data-final="true"]').text()).toBe('Here is the answer');
         expect(wrapper.emitted('answerPhaseChange')).toEqual([[message().id, true]]);
     });
 

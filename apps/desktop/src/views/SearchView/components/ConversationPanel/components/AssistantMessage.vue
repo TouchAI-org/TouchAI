@@ -316,7 +316,11 @@
     });
     const hasAnswerText = computed(() => {
         const part = answerTextPart.value;
-        return Boolean(part && (part.phase === undefined || part.phase === 'final_answer'));
+        // Some providers only attach the text phase at text-end; unknown streaming text is not final yet.
+        return Boolean(
+            part &&
+            (part.phase === 'final_answer' || (!isStreaming.value && part.phase === undefined))
+        );
     });
     const isReadingStreamingAnswer = computed(
         () =>
