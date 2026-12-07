@@ -35,6 +35,9 @@ for (const width of [420, 750]) {
                 return rect.top + rect.height / 2;
             };
             return {
+                labelFont: getComputedStyle(label).fontFamily,
+                labelLineHeight: parseFloat(getComputedStyle(label).lineHeight),
+                labelFontSize: parseFloat(getComputedStyle(label).fontSize),
                 background: getComputedStyle(surface).backgroundColor,
                 canvas: getComputedStyle(element).backgroundColor,
                 logoOffset: center(surface) - center(logo),
@@ -65,6 +68,8 @@ for (const width of [420, 750]) {
             };
         });
         expect(geometry.background).toBe('rgb(239, 238, 233)');
+        expect(geometry.labelFont).toContain('TouchAI Source Han Serif SC');
+        expect(geometry.labelLineHeight).toBeGreaterThanOrEqual(geometry.labelFontSize * 1.5);
         expect(geometry.background).not.toBe(geometry.canvas);
         expect(Math.abs(geometry.logoOffset)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(geometry.rowOffset)).toBeLessThanOrEqual(0.5);

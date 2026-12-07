@@ -3,8 +3,8 @@
     import { computed, ref, watch } from 'vue';
 
     import AppIcon from '@/components/AppIcon.vue';
-    import type { AppIconName } from '@/components/appIconMap';
     import { Card } from '@/components/ui/card';
+    import { FileIcon } from '@/components/ui/file-icon';
     import { t } from '@/i18n';
 
     defineOptions({ inheritAttrs: false });
@@ -35,12 +35,6 @@
         if (size < 1024) return `${size} B`;
         if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
         return `${(size / 1024 / 1024).toFixed(1)} MB`;
-    });
-    const icon = computed<AppIconName>(() => {
-        if (props.mimeType === 'application/x-directory') return 'folder';
-        if (props.name.toLowerCase().endsWith('.json')) return 'file-json';
-        if (props.name.toLowerCase().endsWith('.pdf')) return 'document-text';
-        return 'file';
     });
 </script>
 
@@ -82,7 +76,7 @@
                         translate="no"
                         @error="failed = true"
                     />
-                    <AppIcon v-else :name="icon" class="size-4" aria-hidden="true" />
+                    <FileIcon v-else :name="name" :mime-type="mimeType" />
                     <span
                         v-if="canPreview && !thumbnail"
                         data-attachment-preview-mark

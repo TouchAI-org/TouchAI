@@ -121,7 +121,7 @@ describe('ConversationPanel intrinsic session measurement', () => {
 });
 
 describe('ConversationPanel queued message reordering', () => {
-    it('user adds a priority message ahead of an existing queue without shifting the reading viewport', async () => {
+    it('user adds a priority message ahead of the queue at the end of the scrollable conversation without moving their reading position', async () => {
         scrollSettings.outputScrollBehavior = 'jump_to_top';
         const queueMessage = {
             id: 'queue-1',
@@ -178,13 +178,11 @@ describe('ConversationPanel queued message reordering', () => {
             });
             await flushPromises();
 
-            const footer = wrapper.get('[data-slot="message-scroller-footer"]').element;
             const priority = wrapper.get('[data-message-id="priority-1"]').element;
             const queued = wrapper.get('[data-message-id="queue-1"]').element;
-            expect(footer.contains(priority)).toBe(true);
-            expect(footer.contains(queued)).toBe(true);
-            expect(viewport.contains(priority)).toBe(false);
-            expect(viewport.contains(queued)).toBe(false);
+            expect(viewport.contains(priority)).toBe(true);
+            expect(viewport.contains(queued)).toBe(true);
+            expect(wrapper.find('[data-slot="message-scroller-footer"]').exists()).toBe(false);
             expect(viewport.scrollTop).toBe(0);
         } finally {
             wrapper.unmount();

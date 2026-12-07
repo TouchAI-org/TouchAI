@@ -30,6 +30,7 @@
             @wheel="scrollByDelta"
             @drag-start="emit('dragStart')"
             @drag-end="emit('dragEnd')"
+            @shortcuts-reveal-change="shortcutsRevealed = $event"
         />
 
         <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -107,20 +108,61 @@
                     </div>
                 </template>
             </Virtualizer>
-            <template #footer>
-                <div
-                    v-if="pendingTailDisplayMessages.length > 0"
-                    data-testid="pending-message-tail"
-                    class="conversation-pending-tail"
-                >
-                    <div class="mx-auto w-full max-w-(--column-width) pb-4">
+            <div
+                v-if="pendingTailDisplayMessages.length > 0"
+                data-testid="pending-message-tail"
+                class="flow-root"
+            >
+                <div class="mx-auto w-full max-w-(--column-width) pb-4">
+                    <div
+                        v-for="message in steerDisplayMessages"
+                        :key="message.id"
+                        :data-message-id="message.id"
+                        :data-message-role="message.role"
+                        :data-testid="`pending-steer-message-${message.id}`"
+                        class="flow-root pb-4"
+                    >
+                        <MessageItem
+                            :message="message"
+                            :editing="message.id === editingPendingMessageId"
+                            :actions-disabled="
+                                Boolean(editingPendingMessageId) &&
+                                message.id !== editingPendingMessageId
+                            "
+                            @regenerate="handleRegenerateMessage"
+                            @pending-action="handlePendingAction"
+                        />
+                    </div>
+                    <VueDraggable
+                        v-if="queuedDisplayMessages.length > 0"
+                        v-model="queuedDisplayMessages"
+                        data-testid="pending-queue-list"
+                        tag="div"
+                        draggable="[data-queue-message]"
+                        handle="[data-queue-drag-handle]"
+                        filter="button, a, img"
+                        :animation="160"
+                        :disabled="
+                            queuedDisplayMessages.length < 2 || Boolean(editingPendingMessageId)
+                        "
+                        :force-fallback="true"
+                        :fallback-on-body="true"
+                        :fallback-tolerance="4"
+                        ghost-class="invisible"
+                        @start="cancelNavigation"
+                    >
                         <div
-                            v-for="message in steerDisplayMessages"
+                            v-for="message in queuedDisplayMessages"
                             :key="message.id"
+                            :data-queue-message="message.id"
                             :data-message-id="message.id"
                             :data-message-role="message.role"
-                            :data-testid="`pending-steer-message-${message.id}`"
                             class="flow-root pb-4"
+                            :class="
+                                queuedDisplayMessages.length > 1
+                                    ? 'queue-message-item--sortable'
+                                    : undefined
+                            "
                         >
                             <MessageItem
                                 :message="message"
@@ -133,52 +175,9 @@
                                 @pending-action="handlePendingAction"
                             />
                         </div>
-                        <VueDraggable
-                            v-if="queuedDisplayMessages.length > 0"
-                            v-model="queuedDisplayMessages"
-                            data-testid="pending-queue-list"
-                            tag="div"
-                            draggable="[data-queue-message]"
-                            handle="[data-queue-drag-handle]"
-                            filter="button, a, img"
-                            :animation="160"
-                            :disabled="
-                                queuedDisplayMessages.length < 2 || Boolean(editingPendingMessageId)
-                            "
-                            :force-fallback="true"
-                            :fallback-on-body="true"
-                            :fallback-tolerance="4"
-                            ghost-class="invisible"
-                            @start="cancelNavigation"
-                        >
-                            <div
-                                v-for="message in queuedDisplayMessages"
-                                :key="message.id"
-                                :data-queue-message="message.id"
-                                :data-message-id="message.id"
-                                :data-message-role="message.role"
-                                class="flow-root pb-4"
-                                :class="
-                                    queuedDisplayMessages.length > 1
-                                        ? 'queue-message-item--sortable'
-                                        : undefined
-                                "
-                            >
-                                <MessageItem
-                                    :message="message"
-                                    :editing="message.id === editingPendingMessageId"
-                                    :actions-disabled="
-                                        Boolean(editingPendingMessageId) &&
-                                        message.id !== editingPendingMessageId
-                                    "
-                                    @regenerate="handleRegenerateMessage"
-                                    @pending-action="handlePendingAction"
-                                />
-                            </div>
-                        </VueDraggable>
-                    </div>
+                    </VueDraggable>
                 </div>
-            </template>
+            </div>
         </MessageScroller>
 
         <Transition name="t-fade">
@@ -186,16 +185,17 @@
                 v-if="showScrollToBottom"
                 class="scroll-fade-overlay pointer-events-none absolute right-0 bottom-0 left-0 flex h-20 items-end justify-center rounded-card pb-4"
             >
-                <Button
+                <ShortcutButton
                     type="button"
                     variant="floating"
-                    size="icon-sm"
+                    :revealed="shortcutsRevealed"
+                    :shortcut="formatShortcutForDisplay('Mod+End')"
                     class="pointer-events-auto"
                     :aria-label="t('conversation.scroller.scrollToBottom')"
                     @click="scrollToBottom"
                 >
                     <AppIcon name="arrow-down" class="size-3.5" />
-                </Button>
+                </ShortcutButton>
             </div>
         </Transition>
     </ConversationReadingColumn>
@@ -204,7 +204,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
-    import { Button } from '@components/ui/button';
+    import { ShortcutButton } from '@components/ui/button';
     import { useMotion } from '@composables/useMotion';
     import { storeToRefs } from 'pinia';
     import { Virtualizer, type VirtualizerHandle } from 'virtua/vue';
@@ -233,6 +233,7 @@
     } from '@/components/ui/message-scroller';
     import { t, tt } from '@/i18n';
     import { useSettingsStore } from '@/stores/settings';
+    import { formatShortcutForDisplay, matchShortcut } from '@/utils/shortcuts';
 
     import ConversationReadingColumn from './components/ConversationReadingColumn.vue';
     import ConversationToolbar from './components/ConversationToolbar.vue';
@@ -447,6 +448,7 @@
     );
     const scrollerId = useId();
     const showScrollToBottom = ref(false);
+    const shortcutsRevealed = ref(false);
     const USER_MESSAGE_SCROLL_GAP = 12;
     const NAVIGATION_SCROLL_SETTLE_MS = 240;
     const RAIL_PREVIEW_SOURCE_LENGTH = 320;
@@ -851,6 +853,20 @@
     }
 
     function handleNavigationKeydown(event: KeyboardEvent): void {
+        const target = event.target;
+        if (
+            showScrollToBottom.value &&
+            matchShortcut('Mod+End', event) &&
+            !(
+                target instanceof Element &&
+                target.closest('input, textarea, [contenteditable="true"], [data-local-keyboard]')
+            )
+        ) {
+            event.preventDefault();
+            event.stopPropagation();
+            scrollToBottom();
+            return;
+        }
         if (
             ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
         ) {
@@ -966,10 +982,6 @@
 </script>
 
 <style scoped>
-    .conversation-pending-tail {
-        padding-inline: max(calc(var(--spacing) * 6), var(--reading-gutter));
-    }
-
     /* Reserve a scroll range without increasing the measured conversation height. */
     :deep(.reading-viewport)::after {
         content: '';

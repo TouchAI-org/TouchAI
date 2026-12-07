@@ -93,6 +93,7 @@
     box-sizing: border-box;
     border-radius: var(--radius-xs);
     font-size: 0.75rem;
+    font-family: var(--font-serif);
     line-height: 1.5rem;
     vertical-align: top;
     white-space: nowrap;
@@ -139,7 +140,8 @@
     display: inline-grid;
     max-width: 100%;
     align-items: center;
-    font: inherit;
+    font-size: inherit;
+    line-height: inherit;
     vertical-align: baseline;
     margin: 0;
     padding-inline: var(--spacing);
@@ -158,7 +160,7 @@
 
 :deep(.search-tag-label) {
     display: block;
-    line-height: 1;
+    line-height: normal;
     pointer-events: none;
 }
 

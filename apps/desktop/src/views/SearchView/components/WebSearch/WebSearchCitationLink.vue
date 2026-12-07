@@ -10,12 +10,20 @@
             draggable="false"
         />
     </WebSearchHoverCard>
+    <InlineLink v-else-if="localFilePath">
+        <template #icon><FileIcon :name="localFilePath" /></template>
+        <LinkNode :node="node" :index-key="indexKey" :custom-id="customId" />
+    </InlineLink>
     <LinkNode v-else :node="node" :index-key="indexKey" :custom-id="customId" />
 </template>
 
 <script setup lang="ts">
     import { LinkNode, type LinkNodeProps } from 'markstream-vue';
     import { computed, inject, provide, ref } from 'vue';
+
+    import { FileIcon } from '@/components/ui/file-icon';
+    import { InlineLink } from '@/components/ui/inline-link';
+    import { localFilePathFromHref } from '@/utils/externalLinks';
 
     import { isExternalHttpUrl, WEB_SEARCH_CITATIONS_KEY } from './citations';
     import WebSearchCitation from './WebSearchCitation.vue';
@@ -32,6 +40,8 @@
 
     const registry = inject(WEB_SEARCH_CITATIONS_KEY, null);
     provide('markstreamShowTooltips', ref(false));
+
+    const localFilePath = computed(() => localFilePathFromHref(props.node.href));
 
     /** Search citations keep their source preview; other links keep renderer sanitization. */
     const matchedSource = computed(() => {

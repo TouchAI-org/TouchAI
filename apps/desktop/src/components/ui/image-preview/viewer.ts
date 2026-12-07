@@ -14,11 +14,12 @@ export function createImagePreview(options: {
     images: PreviewImage[];
     index: number;
     trigger: HTMLElement;
+    returnFocusTo: HTMLElement;
     surface: HTMLElement | null;
     duration: number;
     onClose: () => void;
 }) {
-    const { images, index, trigger, surface, duration, onClose } = options;
+    const { images, index, trigger, returnFocusTo, surface, duration, onClose } = options;
     const dataSource = images.map((image) => ({
         src: image.src,
         msrc: image.src,
@@ -118,7 +119,7 @@ export function createImagePreview(options: {
         observer?.disconnect();
         iconHosts.forEach((element) => render(null, element));
         onClose();
-        if (trigger.isConnected) trigger.focus({ preventScroll: true });
+        if (returnFocusTo.isConnected) returnFocusTo.focus({ preventScroll: true });
     });
     viewer.on('afterInit', () => {
         syncOffset();

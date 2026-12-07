@@ -334,32 +334,41 @@ describe('user opens a conversation with the new message scroller', () => {
         });
     });
 
-    it('user can return to the latest message after reading older output', async () => {
-        const wrapper = mountPanel();
-        await flushPromises();
-        scrollerMock.isAtEnd.mockReturnValue(false);
-        scrollerMock.getState.mockReturnValue({
-            atEnd: false,
-            overflowing: true,
-            following: false,
-            scrollTop: 100,
-            scrollHeight: 1_000,
-            clientHeight: 400,
-        });
+    it.each(['click', 'shortcut'] as const)(
+        'user returns to the latest message with %s after reading older output',
+        async (action) => {
+            const wrapper = mountPanel();
+            await flushPromises();
+            scrollerMock.isAtEnd.mockReturnValue(false);
+            scrollerMock.getState.mockReturnValue({
+                atEnd: false,
+                overflowing: true,
+                following: false,
+                scrollTop: 100,
+                scrollHeight: 1_000,
+                clientHeight: 400,
+            });
 
-        wrapper.getComponent({ name: 'MessageScrollerStub' }).vm.$emit('stateChange', {
-            atEnd: false,
-            overflowing: true,
-            following: false,
-            scrollTop: 100,
-            scrollHeight: 1_000,
-            clientHeight: 400,
-        });
-        await nextTick();
+            wrapper.getComponent({ name: 'MessageScrollerStub' }).vm.$emit('stateChange', {
+                atEnd: false,
+                overflowing: true,
+                following: false,
+                scrollTop: 100,
+                scrollHeight: 1_000,
+                clientHeight: 400,
+            });
+            await nextTick();
 
-        await wrapper.get('button[aria-label="Scroll to latest message"]').trigger('click');
+            const jump = wrapper.get('button[aria-label="Scroll to latest message"]');
+            expect(jump.attributes('aria-keyshortcuts')).toBe('Control+End');
+            if (action === 'click') await jump.trigger('click');
+            else
+                await wrapper
+                    .get('[data-testid="message-scroller"]')
+                    .trigger('keydown', { key: 'End', ctrlKey: true });
 
-        expect(scrollerMock.scrollToEnd).toHaveBeenCalledWith('smooth');
-        expect(wrapper.emitted('latestContentVisibilityChange')).toContainEqual([false]);
-    });
+            expect(scrollerMock.scrollToEnd).toHaveBeenCalledWith('smooth');
+            expect(wrapper.emitted('latestContentVisibilityChange')).toContainEqual([false]);
+        }
+    );
 });

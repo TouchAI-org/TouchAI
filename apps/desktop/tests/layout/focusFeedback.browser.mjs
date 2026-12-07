@@ -18,7 +18,7 @@ const { default: tailwind } = await import(
     pathToFileURL(require.resolve('@tailwindcss/vite')).href
 );
 const { default: icons } = await import(pathToFileURL(require.resolve('unplugin-icons/vite')).href);
-const { chromium } = require('@playwright/test');
+const { chromium, expect } = require('@playwright/test');
 const outputDirectory = process.env.TOUCHAI_LAYOUT_OUTPUT;
 assert.ok(outputDirectory, 'Set TOUCHAI_LAYOUT_OUTPUT to an existing external scratch location');
 await mkdir(outputDirectory, { recursive: true });
@@ -187,7 +187,97 @@ try {
                     ),
                     true
                 );
+                const fileLinks = page.locator('[data-local-files] [data-slot="inline-link"]');
+                await expect(fileLinks).toHaveCount(4);
+                for (const [index, type] of ['pdf', 'table', 'word', 'document'].entries()) {
+                    const icon = fileLinks.nth(index).locator('svg[data-slot="file-icon"]');
+                    await expect(icon).toHaveAttribute('data-file-type', type);
+                    await expect(icon).toBeVisible();
+                    const box = await icon.boundingBox();
+                    assert.equal(box.width, 16);
+                    assert.equal(box.height, 16);
+                }
+                await page.locator('[data-local-files]').screenshot({
+                    path: `${outputDirectory}/local-file-icons-${width}.png`,
+                });
                 const checkbox = page.locator('[data-case="native-checkbox"]');
+                const inkBounds = await page
+                    .locator('[data-model-tag] .truncate')
+                    .evaluate((label) => {
+                        const style = getComputedStyle(label);
+                        const context = document.createElement('canvas').getContext('2d');
+                        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                        const metrics = context.measureText(label.textContent.trim());
+                        const height = label.getBoundingClientRect().height;
+                        const baseline =
+                            (height -
+                                metrics.fontBoundingBoxAscent -
+                                metrics.fontBoundingBoxDescent) /
+                                2 +
+                            metrics.fontBoundingBoxAscent;
+                        return {
+                            font: style.fontFamily,
+                            top: baseline - metrics.actualBoundingBoxAscent,
+                            bottom: baseline + metrics.actualBoundingBoxDescent,
+                            height,
+                        };
+                    });
+                assert.ok(inkBounds.font.includes('TouchAI Source Han Serif SC'));
+                assert.ok(
+                    inkBounds.top >= 0 && inkBounds.bottom <= inkBounds.height,
+                    JSON.stringify(inkBounds)
+                );
+                reports.push({ width, name: 'model tag ink bounds', ...inkBounds });
+                await page
+                    .locator('.search-bar-container')
+                    .screenshot({ path: `${outputDirectory}/composer-tags-${width}.png` });
+                const editor = page.locator('.tiptap');
+                await editor.focus();
+                const attachment = page.locator(
+                    '[data-attachment-tag] button[data-attachment-content]'
+                );
+                await attachment.click();
+                await expect(page.locator('.pswp[role="dialog"]')).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(page.locator('.pswp[role="dialog"]')).toHaveCount(0);
+                await expect(editor).toBeFocused();
+                await page.mouse.move(width - 1, 999);
+                await expect(attachment.locator('[data-attachment-preview-mark]')).toHaveCSS(
+                    'opacity',
+                    '0'
+                );
+                await attachment.focus();
+                await page.keyboard.press('Enter');
+                await expect(page.locator('.pswp[role="dialog"]')).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(page.locator('.pswp[role="dialog"]')).toHaveCount(0);
+                await expect(attachment).toBeFocused();
+                await page.keyboard.down('Control');
+                const jumpHint = page.locator('[data-jump] [data-slot="shortcut-label"]');
+                await expect(jumpHint).toHaveCSS('opacity', '1');
+                await expect(jumpHint.locator('kbd')).toHaveText(['Ctrl', 'End']);
+                await expect(page.locator('.toolbar-fade-overlay kbd')).toHaveText([
+                    'Ctrl',
+                    'N',
+                    'Ctrl',
+                    'H',
+                    'F11',
+                    'Ctrl',
+                    'P',
+                ]);
+                const toolbarButtons = page.locator('.toolbar-fade-overlay button');
+                const innerLeft = await toolbarButtons.nth(1).boundingBox();
+                const innerRight = await toolbarButtons.nth(2).boundingBox();
+                assert.ok(
+                    innerLeft.x + innerLeft.width < innerRight.x,
+                    'Separate keycaps must not overlap at compact widths'
+                );
+                await page
+                    .locator('main > section')
+                    .first()
+                    .screenshot({ path: `${outputDirectory}/shortcut-hints-${width}.png` });
+                await page.keyboard.up('Control');
+                await expect(jumpHint).toHaveCSS('opacity', '0');
                 await checkbox.click();
                 noRing(await styles(checkbox), 'clicked checkbox');
                 assert.equal(await checkbox.isChecked(), true);

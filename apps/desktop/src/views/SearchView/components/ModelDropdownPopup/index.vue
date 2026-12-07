@@ -35,7 +35,7 @@
                 :state="modelRowState(index)"
                 :aria-current="isCurrentModel(model) ? 'true' : undefined"
                 class="t-dropdown-option model-dropdown-row"
-                @mouseenter="highlightedIndex = index"
+                @pointermove="handlePointerMove($event, index)"
                 @click="handleSelect(model.id)"
             >
                 <span class="model-logo-cell shrink-0">
@@ -107,7 +107,7 @@
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
     import type { ComponentPublicInstance } from 'vue';
-    import { computed, nextTick, ref, watch } from 'vue';
+    import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
@@ -173,6 +173,15 @@
     const itemRefs = ref<HTMLElement[]>([]);
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
     let scrollRafId: number | null = null;
+    let disposed = false;
+    let pointerPosition: { x: number; y: number } | null = null;
+
+    function handlePointerMove(event: PointerEvent, index: number) {
+        if (event.pointerType === 'touch') return;
+        if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
+        pointerPosition = { x: event.clientX, y: event.clientY };
+        highlightedIndex.value = index;
+    }
 
     const emptyStateIcon = computed<AppIconName>(() => {
         return effectiveSearchQuery.value ? 'search' : 'database';
@@ -230,6 +239,7 @@
 
     const scrollToHighlighted = async () => {
         await nextTick();
+        if (disposed) return;
         if (scrollRafId !== null) {
             cancelAnimationFrame(scrollRafId);
         }
@@ -299,18 +309,20 @@
         }
     );
 
-    watch(searchQuery, () => {
-        highlightedIndex.value = 0;
+    watch([searchQuery, models], ([query, nextModels], [previousQuery, previousModels]) => {
+        if (query !== previousQuery) {
+            highlightedIndex.value = 0;
+            return;
+        }
+        const highlightedId = previousModels[highlightedIndex.value]?.id;
+        const nextIndex = nextModels.findIndex((model) => model.id === highlightedId);
+        highlightedIndex.value = nextIndex >= 0 ? nextIndex : 0;
     });
 
-    watch(
-        () => props.data,
-        (value) => {
-            if (value) {
-                highlightedIndex.value = 0;
-            }
-        }
-    );
+    onBeforeUnmount(() => {
+        disposed = true;
+        if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
+    });
 
     defineExpose({
         handleOverlayShown,

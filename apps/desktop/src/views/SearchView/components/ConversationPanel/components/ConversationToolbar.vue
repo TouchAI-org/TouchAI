@@ -43,6 +43,7 @@
         wheel: [deltaY: number];
         dragStart: [];
         dragEnd: [];
+        shortcutsRevealChange: [revealed: boolean];
     }>();
 
     const historyAnchorRef = ref<HTMLElement | null>(null);
@@ -64,6 +65,7 @@
         shortcutRevealTimer = setTimeout(() => {
             shortcutRevealTimer = undefined;
             shortcutsRevealed.value = true;
+            emit('shortcutsRevealChange', true);
         }, SEARCH_SHORTCUT_REVEAL_DELAY_MS);
     }
 
@@ -73,6 +75,7 @@
             shortcutRevealTimer = undefined;
         }
         shortcutsRevealed.value = false;
+        emit('shortcutsRevealChange', false);
     }
 
     function handleVisibilityChange() {

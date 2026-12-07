@@ -87,7 +87,7 @@
                 <button
                     type="button"
                     data-testid="pending-message-cancel-edit"
-                    class="flex h-7 items-center px-1 transition-colors hover:text-text-primary"
+                    class="flex h-7 items-center px-1 text-message-queue-action transition-colors hover:text-text-primary"
                     @click="emit('cancelEdit', message.id)"
                 >
                     {{ t('conversation.pendingMessage.cancelEdit') }}
@@ -97,7 +97,7 @@
                 <button
                     type="button"
                     data-testid="pending-message-send-now"
-                    class="flex h-7 w-7 items-center justify-center rounded-control transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-7 w-7 items-center justify-center rounded-control text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.sendNow')"
                     @click="emit('sendNow', message.id)"
@@ -107,7 +107,7 @@
                 <button
                     type="button"
                     data-testid="pending-message-edit"
-                    class="flex h-7 w-7 items-center justify-center rounded-control transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-7 w-7 items-center justify-center rounded-control text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.edit')"
                     @click="emit('edit', message.id)"
@@ -117,7 +117,7 @@
                 <button
                     type="button"
                     data-testid="pending-message-remove"
-                    class="flex h-7 w-7 items-center justify-center rounded-control transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-7 w-7 items-center justify-center rounded-control text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.remove')"
                     @click="emit('remove', message.id)"

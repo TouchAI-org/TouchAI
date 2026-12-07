@@ -51,14 +51,20 @@ describe('user uses the conversation toolbar', () => {
         keybindings['search.history.open'] = null;
         const wrapper = mountToolbar({ keybindings });
 
-        expect(buttonByLabel(wrapper, 'conversation.toolbar.newSession').text()).toBe(
-            'Ctrl+Shift+N'
-        );
+        expect(
+            buttonByLabel(wrapper, 'conversation.toolbar.newSession')
+                .findAll('kbd')
+                .map((key) => key.text())
+        ).toEqual(['Ctrl', 'Shift', 'N']);
         expect(buttonByLabel(wrapper, 'conversation.toolbar.openHistory').text()).toBe('');
         await wrapper.setProps({
             keybindings: { ...keybindings, 'search.session.new': 'Alt+N' },
         });
-        expect(buttonByLabel(wrapper, 'conversation.toolbar.newSession').text()).toBe('Alt+N');
+        expect(
+            buttonByLabel(wrapper, 'conversation.toolbar.newSession')
+                .findAll('kbd')
+                .map((key) => key.text())
+        ).toEqual(['Alt', 'N']);
         wrapper.unmount();
     });
 

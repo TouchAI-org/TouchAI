@@ -7,6 +7,9 @@
     import CustomSelect from '../../src/components/CustomSelect.vue';
     import SearchableSelect from '../../src/components/SearchableSelect.vue';
     import Button from '../../src/components/ui/button/Button.vue';
+    import ShortcutButton from '../../src/components/ui/button/ShortcutButton.vue';
+    import ConversationToolbar from '../../src/views/SearchView/components/ConversationPanel/components/ConversationToolbar.vue';
+    import WebSearchCitationLink from '../../src/views/SearchView/components/WebSearch/WebSearchCitationLink.vue';
     import LogoButton from '../../src/components/ui/button/LogoButton.vue';
     import Switch from '../../src/components/ui/switch/Switch.vue';
     import Input from '../../src/components/ui/input/Input.vue';
@@ -30,6 +33,12 @@
             { value: 'a', label: 'Option A' },
             { value: 'b', label: 'Option B' },
         ];
+    const hints = ref(false);
+    const image =
+        'data:image/svg+xml,' +
+        encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="96"><rect width="192" height="96" fill="#d6d5ce"/><circle cx="96" cy="48" r="24" fill="#63635e"/></svg>'
+        );
     const editor = useEditor({
         extensions: createSearchEditorExtensions({}),
         content: {
@@ -40,11 +49,20 @@
                     content: [
                         {
                             type: 'modelTag',
-                            attrs: { modelId: 'model', modelName: 'Model', providerId: null },
+                            attrs: {
+                                modelId: 'model',
+                                modelName: 'auto/gpt-6-astra gyjpq 中文',
+                                providerId: null,
+                            },
                         },
                         {
                             type: 'attachmentTag',
-                            attrs: { attachmentId: 'file', fileName: 'file.txt', fileType: 'file' },
+                            attrs: {
+                                attachmentId: 'file',
+                                fileName: 'image-gyjpq.png',
+                                fileType: 'image',
+                                preview: image,
+                            },
                         },
                         { type: 'text', text: ' Draft' },
                     ],
@@ -54,11 +72,6 @@
     });
     window.focusEditor = () => editor.value;
     onBeforeUnmount(() => editor.value?.destroy());
-    const image =
-        'data:image/svg+xml,' +
-        encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="96"><rect width="192" height="96" fill="#d6d5ce"/><circle cx="96" cy="48" r="24" fill="#63635e"/></svg>'
-        );
     const variants = [
         'primary',
         'default',
@@ -93,6 +106,19 @@
 </script>
 <template>
     <main class="space-y-4 bg-background p-6 font-serif text-text-primary" data-tooltip-boundary>
+        <section class="relative h-20">
+            <ConversationToolbar
+                :is-pinned="false"
+                :history-open="false"
+                :start-dragging="async () => {}"
+                @shortcuts-reveal-change="hints = $event"
+            />
+            <div class="absolute inset-x-0 bottom-0 flex justify-center">
+                <ShortcutButton data-jump variant="floating" shortcut="Ctrl+End" :revealed="hints">
+                    ↓
+                </ShortcutButton>
+            </div>
+        </section>
         <section class="flex flex-wrap gap-2">
             <Button
                 v-for="variant in variants"
@@ -145,6 +171,21 @@
         <ResultItem label="Existing file.txt" data-case="result" />
         <ResultShortcut as="button" label="Open" :keys="['Enter']" data-case="shortcut" />
         <InlineLink><a href="#details" data-case="link-content">Source link</a></InlineLink>
+        <section data-local-files class="space-y-2 text-reading leading-relaxed">
+            <p v-for="name in ['中文简历.pdf', 'budget.xlsx', 'notes.docx', 'result.unknown']" :key="name">
+                <WebSearchCitationLink
+                    :node="{
+                        type: 'link',
+                        href: '/reports/' + name,
+                        title: null,
+                        text: name,
+                        raw: '[' + name + '](/reports/' + name + ')',
+                        children: [{ type: 'text', content: name, raw: name }],
+                    }"
+                    :index-key="name"
+                />
+            </p>
+        </section>
         <section class="touchai-markdown">
             <div class="markstream-vue">
                 <CheckboxNode :node="{ type: 'checkbox', checked: false }" />

@@ -1,58 +1,13 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-/**
- * Boundary between the work process and the final answer in one reply.
- *
- * Process parts are reasoning, tool calls, approvals and context compaction before
- * the answer. Content after the last process part stays outside the folded row.
- */
-const RUN_PART_TYPES = new Set([
-    'reasoning',
-    'tool_call',
-    'approval',
-    'context_compaction',
-    'user_message',
-]);
-const RUN_ACTIVITY_PART_TYPES = new Set(['reasoning', 'tool_call', 'user_message']);
+export type { AssistantRunSplit } from '@/app/api/agent/history';
+export { hasRunActivity, splitAssistantRun } from '@/app/api/agent/history';
 
 interface RunTimingPart {
     type: string;
     startedAt?: number;
     endedAt?: number;
     toolCall?: { startedAt?: number; durationMs?: number };
-}
-
-export interface AssistantRunSplit<T> {
-    /** Work-process parts inside the folded row, in chronological order. */
-    run: T[];
-    /** Answer content that remains visible outside the folded row. */
-    tail: T[];
-}
-
-export function splitAssistantRun<T extends { type: string }>(
-    parts: readonly T[]
-): AssistantRunSplit<T> {
-    let lastRunIndex = -1;
-    for (let index = parts.length - 1; index >= 0; index -= 1) {
-        if (RUN_PART_TYPES.has(parts[index]!.type)) {
-            lastRunIndex = index;
-            break;
-        }
-    }
-
-    if (lastRunIndex < 0) {
-        return { run: [], tail: parts.slice() };
-    }
-
-    return {
-        run: parts.slice(0, lastRunIndex + 1),
-        tail: parts.slice(lastRunIndex + 1),
-    };
-}
-
-/** Fold reasoning, tools and in-turn steering; keep plain text and compaction as-is. */
-export function hasRunActivity(parts: readonly { type: string }[]): boolean {
-    return parts.some((part) => RUN_ACTIVITY_PART_TYPES.has(part.type));
 }
 
 function isValidTime(value: unknown): value is number {

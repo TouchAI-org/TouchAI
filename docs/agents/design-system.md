@@ -230,6 +230,15 @@ validation errors, window edges and elevation remain separate from focus.
 
 Shortcut recorders capture key combinations, so they show focus through a fill
 instead of a text-field underline. Fixed shortcut values have no border.
+Held-modifier hints use separate serif keycaps without plus separators. The jump-to-bottom
+control shares the toolbar's reveal state and expansion; Ctrl/Cmd+End works in the
+conversation reading surface without taking over an editor's cursor navigation.
+Composer tags use the product serif. Truncated labels must retain at least a normal
+line box; `leading-none` clips descenders when `truncate` hides vertical overflow.
+Closing an image preview restores its original focus owner, including the composer
+for pointer-opened attachments and the thumbnail for keyboard-opened previews.
+Model picker highlighting follows actual pointer movement or keyboard navigation;
+scroll-induced pointer entry and equivalent list refreshes must not reset it.
 The settings sidebar uses the filled search field: the whole field changes fill on
 focus, with a visible caret and no bottom stroke. Popover search fields stay bare.
 Select menus keep a 6px inset on all four sides and a 4px gap between choices. Each
@@ -254,6 +263,13 @@ Automatic positioning uses native smooth scrolling and reserves its starting scr
 range before work folds. Streaming resizes do not restart a scroll to the same
 destination. Wheel, touch, pointer or scrolling keys interrupt it immediately;
 reduced motion skips the animation.
+Completion notifications summarize the same answer tail outside folded work. Hidden
+intermediate text is excluded; an empty answer produces the completion notice.
+Queued and pending steer bubbles live at the end of the scrollable conversation,
+outside the virtualized history. They leave the viewport when reading older output;
+streaming does not replace the queue collection or reinitialize its drag state.
+Queue action icons retain their original gray tone through `message-queue-action`,
+independently of the conversation text palette.
 
 Conversation prose, reasoning text and literal command/output text are selectable.
 Use `select-text` on the text owner and keep title bars, buttons, labels, status
@@ -465,10 +481,10 @@ as an invitation to type.
 Changing mode or language updates the prompt without remounting the editor.
 
 An explicit model selection stays inside the editor as an `ui/Badge` input variant:
-32px tall, 16px normal system text, and the warm-grey `surface-active` fill without
+32px tall, 16px normal serif text with a 24px line box, and the warm-grey `surface-active` fill without
 an extra border. Its name and 20px close target share one background and
 vertical centre. The close target has equal 6px gaps on either side; its glyph sits
-1px lower for optical alignment with the system text while the hit area stays centred.
+1px lower for optical alignment while the hit area stays centred.
 The node reserves the
 editor's line height so the badge aligns with the leading logo and draft. Long names
 truncate within the editor width; removing a model preserves the draft and supports
@@ -887,6 +903,11 @@ A source preview selects like body text, because its address is what a reader co
 out of it.
 Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
+Local file links and attachment cards share `ui/FileIcon`: bundled Material Icon
+Theme SVGs selected by filename suffix, with a generic document for unknown types
+and a folder for directories. No OS icon lookup or file read belongs to this
+presentation path. Local links retain the renderer's sanitization, formatted text
+and destination. The icon uses the same inline slot as site favicons.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization
 and inline formatting; citations retain their source preview. The built-in prompt
 requests descriptive Markdown links and leaves icons and presentation to the UI.

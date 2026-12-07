@@ -2,6 +2,7 @@ import { tt } from '@/i18n';
 
 export type {
     ApprovalMessagePart,
+    AssistantRunSplit,
     AttachmentReference,
     ContextCompactionMessagePart,
     InputHistoryDocument,
@@ -31,7 +32,9 @@ export {
     findToolCallPart,
     getInputHistorySnapshotKey,
     hasInputHistorySnapshotContent,
+    hasRunActivity,
     selectToolCalls,
+    splitAssistantRun,
     ToolCallStatus,
 } from '@/modules/agent/public';
 

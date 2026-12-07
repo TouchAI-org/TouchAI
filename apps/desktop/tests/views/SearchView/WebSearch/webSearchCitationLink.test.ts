@@ -153,6 +153,46 @@ describe('user reads ordinary links alongside citations', () => {
         expect(wrapper.find('[data-slot="inline-link"]').exists()).toBe(false);
     });
 
+    it.each([
+        ['/reports/resume.PDF', 'pdf'],
+        ['file:///C:/Reports/My%20Resume.PDF', 'pdf'],
+        ['C:\\Reports\\budget.XLSX', 'table'],
+        ['./notes/readme.md#overview', 'markdown'],
+        ['report.docx', 'word'],
+        ['/exports/result.unknown', 'document'],
+        ['README', 'document'],
+        ['\\\\server\\reports\\budget.xlsx', 'table'],
+        ['/reports/', 'folder'],
+        ['./My%20Resume%2Epdf?download=1', 'pdf'],
+    ])(
+        'user given local file %s when reading then sees a fixed %s icon beside its formatted title',
+        (href, type) => {
+            const wrapper = link(href);
+
+            const icon = wrapper.get('[data-slot="inline-link"] [data-slot="file-icon"]');
+            expect(icon.attributes('data-file-type')).toBe(type);
+            expect(icon.attributes('aria-hidden')).toBe('true');
+            expect(wrapper.get('a strong').text()).toBe('Official');
+            expect(wrapper.find('img').exists()).toBe(false);
+        }
+    );
+
+    it.each(['file:///C:/Reports/%E0%A4%A.pdf', './%E0%A4%A.pdf', '//example.com/report.pdf', ''])(
+        'user given an invalid or nonlocal destination %s when reading then sees no misleading file icon',
+        (href) => {
+            const wrapper = link(href);
+
+            expect(wrapper.find('[data-slot="file-icon"]').exists()).toBe(false);
+        }
+    );
+
+    it('user given a mail link when reading then retains its destination without a file icon', () => {
+        const wrapper = link('mailto:reader@example.com');
+
+        expect(wrapper.get('a').attributes('href')).toBe('mailto:reader@example.com');
+        expect(wrapper.find('[data-slot="file-icon"]').exists()).toBe(false);
+    });
+
     it('user given an unsafe link when reading then cannot follow its script', () => {
         const wrapper = link('javascript:alert(1)');
 

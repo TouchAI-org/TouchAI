@@ -107,27 +107,30 @@ for (const width of [420, 750]) {
         const startWidth = (await buttons.first().boundingBox())!.width;
         await page.keyboard.down('Control');
         await expect(hints.first()).toHaveCSS('opacity', '1');
-        await expect(hints).toHaveText(['Ctrl+N', 'Ctrl+H', 'F11', 'Ctrl+P']);
+        await expect(hints).toHaveText(['CtrlN', 'CtrlH', 'F11', 'CtrlP']);
         const keycaps = hints.locator('kbd');
-        await expect(keycaps).toHaveCount(4);
+        await expect(keycaps).toHaveCount(7);
         for (const index of [0, 3]) {
             const spacing = await buttons.nth(index).evaluate((button) => {
                 const icon = button
                     .querySelector('[data-slot="shortcut-icon"] > *')!
                     .getBoundingClientRect();
                 const cap = button.querySelector('kbd')!;
-                const tag = cap.getBoundingClientRect();
+                const tag = cap.parentElement!.getBoundingClientRect();
                 const bounds = button.getBoundingClientRect();
                 const style = getComputedStyle(cap);
                 return {
                     height: bounds.height,
-                    tagHeight: tag.height,
+                    tagHeight: cap.getBoundingClientRect().height,
                     font: style.fontFamily,
                     fill: style.backgroundColor,
                     left: style.paddingLeft,
                     right: style.paddingRight,
                     gap: tag.x > icon.x ? tag.x - icon.right : icon.x - tag.right,
-                    end: tag.x > icon.x ? bounds.right - tag.right : tag.x - bounds.x,
+                    end:
+                        tag.x > icon.x
+                            ? parseFloat(getComputedStyle(cap.parentElement!).paddingRight)
+                            : parseFloat(getComputedStyle(cap.parentElement!).paddingLeft),
                 };
             });
             expect(spacing.height).toBe(28);

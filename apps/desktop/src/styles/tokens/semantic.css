@@ -137,6 +137,7 @@
     --color-message-action: var(--color-text-tertiary);
     --color-message-action-hover: var(--color-text-primary);
     --color-message-action-surface: var(--color-surface-hover);
+    --color-message-queue-action: var(--color-gray-500);
     /*
      * ── Content surfaces (shadcn vocabulary) ─────────────────────────────
      *

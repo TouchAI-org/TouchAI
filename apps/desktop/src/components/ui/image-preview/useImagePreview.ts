@@ -39,6 +39,13 @@ export function useImagePreview() {
     async function open(images: PreviewImage[], index: number, trigger: HTMLElement) {
         if (opening.value || active || !images[index]?.src || disposed) return;
         opening.value = true;
+        // Composer thumbnail presses retain the editor's selection. Return to
+        // that editor; keyboard-opened thumbnails retain their own focus instead.
+        const returnFocusTo =
+            document.activeElement instanceof HTMLElement &&
+            document.activeElement !== document.body
+                ? document.activeElement
+                : trigger;
         try {
             const { createImagePreview } = await import('./viewer');
             if (disposed) return;
@@ -55,6 +62,7 @@ export function useImagePreview() {
                 images,
                 index,
                 trigger,
+                returnFocusTo,
                 surface,
                 duration: transitions.value.fast.duration * 1000,
                 onClose: release,

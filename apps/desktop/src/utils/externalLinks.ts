@@ -1,3 +1,25 @@
+/** Presentation only; link sanitization and opening remain with their existing owners. */
+export function localFilePathFromHref(href: string): string | null {
+    const value = href.trim();
+    if (/^file:/i.test(value)) {
+        try {
+            return decodeURIComponent(new URL(value).pathname);
+        } catch {
+            return null;
+        }
+    }
+    if (/^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\')) return value;
+    if (!value || /^[#?]/.test(value) || value.startsWith('//') || /^[a-z][\w+.-]*:/i.test(value)) {
+        return null;
+    }
+    const path = value.split(/[?#]/, 1)[0] ?? '';
+    try {
+        return decodeURIComponent(path) || null;
+    } catch {
+        return null;
+    }
+}
+
 export function closestAnchor(target: EventTarget | null): HTMLAnchorElement | null {
     if (!(target instanceof Node)) {
         return null;

@@ -15,8 +15,9 @@
             revealed: boolean;
             expand?: 'left' | 'right';
             emphasizePressed?: boolean;
+            variant?: 'chrome' | 'floating';
         }>(),
-        { shortcut: '', expand: 'right' }
+        { shortcut: '', expand: 'right', variant: 'chrome' }
     );
 
     const { reducedMotion, transitions } = useMotion();
@@ -46,6 +47,7 @@
                 .replace(/Option/g, 'Alt') || undefined
     );
     let animation: ReturnType<typeof animate> | undefined;
+    const keys = computed(() => props.shortcut.split('+').filter(Boolean));
 
     watch(
         labelRef,
@@ -98,7 +100,7 @@
 
 <template>
     <Button
-        variant="chrome"
+        :variant="variant"
         size="icon-sm"
         class="group/shortcut relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0 hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface"
         :class="[
@@ -112,9 +114,9 @@
         <motion.span
             aria-hidden="true"
             data-slot="shortcut-background"
-            class="pointer-events-none absolute inset-0 rounded-control bg-shortcut-surface"
+            class="pointer-events-none absolute inset-0 bg-shortcut-surface"
             :class="{ 'group-aria-pressed/shortcut:bg-surface-selected': emphasizePressed }"
-            :style="{ opacity: backgroundOpacity }"
+            :style="{ opacity: backgroundOpacity, borderRadius: 'inherit' }"
         />
         <span
             data-slot="shortcut-icon"
@@ -132,17 +134,19 @@
         >
             <span
                 ref="labelRef"
-                class="flex w-max shrink-0 items-center"
+                class="flex w-max shrink-0 items-center gap-1"
                 :class="expand === 'left' ? 'pl-1.5' : 'pr-1.5'"
             >
                 <Badge
+                    v-for="(key, index) in keys"
+                    :key="index"
                     as="kbd"
                     variant="shortcut"
                     :class="{
                         'group-aria-pressed/shortcut:bg-surface-active-strong': emphasizePressed,
                     }"
                 >
-                    {{ shortcut }}
+                    {{ key === 'Enter' ? '↵' : key }}
                 </Badge>
             </span>
         </motion.span>
