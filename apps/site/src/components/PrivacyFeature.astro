@@ -1,0 +1,85 @@
+<section class="sec product-feature" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+        <div class="split">
+            <div>
+                <p class="eyebrow rv">隐私保护</p>
+                <h2 class="statement rv" id="privacy-title">有些信息，<br />不必交给模型</h2>
+                <p class="lede rv">
+                    开启隐私保护后，发送给模型的文本先在本机检测。命中的敏感内容换成占位符，回复里的对应内容再在本地还原。
+                </p>
+                <ul class="feat rv">
+                    <li>
+                        <svg class="ic" aria-hidden="true"><use href="#i-shield-check"></use></svg>
+                        <h3>本机识别，本机处理</h3>
+                        <p>选择规则或本地模型，检测邮箱、电话、密钥等敏感文本。</p>
+                    </li>
+                    <li>
+                        <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
+                        <h3>哪些要保护，由你决定</h3>
+                        <p>配置保护类别、自定义词条、保留词与检测失败时的处理方式。</p>
+                    </li>
+                    <li>
+                        <svg class="ic" aria-hidden="true"><use href="#i-history"></use></svg>
+                        <h3>替换了什么，有记录可看</h3>
+                        <p>查看保护统计与发送、回复记录，核对实际遮蔽和还原的内容。</p>
+                    </li>
+                </ul>
+            </div>
+            <div class="privacy-stage rv" aria-label="文本在本地遮蔽和还原的过程">
+                <ol class="privacy-flow">
+                    <li>
+                        <div class="privacy-flow-label">
+                            <span>01</span><h3>你输入的内容</h3><small>本机</small>
+                        </div>
+                        <p>
+                            帮我起草邮件，收件人是 <span class="private-original">
+                                contact@example.com
+                            </span>
+                        </p>
+                    </li>
+                    <li class="privacy-flow-protected">
+                        <div class="privacy-flow-label">
+                            <span>02</span><h3>发给模型的文本</h3><svg
+                                class="ic"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-shield-check"></use>
+                            </svg>
+                        </div>
+                        <p>
+                            帮我起草邮件，收件人是 <span class="privacy-placeholder">
+                                &#123;&#123;EMAIL_…&#125;&#125;
+                            </span>
+                        </p>
+                    </li>
+                    <li>
+                        <div class="privacy-flow-label">
+                            <span>03</span><h3>你看到的回复</h3><small>本地还原</small>
+                        </div>
+                        <p>
+                            收件人：<span class="private-original">contact@example.com</span><br
+                            />您好，关于这次合作…
+                        </p>
+                    </li>
+                </ol>
+                <details class="privacy-review">
+                    <summary>
+                        查看替换记录<svg class="ic" aria-hidden="true">
+                            <use href="#i-chevron-down"></use>
+                        </svg>
+                    </summary>
+                    <dl>
+                        <div><dt>保护类别</dt><dd>邮箱</dd></div>
+                        <div><dt>原始内容</dt><dd>contact@example.com</dd></div>
+                        <div><dt>处理方式</dt><dd>发送前替换，回复后在本地还原</dd></div>
+                    </dl>
+                </details>
+            </div>
+        </div>
+        <div class="feature-points rv">
+            <div><h3>清理，有选择</h3><p>按文件、会话或日期范围清理，知道空间用在哪里。</p></div>
+            <div><h3>备份，自己定</h3><p>选择要备份的数据范围，需要时再恢复。</p></div>
+            <div><h3>数据，可以搬家</h3><p>迁移数据目录，先校验副本，再切换存储位置。</p></div>
+        </div>
+    </div>
+</section>

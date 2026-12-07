@@ -1,0 +1,75 @@
+---
+import './blur-text/BlurText.css';
+
+interface Props {
+    text: string;
+    as?: 'h1' | 'h2' | 'h3' | 'p' | 'span';
+    class?: string;
+    animateBy?: 'words' | 'letters';
+    direction?: 'top' | 'bottom' | 'left' | 'right';
+    delay?: number;
+    stepDuration?: number;
+    blur?: number;
+    distance?: number;
+    threshold?: number;
+    rootMargin?: string;
+}
+
+const {
+    text,
+    as: Tag = 'p',
+    class: className,
+    animateBy = 'words',
+    direction = 'top',
+    delay = 200,
+    stepDuration = 0.35,
+    blur = 10,
+    distance = 50,
+    threshold = 0.1,
+    rootMargin = '0px',
+} = Astro.props;
+
+const words = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+const letters = new Intl.Segmenter('zh-CN', { granularity: 'grapheme' });
+const groups: string[][] = [];
+for (const { segment } of words.segment(text)) {
+    const pieces =
+        animateBy === 'letters'
+            ? Array.from(letters.segment(segment), ({ segment }) => segment)
+            : [segment];
+    // Keep closing punctuation with its preceding word on narrow screens.
+    if (groups.length && /^[\p{Pe}\p{Pf}、。，！？：；…]+$/u.test(segment)) {
+        groups[groups.length - 1]!.push(...pieces);
+    } else {
+        groups.push(pieces);
+    }
+}
+
+const settings = {
+    direction,
+    delay: Math.max(0, delay) / 1000,
+    stepDuration: Math.max(0, stepDuration),
+    blur: Math.max(0, blur),
+    distance,
+    threshold: Math.min(1, Math.max(0, threshold)),
+    rootMargin,
+};
+---
+
+<Tag class={className} aria-label={text}>
+    <touchai-blur-text data-settings={JSON.stringify(settings)} aria-hidden="true">
+        {
+            groups.map((pieces) => (
+                <span class="blur-text-word">
+                    {pieces.map((piece) => (
+                        <span class="blur-text-piece">{piece}</span>
+                    ))}
+                </span>
+            ))
+        }
+    </touchai-blur-text>
+</Tag>
+
+<script>
+    import './blur-text/BlurText.js';
+</script>

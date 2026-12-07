@@ -1,0 +1,92 @@
+---
+import './aurora/Aurora.css';
+
+interface Props {
+    id: string;
+    colorStops?: string[];
+    amplitude?: number;
+    blend?: number;
+    height?: number;
+    speed?: number;
+    scale?: number;
+    glow?: number;
+    brightness?: number;
+    layers?: number;
+    direction?: 'top' | 'bottom';
+    mouseInteraction?: boolean;
+    intro?: boolean;
+    opacity?: number;
+    lightMode?: boolean;
+    time?: number;
+    paused?: boolean;
+    dpr?: number;
+    class?: string;
+    className?: string;
+    style?: string;
+}
+
+const {
+    id,
+    class: className = '',
+    className: extraClass = '',
+    style = '',
+    colorStops = ['#5227ff', '#7cff67', '#5227ff'],
+    amplitude = 1,
+    blend = 0.5,
+    height = 0.45,
+    speed = 1,
+    scale = 1,
+    glow = 0.6,
+    brightness = 1,
+    layers = 1,
+    direction = 'top',
+    mouseInteraction = true,
+    intro = true,
+    opacity = 1,
+    lightMode = false,
+    time,
+    paused = false,
+    dpr,
+} = Astro.props;
+
+const stops = colorStops.filter(Boolean).slice(0, 5);
+if (!stops.length) stops.push('#5227ff', '#7cff67');
+if (stops.length === 1) stops.push(stops[0]);
+const settings = {
+    stops,
+    amplitude: Math.max(0, amplitude),
+    blend: Math.min(1, Math.max(0, blend)),
+    height: Math.min(1, Math.max(0, height)),
+    speed,
+    scale: Math.max(0.1, scale),
+    glow: Math.max(0, glow),
+    brightness: Math.max(0, brightness),
+    layers: Math.min(3, Math.max(1, Math.round(layers))),
+    flip: direction === 'bottom' ? 1 : 0,
+    mouseInteraction,
+    intro,
+    opacity: Math.min(1, Math.max(0, opacity)),
+    lightMode,
+    time,
+    paused,
+    dpr,
+};
+const fallbackStops = stops.map(
+    (color) => `color-mix(in srgb, ${color} ${settings.opacity * 70}%, transparent)`
+);
+const fallbackStyle = `--aurora-fallback: linear-gradient(90deg, ${fallbackStops.join(', ')}); --aurora-fade: ${(settings.height + 0.2) * 100}%; --aurora-direction: ${direction === 'bottom' ? 'to top' : 'to bottom'};`;
+---
+
+<touchai-aurora
+    id={id}
+    class:list={['aurora-container', className, extraClass]}
+    style={`${style}; ${fallbackStyle}`}
+    data-settings={JSON.stringify(settings)}
+    aria-hidden="true"
+>
+    <canvas class="aurora-canvas" aria-hidden="true"></canvas>
+</touchai-aurora>
+
+<script>
+    import './aurora/Aurora.js';
+</script>

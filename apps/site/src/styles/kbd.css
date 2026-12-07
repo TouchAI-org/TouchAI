@@ -1,0 +1,83 @@
+/* Flat Kbd/KbdGroup contract from shadcn/ui's MIT-licensed Kbd registry. */
+:root {
+    --kbd-background: var(--surface);
+    --kbd-foreground: var(--muted);
+    --kbd-active-background: var(--surface-2);
+    --kbd-active-foreground: var(--ink-2);
+    --kbd-height: 20px;
+    --kbd-min-width: 20px;
+    --kbd-padding: 4px;
+    --kbd-radius: 4px;
+    --kbd-font-size: 12px;
+    --kbd-display-height: clamp(28px, 4.4vw, 56px);
+    --kbd-display-font-size: clamp(16px, 2.5vw, 32px);
+    --kbd-display-padding: clamp(6px, 1vw, 12px);
+    --kbd-display-radius: 6px;
+    --kbd-large-height: 28px;
+    --kbd-large-font-size: 16px;
+    --kbd-large-padding: 8px;
+}
+
+[data-slot='kbd'] {
+    pointer-events: none;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: fit-content;
+    min-width: var(--kbd-min-width);
+    height: var(--kbd-height);
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 var(--kbd-padding);
+    border: 0;
+    border-radius: var(--kbd-radius);
+    background: var(--kbd-background);
+    color: var(--kbd-foreground);
+    box-shadow: none;
+    font-family: var(--sans);
+    font-size: var(--kbd-font-size);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0;
+    white-space: nowrap;
+    vertical-align: middle;
+    user-select: none;
+    transition:
+        background-color 0.12s,
+        color 0.12s;
+}
+
+[data-slot='kbd'] svg {
+    width: 12px;
+    height: 12px;
+}
+
+[data-slot='kbd'][data-size='display'] {
+    --kbd-height: var(--kbd-display-height);
+    --kbd-min-width: var(--kbd-display-height);
+    --kbd-padding: var(--kbd-display-padding);
+    --kbd-radius: var(--kbd-display-radius);
+    --kbd-font-size: var(--kbd-display-font-size);
+}
+
+[data-slot='kbd'][data-size='large'] {
+    --kbd-height: var(--kbd-large-height);
+    --kbd-min-width: var(--kbd-large-height);
+    --kbd-padding: var(--kbd-large-padding);
+    --kbd-font-size: var(--kbd-large-font-size);
+}
+
+[data-slot='kbd'].is-down,
+.keys:hover [data-slot='kbd'],
+.keys:active [data-slot='kbd'] {
+    background: var(--kbd-active-background);
+    color: var(--kbd-active-foreground);
+}
+
+[data-slot='kbd-group'] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--sans);
+    vertical-align: middle;
+}

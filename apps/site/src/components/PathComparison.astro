@@ -1,0 +1,60 @@
+---
+import { comparisonPaths } from '../data/comparisonPaths';
+import PathScene from './PathScene.astro';
+import Kbd from './ui/Kbd.astro';
+import KbdGroup from './ui/KbdGroup.astro';
+---
+
+<touchai-path-comparison class="race rv" role="group" aria-label="两种提问路径的步骤对比">
+    <div class="path-pair" id="path-pair">
+        {
+            comparisonPaths.map((path, index) => (
+                <>
+                    {index > 0 && (
+                        <span class="race-vs" aria-hidden="true">
+                            VS
+                        </span>
+                    )}
+                    <article
+                        class:list={['lane', { 'lane--touch': path.id === 'touchai' }]}
+                        aria-labelledby={`${path.id}-path-title`}
+                    >
+                        <h3 class="lane-title" id={`${path.id}-path-title`}>
+                            {path.title}
+                        </h3>
+                        <PathScene touch={path.id === 'touchai'} stepCount={path.steps.length} />
+                        <div class="path-meter" aria-hidden="true">
+                            <span />
+                        </div>
+                        <ol class="path-steps" role="list">
+                            {path.steps.map((step, order) => (
+                                <li data-frame={step.frame}>
+                                    <span class="step-index" aria-hidden="true">
+                                        {String(order + 1).padStart(2, '0')}
+                                    </span>
+                                    {step.switchesWindow && (
+                                        <svg class="ic" aria-hidden="true">
+                                            <use href="#i-refresh-cw" />
+                                        </svg>
+                                    )}
+                                    <span>{step.label}</span>
+                                    {step.shortcut && (
+                                        <KbdGroup>
+                                            {step.shortcut.map((key) => (
+                                                <Kbd data-k={key}>{key}</Kbd>
+                                            ))}
+                                        </KbdGroup>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    </article>
+                </>
+            ))
+        }
+    </div>
+</touchai-path-comparison>
+
+<script>
+    import '../scripts/path-comparison';
+</script>

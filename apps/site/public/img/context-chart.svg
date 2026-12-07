@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="220" viewBox="0 0 440 220">
+    <rect width="440" height="220" rx="8" fill="#fff" />
+    <g fill="#4b5563" font-family="system-ui, sans-serif" font-size="12">
+        <text x="24" y="28" font-size="15" font-weight="600">月活跃用户（万）</text>
+        <text x="209" y="43" text-anchor="middle">48</text>
+    </g>
+    <path d="M24 181H416" stroke="#e5e7eb" />
+    <g fill="#dbeafe">
+        <rect x="49" y="83" width="32" height="98" rx="3" />
+        <rect x="97" y="72" width="32" height="109" rx="3" />
+        <rect x="145" y="62" width="32" height="119" rx="3" />
+        <rect x="241" y="56" width="32" height="125" rx="3" />
+        <rect x="289" y="62" width="32" height="119" rx="3" />
+        <rect x="337" y="67" width="32" height="114" rx="3" />
+    </g>
+    <rect x="193" y="51" width="32" height="130" rx="3" fill="#2d78fb" />
+    <g fill="#6b7280" font-family="system-ui, sans-serif" font-size="11" text-anchor="middle">
+        <text x="65" y="200">3月</text>
+        <text x="113" y="200">4月</text>
+        <text x="161" y="200">5月</text>
+        <text x="209" y="200">6月</text>
+        <text x="257" y="200">7月</text>
+        <text x="305" y="200">8月</text>
+        <text x="353" y="200">9月</text>
+    </g>
+</svg>
