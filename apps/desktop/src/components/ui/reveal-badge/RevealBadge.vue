@@ -24,7 +24,7 @@
         :data-expanded="Boolean(expanded)"
         role="img"
         :aria-label="label"
-        class="relative inline-flex h-5 shrink-0 items-center rounded-full text-caption leading-tight text-status-neutral"
+        class="relative inline-flex h-5 shrink-0 items-center rounded-full text-caption leading-5 text-status-neutral"
         @pointerenter="hovered = $event.pointerType !== 'touch'"
         @pointerleave="hovered = false"
     >

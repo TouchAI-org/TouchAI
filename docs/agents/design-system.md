@@ -377,11 +377,17 @@ Its viewport ends with 40px of padding; a settled message's 16px trailing gap ma
 the space before the full-width composer match the 56px above a short reply.
 While waiting for the first reply, measure the upper inset from the toolbar's bottom
 edge to the user bubble and the lower inset from the loading indicator to the composer.
-Both gaps are 24px. The three-dot indicator is visible only while waiting for the first
-reply part. Reasoning, tool calls, approval, compaction or answer text replace it;
-later pauses between tools do not bring it back. Empty text chunks keep it visible.
+Both gaps are 24px. The three-dot indicator is visible while the turn is running
+without visible activity, including waits after finished thoughts and tool calls.
+Live reasoning, visible executing tools and compaction provide their own progress;
+pending user input or approval suppresses the dots. Incoming text replaces them;
+a one-second text pause restores them below the latest content without delaying output.
+Empty text chunks keep them visible. Stopping the turn clears the pending indicator.
 An empty reasoning-start event also keeps the dots visible; the thought appears
 only after its first non-whitespace character arrives.
+Markdown renders incoming chunks without a typewriter cursor or character-rate buffer.
+The parser may coalesce updates within its 16ms window; received text is never held
+in a presentation queue to simulate typing.
 Retry status stays in the work header. Show activity where it happens: executing tool labels and live
 thoughts share the same text sweep. Output, approval prompts and settled labels stay
 still. Reduced motion keeps the labels readable without animation. A retry uses the
@@ -856,7 +862,8 @@ flex layout spends free space first, then truncates the summary while preserving
 the duration. Centre the badge vertically with the log text rather than aligning its
 image baseline to the text baseline. Provider logos share one asset mapping with
 Search settings; unavailable logos use the neutral globe and keep the provider's
-accessible name.
+accessible name. The label uses the full 20px badge line height so horizontal reveal
+and truncation do not clip Source Han Serif descenders.
 
 ### Links and content rhythm
 

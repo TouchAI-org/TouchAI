@@ -243,7 +243,7 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user sees plain streaming text paced by the renderer instead of waiting for local parse batches', () => {
+    it('user given streaming text gets incoming chunks without a typewriter cursor or character pacing', async () => {
         const wrapper = mount(MarkdownContent, {
             props: { content: 'Streaming answer', final: false },
         });
@@ -256,16 +256,15 @@ describe('MarkdownContent with the real streaming parser', () => {
                 markdown: unknown
             ) => unknown;
             expect(customizeParser({})).toBe(streamingMarkdownParser);
-            expect(renderer.props('smoothStreaming')).toBe('auto');
-            expect(renderer.props('typewriter')).toBe('precise');
+            expect(renderer.props('smoothStreaming')).toBe(false);
+            expect(renderer.props('typewriter')).toBe(false);
             expect(renderer.props('fade')).toBe(false);
             expect(renderer.props('batchRendering')).toBe(false);
             expect(renderer.props('parseCoalesceMs')).toBe(16);
-            expect(renderer.props('smoothStreamingOptions')).toMatchObject({
-                maxCommitFps: 60,
-                maxCharsPerCommit: 8,
-                flushOnFinish: true,
-            });
+            expect(renderer.props('smoothStreamingOptions')).toBeUndefined();
+            const burst = 'Streaming answer ' + 'Received text. '.repeat(100);
+            await wrapper.setProps({ content: burst });
+            expect(renderer.props('content')).toBe(burst);
         } finally {
             wrapper.unmount();
         }

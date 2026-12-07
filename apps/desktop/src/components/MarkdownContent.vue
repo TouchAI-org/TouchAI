@@ -28,9 +28,8 @@
             :render-code-blocks-as-pre="renderCodeBlocksAsPre"
             :max-live-nodes="maxLiveNodes"
             :batch-rendering="false"
-            :typewriter="typewriterMode"
-            :smooth-streaming="'auto'"
-            :smooth-streaming-options="smoothStreamingOptions"
+            :typewriter="false"
+            :smooth-streaming="false"
             :parse-coalesce-ms="props.parseCoalesceMs"
             :fade="false"
             :code-block-props="codeBlockProps"
@@ -404,16 +403,6 @@
             !privacyMarkdown.value.hasAnnotations &&
             containsLongCodeBlock(props.content, LONG_CODE_BLOCK_STREAMING_THRESHOLD)
     );
-
-    const typewriterMode = computed<false | 'precise'>(() =>
-        props.variant === 'reasoning' ? false : 'precise'
-    );
-
-    const smoothStreamingOptions = Object.freeze({
-        maxCommitFps: 60,
-        maxCharsPerCommit: 8,
-        flushOnFinish: true,
-    });
 
     const codeBlockProps = Object.freeze({
         showHeader: true,

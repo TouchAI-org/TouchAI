@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SessionMessage, ToolCallInfo, WidgetInfo } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
+import { useAskUserStore } from '@/stores/askUser';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
 /*
@@ -288,7 +289,49 @@ describe('user waits for a streaming answer', () => {
                 toolCall: { ...toolCall('call-1', 'builtin__bash'), status: 'executing' },
             },
         ],
+        [{ id: 'compact', type: 'context_compaction', state: 'compacting' }],
+    ])(
+        'user given visible running activity sees its own progress instead of duplicate loading (%#)',
+        async (...parts) => {
+            const wrapper = render({ isStreaming: true });
+            expect(wrapper.find('[role="status"]').exists()).toBe(true);
+            await wrapper.setProps({ message: { ...wrapper.props('message'), parts } });
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        }
+    );
+
+    it('user given completed work sees loading during the wait and loses it when new text arrives', async () => {
+        const wrapper = render({
+            isStreaming: true,
+            runStatus: 'running',
+            parts: [
+                { id: 'tool', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') },
+                { id: 'commentary', type: 'text', content: 'Checking the results' },
+                { id: 'thought', type: 'reasoning', content: 'Checked', isStreaming: true },
+            ],
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+
+        const finishedParts: SessionMessage['parts'] = [
+            ...wrapper.props('message').parts.slice(0, 2),
+            { id: 'thought', type: 'reasoning', content: 'Checked', isStreaming: false },
+        ];
+        await wrapper.setProps({ message: { ...wrapper.props('message'), parts: finishedParts } });
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [...finishedParts, { id: 'answer', type: 'text', content: 'The result' }],
+            },
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        expect(wrapper.findAll('.markdown').at(-1)?.text()).toBe('The result');
+    });
+
+    it.each<SessionMessage['parts']>([
         [{ id: 'tool', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],
+        [{ id: 'compact', type: 'context_compaction', state: 'compacted' }],
         [
             {
                 id: 'hidden-tool',
@@ -297,11 +340,81 @@ describe('user waits for a streaming answer', () => {
             },
         ],
     ])(
-        'user receiving reasoning or tool activity sees loading disappear and stay gone between steps (%#)',
-        async (...parts) => {
-            const wrapper = render({ isStreaming: true });
-            expect(wrapper.find('[role="status"]').exists()).toBe(true);
-            await wrapper.setProps({ message: { ...wrapper.props('message'), parts } });
+        'user given no visible running activity sees loading while the turn continues (%#)',
+        (...parts) => {
+            const wrapper = render({ isStreaming: true, parts });
+            expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+        }
+    );
+
+    it('user given streaming text sees loading after a pause, below the text, until output resumes', async () => {
+        vi.useFakeTimers();
+        const wrapper = render({ isStreaming: true });
+        for (const content of ['First', 'First second', 'First second third']) {
+            await wrapper.setProps({
+                message: {
+                    ...wrapper.props('message'),
+                    parts: [{ id: 'answer', type: 'text', content }],
+                },
+            });
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+            await vi.advanceTimersByTimeAsync(500);
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        }
+        await vi.advanceTimersByTimeAsync(501);
+        const loading = wrapper.get('[role="status"]');
+        expect(loading.element.previousElementSibling?.textContent).toBe('First second third');
+
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [{ id: 'answer', type: 'text', content: 'First second third fourth' }],
+            },
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        expect(wrapper.get('.markdown').text()).toBe('First second third fourth');
+    });
+
+    it('user asked for input sees the question without a model loading indicator', async () => {
+        const wrapper = render({ isStreaming: true });
+        const askUser = useAskUserStore();
+        askUser.enqueueConfirm({ message: 'Continue?' }, () => {});
+        await flushPromises();
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        askUser.cancelCurrentConfirm();
+        await flushPromises();
+        expect(wrapper.find('[role="status"]').exists()).toBe(true);
+    });
+
+    it('user awaiting tool approval sees no model loading indicator', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [
+                {
+                    id: 'tool',
+                    type: 'tool_call',
+                    toolCall: {
+                        ...toolCall('call-1', 'builtin__bash'),
+                        status: 'awaiting_approval',
+                    },
+                },
+            ],
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    });
+
+    it.each(['completed', 'failed', 'cancelled', 'interrupted'] as const)(
+        'user given paused text sees loading stay gone after the turn becomes %s',
+        async (runStatus) => {
+            vi.useFakeTimers();
+            const wrapper = render({
+                isStreaming: true,
+                parts: [{ id: 'answer', type: 'text', content: 'Partial answer' }],
+            });
+            await wrapper.setProps({
+                message: { ...wrapper.props('message'), isStreaming: false, runStatus },
+            });
+            await vi.advanceTimersByTimeAsync(2_000);
             expect(wrapper.find('[role="status"]').exists()).toBe(false);
         }
     );

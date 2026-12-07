@@ -30,10 +30,6 @@
                                 <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
                             </div>
                         </RunProcessBlock>
-                        <LoadingDots
-                            v-if="waitingForFirstPart"
-                            :label="t('assistant.waitingForReply')"
-                        />
                         <div
                             v-for="part in runSections.tail"
                             :key="part.key"
@@ -42,6 +38,10 @@
                         >
                             <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
                         </div>
+                        <LoadingDots
+                            v-if="waitingForResponse"
+                            :label="t('assistant.waitingForReply')"
+                        />
                     </div>
 
                     <div
@@ -79,7 +79,7 @@
     import ActionButton from '@components/ActionButton.vue';
     import { CopyButton } from '@components/ui/copy-button';
     import LoadingDots from '@components/ui/loading-dots/LoadingDots.vue';
-    import { computed, onMounted, provide, watch } from 'vue';
+    import { computed, onMounted, provide, ref, watch } from 'vue';
 
     import type { SessionMessage } from '@/app/api/agent/history';
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
@@ -261,18 +261,53 @@
     }
 
     const renderedParts = computed<RenderedMessagePart[]>(() => renderParts(props.message.parts));
-    const waitingForFirstPart = computed(
+    const canWaitForResponse = computed(
         () =>
-            props.message.isStreaming &&
+            Boolean(props.message.isStreaming) &&
+            (!props.message.runStatus || props.message.runStatus === 'running') &&
             !isRequestStateMessage.value &&
             !props.message.statusText &&
             !askUser.current &&
+            !props.message.approvals?.some((approval) => approval.status === 'pending') &&
             !props.message.parts.some(
+                (part) => part.type === 'tool_call' && part.toolCall.status === 'awaiting_approval'
+            ) &&
+            !renderedParts.value.some(
                 (part) =>
-                    part.type !== 'user_message' &&
-                    ((part.type !== 'text' && part.type !== 'reasoning') ||
-                        part.content.trim().length > 0)
+                    (part.type === 'reasoning' && part.isStreaming) ||
+                    (part.type === 'tool_call' && part.toolCall.status === 'executing') ||
+                    (part.type === 'context_compaction' && part.state === 'compacting')
             )
+    );
+    const latestTextPart = computed(() => {
+        const parts = props.message.parts;
+        for (let index = parts.length - 1; index >= 0; index -= 1) {
+            const part = parts[index];
+            if (part?.type === 'user_message') continue;
+            return part?.type === 'text' ? part : undefined;
+        }
+        return undefined;
+    });
+    const waitingForResponse = ref(false);
+    watch(
+        [
+            canWaitForResponse,
+            () => props.message.id,
+            () => latestTextPart.value?.id,
+            () => latestTextPart.value?.content,
+        ],
+        ([canWait, , , content], _, onCleanup) => {
+            waitingForResponse.value = canWait && !content?.trim();
+            if (!canWait || waitingForResponse.value) return;
+
+            // Text parts carry no live end flag. Only delay the idle indicator,
+            // never the text: ordinary chunk gaps must not flash the dots.
+            const timer = setTimeout(() => {
+                waitingForResponse.value = true;
+            }, 1_000);
+            onCleanup(() => clearTimeout(timer));
+        },
+        { immediate: true }
     );
 
     const runSplit = computed(() => splitAssistantRun(props.message.parts));
