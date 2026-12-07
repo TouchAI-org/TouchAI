@@ -65,46 +65,105 @@
 </template>
 
 <style scoped>
-    /* Preserve Pierre's distinct silhouettes; use the app's shared colour roles. */
+    /* Match Pierre's type colours; document/media supplements share that palette. */
     [data-slot='file-icon'] {
-        color: var(--color-text-secondary);
+        color: var(--color-file-icon-gray);
     }
     [data-slot='file-icon']:is(
+        [data-file-type='biome'],
         [data-file-type='typescript'],
         [data-file-type='c'],
         [data-file-type='cpp'],
-        [data-file-type='css'],
         [data-file-type='docker'],
-        [data-file-type='go'],
         [data-file-type='python'],
-        [data-file-type='react'],
+        [data-file-type='vscode'],
+        [data-file-type='webpack'],
         [data-file-type='word']
     ) {
-        color: var(--color-badge-blue-foreground);
+        color: var(--color-file-icon-blue);
     }
     [data-slot='file-icon']:is(
         [data-file-type='bash'],
-        [data-file-type='table'],
+        [data-file-type='markdown'],
+        [data-file-type='svgo'],
         [data-file-type='vue']
     ) {
-        color: var(--color-badge-green-foreground);
+        color: var(--color-file-icon-green);
     }
     [data-slot='file-icon']:is(
+        [data-file-type='claude'],
         [data-file-type='html'],
-        [data-file-type='javascript'],
+        [data-file-type='json'],
         [data-file-type='rust'],
-        [data-file-type='git'],
-        [data-file-type='svelte'],
+        [data-file-type='svg'],
+        [data-file-type='swift'],
+        [data-file-type='zig'],
+        [data-file-type='zip'],
         [data-file-type='powerpoint']
     ) {
-        color: var(--color-badge-orange-foreground);
+        color: var(--color-file-icon-orange);
     }
     [data-slot='file-icon']:is(
         [data-file-type='astro'],
-        [data-file-type='graphql'],
+        [data-file-type='database'],
+        [data-file-type='vite'],
         [data-file-type='audio'],
         [data-file-type='video']
     ) {
-        color: var(--color-badge-purple-foreground);
+        color: var(--color-file-icon-purple);
+    }
+    [data-slot='file-icon']:is(
+        [data-file-type='pdf'],
+        [data-file-type='npm'],
+        [data-file-type='postcss'],
+        [data-file-type='ruby'],
+        [data-file-type='svelte'],
+        [data-file-type='yml']
+    ) {
+        color: var(--color-file-icon-red);
+    }
+    [data-slot='file-icon']:is(
+        [data-file-type='babel'],
+        [data-file-type='browserslist'],
+        [data-file-type='javascript']
+    ) {
+        color: var(--color-file-icon-yellow);
+    }
+    [data-slot='file-icon']:is(
+        [data-file-type='bootstrap'],
+        [data-file-type='css'],
+        [data-file-type='eslint'],
+        [data-file-type='terraform'],
+        [data-file-type='wasm']
+    ) {
+        color: var(--color-file-icon-indigo);
+    }
+    [data-slot='file-icon']:is(
+        [data-file-type='go'],
+        [data-file-type='oxc'],
+        [data-file-type='react'],
+        [data-file-type='tailwind']
+    ) {
+        color: var(--color-file-icon-cyan);
+    }
+    [data-slot='file-icon']:is(
+        [data-file-type='graphql'],
+        [data-file-type='image'],
+        [data-file-type='sass']
+    ) {
+        color: var(--color-file-icon-pink);
+    }
+    [data-slot='file-icon']:is(
+        [data-file-type='mcp'],
+        [data-file-type='prettier'],
+        [data-file-type='table']
+    ) {
+        color: var(--color-file-icon-teal);
+    }
+    [data-slot='file-icon'][data-file-type='git'] {
+        color: var(--color-file-icon-vermilion);
+    }
+    [data-slot='file-icon'][data-file-type='bun'] {
+        color: var(--color-file-icon-mauve);
     }
 </style>

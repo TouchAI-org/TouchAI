@@ -127,6 +127,21 @@
     --color-data-ochre: #b09a62;
     --color-data-clay: #9e7c72;
 
+    /* Pierre Trees 1.1.1's file-type palette, retained with its glyphs. */
+    --color-pierre-gray: light-dark(#84848a, #adadb1);
+    --color-pierre-red: light-dark(#d52c36, #ff6762);
+    --color-pierre-vermilion: light-dark(#ff8c5b, #d5512f);
+    --color-pierre-orange: light-dark(#d47628, #ffa359);
+    --color-pierre-yellow: light-dark(#d5a910, #ffd452);
+    --color-pierre-green: light-dark(#199f43, #5ecc71);
+    --color-pierre-teal: light-dark(#17a5af, #64d1db);
+    --color-pierre-cyan: light-dark(#1ca1c7, #68cdf2);
+    --color-pierre-blue: light-dark(#1a85d4, #69b1ff);
+    --color-pierre-indigo: light-dark(#693acf, #9d6afb);
+    --color-pierre-purple: light-dark(#a631be, #d568ea);
+    --color-pierre-pink: light-dark(#d32a61, #ff678d);
+    --color-pierre-mauve: light-dark(#594c5b, #79697b);
+
     /*
      * The window edge shares the canvas's warm neutral instead of reading as
      * an input-field border.

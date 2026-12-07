@@ -3,7 +3,10 @@ export function localFilePathFromHref(href: string): string | null {
     const value = href.trim();
     if (/^file:/i.test(value)) {
         try {
-            return decodeURIComponent(new URL(value).pathname);
+            const url = new URL(value);
+            const path = decodeURIComponent(url.pathname);
+            if (url.hostname) return `\\\\${url.hostname}${path.replace(/\//g, '\\')}`;
+            return /^\/[a-z]:\//i.test(path) ? path.slice(1).replace(/\//g, '\\') : path;
         } catch {
             return null;
         }

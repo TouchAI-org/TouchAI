@@ -12,7 +12,7 @@
     </WebSearchHoverCard>
     <InlineLink v-else-if="localFilePath">
         <template #icon><FileIcon :name="localFilePath" /></template>
-        <LinkNode :node="node" :index-key="indexKey" :custom-id="customId" />
+        <LinkNode :node="localFileNode" :index-key="indexKey" :custom-id="customId" />
     </InlineLink>
     <LinkNode v-else :node="node" :index-key="indexKey" :custom-id="customId" />
 </template>
@@ -42,6 +42,7 @@
     provide('markstreamShowTooltips', ref(false));
 
     const localFilePath = computed(() => localFilePathFromHref(props.node.href));
+    const localFileNode = computed(() => ({ ...props.node, title: localFilePath.value }));
 
     /** Search citations keep their source preview; other links keep renderer sanitization. */
     const matchedSource = computed(() => {

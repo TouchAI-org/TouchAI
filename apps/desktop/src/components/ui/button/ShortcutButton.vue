@@ -102,16 +102,22 @@
     <Button
         :variant="variant"
         size="icon-sm"
-        class="group/shortcut relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0 hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface"
+        class="group/shortcut relative w-auto min-w-7 justify-start gap-0 overflow-hidden p-0"
         :class="[
             expand === 'left' && 'flex-row-reverse',
-            emphasizePressed
-                ? 'aria-pressed:bg-surface-selected'
-                : 'aria-pressed:bg-shortcut-surface',
+            variant === 'floating'
+                ? 'hover:bg-popover focus-visible:bg-popover aria-expanded:bg-popover aria-pressed:bg-popover'
+                : [
+                      'hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface',
+                      emphasizePressed
+                          ? 'aria-pressed:bg-surface-selected'
+                          : 'aria-pressed:bg-shortcut-surface',
+                  ],
         ]"
         :aria-keyshortcuts="keyshortcuts"
     >
         <motion.span
+            v-if="variant !== 'floating'"
             aria-hidden="true"
             data-slot="shortcut-background"
             class="pointer-events-none absolute inset-0 bg-shortcut-surface"

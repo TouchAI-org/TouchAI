@@ -200,6 +200,20 @@
     --color-link-hover: var(--color-text-heading);
     --color-link-underline: color-mix(in srgb, var(--color-link) 33%, transparent);
 
+    --color-file-icon-gray: var(--color-pierre-gray);
+    --color-file-icon-red: var(--color-pierre-red);
+    --color-file-icon-vermilion: var(--color-pierre-vermilion);
+    --color-file-icon-orange: var(--color-pierre-orange);
+    --color-file-icon-yellow: var(--color-pierre-yellow);
+    --color-file-icon-green: var(--color-pierre-green);
+    --color-file-icon-teal: var(--color-pierre-teal);
+    --color-file-icon-cyan: var(--color-pierre-cyan);
+    --color-file-icon-blue: var(--color-pierre-blue);
+    --color-file-icon-indigo: var(--color-pierre-indigo);
+    --color-file-icon-purple: var(--color-pierre-purple);
+    --color-file-icon-pink: var(--color-pierre-pink);
+    --color-file-icon-mauve: var(--color-pierre-mauve);
+
     /*
      * Status: one tone per state, used by pills, dots and inline status text.
      * Tool cards used to invent their own blue/red/grey (`rgba(239, 246, 255)`,

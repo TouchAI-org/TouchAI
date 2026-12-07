@@ -186,6 +186,43 @@ describe('user reads ordinary links alongside citations', () => {
         }
     );
 
+    it.each([
+        ['file:///D:/Reports/%E7%AE%80%E5%8E%86%20(1).pdf', 'D:\\Reports\\简历 (1).pdf', true],
+        [
+            'file://server/reports/%E7%AE%80%E5%8E%86%20(1).pdf',
+            '\\\\server\\reports\\简历 (1).pdf',
+            false,
+        ],
+        ['file:///home/reader/%E7%AE%80%E5%8E%86.pdf', '/home/reader/简历.pdf', true],
+        ['file://localhost/C:/Reports/Resume.pdf', 'C:\\Reports\\Resume.pdf', false],
+        ['file:///C:/Reports/100%25%20done%2520.pdf', 'C:\\Reports\\100% done%20.pdf', true],
+        ['./notes/My%20Resume.pdf#page=2', './notes/My Resume.pdf', true],
+        ['C:\\Reports\\100%20done.pdf', 'C:\\Reports\\100%20done.pdf', true],
+        ['\\\\server\\reports\\Resume.pdf', '\\\\server\\reports\\Resume.pdf', false],
+    ])(
+        'user given local link %s when inspecting its hint then reads path %s without changing its destination',
+        (href, path, allowed) => {
+            const wrapper = link(href, undefined, { markstreamShowTooltips: ref(true) });
+            const anchor = wrapper.get('a');
+
+            expect(anchor.attributes('title')).toBe(path);
+            expect(anchor.attributes('aria-label')).toContain(path);
+            expect(anchor.attributes('href')).toBe(allowed ? href : undefined);
+            expect(anchor.get('strong').text()).toBe('Official');
+        }
+    );
+
+    it('user given a changing local file link when its title updates then still reads only its current path', async () => {
+        const wrapper = link('file:///C:/Reports/First.pdf');
+        const href = 'file:///D:/Reports/Final%20report.pdf';
+        await wrapper.setProps({
+            node: { ...wrapper.props('node'), href, title: 'A generated description' },
+        });
+
+        expect(wrapper.get('a').attributes('title')).toBe('D:\\Reports\\Final report.pdf');
+        expect(wrapper.get('a').attributes('href')).toBe(href);
+    });
+
     it('user given a mail link when reading then retains its destination without a file icon', () => {
         const wrapper = link('mailto:reader@example.com');
 

@@ -431,6 +431,8 @@ have no hint. Releasing the modifier, losing window focus, hiding the page or un
 the toolbar clears any pending reveal without changing editor focus or shortcut handling.
 The 28px control uses `--color-shortcut-surface`; its 20px `Badge` keycap uses
 `--color-shortcut-keycap`, one step darker. Shortcut text uses Source Han Serif at 12px.
+The floating return-to-latest control keeps its white popover surface while hints
+expand, on hover and on keyboard focus; only its label animates, without the toolbar fill.
 The keycap has equal internal padding, and its gap to the icon matches the outer end
 padding. These roles are independent of the general hover surface.
 
@@ -914,12 +916,14 @@ Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
 Local file links and attachment cards share `ui/FileIcon`: Pierre's `@pierre/trees`
 complete icon set and filename/extension resolver, also used by T3 Code. Languages
-and known tool/config filenames retain distinct silhouettes, with the app's shared
-colour roles. PDF, Word, slides, audio/video and folders use supplemental Lucide
-glyphs; unknown files use Pierre's default file. A single static sprite serves the
+and known tool/config filenames retain distinct silhouettes and Pierre's type colours,
+exposed through the shared file-icon tokens. PDF, Word, slides, audio/video and folders
+use supplemental Lucide glyphs in that palette, including red for PDF; unknown files
+use Pierre's default file. A single static sprite serves the
 whole window. No OS icon lookup or file read belongs to this
 presentation path. Local links retain the renderer's sanitization, formatted text
-and destination. The icon uses the same inline slot as site favicons.
+and destination. Their tooltip contains only the decoded local path, preserving Windows
+drive letters and network share names. The icon uses the same inline slot as site favicons.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization
 and inline formatting; citations retain their source preview. The built-in prompt
 requests descriptive Markdown links and leaves icons and presentation to the UI.

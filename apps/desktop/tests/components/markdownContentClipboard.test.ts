@@ -24,6 +24,7 @@ vi.mock('markstream-vue', () => ({
     languageMap: {},
     LinkNode: { name: 'LinkNode', template: '<a />' },
     parseMarkdownToStructure: vi.fn(() => []),
+    registerMarkdownPlugin: vi.fn(),
     setCustomComponents: vi.fn(),
     setDefaultI18nMap: vi.fn(),
 }));
