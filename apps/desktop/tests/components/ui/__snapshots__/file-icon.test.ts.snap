@@ -2,6 +2,7 @@
 
 exports[`user identifies files by their suffix > user given a changed attachment name when rendering again then sees the new file type 1`] = `
 [
+  "app-icon",
   "shrink-0",
   "size-4",
 ]

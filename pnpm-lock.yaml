@@ -274,9 +274,6 @@ importers:
       '@iconify-json/lucide':
         specifier: ^1.2.140
         version: 1.2.140
-      '@iconify-json/material-icon-theme':
-        specifier: 1.2.78
-        version: 1.2.78
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -1494,9 +1491,6 @@ packages:
 
   '@iconify-json/lucide@1.2.140':
     resolution: {integrity: sha512-/br6j8K8IFcZscs7gJ20PWaaonQeA4jcGK0Bdt+4EDra2Zbtpb36RGaGOJr5opz6zJtXaZdMCYCXa0dN/y4c0g==}
-
-  '@iconify-json/material-icon-theme@1.2.78':
-    resolution: {integrity: sha512-ToIcUF6SAcmsZu6KYAWuu29qlJrV3WQF1qHJLxMI8ibXx6x34lNyD/s0D8wmnKiCgc/P1U5t3oVa0zJOdLQ2RQ==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -8565,10 +8559,6 @@ snapshots:
   '@humanwhocodes/retry@0.4.3': {}
 
   '@iconify-json/lucide@1.2.140':
-    dependencies:
-      '@iconify/types': 2.0.0
-
-  '@iconify-json/material-icon-theme@1.2.78':
     dependencies:
       '@iconify/types': 2.0.0
 

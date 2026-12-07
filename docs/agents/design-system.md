@@ -903,9 +903,10 @@ A source preview selects like body text, because its address is what a reader co
 out of it.
 Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
-Local file links and attachment cards share `ui/FileIcon`: bundled Material Icon
-Theme SVGs selected by filename suffix, with a generic document for unknown types
-and a folder for directories. No OS icon lookup or file read belongs to this
+Local file links and attachment cards share `ui/FileIcon`: existing Lucide glyphs
+through `AppIcon`, selected by filename suffix and inheriting the interface's
+neutral colour and shared stroke width. Unknown types use a generic document;
+directories use a folder. No OS icon lookup or file read belongs to this
 presentation path. Local links retain the renderer's sanitization, formatted text
 and destination. The icon uses the same inline slot as site favicons.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization

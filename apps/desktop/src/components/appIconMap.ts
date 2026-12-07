@@ -24,8 +24,14 @@ import IconLinkExternal from '~icons/lucide/external-link';
 import IconShow from '~icons/lucide/eye';
 import IconHide from '~icons/lucide/eye-off';
 import IconFile from '~icons/lucide/file';
+import IconFileArchive from '~icons/lucide/file-archive';
+import IconFileAudio from '~icons/lucide/file-audio';
+import IconFileCode from '~icons/lucide/file-code';
+import IconFileImage from '~icons/lucide/file-image';
 import IconFileJson from '~icons/lucide/file-json';
+import IconFileSpreadsheet from '~icons/lucide/file-spreadsheet';
 import IconFileBlank from '~icons/lucide/file-text';
+import IconFileVideo from '~icons/lucide/file-video-camera';
 import IconFolderOpen from '~icons/lucide/folder-open';
 import IconGithub from '~icons/lucide/github';
 import IconGlobe from '~icons/lucide/globe';
@@ -47,6 +53,7 @@ import IconEdit from '~icons/lucide/pencil';
 import IconPin from '~icons/lucide/pin';
 import IconPlay from '~icons/lucide/play';
 import IconPlus from '~icons/lucide/plus';
+import IconPresentation from '~icons/lucide/presentation';
 import IconRefresh from '~icons/lucide/refresh-cw';
 import IconSearch from '~icons/lucide/search';
 import IconCog from '~icons/lucide/settings';
@@ -87,7 +94,13 @@ export const appIconMap = {
     eye: IconShow,
     'eye-off': IconHide,
     file: IconFile,
+    'file-archive': IconFileArchive,
+    'file-audio': IconFileAudio,
+    'file-code': IconFileCode,
+    'file-image': IconFileImage,
     'file-json': IconFileJson,
+    'file-spreadsheet': IconFileSpreadsheet,
+    'file-video': IconFileVideo,
     folder: IconFolderOpen,
     'folder-open': IconFolderOpen,
     'maximize-square': IconStop,
@@ -114,6 +127,7 @@ export const appIconMap = {
     pin: IconPin,
     play: IconPlay,
     plus: IconPlus,
+    presentation: IconPresentation,
     refresh: IconRefresh,
     search: IconSearch,
     'shield-check': IconShieldCheck,
