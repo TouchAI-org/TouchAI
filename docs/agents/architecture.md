@@ -60,6 +60,16 @@ Read the owning code first and expect cross-window or cross-process consequences
 
 Window labels, event ordering, and session identity are cross-window contracts. Search overlays share the main Vue tree and its state; they have no standalone popup window or event transport. Duplicate listeners, stale IDs, and races are correctness bugs, not polish.
 
+Windows toast delivery uses the app's identifier as its AUMID. The notification owner
+repairs the installed Start Menu shortcut with that same property and the current
+executable, including the Velopack/MSI `current/` layout. Normal isolated handtests
+require both a dedicated `org.touch-ai.app.handtest.*` identifier and an absolute
+app-root override; they use a separate shortcut under `TouchAI Handtest`. The shortcut
+passes `--touchai-app-root` so cold launches retain the isolated data root even without
+the deployment launcher's environment. This explicit argument takes precedence over
+`TOUCHAI_APP_ROOT`. Ordinary local builds and E2E/UI preview runs do not register an
+identity. Notification tests create and read shortcuts only in temporary directories.
+
 The search surface's DOM input owner restores composer focus after a completed background click within `data-search-input-surface`. Typing, focus changes and cleared text selections do not redirect focus to the composer. Local inputs, menus, dialogs, text selection, explicit keyboard reading and drag gestures retain their interaction. Native composition belongs to its original editor through confirmation; never replay characters from `KeyboardEvent.key` or move focus merely because a request starts. Window activation and explicit focus shortcuts remain owned by the existing lifecycle and keyboard handlers. Browser composition tests do not substitute for native input-method verification.
 
 `useSearchWindowResize` owns card geometry from natural content and accepted native bounds; `SearchOverlayHost` owns overlay placement. When automatic scrolling enters the answer phase, the geometry owner retains the accepted conversation height before work folds. Answer growth can exceed that floor; session changes, explicit resets and manual resizing release it, and the monitor cap still applies. The measured content and reading scroll room remain independent of this floor. Rust's `search_host` prepares a stationary Windows viewport covering the connected display work areas before show. Maximize, restore, dragging and manual resizing change the panel inside that viewport, never the HWND. `search_region` preserves the shadow in the native paint region, while each region's `inputInset` excludes that shadow from mouse input. On Windows a native pointer hook selects Tauri's existing cursor-passthrough API before input routing; renderer pointer events cannot restore input after passthrough, and `HTTRANSPARENT` alone cannot route to another process. A temporary interaction region must be released on completion, cancellation and error. Dragging changes position only and may leave the card off-screen; overlays and maximize target the panel's monitor. Screen coordinates are physical and renderer geometry uses the host's scale. Only display topology or scale changes refresh the native viewport through the surface preparation protocol.

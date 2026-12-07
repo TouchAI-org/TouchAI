@@ -264,21 +264,59 @@ fn should_restore_search_window_from_status_reminder(
 }
 
 fn has_windows_installation_marker(exe_path: &std::path::Path) -> bool {
-    exe_path
-        .parent()
-        .map(|dir| dir.join("uninstall.exe").is_file())
-        .unwrap_or(false)
-}
-
-#[cfg(target_os = "windows")]
-fn should_register_windows_notification_identity() -> bool {
-    if cfg!(debug_assertions) {
+    let Some(exe_dir) = exe_path.parent() else {
         return false;
+    };
+
+    if exe_dir.join("uninstall.exe").is_file() {
+        return true;
     }
 
-    std::env::current_exe()
-        .map(|exe_path| has_windows_installation_marker(&exe_path))
-        .unwrap_or(false)
+    let Some(install_root) = exe_dir.parent() else {
+        return false;
+    };
+    let is_current_layout = exe_dir
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|name| name.eq_ignore_ascii_case("current"));
+
+    is_current_layout
+        && install_root.join(".msi-installed").is_file()
+        && install_root.join("Update.exe").is_file()
+}
+
+fn windows_notification_shortcut_path(
+    exe_path: &std::path::Path,
+    app_id: &str,
+    app_root_override: Option<&std::path::Path>,
+    debug_build: bool,
+    test_mode: bool,
+) -> Option<std::path::PathBuf> {
+    if test_mode {
+        return None;
+    }
+
+    // A normal isolated handtest has both a dedicated identity and an explicit
+    // data root. Never let it replace the installed app's shortcut or AUMID.
+    if let Some(suffix) = app_id.strip_prefix("org.touch-ai.app.handtest.") {
+        if !suffix.is_empty()
+            && suffix
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            && app_root_override.is_some_and(std::path::Path::is_absolute)
+        {
+            return Some(
+                std::path::PathBuf::from("TouchAI Handtest").join(format!("TouchAI {suffix}.lnk")),
+            );
+        }
+        return None;
+    }
+
+    if debug_build || !has_windows_installation_marker(exe_path) {
+        return None;
+    }
+
+    Some(std::path::PathBuf::from("TouchAI").join("TouchAI.lnk"))
 }
 
 pub fn show_session_status_reminder_notification<R: Runtime>(
@@ -367,7 +405,8 @@ fn show_windows_status_reminder_notification<R: Runtime>(
     use windows::core::{Interface, HSTRING};
     use windows::Foundation::TypedEventHandler;
     use windows::UI::Notifications::{
-        ToastActivatedEventArgs, ToastNotification, ToastNotificationManager,
+        NotificationSetting, ToastActivatedEventArgs, ToastFailedEventArgs, ToastNotification,
+        ToastNotificationManager,
     };
 
     let notification_xml = build_toast_document(payload)?;
@@ -396,11 +435,31 @@ fn show_windows_status_reminder_notification<R: Runtime>(
     toast
         .Activated(&activated_handler)
         .map_err(|error| format!("Failed to register toast activation handler: {error}"))?;
+    toast
+        .Failed(&TypedEventHandler::new(
+            |_sender: windows::core::Ref<'_, ToastNotification>,
+             args: windows::core::Ref<'_, ToastFailedEventArgs>| {
+                log::warn!(
+                    "Windows rejected session status notification: {:?}",
+                    args.as_ref().and_then(|args| args.ErrorCode().ok())
+                );
+                Ok(())
+            },
+        ))
+        .map_err(|error| format!("Failed to register toast failure handler: {error}"))?;
 
     let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
         notification_application_id(app),
     ))
     .map_err(|error| format!("Failed to create toast notifier: {error}"))?;
+    let setting = notifier
+        .Setting()
+        .map_err(|error| format!("Failed to read notification setting: {error}"))?;
+    if setting != NotificationSetting::Enabled {
+        return Err(format!(
+            "Windows session status notifications are disabled: {setting:?}"
+        ));
+    }
     notifier
         .Show(&toast)
         .map_err(|error| format!("Failed to show toast notification: {error}"))?;
@@ -443,65 +502,181 @@ fn clear_windows_status_reminder_notifications<R: Runtime>(
     Ok(())
 }
 
-/// 设置当前进程的 AppUserModelId 并确保开始菜单存在快捷方式，
-/// 仅在正式安装版中启用，避免本地开发或直接运行 release 二进制污染通知身份。
+/// Keep the installed or isolated handtest shortcut aligned with the toast AUMID.
 #[cfg(target_os = "windows")]
 pub fn ensure_windows_start_menu_shortcut(app_id: &str) -> Result<(), String> {
     use std::path::PathBuf;
     use windows::core::HSTRING;
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
-    if !should_register_windows_notification_identity() {
+    let exe_path = std::env::current_exe()
+        .map_err(|error| format!("Failed to get current exe path: {error}"))?;
+    let app_root = crate::core::system::runtime::resolve_app_root_override();
+    let test_mode = crate::core::system::runtime::is_e2e_test_mode()
+        || crate::core::system::runtime::is_ui_preview_mode();
+    let Some(relative_path) = windows_notification_shortcut_path(
+        &exe_path,
+        app_id,
+        app_root.as_deref(),
+        cfg!(debug_assertions),
+        test_mode,
+    ) else {
+        log::debug!("Windows notification identity registration skipped for a local/test build");
         return Ok(());
-    }
+    };
+    let appdata = std::env::var_os("APPDATA").ok_or("APPDATA not set")?;
+    let shortcut_path = PathBuf::from(appdata)
+        .join("Microsoft")
+        .join("Windows")
+        .join("Start Menu")
+        .join("Programs")
+        .join(relative_path);
+    let shortcut_dir = shortcut_path
+        .parent()
+        .ok_or("Shortcut has no parent directory")?;
+
+    std::fs::create_dir_all(shortcut_dir)
+        .map_err(|error| format!("Failed to create shortcut directory: {error}"))?;
+    create_windows_shortcut(&shortcut_path, &exe_path, app_id, app_root.as_deref())?;
 
     let app_id_hstring = HSTRING::from(app_id);
     unsafe {
         SetCurrentProcessExplicitAppUserModelID(&app_id_hstring)
             .map_err(|error| format!("Failed to set current process AUMID: {error}"))?;
     }
+    log::info!("Registered Windows notification identity: {app_id}");
 
-    let shortcut_dir = {
-        let appdata =
-            std::env::var("APPDATA").map_err(|error| format!("APPDATA not set: {error}"))?;
-        PathBuf::from(appdata)
-            .join("Microsoft")
-            .join("Windows")
-            .join("Start Menu")
-            .join("Programs")
-            .join("TouchAI")
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn create_windows_shortcut(
+    shortcut_path: &std::path::Path,
+    exe_path: &std::path::Path,
+    app_id: &str,
+    app_root: Option<&std::path::Path>,
+) -> Result<(), String> {
+    use windows::core::{Interface, HSTRING, PCWSTR};
+    use windows::Win32::{
+        Storage::EnhancedStorage::PKEY_AppUserModel_ID,
+        System::{
+            Com::{
+                CoCreateInstance, IPersistFile,
+                StructuredStorage::{PropVariantChangeType, PROPVARIANT, PVCHF_DEFAULT},
+                CLSCTX_INPROC_SERVER,
+            },
+            Variant::VT_LPWSTR,
+        },
+        UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, ShellLink},
     };
-    let shortcut_path = shortcut_dir.join("TouchAI.lnk");
 
-    let exe_path = std::env::current_exe()
-        .map_err(|error| format!("Failed to get current exe path: {error}"))?;
+    let _com_guard = unsafe { ComApartmentGuard::init_sta() }?;
+    let shell_link: IShellLinkW = unsafe {
+        CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
+            .map_err(|error| format!("Failed to create Shell Link: {error}"))?
+    };
+    let persist_file = shell_link
+        .cast::<IPersistFile>()
+        .map_err(|error| format!("Failed to access shortcut persistence: {error}"))?;
     let exe_dir = exe_path
         .parent()
         .ok_or_else(|| "exe has no parent directory".to_string())?;
+    let exe_wide = wide_path(exe_path);
+    let exe_dir_wide = wide_path(exe_dir);
 
-    std::fs::create_dir_all(&shortcut_dir)
-        .map_err(|error| format!("Failed to create shortcut directory: {error}"))?;
+    unsafe {
+        shell_link
+            .SetPath(PCWSTR(exe_wide.as_ptr()))
+            .map_err(|error| format!("Failed to set shortcut target: {error}"))?;
+        shell_link
+            .SetWorkingDirectory(PCWSTR(exe_dir_wide.as_ptr()))
+            .map_err(|error| format!("Failed to set shortcut working directory: {error}"))?;
+        if let Some(root) = app_root {
+            let root = root.join(".");
+            let root = root.to_str().ok_or("Shortcut app root must be Unicode")?;
+            if root.contains(['\0', '"']) || !std::path::Path::new(root).is_absolute() {
+                return Err("Shortcut app root must be an absolute Windows path".into());
+            }
+            // Appending `.` keeps a drive root's trailing backslash from escaping
+            // the closing quote in Windows command-line parsing.
+            shell_link
+                .SetArguments(&HSTRING::from(format!("--touchai-app-root \"{root}\"")))
+                .map_err(|error| format!("Failed to set shortcut app root: {error}"))?;
+        }
+    }
 
-    let ps_script = format!(
-        r#"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $s.TargetPath = '{}'; $s.WorkingDirectory = '{}'; $s.Save()"#,
-        shortcut_path.display(),
-        exe_path.display(),
-        exe_dir.display(),
-    );
-
-    let output = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &ps_script])
-        .output()
-        .map_err(|error| format!("Failed to run PowerShell: {error}"))?;
-
-    if !output.status.success() {
-        return Err(format!(
-            "PowerShell shortcut creation failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+    let property_store = shell_link
+        .cast::<IPropertyStore>()
+        .map_err(|error| format!("Failed to access shortcut properties: {error}"))?;
+    let mut app_id_value = PROPVARIANT::default();
+    unsafe {
+        // The property expects LPWSTR; windows-rs owns and clears both variants.
+        PropVariantChangeType(
+            &mut app_id_value,
+            &PROPVARIANT::from(app_id),
+            PVCHF_DEFAULT,
+            VT_LPWSTR,
+        )
+        .map_err(|error| format!("Failed to encode shortcut AUMID: {error}"))?;
+        property_store
+            .SetValue(&PKEY_AppUserModel_ID, &app_id_value)
+            .map_err(|error| format!("Failed to set shortcut AUMID: {error}"))?;
+        property_store
+            .Commit()
+            .map_err(|error| format!("Failed to commit shortcut properties: {error}"))?;
+        let shortcut_wide = wide_path(shortcut_path);
+        persist_file
+            .Save(PCWSTR(shortcut_wide.as_ptr()), true)
+            .map_err(|error| format!("Failed to save shortcut: {error}"))?;
     }
 
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+struct ComApartmentGuard {
+    initialized: bool,
+}
+
+#[cfg(target_os = "windows")]
+impl ComApartmentGuard {
+    unsafe fn init_sta() -> Result<Self, String> {
+        use windows::Win32::{
+            Foundation::RPC_E_CHANGED_MODE,
+            System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED},
+        };
+
+        let result = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if result.is_ok() {
+            return Ok(Self { initialized: true });
+        }
+        if result == RPC_E_CHANGED_MODE {
+            return Ok(Self { initialized: false });
+        }
+
+        Err(format!("Failed to initialize COM: {result:?}"))
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for ComApartmentGuard {
+    fn drop(&mut self) {
+        if self.initialized {
+            unsafe {
+                windows::Win32::System::Com::CoUninitialize();
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn wide_path(path: &std::path::Path) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+
+    path.as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
 #[cfg(target_os = "windows")]
@@ -1466,8 +1641,8 @@ mod tests {
 
     use super::{
         finalize_activation_payload, has_windows_installation_marker, serialize_activation_payload,
-        should_restore_search_window_from_status_reminder, SessionStatusReminderAction,
-        SessionStatusReminderActionPayload, SessionStatusReminderKind,
+        should_restore_search_window_from_status_reminder, windows_notification_shortcut_path,
+        SessionStatusReminderAction, SessionStatusReminderActionPayload, SessionStatusReminderKind,
         SessionStatusReminderNotificationApprovalPayload, SessionStatusReminderNotificationPayload,
     };
 
@@ -1581,6 +1756,138 @@ mod tests {
 
         // A local build has no uninstaller, so it must not register the notification identity.
         assert!(!has_windows_installation_marker(&exe));
+    }
+
+    #[test]
+    fn user_gets_the_velopack_install_detected_from_the_current_executable() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let current_dir = dir.path().join("current");
+        fs::create_dir_all(&current_dir).expect("create current directory");
+        let exe = current_dir.join("TouchAI.exe");
+        fs::write(&exe, b"stub").expect("write exe");
+        fs::write(dir.path().join(".msi-installed"), b"stub").expect("write install marker");
+        fs::write(dir.path().join("Update.exe"), b"stub").expect("write updater");
+
+        assert!(has_windows_installation_marker(&exe));
+    }
+
+    #[test]
+    fn user_does_not_get_a_partial_velopack_layout_detected_as_installed() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let current_dir = dir.path().join("current");
+        fs::create_dir_all(&current_dir).expect("create current directory");
+        let exe = current_dir.join("TouchAI.exe");
+        fs::write(&exe, b"stub").expect("write exe");
+        fs::write(dir.path().join(".msi-installed"), b"stub").expect("write install marker");
+
+        assert!(!has_windows_installation_marker(&exe));
+    }
+
+    #[test]
+    fn user_gets_a_separate_notification_shortcut_when_running_an_isolated_handtest() {
+        let dir = tempdir().expect("temp dir");
+        let exe = dir.path().join("target/debug/TouchAI.exe");
+        let isolated_root = dir.path().join("runtime");
+
+        assert_eq!(
+            windows_notification_shortcut_path(
+                &exe,
+                "org.touch-ai.app.handtest.820b6adb",
+                Some(&isolated_root),
+                true,
+                false,
+            ),
+            Some(std::path::PathBuf::from("TouchAI Handtest").join("TouchAI 820b6adb.lnk"))
+        );
+    }
+
+    #[test]
+    fn user_keeps_the_installed_notification_identity_when_running_a_local_build() {
+        let dir = tempdir().expect("temp dir");
+        let exe = dir.path().join("target/debug/TouchAI.exe");
+
+        for debug_build in [true, false] {
+            assert_eq!(
+                windows_notification_shortcut_path(
+                    &exe,
+                    "org.touch-ai.app",
+                    Some(dir.path()),
+                    debug_build,
+                    false,
+                ),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn user_gets_no_notification_registration_when_a_handtest_has_no_isolated_data_root() {
+        let dir = tempdir().expect("temp dir");
+        let exe = dir.path().join("TouchAI.exe");
+
+        for app_root in [None, Some(std::path::Path::new("relative/runtime"))] {
+            assert_eq!(
+                windows_notification_shortcut_path(
+                    &exe,
+                    "org.touch-ai.app.handtest.820b6adb",
+                    app_root,
+                    false,
+                    false,
+                ),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn user_gets_no_system_shortcut_when_an_automated_run_uses_an_installed_or_handtest_build() {
+        let dir = tempdir().expect("temp dir");
+        let exe = dir.path().join("TouchAI.exe");
+        fs::write(dir.path().join("uninstall.exe"), b"stub").expect("write uninstaller");
+
+        for app_id in ["org.touch-ai.app", "org.touch-ai.app.handtest.820b6adb"] {
+            assert_eq!(
+                windows_notification_shortcut_path(&exe, app_id, Some(dir.path()), false, true),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn user_keeps_the_installed_shortcut_location_after_a_velopack_upgrade() {
+        let dir = tempdir().expect("temp dir");
+        let current = dir.path().join("current");
+        fs::create_dir(&current).expect("create current directory");
+        fs::write(dir.path().join(".msi-installed"), b"stub").expect("write install marker");
+        fs::write(dir.path().join("Update.exe"), b"stub").expect("write updater");
+
+        assert_eq!(
+            windows_notification_shortcut_path(
+                &current.join("TouchAI.exe"),
+                "org.touch-ai.app",
+                None,
+                false,
+                false,
+            ),
+            Some(std::path::PathBuf::from("TouchAI").join("TouchAI.lnk"))
+        );
+    }
+
+    #[test]
+    fn user_cannot_replace_another_shortcut_with_a_malformed_handtest_identity() {
+        let dir = tempdir().expect("temp dir");
+        let exe = dir.path().join("TouchAI.exe");
+
+        for app_id in [
+            "org.touch-ai.app.handtest.",
+            "org.touch-ai.app.handtest.../TouchAI",
+            "org.touch-ai.app.handtest...\\TouchAI",
+        ] {
+            assert_eq!(
+                windows_notification_shortcut_path(&exe, app_id, Some(dir.path()), false, false),
+                None
+            );
+        }
     }
 
     #[test]
@@ -1717,10 +2024,181 @@ mod tests {
 
 #[cfg(all(test, target_os = "windows"))]
 mod tests_windows {
+    use std::{
+        os::windows::ffi::OsStrExt,
+        path::{Path, PathBuf},
+    };
+
+    use windows::core::{Interface, BSTR, PCWSTR};
+    use windows::Win32::{
+        Storage::EnhancedStorage::PKEY_AppUserModel_ID,
+        System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ},
+        UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, ShellLink, SLGP_RAWPATH},
+    };
+
     use super::{
-        build_toast_xml, SessionStatusReminderKind,
+        build_toast_xml, create_windows_shortcut, ComApartmentGuard, SessionStatusReminderKind,
         SessionStatusReminderNotificationApprovalPayload, SessionStatusReminderNotificationPayload,
     };
+
+    fn wide_path(path: &Path) -> Vec<u16> {
+        path.as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    fn read_shortcut(path: &Path) -> (PathBuf, String, String) {
+        let _com_guard = unsafe { ComApartmentGuard::init_sta() }.expect("initialize COM");
+        let shell_link: IShellLinkW =
+            unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }
+                .expect("create shell link");
+        let persist_file = shell_link.cast::<IPersistFile>().expect("persist file");
+        let shortcut_wide = wide_path(path);
+        unsafe {
+            persist_file
+                .Load(PCWSTR(shortcut_wide.as_ptr()), STGM_READ)
+                .expect("load shortcut");
+        }
+
+        let mut target_buffer = [0_u16; 4096];
+        unsafe {
+            shell_link
+                .GetPath(
+                    &mut target_buffer,
+                    std::ptr::null_mut(),
+                    SLGP_RAWPATH.0 as u32,
+                )
+                .expect("read shortcut target");
+        }
+        let target_end = target_buffer
+            .iter()
+            .position(|character| *character == 0)
+            .expect("terminated shortcut target");
+        let target = PathBuf::from(String::from_utf16_lossy(&target_buffer[..target_end]));
+
+        let property_store = shell_link
+            .cast::<IPropertyStore>()
+            .expect("shortcut property store");
+        let property_value =
+            unsafe { property_store.GetValue(&PKEY_AppUserModel_ID) }.expect("read shortcut AUMID");
+        let app_id = BSTR::try_from(&property_value)
+            .expect("decode shortcut AUMID")
+            .to_string();
+        let mut arguments = [0_u16; 4096];
+        unsafe { shell_link.GetArguments(&mut arguments) }.expect("read shortcut arguments");
+        let arguments_end = arguments
+            .iter()
+            .position(|unit| *unit == 0)
+            .expect("terminated arguments");
+
+        (
+            target,
+            app_id,
+            String::from_utf16_lossy(&arguments[..arguments_end]),
+        )
+    }
+
+    #[test]
+    fn user_gets_a_shortcut_target_and_identity_for_windows_notifications() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let application_dir = dir.path().join("用户's TouchAI");
+        std::fs::create_dir(&application_dir).expect("create application directory");
+        let exe_path = application_dir.join("TouchAI.exe");
+        std::fs::write(&exe_path, b"stub").expect("write exe");
+        let shortcut_path = dir.path().join("TouchAI.lnk");
+        let app_id = "org.touch-ai.app.handtest.820b6adb";
+
+        create_windows_shortcut(&shortcut_path, &exe_path, app_id, None).expect("create shortcut");
+        let (target, stored_app_id, arguments) = read_shortcut(&shortcut_path);
+
+        assert_eq!(
+            target.canonicalize().expect("canonical shortcut target"),
+            exe_path.canonicalize().expect("canonical executable")
+        );
+        assert_eq!(stored_app_id, app_id);
+        assert!(arguments.is_empty());
+    }
+
+    #[test]
+    fn user_gets_the_current_target_and_identity_when_an_existing_shortcut_is_repaired() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let old_exe = dir.path().join("old.exe");
+        let current_exe = dir.path().join("current.exe");
+        for path in [&old_exe, &current_exe] {
+            std::fs::write(path, b"stub").expect("write executable");
+        }
+        let shortcut_path = dir.path().join("TouchAI.lnk");
+        create_windows_shortcut(&shortcut_path, &old_exe, "org.touch-ai.old", None)
+            .expect("create old shortcut");
+
+        create_windows_shortcut(&shortcut_path, &current_exe, "org.touch-ai.app", None)
+            .expect("repair shortcut");
+        let (target, app_id, _) = read_shortcut(&shortcut_path);
+
+        assert_eq!(
+            target.canonicalize().expect("canonical shortcut target"),
+            current_exe.canonicalize().expect("canonical executable")
+        );
+        assert_eq!(app_id, "org.touch-ai.app");
+    }
+
+    #[test]
+    fn user_gets_a_save_error_when_the_shortcut_directory_is_missing_then_can_retry() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let exe = dir.path().join("TouchAI.exe");
+        std::fs::write(&exe, b"stub").expect("write exe");
+        let shortcut_dir = dir.path().join("missing");
+        let shortcut = shortcut_dir.join("TouchAI.lnk");
+
+        let error = create_windows_shortcut(&shortcut, &exe, "org.touch-ai.app", None)
+            .expect_err("missing directory must fail");
+        assert!(error.starts_with("Failed to save shortcut:"), "{error}");
+        assert!(!shortcut.exists());
+
+        std::fs::create_dir(shortcut_dir).expect("create shortcut directory");
+        create_windows_shortcut(&shortcut, &exe, "org.touch-ai.app", None).expect("retry shortcut");
+        assert_eq!(read_shortcut(&shortcut).1, "org.touch-ai.app");
+    }
+
+    #[test]
+    fn user_reopens_the_handtest_with_its_isolated_data_root_from_the_saved_shortcut() {
+        use windows::core::HSTRING;
+        use windows::Win32::{
+            Foundation::{LocalFree, HLOCAL},
+            UI::Shell::CommandLineToArgvW,
+        };
+
+        let dir = tempfile::tempdir().expect("temp dir");
+        let exe = dir.path().join("TouchAI.exe");
+        std::fs::write(&exe, b"stub").expect("write exe");
+        let shortcut = dir.path().join("Handtest.lnk");
+        for root in [dir.path().join("用户's TouchAI"), PathBuf::from("D:\\")] {
+            create_windows_shortcut(
+                &shortcut,
+                &exe,
+                "org.touch-ai.app.handtest.820b6adb",
+                Some(&root),
+            )
+            .expect("create isolated shortcut");
+            let (_, _, arguments) = read_shortcut(&shortcut);
+            let command = HSTRING::from(format!("TouchAI.exe {arguments}"));
+            let mut count = 0;
+            let argv = unsafe { CommandLineToArgvW(&command, &mut count) };
+            assert!(!argv.is_null());
+            let decoded: Vec<String> = unsafe { std::slice::from_raw_parts(argv, count as usize) }
+                .iter()
+                .map(|argument| unsafe { argument.to_string() }.expect("decode argument"))
+                .collect();
+            unsafe {
+                let _ = LocalFree(Some(HLOCAL(argv.cast())));
+            }
+
+            assert_eq!(decoded.len(), 3);
+            assert_eq!(decoded[1], "--touchai-app-root");
+            assert_eq!(PathBuf::from(&decoded[2]), root.join("."));
+        }
+    }
 
     #[test]
     fn build_toast_xml_embeds_reply_input_for_non_approval_notifications() {

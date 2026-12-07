@@ -76,6 +76,28 @@ and `TMP` under the task's external scratch directory so the fixture does not us
 
 CI runs both coverage gates on every desktop change: frontend in `frontend-tests`, Rust in `rust-coverage`. Each publishes a table to the step summary, and each failure blocks the required `CI Required` check.
 
+### Windows notification identity regression (#881)
+
+Given a Velopack/MSI install with `current/TouchAI.exe`, when the app starts, its
+Start Menu shortcut must target the current executable and contain the notifier's
+`System.AppUserModel.ID`. Given a normal isolated handtest, the shortcut must use
+its own identity and retain its absolute data root on a cold launch. Ordinary local
+builds, incomplete installs, E2E and UI preview runs must not replace installed shortcuts.
+
+The Rust notification tests save and reopen real Shell Link files under `tempfile`
+directories, covering Unicode and apostrophes in paths, stale targets, failed saves
+and retry, and Windows command-line parsing of isolated launch arguments. Runtime
+tests cover reading the explicit app root. These tests do not use the real Start Menu
+or send a toast. Run with the task's external `CARGO_TARGET_DIR`, `TEMP` and `TMP`:
+
+```powershell
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib core::window::status_reminder
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib core::system::runtime
+```
+
+Successful shortcut round trips prove registration contents, not Windows banner
+delivery or notification activation. Those still require a normal native handtest.
+
 ## Coverage
 
 A floor that stops regressions, not a target to game. A test added only to raise a number is noise: it still has to encode an observable behavior. **The floor never goes down. The goal is 85% on every metric.** Get there by covering real behavior, never by asserting on mocks or restating the implementation.
