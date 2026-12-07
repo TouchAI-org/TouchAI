@@ -1,0 +1,13 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+import '../../styles/kbd.css';
+
+type Props = HTMLAttributes<'kbd'>;
+
+const { class: className, ...attributes } = Astro.props;
+---
+
+<kbd data-slot="kbd-group" class:list={['kc', className]} {...attributes}>
+    <slot />
+</kbd>

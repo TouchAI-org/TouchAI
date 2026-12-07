@@ -1,7 +1,7 @@
 {
     "name": "TouchAI",
     "short_name": "TouchAI",
-    "description": "Your desktop agent, one shortcut away.",
+    "description": "TouchAI 是开源的桌面 Agent。在任何窗口上按下 Alt + Space，它带着你刚复制的内容、手边的文件和眼前的网页一起出现。",
     "lang": "zh-CN",
     "start_url": "/",
     "scope": "/",

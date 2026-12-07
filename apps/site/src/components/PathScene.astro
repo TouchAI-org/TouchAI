@@ -1,0 +1,345 @@
+---
+import { productScenes } from '../data/productScenes';
+
+interface Props {
+    touch: boolean;
+    stepCount: number;
+}
+const { touch, stepCount } = Astro.props;
+const clause = '赔偿上限为过去十二个月已付费用。';
+const question = productScenes[0]!.question;
+const browser = 'tab home chat paste compose sent';
+---
+
+<div class="path-scene" aria-hidden="true">
+    <div
+        class="scene-window scene-document"
+        data-during={touch ? undefined : browser}
+        data-move="recede"
+    >
+        <div class="scene-bar">
+            <svg class="ic"><use href="#i-file-text"></use></svg><span>供应商主服务协议.pdf</span>
+        </div>
+        <div class="scene-page">
+            <b>8. 责任限制</b>
+            <div class="scene-lines"></div>
+            <p>
+                8.2 <mark data-during={touch ? 'copy invoke sent' : 'copy'} data-move="select">
+                    {clause}
+                </mark>
+            </p>
+            <div class="scene-lines"></div>
+        </div>
+    </div>
+    <div
+        class:list={[
+            'scene-window',
+            'scene-foreground',
+            touch ? 'scene-assistant' : 'scene-browser',
+        ]}
+        data-during={touch ? 'invoke sent' : browser}
+        data-move="window"
+    >
+        <div class="scene-bar">
+            {
+                touch ? (
+                    <>
+                        <img src="/logo.svg" alt="" width="16" height="16" />
+                        <strong>TouchAI</strong>
+                    </>
+                ) : (
+                    <>
+                        <svg class="ic">
+                            <use href="#i-globe" />
+                        </svg>
+                        <span class="scene-tab-title">
+                            <span data-during="tab">新标签页</span>
+                            <span data-during="home chat paste compose sent">AI 对话</span>
+                        </span>
+                    </>
+                )
+            }
+        </div>
+        <div class="scene-body">
+            {
+                !touch && (
+                    <>
+                        <div class="scene-start" data-during="tab" data-move="rise">
+                            <svg class="ic">
+                                <use href="#i-search" />
+                            </svg>
+                            搜索或输入网址
+                        </div>
+                        <div class="scene-home" data-during="home" data-move="rise">
+                            <svg class="ic">
+                                <use href="#i-plus" />
+                            </svg>
+                            新建对话
+                        </div>
+                    </>
+                )
+            }
+            <div
+                class="scene-conversation"
+                data-during="chat paste compose invoke sent"
+                data-move="rise"
+            >
+                <div class="scene-message" data-during="sent" data-move="deliver">
+                    {
+                        !touch && (
+                            <span class="scene-placeholder" data-during="chat">
+                                输入你的问题…
+                            </span>
+                        )
+                    }
+                    <div class="scene-draft">
+                        <blockquote data-during="paste compose invoke sent" data-move="rise">
+                            {clause}
+                        </blockquote>
+                        <span
+                            class="scene-question"
+                            data-during="compose invoke sent"
+                            data-move="write"
+                        >
+                            {question}
+                        </span>
+                    </div>
+                </div>
+                <div class="scene-status">
+                    <div class="scene-send" data-during="chat paste compose invoke">
+                        <svg class="ic"><use href="#i-arrow-up"></use></svg>
+                    </div>
+                    <span class="scene-sent" data-during="sent" data-move="rise">
+                        <svg class="ic"><use href="#i-check"></use></svg>已提问
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {
+        !touch && (
+            <div class="scene-pointer">
+                <svg class="ic">
+                    <use href="#i-mouse-pointer-2" />
+                </svg>
+            </div>
+        )
+    }
+    <div class="path-result">
+        <span><b>{stepCount}</b> 步</span>
+    </div>
+</div>
+
+<style>
+    .path-scene {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        height: clamp(208px, 18vw, 256px);
+        border-radius: var(--r);
+        background: radial-gradient(at 100% 0, var(--bg), transparent 85%), var(--surface-2);
+        --frame-shadow: 0 6px 18px -8px color-mix(in srgb, var(--ink) 28%, transparent);
+    }
+    :global(.lane--touch) .path-scene {
+        background-color: var(--blue-soft);
+    }
+    .scene-window {
+        position: absolute;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: var(--control-radius);
+        background: var(--bg);
+        box-shadow: var(--frame-shadow);
+    }
+    .scene-document {
+        inset: 8% 12% 9% 6%;
+    }
+    .scene-bar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 30px;
+        padding: 4px 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--ink-2);
+    }
+    .scene-bar .ic {
+        color: var(--muted);
+    }
+    .scene-page {
+        padding: clamp(10px, 1.6vw, 22px) 8%;
+        font: 14px/1.65 var(--serif);
+        color: var(--ink-2);
+    }
+    .scene-page b {
+        font-size: 17px;
+        color: var(--ink);
+    }
+    .scene-lines {
+        height: 12px;
+        width: 92%;
+        margin: 7px 0;
+        background: linear-gradient(var(--surface-2) 3px, transparent 3px) repeat-y 0 0 / 100% 8px;
+    }
+    .scene-lines:last-child {
+        width: 72%;
+    }
+    .scene-page mark {
+        color: inherit;
+        background: linear-gradient(var(--blue-soft), var(--blue-soft)) no-repeat left / 0% 100%;
+    }
+    [data-during]:not([data-move='recede'], [data-move='select'], [data-move='deliver']) {
+        opacity: 0;
+    }
+    .scene-foreground {
+        display: flex;
+        flex-direction: column;
+        z-index: 1;
+    }
+    .scene-browser {
+        inset: 13% 5% 7% 12%;
+    }
+    .scene-assistant {
+        inset: auto 4% 6% 20%;
+        background: var(--paper);
+        color: var(--brown);
+        transform-origin: bottom right;
+    }
+    .scene-assistant .scene-bar {
+        border-color: var(--paper-line);
+    }
+    .scene-tab-title,
+    .scene-body,
+    .scene-message,
+    .scene-status {
+        display: grid;
+    }
+    .scene-tab-title > *,
+    .scene-body > *,
+    .scene-message > *,
+    .scene-status > * {
+        grid-area: 1 / 1;
+    }
+    .scene-body {
+        flex: 1;
+        min-height: 0;
+    }
+    .scene-status {
+        justify-items: end;
+        align-items: center;
+    }
+    .scene-start,
+    .scene-home {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: auto;
+        padding: 7px 14px;
+        border-radius: var(--r);
+        background: var(--surface);
+        font-size: 14px;
+    }
+    .scene-start {
+        width: 82%;
+        color: var(--muted);
+    }
+    .scene-conversation {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: flex-end;
+        gap: 6px;
+        padding: 10px 12px;
+    }
+    .scene-message {
+        align-self: stretch;
+        padding: 9px 12px;
+        border-radius: var(--control-radius);
+        background: var(--surface);
+        font-size: 14px;
+        line-height: 1.5;
+    }
+    .scene-assistant .scene-message {
+        background: var(--paper-line);
+        font-family: var(--serif);
+    }
+    .scene-message blockquote {
+        margin: 0;
+        padding-left: 8px;
+        border-left: 2px solid var(--dim);
+        font-size: 12px;
+        color: var(--ink-2);
+    }
+    .scene-placeholder {
+        color: var(--muted);
+        align-self: end;
+    }
+    .scene-question {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        margin-top: 4px;
+    }
+    .scene-send,
+    .scene-sent {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .scene-send {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--path-accent);
+        color: var(--bg);
+        font-size: 14px;
+    }
+    .scene-sent {
+        gap: 4px;
+        height: 22px;
+        font-size: 12px;
+        color: var(--path-accent);
+    }
+    .scene-pointer {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        pointer-events: none;
+        color: var(--ink);
+        font-size: 19px;
+        transform: translate(22%, 62%);
+    }
+    .scene-pointer svg {
+        filter: drop-shadow(0 1px 1px var(--bg));
+    }
+    @media (max-width: 700px) {
+        .path-scene {
+            height: 166px;
+        }
+        .scene-page {
+            padding: 7px 6%;
+        }
+        .scene-bar {
+            min-height: 24px;
+        }
+        .scene-assistant {
+            inset-inline-start: 16%;
+        }
+        .scene-browser {
+            inset: 8% 4% 5% 10%;
+        }
+        .scene-conversation {
+            padding: 6px 10px;
+            gap: 3px;
+        }
+        .scene-message {
+            padding: 6px 9px;
+        }
+        .scene-sent,
+        .scene-send {
+            height: 20px;
+        }
+    }
+</style>

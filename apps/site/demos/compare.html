@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>对比区方案 Demo</title>
+        <style>
+            :root {
+                --ease: cubic-bezier(0.22, 1, 0.36, 1);
+                --blue: #2563eb;
+                --gray: #9aa0a6;
+                --bg: #f6f7f9;
+                --card: #fff;
+                --line: #e5e7eb;
+                --text: #111827;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font:
+                    15px/1.6 system-ui,
+                    'PingFang SC',
+                    'Microsoft YaHei',
+                    sans-serif;
+                background: var(--bg);
+                color: var(--text);
+            }
+            nav {
+                position: sticky;
+                top: 0;
+                z-index: 9;
+                display: flex;
+                gap: 8px;
+                padding: 14px 24px;
+                background: rgba(246, 247, 249, 0.9);
+                backdrop-filter: blur(8px);
+                border-bottom: 1px solid var(--line);
+            }
+            nav button {
+                border: 1px solid var(--line);
+                background: #fff;
+                border-radius: 999px;
+                padding: 6px 16px;
+                cursor: pointer;
+                font: inherit;
+            }
+            nav button[aria-selected='true'] {
+                background: var(--text);
+                color: #fff;
+                border-color: var(--text);
+            }
+            nav .replay {
+                margin-left: auto;
+            }
+            section {
+                display: none;
+                max-width: 1080px;
+                margin: 40px auto;
+                padding: 0 24px;
+            }
+            section.on {
+                display: block;
+                animation: in 0.5s var(--ease);
+            }
+            @keyframes in {
+                from {
+                    opacity: 0;
+                    transform: translateY(12px);
+                }
+            }
+            h2 {
+                margin: 0 0 6px;
+            }
+            p.sub {
+                margin: 0 0 28px;
+                color: #6b7280;
+            }
+            .card {
+                background: var(--card);
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                padding: 22px;
+            }
+            /* A */
+            .race {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+            }
+            .race h3 {
+                margin: 0 0 14px;
+                font-size: 15px;
+            }
+            .race .new h3 {
+                color: var(--blue);
+            }
+            .steps {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: grid;
+                gap: 8px;
+            }
+            .steps li {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 9px 12px;
+                border-radius: 10px;
+                background: #f3f4f6;
+                opacity: 0.35;
+                transform: translateX(-6px);
+                transition:
+                    opacity 0.45s var(--ease),
+                    transform 0.45s var(--ease),
+                    background 0.45s;
+            }
+            .steps li.on {
+                opacity: 1;
+                transform: none;
+            }
+            .steps li.cur {
+                background: #fde68a;
+            }
+            .new .steps li.cur {
+                background: #dbeafe;
+            }
+            .new .steps li.done {
+                background: #dcfce7;
+            }
+            .timer {
+                margin-top: 16px;
+                font:
+                    600 28px/1 ui-monospace,
+                    monospace;
+                font-variant-numeric: tabular-nums;
+            }
+            .new .timer {
+                color: var(--blue);
+            }
+            .badge {
+                display: inline-block;
+                margin-left: 8px;
+                padding: 2px 10px;
+                border-radius: 999px;
+                background: #16a34a;
+                color: #fff;
+                font-size: 13px;
+                opacity: 0;
+                transform: scale(0.8);
+                transition: all 0.4s var(--ease);
+            }
+            .badge.on {
+                opacity: 1;
+                transform: none;
+            }
+            .verdict {
+                margin-top: 20px;
+                display: flex;
+                justify-content: center;
+                gap: 40px;
+                font-size: 20px;
+                opacity: 0;
+                transition: opacity 0.6s var(--ease);
+            }
+            .verdict.on {
+                opacity: 1;
+            }
+            .verdict s {
+                color: var(--gray);
+            }
+            .verdict b {
+                color: var(--blue);
+                font-size: 26px;
+            }
+            /* B */
+            .chain {
+                display: flex;
+                align-items: center;
+                margin: 18px 0 28px;
+            }
+            .node {
+                flex: none;
+                width: 44px;
+                height: 44px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                background: #e5e7eb;
+                font-size: 18px;
+                opacity: 0;
+                transform: scale(0.6);
+                transition: all 0.5s var(--ease);
+            }
+            .chain.new .node {
+                background: #dbeafe;
+            }
+            .chain .node.ans {
+                width: auto;
+                padding: 0 16px;
+                border-radius: 22px;
+                background: var(--blue);
+                color: #fff;
+                font-size: 14px;
+            }
+            .link {
+                flex: 1;
+                height: 2px;
+                background: #d1d5db;
+                transform: scaleX(0);
+                transform-origin: left;
+                transition: transform 0.4s var(--ease);
+            }
+            .chain.new .link {
+                background: var(--blue);
+                flex: 0 0 60px;
+            }
+            .chain .on {
+                opacity: 1;
+                transform: none;
+            }
+            .chain .link.on {
+                transform: scaleX(1);
+            }
+            .label {
+                font-size: 13px;
+                color: #6b7280;
+            }
+            /* C */
+            .big {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+                text-align: center;
+            }
+            .big .n {
+                font-size: 48px;
+                font-weight: 700;
+                line-height: 1.1;
+            }
+            .big .old .n {
+                color: var(--gray);
+                text-decoration: line-through;
+                text-decoration-thickness: 3px;
+            }
+            .big .new .n {
+                color: var(--blue);
+            }
+            .big .icons {
+                margin-top: 14px;
+                font-size: 20px;
+                letter-spacing: 6px;
+            }
+            .big .card {
+                opacity: 0;
+                transform: translateY(14px);
+                transition: all 0.7s var(--ease);
+            }
+            .big .card.on {
+                opacity: 1;
+                transform: none;
+            }
+            /* D */
+            .split {
+                position: relative;
+                height: 380px;
+                overflow: hidden;
+                border-radius: 16px;
+                border: 1px solid var(--line);
+                background: #fff;
+                user-select: none;
+            }
+            .pane {
+                position: absolute;
+                inset: 0;
+                padding: 28px;
+            }
+            .pane.old {
+                background: #fafafa;
+            }
+            .pane.new {
+                clip-path: inset(0 0 0 var(--x, 50%));
+                background: #fff;
+            }
+            .doc {
+                width: 60%;
+                line-height: 2;
+                color: #374151;
+            }
+            .doc mark {
+                background: #bfdbfe;
+                border-radius: 3px;
+            }
+            .win {
+                position: absolute;
+                width: 150px;
+                height: 90px;
+                border-radius: 10px;
+                border: 1px solid #d1d5db;
+                background: #fff;
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+                display: grid;
+                place-items: center;
+                font-size: 13px;
+                color: #6b7280;
+            }
+            .cursor {
+                position: absolute;
+                width: 14px;
+                height: 14px;
+                border-radius: 50%;
+                background: #ef4444;
+                box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.2);
+                transition:
+                    left 0.7s var(--ease),
+                    top 0.7s var(--ease);
+            }
+            .pop {
+                position: absolute;
+                left: 28px;
+                top: 150px;
+                width: 58%;
+                padding: 14px 16px;
+                border-radius: 12px;
+                background: #eff6ff;
+                border: 1px solid #bfdbfe;
+                opacity: 0;
+                transform: translateY(8px);
+                transition: all 0.5s var(--ease);
+            }
+            .pop.on {
+                opacity: 1;
+                transform: none;
+            }
+            .handle {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: var(--x, 50%);
+                width: 2px;
+                background: var(--blue);
+                cursor: ew-resize;
+            }
+            .handle::after {
+                content: '⇆';
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                background: var(--blue);
+                color: #fff;
+                display: grid;
+                place-items: center;
+            }
+            .tag {
+                position: absolute;
+                top: 10px;
+                font-size: 12px;
+                padding: 2px 10px;
+                border-radius: 999px;
+                background: #111827;
+                color: #fff;
+            }
+            @media (max-width: 720px) {
+                .race,
+                .big {
+                    grid-template-columns: 1fr;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                * {
+                    transition: none !important;
+                    animation: none !important;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <nav role="tablist">
+            <button role="tab" data-k="a" aria-selected="true">A 并排赛跑</button>
+            <button role="tab" data-k="b">B 步骤条长度</button>
+            <button role="tab" data-k="c">C 大数字</button>
+            <button role="tab" data-k="d">D 同窗口对比</button>
+            <button class="replay">重播</button>
+        </nav>
+
+        <section id="a" class="on">
+            <h2>方案 A：并排赛跑</h2>
+            <p class="sub">两条时间线同时播放，右侧先完成，最后给出 C 的结论数字。</p>
+            <div class="race">
+                <div class="card old">
+                    <h3>传统做法</h3>
+                    <ul class="steps">
+                        <li>📄 打开 PDF</li>
+                        <li>🖱️ 选中文字</li>
+                        <li>📋 复制</li>
+                        <li>🌐 切到浏览器</li>
+                        <li>💬 打开 AI 网页</li>
+                        <li>📥 粘贴并提问</li>
+                        <li>↩️ 切回文档</li>
+                    </ul>
+                    <div class="timer" data-t>0.0s</div>
+                </div>
+                <div class="card new">
+                    <h3>
+                        TouchAI
+                        <span class="badge">已完成</span>
+                    </h3>
+                    <ul class="steps">
+                        <li>🖱️ 选中文字</li>
+                        <li>⌨️ 按快捷键</li>
+                        <li>✨ 原地得到答案</li>
+                    </ul>
+                    <div class="timer" data-t>0.0s</div>
+                </div>
+            </div>
+            <div class="verdict">
+                <s>7 步 · 切换 4 次窗口</s>
+                <b>3 步 · 不离开当前窗口</b>
+            </div>
+        </section>
+
+        <section id="b">
+            <h2>方案 B：步骤条长度对比</h2>
+            <p class="sub">两条链依次画出，长度本身就是对比。</p>
+            <div class="card">
+                <div class="label">传统做法 · 7 步</div>
+                <div class="chain old" data-icons="📄,🖱️,📋,🌐,💬,📥,↩️"></div>
+                <div class="label">TouchAI · 3 步</div>
+                <div class="chain new" data-icons="🖱️,⌨️,答案"></div>
+            </div>
+        </section>
+
+        <section id="c">
+            <h2>方案 C：大数字对比</h2>
+            <p class="sub">改动最小，一眼看到结论。</p>
+            <div class="big">
+                <div class="card old">
+                    <div class="n">7 步</div>
+                    <div>切换 4 次窗口</div>
+                    <div class="icons">📄🖱️📋🌐💬📥↩️</div>
+                </div>
+                <div class="card new">
+                    <div class="n">3 步</div>
+                    <div>不离开当前窗口</div>
+                    <div class="icons">🖱️⌨️✨</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="d">
+            <h2>方案 D：同一窗口内对比</h2>
+            <p class="sub">拖动中间分割线；也可用键盘左右方向键。</p>
+            <div class="split" tabindex="0" aria-label="对比分割线，使用左右方向键调整">
+                <div class="pane old">
+                    <span class="tag" style="left: 10px">传统做法</span>
+                    <div class="doc">
+                        季度报告显示，
+                        <mark>营收同比增长 23%，主要来自海外市场</mark>
+                        ，但毛利率下降。
+                    </div>
+                    <div class="win" style="left: 62%; top: 40px">浏览器</div>
+                    <div class="win" style="left: 70%; top: 170px">AI 网页</div>
+                    <div class="win" style="left: 40%; top: 250px">剪贴板</div>
+                    <div class="cursor" style="left: 120px; top: 60px"></div>
+                </div>
+                <div class="pane new">
+                    <span class="tag" style="right: 10px; background: var(--blue)">TouchAI</span>
+                    <div class="doc">
+                        季度报告显示，
+                        <mark>营收同比增长 23%，主要来自海外市场</mark>
+                        ，但毛利率下降。
+                    </div>
+                    <div class="pop">
+                        <b>⌨️ Alt+Space</b>
+                        <br />
+                        增长主要由海外渠道拉动，建议同时关注毛利率下滑的成本来源。
+                    </div>
+                </div>
+                <div class="handle"></div>
+            </div>
+        </section>
+
+        <script>
+            const $ = (s, r = document) => r.querySelector(s),
+                $$ = (s, r = document) => [...r.querySelectorAll(s)];
+            let timers = [];
+            const later = (f, ms) => timers.push(setTimeout(f, ms));
+            const clear = () => {
+                timers.forEach(clearTimeout);
+                timers = [];
+                cancelAnimationFrame(raf);
+            };
+            let raf = 0;
+
+            $$('.chain').forEach((c) => {
+                c.innerHTML = c.dataset.icons
+                    .split(',')
+                    .map(
+                        (x, i) =>
+                            (i ? '<i class="link"></i>' : '') +
+                            `<span class="node${x === '答案' ? ' ans' : ''}">${x}</span>`
+                    )
+                    .join('');
+            });
+
+            const play = {
+                a() {
+                    const [o, n] = $$('#a .card'),
+                        os = $$('li', o),
+                        ns = $$('li', n),
+                        [to, tn] = $$('#a [data-t]');
+                    $$('#a li').forEach((l) => (l.className = ''));
+                    $('#a .badge').classList.remove('on');
+                    $('#a .verdict').classList.remove('on');
+                    const step = (list, i) => {
+                        list.forEach((l, j) => {
+                            l.classList.toggle('on', j <= i);
+                            l.classList.toggle('cur', j === i);
+                        });
+                    };
+                    os.forEach((_, i) => later(() => step(os, i), i * 1100));
+                    ns.forEach((_, i) => later(() => step(ns, i), i * 500));
+                    later(() => {
+                        ns.at(-1).classList.replace('cur', 'done');
+                        $('#a .badge').classList.add('on');
+                    }, 1300);
+                    const t0 = performance.now();
+                    let doneN = false;
+                    const tick = (t) => {
+                        const s = (t - t0) / 1000;
+                        to.textContent = Math.min(s * 5.2, 40).toFixed(1) + 's';
+                        if (!doneN) tn.textContent = Math.min(s * 2.3, 3).toFixed(1) + 's';
+                        if (s > 1.3) doneN = true;
+                        if (s < os.length * 1.1) raf = requestAnimationFrame(tick);
+                        else to.textContent = '约 40s';
+                    };
+                    raf = requestAnimationFrame(tick);
+                    later(() => $('#a .verdict').classList.add('on'), os.length * 1100 + 300);
+                },
+                b() {
+                    $$('#b .chain>*').forEach((e) => e.classList.remove('on'));
+                    let t = 0;
+                    $$('#b .chain').forEach((c) => {
+                        [...c.children].forEach((e) => {
+                            later(() => e.classList.add('on'), t);
+                            t += 140;
+                        });
+                        t += 400;
+                    });
+                },
+                c() {
+                    $$('#c .card').forEach((e) => e.classList.remove('on'));
+                    $$('#c .card').forEach((e, i) =>
+                        later(() => e.classList.add('on'), 120 + i * 260)
+                    );
+                },
+                d() {
+                    const cur = $('#d .cursor'),
+                        pop = $('#d .pop');
+                    pop.classList.remove('on');
+                    const path = [
+                        [120, 60],
+                        [450, 70],
+                        [520, 200],
+                        [300, 280],
+                        [120, 60],
+                    ];
+                    const loop = (k) => {
+                        path.forEach(([x, y], i) =>
+                            later(
+                                () => {
+                                    cur.style.left = x + 'px';
+                                    cur.style.top = y + 'px';
+                                },
+                                k + i * 750
+                            )
+                        );
+                    };
+                    loop(0);
+                    later(() => loop(0), 3800);
+                    later(() => pop.classList.add('on'), 700);
+                },
+            };
+
+            const split = $('#d .split');
+            let drag = false;
+            const setX = (p) => split.style.setProperty('--x', Math.min(95, Math.max(5, p)) + '%');
+            const fromEv = (e) => {
+                const r = split.getBoundingClientRect();
+                setX(((e.clientX - r.left) / r.width) * 100);
+            };
+            split.addEventListener('pointerdown', (e) => {
+                drag = true;
+                split.setPointerCapture(e.pointerId);
+                fromEv(e);
+            });
+            split.addEventListener('pointermove', (e) => drag && fromEv(e));
+            split.addEventListener('pointerup', () => (drag = false));
+            split.addEventListener('keydown', (e) => {
+                const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key];
+                if (!d) return;
+                e.preventDefault();
+                setX(parseFloat(getComputedStyle(split).getPropertyValue('--x') || 50) + d);
+            });
+
+            let cur = 'a';
+            const show = (k) => {
+                clear();
+                cur = k;
+                $$('nav [role=tab]').forEach((b) =>
+                    b.setAttribute('aria-selected', b.dataset.k === k)
+                );
+                $$('section').forEach((s) => s.classList.toggle('on', s.id === k));
+                requestAnimationFrame(() => play[k]());
+            };
+            $$('nav [role=tab]').forEach((b) => (b.onclick = () => show(b.dataset.k)));
+            $('.replay').onclick = () => show(cur);
+            show('a');
+        </script>
+    </body>
+</html>

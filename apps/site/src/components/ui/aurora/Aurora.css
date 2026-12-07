@@ -1,0 +1,68 @@
+.aurora-container {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    contain: layout paint;
+}
+
+.aurora-container::before,
+.aurora-container::after,
+.aurora-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.aurora-container::before {
+    content: '';
+    background-image: var(--aurora-fallback);
+    mask-image: linear-gradient(var(--aurora-direction), #000, transparent var(--aurora-fade));
+    opacity: 1;
+}
+
+/* A cached, fixed texture keeps paper grain crisp independently of render resolution. */
+.aurora-container::after {
+    content: '';
+    background: url('/img/paper-grain.svg') repeat;
+    opacity: var(--aurora-grain-opacity, 0.18);
+    mask-image: linear-gradient(var(--aurora-direction), #000 25%, transparent 92%);
+}
+
+@keyframes aurora-drift {
+    from {
+        transform: translate3d(-3%, -2%, 0) scale(1.12);
+    }
+    to {
+        transform: translate3d(3%, 5%, 0) scale(1.18);
+    }
+}
+.aurora-container[data-renderer='css']::before {
+    /* Software-rendered devices only need 24 visual updates per second. */
+    animation: aurora-drift 6s steps(144, end) infinite alternate paused;
+}
+.aurora-container[data-renderer='css'][data-active]::before {
+    animation-play-state: running;
+    will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+    .aurora-container[data-renderer='css']::before {
+        animation: none;
+    }
+}
+
+.aurora-container[data-ready]::before {
+    opacity: 0;
+}
+
+.aurora-canvas {
+    opacity: 0;
+}
+
+.aurora-container[data-ready] .aurora-canvas {
+    opacity: 1;
+}
