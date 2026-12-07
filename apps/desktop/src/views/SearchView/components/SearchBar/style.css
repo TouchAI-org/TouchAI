@@ -130,7 +130,7 @@
     display: inline;
     margin-right: 0;
     border-radius: var(--radius-xs);
-    font-size: inherit;
+    font-size: var(--text-base);
     line-height: inherit;
     vertical-align: baseline;
     white-space: normal;

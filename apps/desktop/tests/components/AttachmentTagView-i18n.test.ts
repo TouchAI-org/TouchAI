@@ -63,6 +63,7 @@ describe('user sees an attachment tag', () => {
         expect(image.attributes('alt')).toBe('关闭按钮截图.png');
         expect(image.attributes('data-no-i18n')).toBe('true');
         expect(image.attributes('translate')).toBe('no');
+        expect(wrapper.find('[data-tag-close]').exists()).toBe(false);
     });
 
     it('user sees unsupported attachment tooltip suffix in English while preserving filename payload', () => {

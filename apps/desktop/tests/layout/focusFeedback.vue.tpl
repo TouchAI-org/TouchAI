@@ -24,6 +24,7 @@
     import { createWidgetRenderer } from '../../src/components/widgets/runtime';
     import '../../src/views/SearchView/components/AskUser/styles/tokens.css';
     import '../../src/views/SearchView/components/SearchBar/tags/attachment';
+    import '../../src/views/SearchView/components/SearchBar/tags/skill';
     import { createSearchEditorExtensions } from '../../src/views/SearchView/components/SearchBar/utils/tiptap';
     const enabled = ref(false),
         checked = ref(false),
@@ -53,6 +54,13 @@
                                 modelId: 'model',
                                 modelName: 'auto/gpt-6-astra gyjpq 中文',
                                 providerId: null,
+                            },
+                        },
+                        {
+                            type: 'skillTag',
+                            attrs: {
+                                name: 'review',
+                                path: '/skills/review',
                             },
                         },
                         {

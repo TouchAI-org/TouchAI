@@ -245,6 +245,19 @@ try {
                     JSON.stringify(inkBounds)
                 );
                 reports.push({ width, name: 'model tag ink bounds', ...inkBounds });
+                const tagFontSizes = await page.evaluate(() => {
+                    const fontSize = (selector) =>
+                        Number.parseFloat(
+                            getComputedStyle(document.querySelector(selector)).fontSize
+                        );
+                    return {
+                        skill: fontSize('[data-search-tag-kind="skill"]'),
+                        model: fontSize('[data-model-tag] .truncate'),
+                    };
+                });
+                assert.equal(tagFontSizes.skill, tagFontSizes.model);
+                assert.equal(tagFontSizes.skill, 16);
+                reports.push({ width, name: 'skill tag font size', ...tagFontSizes });
                 await page
                     .locator('.search-bar-container')
                     .screenshot({ path: `${outputDirectory}/composer-tags-${width}.png` });
@@ -416,7 +429,7 @@ try {
                 await page.locator('[data-case="ghost"]').focus();
                 await page.keyboard.press('Enter');
                 assert.equal(await page.locator('[data-clicks]').textContent(), '1');
-                for (const position of [1, 2]) {
+                for (const position of [1, 3]) {
                     await page.evaluate((pos) => {
                         const editor = window.focusEditor();
                         editor.commands.focus();

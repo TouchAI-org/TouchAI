@@ -30,38 +30,22 @@
             :preview="isImage ? node.attrs.preview : undefined"
             @mousedown.prevent.stop
             @preview="showPreview"
-        >
-            <template v-if="isImage" #action>
-                <Button
-                    variant="tag-close"
-                    size="icon-xs"
-                    data-tag-close
-                    type="button"
-                    :aria-label="t('attachment.remove', { name: fileName })"
-                    @mousedown.prevent.stop
-                    @click.stop="deleteNode"
-                >
-                    <AppIcon name="x" class="size-3" />
-                </Button>
-            </template>
-        </AttachmentCard>
+        />
     </NodeViewWrapper>
 </template>
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import type { NodeViewProps } from '@tiptap/core';
     import { NodeViewWrapper } from '@tiptap/vue-3';
     import { computed } from 'vue';
 
     import AttachmentCard from '@/components/ui/attachment/AttachmentCard.vue';
-    import { Button } from '@/components/ui/button';
     import { useImagePreview } from '@/components/ui/image-preview/useImagePreview';
     import { t } from '@/i18n';
 
     import { hasRangeSelectedDecoration } from '../utils';
 
-    const props = defineProps<Pick<NodeViewProps, 'node' | 'deleteNode' | 'decorations'>>();
+    const props = defineProps<Pick<NodeViewProps, 'node' | 'decorations'>>();
 
     const preview = useImagePreview();
     function showPreview(event: MouseEvent) {

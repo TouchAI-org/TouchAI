@@ -494,8 +494,11 @@ Keep the model atom in normal paint order: relative positioning lets its fill co
 the native caret at the tag boundary. Caret regressions check painted pixels as well
 as selection geometry, since the range rectangle alone misses that occlusion.
 
-In a draft image card, the thumbnail and filename open the preview. The separate
-20px remove button sits after the filename inside the card, on the same centre line.
+Skill tags use 16px labels (`var(--text-base)`), matching ordinary composer text rather
+than the surrounding draft size.
+In a draft image card, the thumbnail and filename open the preview. The card has no
+trailing remove button; keyboard users select the image atom and press Backspace to
+remove it.
 On either side of an attachment, the native caret matches the height of typed text
 and leaves a small gap to the card. This spacing does not add text to the draft.
 
