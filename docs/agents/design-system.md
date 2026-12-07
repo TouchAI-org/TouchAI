@@ -720,6 +720,15 @@ quick duration. Prepare the starting appearance while the window is hidden, then
 start the reveal with native show. Focus stays immediate and the card never moves
 or scales. Do not replay on refocus, resize or a maximized show.
 
+On the stationary Windows host, maximize and restore lay out the conversation once
+at the destination size, then
+animate the panel's translation and scale with WAAPI at the shared surface timing.
+Do not tween its layout width or height: that rewraps the reading column and wakes
+Markdown/scroll resize observers on every frame. The transform is temporary and
+is removed on completion, interruption or disposal. Reversing starts from the
+currently visible bounds; reduced motion uses the destination immediately. The
+native host remains stationary and reserves the transition region before motion.
+
 Content changes use `MotionContent` / `useContentMotion`: a short
 arrival on a stable wrapper, keyed by navigation or a meaningful state, never by
 streamed text. Only reply-card state changes opt into intrinsic-height observation.

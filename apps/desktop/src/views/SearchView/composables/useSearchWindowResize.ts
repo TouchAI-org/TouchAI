@@ -1205,19 +1205,26 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             maximizeFrame.value = to;
             return;
         }
-        const keyframe = (frame: ScreenPanelFrame) => ({
-            left: `${frame.left - hostOrigin.value.x / scaleFactor()}px`,
-            top: `${frame.top - hostOrigin.value.y / scaleFactor()}px`,
-            width: `${frame.width}px`,
-            height: `${frame.height}px`,
-        });
-        // The browser samples all edges together with layout, without a competing JS frame loop.
-        // Animate dimensions rather than scale so text retains its actual size.
-        const animation = element.animate([keyframe(from), keyframe(to)], {
-            duration,
-            easing: SEARCH_SURFACE_EASING,
-            fill: 'both',
-        });
+        // Lay out the conversation once at its destination. Animating dimensions
+        // rewraps Markdown and wakes its resize observers on every frame, especially
+        // expensive before the first full-width text layout has been cached.
+        maximizeFrame.value = to;
+        await nextTick();
+        if (!isCurrentGeometry(generation)) return;
+        const animation = element.animate(
+            [
+                {
+                    transformOrigin: 'top left',
+                    transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+                },
+                { transformOrigin: 'top left', transform: 'none' },
+            ],
+            {
+                duration,
+                easing: SEARCH_SURFACE_EASING,
+                fill: 'both',
+            }
+        );
         maximizeAnimation = animation;
         try {
             await animation.finished;

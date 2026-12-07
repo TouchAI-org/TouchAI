@@ -26,6 +26,17 @@ performance acceptance remain separate. Measurements and screenshots go to the o
 The maximize runner uses an iframe as the native host and samples the visible panel
 in screen coordinates. It verifies simultaneous movement of all four edges, the
 original restored position, rapid reversal, and reduced motion at both widths and DPIs.
+Geometry assertions sample the real WAAPI effect at controlled times so they do not
+depend on the runner's frame scheduler or software GPU speed.
+Given a long conversation on a fresh surface, when the user first maximizes or
+restores it, the content must lay out at its destination once instead of reflowing
+on every animation frame. The same applies to subsequent toggles. The runner uses
+the production reading column and font with synthetic prose, records cold/warm
+frame intervals and browser layout metrics, and checks that animation does not
+introduce intermediate content widths. `browser.json` records the browser and GPU
+backend; software-rendered frame intervals are not hardware performance acceptance.
+This isolates renderer work; it does not
+measure native WebView2 startup, GPU composition or desktop frame delivery.
 
 The motion-preferences layer also tests OS reduction halfway through growth/shrink,
 accepted geometry after cleanup, and animation recovery without remounting.
