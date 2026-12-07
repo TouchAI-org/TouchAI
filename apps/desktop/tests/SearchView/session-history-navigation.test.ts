@@ -11,6 +11,7 @@ function openPicker() {
         activeSessionId: 1,
         searchQuery: '',
         isLoading: false,
+        toggleShortcut: 'Mod+H',
         sessions: Array.from({ length: 24 }, (_, index) => ({
             id: index + 1,
             session_id: `session-${index + 1}`,
