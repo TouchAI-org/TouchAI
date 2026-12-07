@@ -179,25 +179,24 @@ export function resolveSearchWindowMinimumSize(
 }
 
 /**
- * Open the image viewer into the usable panel viewport.
+ * Reserve enough panel height for the image viewer without resizing an already
+ * usable conversation to the whole monitor.
  *
- * The minimum keeps controls usable on short displays. Once a work area is
- * known, the preview claims that space so opening it increases an already
- * expanded conversation instead of leaving the card unchanged.
+ * A compact window grows to the preview minimum. An expanded window keeps its
+ * current height, capped by the available viewport when that geometry is known.
  */
 export function resolveImagePreviewPanelHeight(input: ImagePreviewPanelHeightInput) {
     const minimumHeight = Math.max(
         0,
         Math.ceil(Number.isFinite(input.minimumHeight) ? input.minimumHeight : 60)
     );
-    if (Number.isFinite(input.availableHeight)) {
-        return Math.max(minimumHeight, Math.floor(input.availableHeight));
-    }
-
-    return Math.max(
+    const preferredHeight = Math.max(
         minimumHeight,
         Math.ceil(Number.isFinite(input.fallbackHeight) ? input.fallbackHeight : minimumHeight)
     );
+    if (!Number.isFinite(input.availableHeight)) return preferredHeight;
+
+    return Math.min(preferredHeight, Math.max(minimumHeight, Math.floor(input.availableHeight)));
 }
 
 /**

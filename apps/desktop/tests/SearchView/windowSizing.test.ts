@@ -114,14 +114,24 @@ describe('resolveAutoSessionPanelHeight', () => {
 });
 
 describe('resolveImagePreviewPanelHeight', () => {
-    it('user opening image preview from an expanded reply gets the full usable viewport', () => {
+    it('user opening image preview from a compact window gets only the preview minimum', () => {
         expect(
             resolveImagePreviewPanelHeight({
                 minimumHeight: 420,
                 availableHeight: 888,
-                fallbackHeight: 660,
+                fallbackHeight: 60,
             })
-        ).toBe(888);
+        ).toBe(420);
+    });
+
+    it('user opening image preview from an expanded reply keeps the current window height', () => {
+        expect(
+            resolveImagePreviewPanelHeight({
+                minimumHeight: 420,
+                availableHeight: 888,
+                fallbackHeight: 600,
+            })
+        ).toBe(600);
     });
 
     it('user opening image preview before work-area geometry is ready keeps the controls usable', () => {

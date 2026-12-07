@@ -305,7 +305,7 @@ describe('useSearchWindowResize', () => {
         try {
             imagePreviewOpen.value = true;
             await advanceMeasurementTimers();
-            expect(mounted.result.currentHeight.value).toBe(888);
+            expect(mounted.result.currentHeight.value).toBe(420);
             imagePreviewOpen.value = false;
             await advanceMeasurementTimers();
             expect(mounted.result.currentHeight.value).toBe(60);
@@ -330,7 +330,7 @@ describe('useSearchWindowResize', () => {
         try {
             imagePreviewOpen.value = true;
             await advanceMeasurementTimers();
-            expect(mounted.result.currentHeight.value).toBe(888);
+            expect(mounted.result.currentHeight.value).toBe(420);
             imagePreviewOpen.value = false;
             await flushLifecycle();
             expect(lastCommit()).toMatchObject({
@@ -343,7 +343,7 @@ describe('useSearchWindowResize', () => {
         }
     });
 
-    it('user given an already expanded reply when opening image preview then gets a taller viewport and keeps its resize minimum', async () => {
+    it('user given an already expanded reply when opening image preview then keeps its current height and preview minimum', async () => {
         const imagePreviewOpen = ref(false);
         const content = createMeasuredElement(600);
         const { mounted, target } = await mount({
@@ -364,7 +364,7 @@ describe('useSearchWindowResize', () => {
             });
             imagePreviewOpen.value = true;
             await advanceMeasurementTimers();
-            expect(mounted.result.currentHeight.value).toBe(888);
+            expect(mounted.result.currentHeight.value).toBe(600);
             expect(mounted.result.minimumLogicalPanelSize.value).toEqual({
                 width: 750,
                 height: 420,
