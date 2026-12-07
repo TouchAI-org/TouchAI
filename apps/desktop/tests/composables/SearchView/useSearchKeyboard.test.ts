@@ -319,6 +319,7 @@ describe('useSearchKeyboard inline overlay inputs', () => {
         const input = document.createElement('input');
         host.appendChild(input);
         document.body.appendChild(host);
+        input.focus();
 
         const event = new KeyboardEvent('keydown', {
             key,
@@ -329,6 +330,52 @@ describe('useSearchKeyboard inline overlay inputs', () => {
         input.dispatchEvent(event);
         return event;
     }
+
+    it.each(['model', 'session'] as const)(
+        'user given the %s filter focused when pressing Enter then confirms its highlighted item without submitting the draft',
+        async (picker) => {
+            const options = createOptions({
+                modelDropdownOpen: picker === 'model',
+                sessionHistoryOpen: picker === 'session',
+            });
+            options.queryText.value = 'Keep this draft';
+            const forwarded: string[] = [];
+            options.forwardOverlayKeydown = (key) => forwarded.push(key);
+            const mounted = await mountComposable(() => useSearchKeyboard(options));
+            try {
+                const event = dispatchOverlayKeydown('Enter');
+                expect(forwarded).toEqual(['Enter']);
+                expect(event.defaultPrevented).toBe(true);
+                expect(options.handleSubmit).not.toHaveBeenCalled();
+                expect(options.queryText.value).toBe('Keep this draft');
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
+
+    it.each([
+        { isComposing: true },
+        { keyCode: 229 },
+        { repeat: true },
+        { shiftKey: true },
+        { ctrlKey: true },
+    ])(
+        'user given a focused picker when Enter carries %j then does not confirm a selection',
+        async (modifiers) => {
+            const options = createOptions({ modelDropdownOpen: true });
+            const forwarded: string[] = [];
+            options.forwardOverlayKeydown = (key) => forwarded.push(key);
+            const mounted = await mountComposable(() => useSearchKeyboard(options));
+            try {
+                dispatchOverlayKeydown('Enter', modifiers);
+                expect(forwarded).toEqual([]);
+                expect(options.handleSubmit).not.toHaveBeenCalled();
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
 
     it.each(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Escape'])(
         'user given an @ picker in a conversation when pressing %s then the editor owns the completion key',

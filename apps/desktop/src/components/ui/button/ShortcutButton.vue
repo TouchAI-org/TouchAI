@@ -44,10 +44,18 @@
             props.shortcut
                 .replace(/Ctrl/g, 'Control')
                 .replace(/Cmd/g, 'Meta')
-                .replace(/Option/g, 'Alt') || undefined
+                .replace(/Option/g, 'Alt')
+                .replace(/\b(Up|Down|Left|Right)\b/g, 'Arrow$1') || undefined
     );
     let animation: ReturnType<typeof animate> | undefined;
     const keys = computed(() => props.shortcut.split('+').filter(Boolean));
+    const keyLabels: Readonly<Record<string, string>> = {
+        Enter: '↵',
+        Up: '↑',
+        Down: '↓',
+        Left: '←',
+        Right: '→',
+    };
 
     watch(
         labelRef,
@@ -152,7 +160,7 @@
                         'group-aria-pressed/shortcut:bg-surface-active-strong': emphasizePressed,
                     }"
                 >
-                    {{ key === 'Enter' ? '↵' : key }}
+                    {{ keyLabels[key] ?? key }}
                 </Badge>
             </span>
         </motion.span>

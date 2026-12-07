@@ -2,13 +2,15 @@ import { useTestPrivacyWindow } from '@tests/utils/privacyWindow';
 
 useTestPrivacyWindow();
 
-import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, toRaw } from 'vue';
 
 import type { SessionMessage } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
 import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
+
+enableAutoUnmount(afterEach);
 
 type OutputScrollBehavior = 'follow_output' | 'stay_position' | 'jump_to_top';
 
@@ -334,7 +336,7 @@ describe('user opens a conversation with the new message scroller', () => {
         });
     });
 
-    it.each(['click', 'shortcut'] as const)(
+    it.each(['click', 'ArrowDown', 'End'] as const)(
         'user returns to the latest message with %s after reading older output',
         async (action) => {
             const wrapper = mountPanel();
@@ -360,15 +362,56 @@ describe('user opens a conversation with the new message scroller', () => {
             await nextTick();
 
             const jump = wrapper.get('button[aria-label="Scroll to latest message"]');
-            expect(jump.attributes('aria-keyshortcuts')).toBe('Control+End');
+            expect(jump.attributes('aria-keyshortcuts')).toBe('Control+ArrowDown');
+            expect(jump.text()).toContain('↓');
             if (action === 'click') await jump.trigger('click');
             else
                 await wrapper
                     .get('[data-testid="message-scroller"]')
-                    .trigger('keydown', { key: 'End', ctrlKey: true });
+                    .trigger('keydown', { key: action, ctrlKey: true });
 
             expect(scrollerMock.scrollToEnd).toHaveBeenCalledWith('smooth');
             expect(wrapper.emitted('latestContentVisibilityChange')).toContainEqual([false]);
+            wrapper.unmount();
+        }
+    );
+
+    it.each(['input', 'textarea', 'true', 'plaintext-only'])(
+        'user given a %s editor inside the conversation when pressing Ctrl Down or Ctrl End then keeps text navigation',
+        async (kind) => {
+            const wrapper = mountPanel();
+            await flushPromises();
+            wrapper.getComponent({ name: 'MessageScrollerStub' }).vm.$emit('stateChange', {
+                atEnd: false,
+                overflowing: true,
+                following: false,
+                scrollTop: 100,
+                scrollHeight: 1_000,
+                clientHeight: 400,
+            });
+            await nextTick();
+            scrollerMock.scrollToEnd.mockClear();
+            const editable = ['input', 'textarea'].includes(kind)
+                ? document.createElement(kind)
+                : document.createElement('div');
+            if (kind === 'true' || kind === 'plaintext-only')
+                editable.setAttribute('contenteditable', kind);
+            wrapper.get('[data-testid="message-scroller"]').element.append(editable);
+            try {
+                for (const key of ['ArrowDown', 'End']) {
+                    const event = new KeyboardEvent('keydown', {
+                        key,
+                        ctrlKey: true,
+                        bubbles: true,
+                        cancelable: true,
+                    });
+                    editable.dispatchEvent(event);
+                    expect(event.defaultPrevented).toBe(false);
+                }
+                expect(scrollerMock.scrollToEnd).not.toHaveBeenCalled();
+            } finally {
+                wrapper.unmount();
+            }
         }
     );
 });

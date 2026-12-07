@@ -189,7 +189,7 @@
                     type="button"
                     variant="floating"
                     :revealed="shortcutsRevealed"
-                    :shortcut="formatShortcutForDisplay('Mod+End')"
+                    :shortcut="formatShortcutForDisplay('Mod+Down')"
                     class="pointer-events-auto"
                     :aria-label="t('conversation.scroller.scrollToBottom')"
                     @click="scrollToBottom"
@@ -853,13 +853,16 @@
     }
 
     function handleNavigationKeydown(event: KeyboardEvent): void {
+        if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
         const target = event.target;
         if (
             showScrollToBottom.value &&
-            matchShortcut('Mod+End', event) &&
+            (matchShortcut('Mod+Down', event) || matchShortcut('Mod+End', event)) &&
             !(
                 target instanceof Element &&
-                target.closest('input, textarea, [contenteditable="true"], [data-local-keyboard]')
+                target.closest(
+                    'input, textarea, [contenteditable]:not([contenteditable="false"]), [data-local-keyboard]'
+                )
             )
         ) {
             event.preventDefault();

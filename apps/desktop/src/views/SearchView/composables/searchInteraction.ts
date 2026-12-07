@@ -1215,9 +1215,21 @@ export function createSearchKeydownHandler(
             return;
         }
 
+        const eventTarget = event.target;
+        const isInlineOverlayInput =
+            (eventTarget instanceof HTMLInputElement ||
+                eventTarget instanceof HTMLTextAreaElement) &&
+            eventTarget.closest('[data-search-overlay-host="true"]') !== null;
+        const overlayOwnsInput =
+            isInlineOverlayInput &&
+            (getActiveOverlaySurface() !== null ||
+                modelDropdownState.value.isOpen ||
+                sessionHistoryOverlayOpen.value);
+
         // Enter and Space activate focused controls natively. Returning here
-        // prevents the page-level submit shortcut from swallowing that action.
+        // preserves that action; picker filters confirm through the overlay router.
         if (
+            !overlayOwnsInput &&
             ['Enter', ' '].includes(event.key) &&
             event.target instanceof Element &&
             event.target.closest(
@@ -1266,11 +1278,6 @@ export function createSearchKeydownHandler(
             return;
         }
 
-        const eventTarget = event.target;
-        const isInlineOverlayInput =
-            (eventTarget instanceof HTMLInputElement ||
-                eventTarget instanceof HTMLTextAreaElement) &&
-            eventTarget.closest('[data-search-overlay-host="true"]') !== null;
         const handledByRouter = keyboardRouter.route({
             key: event.key,
             code: event.code,

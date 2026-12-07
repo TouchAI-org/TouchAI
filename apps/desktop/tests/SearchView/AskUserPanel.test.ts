@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
@@ -7,6 +7,8 @@ import { setLocale } from '@/i18n';
 import type { AskUserQuestion } from '@/modules/tools';
 import { useAskUserStore } from '@/stores/askUser';
 import AskUserPanel from '@/views/SearchView/components/AskUser/AskUserPanel.vue';
+
+enableAutoUnmount(afterEach);
 
 function createApprovalPayload(callId: string, overrides: Record<string, unknown> = {}) {
     return {
@@ -184,43 +186,118 @@ describe('when a tool needs the user to approve a command', () => {
         wrapper.unmount();
     });
 
-    it('user given an approval without clicking first keeps typing in the composer and can approve with Enter after the arming delay', async () => {
-        vi.useFakeTimers();
-        const store = useAskUserStore();
-        const resolve = vi.fn();
-        const composer = document.createElement('div');
-        composer.contentEditable = 'true';
-        composer.tabIndex = 0;
-        document.body.appendChild(composer);
-        composer.focus();
-        store.enqueueApproval(
-            createApprovalPayload('focused-approval', { keyboardApproveDelayMs: 450 }),
-            resolve
-        );
+    it.each(['true', 'false'])(
+        'user given an approval with composer empty=%s when pressing Enter then approves after the arming delay without moving focus',
+        async (empty) => {
+            vi.useFakeTimers();
+            const store = useAskUserStore();
+            const resolve = vi.fn();
+            const composer = document.createElement('div');
+            composer.setAttribute('contenteditable', 'true');
+            composer.dataset.composerEmpty = empty;
+            composer.tabIndex = 0;
+            document.body.appendChild(composer);
+            composer.focus();
+            store.enqueueApproval(
+                createApprovalPayload('focused-approval', { keyboardApproveDelayMs: 450 }),
+                resolve
+            );
 
-        const wrapper = mount(AskUserPanel, { attachTo: document.body });
-        await settle();
-        expect(wrapper.find('[role="alertdialog"]').exists()).toBe(true);
-        expect(document.activeElement).toBe(composer);
+            const wrapper = mount(AskUserPanel, { attachTo: document.body });
+            await settle();
+            expect(wrapper.find('[role="alertdialog"]').exists()).toBe(true);
+            expect(document.activeElement).toBe(composer);
 
-        const earlyEnter = new KeyboardEvent('keydown', {
-            key: 'Enter',
-            bubbles: true,
-            cancelable: true,
-        });
-        composer.dispatchEvent(earlyEnter);
-        expect(resolve).not.toHaveBeenCalled();
-        expect(earlyEnter.defaultPrevented).toBe(true);
+            const earlyEnter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            composer.dispatchEvent(earlyEnter);
+            expect(resolve).not.toHaveBeenCalled();
+            expect(earlyEnter.defaultPrevented).toBe(true);
 
-        vi.advanceTimersByTime(450);
-        await settle();
-        composer.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-        );
-        expect(resolve).toHaveBeenCalledWith(true);
+            vi.advanceTimersByTime(450);
+            await settle();
+            composer.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+            );
+            expect(resolve).toHaveBeenCalledWith(true);
 
-        wrapper.unmount();
-    });
+            wrapper.unmount();
+        }
+    );
+
+    it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }, { shiftKey: true }])(
+        'user given an armed approval when composer Enter carries %j then keeps the request pending until a plain press',
+        async (modifiers) => {
+            const store = useAskUserStore();
+            const resolve = vi.fn();
+            const composer = document.createElement('div');
+            composer.setAttribute('contenteditable', 'true');
+            composer.dataset.composerEmpty = 'false';
+            composer.tabIndex = 0;
+            document.body.append(composer);
+            composer.focus();
+            store.enqueueApproval(
+                createApprovalPayload('composition-approval', { keyboardApproveDelayMs: 0 }),
+                resolve
+            );
+            const wrapper = mount(AskUserPanel, { attachTo: document.body });
+            try {
+                await settle();
+                composer.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Enter',
+                        bubbles: true,
+                        cancelable: true,
+                        ...modifiers,
+                    })
+                );
+                expect(resolve).not.toHaveBeenCalled();
+                expect(store.hasPending).toBe(true);
+                expect(document.activeElement).toBe(composer);
+                composer.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+                );
+                expect(resolve).toHaveBeenCalledWith(true);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it.each(['input', 'textarea', 'div'])(
+        'user given an unrelated %s editor when pressing Enter then edits locally without approving a command',
+        async (tag) => {
+            const store = useAskUserStore();
+            const resolve = vi.fn();
+            const editor = document.createElement(tag);
+            if (tag === 'div') editor.setAttribute('contenteditable', 'true');
+            editor.tabIndex = 0;
+            document.body.append(editor);
+            editor.focus();
+            store.enqueueApproval(
+                createApprovalPayload('unrelated-editor', { keyboardApproveDelayMs: 0 }),
+                resolve
+            );
+            const wrapper = mount(AskUserPanel, { attachTo: document.body });
+            try {
+                await settle();
+                const event = new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                editor.dispatchEvent(event);
+                expect(event.defaultPrevented).toBe(false);
+                expect(resolve).not.toHaveBeenCalled();
+                expect(document.activeElement).toBe(editor);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
 
     it('user presses Enter on an unrelated focused control then the approval leaves its native activation untouched', async () => {
         const store = useAskUserStore();

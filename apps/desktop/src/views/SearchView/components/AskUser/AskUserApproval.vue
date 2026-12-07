@@ -42,10 +42,11 @@
         const interactiveTarget =
             target instanceof Element
                 ? target.closest(
-                      'button, input, textarea, select, a[href], [contenteditable="true"], [role="button"], [role="menuitem"], [role="option"]'
+                      'button, input, textarea, select, a[href], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="option"]'
                   )
                 : null;
-        if (interactiveTarget) return false;
+        // The composer keeps focus while the approval owns its plain Enter.
+        if (interactiveTarget) return interactiveTarget.matches('[data-composer-empty]');
         if (!(target instanceof HTMLElement) || target === root.value) return true;
         if (!root.value?.contains(target)) return true;
 
@@ -56,6 +57,7 @@
         if (
             event.defaultPrevented ||
             event.isComposing ||
+            event.keyCode === 229 ||
             event.altKey ||
             event.ctrlKey ||
             event.metaKey
@@ -64,7 +66,7 @@
         if (event.target instanceof Element && event.target.closest('[data-local-keyboard]'))
             return;
         if (!['Enter', 'Escape'].includes(event.key)) return;
-        if (event.key === 'Enter' && !ownsKeyFromGlobalScope(event)) return;
+        if (event.key === 'Enter' && (event.shiftKey || !ownsKeyFromGlobalScope(event))) return;
 
         event.stopPropagation();
         if (event.repeat) {

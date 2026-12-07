@@ -433,6 +433,9 @@ The 28px control uses `--color-shortcut-surface`; its 20px `Badge` keycap uses
 `--color-shortcut-keycap`, one step darker. Shortcut text uses Source Han Serif at 12px.
 The floating return-to-latest control keeps its white popover surface while hints
 expand, on hover and on keyboard focus; only its label animates, without the toolbar fill.
+Its hint shows Ctrl/Cmd + ↓. In the conversation, that shortcut and the retained
+Ctrl/Cmd+End alias use the same smooth return as a click. Editable fields keep their
+native text navigation; composition and already-handled events are left alone.
 The keycap has equal internal padding, and its gap to the icon matches the outer end
 padding. These roles are independent of the general hover surface.
 
@@ -573,8 +576,9 @@ text remains readable without extra live announcements.
 It updates once a second in an isolated view, pauses updates while hidden, catches up on
 reveal, and disposes its clock with the request. Time passing never resolves an approval.
 At narrow widths, long timer text may wrap before crowding the action group.
-Enter from the panel
-approves after the arming delay; Escape cancels. Tab/Shift+Tab and native button activation
+Plain Enter from the panel or the main composer approves after the arming delay
+without moving composer focus; Escape cancels. Composition, modified Enter and
+unrelated editable fields stay local. Tab/Shift+Tab and native button activation
 remain available. Held keys and outgoing requests cannot approve the next request.
 AskUser question headings, option edges and footers share a 24px card gutter. The
 actual question sits beside the shared Tabler message-circle-question icon in a 32px neutral tile,
