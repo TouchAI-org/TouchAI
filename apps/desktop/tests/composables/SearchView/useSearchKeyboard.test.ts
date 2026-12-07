@@ -1,15 +1,20 @@
 import { mountComposable } from '@tests/utils/composables';
+import { useTestPrivacyWindow } from '@tests/utils/privacyWindow';
 import { createTestSearchHost } from '@tests/utils/searchHost';
 import { installSkillCommands, skillFile } from '@tests/utils/skills';
 import { mockTauriCommand } from '@tests/utils/tauri';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { computed, defineComponent, h, ref } from 'vue';
 
 import type { PendingToolApproval, SessionMessage } from '@/app/api/agent/history';
 import { searchApiKey } from '@/app/api/search/queries';
+import { settingsApiKey } from '@/app/api/settings/preferences';
+import { assembleSettingsWindow } from '@/app/composition/settings';
+import { MessageScroller } from '@/components/ui/message-scroller';
 import { createDefaultSearchKeybindings } from '@/config/searchKeybindings';
+import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
 import SearchBar from '@/views/SearchView/components/SearchBar/index.vue';
 import type { UseSearchKeyboardOptions } from '@/views/SearchView/composables/searchInteraction';
 import {
@@ -17,6 +22,7 @@ import {
     useSearchPageController,
 } from '@/views/SearchView/composables/useSearchPage';
 import type {
+    ConversationPanelHandle,
     PendingRequest,
     SearchBarHandle,
     SearchPageController,
@@ -29,6 +35,7 @@ vi.mock('@/stores/askUser', () => ({
 function createControllerStub(): SearchPageController {
     return {
         focusConversation: vi.fn(),
+        scrollConversationToLatest: vi.fn(() => false),
         focusSearchInput: vi.fn().mockResolvedValue(undefined),
         loadActiveModel: vi.fn().mockResolvedValue(undefined),
         prefetchModelDropdownData: vi.fn().mockResolvedValue(undefined),
@@ -110,6 +117,274 @@ function createOptions({
         clearSession: vi.fn(),
     };
 }
+
+describe('given older output with focus elsewhere in the search window', () => {
+    useTestPrivacyWindow();
+    const rangeDescriptors = ['getClientRects', 'getBoundingClientRect'].map((name) => ({
+        name,
+        descriptor: Object.getOwnPropertyDescriptor(Range.prototype, name),
+    }));
+    beforeEach(() => {
+        Object.defineProperties(Range.prototype, {
+            getClientRects: { configurable: true, value: () => [] },
+            getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+        });
+    });
+    afterEach(() => {
+        document.body.innerHTML = '';
+        for (const { name, descriptor } of rangeDescriptors) {
+            if (descriptor) Object.defineProperty(Range.prototype, name, descriptor);
+            else Reflect.deleteProperty(Range.prototype, name);
+        }
+    });
+
+    async function openConversation(draft = '', modelOnly = false) {
+        mockTauriCommand('database_query', { rows: [], rowsAffected: 0, lastInsertId: null });
+        const options = createOptions();
+        options.queryText.value = draft;
+        if (modelOnly) options.modelOverride.value = { modelId: 'selected-model', providerId: 1 };
+        options.sessionHistory.value = [
+            { id: 'question', role: 'user', content: 'Question', parts: [], timestamp: 1 },
+            { id: 'answer', role: 'assistant', content: 'Answer', parts: [], timestamp: 2 },
+        ];
+        const searchBar = ref<SearchBarHandle>();
+        const conversationPanel = ref<ConversationPanelHandle>();
+        const settings = assembleSettingsWindow('main');
+        const wrapper = mount(
+            defineComponent({
+                setup() {
+                    options.controller = useSearchPageController({
+                        searchBar,
+                        quickSearchOpen: ref(false),
+                        quickSearchPanel: ref(),
+                        conversationPanel,
+                    });
+                    useSearchKeyboard(options);
+                    return () =>
+                        h('main', [
+                            h(ConversationPanel, {
+                                ref: conversationPanel,
+                                messages: options.sessionHistory.value,
+                                startDragging: async () => {},
+                                isLoading: false,
+                                error: null,
+                                isPinned: false,
+                                historyOpen: false,
+                            }),
+                            h(SearchBar, {
+                                ref: searchBar,
+                                queryText: options.queryText.value,
+                                modelOverride: options.modelOverride.value,
+                                'onUpdate:queryText': (value: string) => {
+                                    options.queryText.value = value;
+                                },
+                                startDragging: async () => {},
+                            }),
+                        ]);
+                },
+            }),
+            {
+                attachTo: document.body,
+                global: {
+                    plugins: [createPinia()],
+                    provide: {
+                        [searchApiKey as symbol]: createTestSearchHost().api,
+                        [settingsApiKey as symbol]: settings.api,
+                    },
+                    stubs: { ConversationToolbar: true, MessageItem: true },
+                },
+            }
+        );
+        onTestFinished(() => {
+            wrapper.unmount();
+            settings.dispose();
+        });
+        await flushPromises();
+        if (modelOnly) {
+            searchBar.value!.restoreInputHistorySnapshot({
+                text: '',
+                attachments: [],
+                editorDoc: {
+                    type: 'doc',
+                    content: [
+                        {
+                            type: 'paragraph',
+                            content: [
+                                {
+                                    type: 'modelTag',
+                                    attrs: {
+                                        modelId: 'selected-model',
+                                        modelName: 'Selected model',
+                                        providerId: 1,
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            });
+            await flushPromises();
+        }
+        const scroller = wrapper.getComponent(MessageScroller);
+        const viewport = scroller.get<HTMLElement>('section').element;
+        Object.defineProperties(viewport, {
+            scrollHeight: { configurable: true, value: 1_000 },
+            clientHeight: { configurable: true, value: 400 },
+        });
+        const scrollTo = vi.fn((position?: ScrollToOptions | number, top?: number) => {
+            viewport.scrollTop = typeof position === 'number' ? (top ?? 0) : (position?.top ?? 0);
+        });
+        viewport.scrollTo = scrollTo;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+        viewport.scrollTop = 100;
+        scroller.vm.recalculate();
+        await flushPromises();
+        const editor = wrapper.get<HTMLElement>('.ProseMirror').element;
+        editor.focus();
+        await flushPromises();
+        scrollTo.mockClear();
+        return { wrapper, options, searchBar, viewport, scrollTo, editor };
+    }
+
+    function pressLatest(target: EventTarget, key = 'ArrowDown', extra: KeyboardEventInit = {}) {
+        const event = new KeyboardEvent('keydown', {
+            key,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+            ...extra,
+        });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    it.each(
+        ['ArrowDown', 'End'].flatMap((key) =>
+            [false, true].map((modelOnly) => ({ key, modelOnly }))
+        )
+    )(
+        'user given an empty focused composer with modelOnly=$modelOnly when pressing Ctrl $key then smoothly returns to the latest output without moving focus',
+        async ({ key, modelOnly }) => {
+            const { wrapper, options, editor, viewport, scrollTo } = await openConversation(
+                '',
+                modelOnly
+            );
+            try {
+                expect(editor.dataset.composerEmpty).toBe(String(!modelOnly));
+                expect(wrapper.find('button[aria-keyshortcuts="Control+ArrowDown"]').exists()).toBe(
+                    true
+                );
+                const event = pressLatest(editor, key);
+                await flushPromises();
+                expect(event.defaultPrevented).toBe(true);
+                expect(viewport.scrollTop).toBe(600);
+                expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
+                expect(document.activeElement).toBe(editor);
+                expect(options.handleSubmit).not.toHaveBeenCalled();
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it.each(['background', 'button', 'conversation'])(
+        'user given focus on the %s when pressing Ctrl Down then returns to the latest output',
+        async (focus) => {
+            const { wrapper, editor, viewport, scrollTo } = await openConversation();
+            try {
+                let target: HTMLElement;
+                if (focus === 'conversation') target = viewport;
+                else if (focus === 'background') {
+                    editor.blur();
+                    target = document.body;
+                } else {
+                    target = document.createElement('button');
+                    wrapper.element.append(target);
+                }
+                target.focus();
+                pressLatest(target);
+                expect(viewport.scrollTop).toBe(600);
+                expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
+                expect(document.activeElement).toBe(target);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it.each(['draft', 'input', 'textarea', 'true', 'plaintext-only', 'local-control'])(
+        'user given a focused %s when pressing the latest shortcut then retains local editing',
+        async (kind) => {
+            const { wrapper, editor, viewport, searchBar } = await openConversation('Unsent draft');
+            try {
+                let target = editor;
+                if (kind !== 'draft') {
+                    target = document.createElement(
+                        kind === 'input' || kind === 'textarea' ? kind : 'div'
+                    );
+                    if (kind === 'plaintext-only' || kind === 'true')
+                        target.setAttribute('contenteditable', kind);
+                    if (kind === 'local-control') target.dataset.localKeyboard = '';
+                    wrapper.element.append(target);
+                }
+                for (const key of ['ArrowDown', 'End'])
+                    expect(pressLatest(target, key).defaultPrevented).toBe(false);
+                expect(viewport.scrollTop).toBe(100);
+                expect(searchBar.value?.captureInputHistorySnapshot().text).toBe('Unsent draft');
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it.each([
+        'model',
+        'history',
+        'preview',
+        'approval',
+        'composition',
+        'handled',
+        'shift',
+        'repeat',
+    ])(
+        'user given %s owns the interaction when pressing Ctrl Down then keeps the reading position',
+        async (owner) => {
+            const { wrapper, options, editor, viewport } = await openConversation();
+            try {
+                if (owner === 'model') options.modelDropdownState.value.isOpen = true;
+                if (owner === 'history') options.sessionHistoryOverlayOpen.value = true;
+                if (owner === 'preview') options.imagePreviewOpen = ref(true);
+                if (owner === 'approval')
+                    options.pendingToolApproval.value = {
+                        callId: 'approval',
+                        keyboardApproveAt: 0,
+                    } as PendingToolApproval;
+                if (owner === 'composition')
+                    editor.dispatchEvent(
+                        new CompositionEvent('compositionstart', { bubbles: true })
+                    );
+                if (owner === 'handled') {
+                    const event = new KeyboardEvent('keydown', {
+                        key: 'ArrowDown',
+                        ctrlKey: true,
+                        bubbles: true,
+                        cancelable: true,
+                    });
+                    event.preventDefault();
+                    editor.dispatchEvent(event);
+                } else
+                    pressLatest(editor, 'ArrowDown', {
+                        shiftKey: owner === 'shift',
+                        repeat: owner === 'repeat',
+                    });
+                expect(viewport.scrollTop).toBe(100);
+                expect(document.activeElement).toBe(editor);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+});
 
 describe('useSearchKeyboard outside-click handling', () => {
     it('user presses Enter on a focused control then keeps its native activation instead of submitting the draft', async () => {

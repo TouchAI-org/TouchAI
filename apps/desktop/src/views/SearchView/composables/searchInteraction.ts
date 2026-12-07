@@ -1240,6 +1240,42 @@ export function createSearchKeydownHandler(
         }
 
         if (event.isComposing || event.keyCode === 229) return;
+        if (matchShortcut('Mod+Down', event) || matchShortcut('Mod+End', event)) {
+            const editable =
+                eventTarget instanceof Element
+                    ? eventTarget.closest(
+                          'input, textarea, [contenteditable]:not([contenteditable="false"])'
+                      )
+                    : null;
+            const localControl =
+                eventTarget instanceof Element &&
+                eventTarget.closest(
+                    'select, [data-search-overlay-host], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="combobox"]:not([data-composer-empty]), [role="slider"], [role="separator"]'
+                );
+            // Wheel scrolling leaves focus in the composer. An empty draft has
+            // no text navigation to preserve; model-only tags are not a draft.
+            const emptyComposer =
+                editable?.matches('[data-composer-empty]') &&
+                !queryText.value &&
+                !controller.hasInputContent();
+            if (
+                !event.repeat &&
+                !localControl &&
+                (!editable || emptyComposer) &&
+                !pendingToolApproval.value &&
+                !getActiveOverlaySurface() &&
+                !modelDropdownState.value.isOpen &&
+                !sessionHistoryOverlayOpen.value &&
+                !isQuickSearchOpen.value &&
+                !controller.isSkillAutocompleteOpen() &&
+                !controller.isFileAutocompleteOpen?.() &&
+                controller.scrollConversationToLatest()
+            ) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            return;
+        }
         const privacyTrigger =
             event.target instanceof HTMLElement &&
             event.target.closest('[data-privacy-protection="trigger"]') !== null;

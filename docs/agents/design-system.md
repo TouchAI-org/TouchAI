@@ -231,8 +231,9 @@ validation errors, window edges and elevation remain separate from focus.
 Shortcut recorders capture key combinations, so they show focus through a fill
 instead of a text-field underline. Fixed shortcut values have no border.
 Held-modifier hints use separate serif keycaps without plus separators. The jump-to-bottom
-control shares the toolbar's reveal state and expansion; Ctrl/Cmd+End works in the
-conversation reading surface without taking over an editor's cursor navigation.
+control shares the toolbar's reveal state and expansion; Ctrl/Cmd+Down and the
+Ctrl/Cmd+End alias route through the page, including an empty focused composer.
+Drafts and other editable fields retain their cursor navigation.
 Composer tags use the product serif. Truncated labels must retain at least a normal
 line box; `leading-none` clips descenders when `truncate` hides vertical overflow.
 Closing an image preview restores its original focus owner, including the composer
@@ -430,12 +431,16 @@ same stages. Reduced motion skips the animation after the same hold delay. Unbou
 have no hint. Releasing the modifier, losing window focus, hiding the page or unmounting
 the toolbar clears any pending reveal without changing editor focus or shortcut handling.
 The 28px control uses `--color-shortcut-surface`; its 20px `Badge` keycap uses
-`--color-shortcut-keycap`, one step darker. Shortcut text uses Source Han Serif at 12px.
+the white `--color-shortcut-keycap`, including when the action is pressed. The outer
+control retains its own hover and selected fill. Shortcut text uses Source Han Serif at 12px.
 The floating return-to-latest control keeps its white popover surface while hints
 expand, on hover and on keyboard focus; only its label animates, without the toolbar fill.
-Its hint shows Ctrl/Cmd + ↓. In the conversation, that shortcut and the retained
-Ctrl/Cmd+End alias use the same smooth return as a click. Editable fields keep their
-native text navigation; composition and already-handled events are left alone.
+Its hint shows Ctrl/Cmd + ↓. The page keyboard owner routes that shortcut and the
+retained Ctrl/Cmd+End alias to the same smooth return as a click, without moving focus.
+It works from the reading surface, page background, controls and empty main composer;
+a model-only tag does not count as a draft. Drafts, other editable fields and local
+controls keep their native navigation. Open pickers, approvals, previews, composition,
+held keys and already-handled events do not trigger a return.
 The keycap has equal internal padding, and its gap to the icon matches the outer end
 padding. These roles are independent of the general hover surface.
 

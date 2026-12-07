@@ -37,6 +37,7 @@ function createUserMessage(id: string, overrides: Partial<SessionMessage> = {}):
 function createControllerStub() {
     return {
         focusConversation: vi.fn(),
+        scrollConversationToLatest: vi.fn(() => false),
         focusSearchInput: vi.fn().mockResolvedValue(undefined),
         loadActiveModel: vi.fn().mockResolvedValue(undefined),
         prefetchModelDropdownData: vi.fn().mockResolvedValue(undefined),

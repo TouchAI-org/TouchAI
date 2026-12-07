@@ -76,7 +76,7 @@ export interface QuickSearchHandle {
 export interface ConversationPanelHandle {
     getContentHeight: () => number;
     focus: () => void;
-    revealLatestContent: () => void;
+    revealLatestContent: (behavior?: 'auto' | 'smooth') => void;
     scrollByDelta: (deltaY: number) => void;
     getHistoryAnchor: () => HTMLElement | null;
     isLatestContentVisible: () => boolean;
@@ -84,6 +84,7 @@ export interface ConversationPanelHandle {
 
 export interface SearchPageController {
     focusConversation: () => void;
+    scrollConversationToLatest: () => boolean;
     focusSearchInput: () => Promise<void>;
     loadActiveModel: () => Promise<void>;
     prefetchModelDropdownData: () => Promise<void>;

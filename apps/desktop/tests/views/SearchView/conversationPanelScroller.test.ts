@@ -336,82 +336,36 @@ describe('user opens a conversation with the new message scroller', () => {
         });
     });
 
-    it.each(['click', 'ArrowDown', 'End'] as const)(
-        'user returns to the latest message with %s after reading older output',
-        async (action) => {
-            const wrapper = mountPanel();
-            await flushPromises();
-            scrollerMock.isAtEnd.mockReturnValue(false);
-            scrollerMock.getState.mockReturnValue({
-                atEnd: false,
-                overflowing: true,
-                following: false,
-                scrollTop: 100,
-                scrollHeight: 1_000,
-                clientHeight: 400,
-            });
+    it('user returns to the latest message by clicking after reading older output', async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+        scrollerMock.isAtEnd.mockReturnValue(false);
+        scrollerMock.getState.mockReturnValue({
+            atEnd: false,
+            overflowing: true,
+            following: false,
+            scrollTop: 100,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
 
-            wrapper.getComponent({ name: 'MessageScrollerStub' }).vm.$emit('stateChange', {
-                atEnd: false,
-                overflowing: true,
-                following: false,
-                scrollTop: 100,
-                scrollHeight: 1_000,
-                clientHeight: 400,
-            });
-            await nextTick();
+        wrapper.getComponent({ name: 'MessageScrollerStub' }).vm.$emit('stateChange', {
+            atEnd: false,
+            overflowing: true,
+            following: false,
+            scrollTop: 100,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        await nextTick();
 
-            const jump = wrapper.get('button[aria-label="Scroll to latest message"]');
-            expect(jump.attributes('aria-keyshortcuts')).toBe('Control+ArrowDown');
-            expect(jump.text()).toContain('↓');
-            if (action === 'click') await jump.trigger('click');
-            else
-                await wrapper
-                    .get('[data-testid="message-scroller"]')
-                    .trigger('keydown', { key: action, ctrlKey: true });
+        const jump = wrapper.get('button[aria-label="Scroll to latest message"]');
+        expect(jump.attributes('aria-keyshortcuts')).toBe('Control+ArrowDown');
+        expect(jump.text()).toContain('↓');
+        await jump.trigger('click');
 
-            expect(scrollerMock.scrollToEnd).toHaveBeenCalledWith('smooth');
-            expect(wrapper.emitted('latestContentVisibilityChange')).toContainEqual([false]);
-            wrapper.unmount();
-        }
-    );
-
-    it.each(['input', 'textarea', 'true', 'plaintext-only'])(
-        'user given a %s editor inside the conversation when pressing Ctrl Down or Ctrl End then keeps text navigation',
-        async (kind) => {
-            const wrapper = mountPanel();
-            await flushPromises();
-            wrapper.getComponent({ name: 'MessageScrollerStub' }).vm.$emit('stateChange', {
-                atEnd: false,
-                overflowing: true,
-                following: false,
-                scrollTop: 100,
-                scrollHeight: 1_000,
-                clientHeight: 400,
-            });
-            await nextTick();
-            scrollerMock.scrollToEnd.mockClear();
-            const editable = ['input', 'textarea'].includes(kind)
-                ? document.createElement(kind)
-                : document.createElement('div');
-            if (kind === 'true' || kind === 'plaintext-only')
-                editable.setAttribute('contenteditable', kind);
-            wrapper.get('[data-testid="message-scroller"]').element.append(editable);
-            try {
-                for (const key of ['ArrowDown', 'End']) {
-                    const event = new KeyboardEvent('keydown', {
-                        key,
-                        ctrlKey: true,
-                        bubbles: true,
-                        cancelable: true,
-                    });
-                    editable.dispatchEvent(event);
-                    expect(event.defaultPrevented).toBe(false);
-                }
-                expect(scrollerMock.scrollToEnd).not.toHaveBeenCalled();
-            } finally {
-                wrapper.unmount();
-            }
-        }
-    );
+        expect(scrollerMock.scrollToEnd).toHaveBeenCalledWith('smooth');
+        expect(wrapper.emitted('latestContentVisibilityChange')).toContainEqual([false]);
+        wrapper.unmount();
+    });
 });

@@ -282,6 +282,13 @@ export function useSearchPageController(options: {
         conversationPanel.value?.focus();
     }
 
+    function scrollConversationToLatest(): boolean {
+        const panel = conversationPanel.value;
+        if (!panel || panel.isLatestContentVisible()) return false;
+        panel.revealLatestContent('smooth');
+        return true;
+    }
+
     async function focusSearchInput() {
         await searchBar.value?.focus();
     }
@@ -412,6 +419,7 @@ export function useSearchPageController(options: {
 
     return {
         focusConversation,
+        scrollConversationToLatest,
         focusSearchInput,
         loadActiveModel,
         prefetchModelDropdownData,

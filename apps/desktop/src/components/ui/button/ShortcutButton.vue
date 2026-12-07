@@ -151,15 +151,7 @@
                 class="flex w-max shrink-0 items-center gap-1"
                 :class="expand === 'left' ? 'pl-1.5' : 'pr-1.5'"
             >
-                <Badge
-                    v-for="(key, index) in keys"
-                    :key="index"
-                    as="kbd"
-                    variant="shortcut"
-                    :class="{
-                        'group-aria-pressed/shortcut:bg-surface-active-strong': emphasizePressed,
-                    }"
-                >
+                <Badge v-for="(key, index) in keys" :key="index" as="kbd" variant="shortcut">
                     {{ keyLabels[key] ?? key }}
                 </Badge>
             </span>

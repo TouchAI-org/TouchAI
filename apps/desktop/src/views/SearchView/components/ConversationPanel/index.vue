@@ -233,7 +233,7 @@
     } from '@/components/ui/message-scroller';
     import { t, tt } from '@/i18n';
     import { useSettingsStore } from '@/stores/settings';
-    import { formatShortcutForDisplay, matchShortcut } from '@/utils/shortcuts';
+    import { formatShortcutForDisplay } from '@/utils/shortcuts';
 
     import ConversationReadingColumn from './components/ConversationReadingColumn.vue';
     import ConversationToolbar from './components/ConversationToolbar.vue';
@@ -583,9 +583,9 @@
         conversationScroller.value?.focus();
     }
 
-    function revealLatestContent() {
+    function revealLatestContent(behavior: 'auto' | 'smooth' = 'auto') {
         resetNavigation();
-        conversationScroller.value?.scrollToEnd('auto');
+        conversationScroller.value?.scrollToEnd(behavior);
         showScrollToBottom.value = false;
     }
 
@@ -854,22 +854,6 @@
 
     function handleNavigationKeydown(event: KeyboardEvent): void {
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-        const target = event.target;
-        if (
-            showScrollToBottom.value &&
-            (matchShortcut('Mod+Down', event) || matchShortcut('Mod+End', event)) &&
-            !(
-                target instanceof Element &&
-                target.closest(
-                    'input, textarea, [contenteditable]:not([contenteditable="false"]), [data-local-keyboard]'
-                )
-            )
-        ) {
-            event.preventDefault();
-            event.stopPropagation();
-            scrollToBottom();
-            return;
-        }
         if (
             ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
         ) {
@@ -893,9 +877,7 @@
     }
 
     function scrollToBottom() {
-        resetNavigation();
-        conversationScroller.value?.scrollToEnd('smooth');
-        showScrollToBottom.value = false;
+        revealLatestContent('smooth');
     }
 
     watch(firstRowKey, resetNavigation);
