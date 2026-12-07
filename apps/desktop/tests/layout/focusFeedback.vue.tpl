@@ -172,7 +172,22 @@
         <ResultShortcut as="button" label="Open" :keys="['Enter']" data-case="shortcut" />
         <InlineLink><a href="#details" data-case="link-content">Source link</a></InlineLink>
         <section data-local-files class="space-y-2 text-reading leading-relaxed">
-            <p v-for="name in ['中文简历.pdf', 'budget.xlsx', 'notes.docx', 'result.unknown']" :key="name">
+            <p
+                v-for="name in [
+                    '中文简历.pdf',
+                    'budget.xlsx',
+                    'notes.docx',
+                    'result.unknown',
+                    'app.ts',
+                    'app.js',
+                    'main.py',
+                    'index.vue',
+                    'lib.rs',
+                    'package.json',
+                    'readme.md',
+                ]"
+                :key="name"
+            >
                 <WebSearchCitationLink
                     :node="{
                         type: 'link',

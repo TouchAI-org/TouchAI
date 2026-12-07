@@ -31,6 +31,7 @@ import IconFileImage from '~icons/lucide/file-image';
 import IconFileJson from '~icons/lucide/file-json';
 import IconFileSpreadsheet from '~icons/lucide/file-spreadsheet';
 import IconFileBlank from '~icons/lucide/file-text';
+import IconFileType from '~icons/lucide/file-type';
 import IconFileVideo from '~icons/lucide/file-video-camera';
 import IconFolderOpen from '~icons/lucide/folder-open';
 import IconGithub from '~icons/lucide/github';
@@ -100,6 +101,7 @@ export const appIconMap = {
     'file-image': IconFileImage,
     'file-json': IconFileJson,
     'file-spreadsheet': IconFileSpreadsheet,
+    'file-type': IconFileType,
     'file-video': IconFileVideo,
     folder: IconFolderOpen,
     'folder-open': IconFolderOpen,

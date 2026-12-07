@@ -11,6 +11,7 @@ node tests/layout/searchWindowHeight.browser.mjs --output-growth
 node tests/layout/searchSurfaceGeometry.browser.mjs
 node tests/layout/searchWindowMaximize.browser.mjs
 node tests/layout/focusFeedback.browser.mjs
+node tests/layout/pickerNavigation.browser.mjs
 ```
 
 Uses Edge on Windows and Playwright Chromium elsewhere. Override the browser with
@@ -47,3 +48,8 @@ then checks mouse/keyboard focus, selection, activation and delete/undo at both 
 Focus and selection must paint no enclosing outline or ring, retain visible keyboard
 feedback and preserve control dimensions and input fills. It runs with an intercepted
 test origin and does not start a server or use application data.
+
+The picker runner uses the real model and topic lists with a stationary pointer.
+Holding Down across multiple pages and reversing with Up must paint a full highlight
+and keep that row visible on the next frame, without fading trails or pointer takeover.
+Enter must open that same row. It checks both widths with normal and reduced motion.

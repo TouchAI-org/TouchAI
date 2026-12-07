@@ -3,6 +3,7 @@
 <template>
     <div
         data-model-dropdown-popover="true"
+        :data-navigation-mode="navigationMode"
         class="model-dropdown-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden font-serif"
         :style="{
             maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
@@ -170,9 +171,9 @@
         select: () => void;
     } | null>(null);
     const highlightedIndex = ref(0);
+    const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const itemRefs = ref<HTMLElement[]>([]);
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
-    let scrollRafId: number | null = null;
     let disposed = false;
     let pointerPosition: { x: number; y: number } | null = null;
 
@@ -180,6 +181,7 @@
         if (event.pointerType === 'touch') return;
         if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
         pointerPosition = { x: event.clientX, y: event.clientY };
+        navigationMode.value = 'pointer';
         highlightedIndex.value = index;
     }
 
@@ -240,19 +242,9 @@
     const scrollToHighlighted = async () => {
         await nextTick();
         if (disposed) return;
-        if (scrollRafId !== null) {
-            cancelAnimationFrame(scrollRafId);
-        }
-
-        scrollRafId = requestAnimationFrame(() => {
-            const highlightedElement = itemRefs.value[highlightedIndex.value];
-            if (highlightedElement) {
-                highlightedElement.scrollIntoView({
-                    block: 'nearest',
-                    behavior: 'auto',
-                });
-            }
-            scrollRafId = null;
+        itemRefs.value[highlightedIndex.value]?.scrollIntoView({
+            block: 'nearest',
+            behavior: 'instant',
         });
     };
 
@@ -269,6 +261,7 @@
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
+            navigationMode.value = 'keyboard';
             highlightedIndex.value = Math.min(highlightedIndex.value + 1, models.value.length - 1);
             void scrollToHighlighted();
             return;
@@ -276,6 +269,7 @@
 
         if (event.key === 'ArrowUp') {
             event.preventDefault();
+            navigationMode.value = 'keyboard';
             highlightedIndex.value = Math.max(highlightedIndex.value - 1, 0);
             void scrollToHighlighted();
             return;
@@ -321,7 +315,6 @@
 
     onBeforeUnmount(() => {
         disposed = true;
-        if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
     });
 
     defineExpose({

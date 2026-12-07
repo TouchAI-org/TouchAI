@@ -188,14 +188,31 @@ try {
                     true
                 );
                 const fileLinks = page.locator('[data-local-files] [data-slot="inline-link"]');
-                await expect(fileLinks).toHaveCount(4);
-                for (const [index, type] of ['pdf', 'table', 'word', 'document'].entries()) {
+                const fileTypes = [
+                    'pdf',
+                    'table',
+                    'word',
+                    'document',
+                    'typescript',
+                    'javascript',
+                    'python',
+                    'vue',
+                    'rust',
+                    'npm',
+                    'markdown',
+                ];
+                await expect(fileLinks).toHaveCount(fileTypes.length);
+                for (const [index, type] of fileTypes.entries()) {
                     const icon = fileLinks.nth(index).locator('svg[data-slot="file-icon"]');
                     await expect(icon).toHaveAttribute('data-file-type', type);
                     await expect(icon).toBeVisible();
                     const box = await icon.boundingBox();
                     assert.equal(box.width, 16);
                     assert.equal(box.height, 16);
+                    assert.ok(
+                        await icon.evaluate((svg) => svg.getBBox().width > 0),
+                        `${type} paints its symbol`
+                    );
                 }
                 await page.locator('[data-local-files]').screenshot({
                     path: `${outputDirectory}/local-file-icons-${width}.png`,

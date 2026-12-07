@@ -3,6 +3,7 @@
 <template>
     <div
         data-search-history-popover="true"
+        :data-navigation-mode="navigationMode"
         class="history-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden font-serif"
         :style="{
             maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
@@ -79,7 +80,7 @@
                             :state="sessionRowState(session.id)"
                             class="t-dropdown-option history-session-row"
                             data-drag-exclude="true"
-                            @mouseenter="highlightedSessionId = session.id"
+                            @pointermove="handlePointerMove($event, session.id)"
                             @click="handleOpenSession(session.id)"
                         >
                             <div class="min-w-0 flex-1">
@@ -213,9 +214,19 @@
     } | null>(null);
     const historyListRef = ref<HTMLElement | null>(null);
     const highlightedSessionId = ref<number | null>(null);
+    const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
     const sessionRowRefs = ref<Record<number, HTMLElement | null>>({});
     const scrollRequestId = ref(0);
+    let pointerPosition: { x: number; y: number } | null = null;
+
+    function handlePointerMove(event: PointerEvent, sessionId: number) {
+        if (event.pointerType === 'touch') return;
+        if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
+        pointerPosition = { x: event.clientX, y: event.clientY };
+        navigationMode.value = 'pointer';
+        highlightedSessionId.value = sessionId;
+    }
 
     const sessions = computed<SessionHistorySessionItem[]>(() => props.data?.sessions ?? []);
     const activeSessionId = computed(() => props.data?.activeSessionId ?? null);
@@ -598,7 +609,7 @@
 
             rowElement.scrollIntoView({
                 block: 'nearest',
-                behavior: 'auto',
+                behavior: 'instant',
             });
             return;
         }
@@ -648,6 +659,7 @@
     }
 
     function moveHighlight(step: 1 | -1) {
+        navigationMode.value = 'keyboard';
         const sessions = orderedSessions.value;
         if (sessions.length === 0) {
             return;

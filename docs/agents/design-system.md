@@ -728,6 +728,12 @@ the existing row roles; enabled choices have a small press scale. Reduced motion
 removes blur, offset, scale and delays. Filtering does not replay the panel entrance,
 and searchable fields preserve their results until the exit finishes.
 
+Model and topic lists paint keyboard highlights immediately and scroll the current
+row into view before the next frame. Held arrows must not leave fading highlights
+behind. A stationary pointer cannot take over as rows move under it; actual pointer
+movement restores hover feedback. This choice feedback is independent of the panel
+entrance and exit motion.
+
 Date popovers use this panel entrance without staggering individual dates. App
 dialogs share the surface entrance with a softer blur, a centered scale and the
 same spring at the shared slow duration. The backdrop and Reka exit stay separate.
@@ -903,10 +909,12 @@ A source preview selects like body text, because its address is what a reader co
 out of it.
 Real site favicons retain their original colours; unavailable favicons use the
 shared neutral globe icon, without an invented gradient or letter badge.
-Local file links and attachment cards share `ui/FileIcon`: existing Lucide glyphs
-through `AppIcon`, selected by filename suffix and inheriting the interface's
-neutral colour and shared stroke width. Unknown types use a generic document;
-directories use a folder. No OS icon lookup or file read belongs to this
+Local file links and attachment cards share `ui/FileIcon`: Pierre's `@pierre/trees`
+complete icon set and filename/extension resolver, also used by T3 Code. Languages
+and known tool/config filenames retain distinct silhouettes, with the app's shared
+colour roles. PDF, Word, slides, audio/video and folders use supplemental Lucide
+glyphs; unknown files use Pierre's default file. A single static sprite serves the
+whole window. No OS icon lookup or file read belongs to this
 presentation path. Local links retain the renderer's sanitization, formatted text
 and destination. The icon uses the same inline slot as site favicons.
 Long titles wrap with prose. Ordinary links retain markstream's URL sanitization

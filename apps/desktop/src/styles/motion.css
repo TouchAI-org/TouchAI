@@ -256,8 +256,9 @@
         transform var(--dropdown-item-duration) var(--ease-surface-spring)
             var(--dropdown-item-delay),
         filter var(--dropdown-item-duration) var(--ease-smooth-out) var(--dropdown-item-delay),
-        background-color var(--dropdown-item-duration) var(--ease-in-out),
-        color var(--duration-quick) var(--ease-in-out),
+        background-color var(--dropdown-highlight-duration, var(--dropdown-item-duration))
+            var(--ease-in-out),
+        color var(--dropdown-feedback-duration, var(--duration-quick)) var(--ease-in-out),
         scale var(--duration-quick) var(--ease-smooth-out);
 }
 .t-dropdown-leave-active [data-dropdown-list] > *,
@@ -277,9 +278,19 @@
 }
 .t-dropdown-option {
     transition:
-        background-color var(--dropdown-item-duration) var(--ease-in-out),
-        color var(--duration-quick) var(--ease-in-out),
+        background-color var(--dropdown-highlight-duration, var(--dropdown-item-duration))
+            var(--ease-in-out),
+        color var(--dropdown-feedback-duration, var(--duration-quick)) var(--ease-in-out),
         scale var(--duration-quick) var(--ease-smooth-out);
+}
+/* Keyboard feedback must finish within one paint, including held-key repeats.
+ * Keep the panel entrance independent from the current choice's feedback. */
+[data-navigation-mode='keyboard'] {
+    --dropdown-highlight-duration: 0ms;
+    --dropdown-feedback-duration: 0ms;
+}
+[data-navigation-mode='keyboard'] .t-dropdown-option[data-state='default']:hover {
+    background-color: transparent;
 }
 .t-dropdown-option:active:not(:disabled):not([data-disabled]):not([aria-disabled='true']) {
     scale: var(--dropdown-scale);

@@ -1,0 +1,91 @@
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import SessionHistoryPopover from '@/views/SearchView/components/SessionHistoryPopover/index.vue';
+import type { SessionHistoryData } from '@/views/SearchView/types';
+
+enableAutoUnmount(afterEach);
+
+function openPicker() {
+    const data: SessionHistoryData = {
+        activeSessionId: 1,
+        searchQuery: '',
+        isLoading: false,
+        sessions: Array.from({ length: 24 }, (_, index) => ({
+            id: index + 1,
+            session_id: `session-${index + 1}`,
+            title: `Topic ${index + 1}`,
+            created_at: '2026-05-20 08:00:00',
+            updated_at: '2026-05-20 09:00:00',
+            last_message_at: '2026-05-20 09:00:00',
+            last_message_preview: 'Preview',
+            model: '',
+            provider_id: null,
+            message_count: 1,
+            status_badge_dismissed_turn_id: null,
+            pending_terminal_status: null,
+            pinned_at: null,
+            archived_at: null,
+            displayStatus: null,
+        })),
+    };
+    const onSessionOpen = vi.fn();
+    const wrapper = mount(SessionHistoryPopover, { props: { data, onSessionOpen } });
+    wrapper.vm.handleOverlayShown();
+    const key = (key: string) =>
+        wrapper.vm.handleKeyDown(new KeyboardEvent('keydown', { key, repeat: true }));
+    return { wrapper, key, onSessionOpen };
+}
+
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'scrollIntoView'
+);
+beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: vi.fn(),
+    });
+});
+afterEach(() => {
+    if (originalScrollIntoView)
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    vi.restoreAllMocks();
+});
+
+describe('user navigates topics across multiple pages', () => {
+    it('user given a stationary pointer when holding Down then opens the topic reached by the keyboard', async () => {
+        const { wrapper, key, onSessionOpen } = openPicker();
+        const rows = wrapper.findAll('.history-session-row');
+        rows[0]!.element.dispatchEvent(
+            new MouseEvent('pointermove', { clientX: 50, clientY: 100, bubbles: true })
+        );
+        for (let index = 0; index < 15; index += 1) {
+            key('ArrowDown');
+            await wrapper.vm.$nextTick();
+            await rows[2]!.trigger('mouseenter');
+            rows[2]!.element.dispatchEvent(
+                new MouseEvent('pointermove', { clientX: 50, clientY: 100, bubbles: true })
+            );
+        }
+        key('ArrowUp');
+        key('Enter');
+        await flushPromises();
+        expect(onSessionOpen).toHaveBeenCalledWith(15);
+    });
+
+    it('user given keyboard navigation when moving the pointer then opens the pointed topic', async () => {
+        const { wrapper, key, onSessionOpen } = openPicker();
+        key('ArrowDown');
+        await wrapper.vm.$nextTick();
+        wrapper
+            .findAll('.history-session-row')[8]!
+            .element.dispatchEvent(
+                new MouseEvent('pointermove', { clientX: 50, clientY: 160, bubbles: true })
+            );
+        key('Enter');
+        await flushPromises();
+        expect(onSessionOpen).toHaveBeenCalledWith(9);
+    });
+});
