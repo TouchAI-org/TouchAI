@@ -143,7 +143,7 @@ fn redact_positional(arg: &str) -> String {
 }
 
 /// 判断一个 token 是否带有 `scheme://`，不限定 http(s)。
-fn is_url_like(token: &str) -> bool {
+pub(crate) fn is_url_like(token: &str) -> bool {
     let Some((scheme, rest)) = token.split_once("://") else {
         return false;
     };

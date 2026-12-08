@@ -14,11 +14,8 @@ use tauri::{
 use tauri::{LogicalUnit, WindowSizeConstraints};
 
 #[cfg(target_os = "windows")]
-use raw_window_handle::HasWindowHandle;
-#[cfg(target_os = "windows")]
-use windows::Win32::{
-    Foundation::HWND,
-    UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER},
+use windows::Win32::UI::WindowsAndMessaging::{
+    SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
 };
 
 use super::search::bounds::{clamp_height, clamp_width, HeightMode, SearchWindowFrame};
@@ -106,18 +103,6 @@ fn logical_to_physical_i32(value: f64, scale_factor: f64, label: &str) -> Result
 }
 
 #[cfg(target_os = "windows")]
-fn window_hwnd<R: Runtime>(window: &WebviewWindow<R>) -> Result<HWND, String> {
-    let window_handle = window
-        .window_handle()
-        .map_err(|e| format!("Failed to get window handle: {}", e))?;
-
-    match window_handle.as_ref() {
-        raw_window_handle::RawWindowHandle::Win32(handle) => Ok(HWND(handle.hwnd.get() as _)),
-        _ => Err("Not a Win32 window".to_string()),
-    }
-}
-
-#[cfg(target_os = "windows")]
 fn apply_centered_window_frame_atomically<R: Runtime>(
     window: &WebviewWindow<R>,
     logical_x: f64,
@@ -130,7 +115,7 @@ fn apply_centered_window_frame_atomically<R: Runtime>(
         return Ok(false);
     }
 
-    let hwnd = window_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let physical_x = logical_to_physical_i32(logical_x, scale_factor, "Window x")?;
     let physical_y = logical_to_physical_i32(logical_y, scale_factor, "Window y")?;
     let physical_width = logical_to_physical_i32(logical_width, scale_factor, "Window width")?;

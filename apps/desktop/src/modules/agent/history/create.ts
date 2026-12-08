@@ -25,6 +25,8 @@ import type {
     WidgetPayload as ShowWidgetPayload,
 } from '../contracts/presentation';
 import type { PromptInputSnapshot, PromptSnapshot } from '../contracts/prompt';
+import { isCancellationStatusText } from '../projection/helpers';
+import { syncBuiltInToolCallPresentation as syncToolCallPresentation } from '../projection/toolCalls';
 import { createPromptInputSnapshot } from '../prompt/serialization';
 import { createReasoningPart, createTextPart, createToolCallPart, selectToolCalls } from './parts';
 import {
@@ -68,8 +70,10 @@ export function createSessionHistory(host: SessionHistoryHost) {
         retryText: host.messages.retryText.bind(host.messages),
     });
     const tt = messages.tt;
-    const resolveBuiltInToolConversationSemantic = host.tools.resolveSemantic.bind(host.tools);
-    const buildBuiltInToolConversationPresentation = host.tools.presentation.bind(host.tools);
+    const presentationTools = {
+        resolveSemantic: host.tools.resolveSemantic.bind(host.tools),
+        presentation: host.tools.presentation.bind(host.tools),
+    };
     const SHOW_WIDGET_TOOL_NAME = host.tools.widgetToolName;
     const log = { error: host.diagnostics.error.bind(host.diagnostics) };
     type PersistedHistoryEntry = Omit<MessageRow, 'attachments'> & {
@@ -177,28 +181,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
     }
 
     function syncBuiltInToolCallPresentation(toolCall: ToolCallInfo): void {
-        if (toolCall.source !== 'builtin') {
-            delete toolCall.builtinConversationSemantic;
-            delete toolCall.builtinPresentation;
-            return;
-        }
-
-        if (!toolCall.builtinConversationSemantic) {
-            toolCall.builtinConversationSemantic =
-                resolveBuiltInToolConversationSemantic(
-                    toolCall.namespacedName || toolCall.name,
-                    toolCall.arguments ?? {}
-                ) ?? undefined;
-        }
-        toolCall.builtinPresentation =
-            buildBuiltInToolConversationPresentation(
-                toolCall.namespacedName || toolCall.name,
-                toolCall.arguments ?? {},
-                toolCall.status,
-                {
-                    semantic: toolCall.builtinConversationSemantic,
-                }
-            ) ?? undefined;
+        syncToolCallPresentation(toolCall, presentationTools);
     }
 
     function getPromptSnapshotInputSkills(promptSnapshot?: PromptSnapshot): SelectedSkill[] {
@@ -215,18 +198,6 @@ export function createSessionHistory(host: SessionHistoryHost) {
         }));
     }
 
-    function isCancellationStatusText(text?: string | null): boolean {
-        const normalized = normalizeString(text)?.toLowerCase() ?? '';
-        if (!normalized) {
-            return false;
-        }
-
-        return (
-            normalized.includes('取消') ||
-            normalized.includes('cancelled by user') ||
-            normalized.includes('request cancelled')
-        );
-    }
     function assertUnreachablePersistedToolStatus(value: never): never {
         throw new Error(`Unexpected persisted tool status: ${String(value)}`);
     }
@@ -1148,5 +1119,3 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
     return Object.freeze({ build: buildSessionHistory });
 }
-
-export type SessionHistory = ReturnType<typeof createSessionHistory>;

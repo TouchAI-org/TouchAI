@@ -10,8 +10,6 @@ pub(crate) mod visibility;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 #[cfg(target_os = "windows")]
-use raw_window_handle::HasWindowHandle;
-#[cfg(target_os = "windows")]
 use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
 #[cfg(target_os = "windows")]
 use windows::Win32::{
@@ -41,7 +39,7 @@ pub fn drag_search_window_on_main_thread<R: Runtime>(
                 WindowsAndMessaging::{SendMessageW, HTCAPTION, WM_NCLBUTTONDOWN},
             },
         };
-        let hwnd = get_window_hwnd(window)?;
+        let hwnd = super::window_hwnd(window)?;
         let runtime = window.app_handle().state::<surface::SearchWindowRuntime>();
         runtime.with_native_drag(|| unsafe {
             // IPC preparation may finish after the pointer has already been released.
@@ -181,7 +179,7 @@ pub(super) fn show_and_activate_search_window<R: Runtime>(
             Foundation::TRUE,
             Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED},
         };
-        let hwnd = get_window_hwnd(window)?;
+        let hwnd = super::window_hwnd(window)?;
         unsafe {
             if let Err(error) = DwmSetWindowAttribute(
                 hwnd,
@@ -225,7 +223,7 @@ pub(super) fn reactivate_search_window_input<R: Runtime>(
 
 #[cfg(target_os = "windows")]
 fn activate_search_window<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), String> {
-    let hwnd = get_window_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
 
     unsafe {
         let foreground_window = GetForegroundWindow();
@@ -330,7 +328,7 @@ where
 pub(super) fn focus_search_webview_content<R: Runtime>(
     window: &WebviewWindow<R>,
 ) -> Result<(), String> {
-    let main_hwnd = get_window_hwnd(window)?;
+    let main_hwnd = super::window_hwnd(window)?;
     let main_hwnd_raw = main_hwnd.0 as isize;
     let window_label = window.label().to_string();
     dispatch_search_webview_focus(
@@ -390,19 +388,6 @@ pub(super) fn focus_search_webview_content<R: Runtime>(
     _window: &WebviewWindow<R>,
 ) -> Result<(), String> {
     Ok(())
-}
-
-#[cfg(target_os = "windows")]
-/// 获取 Tauri WebviewWindow 对应的 Win32 HWND。
-fn get_window_hwnd<R: Runtime>(window: &WebviewWindow<R>) -> Result<HWND, String> {
-    let window_handle = window
-        .window_handle()
-        .map_err(|e| format!("Failed to get window handle: {}", e))?;
-
-    match window_handle.as_ref() {
-        raw_window_handle::RawWindowHandle::Win32(handle) => Ok(HWND(handle.hwnd.get() as _)),
-        _ => Err("Not a Win32 window".to_string()),
-    }
 }
 
 #[cfg(test)]
