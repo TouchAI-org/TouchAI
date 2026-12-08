@@ -22,7 +22,11 @@ import {
 } from '../tags/attachment';
 import { getModelTag, insertModelTag, MODEL_TAG_NODE, removeModelTag } from '../tags/model';
 import { getSkillTags, insertSkillTag } from '../tags/skill';
-import type { FilePickerContext, SearchModelOverride } from '../types';
+import {
+    createEmptyModelOverride,
+    type FilePickerContext,
+    type SearchModelOverride,
+} from '../types';
 import { handleAutocompleteKeyDown } from '../utils/autocomplete';
 import { InlineCompletion, setInlineCompletion } from '../utils/inlineCompletion';
 import {
@@ -80,13 +84,6 @@ const DEFAULT_DEPS: UseSearchInputDeps = {
     createDragging: useDragging,
     recordFileReference: recordAcceptedFileReference,
 };
-
-function createEmptyModelOverride(): SearchModelOverride {
-    return {
-        modelId: null,
-        providerId: null,
-    };
-}
 
 /**
  * 搜索输入编排层。

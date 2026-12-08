@@ -9,22 +9,15 @@
 export const usageMessagesZhCN = {
     'settings.nav.usage.label': '用量统计',
     'settings.nav.usage.description': 'Token、成本与调用审计',
-    'settings.loading.usage': '正在加载用量统计...',
 
     // Retention lives under data management
-    'settings.dataManagement.retention.title': '调用明细保留',
     'settings.dataManagement.retention.description':
         '下次启动时清理过期明细，保留对话消息和每日用量汇总。',
     'settings.dataManagement.retention.label': '保留调用明细',
-    'settings.dataManagement.retention.hint': '默认不删除任何数据，清理在下次启动时生效',
     'settings.dataManagement.retention.forever': '永久保留',
     'settings.dataManagement.retention.days': '{days} 天',
-    'settings.dataManagement.retention.saved': '已保存，下次启动时生效',
 
     'settings.usage.loadFailed': '用量数据加载失败，请稍后重试',
-
-    // Retention
-    // Group table headers
 
     // Range
     'settings.usage.range.today': '今天',
@@ -150,31 +143,17 @@ export const usageMessagesZhCN = {
     // Grouping switch
     'settings.usage.breakdown.by.model': '按模型',
     'settings.usage.breakdown.by.provider': '按供应商',
-
-    // Call detail
-
-    // Call details
-
-    // Empty states
-
-    // Context
 } as const;
 
 /** Usage page copy (en-US). */
 export const usageMessagesEnUS = {
     'settings.nav.usage.label': 'Usage',
     'settings.nav.usage.description': 'Tokens, cost, and call audit',
-    'settings.loading.usage': 'Loading usage statistics...',
-
-    'settings.dataManagement.retention.title': 'Call detail retention',
     'settings.dataManagement.retention.description':
         'Expired details are removed on the next start. Messages and daily usage totals are kept.',
     'settings.dataManagement.retention.label': 'Keep call detail for',
-    'settings.dataManagement.retention.hint':
-        'Nothing is deleted by default; pruning takes effect on the next start',
     'settings.dataManagement.retention.forever': 'Forever',
     'settings.dataManagement.retention.days': '{days} days',
-    'settings.dataManagement.retention.saved': 'Saved — takes effect on the next start',
 
     'settings.usage.loadFailed': 'Failed to load usage data. Try again later.',
 

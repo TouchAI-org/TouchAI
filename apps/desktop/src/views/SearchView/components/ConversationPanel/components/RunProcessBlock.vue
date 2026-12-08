@@ -52,8 +52,8 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
-    import { useMotion } from '@composables/useMotion';
-    import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+    import { useVisibleClock } from '@composables/useVisibleClock';
+    import { computed, ref, useId, watch } from 'vue';
 
     import { t } from '@/i18n';
     import { formatTime } from '@/i18n/format';
@@ -71,12 +71,10 @@
         timestamp: number;
     }>();
 
-    const { windowVisible } = useMotion();
     const contentId = useId();
     const isExpanded = ref(!props.canCollapse);
-    const now = ref(Date.now());
+    const now = useVisibleClock(() => props.isStreaming, 250);
     const finishedAt = ref<number | undefined>(props.endedAt);
-    let elapsedTimer: ReturnType<typeof setInterval> | null = null;
 
     const timeText = computed(() => formatTime(props.timestamp));
     const durationMs = computed(() => {
@@ -140,45 +138,6 @@
         isExpanded.value = !isExpanded.value;
     }
 
-    function stopElapsedTimer() {
-        if (elapsedTimer !== null) {
-            clearInterval(elapsedTimer);
-            elapsedTimer = null;
-        }
-    }
-
-    /** Stop refreshing while hidden; recompute from timestamps when visible again. */
-    function isDocumentHidden(): boolean {
-        return !windowVisible.value || document.visibilityState === 'hidden';
-    }
-
-    function updateElapsed() {
-        now.value = Date.now();
-    }
-
-    function startElapsedTimer() {
-        stopElapsedTimer();
-        updateElapsed();
-        if (props.isStreaming && !isDocumentHidden()) {
-            elapsedTimer = setInterval(updateElapsed, 250);
-        }
-    }
-
-    function handleVisibilityChange() {
-        if (!props.isStreaming) {
-            return;
-        }
-
-        if (isDocumentHidden()) {
-            stopElapsedTimer();
-            return;
-        }
-
-        startElapsedTimer();
-    }
-
-    watch(windowVisible, handleVisibilityChange);
-
     watch(
         () => props.canCollapse,
         (collapsible) => {
@@ -196,7 +155,6 @@
                     finishedAt.value = Date.now();
                 }
             }
-            startElapsedTimer();
         },
         { immediate: true }
     );
@@ -210,15 +168,6 @@
             finishedAt.value = Math.max(finishedAt.value ?? 0, endedAt);
         }
     );
-
-    onMounted(() => {
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-    });
-
-    onUnmounted(() => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        stopElapsedTimer();
-    });
 </script>
 
 <style scoped>

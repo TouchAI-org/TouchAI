@@ -7,10 +7,10 @@ import {
     buildCatalog,
     type CatalogModel as RawModel,
     type ModelCatalog,
+    serializeModelLimit,
 } from '@touchai/models/catalog';
 import { normalizeReasoningOptions, serializeReasoningOptions } from '@touchai/models/contracts';
 
-import { serializeModelLimit } from '@/utils/modelSchemas';
 export type { ModelCatalog } from '@touchai/models/catalog';
 export { buildCatalog } from '@touchai/models/catalog';
 

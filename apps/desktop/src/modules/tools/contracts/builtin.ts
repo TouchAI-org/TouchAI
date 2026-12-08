@@ -170,13 +170,3 @@ export abstract class BuiltInTool<
 }
 
 export type BuiltInToolGroup = readonly BuiltInTool[];
-
-export interface ResolvedBuiltInToolCall<
-    TConfig = unknown,
-    TContext extends BaseBuiltInToolExecutionContext = BaseBuiltInToolExecutionContext,
-> {
-    entity: { id: number; tool_id: string; config_json: string | null; enabled: number };
-    tool: BuiltInTool<TConfig, TContext>;
-    config: TConfig;
-    namespacedName: string;
-}

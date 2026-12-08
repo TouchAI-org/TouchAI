@@ -10,6 +10,12 @@ export function collapseWhitespace(text: string): string {
     return text.replace(/\s+/g, ' ').trim();
 }
 
+export function cleanMarkdownAltText(value: string): string {
+    return collapseWhitespace(value)
+        .replace(/[[\]\\]/g, '')
+        .trim();
+}
+
 /**
  * 把输入值标准化为字符串；如果不是字符串则返回空字符串。
  * 返回前会去掉首尾空白字符。

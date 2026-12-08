@@ -2,8 +2,6 @@
  * Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
  */
 
-import { parseModelModalities } from '@/utils/modelSchemas';
-
 import type { AttachmentIndex, AttachmentSupportStatus } from './types';
 
 export interface AttachmentCapabilities {
@@ -12,17 +10,6 @@ export interface AttachmentCapabilities {
 }
 
 export type AttachmentType = AttachmentIndex['type'];
-
-export function getModelAttachmentCapabilities(model: {
-    modalities?: string | null;
-    attachment?: number | null;
-}): AttachmentCapabilities {
-    const modalities = parseModelModalities(model.modalities);
-    return {
-        supportsImages: Boolean(modalities.input?.includes('image')),
-        supportsFiles: model.attachment === 1,
-    };
-}
 
 export function getUnsupportedAttachmentTypes(
     attachments: Pick<AttachmentIndex, 'type'>[],

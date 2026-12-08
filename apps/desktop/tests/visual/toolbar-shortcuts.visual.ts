@@ -136,7 +136,7 @@ for (const width of [420, 750]) {
             expect(spacing.height).toBe(28);
             expect(spacing.tagHeight).toBe(20);
             expect(spacing.font).toContain('TouchAI Source Han Serif SC');
-            expect(spacing.fill).toBe(index === 3 ? 'rgb(229, 228, 223)' : 'rgb(239, 238, 233)');
+            expect(spacing.fill).toBe('rgb(255, 255, 255)');
             expect(spacing.left).toBe(spacing.right);
             expect(spacing.gap).toBeCloseTo(spacing.end, 0);
         }

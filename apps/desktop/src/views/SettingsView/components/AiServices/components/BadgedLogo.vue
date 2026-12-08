@@ -5,6 +5,7 @@
     import { computed } from 'vue';
 
     import { t } from '@/i18n';
+    import { providerLogos } from '@/views/SettingsView/utils/providerLogos';
 
     interface Props {
         logo: string;
@@ -17,16 +18,6 @@
         size: 'small',
         showBadge: false,
     });
-
-    // 使用 Vite 的 glob import 预加载所有提供商 logo，按文件名索引
-    const rawLogos = import.meta.glob<{ default: string }>('@assets/logos/providers/*', {
-        eager: true,
-    });
-    const providerLogos: Record<string, string> = {};
-    for (const [path, mod] of Object.entries(rawLogos)) {
-        const fileName = path.split('/').pop();
-        if (fileName && mod.default) providerLogos[fileName] = mod.default;
-    }
 
     const logoPath = computed(() => {
         return providerLogos[props.logo] || '';

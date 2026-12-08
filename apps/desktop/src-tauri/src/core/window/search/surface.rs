@@ -392,7 +392,7 @@ fn main_hwnd_family_is_foreground<R: Runtime>(main_window: &tauri::WebviewWindow
         GetAncestor, GetForegroundWindow, IsChild, GA_ROOT, GA_ROOTOWNER,
     };
 
-    let Ok(main_hwnd) = super::get_window_hwnd(main_window) else {
+    let Ok(main_hwnd) = super::super::window_hwnd(main_window) else {
         return false;
     };
     let foreground = unsafe { GetForegroundWindow() };

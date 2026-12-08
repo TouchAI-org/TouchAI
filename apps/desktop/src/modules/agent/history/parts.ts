@@ -7,8 +7,6 @@ import type {
 } from '../contracts/history';
 import type { AiTextPhase } from '../contracts/presentation';
 
-export type SessionStatusReminderKind = 'completed' | 'failed' | 'waiting_approval';
-
 const RUN_PART_TYPES = new Set([
     'reasoning',
     'tool_call',

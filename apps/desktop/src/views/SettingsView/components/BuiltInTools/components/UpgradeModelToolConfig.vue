@@ -20,6 +20,7 @@
     } from '@/app/api/models/selection';
     import type { UpgradeModelChainEntry } from '@/app/api/tools/configuration';
     import { t } from '@/i18n';
+    import { providerLogos } from '@/views/SettingsView/utils/providerLogos';
 
     import type { UpgradeModelToolConfig } from '../types';
     interface Props {
@@ -54,17 +55,6 @@
     const props = defineProps<Props>();
     const { transitions } = useMotion();
     const emit = defineEmits<Emits>();
-
-    const rawProviderLogos = import.meta.glob<{ default: string }>('@assets/logos/providers/*', {
-        eager: true,
-    });
-    const providerLogos: Record<string, string> = {};
-    for (const [path, mod] of Object.entries(rawProviderLogos)) {
-        const fileName = path.split('/').pop();
-        if (fileName && mod.default) {
-            providerLogos[fileName] = mod.default;
-        }
-    }
 
     const availableModels = ref<ModelOption[]>([]);
     const loading = ref(false);

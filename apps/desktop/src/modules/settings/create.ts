@@ -220,10 +220,6 @@ export class SettingsService {
         this.role = options.role ?? (this.transport.label === this.ownerLabel ? 'owner' : 'client');
     }
 
-    getRole(): SettingsRole {
-        return this.role;
-    }
-
     isReady(): boolean {
         return this.ready;
     }

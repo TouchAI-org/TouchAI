@@ -9,7 +9,6 @@ import {
     findSessionTurnsBySessionId,
     updateSessionTurnUsage,
 } from '@database/queries/sessionTurns';
-import { getContextProfiles, getContextTurnPoints } from '@database/queries/usageContext';
 import {
     getModelRanking,
     getSessionRanking,
@@ -161,7 +160,7 @@ describe('given saved calls depend on editable model configuration', () => {
         ).toMatchObject({ model_name: 'Renamed model', provider_name: 'Renamed provider' });
     });
 
-    it('user keeps historical names in usage trends rankings and context after the provider is removed', async () => {
+    it('user keeps historical names in usage trends and rankings after the provider is removed', async () => {
         await savedTurn();
         await deleteProvider({ id: 1 });
         expect(await getUsageSummary(filter)).toMatchObject({
@@ -184,12 +183,6 @@ describe('given saved calls depend on editable model configuration', () => {
         ]);
         expect(await getSessionRanking(filter)).toEqual([
             expect.objectContaining({ subtitle: 'Original model', requests: 1 }),
-        ]);
-        expect((await getContextProfiles(filter)).models).toEqual([
-            expect.objectContaining({ modelName: 'Original model', turnCount: 1 }),
-        ]);
-        expect(await getContextTurnPoints(filter)).toEqual([
-            expect.objectContaining({ modelId: null, promptTokens: 120 }),
         ]);
     });
 

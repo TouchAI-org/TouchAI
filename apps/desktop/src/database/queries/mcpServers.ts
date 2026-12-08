@@ -1,6 +1,6 @@
 ﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { asc, count, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import { db } from '../index';
 import { mcpServers } from '../schema';
@@ -28,12 +28,6 @@ export const findEnabledMcpServers = async (): Promise<McpServerEntity[]> =>
  */
 export const findMcpServerById = async (id: number): Promise<McpServerEntity | undefined> =>
     await db.select().from(mcpServers).where(eq(mcpServers.id, id)).get();
-
-/**
- * 根据名称查找 MCP 服务器
- */
-export const findMcpServerByName = async (name: string): Promise<McpServerEntity | undefined> =>
-    await db.select().from(mcpServers).where(eq(mcpServers.name, name)).get();
 
 /**
  * 创建 MCP 服务器
@@ -70,13 +64,4 @@ export const updateMcpServer = async (
  */
 export const deleteMcpServer = async (id: number): Promise<void> => {
     await db.delete(mcpServers).where(eq(mcpServers.id, id)).run();
-};
-
-/**
- * 统计 MCP 服务器数量
- */
-export const countMcpServers = async (): Promise<number> => {
-    const result = await db.select({ count: count() }).from(mcpServers).get();
-
-    return result?.count || 0;
 };

@@ -2,7 +2,6 @@ import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale } from '@/i18n';
-import { createDomLocalizer } from '@/i18n/domLocalizer';
 import ModelCard from '@/views/SettingsView/components/AiServices/components/ModelCard.vue';
 
 const { alertErrorMock, confirmMock } = vi.hoisted(() => ({
@@ -211,9 +210,6 @@ describe('user reads a model card', () => {
             },
             attachTo: document.body,
         });
-
-        const localizer = createDomLocalizer(document.body);
-        localizer.translateNow();
 
         expect(wrapper.get('h4').text()).toBe('设置');
         expect(findSetDefaultButton(wrapper, 'Set as default').exists()).toBe(true);

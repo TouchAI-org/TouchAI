@@ -59,7 +59,6 @@ const chunkGroups = [
       '@tauri-apps/plugin-notification',
       '@tauri-apps/plugin-opener',
       '@tauri-apps/plugin-process',
-      '@tauri-apps/plugin-sql',
     ],
     10,
   ),

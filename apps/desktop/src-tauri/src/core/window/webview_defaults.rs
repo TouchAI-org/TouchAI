@@ -3,8 +3,6 @@
 //! Webview 运行时默认配置。
 
 #[cfg(target_os = "windows")]
-use raw_window_handle::HasWindowHandle;
-#[cfg(target_os = "windows")]
 use std::{collections::HashSet, sync::Mutex};
 #[cfg(target_os = "windows")]
 use tauri::Emitter;
@@ -103,19 +101,6 @@ fn disable_browser_accelerator_keys_with_controller(
 const SYSTEM_MENU_SUBCLASS_ID: usize = 0x5359_534D;
 
 #[cfg(target_os = "windows")]
-/// 从 Tauri 窗口取出顶层 Win32 HWND。
-fn top_level_hwnd<R: Runtime>(window: &WebviewWindow<R>) -> Result<HWND, String> {
-    let window_handle = window
-        .window_handle()
-        .map_err(|error| format!("Failed to get window handle: {}", error))?;
-
-    match window_handle.as_ref() {
-        raw_window_handle::RawWindowHandle::Win32(handle) => Ok(HWND(handle.hwnd.get() as _)),
-        _ => Err("Not a Win32 window".to_string()),
-    }
-}
-
-#[cfg(target_os = "windows")]
 /// 子类过程：拦截 Alt+Space 真正触发系统菜单的消息（WM_SYSCHAR / WM_SYSCOMMAND），
 /// 阻止系统菜单弹出。注意不拦截 WM_SYSKEYDOWN，使其仍能传到 WebView2 并派发 DOM keydown，
 /// 供前端捕获 Alt+Space 作为快捷键。
@@ -157,7 +142,7 @@ unsafe extern "system" fn install_subclass_on_child(hwnd: HWND, _lparam: LPARAM)
 /// 子窗口（WebView2 内容区）的子类需在 webview 就绪后由
 /// [`install_system_menu_interceptor_on_children`] 单独安装。
 fn install_system_menu_interceptor<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), String> {
-    let hwnd = top_level_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let installed = unsafe {
         SetWindowSubclass(
             hwnd,
@@ -460,7 +445,7 @@ pub(crate) fn apply_webview_runtime_defaults<R: Runtime>(
                 &window_clone,
                 &controller,
             );
-            if let Ok(hwnd) = top_level_hwnd(&window_clone) {
+            if let Ok(hwnd) = super::window_hwnd(&window_clone) {
                 install_system_menu_interceptor_on_children(hwnd);
             }
             let result = accelerator_result.and(recovery_result);

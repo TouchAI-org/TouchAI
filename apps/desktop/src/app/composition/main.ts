@@ -32,7 +32,6 @@ import {
     readConnectionState,
 } from '@/modules/models';
 import { createModelSelection } from '@/modules/models';
-import { EventTriggerRegistry, TaskScheduler } from '@/modules/scheduler';
 import type { SettingsApi } from '@/modules/settings/public';
 import { readMcpServerNames } from '@/modules/tools';
 import { recordOperationUsage } from '@/modules/usage';
@@ -229,15 +228,6 @@ export function assembleDesktopMainAgent(input: {
     });
     const assembly = assembleAgentHost(workflow);
     const dataManagement = assembleDataManagement(assembly.sessions);
-    const events = new EventTriggerRegistry(log.warn);
-    const scheduler = new TaskScheduler({
-        diagnostics: log,
-        listen: events.setupEventTrigger.bind(events),
-        run: async (request) => {
-            const task = await assembly.sessions.startBackgroundTask(request);
-            await task.completion;
-        },
-    });
     return Object.freeze({
         sessions: assembly.sessions,
         queries,
@@ -266,7 +256,6 @@ export function assembleDesktopMainAgent(input: {
             loadRecordingDirectory: tools.computer.loadRecordingDirectory,
             saveRecordingDirectory: tools.computer.saveRecordingDirectory,
         }),
-        scheduler,
         operations,
         discoverModels: connections.discoverModels,
         modelAdministration: connections.administration,
@@ -286,7 +275,6 @@ export function assembleDesktopMainAgent(input: {
             runner.dispose();
             void connections.administration.dispose();
             void dataManagement.dispose();
-            scheduler.dispose();
             try {
                 await assembly.dispose();
             } finally {

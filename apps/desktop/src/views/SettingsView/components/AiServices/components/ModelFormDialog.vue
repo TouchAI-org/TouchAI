@@ -13,8 +13,8 @@
     import { computed, ref, watch } from 'vue';
 
     import type { Model, ModelPatch, NewModel } from '@/app/api/models/administration';
+    import { parseModelModalities, supportsImageModality } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
-    import { parseModelModalities, supportsImageModality } from '@/utils/modelSchemas';
 
     import { CAPABILITY_CHIPS } from './capabilityChips';
 

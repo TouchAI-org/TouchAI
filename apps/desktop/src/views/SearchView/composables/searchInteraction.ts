@@ -24,6 +24,7 @@ import {
 import { useAskUserStore } from '@/stores/askUser';
 import { matchShortcut, normalizeLocalShortcutString } from '@/utils/shortcuts';
 
+import { createEmptyModelOverride } from '../components/SearchBar/types';
 import type {
     PendingRequest,
     SearchCursorContext,
@@ -201,13 +202,6 @@ export type SearchKeydownHandler = ((event: KeyboardEvent) => Promise<void>) & {
 
 const DOUBLE_BACKSPACE_INTERVAL = 300;
 const REQUEST_STOP_CONFIRMATION_MS = 2_000;
-
-function createEmptyModelOverride(): SearchModelOverride {
-    return {
-        modelId: null,
-        providerId: null,
-    };
-}
 
 export interface SessionInputHistoryBrowseState {
     pointer: number;

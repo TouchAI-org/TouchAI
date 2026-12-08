@@ -138,10 +138,6 @@ export function bucketKindOf(bucketMs: number): UsageBucket {
     return 'minute';
 }
 
-/** Granularity for a span; kept for older call sites. */
-export function resolveUsageBucket(spanMs: number): UsageBucket {
-    return bucketKindOf(resolveUsageBucketMs(spanMs));
-}
 export interface UsageTrendSegment {
     /** Group id; null when the group no longer exists. */
     groupId: number | null;

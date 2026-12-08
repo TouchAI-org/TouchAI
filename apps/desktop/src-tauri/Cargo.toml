@@ -68,7 +68,6 @@ tauri-plugin-fs-pro = "2.4.0"
 tauri-plugin-fs = "2"
 tauri-plugin-process = "2"
 tauri-plugin-http = "~2.9.0"
-tauri-plugin-shell = "2"
 raw-window-handle = "0.6"
 tokio = { version = "1", features = ["full"] }
 encoding_rs = "0.8"
@@ -128,7 +127,6 @@ process-wrap = { version = "10.0.1", default-features = false, features = ["crea
 windows = { version = "0.62", features = [
     "Data_Xml_Dom",
     "Foundation",
-    "Foundation_Collections",
     "UI_Notifications",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
@@ -141,12 +139,10 @@ windows = { version = "0.62", features = [
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ProcessSnapshotting",
     "Win32_System_Diagnostics_ToolHelp",
-    "Win32_System_Kernel",
     "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_Variant",
-    "Win32_UI_Controls_Dialogs",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",

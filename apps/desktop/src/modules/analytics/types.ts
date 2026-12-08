@@ -73,20 +73,6 @@ export interface AnalyticsState {
 }
 
 /**
- * Native-owned process lifecycle facts. `runId` identifies this process run and
- * `startupId` identifies the current foreground activation (the cold start or a
- * later reactivation); `elapsedMs` is measured natively from that activation's
- * own monotonic instant, so the WebView never has to reconcile a foreign clock.
- */
-export interface AnalyticsLifecycleContext {
-    runId: string;
-    startupId: string;
-    startupKind: 'cold' | 'reactivation';
-    startupSource: 'foreground' | 'background' | 'autostart' | 'other';
-    elapsedMs: number;
-}
-
-/**
  * An opaque, native-issued handle captured when a request starts. The native
  * runtime binds the current session and consent epoch to the id, so a completion
  * that arrives after another window opened a later session is never re-tagged

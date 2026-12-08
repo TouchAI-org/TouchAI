@@ -67,7 +67,6 @@
         "ajv": "8.20.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
-        "croner": "^10.0.1",
         "dompurify": "3.4.17",
         "drizzle-orm": "^0.45.3",
         "image-size": "2.0.4",
@@ -97,8 +96,6 @@
         "zone.js": "0.15.1"
     },
     "devDependencies": {
-        "@commitlint/cli": "^21.2.3",
-        "@commitlint/config-conventional": "^21.2.3",
         "@eslint/js": "^10.0.1",
         "@iconify-json/lucide": "^1.2.140",
         "@modelcontextprotocol/sdk": "1.32.2",
@@ -130,9 +127,7 @@
         "eslint-plugin-simple-import-sort": "^13.0.0",
         "eslint-plugin-vue": "^10.11.1",
         "globals": "^17.13.0",
-        "husky": "^9.1.7",
         "jsdom": "^29.1.1",
-        "lint-staged": "^17.6.0",
         "prettier": "3.8.5",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "storybook": "10.6.3",

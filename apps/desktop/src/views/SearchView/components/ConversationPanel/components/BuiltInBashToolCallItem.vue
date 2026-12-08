@@ -119,16 +119,8 @@
     import { CodeSurface } from '@components/ui/code-surface';
     import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { StatusPill } from '@components/ui/status-pill';
-    import { useMotion } from '@composables/useMotion';
-    import {
-        computed,
-        nextTick,
-        onBeforeUnmount,
-        onMounted,
-        ref,
-        useTemplateRef,
-        watch,
-    } from 'vue';
+    import { useVisibleClock } from '@composables/useVisibleClock';
+    import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
     import type { ToolCallInfo } from '@/app/api/agent/history';
     import { isEmptyBashOutputText, parseBashToolResult } from '@/app/api/tools/results';
@@ -166,16 +158,22 @@
     }
 
     const props = withDefaults(defineProps<Props>(), { live: true, durationText: null });
-    const { windowVisible } = useMotion();
 
     const isCommandExpanded = ref(false);
-    const durationNow = ref(Date.now());
     const codeSurfaceRef = ref<{ element: HTMLPreElement | null } | null>(null);
     /** The scroll owner lives inside ui/CodeSurface, so read its exposed element. */
     const bashOutputRef = computed<HTMLElement | null>(() => codeSurfaceRef.value?.element ?? null);
     const shouldFollowOutput = ref(true);
-    let durationTimer: ReturnType<typeof setInterval> | null = null;
     let isSyncingOutputScroll = false;
+    const isAutoExpandedStatus = computed(
+        () =>
+            props.live &&
+            (props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval')
+    );
+    const durationNow = useVisibleClock(
+        () => isAutoExpandedStatus.value && typeof props.toolCall.startedAt === 'number',
+        1000
+    );
     const statusType = computed<'running' | 'error' | 'completed' | 'rejected' | 'cancelled'>(
         () => {
             if (
@@ -280,9 +278,7 @@
     });
     const hasBashOutput = computed(() => Boolean(bashOutputValue.value));
     const bashCommandTokens = computed(() => tokenizeBashCommand(bashCommandText.value));
-    const bashStatusClass = computed(() => {
-        return getStatusClassName('tool-call-bash-status--', statusType.value);
-    });
+    const bashStatusClass = computed(() => `tool-call-bash-status--${statusType.value}`);
     const bashStatusText = computed(() => {
         return getToolStatusText(props.toolCall.status, statusType.value);
     });
@@ -300,61 +296,12 @@
                 return 'danger';
         }
     });
-    const isAutoExpandedStatus = computed(
-        () =>
-            props.live &&
-            (props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval')
-    );
 
     const detail = useTemplateRef<InstanceType<typeof MotionCollapse>>('detail');
     const { isExpanded, toggleExpanded } = useLiveOutputDisclosure(
         () => isAutoExpandedStatus.value,
         () => detail.value?.$el
     );
-
-    function isDocumentHidden(): boolean {
-        return !windowVisible.value || document.visibilityState === 'hidden';
-    }
-
-    function startDurationTimer() {
-        if (durationTimer !== null) {
-            return;
-        }
-        durationTimer = setInterval(() => {
-            durationNow.value = Date.now();
-        }, 1000);
-    }
-
-    watch(
-        [isAutoExpandedStatus, () => props.toolCall.startedAt],
-        ([isLive]) => {
-            stopDurationTimer();
-            durationNow.value = Date.now();
-
-            if (!isLive || typeof props.toolCall.startedAt !== 'number' || isDocumentHidden()) {
-                return;
-            }
-
-            startDurationTimer();
-        },
-        { immediate: true }
-    );
-
-    function handleVisibilityChange() {
-        if (!isAutoExpandedStatus.value || typeof props.toolCall.startedAt !== 'number') {
-            return;
-        }
-
-        if (isDocumentHidden()) {
-            stopDurationTimer();
-            return;
-        }
-
-        durationNow.value = Date.now();
-        startDurationTimer();
-    }
-
-    watch(windowVisible, handleVisibilityChange);
 
     // 输出内容持续增长时，如果用户之前就在底部，则继续跟随最新内容；
     // 用户主动向上翻阅时保留阅读位置，直到再次滚到底部。
@@ -374,13 +321,7 @@
     });
 
     onMounted(() => {
-        document.addEventListener('visibilitychange', handleVisibilityChange);
         void syncExpandedOutput();
-    });
-
-    onBeforeUnmount(() => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        stopDurationTimer();
     });
 
     function normalizeInlineText(value: unknown): string | null {
@@ -419,29 +360,6 @@
         return t('common.success');
     }
 
-    function getStatusClassName(
-        prefix: string,
-        statusTypeValue: 'running' | 'error' | 'completed' | 'rejected' | 'cancelled'
-    ): string {
-        if (statusTypeValue === 'running') {
-            return `${prefix}running`;
-        }
-
-        if (statusTypeValue === 'error') {
-            return `${prefix}error`;
-        }
-
-        if (statusTypeValue === 'rejected') {
-            return `${prefix}rejected`;
-        }
-
-        if (statusTypeValue === 'cancelled') {
-            return `${prefix}cancelled`;
-        }
-
-        return `${prefix}completed`;
-    }
-
     function hasSelectionWithin(target: EventTarget | null): boolean {
         const selection = window.getSelection();
         return Boolean(
@@ -464,13 +382,6 @@
     function handleCommandClick(event: MouseEvent) {
         if (hasSelectionWithin(event.currentTarget)) return;
         toggleCommandExpanded();
-    }
-
-    function stopDurationTimer() {
-        if (durationTimer !== null) {
-            clearInterval(durationTimer);
-            durationTimer = null;
-        }
     }
 
     function isOutputScrolledToBottom(element: HTMLElement): boolean {

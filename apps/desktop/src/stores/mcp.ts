@@ -47,12 +47,6 @@ export const useMcpStore = defineStore('mcp', () => {
     // 计算属性
     const enabledServers = computed(() => servers.value.filter((s) => s.enabled));
 
-    const serverNameById = computed(() => {
-        const map = new Map<number, string>();
-        for (const s of servers.value) map.set(s.id, s.name);
-        return (id: number) => map.get(id) ?? `Server ${id}`;
-    });
-
     const serverById = computed(() => {
         const map = new Map<number, McpServerSummary>();
         for (const s of servers.value) map.set(s.id, s);
@@ -178,7 +172,6 @@ export const useMcpStore = defineStore('mcp', () => {
         loading,
         // 计算属性
         enabledServers,
-        serverNameById,
         serverById,
         getServerStatus,
         getServerError,
@@ -186,8 +179,6 @@ export const useMcpStore = defineStore('mcp', () => {
         // 操作
         loadServers,
         loadServerTools,
-        setServerStatus,
-        setServerError,
         initialize,
     };
 });
