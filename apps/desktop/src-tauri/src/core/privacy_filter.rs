@@ -784,7 +784,8 @@ fn privacy_session_builder() -> Result<SessionBuilder, String> {
         .map_err(Clone::clone)?;
 
     Session::builder(environment)
-        .and_then(|builder| builder.with_intra_threads(inference_threads()))
+        .map_err(|error| error.to_string())?
+        .with_intra_threads(inference_threads())
         .and_then(|builder| builder.with_inter_threads(1))
         .and_then(|builder| builder.with_optimization_level(GraphOptimizationLevel::Level3))
         .map_err(|error| error.to_string())
@@ -1116,8 +1117,8 @@ mod tests {
 
     #[test]
     fn user_given_released_model_when_loading_another_session_then_inference_still_works() {
-        use ort::editor::{Graph, Model, Node, Opset, Outlet, ONNX_DOMAIN};
-        use ort::value::{Shape, SymbolicDimensions, Tensor, TensorElementType, ValueType};
+        use ort::editor::{Graph, Model, Node, Opset, ONNX_DOMAIN};
+        use ort::value::{Outlet, Shape, SymbolicDimensions, Tensor, TensorElementType, ValueType};
 
         for value in [1.0f32, 2.0] {
             let builder = super::privacy_session_builder().expect("initialize privacy runtime");
