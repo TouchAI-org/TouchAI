@@ -125,7 +125,7 @@
         "jsdom": "^29.1.1",
         "prettier": "3.8.5",
         "prettier-plugin-tailwindcss": "^0.8.1",
-        "terser": "^5.51.2",
+        "terser": "^5.51.3",
         "typescript": "~6.0.3",
         "typescript-eslint": "^8.71.1",
         "unplugin-icons": "^23.0.1",
