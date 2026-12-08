@@ -354,6 +354,22 @@ pub fn panel_center_from_origin(
     })
 }
 
+fn resolve_panel_center(
+    placement: SearchHostPlacement,
+    previous: Option<PhysicalHostOrigin>,
+    work_area: PhysicalWorkArea,
+) -> PhysicalHostOrigin {
+    if placement != SearchHostPlacement::Idle {
+        if let Some(center) = previous {
+            return center;
+        }
+    }
+    PhysicalHostOrigin {
+        x: (i64::from(work_area.left) + i64::from(work_area.right)).div_euclid(2) as i32,
+        y: (i64::from(work_area.top) + i64::from(work_area.bottom)).div_euclid(2) as i32,
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn panel_monitor(
     hwnd: windows::Win32::Foundation::HWND,
@@ -508,7 +524,7 @@ pub fn resize_main_search_host_for_panel_with_center<R: Runtime>(
     window: &tauri::WebviewWindow<R>,
     panel_width: f64,
     panel_height: f64,
-    _placement: SearchHostPlacement,
+    placement: SearchHostPlacement,
     physical_center: Option<PhysicalHostOrigin>,
     defer_scale: bool,
 ) -> Result<PreparedSearchHost, String> {
@@ -558,12 +574,7 @@ pub fn resize_main_search_host_for_panel_with_center<R: Runtime>(
         .panel
         .lock()
         .unwrap_or_else(|error| error.into_inner()) = SearchHostPanel {
-        center: center.or(Some(PhysicalHostOrigin {
-            x: (i64::from(panel_work_area.left) + i64::from(panel_work_area.right)).div_euclid(2)
-                as i32,
-            y: (i64::from(panel_work_area.top) + i64::from(panel_work_area.bottom)).div_euclid(2)
-                as i32,
-        })),
+        center: Some(resolve_panel_center(placement, center, panel_work_area)),
         zoom,
         scale_factor: Some(panel_scale),
         defer_scale,
@@ -587,7 +598,7 @@ pub fn prepare_main_search_host_for_panel<R: Runtime>(
         window,
         panel_width,
         panel_height,
-        SearchHostPlacement::Idle,
+        SearchHostPlacement::PreserveCenter,
     )
 }
 
@@ -780,6 +791,49 @@ mod tests {
         scale_factor_from_dpi, stationary_host_frame_for_panel, PhysicalHostFrame,
         PhysicalWorkArea, SearchHostRefreshRuntime,
     };
+
+    #[test]
+    fn user_given_a_dragged_panel_when_resetting_then_stays_centered_through_later_preparation() {
+        use super::{resolve_panel_center, PhysicalHostOrigin, SearchHostPlacement};
+        for work_area in [
+            PhysicalWorkArea {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1080,
+            },
+            PhysicalWorkArea {
+                left: -3840,
+                top: -200,
+                right: 0,
+                bottom: 1960,
+            },
+        ] {
+            let dragged = PhysicalHostOrigin {
+                x: work_area.left + 200,
+                y: work_area.top + 300,
+            };
+            assert_eq!(
+                resolve_panel_center(
+                    SearchHostPlacement::PreserveCenter,
+                    Some(dragged),
+                    work_area
+                ),
+                dragged
+            );
+            let reset = resolve_panel_center(SearchHostPlacement::Idle, Some(dragged), work_area);
+            assert_eq!(reset.x, (work_area.left + work_area.right) / 2);
+            assert_eq!(reset.y, (work_area.top + work_area.bottom) / 2);
+            assert_eq!(
+                resolve_panel_center(SearchHostPlacement::PreserveCenter, Some(reset), work_area),
+                reset
+            );
+            assert_eq!(
+                resolve_panel_center(SearchHostPlacement::PreserveCenter, None, work_area),
+                reset
+            );
+        }
+    }
 
     #[test]
     fn user_given_mixed_dpi_displays_when_moving_the_panel_then_keeps_its_logical_size_and_screen_center(

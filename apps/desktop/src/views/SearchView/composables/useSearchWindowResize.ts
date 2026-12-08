@@ -751,8 +751,10 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                         nativeCommitted = true;
                         failedMeasurement = null;
                         if (commitOptions.reset) {
-                            panelCenterY.value = null;
-                            panelLeft.value = null;
+                            if (!state.physicalPanelCenter) {
+                                panelCenterY.value = null;
+                                panelLeft.value = null;
+                            }
                             restorePanelFrame = null;
                         }
                         await syncSearchWindowMinSizeConstraints(commitOptions.reset);

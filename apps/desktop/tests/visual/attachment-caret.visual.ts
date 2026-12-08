@@ -71,18 +71,13 @@ for (const width of [420, 750]) {
         await editor.press('Control+End');
         await expect(editor).toBeFocused();
         const box = (await card.boundingBox())!;
-        const label = (await name.boundingBox())!;
-        const remove = (await close.boundingBox())!;
         const right = box.x + box.width;
         const middle = box.y + box.height / 2;
         await field.screenshot({
             path: testInfo.outputPath(`attachment-${width}.png`),
             caret: 'initial',
         });
-        expect.soft(remove.x).toBeGreaterThanOrEqual(label.x + label.width);
-        expect.soft(remove.x + remove.width).toBeLessThan(right);
-        expect.soft(Math.abs(remove.y + remove.height / 2 - middle)).toBeLessThanOrEqual(1);
-        await expect(close).toHaveCSS('cursor', 'pointer');
+        await expect(close).toHaveCount(0);
         const area = { x: right - 2, y: box.y - 8, width: 32, height: box.height + 16 };
         const beside = await paintedCaret(page, area);
         expect.soft(beside.x).toBeGreaterThanOrEqual(right + 1);
@@ -104,7 +99,8 @@ for (const width of [420, 750]) {
         await editor.press('ArrowRight');
         await page.keyboard.insertText('后');
         await expect(editor.locator('p')).toHaveText('前15666921975240585202.png后');
-        await close.click();
+        await editor.press('ArrowLeft');
+        await editor.press('Backspace');
         await expect(card).toHaveCount(0);
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(editor).toHaveText('前后');

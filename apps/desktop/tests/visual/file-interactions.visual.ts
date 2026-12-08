@@ -148,6 +148,7 @@ test('user given an image in the assistant reply when activating with Space then
         '/iframe.html?id=views-searchview-main-window-showcase--conversation&viewMode=story'
     );
     const trigger = page.getByRole('button', { name: '预览 回复中的参考图' });
+    await page.getByRole('button', { name: /加载远程图片.*回复中的参考图/ }).click();
     await page.locator('[data-markdown-image]').scrollIntoViewIfNeeded();
     await expect(trigger.locator('img')).toBeVisible();
     await trigger.focus();

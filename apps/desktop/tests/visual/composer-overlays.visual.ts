@@ -101,13 +101,13 @@ test('user switching between composer panels sees the same lifted paper above a 
     }
 });
 
-test('user given a pending approval without clicking sees the dialog focused and can approve with Enter', async ({
+test('user given a pending approval without clicking can approve with Enter without the dialog taking focus', async ({
     page,
 }) => {
     await page.goto('/iframe.html?id=views-searchview-compact-controls--approval&viewMode=story');
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
-    await expect(dialog).toBeFocused();
+    await expect(dialog).not.toBeFocused();
 
     await page.keyboard.press('Enter');
     await expect(page.locator('output')).toHaveText('approved');

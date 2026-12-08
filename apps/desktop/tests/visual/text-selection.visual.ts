@@ -30,7 +30,7 @@ test('user selects expanded reasoning prose and keeps it open', async ({ context
 
         return {
             selectedText: normalize(currentSelection?.toString() ?? ''),
-            text: normalize(element.textContent ?? ''),
+            text: normalize((element as HTMLElement).innerText),
             userSelect: getComputedStyle(element).userSelect,
         };
     });

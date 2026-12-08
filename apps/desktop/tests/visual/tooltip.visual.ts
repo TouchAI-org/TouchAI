@@ -128,16 +128,28 @@ test('user given a source preview when moving into it then can read and open its
             })
         )
         .toBe(true);
-    await page
-        .context()
-        .route('https://example.com/design-tokens', (route) =>
-            route.fulfill({ body: 'Source opened' })
-        );
-    const opened = page.waitForEvent('popup');
+    const opened: { command: string; args: unknown }[] = [];
+    await page.exposeFunction('recordExternalOpen', (command: string, args: unknown) => {
+        opened.push({ command, args });
+    });
+    await page.evaluate(() => {
+        const internals = Reflect.get(window, '__TAURI_INTERNALS__') ?? {};
+        const invoke = internals.invoke;
+        internals.invoke = (command: string, args: unknown) =>
+            command === 'plugin:opener|open_url'
+                ? Reflect.get(window, 'recordExternalOpen')(command, args)
+                : invoke?.(command, args);
+        Reflect.set(window, '__TAURI_INTERNALS__', internals);
+    });
     await tip.locator('a').first().click();
-    const source = await opened;
-    await expect(source).toHaveURL('https://example.com/design-tokens');
-    await source.close();
+    await expect
+        .poll(() => opened)
+        .toEqual([
+            {
+                command: 'plugin:opener|open_url',
+                args: { url: 'https://example.com/design-tokens' },
+            },
+        ]);
 });
 
 test('user given a hovered source link when its preview opens then sees one underline cover its icon and title', async ({

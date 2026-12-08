@@ -1124,6 +1124,39 @@ describe('useSearchWindowResize', () => {
         mounted.unmount();
     });
 
+    it('user given a dragged panel when resetting after work-area changes then keeps the accepted centre through the next sync', async () => {
+        let state = createWindowState({
+            rendererScaleFactor: 1,
+            physicalPanelCenter: { x: 960, y: 540 },
+        });
+        nativeMock.window.getSearchWindowState.mockImplementation(async () => state);
+        const { mounted } = await mount();
+        try {
+            await flushLifecycle();
+            await mounted.result.beginPanelDrag();
+            mounted.result.movePanelDrag(200, 40);
+            state = createWindowState({
+                rendererScaleFactor: 1,
+                physicalPanelCenter: { x: 1160, y: 580 },
+            });
+            nativeMock.window.commitSearchPanelResize.mockResolvedValue(state);
+            await mounted.result.endPanelDrag(false);
+            nativeMock.window.resetSearchWindowBounds.mockImplementation(async () => {
+                state = createWindowState({
+                    rendererScaleFactor: 1,
+                    physicalPanelCenter: { x: 960, y: 500 },
+                });
+            });
+            expect(await mounted.result.resetSearchWindowBounds()).toBe(true);
+            const centered = { left: '585px', top: '470px', width: '750px', height: '60px' };
+            expect(mounted.result.panelStyle.value).toMatchObject(centered);
+            await mounted.result.syncWindowState();
+            expect(mounted.result.panelStyle.value).toMatchObject(centered);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
     it('never repairs the idle height on its own', async () => {
         const { mounted, quickSearchOpen, sessionCount } = await mount();
 
