@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -188,4 +189,56 @@ describe('retry release command', () => {
             await rm(root, { recursive: true, force: true });
         }
     });
+
+    it.skipIf(process.platform !== 'win32')(
+        'user given a Windows shim in a spaced path when release arguments contain quotes and metacharacters then receives each argument unchanged',
+        async () => {
+            const retryModule = await loadRetryModule();
+            const root = await mkdtemp(join(tmpdir(), 'touchai release shim '));
+            const shimPath = join(root, 'release command.cmd');
+            const scriptPath = join(root, 'echo-arguments.cjs');
+            const args = [
+                '--config',
+                JSON.stringify({ version: '1.2.3', productName: 'Touch AI' }),
+                'space & pipe | caret ^ bang ! percent %PATH% (parentheses)',
+                'quote "inside" and trailing slash\\',
+            ];
+
+            try {
+                await writeFile(
+                    scriptPath,
+                    'process.stdout.write(JSON.stringify(process.argv.slice(2)));'
+                );
+                await writeFile(
+                    shimPath,
+                    `@echo off\r\n"${process.execPath}" "%~dp0echo-arguments.cjs" %*\r\n`
+                );
+                const result = await retryModule!.spawnReleaseCommand(shimPath, args);
+                expect(result.status).toBe(0);
+                expect(JSON.parse(result.output)).toEqual(args);
+            } finally {
+                await rm(root, { recursive: true, force: true });
+            }
+        }
+    );
+
+    it.skipIf(process.platform !== 'win32')(
+        'user given a line break in a Windows shim argument when a release command starts then sees rejection before the child runs',
+        async () => {
+            const retryModule = await loadRetryModule();
+            const root = await mkdtemp(join(tmpdir(), 'touchai release newline '));
+            const shimPath = join(root, 'release.cmd');
+            const markerPath = join(root, 'child-ran.txt');
+
+            try {
+                await writeFile(shimPath, '@echo off\r\necho ran>"%~dp0child-ran.txt"\r\n');
+                await expect(
+                    retryModule!.spawnReleaseCommand(shimPath, ['first\nsecond'])
+                ).rejects.toThrow(/line breaks/i);
+                expect(existsSync(markerPath)).toBe(false);
+            } finally {
+                await rm(root, { recursive: true, force: true });
+            }
+        }
+    );
 });
