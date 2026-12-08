@@ -7,7 +7,11 @@ use std::time::Duration;
 
 use futures::StreamExt;
 use models::{PrivacyFilterModelId, PrivacyFilterModelSource};
-use ort::session::{builder::GraphOptimizationLevel, Session};
+use ort::environment::Environment;
+use ort::session::{
+    builder::{GraphOptimizationLevel, SessionBuilder},
+    Session,
+};
 use ort::value::Tensor;
 use serde::Serialize;
 use serde_json::Value;
@@ -771,6 +775,21 @@ fn loaded_model() -> &'static Mutex<Option<LocalPrivacyModel>> {
     LOADED_MODEL.get_or_init(|| Mutex::new(None))
 }
 
+fn privacy_session_builder() -> Result<SessionBuilder, String> {
+    // ort permits one environment per process, even after all model sessions are released.
+    static ENVIRONMENT: OnceLock<Result<Environment, String>> = OnceLock::new();
+    let environment = ENVIRONMENT
+        .get_or_init(|| ort::init().build().map_err(|error| error.to_string()))
+        .as_ref()
+        .map_err(Clone::clone)?;
+
+    Session::builder(environment)
+        .and_then(|builder| builder.with_intra_threads(inference_threads()))
+        .and_then(|builder| builder.with_inter_threads(1))
+        .and_then(|builder| builder.with_optimization_level(GraphOptimizationLevel::Level3))
+        .map_err(|error| error.to_string())
+}
+
 struct LocalPrivacyModel {
     session: Session,
     tokenizer: Tokenizer,
@@ -818,14 +837,7 @@ impl LocalPrivacyModel {
         }));
 
         // The published INT8 graph uses ONNX Runtime's QAttention operator.
-        let session = Session::builder()
-            .map_err(|error| error.to_string())?
-            .with_intra_threads(inference_threads())
-            .map_err(|error| error.to_string())?
-            .with_inter_threads(1)
-            .map_err(|error| error.to_string())?
-            .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(|error| error.to_string())?
+        let session = privacy_session_builder()?
             .commit_from_file(directory.join("model_int8.onnx"))
             .map_err(|error| error.to_string())?;
 
@@ -1101,6 +1113,55 @@ mod tests {
         byte_offset_to_utf16, ensure_model_token_budget, remove_stale_downloads,
         PrivacyFilterRuntime, MAX_MODEL_TOKENS,
     };
+
+    #[test]
+    fn user_given_released_model_when_loading_another_session_then_inference_still_works() {
+        use ort::editor::{Graph, Model, Node, Opset, Outlet, ONNX_DOMAIN};
+        use ort::value::{Shape, SymbolicDimensions, Tensor, TensorElementType, ValueType};
+
+        for value in [1.0f32, 2.0] {
+            let builder = super::privacy_session_builder().expect("initialize privacy runtime");
+            let mut graph = Graph::new().expect("create fixture graph");
+            let value_type = ValueType::Tensor {
+                ty: TensorElementType::Float32,
+                shape: Shape::new([1]),
+                dimension_symbols: SymbolicDimensions::empty(1),
+            };
+            graph
+                .set_inputs([Outlet::new("input", value_type.clone())])
+                .expect("set fixture input");
+            graph
+                .set_outputs([Outlet::new("output", value_type)])
+                .expect("set fixture output");
+            graph
+                .add_node(
+                    Node::new(
+                        "Identity",
+                        ONNX_DOMAIN,
+                        "identity",
+                        ["input"],
+                        ["output"],
+                        [],
+                    )
+                    .expect("create fixture node"),
+                )
+                .expect("add fixture node");
+            let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22).expect("fixture opset")])
+                .expect("create fixture model");
+            model.set_graph(graph).expect("set fixture graph");
+            let mut session = model.into_session(&builder).expect("load model session");
+            let tensor = Tensor::from_array(([1usize], vec![value].into_boxed_slice()))
+                .expect("create fixture tensor");
+            let outputs = session.run(ort::inputs![tensor]).expect("run inference");
+            assert_eq!(
+                outputs[0]
+                    .try_extract_tensor::<f32>()
+                    .expect("read output")
+                    .1,
+                [value]
+            );
+        }
+    }
 
     async fn model_source_fixture(
         status: &str,
