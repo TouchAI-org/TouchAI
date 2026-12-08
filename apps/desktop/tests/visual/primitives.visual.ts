@@ -83,9 +83,20 @@ test.describe('user reviews component primitives', () => {
                     // selector appears captures a blank page.
                     await page.waitForSelector('#storybook-root > *', { state: 'attached' });
                     await page.waitForFunction(() => document.fonts.status === 'loaded');
-                    // Portalled content is positioned in a layout pass after mount, so a
-                    // screenshot immediately after `fonts.status` can catch it mid-place.
-                    await page.waitForTimeout(300);
+                    // Images can change a full-story screenshot's height after first paint.
+                    await page.evaluate(async () => {
+                        await Promise.all(
+                            Array.from(document.images, (image) => {
+                                image.loading = 'eager';
+                                return image.decode();
+                            })
+                        );
+                        await new Promise<void>((resolve) =>
+                            requestAnimationFrame(() =>
+                                requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+                            )
+                        );
+                    });
 
                     const target = PORTALLED_STORIES.has(story.id)
                         ? page.locator('body')
