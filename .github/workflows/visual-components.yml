@@ -174,6 +174,7 @@ jobs:
             image: mcr.microsoft.com/playwright:v1.64.1-noble
         env:
             PLAYWRIGHT_IMAGE_TAG: v1.64.1-noble
+            HAS_BOT_APP_CREDENTIALS: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_APP_PRIVATE_KEY != '' }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -296,19 +297,18 @@ jobs:
                   VISUAL_EVIDENCE_URLS: ${{ runner.temp }}/visual-evidence.json
               run: node ./scripts/ci/visual-report.mjs --layer components --report test-results/results.json
 
-            # The report is posted by the App rather than by `github-actions`, so the
-            # comment is attributable and so a fork pull request can still receive it: the
-            # App token is minted by this workflow, not derived from the pull request's
-            # (read-only) `GITHUB_TOKEN`. The `if:` still limits the run to branches in
-            # this repository, because the App token can write anywhere it is installed
-            # and there is no reason to hand it to code from a fork.
+            # Only trusted repository PRs with configured credentials can post as the
+            # App. Dependabot uses a separate secret context, including on reruns.
             - name: Mint an App token
               id: app
               if: |
                   !cancelled() &&
                   !inputs.update_visual_baselines &&
                   github.event_name == 'pull_request' &&
-                  github.event.pull_request.head.repo.full_name == github.repository
+                  github.event.pull_request.head.repo.full_name == github.repository &&
+                  github.actor != 'dependabot[bot]' &&
+                  github.event.pull_request.user.login != 'dependabot[bot]' &&
+                  env.HAS_BOT_APP_CREDENTIALS == 'true'
               uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
               with:
                   app-id: ${{ secrets.BOT_APP_ID }}
