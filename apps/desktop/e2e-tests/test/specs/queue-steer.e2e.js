@@ -331,11 +331,19 @@ describe('user sends queued and priority messages during a running answer', () =
                 steered?.pendingDelivery === null &&
                 loadedBeforeQueued(state) &&
                 Boolean(loading) &&
-                steered.index < loading.index
+                steered.runMessageId === loading.id &&
+                loading.index < steered.index
             );
-        }, 'The delivered steers did not move into history above the new loading row.');
+        }, 'The delivered steers did not appear inline in the running activity.');
         assertDeliveredUserMessage(messageByText(afterBoundary, steeredOne));
         assertDeliveredUserMessage(messageByText(afterBoundary, steeredTwo));
+        assertVisible(
+            messageByText(afterBoundary, steeredTwo).runMessageId ===
+                loadingMessage(afterBoundary).id &&
+                messageByText(afterBoundary, steeredOne).index <
+                    messageByText(afterBoundary, steeredTwo).index,
+            'The delivered steers did not retain their order within the same running activity.'
+        );
         assertQueuedMessage(messageByText(afterBoundary, queuedOne));
         assertQueuedMessage(messageByText(afterBoundary, queuedTwo));
         assertVisible(
@@ -926,9 +934,14 @@ describe('user sends queued and priority messages during a running answer', () =
         assertQueuedMessage(messageByText(afterSecondBoundary, queued));
         const finalLoading = loadingMessage(afterSecondBoundary);
         assertVisible(
-            messageByText(afterSecondBoundary, secondSteer).index < finalLoading.index &&
-                finalLoading.index < messageByText(afterSecondBoundary, queued).index,
-            `The delivered steer, loading row, and queue were out of order: ${JSON.stringify(
+            messageByText(afterSecondBoundary, firstSteer).runMessageId === finalLoading.id &&
+                messageByText(afterSecondBoundary, secondSteer).runMessageId === finalLoading.id &&
+                finalLoading.index < messageByText(afterSecondBoundary, firstSteer).index &&
+                messageByText(afterSecondBoundary, firstSteer).index <
+                    messageByText(afterSecondBoundary, secondSteer).index &&
+                messageByText(afterSecondBoundary, secondSteer).index <
+                    messageByText(afterSecondBoundary, queued).index,
+            `The inline steers and waiting queue were out of order: ${JSON.stringify(
                 afterSecondBoundary
             )}.`
         );
@@ -1038,10 +1051,11 @@ describe('user sends queued and priority messages during a running answer', () =
                 promotedMessage?.pendingDelivery === null &&
                 queuedMessage?.pendingDelivery === 'queue' &&
                 Boolean(loading) &&
-                promotedMessage.index < loading.index &&
-                loading.index < queuedMessage.index
+                promotedMessage.runMessageId === loading.id &&
+                loading.index < promotedMessage.index &&
+                promotedMessage.index < queuedMessage.index
             );
-        }, 'The delivered immediate steer did not sit above loading with the queue still at the bottom.');
+        }, 'The delivered immediate steer did not appear inline in the running activity before the waiting queue.');
         assertDeliveredUserMessage(messageByText(afterDelivery, queuedOne));
         assertQueuedMessage(messageByText(afterDelivery, queuedTwo));
 

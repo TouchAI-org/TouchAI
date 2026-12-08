@@ -328,14 +328,8 @@ for (const width of [420, 750]) {
             };
         });
         expect(codeBar).toEqual({ display: 'block', size: 3 });
-        const scrollPoint = await code.evaluate((element) => {
-            const bounds = element.getBoundingClientRect();
-            return {
-                x: Math.min(bounds.right - 2, window.innerWidth - 2, bounds.left + 12),
-                y: Math.min(bounds.bottom - 2, window.innerHeight - 2, bounds.top + 12),
-            };
-        });
-        await page.mouse.move(scrollPoint.x, scrollPoint.y);
+        // Hover can scroll the outer list. Virtua disables row input until that scroll settles.
+        await expect(code).toHaveCSS('pointer-events', 'auto');
         await page.mouse.wheel(120, 0);
         await expect.poll(() => code.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
         await expectHiddenScrollbar();

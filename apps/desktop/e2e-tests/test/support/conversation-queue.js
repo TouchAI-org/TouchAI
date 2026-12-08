@@ -90,11 +90,19 @@ export async function readConversationMessages() {
         );
 
         return [...document.querySelectorAll('[data-message-id]')].map((node, index) => {
-            const pendingBubble = node.querySelector('[data-pending-delivery]');
-            const bubble = node.querySelector('[data-testid="user-message-bubble"]');
-            const textElement = node.querySelector('.user-text');
-            const expandToggle = node.querySelector('[data-testid="user-message-expand-toggle"]');
-            const pendingActions = node.querySelector('[data-testid="pending-message-actions"]');
+            // Delivered steers are nested inside the assistant's activity. Read
+            // only this message's controls so its ancestor cannot impersonate it.
+            const ownedElements = (selector) =>
+                [...node.querySelectorAll(selector)].filter(
+                    (element) => element.closest('[data-message-id]') === node
+                );
+            const ownedElement = (selector) => ownedElements(selector)[0] ?? null;
+            const pendingBubble = ownedElement('[data-pending-delivery]');
+            const bubble = ownedElement('[data-testid="user-message-bubble"]');
+            const textElement = ownedElement('.user-text');
+            const expandToggle = ownedElement('[data-testid="user-message-expand-toggle"]');
+            const pendingActions = ownedElement('[data-testid="pending-message-actions"]');
+            const run = node.closest('[data-run-process]');
             const style = bubble ? getComputedStyle(bubble) : null;
             const textStyle = textElement ? getComputedStyle(textElement) : null;
             const pendingActionsStyle = pendingActions ? getComputedStyle(pendingActions) : null;
@@ -102,7 +110,9 @@ export async function readConversationMessages() {
             return {
                 index,
                 id: node.getAttribute('data-message-id'),
-                role: node.getAttribute('data-message-role'),
+                role: node.getAttribute('data-message-role') ?? (bubble ? 'user' : null),
+                runMessageId:
+                    run?.closest('[data-message-id]')?.getAttribute('data-message-id') ?? null,
                 text: textElement?.textContent?.trim() ?? null,
                 textColor: textStyle?.color ?? null,
                 textColorRgb: comparableColor(textStyle?.color),
@@ -122,29 +132,27 @@ export async function readConversationMessages() {
                     ? pendingActions.querySelectorAll('svg.app-icon').length
                     : 0,
                 editingStatus:
-                    node
-                        .querySelector('[data-testid="pending-message-edit-status"]')
-                        ?.textContent?.trim() ?? null,
-                hasCancelEdit: Boolean(
-                    node.querySelector('[data-testid="pending-message-cancel-edit"]')
-                ),
-                hasSendNow: Boolean(node.querySelector('[data-testid="pending-message-send-now"]')),
+                    ownedElement(
+                        '[data-testid="pending-message-edit-status"]'
+                    )?.textContent?.trim() ?? null,
+                hasCancelEdit: Boolean(ownedElement('[data-testid="pending-message-cancel-edit"]')),
+                hasSendNow: Boolean(ownedElement('[data-testid="pending-message-send-now"]')),
                 sendNowLabel:
-                    node
-                        .querySelector('[data-testid="pending-message-send-now"]')
-                        ?.getAttribute('aria-label') ?? null,
-                hasEdit: Boolean(node.querySelector('[data-testid="pending-message-edit"]')),
-                hasRemove: Boolean(node.querySelector('[data-testid="pending-message-remove"]')),
+                    ownedElement('[data-testid="pending-message-send-now"]')?.getAttribute(
+                        'aria-label'
+                    ) ?? null,
+                hasEdit: Boolean(ownedElement('[data-testid="pending-message-edit"]')),
+                hasRemove: Boolean(ownedElement('[data-testid="pending-message-remove"]')),
                 hasExpandToggle: Boolean(expandToggle),
                 expanded: expandToggle?.getAttribute('aria-expanded') ?? null,
                 collapsed: textElement?.getAttribute('data-collapsed') === 'true',
                 lineClamp: textStyle?.webkitLineClamp ?? null,
                 textClientHeight: textElement?.clientHeight ?? null,
                 textScrollHeight: textElement?.scrollHeight ?? null,
-                actionLabels: [...node.querySelectorAll('button[aria-label]')].map((button) =>
+                actionLabels: ownedElements('button[aria-label]').map((button) =>
                     button.getAttribute('aria-label')
                 ),
-                loading: Boolean(node.querySelector('[data-run-process][aria-busy="true"]')),
+                loading: Boolean(ownedElement('[data-run-process][aria-busy="true"]')),
             };
         });
     });

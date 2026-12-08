@@ -248,16 +248,20 @@ async function readFocusOutlines(rootSelector = 'body') {
         );
         const outlines = [];
         async function settle(control) {
-            await Promise.all(control.getAnimations().map((animation) => animation.finished));
+            await Promise.all(
+                control.getAnimations({ subtree: true }).map((animation) => animation.finished)
+            );
         }
         function appearance(control) {
             const style = getComputedStyle(control);
             const label = control.querySelector('.settings-sidebar-nav-label') ?? control;
+            const thumb = control.querySelector('.t-toggle-thumb');
             return [
                 style.backgroundColor,
                 style.backgroundImage,
                 style.color,
                 getComputedStyle(label).textDecorationLine,
+                thumb ? getComputedStyle(thumb).backgroundColor : null,
             ];
         }
         for (const control of controls) {
@@ -573,8 +577,9 @@ describe('given a real protected request in the desktop conversation', () => {
             'settings-window-minimize',
             'privacy-filter-enabled-toggle',
         ]) {
+            const control = settingsControls.find((item) => item.testId === testId);
             assertVisible(
-                settingsControls.find((control) => control.testId === testId)?.feedbackChanged,
+                control?.focusVisible && control.feedbackChanged,
                 `Keyboard focus has no visible feedback on ${testId}: ${JSON.stringify(settingsControls)}.`
             );
         }

@@ -87,6 +87,12 @@ test.describe('user reviews component primitives', () => {
                     await page.evaluate(async () => {
                         await Promise.all(
                             Array.from(document.images, (image) => {
+                                // ProseMirror uses a source-less IMG for caret placement after atoms.
+                                if (
+                                    image.matches('.ProseMirror-separator:not([src]):not([srcset])')
+                                ) {
+                                    return;
+                                }
                                 image.loading = 'eager';
                                 return image.decode();
                             })
