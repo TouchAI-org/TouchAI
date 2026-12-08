@@ -51,11 +51,24 @@ async function evidence(name) {
 describe('user recovers the original question through model setup in the native application', () => {
     let main;
     let modelId;
+    let settings;
     before(async () => {
         await waitForE2eBridge();
         await useInterfaceLanguage('zh-CN');
         await useProductFont();
         main = await browser.getWindowHandle();
+    });
+    afterEach(async () => {
+        try {
+            if (settings && (await browser.getWindowHandles()).includes(settings)) {
+                await browser.switchToWindow(settings);
+                await closeSettingsWindow();
+            }
+        } finally {
+            settings = undefined;
+            await switchToWindowWithE2eBridge(main);
+            await focusMain();
+        }
     });
     after(async () => getAgentFixture().assertHealthy());
 
@@ -93,7 +106,7 @@ describe('user recovers the original question through model setup in the native 
         const folder = await evidence('empty');
         fs.writeFileSync(path.join(folder, 'geometry.json'), JSON.stringify(geometry, null, 2));
         await action('添加模型');
-        const settings = await switchToWindowContaining('/settings');
+        settings = await switchToWindowContaining('/settings');
         await waitForTestIdDisplayed('settings-provider-header');
         const provider = fixture.query("SELECT id FROM providers WHERE name='E2E Alpha'")[0];
         const model = await requestModelAdministration({
@@ -112,6 +125,10 @@ describe('user recovers the original question through model setup in the native 
         await browser.execute(() => {
             const samples = [];
             window.__modelSetupSamples = samples;
+            window.__modelSetupMotion = {
+                reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+                visibilityState: document.visibilityState,
+            };
             const start = performance.now();
             function sample() {
                 const button = [...document.querySelectorAll('button')].find(
@@ -139,28 +156,60 @@ describe('user recovers the original question through model setup in the native 
         await visibleCard('暂无默认模型', ['设置默认模型', '手动选择模型']);
         await action('设置默认模型');
         await browser.switchToWindow(settings);
-        await browser.waitUntil(() =>
-            browser.execute(() => document.activeElement?.textContent?.trim() === '设为默认')
-        );
-        await browser.waitUntil(
-            () =>
-                browser.execute(() => {
-                    const samples = window.__modelSetupSamples;
-                    let troughs = 0;
-                    let low = false;
-                    for (const sample of samples) {
-                        if (sample.opacity < 0.1 && !low) {
-                            troughs++;
-                            low = true;
-                        }
-                        if (sample.opacity > 0.9) low = false;
-                    }
-                    return troughs === 2 && !low;
-                }),
-            { timeoutMsg: 'The default button did not fade out and back twice.' }
-        );
+        const reducedMotion = await browser.execute(() => window.__modelSetupMotion.reducedMotion);
+        try {
+            await browser.waitUntil(() =>
+                browser.execute(() => document.activeElement?.textContent?.trim() === '设为默认')
+            );
+            if (reducedMotion) {
+                await browser.waitUntil(
+                    () => browser.execute(() => window.__modelSetupSamples.length >= 2),
+                    { timeoutMsg: 'The focused default button was not sampled.' }
+                );
+                const steady = await browser.execute(() => ({
+                    focused:
+                        document.hasFocus() &&
+                        document.activeElement.textContent.trim() === '设为默认',
+                    visibilityState: document.visibilityState,
+                    opacity: getComputedStyle(document.activeElement).opacity,
+                    animations: document.activeElement.getAnimations().length,
+                    samples: window.__modelSetupSamples.map((sample) => sample.opacity),
+                }));
+                assert.equal(steady.focused, true);
+                assert.equal(steady.visibilityState, 'visible');
+                assert.equal(steady.opacity, '1');
+                assert.equal(steady.animations, 0);
+                assert(steady.samples.every((opacity) => opacity === 1));
+            } else {
+                await browser.waitUntil(
+                    () =>
+                        browser.execute(() => {
+                            const samples = window.__modelSetupSamples;
+                            let troughs = 0;
+                            let low = false;
+                            for (const sample of samples) {
+                                if (sample.opacity < 0.1 && !low) {
+                                    troughs++;
+                                    low = true;
+                                }
+                                if (sample.opacity > 0.9) low = false;
+                            }
+                            return troughs === 2 && !low;
+                        }),
+                    { timeoutMsg: 'The default button did not fade out and back twice.' }
+                );
+            }
+        } catch (error) {
+            const recording = await browser.execute(() => ({
+                ...window.__modelSetupMotion,
+                currentVisibilityState: document.visibilityState,
+                samples: window.__modelSetupSamples,
+            }));
+            console.error('Default model guide recording:', JSON.stringify(recording));
+            throw error;
+        }
         const samples = await browser.execute(() => window.__modelSetupSamples);
-        const positions = samples.filter((sample) => sample.opacity < 1);
+        const positions = reducedMotion ? samples : samples.filter((sample) => sample.opacity < 1);
         assert(positions.length > 0);
         for (const sample of positions) {
             for (const dimension of ['x', 'y', 'width', 'height'])
