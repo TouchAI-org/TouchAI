@@ -315,7 +315,9 @@ for (const width of [420, 750]) {
         expect(Math.abs(geometry.offset)).toBeLessThanOrEqual(2);
         expect(geometry.height).toBeLessThanOrEqual(34);
         await editor.evaluate((element) => element.style.setProperty('caret-animation', 'manual'));
-        await editor.press('Control+Home');
+        // Move across the atomic tag through the editor's keyboard contract; native
+        // Ctrl+Home can leave the DOM caret at the tag's trailing edge on Linux.
+        await editor.press('ArrowLeft');
         const tag = (await editor.locator('[data-model-tag]').boundingBox())!;
         const image = await page.screenshot({
             caret: 'initial',
