@@ -201,7 +201,7 @@ describe('user sees the requested reasoning level clamped to what the model supp
             config: { reasoning: { format: 'openai' } },
         });
         expect((await request({ tools })).body.reasoning_effort).toBe('none');
-        expect((await request()).body.reasoning_effort).toBe('max');
+        expect((await request()).body.reasoning_effort).toBe('xhigh');
     });
 
     it('user sees no reasoning sent when metadata declares it unsupported', async () => {
@@ -209,7 +209,7 @@ describe('user sees the requested reasoning level clamped to what the model supp
             apiEndpoint: 'https://api.openai.com/v1',
             config: { reasoning: { format: 'openai' } },
         });
-        expect((await request()).body.reasoning_effort).toBe('max');
+        expect((await request()).body.reasoning_effort).toBe('xhigh');
         expect((await request({ supportsReasoning: false })).body).not.toHaveProperty(
             'reasoning_effort'
         );

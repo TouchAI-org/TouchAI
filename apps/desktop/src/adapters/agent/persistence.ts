@@ -4,6 +4,7 @@ import type {
     AgentPersistence,
     AgentScope,
     AgentTerminal,
+    OutputPart,
 } from '@touchai/agent-core/contracts';
 import { AgentError } from '@touchai/agent-core/contracts';
 
@@ -36,6 +37,23 @@ type DesktopTaskPersistence = Pick<
     | 'getSessionId'
     | 'getTurn'
 >;
+
+/** Resolve a host-published reference into the existing ordered attachment part. */
+function desktopOutputParts(parts: readonly OutputPart[]): PersistedOutputPart[] {
+    return parts.map((part) => {
+        if (part.type === 'media') {
+            const match = /^([1-9]\d*):[0-9a-f]{64}$/.exec(part.asset.key);
+            if (!match || !Number.isSafeInteger(Number(match[1])))
+                throw new AgentError('MEDIA_PUBLICATION_FAILED');
+            return {
+                type: 'attachment',
+                attachmentId: Number(match[1]),
+                originPath: part.asset.name,
+            };
+        }
+        return part.type === 'text' ? { ...part, type: 'text' } : { ...part, type: 'reasoning' };
+    });
+}
 
 export interface ToolPersistenceReceipt {
     partId: number;
@@ -173,7 +191,7 @@ export function createCorePersistenceAdapter(
         executedBuiltInToolIds: [...(legacyExecutedToolIds?.() ?? [])],
         response: checkpoint.response,
         reasoning: checkpoint.reasoning,
-        outputParts: checkpoint.outputParts,
+        outputParts: desktopOutputParts(checkpoint.outputParts),
     });
     const toCalls = (calls: readonly AgentCall[]): AiCallRecord[] =>
         calls.map((call) => {
@@ -223,7 +241,7 @@ export function createCorePersistenceAdapter(
         },
         async progress(parts, target) {
             if (!matches(target) || finished) return;
-            await persistence.persistOutputProgress(parts as PersistedOutputPart[], {
+            await persistence.persistOutputProgress(desktopOutputParts(parts), {
                 attemptGeneration: target.attemptGeneration,
                 step: target.step,
             });
@@ -231,7 +249,7 @@ export function createCorePersistenceAdapter(
         async toolCalls(step, scope) {
             assertCurrent(scope);
             const messageId = await persistence.persistToolCallMessage(
-                step.parts as PersistedOutputPart[]
+                desktopOutputParts(step.parts)
             );
             assertCurrent(scope);
             activeToolMessageId = messageId;
@@ -239,7 +257,7 @@ export function createCorePersistenceAdapter(
         },
         async assistant(parts, scope) {
             assertCurrent(scope);
-            const source = await persistence.persistAssistantMessage(parts);
+            const source = await persistence.persistAssistantMessage(desktopOutputParts(parts));
             persistence.closeOutputBoundary();
             return messages.toCoreSource(source);
         },
@@ -268,7 +286,7 @@ export function createCorePersistenceAdapter(
             const source = await persistence.getContextMessageSource(
                 messages.messageId(messageKey),
                 {
-                    outputParts: parts as PersistedOutputPart[],
+                    outputParts: desktopOutputParts(parts),
                     results: outcomes.map((outcome) => {
                         const receipt = toolReceipt(outcome.receiptKey, scope);
                         return {
@@ -313,7 +331,7 @@ export function createCorePersistenceAdapter(
         },
         async finish(terminal, scope) {
             assertCurrent(scope);
-            const parts = terminal.outputParts as PersistedOutputPart[];
+            const parts = desktopOutputParts(terminal.outputParts);
             if (terminal.status === 'completed') {
                 await persistence.markCompleted({
                     durationMs: terminal.durationMs,
@@ -326,12 +344,15 @@ export function createCorePersistenceAdapter(
                         terminal.usage.cacheWriteTokens,
                 });
             } else if (terminal.status === 'cancelled')
-                await persistence.markCancelled(parts, usage(terminal));
+                await persistence.markCancelled(parts, {
+                    ...usage(terminal),
+                    durationMs: terminal.durationMs,
+                });
             else
                 await persistence.markFailed(
                     errorText?.(terminal.errorCode ?? 'UNKNOWN') ?? terminal.errorCode ?? 'UNKNOWN',
                     parts,
-                    usage(terminal)
+                    { ...usage(terminal), durationMs: terminal.durationMs }
                 );
             finished = true;
             activeToolMessageId = undefined;

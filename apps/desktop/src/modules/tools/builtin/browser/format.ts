@@ -1,4 +1,4 @@
-import { truncateText } from '@/utils/text';
+import { cleanMarkdownAltText, truncateText } from '@/utils/text';
 
 import type { ToolAttachment } from '../../contracts/host';
 import { formatRedactedJson, redactBrowserValue, redactUrl } from './redaction';
@@ -40,13 +40,6 @@ function stripScreenshotPayloads(value: unknown): unknown {
             .filter(([key]) => !isScreenshotPayloadKey(key) && !isImplementationDetailKey(key))
             .map(([key, entry]) => [key, stripScreenshotPayloads(entry)])
     );
-}
-
-function cleanMarkdownAltText(value: string): string {
-    return value
-        .replace(/\s+/g, ' ')
-        .replace(/[[\]\\]/g, '')
-        .trim();
 }
 
 function formatScreenshotMarkdown(name: string, url: string | null): string {

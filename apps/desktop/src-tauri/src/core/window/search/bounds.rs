@@ -253,6 +253,7 @@ impl SearchWindowState {
                 }
                 inner.height_mode = HeightMode::Auto;
                 inner.expected_programmatic_size = None;
+                inner.programmatic_resize_origin = None;
             // 动画路径内的中间帧一律视为程序化 resize，不能误记为手动 override。
             } else if fits_programmatic_resize_path {
                 return inner.height_mode;
@@ -261,6 +262,8 @@ impl SearchWindowState {
                 inner.current_width = raw_width;
                 inner.current_height = raw_height;
                 inner.height_mode = HeightMode::ManualOverride;
+                inner.expected_programmatic_size = None;
+                inner.programmatic_resize_origin = None;
             }
             return inner.height_mode;
         }
@@ -273,7 +276,18 @@ impl SearchWindowState {
             }
             inner.height_mode = HeightMode::Auto;
             inner.expected_programmatic_size = None;
+            inner.programmatic_resize_origin = None;
             return inner.height_mode;
+        }
+
+        // The native call can finish before the OS delivers its resize events.
+        // Keep the accepted target until the matching frame acknowledges it.
+        if fits_programmatic_resize_path {
+            return inner.height_mode;
+        }
+        if allow_height_override && (width_changed || height_changed) {
+            inner.expected_programmatic_size = None;
+            inner.programmatic_resize_origin = None;
         }
 
         inner.current_width = next_width;
@@ -403,7 +417,7 @@ impl SearchWindowState {
     pub fn end_programmatic_resize(&self) {
         let mut inner = self.inner.lock().expect("search window state poisoned");
         inner.programmatic_resize_depth = inner.programmatic_resize_depth.saturating_sub(1);
-        if inner.programmatic_resize_depth == 0 {
+        if inner.programmatic_resize_depth == 0 && inner.expected_programmatic_size.is_none() {
             inner.programmatic_resize_origin = None;
         }
     }
@@ -707,6 +721,48 @@ mod tests {
         assert_eq!(mode, HeightMode::Auto);
         assert_eq!(snapshot.current_height, 520.0);
         assert_eq!(snapshot.height_mode, HeightMode::Auto);
+    }
+
+    #[test]
+    fn user_given_a_completed_shrink_when_old_native_frames_arrive_then_keeps_the_compact_target_until_acknowledged(
+    ) {
+        let state = state_with_defaults(750.0, 60.0);
+        state.apply_programmatic_size(None, Some(660.0), Some(HeightMode::Auto));
+        state.begin_programmatic_resize();
+        state.note_programmatic_resize_target(750.0, 660.0, 750.0, 60.0);
+        state.apply_programmatic_size(None, Some(60.0), Some(HeightMode::Auto));
+        state.end_programmatic_resize();
+        for height in [660.0, 403.0, 60.0] {
+            assert_eq!(
+                state.record_runtime_resize(frame(750.0, height), true, false),
+                HeightMode::Auto
+            );
+            assert_eq!(state.snapshot().current_height, 60.0);
+        }
+        assert_eq!(
+            state.record_runtime_resize(frame(750.0, 320.0), true, false),
+            HeightMode::ManualOverride
+        );
+        assert_eq!(state.snapshot().current_height, 320.0);
+    }
+
+    #[test]
+    fn user_given_a_pending_native_shrink_when_resizing_outside_its_path_then_keeps_the_new_manual_height(
+    ) {
+        let state = state_with_defaults(750.0, 60.0);
+        state.begin_programmatic_resize();
+        state.note_programmatic_resize_target(750.0, 660.0, 750.0, 60.0);
+        state.apply_programmatic_size(None, Some(60.0), Some(HeightMode::Auto));
+        state.end_programmatic_resize();
+        assert_eq!(
+            state.record_runtime_resize(frame(750.0, 800.0), true, false),
+            HeightMode::ManualOverride
+        );
+        assert_eq!(
+            state.record_runtime_resize(frame(750.0, 60.0), true, false),
+            HeightMode::ManualOverride
+        );
+        assert_eq!(state.snapshot().current_height, 800.0);
     }
 
     #[test]

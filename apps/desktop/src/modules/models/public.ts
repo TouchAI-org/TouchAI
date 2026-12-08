@@ -4,3 +4,4 @@ export type { ModelMetadataRefreshResult } from './contracts';
 export type { ModelOption, ModelReference } from './display';
 export { persistRefreshedModels } from './metadata/refresh.io';
 export { isModelMetadataMissing, readModelMetadataLastUpdatedAt } from './metadata/store.io';
+export * from './purposes';

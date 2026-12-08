@@ -108,6 +108,23 @@ beforeEach(async () => {
     mockTauriCommand('get_app_directory_path', cacheRoot);
     mockTauriCommand('storage_hold', 'cache-recovery-activity');
     mockTauriCommand('storage_release', undefined);
+    mockTauriCommand('storage_publish_attachment_bytes', async (payload) => {
+        const { attachmentType, data } = (
+            payload as { input: { attachmentType: string; data: string } }
+        ).input;
+        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        const path = joinPath(
+            cacheRoot,
+            'attachments',
+            attachmentType === 'image' ? 'images' : 'files',
+            hash.slice(0, 3),
+            hash
+        );
+        await createDirectory(dirname(path), { recursive: true });
+        if (!existsSync(path)) await writeFileOnDisk(path, bytes, { flag: 'wx' });
+        return { hash, path, size: bytes.byteLength };
+    });
     mockTauriCommand('storage_publish_attachment', async (payload: unknown) => {
         const { attachmentType, sourcePath, expectedHash } = payload as {
             attachmentType: 'image' | 'file';

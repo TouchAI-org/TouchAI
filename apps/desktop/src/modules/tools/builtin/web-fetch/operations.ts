@@ -3,7 +3,7 @@ import { Readability } from '@mozilla/readability';
 import { getMarkdown } from 'markstream-vue';
 import TurndownService from 'turndown';
 
-import { normalizeOptionalString } from '@/utils/text';
+import { cleanMarkdownAltText, normalizeOptionalString } from '@/utils/text';
 
 import type { ToolMessages } from '../../contracts/host';
 import { parseToolArguments } from '../../execution/schema';
@@ -644,13 +644,6 @@ export function createWebFetchOperations(messages: ToolMessages) {
         }
     }
 
-    function cleanMarkdownImageLabel(value: string): string {
-        return value
-            .replace(/\s+/g, ' ')
-            .replace(/[[\]\\]/g, '')
-            .trim();
-    }
-
     function extractImageLabel(node: Element, source: string): string {
         const directLabel =
             normalizeOptionalString(node.getAttribute('alt')) ??
@@ -660,9 +653,7 @@ export function createWebFetchOperations(messages: ToolMessages) {
             node.closest('figure')?.querySelector('figcaption')?.textContent ?? undefined
         );
 
-        return cleanMarkdownImageLabel(
-            directLabel ?? figureLabel ?? imageFileName(source) ?? 'image'
-        );
+        return cleanMarkdownAltText(directLabel ?? figureLabel ?? imageFileName(source) ?? 'image');
     }
 
     function isLikelyDecorativeImage(source: string, label: string): boolean {

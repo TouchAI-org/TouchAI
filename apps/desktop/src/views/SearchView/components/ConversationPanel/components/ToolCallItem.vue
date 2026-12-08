@@ -335,9 +335,7 @@
     const statusText = computed(() => {
         return getToolStatusText(props.toolCall.status, statusType.value);
     });
-    const cardStatusClass = computed(() => {
-        return getStatusClassName('tool-call-status--', statusType.value);
-    });
+    const cardStatusClass = computed(() => `tool-call-status--${statusType.value}`);
     const fallbackBuiltinVerbText = computed(() => {
         if (props.toolCall.status === 'awaiting_approval') {
             return t('conversation.toolCall.waitingApproval');
@@ -462,29 +460,6 @@
         }
 
         return t('common.done');
-    }
-
-    function getStatusClassName(
-        prefix: string,
-        statusTypeValue: 'running' | 'error' | 'completed' | 'rejected' | 'cancelled'
-    ): string {
-        if (statusTypeValue === 'running') {
-            return `${prefix}running`;
-        }
-
-        if (statusTypeValue === 'error') {
-            return `${prefix}error`;
-        }
-
-        if (statusTypeValue === 'rejected') {
-            return `${prefix}rejected`;
-        }
-
-        if (statusTypeValue === 'cancelled') {
-            return `${prefix}cancelled`;
-        }
-
-        return `${prefix}completed`;
     }
 
     function formatDurationLabel(durationMs?: number): string | null {

@@ -1,4 +1,13 @@
-import { isLlmMetadataAliasEmpty, isLlmMetadataEmpty } from '@database/queries/llmMetadata';
+import {
+    findModelCatalogTypes,
+    isLlmMetadataAliasEmpty,
+    isLlmMetadataEmpty,
+} from '@database/queries/llmMetadata';
+import {
+    type ModelCatalogType,
+    modelCatalogTypes,
+    type ModelInfo,
+} from '@touchai/models/contracts';
 
 import { cancelResponseBody } from '@/platform/http';
 import { awaitAbortable, combineAbortSignals } from '@/utils/abort';
@@ -129,6 +138,30 @@ export function createModelMetadata(input: { fetch: typeof fetch; report(error: 
     }
     return Object.freeze({
         initialize,
+        async classify(models: readonly ModelInfo[], signal?: AbortSignal): Promise<ModelInfo[]> {
+            lifetime.signal.throwIfAborted();
+            const records = await awaitAbortable(
+                () =>
+                    awaitAbortable(
+                        () => findModelCatalogTypes(models.map(({ id }) => id)),
+                        lifetime.signal
+                    ),
+                signal
+            );
+            const types = new Map(
+                records.map(({ modelId, type }) => [
+                    modelId,
+                    modelCatalogTypes.find((known) => known === type),
+                ])
+            );
+            return models.map((model) => {
+                const result = { ...model };
+                delete result.catalogType;
+                const type: ModelCatalogType | undefined = types.get(model.id);
+                if (type) result.catalogType = type;
+                return result;
+            });
+        },
         refresh: refreshMetadata,
         isMissing: (options?: { signal?: AbortSignal }) => {
             lifetime.signal.throwIfAborted();

@@ -365,10 +365,6 @@ export const log = {
     error: (...args: unknown[]) => writeConsoleStyle('error', args),
 } as const;
 
-export function observabilityQueueSize(): number {
-    return queue?.size() ?? 0;
-}
-
 /** 仅用于测试：把模块状态复位，便于验证初始化和丢弃策略。 */
 export function resetObservabilityForTests(): void {
     queue?.stop();

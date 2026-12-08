@@ -434,5 +434,3 @@ export function createMcpConnections(input: McpConnectionsOptions) {
         },
     });
 }
-
-export type McpConnections = ReturnType<typeof createMcpConnections>;

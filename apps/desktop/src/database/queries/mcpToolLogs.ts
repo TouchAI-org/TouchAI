@@ -5,7 +5,6 @@ import type { McpToolLogCreateData, McpToolLogEntity, McpToolLogUpdateData } fro
 import {
     createToolPart,
     findToolPartById,
-    findToolParts,
     findToolPartSummaries,
     type ToolPartSummaryRow,
     updateToolPart,
@@ -13,11 +12,6 @@ import {
 
 /** 列表展示用的 MCP 日志摘要（不含完整 input/output）。 */
 export type McpToolLogSummary = ToolPartSummaryRow;
-
-export const findMcpToolLogsByServerId = async (
-    id: number,
-    options?: { limit?: number; offset?: number }
-) => (await findToolParts('mcp', eq(messageParts.server_id, id), options)) as McpToolLogEntity[];
 
 /** 列表轻量投影：只读取展示字段与输入摘要。 */
 export const findMcpToolLogSummariesByServerId = async (

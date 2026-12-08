@@ -149,6 +149,58 @@ async function watchFailure(
 }
 
 describe('user queues and steers through the production bootstrap', () => {
+    it('user promotes a durable correction before the first model output and the silent request aborts before delivery', async () => {
+        const fixture = createAgentWindowFixture();
+        owned.push(fixture.window);
+        const entered = deferred<void>();
+        let firstSignal: AbortSignal | null | undefined;
+        network.respondToGeneration = async (_url, init) => {
+            if (network.requests.length > 1) return response('Corrected answer');
+            firstSignal = init.signal;
+            entered.resolve();
+            return new Promise<Response>((_resolve, reject) => {
+                init.signal?.addEventListener('abort', () => reject(init.signal?.reason), {
+                    once: true,
+                });
+            });
+        };
+        const started = await fixture.window.api.startTask({ prompt: 'Start' });
+        const completion = started.completion.catch((error: unknown) => error);
+        await entered.promise;
+        const pending = fixture.window.api.enqueueTaskUserMessage(
+            started.taskId,
+            { prompt: 'Correct this' },
+            'queue'
+        )!;
+        const sessionId = fixture.window.api.getTaskSnapshot(started.taskId)!.sessionId!;
+        await vi.waitFor(async () =>
+            expect(await createPendingMessagePersistence().load(sessionId)).toMatchObject([
+                { id: pending.id },
+            ])
+        );
+        try {
+            expect(fixture.window.api.promoteTaskUserMessage(started.taskId, pending.id)).toBe(
+                true
+            );
+            await vi.waitFor(() => expect(firstSignal?.aborted).toBe(true));
+            expect(await completion).toMatchObject({ response: 'Corrected answer' });
+            expect(userInputs().map((input) => input.content)).toEqual(['Start', 'Correct this']);
+            await expect(createPendingMessagePersistence().load(sessionId)).resolves.toEqual([]);
+            expect(
+                (await fixture.window.api.loadSession(sessionId)).history.map(
+                    ({ role, content }) => ({ role, content })
+                )
+            ).toEqual([
+                { role: 'user', content: 'Start' },
+                { role: 'user', content: 'Correct this' },
+                { role: 'assistant', content: 'Corrected answer' },
+            ]);
+        } finally {
+            fixture.window.api.cancelTask(started.taskId);
+            await completion;
+        }
+    });
+
     it('user steers after a long answer then context compaction preserves the interrupted answer and newest input', async () => {
         const fixture = await running(
             {},

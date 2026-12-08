@@ -244,11 +244,16 @@ describe('user given every storage type reviews complete data settings', () => {
         await search.setValue('review-0002');
         const file = await panel.$('[role="checkbox"][aria-label="review-0002.log"]');
         await file.waitForDisplayed();
+        await file.waitForEnabled();
         assert.equal(await file.getAttribute('aria-checked'), 'true');
         await file.click();
+        await browser.waitUntil(async () => (await file.getAttribute('aria-checked')) === 'false', {
+            timeoutMsg: 'The matching log file did not become excluded after clicking it.',
+        });
         await search.clearValue();
         await search.setValue('review-0002');
         await file.waitForDisplayed();
+        await file.waitForEnabled();
         assert.equal(await file.getAttribute('aria-checked'), 'false');
         await search.clearValue();
         await click('storage-range-activity-trigger');

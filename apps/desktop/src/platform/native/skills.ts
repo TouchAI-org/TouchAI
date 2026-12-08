@@ -9,7 +9,6 @@ export interface UserSkillMetadataFile {
     scope: SkillRootScope;
 }
 
-export type UserSkillFile = UserSkillMetadataFile;
 export type SkillRootScope = 'app' | 'shared';
 
 export const skills = {

@@ -44,6 +44,86 @@ fn current_contract() -> DatabaseContractSource {
     .expect("database contract")
 }
 
+#[tokio::test]
+async fn user_given_an_untyped_catalog_when_upgrading_then_retains_prices_and_fetches_types_on_the_next_check(
+) {
+    let current = current_contract();
+    let (_root, previous) = copied_contract(&current, 8, false);
+    let mut connection = SqliteConnection::connect(":memory:").await.unwrap();
+    migrate_database(&mut connection, &previous).await.unwrap();
+    sqlx::raw_sql("INSERT INTO llm_metadata(model_id,name,modalities,input_cost_per_million) VALUES('vector','Vector','{}','0.02'); INSERT INTO statistics(key,value) VALUES('model_metadata_source_etag','old-etag'),('model_metadata_last_checked_at','2099-01-01'),('unrelated','keep');")
+        .execute(&mut connection).await.unwrap();
+    migrate_database(&mut connection, &current).await.unwrap();
+    let row: (Option<String>, String) = sqlx::query_as(
+        "SELECT model_type,input_cost_per_million FROM llm_metadata WHERE model_id='vector'",
+    )
+    .fetch_one(&mut connection)
+    .await
+    .unwrap();
+    assert_eq!(row, (None, "0.02".into()));
+    let markers: Vec<(String, String)> = sqlx::query_as("SELECT key,value FROM statistics")
+        .fetch_all(&mut connection)
+        .await
+        .unwrap();
+    assert_eq!(markers, vec![("unrelated".into(), "keep".into())]);
+    sqlx::query("UPDATE llm_metadata SET model_type='embedding'")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    migrate_database(&mut connection, &current).await.unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT model_type FROM llm_metadata")
+            .fetch_one(&mut connection)
+            .await
+            .unwrap(),
+        "embedding"
+    );
+    connection.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn user_given_an_interrupted_catalog_upgrade_when_retrying_then_keeps_the_previous_cache_until_success(
+) {
+    let current = current_contract();
+    let (_root, previous) = copied_contract(&current, 8, false);
+    let mut connection = SqliteConnection::connect(":memory:").await.unwrap();
+    migrate_database(&mut connection, &previous).await.unwrap();
+    sqlx::raw_sql("INSERT INTO llm_metadata(model_id,name,modalities) VALUES('vector','Vector','{}'); INSERT INTO statistics(key,value) VALUES('model_metadata_source_etag','old-etag');")
+        .execute(&mut connection).await.unwrap();
+    let (_broken_root, broken) = copied_contract(&current, 9, true);
+    assert!(migrate_database(&mut connection, &broken)
+        .await
+        .unwrap_err()
+        .contains("missing_migration_fixture"));
+    assert_eq!(
+        sqlx::query_scalar::<_, String>(
+            "SELECT value FROM statistics WHERE key='model_metadata_source_etag'"
+        )
+        .fetch_one(&mut connection)
+        .await
+        .unwrap(),
+        "old-etag"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM migrations")
+            .fetch_one(&mut connection)
+            .await
+            .unwrap(),
+        8
+    );
+    migrate_database(&mut connection, &current).await.unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT model_type FROM llm_metadata WHERE model_id='vector'"
+        )
+        .fetch_one(&mut connection)
+        .await
+        .unwrap(),
+        None
+    );
+    connection.close().await.unwrap();
+}
+
 fn copied_contract(
     current: &DatabaseContractSource,
     count: usize,
@@ -88,6 +168,89 @@ fn copied_contract(
     let contract =
         DatabaseContractSource::from_root(root.path().to_path_buf()).expect("private contract");
     (root, contract)
+}
+
+#[tokio::test]
+async fn user_given_old_or_typed_catalog_backups_when_restoring_then_preserves_models_without_rewriting_the_source(
+) {
+    use crate::core::database::{
+        types::{DatabaseImportMode, DatabaseImportRequest},
+        DatabaseRuntime,
+    };
+    for typed in [false, true] {
+        let root = tempfile::tempdir().unwrap();
+        let source_path = root.path().join("source.db");
+        let current = current_contract();
+        let (_contract_root, contract) =
+            copied_contract(&current, if typed { 9 } else { 8 }, false);
+        let mut source = SqliteConnection::connect_with(
+            &SqliteConnectOptions::new()
+                .filename(&source_path)
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+        migrate_database(&mut source, &contract).await.unwrap();
+        sqlx::raw_sql("INSERT INTO touchai_meta(key,value) VALUES('app_id','touchai'); INSERT INTO providers(id,name,driver,api_endpoint,logo) VALUES(1,'Gateway','openai','https://fixture.invalid',''); INSERT INTO models(provider_id,name,model_id,is_custom_metadata,context_limit) VALUES(1,'Manual','vector',1,400); INSERT INTO llm_metadata(model_id,name,modalities,input_cost_per_million) VALUES('vector','Vector','{}','0.02'); INSERT INTO statistics(key,value) VALUES('model_metadata_source_etag','source-etag');")
+            .execute(&mut source).await.unwrap();
+        if typed {
+            sqlx::query("UPDATE llm_metadata SET model_type='embedding'")
+                .execute(&mut source)
+                .await
+                .unwrap();
+        }
+        source.close().await.unwrap();
+        let original_bytes = fs::read(&source_path).unwrap();
+        let target = DatabaseRuntime::initialize_for_tests(&root.path().join("target"))
+            .await
+            .unwrap();
+        target
+            .import_backup(DatabaseImportRequest {
+                source_path: source_path.to_string_lossy().into_owned(),
+                mode: DatabaseImportMode::Full,
+            })
+            .await
+            .unwrap();
+        let expected_type = typed.then(|| "embedding".to_string());
+        assert_eq!(
+            sqlx::query_scalar::<_, Option<String>>(
+                "SELECT model_type FROM llm_metadata WHERE model_id='vector'"
+            )
+            .fetch_one(target.pool())
+            .await
+            .unwrap(),
+            expected_type
+        );
+        assert_eq!(fs::read(&source_path).unwrap(), original_bytes);
+        let exported = root.path().join("exported.db");
+        target
+            .export_backup(exported.to_str().unwrap())
+            .await
+            .unwrap();
+        let restored = DatabaseRuntime::initialize_for_tests(&root.path().join("restored"))
+            .await
+            .unwrap();
+        restored
+            .import_backup(DatabaseImportRequest {
+                source_path: exported.to_string_lossy().into_owned(),
+                mode: DatabaseImportMode::Full,
+            })
+            .await
+            .unwrap();
+        assert_eq!(sqlx::query_as::<_, (Option<String>, String)>("SELECT model_type,input_cost_per_million FROM llm_metadata WHERE model_id='vector'")
+            .fetch_one(restored.pool()).await.unwrap(), (expected_type, "0.02".into()));
+        assert_eq!(
+            sqlx::query_as::<_, (i64, i64)>(
+                "SELECT is_custom_metadata,context_limit FROM models WHERE model_id='vector'"
+            )
+            .fetch_one(restored.pool())
+            .await
+            .unwrap(),
+            (1, 400)
+        );
+        restored.pool().close().await;
+        target.pool().close().await;
+    }
 }
 
 async fn legacy_history(connection: &mut SqliteConnection, current: &DatabaseContractSource) {

@@ -119,6 +119,7 @@
     --color-message-foreground: var(--color-gray-900);
     --color-message-detail: var(--color-gray-700);
     --color-message-muted: var(--color-gray-500);
+    --text-message-meta: calc(var(--text-reading) * 0.9);
     --color-message-attachment: var(--color-white);
     --color-message-border: var(--color-gray-200);
     --color-message-selection: var(--color-primary-200);

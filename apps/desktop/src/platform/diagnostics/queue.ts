@@ -83,10 +83,6 @@ export class LogQueue {
         return this.items.length;
     }
 
-    droppedCounts(): DropCounts {
-        return { ...this.dropped };
-    }
-
     async flush(): Promise<void> {
         if (this.flushing) {
             await this.flushing;

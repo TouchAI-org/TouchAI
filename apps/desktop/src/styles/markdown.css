@@ -40,7 +40,6 @@
         --touchai-unified-border: rgba(219, 213, 207, 0.95);
         --touchai-code-body-bg: rgba(252, 251, 249, 0.94);
         --touchai-markdown-surface: var(--color-markdown-surface);
-        --touchai-markdown-surface-soft: var(--color-markdown-surface-soft);
         --touchai-markdown-surface-border: var(--color-markdown-surface-border);
         --touchai-markdown-surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 
@@ -233,20 +232,6 @@
         --diffs-bg-context-gutter: var(--touchai-code-body-bg);
         --diffs-fg-number: var(--color-primary-400);
         --diffs-gap-block: 0px;
-    }
-
-    .touchai-markdown .code-block-container .monaco-editor,
-    .touchai-markdown .code-block-container .monaco-editor-background {
-        background-color: var(--touchai-code-body-bg) !important;
-    }
-
-    .touchai-markdown .code-block-container .monaco-editor .margin,
-    .touchai-markdown .code-block-container .monaco-editor .margin-view-overlays {
-        background-color: var(--touchai-code-body-bg) !important;
-    }
-
-    .touchai-markdown .code-block-container .monaco-editor .line-numbers {
-        color: var(--color-primary-400) !important;
     }
 
     .touchai-markdown .table-node th :where(figure, picture, .placeholder-layer),

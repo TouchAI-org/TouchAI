@@ -61,6 +61,28 @@ function fixture() {
 }
 
 describe('given committed history and creation-time projection capabilities', () => {
+    it.each(['completed', 'failed', 'cancelled', 'pending', 'streaming'] as const)(
+        'user can distinguish successful completion from unfinished work when reopening a %s turn without error details',
+        async (status) => {
+            const input = fixture();
+            input.database
+                .prepare(
+                    `INSERT INTO session_turns (id, session_id, task_id, model_id, status,
+                prompt_message_id, response_message_id, prompt_snapshot_json)
+                VALUES (1, 1, 'fixture-task', 1, ?, 1, 3, '{}')`
+                )
+                .run(status);
+            const messages = await input.history.build({
+                ...(await readSessionHistoryData(1)),
+                resolveServerName: () => '',
+            });
+            expect(messages[1]).toMatchObject({
+                content: 'Stored answer',
+                runStatus: status === 'pending' || status === 'streaming' ? 'interrupted' : status,
+            });
+        }
+    );
+
     it('user reopens ordered tool activity and its answer without reading credentials or starting execution', async () => {
         const input = fixture();
         const data = await readSessionHistoryData(1);

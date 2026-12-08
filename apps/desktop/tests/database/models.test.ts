@@ -97,13 +97,15 @@ describe('when the app changes which model is in use', () => {
     });
 
     it('user keeps their own model edits while refreshing a provider', async () => {
-        interceptTauriInvoke((call) => {
-            if (call.cmd === 'database_query') {
-                return { rows: [], rowsAffected: 1, lastInsertId: null };
-            }
-
-            return undefined;
-        });
+        const database = openMigratedDatabase();
+        routeQueriesTo(database);
+        database.exec(`INSERT INTO providers (id, name, driver, api_endpoint, logo)
+            VALUES (7, 'Fixture', 'openai', 'https://fixture.invalid', 'openai'),
+                   (8, 'Other', 'openai', 'https://other.invalid', 'openai');
+            INSERT INTO models (id, provider_id, name, model_id, context_limit,
+                                reasoning, is_custom_metadata, upstream_metadata)
+            VALUES (1, 7, 'Custom', 'group/auto-gpt-5-6-sol', 9, 0, 1, '{"tool_call":1}'),
+                   (2, 8, 'Other', 'group/auto-gpt-5-6-sol', 12, 0, 0, null);`);
 
         await expect(
             recordUpstreamModelMetadata({
@@ -117,27 +119,23 @@ describe('when the app changes which model is in use', () => {
             })
         ).resolves.toBeUndefined();
 
-        const request = getTauriInvokeCalls('database_query')
-            .map((call) => getRequest(call.payload))
-            .find((candidate) => candidate?.method === 'run');
-        const normalizedSql = request?.sql.replace(/\s+/g, ' ').trim() ?? '';
-
-        expect(normalizedSql).toContain('FROM json_each(?) AS entry');
-        expect(normalizedSql).toContain(
-            "upstream_metadata = json_patch( COALESCE(upstream_metadata, '{}'), COALESCE(("
-        );
-        // 元数据列只由 syncAllModelsMetadata 重建，这里不重复写列。
-        expect(normalizedSql).not.toContain('context_limit =');
-        expect(normalizedSql).toContain('AND is_custom_metadata = 0');
-        expect(request?.params).toEqual([
-            JSON.stringify([
-                {
-                    model_id: 'group/auto-gpt-5-6-sol',
-                    metadata: { context_limit: 400_000, reasoning: 1 },
-                },
-            ]),
-            7,
-        ]);
+        const rows = database
+            .prepare(
+                'SELECT context_limit, reasoning, is_custom_metadata, upstream_metadata FROM models ORDER BY id'
+            )
+            .all();
+        expect(rows[0]).toMatchObject({ context_limit: 9, reasoning: 0, is_custom_metadata: 1 });
+        expect(JSON.parse(String(rows[0]?.upstream_metadata))).toEqual({
+            tool_call: 1,
+            context_limit: 400_000,
+            reasoning: 1,
+        });
+        expect(rows[1]).toEqual({
+            context_limit: 12,
+            reasoning: 0,
+            is_custom_metadata: 0,
+            upstream_metadata: null,
+        });
     });
 
     it('user gets no upstream record written when the provider declares nothing', async () => {

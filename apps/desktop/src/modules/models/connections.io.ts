@@ -8,6 +8,7 @@ export const readConnectionState: ModelsModuleHost['readConnectionState'] = asyn
     return provider
         ? {
               providerId: provider.id,
+              name: provider.name,
               enabled: provider.enabled === 1,
               driver: parseProviderDriver(provider.driver),
               apiEndpoint: provider.api_endpoint,

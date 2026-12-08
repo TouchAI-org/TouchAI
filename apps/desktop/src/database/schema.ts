@@ -353,6 +353,8 @@ export const providers = sqliteTable('providers', {
             'minimax',
             'zhipu',
             'mimo',
+            'cohere',
+            'typesafe',
         ],
     }).notNull(),
     api_endpoint: text('api_endpoint').notNull(),
@@ -588,6 +590,7 @@ export const llmMetadata = sqliteTable('llm_metadata', {
     id: integer('id').primaryKey({ autoIncrement: true }),
     model_id: text('model_id').notNull().unique(),
     name: text('name').notNull(),
+    model_type: text('model_type'),
     attachment: integer('attachment').notNull().default(0),
     modalities: text('modalities').notNull(), // JSON string
     open_weights: integer('open_weights').notNull().default(0),

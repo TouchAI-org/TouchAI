@@ -23,6 +23,8 @@ const PACKAGES = new Set(['agent-core', 'models']);
 const PROVIDERS = new Set([
     'openai',
     'openai-compatible',
+    'cohere',
+    'typesafe',
     'anthropic',
     'anthropic-compatible',
     'google',

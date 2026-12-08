@@ -1,4 +1,5 @@
 import type { ProviderDriver } from './model';
+import type { ModelAssetReference } from './operations';
 
 export interface RemoteRefRecord {
     ref: string;
@@ -28,6 +29,11 @@ export type ModelDiagnostic =
 /** Each connection receives its own bound cache; no request may select another one. */
 export interface ModelsHost {
     fetch: typeof globalThis.fetch;
+    /** Authorize replay against this connection, then read its image projection. */
+    resolveAssistantImage?(
+        asset: ModelAssetReference,
+        context: { model: string; signal: AbortSignal }
+    ): Promise<Uint8Array>;
     remoteRefs: {
         read(resourceKey: string): Promise<RemoteRefRecord | null>;
         touch(resourceKey: string): Promise<void>;

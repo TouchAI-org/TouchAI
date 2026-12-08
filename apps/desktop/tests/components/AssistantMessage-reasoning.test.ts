@@ -105,7 +105,7 @@ describe('user reads the reasoning behind an answer', () => {
         });
         expect(divider.text()).toBe('上下文已压缩');
         expect(wrapper.find('[data-request-status]').exists()).toBe(false);
-        expect(wrapper.findAll('.assistant-message-part').map((part) => part.text())).toEqual([
+        expect(wrapper.findAll('[data-message-part]').map((part) => part.text())).toEqual([
             'Earlier work',
             '上下文已压缩',
             'Continuing',
@@ -155,9 +155,10 @@ describe('user reads the reasoning behind an answer', () => {
         expect(sections[1]!.find('.reasoning-duration').text()).toBe('(1s)');
         await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
         expect(wrapper.find('.reasoning-shimmer').exists()).toBe(false);
-        expect(sections[1]!.find('button').attributes('aria-expanded')).toBe('false');
-        expect(sections[1]!.find('svg').exists()).toBe(false);
-        expect(sections[1]!.find('.markdown').exists()).toBe(false);
+        const completedSections = wrapper.findAll('.reasoning-section');
+        expect(completedSections[1]!.find('button').attributes('aria-expanded')).toBe('false');
+        expect(completedSections[1]!.find('svg').exists()).toBe(false);
+        expect(completedSections[1]!.find('.markdown').exists()).toBe(false);
     });
 
     it('does not schedule loading-tip rotation while the document is hidden', async () => {
@@ -190,8 +191,9 @@ describe('user reads the reasoning behind an answer', () => {
         delete (document as { visibilityState?: string }).visibilityState;
     });
 
-    it('pauses the elapsed timer while the document is hidden and resumes when visible', async () => {
-        const intervalSpy = vi.spyOn(window, 'setInterval');
+    it('user sees elapsed thinking time catch up when the hidden document becomes visible', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_000);
         Object.defineProperty(document, 'visibilityState', {
             configurable: true,
             value: 'hidden',
@@ -210,7 +212,8 @@ describe('user reads the reasoning behind an answer', () => {
             ],
         });
 
-        expect(intervalSpy).not.toHaveBeenCalled();
+        expect(wrapper.get('.reasoning-duration').text()).toBe('(1s)');
+        await vi.advanceTimersByTimeAsync(5_000);
 
         Object.defineProperty(document, 'visibilityState', {
             configurable: true,
@@ -219,10 +222,11 @@ describe('user reads the reasoning behind an answer', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await nextTick();
 
-        expect(intervalSpy).toHaveBeenCalledTimes(1);
+        expect(wrapper.get('.reasoning-duration').text()).toBe('(5s)');
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(wrapper.get('.reasoning-duration').text()).toBe('(6s)');
 
         wrapper.unmount();
-        intervalSpy.mockRestore();
         delete (document as { visibilityState?: string }).visibilityState;
     });
 

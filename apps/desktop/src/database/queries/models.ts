@@ -144,7 +144,20 @@ export const updateModel = async ({
     id: number;
     modelPatch: ModelUpdateData;
 }): Promise<void> => {
-    await db.update(models).set(modelPatch).where(eq(models.id, id)).run();
+    await db
+        .update(models)
+        .set({
+            ...modelPatch,
+            // Cached declarations belong to the model ID, not to its editable row.
+            ...(modelPatch.model_id === undefined
+                ? {}
+                : {
+                      upstream_metadata: sql`CASE WHEN ${models.model_id} = ${modelPatch.model_id}
+                          THEN ${models.upstream_metadata} ELSE NULL END`,
+                  }),
+        })
+        .where(eq(models.id, id))
+        .run();
 };
 
 /**
@@ -209,8 +222,8 @@ export const findModelByProviderAndModelId = async ({
  * 记下上游 `/v1/models` 声明的能力，交给 `syncAllModelsMetadata` 按
  * 「上游 > models.dev > 已有值」统一重建模型列。
  *
- * 只写 `is_custom_metadata = 0` 且属于该 provider 的行；重复刷新按字段合并，
- * 同名字段以最后一次声明为准。
+ * Keep the source current even while effective capabilities are customized.
+ * Only the synchronization policy applies declarations to non-custom rows.
  */
 export const recordUpstreamModelMetadata = async (
     { providerId, entries }: RecordUpstreamModelMetadataPayload,
@@ -241,7 +254,6 @@ export const recordUpstreamModelMetadata = async (
             ),
             updated_at = datetime('now')
         WHERE provider_id = ${providerId}
-          AND is_custom_metadata = 0
           AND EXISTS (
             SELECT 1
             FROM upstream_model_metadata

@@ -71,6 +71,8 @@ export interface PendingUserMessage extends PendingUserMessageInput {
 export interface DeliveredPendingUserMessage {
     id: string;
     sourceMessageId?: number;
+    timestamp?: number;
+    precedingRunDurationMs?: number;
     prompt: string;
     attachments: AttachmentReference[];
     inputSnapshot?: InputHistorySnapshot;

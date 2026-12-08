@@ -1,5 +1,281 @@
 {
   "models": {
+    "BAAI/bge-m3": {
+      "id": "BAAI/bge-m3",
+      "name": "BGE M3",
+      "family": "bge",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2024-01-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 8192,
+        "output": 1024
+      },
+      "cost": {
+        "input": 0.02,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "BAAI/bge-reranker-v2-m3": {
+      "id": "BAAI/bge-reranker-v2-m3",
+      "name": "BGE Reranker v2 M3",
+      "family": "bge-reranker",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2024-03-15",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 8192,
+        "output": 1
+      },
+      "cost": {
+        "input": 0.01,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "KBLab/kb-whisper-large": {
+      "id": "KBLab/kb-whisper-large",
+      "name": "KB Whisper",
+      "family": "whisper",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2024-10-01",
+      "tool_call": false,
+      "limit": {
+        "context": 448,
+        "output": 448
+      },
+      "type": "transcription"
+    },
+    "Qwen/Qwen3-Embedding-0.6B": {
+      "id": "Qwen/Qwen3-Embedding-0.6B",
+      "name": "Qwen3 Embedding 0.6B",
+      "family": "qwen-embedding",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-06-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 1024
+      },
+      "cost": {
+        "input": 0.01,
+        "output": 0.01
+      },
+      "type": "embedding"
+    },
+    "Qwen/Qwen3-Embedding-4B": {
+      "id": "Qwen/Qwen3-Embedding-4B",
+      "name": "Qwen3-Embedding 4B",
+      "family": "qwen-embedding",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-06-05",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-06",
+      "limit": {
+        "context": 32000,
+        "output": 2560
+      },
+      "cost": {
+        "input": 0.1502,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "Qwen/Qwen3-Embedding-8B": {
+      "id": "Qwen/Qwen3-Embedding-8B",
+      "name": "Qwen3 Embedding 8B",
+      "family": "qwen-embedding",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-06-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 0
+      },
+      "cost": {
+        "input": 0.11215,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "Qwen/Qwen3-Reranker-0.6B": {
+      "id": "Qwen/Qwen3-Reranker-0.6B",
+      "name": "Qwen3 Reranker 0.6B",
+      "family": "qwen-reranker",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-06-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 40960,
+        "output": 1024
+      },
+      "cost": {
+        "input": 0.01,
+        "output": 0.01
+      },
+      "type": "reranking"
+    },
+    "Qwen/Qwen3-Reranker-4B": {
+      "id": "Qwen/Qwen3-Reranker-4B",
+      "name": "Qwen3 Reranker 4B",
+      "family": "qwen-reranker",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-07-30",
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 4096
+      },
+      "cost": {
+        "input": 0.0575,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "Qwen/Qwen3-VL-Embedding-8B": {
+      "id": "Qwen/Qwen3-VL-Embedding-8B",
+      "name": "Qwen3-VL Embedding 8B",
+      "family": "qwen-embedding",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2026-02-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 4096
+      },
+      "cost": {
+        "input": 0.09,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "Qwen3-Embedding-8B": {
+      "id": "Qwen3-Embedding-8B",
+      "name": "Qwen3 Embedding 8B",
+      "family": "qwen-embedding",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-06-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 0
+      },
+      "cost": {
+        "input": 0.11215,
+        "output": 0
+      },
+      "type": "embedding"
+    },
     "abacusai/dracarys-72b-instruct": {
       "id": "abacusai/Dracarys-72B-Instruct",
       "name": "Llama 3.1 70B Dracarys 2",
@@ -1933,7 +2209,8 @@
       "limit": {
         "context": 32768,
         "output": 32768
-      }
+      },
+      "type": "embedding"
     },
     "alibaba/qwen3-embedding-4b": {
       "id": "alibaba/qwen3-embedding-4b",
@@ -1956,7 +2233,8 @@
       "limit": {
         "context": 32768,
         "output": 32768
-      }
+      },
+      "type": "embedding"
     },
     "alibaba/qwen3-embedding-8b": {
       "id": "qwen/qwen3-embedding-8b",
@@ -1983,7 +2261,8 @@
       "cost": {
         "input": 0.07,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "alibaba/qwen3-max": {
       "id": "qwen3-max",
@@ -2197,6 +2476,34 @@
         "output": 0.97,
         "input_audio": 2.2
       }
+    },
+    "alibaba/qwen3-reranker-0.6b": {
+      "id": "Qwen/Qwen3-Reranker-0.6B",
+      "name": "Qwen3 Reranker 0.6B",
+      "family": "qwen-reranker",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-06-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 40960,
+        "output": 1024
+      },
+      "cost": {
+        "input": 0.01,
+        "output": 0.01
+      },
+      "type": "reranking"
     },
     "alibaba/qwen3-reranker-8b": {
       "id": "qwen/qwen3-reranker-8b",
@@ -3554,7 +3861,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.6-i2v": {
       "id": "alibaba/wan-v2.6-i2v",
@@ -3576,7 +3884,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.6-i2v-flash": {
       "id": "alibaba/wan-v2.6-i2v-flash",
@@ -3598,7 +3907,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.6-r2v": {
       "id": "alibaba/wan-v2.6-r2v",
@@ -3620,7 +3930,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.6-r2v-flash": {
       "id": "alibaba/wan-v2.6-r2v-flash",
@@ -3642,7 +3953,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.6-t2v": {
       "id": "alibaba/wan-v2.6-t2v",
@@ -3664,7 +3976,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.7-r2v": {
       "id": "alibaba/wan-v2.7-r2v",
@@ -3686,7 +3999,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v2.7-t2v": {
       "id": "alibaba/wan-v2.7-t2v",
@@ -3708,7 +4022,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v3.0-video": {
       "id": "alibaba/wan-v3.0-video",
@@ -3730,7 +4045,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "alibaba/wan-v3.0-video-prime": {
       "id": "alibaba/wan-v3.0-video-prime",
@@ -3752,7 +4068,33 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
+    },
+    "alibaba/wan2.6": {
+      "id": "wanx/wan-v2-6",
+      "name": "Wan 2.6",
+      "family": "wan",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-12-03",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 400000,
+        "output": 0
+      },
+      "type": "video"
     },
     "alicloud-deepseek-v4-flash": {
       "id": "alicloud-deepseek-v4-flash",
@@ -3881,7 +4223,8 @@
       "cost": {
         "input": 0.009,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "amazon--nova-lite": {
       "id": "amazon--nova-lite",
@@ -4349,7 +4692,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "ambient/small": {
       "id": "ambient/small",
@@ -7722,6 +8066,126 @@
         }
       }
     },
+    "azure/gpt-4o-mini-transcribe": {
+      "id": "azure/gpt-4o-mini-transcribe",
+      "name": "GPT-4o Mini Transcribe (Azure)",
+      "family": "gpt-transcribe-mini",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-03-20",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2024-06-01",
+      "limit": {
+        "context": 16000,
+        "output": 2000
+      },
+      "cost": {
+        "input": 1.25,
+        "output": 5,
+        "input_audio": 3
+      },
+      "type": "transcription"
+    },
+    "azure/gpt-4o-transcribe": {
+      "id": "azure/gpt-4o-transcribe",
+      "name": "GPT-4o Transcribe (Azure)",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-03-20",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2024-06-01",
+      "limit": {
+        "context": 16000,
+        "output": 2000
+      },
+      "cost": {
+        "input": 2.5,
+        "output": 10,
+        "input_audio": 6
+      },
+      "type": "transcription"
+    },
+    "azure/gpt-live-transcribe": {
+      "id": "azure/gpt-live-transcribe",
+      "name": "GPT-Live-Transcribe",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
+    "azure/gpt-transcribe": {
+      "id": "azure/gpt-transcribe",
+      "name": "GPT-Transcribe",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-28",
+      "temperature": true,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
     "baai/bge-m3": {
       "id": "baai/bge-m3",
       "name": "BGE M3",
@@ -7747,7 +8211,36 @@
       "cost": {
         "input": 0.01,
         "output": 0
-      }
+      },
+      "type": "embedding"
+    },
+    "baai/bge-multilingual-gemma2": {
+      "id": "bge-multilingual-gemma2",
+      "name": "BGE Multilingual Gemma2",
+      "family": "bge",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2024-07-25",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 8191,
+        "output": 0
+      },
+      "cost": {
+        "input": 0.11215,
+        "output": 0
+      },
+      "type": "embedding"
     },
     "baai/bge-reranker-v2-m3": {
       "id": "baai/bge-reranker-v2-m3",
@@ -7774,7 +8267,8 @@
       "cost": {
         "input": 0.01,
         "output": 0
-      }
+      },
+      "type": "reranking"
     },
     "baichuan/baichuan-m2-32b": {
       "id": "baichuan/baichuan-m2-32b",
@@ -8239,7 +8733,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-2-klein-4b": {
       "id": "bfl/flux-2-klein-4b",
@@ -8262,7 +8757,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-2-klein-9b": {
       "id": "bfl/flux-2-klein-9b",
@@ -8285,7 +8781,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-2-max": {
       "id": "bfl/flux-2-max",
@@ -8308,7 +8805,8 @@
       "limit": {
         "context": 67300,
         "output": 67300
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-2-pro": {
       "id": "bfl/flux-2-pro",
@@ -8331,7 +8829,8 @@
       "limit": {
         "context": 67300,
         "output": 67300
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-3-image": {
       "id": "bfl/flux-3-image",
@@ -8353,7 +8852,33 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
+    },
+    "bfl/flux-3-image-klein": {
+      "id": "bfl/flux-3-image-klein",
+      "name": "FLUX 3 Image Klein",
+      "family": "flux-klein",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-15",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "image"
     },
     "bfl/flux-3-video": {
       "id": "bfl/flux-3-video",
@@ -8375,7 +8900,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bfl/flux-kontext-max": {
       "id": "bfl/flux-kontext-max",
@@ -8398,7 +8924,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-kontext-pro": {
       "id": "bfl/flux-kontext-pro",
@@ -8421,7 +8948,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-pro-1.0-fill": {
       "id": "bfl/flux-pro-1.0-fill",
@@ -8444,7 +8972,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-pro-1.1": {
       "id": "bfl/flux-pro-1.1",
@@ -8467,7 +8996,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bfl/flux-pro-1.1-ultra": {
       "id": "bfl/flux-pro-1.1-ultra",
@@ -8490,7 +9020,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bge-m3": {
       "id": "bge-m3",
@@ -8517,7 +9048,8 @@
       "cost": {
         "input": 0.02,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "bge-multilingual-gemma2": {
       "id": "bge-multilingual-gemma2",
@@ -8544,7 +9076,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "bge-reranker-v2-m3": {
       "id": "bge-reranker-v2-m3",
@@ -8571,7 +9104,8 @@
       "cost": {
         "input": 0.01,
         "output": 0
-      }
+      },
+      "type": "reranking"
     },
     "bge_multilingual_gemma2": {
       "id": "bge_multilingual_gemma2",
@@ -8599,7 +9133,8 @@
       "cost": {
         "input": 0.08,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "big-pickle": {
       "id": "big-pickle",
@@ -8633,6 +9168,153 @@
         "cache_write": 0
       }
     },
+    "black-forest-labs/FLUX.2-klein-4B": {
+      "id": "black-forest-labs/FLUX.2-klein-4B",
+      "name": "FLUX.2 Klein 4B",
+      "family": "flux-klein",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2026-01-15",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-06",
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "black-forest-labs/flux-1-dev": {
+      "id": "black-forest-labs/flux.1-dev",
+      "name": "FLUX.1-dev",
+      "family": "flux-dev",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2024-08-01",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2024-08",
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "black-forest-labs/flux-1-kontext-dev": {
+      "id": "black-forest-labs/flux_1-kontext-dev",
+      "name": "FLUX.1-Kontext-dev",
+      "family": "flux-kontext-dev",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-05-29",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "black-forest-labs/flux-1-schnell": {
+      "id": "black-forest-labs/flux_1-schnell",
+      "name": "FLUX.1-schnell",
+      "family": "flux-schnell",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2024-08-01",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2024-07",
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "black-forest-labs/flux-2-klein-4b": {
+      "id": "black-forest-labs/flux_2-klein-4b",
+      "name": "FLUX.2 Klein 4B",
+      "family": "flux-klein",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2026-01-15",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-06",
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
     "black-forest-labs/flux.1-dev": {
       "id": "black-forest-labs/flux.1-dev",
       "name": "FLUX.1-dev",
@@ -8659,7 +9341,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "black-forest-labs/flux.2-klein-4b": {
       "id": "black-forest-labs/FLUX.2-klein-4B",
@@ -8713,7 +9396,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "black-forest-labs/flux_1-schnell": {
       "id": "black-forest-labs/flux_1-schnell",
@@ -8741,7 +9425,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "black-forest-labs/flux_2-klein-4b": {
       "id": "black-forest-labs/flux_2-klein-4b",
@@ -8770,7 +9455,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "brick-complexity-pro": {
       "id": "brick-complexity-pro",
@@ -9579,6 +10265,105 @@
         "output": 0.57
       }
     },
+    "bytedance-seed/seedance-1.0-pro": {
+      "id": "bytedance/seedance-v1.0-pro",
+      "name": "Seedance v1.0 Pro",
+      "family": "seedance-pro",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-06-11",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "video"
+    },
+    "bytedance-seed/seedance-1.0-pro-fast": {
+      "id": "bytedance/seedance-v1.0-pro-fast",
+      "name": "Seedance v1.0 Pro Fast",
+      "family": "seedance-pro",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-10-24",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "video"
+    },
+    "bytedance-seed/seedance-2.0": {
+      "id": "bytedance/seedance-2",
+      "name": "Seedance 2",
+      "family": "seedance",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-02-12",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 4096,
+        "output": 0
+      },
+      "type": "video"
+    },
+    "bytedance-seed/seedance-2.5": {
+      "id": "bytedance/seedance-2.5",
+      "name": "Seedance 2.5",
+      "family": "seedance",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-31",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "video"
+    },
     "bytedance/dola-seed-2.0-code-preview": {
       "id": "bytedance/dola-seed-2.0-code-preview",
       "name": "Dola Seed 2.0 Code (preview)",
@@ -10292,7 +11077,8 @@
       "limit": {
         "context": 4096,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-2.0": {
       "id": "bytedance/seedance-2.0",
@@ -10316,7 +11102,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-2.0-fast": {
       "id": "bytedance/seedance-2.0-fast",
@@ -10340,7 +11127,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-2.0-mini": {
       "id": "bytedance/seedance-2.0-mini",
@@ -10363,7 +11151,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-2.5": {
       "id": "bytedance/seedance-2.5",
@@ -10385,7 +11174,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-v1.0-pro": {
       "id": "bytedance/seedance-v1.0-pro",
@@ -10408,7 +11198,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-v1.0-pro-fast": {
       "id": "bytedance/seedance-v1.0-pro-fast",
@@ -10431,7 +11222,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "bytedance/seedance-v1.5-pro": {
       "id": "bytedance/seedance-v1.5-pro",
@@ -10477,7 +11269,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bytedance/seedream-4.5": {
       "id": "bytedance/seedream-4.5",
@@ -10500,7 +11293,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bytedance/seedream-5.0-lite": {
       "id": "bytedance/seedream-5.0-lite",
@@ -10523,7 +11317,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bytedance/seedream-5.0-pro": {
       "id": "bytedance/seedream-5.0-pro",
@@ -10546,7 +11341,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "bytedance/ui-tars-1.5-7b": {
       "id": "bytedance/ui-tars-1.5-7b",
@@ -10636,7 +11432,8 @@
       "limit": {
         "context": 4000,
         "output": 50000
-      }
+      },
+      "type": "speech"
     },
     "canopylabs/orpheus-v1-english": {
       "id": "canopylabs/orpheus-v1-english",
@@ -10659,7 +11456,8 @@
       "limit": {
         "context": 4000,
         "output": 50000
-      }
+      },
+      "type": "speech"
     },
     "cat-jam-free": {
       "id": "cat-jam-free",
@@ -13124,7 +13922,8 @@
       "cost": {
         "input": 0.12,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "cohere-embed-v3-english": {
       "id": "cohere-embed-v3-english",
@@ -13151,7 +13950,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "cohere-embed-v3-multilingual": {
       "id": "cohere-embed-v3-multilingual",
@@ -13178,7 +13978,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "cohere/c4ai-aya-expanse-32b": {
       "id": "c4ai-aya-expanse-32b",
@@ -13584,7 +14385,8 @@
       "limit": {
         "context": 128000,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "cohere/embed-v5.0-fast": {
       "id": "cohere/embed-v5.0-fast",
@@ -13605,7 +14407,8 @@
       "limit": {
         "context": 128000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "cohere/embed-v5.0-pro": {
       "id": "cohere/embed-v5.0-pro",
@@ -13626,7 +14429,8 @@
       "limit": {
         "context": 128000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "cohere/north-mini-code-1-0": {
       "id": "north-mini-code-1-0",
@@ -13748,7 +14552,8 @@
       "limit": {
         "context": 4096,
         "output": 4096
-      }
+      },
+      "type": "reranking"
     },
     "cohere/rerank-v4-fast": {
       "id": "cohere/rerank-v4-fast",
@@ -13770,7 +14575,8 @@
       "limit": {
         "context": 32000,
         "output": 32000
-      }
+      },
+      "type": "reranking"
     },
     "cohere/rerank-v4-pro": {
       "id": "cohere/rerank-v4-pro",
@@ -13792,7 +14598,152 @@
       "limit": {
         "context": 32000,
         "output": 32000
-      }
+      },
+      "type": "reranking"
+    },
+    "cohere/rerank-v4.0-fast": {
+      "id": "cohere/rerank-v4-fast",
+      "name": "Cohere Rerank 4 Fast",
+      "family": "cohere-rerank-fast",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-12-11",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "cohere/rerank-v4.0-pro": {
+      "id": "cohere/rerank-v4-pro",
+      "name": "Cohere Rerank 4 Pro",
+      "family": "cohere-rerank-pro",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-12-11",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "cohere/rerank-v5-fast": {
+      "id": "cohere/rerank-v5-fast",
+      "name": "Cohere Rerank 5 Fast",
+      "family": "cohere-rerank-fast",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-21",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "cohere/rerank-v5-pro": {
+      "id": "cohere/rerank-v5-pro",
+      "name": "Cohere Rerank 5 Pro",
+      "family": "cohere-rerank-pro",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-21",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "cohere/rerank-v5.0-fast": {
+      "id": "cohere/rerank-v5-fast",
+      "name": "Cohere Rerank 5 Fast",
+      "family": "cohere-rerank-fast",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-21",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "cohere/rerank-v5.0-pro": {
+      "id": "cohere/rerank-v5-pro",
+      "name": "Cohere Rerank 5 Pro",
+      "family": "cohere-rerank-pro",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-21",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32768,
+        "output": 0
+      },
+      "type": "reranking"
     },
     "cohere/tiny-aya-earth": {
       "id": "tiny-aya-earth",
@@ -18332,7 +19283,8 @@
       "cost": {
         "input": 0.02,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "echo": {
       "id": "echo",
@@ -18370,6 +19322,78 @@
         "input": 10,
         "output": 50
       }
+    },
+    "elevenlabs/eleven_multilingual_v2": {
+      "id": "fal-ai/elevenlabs/tts/multilingual-v2",
+      "name": "ElevenLabs Multilingual TTS v2",
+      "family": "elevenlabs-multilingual",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2023-08-22",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "speech"
+    },
+    "elevenlabs/eleven_turbo_v2_5": {
+      "id": "elevenlabs/elevenlabs-v2.5-turbo",
+      "name": "ElevenLabs-v2.5-Turbo",
+      "family": "elevenlabs-turbo",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2024-07-19",
+      "temperature": false,
+      "tool_call": true,
+      "limit": {
+        "context": 128000,
+        "output": 0
+      },
+      "type": "speech"
+    },
+    "elevenlabs/eleven_v3": {
+      "id": "elevenlabs/elevenlabs-v3",
+      "name": "ElevenLabs-v3",
+      "family": "elevenlabs",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-08-20",
+      "temperature": false,
+      "tool_call": true,
+      "limit": {
+        "context": 128000,
+        "output": 0
+      },
+      "type": "speech"
     },
     "elevenlabs/elevenlabs-music": {
       "id": "elevenlabs/elevenlabs-music",
@@ -18415,7 +19439,8 @@
       "limit": {
         "context": 128000,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "elevenlabs/elevenlabs-v3": {
       "id": "elevenlabs/elevenlabs-v3",
@@ -18438,7 +19463,8 @@
       "limit": {
         "context": 128000,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "empiriolabs/deepseek-v4-flash-el": {
       "id": "empiriolabs/deepseek-v4-flash-el",
@@ -18953,7 +19979,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "fal-ai/fast-sdxl": {
       "id": "fal-ai/fast-sdxl",
@@ -18976,7 +20003,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "fal-ai/flux/schnell": {
       "id": "fal-ai/flux/schnell",
@@ -18999,7 +20027,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "fal-ai/stable-audio-25/text-to-audio": {
       "id": "fal-ai/stable-audio-25/text-to-audio",
@@ -19021,7 +20050,32 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
+    },
+    "faster-whisper-large-v3": {
+      "id": "faster-whisper-large-v3",
+      "name": "Whisper",
+      "family": "whisper",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2023-11-06",
+      "temperature": true,
+      "tool_call": false,
+      "limit": {
+        "context": 448,
+        "output": 448
+      },
+      "type": "transcription"
     },
     "fastgpt": {
       "id": "fastgpt",
@@ -19543,7 +20597,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "fish-audio/s1": {
       "id": "fish-audio/s1",
@@ -19564,7 +20619,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "fish-audio/s2-pro": {
       "id": "fish-audio/s2-pro",
@@ -19585,7 +20641,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "fish-audio/s2.1-pro": {
       "id": "fish-audio/s2.1-pro",
@@ -19606,7 +20663,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "fish-audio/transcribe-1": {
       "id": "fish-audio/transcribe-1",
@@ -19627,7 +20685,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "fledge-alpha-free": {
       "id": "fledge-alpha-free",
@@ -20005,7 +21064,8 @@
       "cost": {
         "input": 0.3,
         "output": 30
-      }
+      },
+      "type": "image"
     },
     "gemini-2.5-flash-lite": {
       "id": "gemini-2.5-flash-lite",
@@ -20505,7 +21565,38 @@
       "cost": {
         "input": 0.5,
         "output": 10
-      }
+      },
+      "type": "speech"
+    },
+    "gemini-2.5-flash-tts": {
+      "id": "gemini-2.5-flash-tts",
+      "name": "Gemini 2.5 Flash TTS",
+      "family": "gemini-tts-flash",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-09-30",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 32768,
+        "input": 8192,
+        "output": 16384
+      },
+      "cost": {
+        "input": 0.5,
+        "output": 10
+      },
+      "type": "speech"
     },
     "gemini-2.5-pro": {
       "id": "gemini-2.5-pro",
@@ -20736,7 +21827,38 @@
       "cost": {
         "input": 1,
         "output": 20
-      }
+      },
+      "type": "speech"
+    },
+    "gemini-2.5-pro-tts": {
+      "id": "gemini-2.5-pro-tts",
+      "name": "Gemini 2.5 Pro TTS",
+      "family": "gemini-tts-pro",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-09-30",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 32768,
+        "input": 8192,
+        "output": 16384
+      },
+      "cost": {
+        "input": 1,
+        "output": 20
+      },
+      "type": "speech"
     },
     "gemini-3-1-pro-preview": {
       "id": "gemini-3-1-pro-preview",
@@ -20799,6 +21921,30 @@
           "cache_write": 0.5
         }
       }
+    },
+    "gemini-3-8-flash-lite-tts": {
+      "id": "gemini-3-8-flash-lite-tts",
+      "name": "Gemini 3.8 Flash Lite TTS",
+      "family": "gemini-tts-flash-lite",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-22",
+      "temperature": true,
+      "tool_call": false,
+      "limit": {
+        "context": 8192,
+        "output": 16384
+      },
+      "type": "speech"
     },
     "gemini-3-flash": {
       "id": "gemini-3-flash",
@@ -20947,6 +22093,46 @@
         }
       }
     },
+    "gemini-3-pro-image": {
+      "id": "gemini-3-pro-image",
+      "name": "Nano Banana Pro",
+      "family": "nano-banana-pro",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-05-28",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 65536,
+        "output": 32768
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "low",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 2,
+        "output": 12
+      },
+      "type": "image"
+    },
     "gemini-3-pro-image-preview": {
       "id": "gemini-3-pro-image-preview",
       "name": "gemini-3-pro-image-preview",
@@ -21094,6 +22280,48 @@
       },
       "reasoning_options": []
     },
+    "gemini-3.1-flash-image": {
+      "id": "gemini-3.1-flash-image",
+      "name": "Nano Banana 2",
+      "family": "nano-banana",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "pdf"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-05-28",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 131072,
+        "output": 32768
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "minimal",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 0.5,
+        "output": 3
+      },
+      "type": "image"
+    },
     "gemini-3.1-flash-image-preview": {
       "id": "gemini-3.1-flash-image-preview",
       "name": "Nano Banana 2",
@@ -21132,7 +22360,8 @@
       "cost": {
         "input": 0.5,
         "output": 3
-      }
+      },
+      "type": "image"
     },
     "gemini-3.1-flash-lite": {
       "id": "gemini-3.1-flash-lite",
@@ -21178,6 +22407,48 @@
         "cache_read": 0.025
       }
     },
+    "gemini-3.1-flash-lite-image": {
+      "id": "gemini-3.1-flash-lite-image",
+      "name": "Nano Banana 2 Lite",
+      "family": "nano-banana-lite",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "pdf"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-06-30",
+      "temperature": true,
+      "tool_call": true,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 65536,
+        "output": 4096
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "minimal",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 0.25,
+        "output": 1.5
+      },
+      "type": "image"
+    },
     "gemini-3.1-flash-lite-preview": {
       "id": "gemini-3.1-flash-lite-preview",
       "name": "Gemini 3.1 Flash Lite Preview",
@@ -21222,6 +22493,82 @@
         "cache_read": 0.025,
         "cache_write": 1
       }
+    },
+    "gemini-3.1-flash-live-preview": {
+      "id": "gemini-3.1-flash-live-preview",
+      "name": "Gemini 3.1 Flash Live Preview",
+      "family": "gemini-live",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "audio"
+        ],
+        "output": [
+          "text",
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-03-26",
+      "temperature": true,
+      "tool_call": true,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 131072,
+        "output": 65536
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 0.75,
+        "output": 4.5,
+        "input_audio": 3,
+        "output_audio": 12
+      },
+      "type": "realtime"
+    },
+    "gemini-3.1-flash-tts-preview": {
+      "id": "gemini-3.1-flash-tts-preview",
+      "name": "Gemini 3.1 Flash TTS Preview",
+      "family": "gemini-tts-flash",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-04-15",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 8192,
+        "output": 16384
+      },
+      "reasoning_options": [],
+      "cost": {
+        "input": 1,
+        "output": 20
+      },
+      "type": "speech"
     },
     "gemini-3.1-pro": {
       "id": "gemini-3.1-pro",
@@ -21407,6 +22754,38 @@
         "cache_read": 0.15
       }
     },
+    "gemini-3.5-live-translate-preview": {
+      "id": "gemini-3.5-live-translate-preview",
+      "name": "Gemini 3.5 Live Translate Preview",
+      "family": "gemini-live-translate",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "audio",
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-06-09",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 16384,
+        "output": 16384
+      },
+      "cost": {
+        "input": 3.5,
+        "output": 21,
+        "input_audio": 3.5,
+        "output_audio": 21
+      },
+      "type": "realtime"
+    },
     "gemini-3.8-flash": {
       "id": "gemini-3.8-flash",
       "name": "Gemini 3.8 Flash",
@@ -21484,6 +22863,35 @@
         "cache_read": 0.125
       }
     },
+    "gemini-embedding": {
+      "id": "gemini-embedding",
+      "name": "Gemini Embedding 001",
+      "family": "gemini-embedding",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-07-14",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-05",
+      "limit": {
+        "context": 2048,
+        "output": 1
+      },
+      "cost": {
+        "input": 0.15,
+        "output": 0
+      },
+      "type": "embedding"
+    },
     "gemini-embedding-001": {
       "id": "gemini-embedding-001",
       "name": "Gemini Embedding 001",
@@ -21510,7 +22918,42 @@
       "cost": {
         "input": 0.15,
         "output": 0
-      }
+      },
+      "type": "embedding"
+    },
+    "gemini-embedding-2": {
+      "id": "gemini-embedding-2",
+      "name": "Gemini Embedding 2",
+      "family": "gemini-embedding",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio",
+          "video",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-04-22",
+      "temperature": false,
+      "tool_call": false,
+      "knowledge": "2025-11",
+      "limit": {
+        "context": 8192,
+        "output": 1
+      },
+      "cost": {
+        "input": 0.2,
+        "output": 0,
+        "input_audio": 6.5
+      },
+      "type": "embedding"
     },
     "gemini-exp-1206": {
       "id": "gemini-exp-1206",
@@ -21629,6 +23072,49 @@
         "output": 2.5,
         "cache_read": 0.03
       }
+    },
+    "gemini-nano-banana-2.1": {
+      "id": "gemini-nano-banana-2.1",
+      "name": "Nano Banana 2.1",
+      "family": "nano-banana",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "pdf"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-10-06",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 131072,
+        "output": 32768
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "minimal",
+            "medium",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 1.5,
+        "output": 7.5,
+        "cache_read": 0.15
+      },
+      "type": "image"
     },
     "gemini-pro-latest": {
       "id": "gemini-pro-latest",
@@ -24253,7 +25739,8 @@
         "input": 0.3,
         "output": 30,
         "cache_read": 0.075
-      }
+      },
+      "type": "image"
     },
     "google/gemini-2.5-flash-lite": {
       "id": "gemini-2.5-flash-lite",
@@ -24326,7 +25813,8 @@
       "cost": {
         "input": 0.5,
         "output": 10
-      }
+      },
+      "type": "speech"
     },
     "google/gemini-2.5-pro": {
       "id": "gemini-2.5-pro",
@@ -24453,7 +25941,8 @@
       "cost": {
         "input": 1,
         "output": 20
-      }
+      },
+      "type": "speech"
     },
     "google/gemini-3-flash": {
       "id": "google/gemini-3-flash",
@@ -24609,7 +26098,8 @@
       "cost": {
         "input": 2,
         "output": 120
-      }
+      },
+      "type": "image"
     },
     "google/gemini-3-pro-image-preview": {
       "id": "gemini-3-pro-image-preview",
@@ -24740,7 +26230,8 @@
       "cost": {
         "input": 0.5,
         "output": 60
-      }
+      },
+      "type": "image"
     },
     "google/gemini-3.1-flash-image-preview": {
       "id": "gemini-3.1-flash-image-preview",
@@ -24771,7 +26262,8 @@
       "cost": {
         "input": 0.5,
         "output": 60
-      }
+      },
+      "type": "image"
     },
     "google/gemini-3.1-flash-lite": {
       "id": "gemini-3.1-flash-lite",
@@ -24855,7 +26347,8 @@
       "cost": {
         "input": 0.25,
         "output": 30
-      }
+      },
+      "type": "image"
     },
     "google/gemini-3.1-flash-lite-preview": {
       "id": "gemini-3.1-flash-lite-preview",
@@ -24945,7 +26438,8 @@
         "output": 4.5,
         "input_audio": 3,
         "output_audio": 12
-      }
+      },
+      "type": "realtime"
     },
     "google/gemini-3.1-flash-tts-preview": {
       "id": "gemini-3.1-flash-tts-preview",
@@ -24974,7 +26468,8 @@
       "cost": {
         "input": 1,
         "output": 20
-      }
+      },
+      "type": "speech"
     },
     "google/gemini-3.1-pro-preview": {
       "id": "gemini-3.1-pro-preview",
@@ -25277,7 +26772,8 @@
         "output": 21,
         "input_audio": 3.5,
         "output_audio": 21
-      }
+      },
+      "type": "realtime"
     },
     "google/gemini-3.5-transcribe": {
       "id": "google/gemini-3.5-transcribe",
@@ -25303,7 +26799,8 @@
       "cost": {
         "input": 2,
         "output": 12
-      }
+      },
+      "type": "transcription"
     },
     "google/gemini-3.5-transcribe-live": {
       "id": "google/gemini-3.5-transcribe-live",
@@ -25325,7 +26822,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "google/gemini-3.6-flash": {
       "id": "gemini-3.6-flash",
@@ -25483,7 +26981,8 @@
       "cost": {
         "input": 0.5,
         "output": 6
-      }
+      },
+      "type": "speech"
     },
     "google/gemini-3.8-flash-tts": {
       "id": "google/gemini-3.8-flash-tts",
@@ -25509,7 +27008,8 @@
       "cost": {
         "input": 0.5,
         "output": 9
-      }
+      },
+      "type": "speech"
     },
     "google/gemini-3.8-live": {
       "id": "google/gemini-3.8-live",
@@ -25537,7 +27037,8 @@
       "cost": {
         "input": 0.75,
         "output": 4.5
-      }
+      },
+      "type": "realtime"
     },
     "google/gemini-3.8-live-extended-thinking": {
       "id": "google/gemini-3.8-live-extended-thinking",
@@ -25565,7 +27066,8 @@
       "cost": {
         "input": 0.75,
         "output": 4.5
-      }
+      },
+      "type": "realtime"
     },
     "google/gemini-4-argon": {
       "id": "gemini-4-argon",
@@ -25666,7 +27168,8 @@
       "cost": {
         "input": 0.15,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "google/gemini-embedding-2": {
       "id": "gemini-embedding-2",
@@ -25699,7 +27202,8 @@
         "input": 0.2,
         "output": 0,
         "input_audio": 6.5
-      }
+      },
+      "type": "embedding"
     },
     "google/gemini-flash-latest": {
       "id": "google/gemini-flash-latest",
@@ -25831,7 +27335,8 @@
         "input": 1.5,
         "output": 30,
         "cache_read": 0.15
-      }
+      },
+      "type": "image"
     },
     "google/gemini-omni-1.1-flash": {
       "id": "google/gemini-omni-1.1-flash",
@@ -25861,7 +27366,49 @@
       "cost": {
         "input": 1.5152,
         "output": 9.0909
-      }
+      },
+      "type": "video"
+    },
+    "google/gemini-omni-1.2-flash": {
+      "id": "google/gemini-omni-1.2-flash",
+      "name": "Gemini Omni 1.2 Flash",
+      "family": "gemini-omni-flash",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-11-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 131072,
+        "output": 260640
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "none",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 1.5,
+        "output": 9
+      },
+      "type": "video"
     },
     "google/gemini-omni-flash-preview": {
       "id": "gemini-omni-flash-preview",
@@ -25891,7 +27438,8 @@
       "cost": {
         "input": 1.5,
         "output": 17.5
-      }
+      },
+      "type": "video"
     },
     "google/gemini-pro-latest": {
       "id": "google/gemini-pro-latest",
@@ -26547,7 +28095,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "google/imagen-3-fast": {
       "id": "google/imagen-3-fast",
@@ -26570,7 +28119,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "google/imagen-4": {
       "id": "google/imagen-4",
@@ -26593,7 +28143,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "google/imagen-4-fast": {
       "id": "google/imagen-4-fast",
@@ -26616,7 +28167,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "google/imagen-4-ultra": {
       "id": "google/imagen-4-ultra",
@@ -26639,7 +28191,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "google/imagen-4.0-fast": {
       "id": "google/imagen-4.0-fast",
@@ -26796,7 +28349,8 @@
         "input": 0.21,
         "output": 1.8,
         "cache_read": 0.021
-      }
+      },
+      "type": "image"
     },
     "google/nano-banana-pro": {
       "id": "google/nano-banana-pro",
@@ -26848,7 +28402,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "google/text-multilingual-embedding-002": {
       "id": "google/text-multilingual-embedding-002",
@@ -26871,7 +28426,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "google/veo-2": {
       "id": "google/veo-2",
@@ -26894,7 +28450,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3": {
       "id": "google/veo-3",
@@ -26917,7 +28474,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3-fast": {
       "id": "google/veo-3-fast",
@@ -26940,7 +28498,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3.0-fast-generate-001": {
       "id": "google/veo-3.0-fast-generate-001",
@@ -27009,7 +28568,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3.1-fast": {
       "id": "google/veo-3.1-fast",
@@ -27033,7 +28593,8 @@
       "limit": {
         "context": 480,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3.1-fast-generate-001": {
       "id": "google/veo-3.1-fast-generate-001",
@@ -27056,7 +28617,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3.1-fast-generate-preview": {
       "id": "veo-3.1-fast-generate-preview",
@@ -27104,7 +28666,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3.1-generate-preview": {
       "id": "veo-3.1-generate-preview",
@@ -27150,7 +28713,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "google/veo-3.1-lite-generate-preview": {
       "id": "veo-3.1-lite-generate-preview",
@@ -28168,6 +29732,37 @@
         "output": 120
       }
     },
+    "gpt-5-search-api": {
+      "id": "gpt-5-search-api",
+      "name": "GPT-5 Search API",
+      "family": "gpt",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-10-14",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 272000,
+        "output": 100000
+      },
+      "cost": {
+        "input": 1.25,
+        "output": 10,
+        "cache_read": 0.125
+      },
+      "type": "chat"
+    },
     "gpt-5-thinking": {
       "id": "gpt-5-thinking",
       "name": "gpt-5-thinking",
@@ -29081,7 +30676,290 @@
         "context": 0,
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
+    },
+    "gpt-image-1.5": {
+      "id": "gpt-image-1.5",
+      "name": "GPT-Image-1.5",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-11-25",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 5,
+        "output": 10,
+        "cache_read": 1.25
+      },
+      "type": "image"
+    },
+    "gpt-image-2": {
+      "id": "gpt-image-2",
+      "name": "gpt-image-2",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-04-21",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "gpt-image-2-5-flare": {
+      "id": "gpt-image-2-5-flare",
+      "name": "GPT Image 2.5 Flare",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-08",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 5,
+        "output": 10,
+        "cache_read": 1.25
+      },
+      "type": "image"
+    },
+    "gpt-image-2-5-sunburst": {
+      "id": "gpt-image-2-5-sunburst",
+      "name": "GPT Image 2.5 Sunburst",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-08",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 5,
+        "output": 10,
+        "cache_read": 1.25
+      },
+      "type": "image"
+    },
+    "gpt-image-2-6-flare": {
+      "id": "gpt-image-2-6-flare",
+      "name": "GPT Image 2.6 Flare",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "gpt-image-2-6-sunburst": {
+      "id": "gpt-image-2-6-sunburst",
+      "name": "GPT Image 2.6 Sunburst",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "gpt-image-2-c": {
+      "id": "gpt-image-2-c",
+      "name": "gpt-image-2",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-04-21",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "input": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "gpt-image-2.5-flare": {
+      "id": "gpt-image-2.5-flare",
+      "name": "GPT Image 2.5 Flare",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-08",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 5,
+        "output": 10,
+        "cache_read": 1.25
+      },
+      "type": "image"
+    },
+    "gpt-image-2.5-sunburst": {
+      "id": "gpt-image-2.5-sunburst",
+      "name": "GPT Image 2.5 Sunburst",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-08",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 5,
+        "output": 10,
+        "cache_read": 1.25
+      },
+      "type": "image"
+    },
+    "gpt-live-transcribe": {
+      "id": "gpt-live-transcribe",
+      "name": "GPT-Live-Transcribe",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "transcription"
     },
     "gpt-oss-120b": {
       "id": "gpt-oss-120b",
@@ -29266,6 +31144,35 @@
         }
       ]
     },
+    "gpt-transcribe": {
+      "id": "gpt-transcribe",
+      "name": "GPT-Transcribe",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-28",
+      "temperature": true,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
     "granite-4.2-8b": {
       "id": "granite-4.2-8b",
       "name": "Granite 4.2 8B",
@@ -29329,7 +31236,8 @@
       "cost": {
         "input": 0.00437,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "green-s-pro": {
       "id": "green-s-pro",
@@ -29355,7 +31263,8 @@
       "cost": {
         "input": 0.00437,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "greg-1-mini": {
       "id": "greg-1-mini",
@@ -30436,6 +32345,81 @@
         "output": 1.5
       }
     },
+    "grok-imagine-image": {
+      "id": "grok-imagine-image",
+      "name": "Grok Imagine Image",
+      "family": "grok-imagine-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-01-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 16000,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "grok-imagine-image-2-0": {
+      "id": "grok-imagine-image-2-0",
+      "name": "Grok Imagine Image 2.0",
+      "family": "grok-imagine-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-08-07",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 64000,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "grok-imagine-image-quality": {
+      "id": "grok-imagine-image-quality",
+      "name": "Grok Imagine Image Quality",
+      "family": "grok-imagine-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-04-03",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 16000,
+        "output": 0
+      },
+      "type": "image"
+    },
     "grok-imagine-video": {
       "id": "grok-imagine-video",
       "name": "Grok Imagine Video",
@@ -30460,7 +32444,59 @@
       "limit": {
         "context": 1024,
         "output": 0
-      }
+      },
+      "type": "video"
+    },
+    "grok-imagine-video-1.5": {
+      "id": "grok-imagine-video-1.5",
+      "name": "Grok Imagine Video 1.5",
+      "family": "grok-imagine-video",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-05-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 1024,
+        "output": 0
+      },
+      "type": "video"
+    },
+    "grok-imagine-video-1.5-lite": {
+      "id": "grok-imagine-video-1.5-lite",
+      "name": "Grok Imagine Video 1.5 Lite",
+      "family": "grok-imagine-video-lite",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-01",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 1024,
+        "output": 0
+      },
+      "type": "video"
     },
     "groq-llama-4-maverick-17b-128e-instruct": {
       "id": "groq-llama-4-maverick-17b-128e-instruct",
@@ -30588,7 +32624,8 @@
       "cost": {
         "input": 0.09,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "happyhorse-1.1-i2v": {
       "id": "happyhorse-1.1-i2v",
@@ -30615,7 +32652,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "happyhorse-1.1-r2v": {
       "id": "happyhorse-1.1-r2v",
@@ -30642,7 +32680,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "happyhorse-1.1-t2v": {
       "id": "happyhorse-1.1-t2v",
@@ -30668,7 +32707,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "heabsy/cyberheabsy": {
       "id": "heabsy/cyberheabsy",
@@ -30871,7 +32911,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "hf:openai/gpt-oss-120b": {
       "id": "hf:openai/gpt-oss-120b",
@@ -31473,7 +33514,8 @@
       "limit": {
         "context": 150,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "ideogramai/ideogram-v2": {
       "id": "ideogramai/ideogram-v2",
@@ -31497,7 +33539,8 @@
       "limit": {
         "context": 150,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "ideogramai/ideogram-v2a": {
       "id": "ideogramai/ideogram-v2a",
@@ -31520,7 +33563,8 @@
       "limit": {
         "context": 150,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "ideogramai/ideogram-v2a-turbo": {
       "id": "ideogramai/ideogram-v2a-turbo",
@@ -31543,7 +33587,8 @@
       "limit": {
         "context": 150,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "inception/mercury-2": {
       "id": "mercury-2",
@@ -32197,6 +34242,34 @@
         "output": 3.5
       }
     },
+    "intfloat/e5-large-v2": {
+      "id": "e5-large-v2",
+      "name": "E5 Large v2",
+      "family": "e5-large",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2023-05",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 512,
+        "output": 1024
+      },
+      "cost": {
+        "input": 0.02,
+        "output": 0
+      },
+      "type": "embedding"
+    },
     "intfloat/e5-mistral-7b-instruct": {
       "id": "intfloat/e5-mistral-7b-instruct",
       "name": "E5 Mistral 7B",
@@ -32222,7 +34295,8 @@
       "cost": {
         "input": 0.02,
         "output": 0.02
-      }
+      },
+      "type": "embedding"
     },
     "intfloat/multilingual-e5-large-instruct": {
       "id": "intfloat/multilingual-e5-large-instruct",
@@ -32248,7 +34322,8 @@
       "cost": {
         "input": 0.114,
         "output": 0.114
-      }
+      },
+      "type": "embedding"
     },
     "kat-coder-pro": {
       "id": "kat-coder-pro",
@@ -32859,7 +34934,8 @@
       "limit": {
         "context": 99999999,
         "output": 99999999
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v2.5-turbo-i2v": {
       "id": "klingai/kling-v2.5-turbo-i2v",
@@ -32882,7 +34958,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v2.5-turbo-t2v": {
       "id": "klingai/kling-v2.5-turbo-t2v",
@@ -32905,7 +34982,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v2.6-i2v": {
       "id": "klingai/kling-v2.6-i2v",
@@ -32928,7 +35006,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v2.6-motion-control": {
       "id": "klingai/kling-v2.6-motion-control",
@@ -32951,7 +35030,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v2.6-t2v": {
       "id": "klingai/kling-v2.6-t2v",
@@ -32974,7 +35054,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v3.0-i2v": {
       "id": "klingai/kling-v3.0-i2v",
@@ -32997,7 +35078,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v3.0-motion-control": {
       "id": "klingai/kling-v3.0-motion-control",
@@ -33020,7 +35102,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "klingai/kling-v3.0-t2v": {
       "id": "klingai/kling-v3.0-t2v",
@@ -33043,7 +35126,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "kloker": {
       "id": "Kloker",
@@ -33318,7 +35402,8 @@
       "limit": {
         "context": 4096,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "leonardo-ai/lucid-realism": {
       "id": "leonardo-ai/lucid-realism",
@@ -33342,7 +35427,8 @@
       "limit": {
         "context": 4096,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "lightonai/lightonocr-2-1b": {
       "id": "lightonai/LightOnOCR-2-1B",
@@ -34700,7 +36786,8 @@
       "limit": {
         "context": 5000,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "lynkr-auto": {
       "id": "lynkr-auto",
@@ -36565,7 +38652,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "meta/muse-spark-1.1": {
       "id": "muse-spark-1.1",
@@ -37021,7 +39109,8 @@
       "cost": {
         "input": 5,
         "output": 38
-      }
+      },
+      "type": "image"
     },
     "microsoft/mai-image-2.6-flash": {
       "id": "microsoft/mai-image-2.6-flash",
@@ -37047,7 +39136,8 @@
       "cost": {
         "input": 1.75,
         "output": 19
-      }
+      },
+      "type": "image"
     },
     "microsoft/mai-transcribe-2": {
       "id": "microsoft/mai-transcribe-2",
@@ -37069,7 +39159,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "microsoft/mai-transcribe-2-streaming": {
       "id": "microsoft/mai-transcribe-2-streaming",
@@ -37091,7 +39182,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "microsoft/mai-voice-2": {
       "id": "microsoft/mai-voice-2",
@@ -37113,7 +39205,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "microsoft/mai-voice-2-flash": {
       "id": "microsoft/mai-voice-2-flash",
@@ -37135,7 +39228,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "microsoft/mai-voice-2.1": {
       "id": "microsoft/mai-voice-2.1",
@@ -37157,7 +39251,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "microsoft/mai-voice-2.1-flash": {
       "id": "microsoft/mai-voice-2.1-flash",
@@ -37179,7 +39274,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "microsoft/phi-4": {
       "id": "microsoft/phi-4",
@@ -37954,7 +40050,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "minicpm-v-4.5": {
       "id": "minicpm-v-4.5",
@@ -38563,7 +40660,33 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
+    },
+    "minimax/MiniMax-H3-Max": {
+      "id": "minimax/minimax-h3-max",
+      "name": "MiniMax H3 Max",
+      "family": "minimax-h-max",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-08-26",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "video"
     },
     "minimax/MiniMax-M2": {
       "id": "minimax-m2",
@@ -38938,6 +41061,31 @@
         "cache_read": 0.0697
       }
     },
+    "minimax/minimax-h3": {
+      "id": "minimax/minimax-h3",
+      "name": "MiniMax H3",
+      "family": "minimax-h",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2026-07-31",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "video"
+    },
     "minimax/minimax-h3-max": {
       "id": "minimax/minimax-h3-max",
       "name": "MiniMax H3 Max",
@@ -38959,7 +41107,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "minimax/minimax-latest": {
       "id": "minimax/minimax-latest",
@@ -39896,7 +42045,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "mistral-large-2402": {
       "id": "mistral-large-2402",
@@ -40441,6 +42591,35 @@
         "cache_read": 0.015
       }
     },
+    "mistral.voxtral-mini-3b-2507": {
+      "id": "mistral.voxtral-mini-3b-2507",
+      "name": "Voxtral Mini 3B 2507",
+      "family": "voxtral-mini",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-07-15",
+      "temperature": true,
+      "tool_call": true,
+      "limit": {
+        "context": 32768,
+        "output": 32768
+      },
+      "cost": {
+        "input": 0.05,
+        "output": 0.05
+      },
+      "type": "transcription"
+    },
     "mistral/codestral": {
       "id": "mistral/codestral",
       "name": "Codestral (latest)",
@@ -40548,7 +42727,32 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
+    },
+    "mistral/codestral-embed-2505": {
+      "id": "mistral/codestral-embed",
+      "name": "Codestral Embed",
+      "family": "codestral-embed",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-05-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 8192,
+        "output": 3072
+      },
+      "type": "embedding"
     },
     "mistral/codestral-latest": {
       "id": "mistral/codestral-latest",
@@ -41142,7 +43346,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "mistral/mistral-large": {
       "id": "mistralai/mistral-large",
@@ -42094,7 +44299,104 @@
       "cost": {
         "input": 0.04,
         "output": 0.04
-      }
+      },
+      "type": "transcription"
+    },
+    "mistral/voxtral-mini-transcribe-3": {
+      "id": "mistral/voxtral-mini-transcribe-3",
+      "name": "Voxtral Mini Transcribe 3",
+      "family": "voxtral-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-20",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
+    "mistral/voxtral-mini-transcribe-3-0": {
+      "id": "mistral/voxtral-mini-transcribe-3",
+      "name": "Voxtral Mini Transcribe 3",
+      "family": "voxtral-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-20",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
+    "mistral/voxtral-mini-tts-3": {
+      "id": "mistral/voxtral-mini-tts-3",
+      "name": "Voxtral TTS 3",
+      "family": "voxtral-tts",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-20",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "speech"
+    },
+    "mistral/voxtral-mini-tts-3-0": {
+      "id": "mistral/voxtral-mini-tts-3",
+      "name": "Voxtral TTS 3",
+      "family": "voxtral-tts",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-20",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "speech"
     },
     "mistral/voxtral-small-24b-2507": {
       "id": "mistral.voxtral-small-24b-2507",
@@ -42151,6 +44453,78 @@
         "input": 0.1,
         "output": 0.3
       }
+    },
+    "mistral/voxtral-small-transcribe-3": {
+      "id": "mistral/voxtral-small-transcribe-3",
+      "name": "Voxtral Small Transcribe 3",
+      "family": "voxtral-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-20",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
+    "mistral/voxtral-small-transcribe-3-0": {
+      "id": "mistral/voxtral-small-transcribe-3",
+      "name": "Voxtral Small Transcribe 3",
+      "family": "voxtral-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-20",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "transcription"
+    },
+    "mistralai/Voxtral-Small-24B-2507": {
+      "id": "mistralai/Voxtral-Small-24B-2507",
+      "name": "Voxtral Small 24B",
+      "family": "voxtral-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio",
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-03-01",
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 32000
+      },
+      "type": "transcription"
     },
     "mistralai/completion/models/ministral-3-14b-reasoning-2512": {
       "id": "mistralai/completion/models/Ministral-3-14B-Reasoning-2512",
@@ -43715,7 +46089,8 @@
       "cost": {
         "input": 0.009,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "muse-spark-1.2-contributor": {
       "id": "muse-spark-1.2-contributor",
@@ -43886,6 +46261,130 @@
         "output": 25,
         "cache_read": 0.25
       }
+    },
+    "nano-banana-2": {
+      "id": "nano-banana-2",
+      "name": "Nano Banana 2",
+      "family": "nano-banana",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "pdf"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-05-28",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 131072,
+        "output": 32768
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "minimal",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 0.5,
+        "output": 3
+      },
+      "type": "image"
+    },
+    "nano-banana-2-lite": {
+      "id": "nano-banana-2-lite",
+      "name": "Nano Banana 2 Lite",
+      "family": "nano-banana-lite",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "pdf"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-06-30",
+      "temperature": true,
+      "tool_call": true,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 65536,
+        "output": 4096
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "minimal",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 0.25,
+        "output": 1.5
+      },
+      "type": "image"
+    },
+    "nano-banana-pro": {
+      "id": "nano-banana-pro",
+      "name": "Nano Banana Pro",
+      "family": "nano-banana-pro",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text",
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": true,
+      "release_date": "2026-05-28",
+      "temperature": true,
+      "tool_call": false,
+      "knowledge": "2025-01",
+      "limit": {
+        "context": 65536,
+        "output": 32768
+      },
+      "reasoning_options": [
+        {
+          "type": "effort",
+          "values": [
+            "low",
+            "high"
+          ]
+        }
+      ],
+      "cost": {
+        "input": 2,
+        "output": 12
+      },
+      "type": "image"
     },
     "nano-gpt-help": {
       "id": "nano-gpt-help",
@@ -45474,6 +47973,30 @@
         "output": 0
       }
     },
+    "nvidia--llama-nemotron-embed-1b": {
+      "id": "nvidia--llama-nemotron-embed-1b",
+      "name": "Llama Nemotron Embed 1B v2",
+      "family": "nemotron-embed",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-10-16",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 8192,
+        "output": 2048
+      },
+      "type": "embedding"
+    },
     "nvidia-nemotron-3-nano-30b-a3b": {
       "id": "nvidia-nemotron-3-nano-30b-a3b",
       "name": "nvidia-nemotron-3-nano-30b-a3b",
@@ -46026,7 +48549,8 @@
       "limit": {
         "context": 8192,
         "output": 2048
-      }
+      },
+      "type": "embedding"
     },
     "nvidia/llama-nemotron-embed-vl-1b-v2": {
       "id": "nvidia/llama-nemotron-embed-vl-1b-v2",
@@ -46109,7 +48633,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "nvidia/mistral-nemotron": {
       "id": "mistralai/mistral-nemotron",
@@ -48025,7 +50550,8 @@
         "input": 5,
         "output": 40,
         "cache_read": 1.25
-      }
+      },
+      "type": "image"
     },
     "openai-gpt-image-1.5": {
       "id": "openai-gpt-image-1.5",
@@ -48084,7 +50610,8 @@
       "cost": {
         "input": 8,
         "output": 30
-      }
+      },
+      "type": "image"
     },
     "openai-gpt-oss-120b": {
       "id": "openai-gpt-oss-120b",
@@ -48406,7 +50933,8 @@
       "limit": {
         "context": 800,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-3.5-turbo": {
       "id": "gpt-3.5-turbo",
@@ -49016,7 +51544,8 @@
       "cost": {
         "input": 1.25,
         "output": 5
-      }
+      },
+      "type": "transcription"
     },
     "openai/gpt-4o-search": {
       "id": "openai/gpt-4o-search",
@@ -49071,7 +51600,8 @@
       "cost": {
         "input": 2.5,
         "output": 10
-      }
+      },
+      "type": "transcription"
     },
     "openai/gpt-5": {
       "id": "gpt-5",
@@ -49246,7 +51776,8 @@
         "input": 10,
         "output": 10,
         "cache_read": 1.25
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-5-image-mini": {
       "id": "openai/gpt-5-image-mini",
@@ -49410,6 +51941,37 @@
         "input": 15,
         "output": 120
       }
+    },
+    "openai/gpt-5-search-api": {
+      "id": "gpt-5-search-api",
+      "name": "GPT-5 Search API",
+      "family": "gpt",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-10-14",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 272000,
+        "output": 100000
+      },
+      "cost": {
+        "input": 1.25,
+        "output": 10,
+        "cache_read": 0.125
+      },
+      "type": "chat"
     },
     "openai/gpt-5.1": {
       "id": "gpt-5.1",
@@ -50276,7 +52838,8 @@
         "input": 8,
         "output": 15,
         "cache_read": 2
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-5.4-mini": {
       "id": "gpt-5.4-mini",
@@ -51374,7 +53937,8 @@
       "cost": {
         "input": 2.5,
         "output": 10
-      }
+      },
+      "type": "chat"
     },
     "openai/gpt-audio-mini": {
       "id": "openai/gpt-audio-mini",
@@ -51404,7 +53968,8 @@
       "cost": {
         "input": 0.6,
         "output": 2.4
-      }
+      },
+      "type": "chat"
     },
     "openai/gpt-chat-latest": {
       "id": "openai/gpt-chat-latest",
@@ -51473,7 +54038,8 @@
         "context": 0,
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-image-1-mini": {
       "id": "openai/gpt-image-1-mini",
@@ -51497,7 +54063,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-image-1.5": {
       "id": "gpt-image-1.5",
@@ -51523,7 +54090,8 @@
         "context": 0,
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-image-2": {
       "id": "gpt-image-2",
@@ -51553,7 +54121,8 @@
         "input": 5,
         "output": 30,
         "cache_read": 1.25
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-image-2.5-flare": {
       "id": "gpt-image-2.5-flare",
@@ -51582,7 +54151,8 @@
         "input": 5,
         "output": 30,
         "cache_read": 1.25
-      }
+      },
+      "type": "image"
     },
     "openai/gpt-image-2.5-sunburst": {
       "id": "gpt-image-2.5-sunburst",
@@ -51611,7 +54181,58 @@
         "input": 5,
         "output": 30,
         "cache_read": 1.25
-      }
+      },
+      "type": "image"
+    },
+    "openai/gpt-image-2.6-flare": {
+      "id": "gpt-image-2-6-flare",
+      "name": "GPT Image 2.6 Flare",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "openai/gpt-image-2.6-sunburst": {
+      "id": "gpt-image-2-6-sunburst",
+      "name": "GPT Image 2.6 Sunburst",
+      "family": "gpt-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "image"
     },
     "openai/gpt-latest": {
       "id": "openai/gpt-latest",
@@ -51678,7 +54299,37 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "realtime"
+    },
+    "openai/gpt-live-transcribe": {
+      "id": "gpt-live-transcribe",
+      "name": "GPT-Live-Transcribe",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "transcription"
     },
     "openai/gpt-luna-latest": {
       "id": "openai/gpt-luna-latest",
@@ -51939,7 +54590,8 @@
         "input": 4,
         "output": 16,
         "cache_read": 0.4
-      }
+      },
+      "type": "realtime"
     },
     "openai/gpt-realtime-2": {
       "id": "openai/gpt-realtime-2",
@@ -51969,7 +54621,8 @@
         "input": 4,
         "output": 24,
         "cache_read": 0.4
-      }
+      },
+      "type": "realtime"
     },
     "openai/gpt-realtime-2.1": {
       "id": "gpt-realtime-2.1",
@@ -52016,7 +54669,8 @@
         "cache_read": 0.4,
         "input_audio": 32,
         "output_audio": 64
-      }
+      },
+      "type": "realtime"
     },
     "openai/gpt-realtime-mini": {
       "id": "openai/gpt-realtime-mini",
@@ -52046,7 +54700,8 @@
         "input": 0.6,
         "output": 2.4,
         "cache_read": 0.06
-      }
+      },
+      "type": "realtime"
     },
     "openai/gpt-realtime-whisper": {
       "id": "openai/gpt-realtime-whisper",
@@ -52069,7 +54724,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "openai/gpt-sol-latest": {
       "id": "openai/gpt-sol-latest",
@@ -52157,6 +54813,35 @@
         "cache_read": 0.2,
         "cache_write": 2.5
       }
+    },
+    "openai/gpt-transcribe": {
+      "id": "gpt-transcribe",
+      "name": "GPT-Transcribe",
+      "family": "gpt-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-07-28",
+      "temperature": true,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "transcription"
     },
     "openai/o1": {
       "id": "o1",
@@ -52619,7 +55304,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "openai/sora-2-pro": {
       "id": "openai/sora-2-pro",
@@ -52643,7 +55329,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "openai/text-embedding-3-large": {
       "id": "openai/text-embedding-3-large",
@@ -52671,7 +55358,8 @@
       "cost": {
         "input": 0.13,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "openai/text-embedding-3-small": {
       "id": "openai/text-embedding-3-small",
@@ -52699,7 +55387,8 @@
       "cost": {
         "input": 0.02,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "openai/text-embedding-ada-002": {
       "id": "openai/text-embedding-ada-002",
@@ -52727,7 +55416,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "openai/tts-1": {
       "id": "openai/tts-1",
@@ -52749,7 +55439,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "openai/tts-1-hd": {
       "id": "openai/tts-1-hd",
@@ -52771,7 +55462,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "openai/whisper-1": {
       "id": "openai/whisper-1",
@@ -52794,7 +55486,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "openai/whisper-large-v3": {
       "id": "whisper-large-v3",
@@ -52816,7 +55509,8 @@
       "limit": {
         "context": 448,
         "output": 4096
-      }
+      },
+      "type": "transcription"
     },
     "openai/whisper-large-v3-turbo": {
       "id": "whisper-large-v3-turbo",
@@ -52838,7 +55532,8 @@
       "limit": {
         "context": 448,
         "output": 448
-      }
+      },
+      "type": "transcription"
     },
     "openbmb/minicpm5-2b": {
       "id": "MiniCPM5-2B",
@@ -53433,7 +56128,8 @@
       "limit": {
         "context": 32000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "perplexity/pplx-embed-v1-4b": {
       "id": "perplexity/pplx-embed-v1-4b",
@@ -53454,7 +56150,8 @@
       "limit": {
         "context": 32000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "perplexity/sonar": {
       "id": "sonar",
@@ -55021,7 +57718,8 @@
       "cost": {
         "input": 0.5,
         "output": 2
-      }
+      },
+      "type": "image"
     },
     "qwen-image-2.0": {
       "id": "qwen-image-2.0",
@@ -55048,7 +57746,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "qwen-image-2.0-pro": {
       "id": "qwen-image-2.0-pro",
@@ -55075,7 +57774,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "qwen-long": {
       "id": "qwen-long",
@@ -55746,7 +58446,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "qwen/qwen-image-edit": {
       "id": "qwen/qwen-image-edit",
@@ -55774,7 +58475,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "qwen/qwen-long": {
       "id": "qwen/qwen-long",
@@ -56873,7 +59575,8 @@
       "cost": {
         "input": 0.01,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "qwen/qwen3-max": {
       "id": "qwen/qwen3-max",
@@ -59257,7 +61960,8 @@
       "cost": {
         "input": 0.035,
         "output": 0.035
-      }
+      },
+      "type": "transcription"
     },
     "qwen3-coder": {
       "id": "qwen3-coder",
@@ -59557,7 +62261,8 @@
       "cost": {
         "input": 0.04,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "qwen3-embedding-4b": {
       "id": "qwen3-embedding-4b",
@@ -59585,7 +62290,8 @@
       "cost": {
         "input": 0.1502,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "qwen3-embedding-8b": {
       "id": "Qwen3-Embedding-8B",
@@ -59612,7 +62318,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "qwen3-livetranslate-flash-realtime": {
       "id": "qwen3-livetranslate-flash-realtime",
@@ -59955,7 +62662,8 @@
       "cost": {
         "input": 0.12,
         "output": 0.12
-      }
+      },
+      "type": "reranking"
     },
     "qwen3-tts-voicedesign": {
       "id": "qwen3-tts-voicedesign",
@@ -59978,7 +62686,8 @@
       "limit": {
         "context": 32768,
         "output": 1
-      }
+      },
+      "type": "speech"
     },
     "qwen3-vl-235b-a22b": {
       "id": "qwen3-vl-235b-a22b",
@@ -61350,7 +64059,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v3": {
       "id": "recraft/recraft-v3",
@@ -61373,7 +64083,8 @@
       "limit": {
         "context": 512,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4": {
       "id": "recraft/recraft-v4",
@@ -61396,7 +64107,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4-pro": {
       "id": "recraft/recraft-v4-pro",
@@ -61419,7 +64131,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4.1": {
       "id": "recraft/recraft-v4.1",
@@ -61442,7 +64155,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4.1-flash": {
       "id": "recraft/recraft-v4.1-flash",
@@ -61464,7 +64178,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4.1-pro": {
       "id": "recraft/recraft-v4.1-pro",
@@ -61487,7 +64202,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4.1-utility": {
       "id": "recraft/recraft-v4.1-utility",
@@ -61510,7 +64226,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "recraft/recraft-v4.1-utility-pro": {
       "id": "recraft/recraft-v4.1-utility-pro",
@@ -61533,7 +64250,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "reka-ai/reka-edge-2603": {
       "id": "reka-ai/reka-edge-2603",
@@ -61909,7 +64627,8 @@
       "limit": {
         "context": 256,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "runwayml/runway-gen-4-turbo": {
       "id": "runwayml/runway-gen-4-turbo",
@@ -61933,7 +64652,8 @@
       "limit": {
         "context": 256,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "sakana/fugu": {
       "id": "fugu",
@@ -63196,6 +65916,91 @@
         "cache_read": 0
       }
     },
+    "sentence-transformers/all-minilm-l12-v2": {
+      "id": "mini_lm_l12_v2",
+      "name": "All-MiniLM-L12-v2",
+      "family": "text-embedding",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2021-08-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 128,
+        "input": 128,
+        "output": 384
+      },
+      "cost": {
+        "input": 0,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "sentence-transformers/all-minilm-l6-v2": {
+      "id": "all-mini-lm-l6-v2",
+      "name": "All-MiniLM-L6-v2",
+      "family": "minilm",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2021-08-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 256,
+        "output": 384
+      },
+      "cost": {
+        "input": 0.009,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "sentence-transformers/multi-qa-mpnet-base-dot-v1": {
+      "id": "multi-qa-mpnet-base-dot-v1",
+      "name": "Multi-QA-mpnet-base-dot-v1",
+      "family": "mpnet",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2021-08-23",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 512,
+        "output": 768
+      },
+      "cost": {
+        "input": 0.009,
+        "output": 0
+      },
+      "type": "embedding"
+    },
     "shisa-ai/shisa-v2-llama3.3-70b": {
       "id": "shisa-ai/shisa-v2-llama3.3-70b",
       "name": "Shisa V2 Llama 3.3 70B",
@@ -64166,6 +66971,56 @@
         }
       }
     },
+    "spacexai/grok-imagine-image": {
+      "id": "spacexai/grok-imagine-image",
+      "name": "Grok Imagine Image",
+      "family": "grok-imagine-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-01-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 16000,
+        "output": 0
+      },
+      "type": "image"
+    },
+    "spacexai/grok-imagine-image-2.0": {
+      "id": "spacexai/grok-imagine-image-2.0",
+      "name": "Grok Imagine Image 2.0",
+      "family": "grok-imagine-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-08-07",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 64000,
+        "output": 0
+      },
+      "type": "image"
+    },
     "spacexai/grok-imagine-video": {
       "id": "spacexai/grok-imagine-video",
       "name": "Grok Imagine",
@@ -64186,7 +67041,59 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
+    },
+    "spacexai/grok-imagine-video-1.5": {
+      "id": "spacexai/grok-imagine-video-1.5",
+      "name": "Grok Imagine Video 1.5",
+      "family": "grok-imagine-video",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-05-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 1024,
+        "output": 0
+      },
+      "type": "video"
+    },
+    "spacexai/grok-imagine-video-1.5-lite": {
+      "id": "spacexai/grok-imagine-video-1.5-lite",
+      "name": "Grok Imagine Video 1.5 Lite",
+      "family": "grok-imagine-video-lite",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-10-01",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 1024,
+        "output": 0
+      },
+      "type": "video"
     },
     "spacexai/grok-stt": {
       "id": "spacexai/grok-stt",
@@ -64208,7 +67115,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "spacexai/grok-tts": {
       "id": "spacexai/grok-tts",
@@ -64230,7 +67138,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "spacexai/grok-voice-think-fast-1.0": {
       "id": "spacexai/grok-voice-think-fast-1.0",
@@ -64329,7 +67238,8 @@
       "limit": {
         "context": 200,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "stable-diffusion-3.5-large": {
       "id": "stable-diffusion-3.5-large",
@@ -64356,7 +67266,8 @@
       "cost": {
         "input": 0.08,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "standardcompute": {
       "id": "standardcompute",
@@ -64968,7 +67879,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "stepaudio-2.5-asr": {
       "id": "stepaudio-2.5-asr",
@@ -64991,7 +67903,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "stepaudio-2.5-tts": {
       "id": "stepaudio-2.5-tts",
@@ -65014,7 +67927,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "stepfun-ai/gelab-zero-4b-preview": {
       "id": "stepfun-ai/gelab-zero-4b-preview",
@@ -65900,7 +68814,8 @@
       "cost": {
         "input": 0.13,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "text-embedding-3-small": {
       "id": "text-embedding-3-small",
@@ -65928,7 +68843,8 @@
       "cost": {
         "input": 0.02,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "text-embedding-ada-002": {
       "id": "text-embedding-ada-002",
@@ -65956,7 +68872,8 @@
       "cost": {
         "input": 0.1,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "text-max": {
       "id": "text-max",
@@ -66613,7 +69530,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "topaz/starlight-precise-2.6": {
       "id": "topaz/starlight-precise-2.6",
@@ -66634,7 +69552,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "topaz/wonder-3.5": {
       "id": "topaz/wonder-3.5",
@@ -66655,7 +69574,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "topazlabs-co/topazlabs": {
       "id": "topazlabs-co/topazlabs",
@@ -66678,7 +69598,8 @@
       "limit": {
         "context": 204,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "trendyol/asure-12b": {
       "id": "trendyol-asure-12b",
@@ -68090,7 +71011,37 @@
       "cost": {
         "input": 0.00462,
         "output": 0
-      }
+      },
+      "type": "transcription"
+    },
+    "voxtral-mini-3b-2507": {
+      "id": "voxtral-mini-3b-2507",
+      "name": "Voxtral Mini 3B 2507",
+      "family": "voxtral-mini",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": true,
+      "reasoning": false,
+      "release_date": "2025-07-15",
+      "temperature": true,
+      "tool_call": true,
+      "limit": {
+        "context": 32768,
+        "output": 32768
+      },
+      "cost": {
+        "input": 0.05,
+        "output": 0.05
+      },
+      "type": "transcription"
     },
     "voxtral-mini-latest": {
       "id": "voxtral-mini-latest",
@@ -68113,7 +71064,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "voxtral-mini-tts-latest": {
       "id": "voxtral-mini-tts-latest",
@@ -68136,7 +71088,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "speech"
     },
     "voxtral-small-24b-2507": {
       "id": "voxtral-small-24b-2507",
@@ -68244,7 +71197,8 @@
       "limit": {
         "context": 32000,
         "output": 32000
-      }
+      },
+      "type": "reranking"
     },
     "voyage/rerank-2.5-lite": {
       "id": "voyage/rerank-2.5-lite",
@@ -68267,7 +71221,8 @@
       "limit": {
         "context": 32000,
         "output": 32000
-      }
+      },
+      "type": "reranking"
     },
     "voyage/rerank-3": {
       "id": "voyage/rerank-3",
@@ -68289,7 +71244,8 @@
       "limit": {
         "context": 32000,
         "output": 32000
-      }
+      },
+      "type": "reranking"
     },
     "voyage/rerank-3-lite": {
       "id": "voyage/rerank-3-lite",
@@ -68311,7 +71267,8 @@
       "limit": {
         "context": 32000,
         "output": 32000
-      }
+      },
+      "type": "reranking"
     },
     "voyage/voyage-3-large": {
       "id": "voyage/voyage-3-large",
@@ -68334,7 +71291,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-3.5": {
       "id": "voyage/voyage-3.5",
@@ -68357,7 +71315,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-3.5-lite": {
       "id": "voyage/voyage-3.5-lite",
@@ -68380,7 +71339,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-4": {
       "id": "voyage/voyage-4",
@@ -68403,7 +71363,8 @@
       "limit": {
         "context": 32000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-4-large": {
       "id": "voyage/voyage-4-large",
@@ -68426,7 +71387,8 @@
       "limit": {
         "context": 32000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-4-lite": {
       "id": "voyage/voyage-4-lite",
@@ -68449,7 +71411,8 @@
       "limit": {
         "context": 32000,
         "output": 0
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-code-2": {
       "id": "voyage/voyage-code-2",
@@ -68472,7 +71435,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-code-3": {
       "id": "voyage/voyage-code-3",
@@ -68495,7 +71459,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-finance-2": {
       "id": "voyage/voyage-finance-2",
@@ -68518,7 +71483,8 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
     },
     "voyage/voyage-law-2": {
       "id": "voyage/voyage-law-2",
@@ -68541,7 +71507,176 @@
       "limit": {
         "context": 8192,
         "output": 1536
-      }
+      },
+      "type": "embedding"
+    },
+    "voyageai/rerank-2.5": {
+      "id": "voyage/rerank-2.5",
+      "name": "Voyage Rerank 2.5",
+      "family": "voyage-rerank",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-08-11",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "voyageai/rerank-2.5-lite": {
+      "id": "voyage/rerank-2.5-lite",
+      "name": "Voyage Rerank 2.5 Lite",
+      "family": "voyage-rerank-lite",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2025-08-11",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "voyageai/rerank-3": {
+      "id": "voyage/rerank-3",
+      "name": "Voyage Rerank 3",
+      "family": "voyage-rerank",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "voyageai/rerank-3-lite": {
+      "id": "voyage/rerank-3-lite",
+      "name": "Voyage Rerank 3 Lite",
+      "family": "voyage-rerank-lite",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-30",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "reranking"
+    },
+    "voyageai/voyage-4": {
+      "id": "voyage/voyage-4",
+      "name": "voyage-4",
+      "family": "voyage",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-01-15",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "voyageai/voyage-4-large": {
+      "id": "voyage/voyage-4-large",
+      "name": "voyage-4-large",
+      "family": "voyage-large",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-01-15",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "embedding"
+    },
+    "voyageai/voyage-4-lite": {
+      "id": "voyage/voyage-4-lite",
+      "name": "voyage-4-lite",
+      "family": "voyage-lite",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-01-15",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 32000,
+        "output": 0
+      },
+      "type": "embedding"
     },
     "wan2-2-t2v-a14b": {
       "id": "wan2-2-t2v-a14b",
@@ -68567,7 +71702,8 @@
       "cost": {
         "input": 0.6,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "wan2.7-image": {
       "id": "wan2.7-image",
@@ -68593,7 +71729,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "wan2.7-image-pro": {
       "id": "wan2.7-image-pro",
@@ -68619,7 +71756,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "wanx/wan-v2-6": {
       "id": "wanx/wan-v2-6",
@@ -68642,7 +71780,32 @@
       "limit": {
         "context": 400000,
         "output": 0
-      }
+      },
+      "type": "video"
+    },
+    "whisper-1": {
+      "id": "whisper-1",
+      "name": "Whisper",
+      "family": "whisper",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2023-03-01",
+      "temperature": true,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "transcription"
     },
     "whisper-large-v3": {
       "id": "whisper-large-v3",
@@ -68666,7 +71829,8 @@
       "limit": {
         "context": 0,
         "output": 8192
-      }
+      },
+      "type": "transcription"
     },
     "whisper-large-v3-turbo": {
       "id": "whisper-large-v3-turbo",
@@ -68689,7 +71853,8 @@
       "limit": {
         "context": 0,
         "output": 0
-      }
+      },
+      "type": "transcription"
     },
     "writer/palmyra-x4": {
       "id": "writer.palmyra-x4-v1:0",
@@ -69036,6 +72201,31 @@
       },
       "reasoning_options": []
     },
+    "x-ai/grok-imagine-image-2.0": {
+      "id": "x-ai/grok-imagine-image-2.0",
+      "name": "Grok Imagine Image 2.0",
+      "family": "grok-imagine-image",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-08-07",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 64000,
+        "output": 0
+      },
+      "type": "image"
+    },
     "x-ai/grok-latest": {
       "id": "x-ai/grok-latest",
       "name": "Grok Latest",
@@ -69075,6 +72265,54 @@
         "output": 6,
         "cache_read": 0.5
       }
+    },
+    "x-ai/grok-voice-stt-1.0": {
+      "id": "x-ai/grok-voice-stt-1.0",
+      "name": "Grok Voice STT 1.0",
+      "family": "grok-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-17",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 15000,
+        "output": 15000
+      },
+      "type": "transcription"
+    },
+    "x-ai/grok-voice-tts-1.0": {
+      "id": "x-ai/grok-voice-tts-1.0",
+      "name": "Grok TTS",
+      "family": "grok-tts",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-03-16",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 15000,
+        "output": 15000
+      },
+      "type": "speech"
     },
     "x-preview-f-free": {
       "id": "x-preview-f-free",
@@ -70137,7 +73375,8 @@
       "limit": {
         "context": 16000,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "xai/grok-imagine-image-2.0": {
       "id": "grok-imagine-image-2-0",
@@ -70165,7 +73404,8 @@
       "cost": {
         "input": 0,
         "output": 0
-      }
+      },
+      "type": "image"
     },
     "xai/grok-imagine-image-quality": {
       "id": "grok-imagine-image-quality",
@@ -70191,7 +73431,34 @@
       "limit": {
         "context": 16000,
         "output": 0
-      }
+      },
+      "type": "image"
+    },
+    "xai/grok-imagine-video": {
+      "id": "spacexai/grok-imagine-video",
+      "name": "Grok Imagine",
+      "family": "grok-imagine-video",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "video"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-01-28",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 0,
+        "output": 0
+      },
+      "type": "video"
     },
     "xai/grok-imagine-video-1.5": {
       "id": "grok-imagine-video-1.5",
@@ -70217,7 +73484,8 @@
       "limit": {
         "context": 1024,
         "output": 0
-      }
+      },
+      "type": "video"
     },
     "xai/grok-imagine-video-1.5-lite": {
       "id": "grok-imagine-video-1.5-lite",
@@ -70242,7 +73510,32 @@
       "limit": {
         "context": 1024,
         "output": 0
-      }
+      },
+      "type": "video"
+    },
+    "xai/grok-tts": {
+      "id": "spacexai/grok-tts",
+      "name": "Grok TTS",
+      "family": "grok-tts",
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "audio"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-03-16",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 15000,
+        "output": 15000
+      },
+      "type": "speech"
     },
     "xai/grok-voice-stt-1.0": {
       "id": "x-ai/grok-voice-stt-1.0",
@@ -70265,6 +73558,30 @@
         "context": 15000,
         "output": 15000
       }
+    },
+    "xai/grok-voice-transcribe-2.0": {
+      "id": "x-ai/grok-voice-stt-1.0",
+      "name": "Grok Voice STT 1.0",
+      "family": "grok-transcribe",
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "audio"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "open_weights": false,
+      "reasoning": false,
+      "release_date": "2026-09-17",
+      "temperature": false,
+      "tool_call": false,
+      "limit": {
+        "context": 15000,
+        "output": 15000
+      },
+      "type": "transcription"
     },
     "xai/grok-voice-tts-1.0": {
       "id": "x-ai/grok-voice-tts-1.0",
