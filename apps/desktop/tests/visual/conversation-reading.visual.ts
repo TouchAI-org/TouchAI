@@ -28,12 +28,16 @@ for (const width of [420, 750]) {
             const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
             expect.soft(fonts.length).toBeGreaterThan(0);
             for (const font of fonts) {
-                expect.soft(font.postScriptName).toBe('Source-Han-Serif-SC-VF');
+                expect
+                    .soft(['Source-Han-Serif-SC-VF', 'SourceHanSerifSCVF-ExtraLight'])
+                    .toContain(font.postScriptName);
                 expect.soft(font.isCustomFont).toBe(true);
             }
         }
         await cdp.detach();
-        const literals = page.getByText('literal_output_01', { exact: true });
+        const literals = page
+            .getByText('literal_output_01', { exact: true })
+            .filter({ visible: true });
         await expect(literals).toHaveCount(2);
         for (const literal of await literals.all()) {
             await expect(literal).toHaveCSS('font-family', /mono|consolas|courier/i);

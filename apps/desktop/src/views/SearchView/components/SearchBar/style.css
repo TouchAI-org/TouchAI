@@ -3,14 +3,11 @@
 .search-bar-container {
     --search-input-font-size: var(--text-xl);
     --search-input-line-height: calc(var(--spacing) * 8);
-    --search-input-optical-rise: calc(var(--spacing) / 4);
 }
 
 .search-bar-editor-host {
     max-height: calc(var(--search-input-line-height) * 7 + var(--spacing) * 2);
-    /* The system font's ink sits slightly below the center of its line box. */
-    padding-block: calc(var(--spacing) - var(--search-input-optical-rise))
-        calc(var(--spacing) + var(--search-input-optical-rise));
+    padding-block: var(--spacing);
 }
 
 :deep(.tiptap) {
@@ -141,6 +138,7 @@
     max-width: 100%;
     align-items: center;
     font-size: inherit;
+    font-family: inherit;
     line-height: inherit;
     vertical-align: baseline;
     margin: 0;
@@ -150,7 +148,6 @@
 /* Use the surrounding font's baseline even when the thumbnail is taller than the text. */
 :deep([data-attachment-tag])::before {
     content: '\200b';
-    line-height: normal;
 }
 
 :deep([data-attachment-tag])::before,

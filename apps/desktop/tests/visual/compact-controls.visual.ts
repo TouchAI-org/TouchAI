@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(60_000);
 
+test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
 for (const width of [420, 750]) {
     test(`user given a ${width}px question panel when choosing by keyboard then can complete the question beside the compact input`, async ({
         page,
@@ -105,6 +109,9 @@ for (const width of [420, 750]) {
             await editor.press('Control+End');
             const panel = page.locator('[data-slot="result-panel"]');
             await expect(panel).toBeVisible();
+            const row = panel.locator('[data-slot="result-item"]').first();
+            await expect(row).toBeVisible();
+            await page.evaluate(() => document.fonts.ready);
             const surface = page.getByTestId('compact-controls');
             const input = page.getByTestId('search-bar');
             const bounds = (await panel.boundingBox())!;
@@ -115,7 +122,6 @@ for (const width of [420, 750]) {
             expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(composer.y);
             expect(bounds.y + bounds.height).toBeLessThanOrEqual(composer.y + 1);
             expect(bounds.y).toBeGreaterThan(outer.y);
-            const row = panel.locator('[data-slot="result-item"]').first();
             expect(
                 await row.evaluate((element) => {
                     const rect = element.getBoundingClientRect();
@@ -153,12 +159,14 @@ for (const width of [420, 750]) {
         expect(joinedSurface.overlap).toBeGreaterThanOrEqual(0);
         expect(joinedSurface.overlap).toBeLessThanOrEqual(1);
         const code = dialog.locator('[data-slot="code-surface"]');
-        const size = await code.evaluate((element) => ({
+        const body = dialog.locator('[data-scroll-fade]');
+        const size = await body.evaluate((element) => ({
             visible: element.clientHeight,
             total: element.scrollHeight,
         }));
-        expect(size.visible).toBeLessThanOrEqual(80);
         expect(size.total).toBeGreaterThan(size.visible);
+        await expect(code).toHaveCSS('overflow-y', 'visible');
+        await expect(body).toHaveCSS('scrollbar-width', 'none');
         await expect(dialog.getByRole('button', { name: '取消' })).toBeVisible();
         await expect(dialog.getByRole('button', { name: '允许' })).toBeVisible();
         await expect(dialog.locator('h3')).toHaveCSS('font-size', '15px');
@@ -171,10 +179,16 @@ for (const width of [420, 750]) {
         await page
             .getByTestId('compact-controls')
             .screenshot({ path: testInfo.outputPath(`approval-${width}.png`) });
-        await code.evaluate((element) => {
+        const approveBeforeScroll = await dialog
+            .getByRole('button', { name: '允许' })
+            .boundingBox();
+        await body.evaluate((element) => {
             element.scrollTop = element.scrollHeight;
         });
-        await expect.poll(() => code.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        expect(await dialog.getByRole('button', { name: '允许' }).boundingBox()).toEqual(
+            approveBeforeScroll
+        );
         await dialog.focus();
         await page.keyboard.press('Enter');
         await expect(page.locator('output')).toHaveText('approved');
@@ -353,34 +367,41 @@ for (const width of [420, 750]) {
     });
 }
 
-test('user attaching an image keeps the composer on the same line instead of growing it', async ({
-    page,
-}) => {
-    await page.setViewportSize({ width: 798, height: 400 });
+for (const font of ['system', 'Arial']) {
+    test(`user given the ${font} input font when attaching an image keeps the composer on the same line instead of growing it`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 798, height: 400 });
 
-    const measureComposer = async (story: string) => {
-        await page.goto(
-            `/iframe.html?id=views-searchview-compact-controls--${story}&viewMode=story`
-        );
-        const host = page.getByTestId('search-editor-host');
-        await host.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        return host.evaluate((element) => {
-            const line = element.querySelector('.tiptap p')!;
-            const tag = element.querySelector('[data-attachment-tag]');
-            return {
-                host: Math.round(element.getBoundingClientRect().height),
-                line: Math.round(line.getBoundingClientRect().height),
-                tag: tag ? Math.round(tag.getBoundingClientRect().height) : null,
-            };
-        });
-    };
+        const measureComposer = async (story: string) => {
+            await page.goto(
+                `/iframe.html?id=views-searchview-compact-controls--${story}&viewMode=story`
+            );
+            const host = page.getByTestId('search-editor-host');
+            await host.waitFor();
+            if (font !== 'system') {
+                await host.locator('.tiptap').evaluate((element, family) => {
+                    (element as HTMLElement).style.fontFamily = family;
+                }, font);
+            }
+            await page.evaluate(() => document.fonts.ready);
+            return host.evaluate((element) => {
+                const line = element.querySelector('.tiptap p')!;
+                const tag = element.querySelector('[data-attachment-tag]');
+                return {
+                    host: Math.round(element.getBoundingClientRect().height),
+                    line: Math.round(line.getBoundingClientRect().height),
+                    tag: tag ? Math.round(tag.getBoundingClientRect().height) : null,
+                };
+            });
+        };
 
-    const empty = await measureComposer('caret');
-    const draft = await measureComposer('image-draft');
+        const empty = await measureComposer('caret');
+        const draft = await measureComposer('image-draft');
 
-    expect(draft.line).toBe(empty.line);
-    expect(draft.host).toBe(empty.host);
-    expect(draft.tag).not.toBeNull();
-    expect(draft.tag!).toBeLessThanOrEqual(draft.line);
-});
+        expect(draft.line).toBe(empty.line);
+        expect(draft.host).toBe(empty.host);
+        expect(draft.tag).not.toBeNull();
+        expect(draft.tag!).toBeLessThanOrEqual(draft.line);
+    });
+}

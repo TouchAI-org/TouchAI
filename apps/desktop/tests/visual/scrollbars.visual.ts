@@ -107,7 +107,14 @@ for (const width of [420, 750]) {
         await picker.hover();
         expect(
             await picker.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar').width)
-        ).toBe('11px');
+        ).toBe('0px');
+        expect(
+            await picker.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth)
+        ).toBe(0);
+        await page.keyboard.press('End');
+        const lastOption = picker.getByRole('option').last();
+        await expect(lastOption).toBeFocused();
+        await expect(lastOption).toBeInViewport();
         await picker.screenshot({ path: testInfo.outputPath('select.png') });
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Open settings dialog' }).click();

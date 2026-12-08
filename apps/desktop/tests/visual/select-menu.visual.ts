@@ -81,6 +81,7 @@ for (const width of [420, 750]) {
 test('user opens a menu near the window edge and can scroll to the last option without a one-sided gutter', async ({
     page,
 }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 420, height: 175 });
     await page.goto('/iframe.html?id=views-settings-controls--select-fields&viewMode=story');
     const trigger = page.getByRole('combobox', { name: 'Provider', exact: true });

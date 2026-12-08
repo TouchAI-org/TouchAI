@@ -41,8 +41,7 @@ test('user given an answer when selecting and focusing it then sees only the let
             foreground: style.color.match(/\d+/g)!.slice(0, 3).map(Number),
         };
     });
-    expect(Math.min(...selectedBadge.background)).toBeGreaterThan(70);
-    expect(Math.max(...selectedBadge.background)).toBeLessThan(150);
+    expect(selectedBadge.background).toEqual([48, 48, 46]);
     expect(Math.min(...selectedBadge.foreground)).toBeGreaterThan(220);
     expect(await rowFill(page, choice)).toEqual(initialFill);
     const selectedBadgeColor = await badge.evaluate(

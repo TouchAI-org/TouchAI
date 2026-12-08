@@ -244,6 +244,7 @@ for (const width of [420, 750]) {
     test(`user given a conversation at ${width}px when reading and scrolling then sees aligned edges without an outer scrollbar`, async ({
         page,
     }, testInfo) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.setViewportSize({ width: width + 48, height: 760 });
         await page.goto(
             '/iframe.html?id=views-searchview-conversation-layout--scrolling&viewMode=story'
@@ -299,12 +300,17 @@ for (const width of [420, 750]) {
         await viewport.focus();
         await page.keyboard.press('Home');
         await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
-        await page.keyboard.press('PageDown');
+        await expect(viewport).toBeFocused();
+        await viewport.press('PageDown');
         await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
         await expectHiddenScrollbar();
 
         const code = card.locator('.code-editor-container').first();
         await code.scrollIntoViewIfNeeded();
+        await expect(code.locator('diffs-container')).toBeAttached();
+        await expect
+            .poll(() => code.evaluate((el) => el.scrollWidth - el.clientWidth))
+            .toBeGreaterThan(0);
         await code.hover();
         await expect
             .poll(() =>
