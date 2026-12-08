@@ -24,6 +24,7 @@
         y: number;
         items: ContextMenuItem[];
         menuId: string;
+        boundary?: Element | null;
     }>();
 
     const emit = defineEmits<{
@@ -87,8 +88,12 @@
         </DropdownMenuTrigger>
         <DropdownMenuContent
             :side-offset="2"
+            :collision-boundary="boundary ?? []"
+            :collision-padding="8"
+            prioritize-position
             align="start"
-            class="min-w-40 py-1 font-serif"
+            class="min-w-40 overflow-y-auto py-1 font-serif"
+            :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
             :data-context-menu-id="menuId"
             @animationend="handleAnimationEnd"
         >

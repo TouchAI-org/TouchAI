@@ -330,9 +330,7 @@ fn apply_window_regions_impl<R: Runtime>(
         raw_window_handle::RawWindowHandle::Win32(handle) => HWND(handle.hwnd.get() as _),
         _ => return Err("Search window does not have a Win32 handle".to_string()),
     };
-    let scale_factor = window
-        .scale_factor()
-        .map_err(|error| format!("Failed to read search window scale factor: {error}"))?;
+    let scale_factor = super::search_host::search_renderer_scale_factor(window)?;
 
     unsafe {
         let mut client_rect = RECT::default();

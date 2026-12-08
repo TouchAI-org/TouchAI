@@ -979,6 +979,7 @@ fn refresh_host_if_needed(
             && expected_target_frame.x == inspected.target_frame.x
             && expected_target_frame.y == inspected.target_frame.y);
     if phase == SearchSurfacePhase::Visible
+        && !inspected.scale_mismatch
         && same_scale_factor
         && same_current_size
         && same_target_size
@@ -990,7 +991,12 @@ fn refresh_host_if_needed(
             return HostRefreshOutcome::Current;
         }
     }
-    if same_scale_factor && same_current_size && same_target_size && accepted_position {
+    if !inspected.scale_mismatch
+        && same_scale_factor
+        && same_current_size
+        && same_target_size
+        && accepted_position
+    {
         let accepted = match phase {
             SearchSurfacePhase::Preparing | SearchSurfacePhase::Activating => {
                 state.pending_preparation.as_mut()
@@ -1005,7 +1011,8 @@ fn refresh_host_if_needed(
         return HostRefreshOutcome::Current;
     }
 
-    let host_facts_changed = expected_physical_viewport != inspected.frame
+    let host_facts_changed = inspected.scale_mismatch
+        || expected_physical_viewport != inspected.frame
         || (expected_scale_factor - inspected.scale_factor).abs() >= 0.000_001
         || expected_target_frame != inspected.target_frame;
     if !host_facts_changed {
@@ -1122,7 +1129,7 @@ fn prepare_host<R: Runtime>(
         height: 1040,
     };
     Ok(PreparedSearchHost {
-        changed: false,
+        scale_mismatch: false,
         frame,
         target_frame: frame,
         scale_factor: 1.25,
@@ -1645,7 +1652,7 @@ mod tests {
         scale_factor: f64,
     ) -> PreparedSearchHost {
         PreparedSearchHost {
-            changed: actual_width != target_width,
+            scale_mismatch: false,
             frame: host_frame(actual_width),
             target_frame: host_frame(target_width),
             scale_factor,
@@ -1729,7 +1736,7 @@ mod tests {
     fn user_gets_a_republished_preparation_when_the_refresh_finds_an_unchanged_frame() {
         let (mut state, old_preparation) = preparing_surface_state();
         let unchanged = PreparedSearchHost {
-            changed: false,
+            scale_mismatch: false,
             frame: host_frame(1920),
             target_frame: host_frame(1920),
             scale_factor: 1.25,
@@ -1854,7 +1861,7 @@ mod tests {
     fn user_gets_a_rebuilt_host_when_the_refresh_finds_a_changed_frame() {
         let (mut state, _preparation) = preparing_surface_state();
         let resized = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: host_frame(1918),
             target_frame: host_frame(1918),
             scale_factor: 1.25,
@@ -1875,7 +1882,7 @@ mod tests {
             host_refresh_answer(
                 &mut hidden,
                 PreparedSearchHost {
-                    changed: false,
+                    scale_mismatch: false,
                     frame: host_frame(1920),
                     target_frame: host_frame(1920),
                     scale_factor: 1.25,
@@ -1889,7 +1896,7 @@ mod tests {
     fn host_fact_mismatch_refreshes_preparing_transaction_and_invalidates_old_ack() {
         let (mut state, old_preparation) = preparing_surface_state();
         let inspected = PreparedSearchHost {
-            changed: false,
+            scale_mismatch: false,
             frame: host_frame(1918),
             target_frame: host_frame(1918),
             scale_factor: 1.25,
@@ -1914,7 +1921,7 @@ mod tests {
     fn matching_pending_host_facts_do_not_refresh_before_commit() {
         let (mut state, preparation) = preparing_surface_state();
         let inspected = PreparedSearchHost {
-            changed: false,
+            scale_mismatch: false,
             frame: host_frame(1920),
             target_frame: host_frame(1920),
             scale_factor: 1.25,
@@ -1940,7 +1947,7 @@ mod tests {
             height: 1040,
         };
         let inspected = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: moved_frame,
             target_frame: host_frame(1920),
             scale_factor: 1.25,
@@ -1971,7 +1978,7 @@ mod tests {
             height: 1040,
         };
         let inspected = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: moved_frame,
             target_frame: host_frame(1920),
             scale_factor: 1.25,
@@ -1995,7 +2002,7 @@ mod tests {
     fn visible_resize_commit_rebases_active_host_without_starting_preparation() {
         let mut state = visible_surface_state();
         let resized_host = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: PhysicalHostFrame {
                 x: -1800,
                 y: 32,
@@ -2034,7 +2041,7 @@ mod tests {
     fn user_gets_a_new_region_preparation_when_the_desktop_origin_changes() {
         let mut state = visible_surface_state();
         let inspected = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: host_frame(1920),
             target_frame: PhysicalHostFrame {
                 x: -3840,
@@ -2062,7 +2069,7 @@ mod tests {
             height: 1500,
         };
         let inspected = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: resized_frame,
             target_frame: host_frame(1920),
             scale_factor: 1.25,
@@ -2081,7 +2088,7 @@ mod tests {
     fn pending_scale_fact_mismatch_refreshes_before_commit() {
         let (mut state, old_preparation) = preparing_surface_state();
         let inspected = PreparedSearchHost {
-            changed: false,
+            scale_mismatch: false,
             frame: host_frame(1920),
             target_frame: host_frame(1920),
             scale_factor: 1.5,
@@ -2093,6 +2100,29 @@ mod tests {
         ));
         assert_eq!(state.protocol.phase(), SearchSurfacePhase::PreparingHost);
         assert!(state.protocol.region_applied(old_preparation, 11).is_none());
+    }
+
+    #[test]
+    fn user_given_a_changed_host_dpi_when_panel_dpi_stays_the_same_then_refreshes_renderer_compensation(
+    ) {
+        let mut state = visible_surface_state();
+        let frame = state
+            .active_preparation
+            .as_ref()
+            .unwrap()
+            .payload
+            .physical_viewport;
+        let inspected = PreparedSearchHost {
+            scale_mismatch: true,
+            frame,
+            target_frame: frame,
+            scale_factor: 1.25,
+        };
+        assert!(matches!(
+            refresh_host_if_needed(&mut state, inspected),
+            HostRefreshOutcome::Refreshed { .. }
+        ));
+        assert_eq!(state.protocol.phase(), SearchSurfacePhase::PreparingHost);
     }
 
     #[test]
@@ -2122,7 +2152,7 @@ mod tests {
         let accepted_host = prepared_host(1920, 1920, 1.25);
         let (mut state, old_preparation) = preparing_surface_state_from_host(accepted_host);
         let inspected = PreparedSearchHost {
-            changed: true,
+            scale_mismatch: false,
             frame: PhysicalHostFrame {
                 x: -1800,
                 y: 32,

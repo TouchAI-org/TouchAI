@@ -81,6 +81,7 @@ const {
         },
         windowScaleMock: {
             emit(scaleFactor: number, size = { width: 2560, height: 1440 }) {
+                vi.stubGlobal('devicePixelRatio', scaleFactor);
                 scaleChangedListener?.({ payload: { scaleFactor, size } });
             },
             reset() {
@@ -153,6 +154,8 @@ function createWindowState(
         currentHeight: number;
         heightMode: SearchWindowHeightMode;
         monitorHost: boolean;
+        rendererScaleFactor: number;
+        physicalPanelCenter: { x: number; y: number };
     }> = {}
 ) {
     return {
@@ -1170,14 +1173,21 @@ describe('useSearchWindowResize', () => {
         expect(mounted.result.cardHeight.value).toBe(320);
 
         await mounted.result.commitLogicalPanelResize();
-        expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledTimes(1);
         expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledWith(
             expect.objectContaining({
                 to: { width: 760, height: 320 },
                 physicalOrigin: { x: 10, y: 20 },
                 placement: 'preserve-origin',
+                deferScale: true,
             })
         );
+        expect(lastCommit()).toMatchObject({
+            from: { width: 760, height: 320 },
+            to: { width: 760, height: 320 },
+            auto: true,
+            respectManualOverride: true,
+        });
+        expect(lastCommit().deferScale).not.toBe(true);
 
         nativeMock.window.commitSearchPanelResize.mockClear();
         mounted.result.beginLogicalPanelResize();
@@ -1237,6 +1247,82 @@ describe('useSearchWindowResize', () => {
         expect((Number.parseFloat(style.left) + 375) * 1.5).toBeCloseTo(1060);
         expect((Number.parseFloat(style.top) + 30) * 1.5).toBeCloseTo(580);
         mounted.unmount();
+    });
+
+    it('user given mixed DPI displays when dragging across them then keeps logical size and physical centre without a native DPI event', async () => {
+        const { mounted } = await mount();
+        await flushLifecycle();
+        try {
+            await mounted.result.beginPanelDrag();
+            mounted.result.movePanelDrag(1920, 40);
+            const state = createWindowState({ rendererScaleFactor: 2 });
+            nativeMock.window.commitSearchPanelResize.mockResolvedValue(state);
+            nativeMock.window.getSearchWindowState.mockResolvedValue(state);
+            currentMonitorMock.mockResolvedValue({
+                scaleFactor: 2,
+                workArea: { position: { x: 1920, y: 0 }, size: { width: 3840, height: 2160 } },
+            });
+            vi.stubGlobal('innerWidth', 2880);
+            vi.stubGlobal('innerHeight', 1080);
+            await mounted.result.endPanelDrag(false);
+
+            const style = mounted.result.panelStyle.value;
+            expect(style.width).toBe('750px');
+            expect(style.height).toBe('60px');
+            expect((Number.parseFloat(style.left) + 375) * 2).toBeCloseTo(2880);
+            expect((Number.parseFloat(style.top) + 30) * 2).toBeCloseTo(580);
+            await mounted.result.toggleMaximize();
+            expect(mounted.result.panelStyle.value).toMatchObject({
+                left: '960px',
+                width: '1920px',
+                height: '1080px',
+            });
+            await mounted.result.toggleMaximize();
+            expect(mounted.result.panelStyle.value).toMatchObject(style);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user given a desktop-wide host when first opening on a secondary monitor then sees the panel on that monitor', async () => {
+        vi.stubGlobal('innerWidth', 2880);
+        vi.stubGlobal('innerHeight', 1080);
+        nativeMock.window.getSearchWindowState.mockResolvedValue(
+            createWindowState({
+                rendererScaleFactor: 2,
+                physicalPanelCenter: { x: 3840, y: 1080 },
+            })
+        );
+        currentMonitorMock.mockImplementation(async (x?: number) =>
+            x === 3840
+                ? { workArea: { position: { x: 1920, y: 0 }, size: { width: 3840, height: 2160 } } }
+                : { workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } } }
+        );
+        const { mounted } = await mount();
+        try {
+            await flushLifecycle();
+            const style = mounted.result.panelStyle.value;
+            expect((Number.parseFloat(style.left) + 375) * 2).toBe(3840);
+            expect((Number.parseFloat(style.top) + 30) * 2).toBe(1080);
+        } finally {
+            mounted.unmount();
+        }
+    });
+
+    it('user given a dragged panel when its response grows then keeps the same screen centre for monitor selection', async () => {
+        const { mounted } = await mount();
+        try {
+            await flushLifecycle();
+            await mounted.result.beginPanelDrag();
+            mounted.result.movePanelDrag(100, 40);
+            await mounted.result.endPanelDrag(false);
+            await mounted.result.playSessionExpandAnimation(290);
+            const commit = lastCommit();
+            expect(commit.physicalOrigin.x + 96 + commit.to.width / 2).toBe(1060);
+            expect(commit.physicalOrigin.y + 96 + commit.to.height / 2).toBe(580);
+        } finally {
+            mounted.unmount();
+        }
     });
 
     it('user restores with the new default width after changing it while maximized', async () => {

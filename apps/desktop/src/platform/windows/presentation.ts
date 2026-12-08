@@ -34,7 +34,8 @@ export function createNativeWindowPresentation() {
                 const { width, height } = await current.innerSize();
                 return { width, height };
             },
-            scaleFactor: () => current.scaleFactor(),
+            // DOM measurements use CSS pixels, including monitor-compensating WebView zoom.
+            scaleFactor: async () => window.devicePixelRatio,
             currentMonitor: async (physicalPoint?: { x: number; y: number }) => {
                 const pointedMonitor = physicalPoint
                     ? await monitorFromPoint(physicalPoint.x, physicalPoint.y)
@@ -57,10 +58,24 @@ export function createNativeWindowPresentation() {
                 current.onMoved(({ payload }) =>
                     listener({ payload: { x: payload.x, y: payload.y } })
                 ),
-            onScaleChanged: (listener: (event: { payload: { scaleFactor: number } }) => void) =>
-                current.onScaleChanged(({ payload }) =>
-                    listener({ payload: { scaleFactor: payload.scaleFactor } })
-                ),
+            onScaleChanged: async (
+                listener: (event: { payload: { scaleFactor: number } }) => void
+            ) => {
+                let previous = window.devicePixelRatio;
+                const changed = () => {
+                    const scaleFactor = window.devicePixelRatio;
+                    if (scaleFactor === previous) return;
+                    previous = scaleFactor;
+                    listener({ payload: { scaleFactor } });
+                };
+                const stopNative = await current.onScaleChanged(changed);
+                // A stationary HWND emits no native DPI event when its WebView zoom changes.
+                window.addEventListener('resize', changed);
+                return () => {
+                    stopNative();
+                    window.removeEventListener('resize', changed);
+                };
+            },
             ...native.window,
             registerGlobalShortcut: (shortcut: string) =>
                 native.shortcut.registerGlobalShortcut(shortcut),

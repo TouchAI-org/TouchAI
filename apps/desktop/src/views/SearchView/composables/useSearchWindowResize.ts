@@ -118,6 +118,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const panelLeft = ref<number | null>(null);
     const isPanelDragging = ref(false);
     const hostOrigin = ref({ x: 0, y: 0 });
+    let nativePanelCenter: { x: number; y: number } | undefined;
     const visibleViewport = computed(() =>
         resolveVisibleSearchViewport({
             viewportWidth: viewportWidth.value,
@@ -564,12 +565,16 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             : 1;
     }
 
-    function rebaseHost(origin: { x: number; y: number }, nextScale = scaleFactor()) {
+    function rebaseHost(
+        origin: { x: number; y: number },
+        nextScale = scaleFactor(),
+        nextWidth = currentWidth.value || options.defaultSize.value.width
+    ) {
         const previousScale = scaleFactor();
         const width = currentWidth.value || options.defaultSize.value.width;
         if (panelLeft.value !== null) {
             const center = hostOrigin.value.x + (panelLeft.value + width / 2) * previousScale;
-            panelLeft.value = (center - origin.x) / nextScale - width / 2;
+            panelLeft.value = (center - origin.x) / nextScale - nextWidth / 2;
         }
         if (panelCenterY.value !== null) {
             const center = hostOrigin.value.y + panelCenterY.value * previousScale;
@@ -589,7 +594,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         displayScaleFactor.value = nextScale;
     }
 
-    function logicalPanelOrigin() {
+    function logicalPanelOrigin(height = currentHeight.value) {
         const style = settledPanelStyle.value;
         return {
             x: Math.round(
@@ -598,7 +603,8 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             ),
             y: Math.round(
                 hostOrigin.value.y +
-                    Number.parseFloat(style.top) * scaleFactor() -
+                    (Number.parseFloat(style.top) + (currentHeight.value - height) / 2) *
+                        scaleFactor() -
                     SEARCH_WINDOW_TOP_INSET
             ),
         };
@@ -615,6 +621,12 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     }
 
     function applyState(state: Awaited<ReturnType<typeof searchWindow.commitSearchPanelResize>>) {
+        nativePanelCenter = state.physicalPanelCenter;
+        const nextScale = state.rendererScaleFactor ?? scaleFactor();
+        if (nextScale !== scaleFactor()) {
+            rebaseHost(hostOrigin.value, nextScale, state.currentWidth);
+            notifyHostViewportChange();
+        }
         currentWidth.value = state.currentWidth;
         searchWindowHeightMode.value = state.heightMode;
         monitorHost.value = state.monitorHost;
@@ -715,7 +727,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                                       ),
                                   respectManualOverride,
                                   placement,
-                                  physicalOrigin: logicalPanelOrigin(),
+                                  physicalOrigin: logicalPanelOrigin(target),
                               });
                         if (!isCurrentGeometry(generation)) return false;
                         applyState(state);
@@ -944,7 +956,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             const [monitor, position] = await Promise.all([
                 currentWindow.currentMonitor(
                     panelLeft.value === null
-                        ? undefined
+                        ? nativePanelCenter
                         : {
                               x:
                                   hostOrigin.value.x +
@@ -1444,6 +1456,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                 to: size,
                 physicalOrigin: physicalOrigin ? physicalOrigin : undefined,
                 placement: 'preserve-origin',
+                deferScale: true,
             });
             if (!isCurrentGeometry(start.generation)) return;
             if (physicalOrigin) {
@@ -1465,6 +1478,19 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         if (!start) return;
         await enqueueGeometry(start.generation, async () => {
             if (logicalPanelResizeStart === start) {
+                if (start.regionPrepared) {
+                    const size = { width: currentWidth.value, height: currentHeight.value };
+                    const state = await searchWindow.commitSearchPanelResize({
+                        from: size,
+                        to: size,
+                        auto: true,
+                        respectManualOverride: true,
+                        physicalOrigin: logicalPanelOrigin(),
+                        placement: 'preserve-origin',
+                    });
+                    if (!isCurrentGeometry(start.generation)) return;
+                    applyState(state);
+                }
                 retainedConversationHeight = 0;
                 logicalPanelResizeStart = null;
                 isLogicalPanelResizing.value = false;
