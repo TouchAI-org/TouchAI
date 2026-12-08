@@ -1,0 +1,1472 @@
+---
+import IconSprite from './IconSprite.astro';
+import ConceptSection from './concepts/ConceptSection.astro';
+import AltSpaceSection from './AltSpaceSection.astro';
+import HeroConcept from './concepts/HeroConcept.astro';
+import ConceptSwitch from './concepts/ConceptSwitch.astro';
+import PrivacyVisual from './privacy/PrivacyVisual.astro';
+import KeyboardFlowWindow from './desktop/KeyboardFlowWindow.vue';
+import SceneApproval from './desktop/SceneApproval.vue';
+import { getProductScenes, renderProductConversation } from '../data/productScenes';
+import { tr, htmlLang, homePath, type Lang } from '../i18n/site';
+import heroFontUrl from '../assets/fonts/touchai-hero.woff2?url';
+// The desktop app's own styles for the vendored components, scoped to .tai-ui (scripts/build-desktop-ui-css.mjs).
+import '../vendor/desktop/desktop-ui.generated.css';
+import '../styles/site.css';
+import '../styles/site-dark.generated.css';
+import '../styles/theme-dark.css';
+
+interface Props {
+    /** zh at /, en at /en/ (concept pages stay Chinese). */
+    lang?: Lang;
+    /**
+     * Review-only prototypes (noindex, unlinked): /concepts/a|b|c|ac for Alt Space,
+     * /concepts/hero-1|2|3 for three first-screen options, /concepts/privacy-1|2|3 for three
+     * scene-05 privacy visuals, each on an otherwise identical page.
+     */
+    concept?:
+        | 'a'
+        | 'b'
+        | 'c'
+        | 'ac'
+        | 'hero-1'
+        | 'hero-2'
+        | 'hero-3'
+        | 'privacy-1'
+        | 'privacy-2'
+        | 'privacy-3';
+}
+const { concept, lang = 'zh' } = Astro.props;
+const t = tr(lang);
+const productScenes = getProductScenes(lang);
+const en = lang === 'en';
+const heroVariant = concept?.startsWith('hero-') ? (Number(concept.slice(5)) as 1 | 2 | 3) : 0;
+// The main page uses concept 1 (你的电脑 / 云端看到的模糊块).
+const privacyConcept = concept?.startsWith('privacy-')
+    ? (Number(concept.slice(8)) as 1 | 2 | 3)
+    : 0;
+const privacyVariant = privacyConcept || 1;
+const reviewSwitch = heroVariant > 0 || privacyConcept > 0;
+
+const CLARITY_ID = import.meta.env.PUBLIC_CLARITY_ID ?? '';
+const ANALYTICS_ENDPOINT = import.meta.env.PUBLIC_ANALYTICS_ENDPOINT ?? '';
+const siteUrl = 'https://touch-ai.org/';
+const repoPath = 'TouchAI-org/TouchAI';
+const repoUrl = `https://github.com/${repoPath}`;
+const releasesUrl = `${repoUrl}/releases`;
+const betaReleaseUrl = `${releasesUrl}/tag/v1.3.0-beta.5`;
+const repoApiUrl = `https://api.github.com/repos/${repoPath}`;
+const titleZh = t('TouchAI：搜索、资料与 AI，一触即达', 'TouchAI — Search, knowledge and AI at a touch');
+const descriptionZh =
+    t('TouchAI 是开源的桌面 AI 助手。一键唤起，搜索文件与网页，结合知识库资料提问；可开启本地隐私保护，自选模型，管理自己的数据。', 'TouchAI is an open-source desktop AI assistant. Summon it with one shortcut, search your files and the web, ask questions grounded in your own knowledge base, mask personal data on-device before it leaves, and bring the models you prefer.');
+const socialTitle = t('TouchAI — AI，一触即达', 'TouchAI — AI, one touch away');
+const socialDescription =
+    t('搜索有出处，资料能复用，隐私由你掌握。TouchAI 把文件、网页、知识库和 AI 放进桌面上的同一个入口。', 'Answers with sources, knowledge you can reuse, privacy you control. TouchAI brings your files, the web, your knowledge base and AI into one place on your desktop.');
+const keywords =
+    t('TouchAI, desktop AI agent, AI desktop assistant, productivity agent, AI 助手, 桌面 AI, 桌面效率工具, 触控 AI, 自动化工作流, 本地桌面助手, Alt Space, 桌面 Agent', 'TouchAI, desktop AI agent, AI desktop assistant, productivity agent, open-source AI assistant, Alt Space, on-device privacy, bring your own key, AI search with citations');
+const pageUrl = `${siteUrl}${homePath(lang).slice(1)}`;
+const socialImageUrl = `${siteUrl}seo-card.png`;
+const organizationId = `${siteUrl}#organization`;
+const websiteId = `${siteUrl}#website`;
+const softwareId = `${siteUrl}#software`;
+
+const loadInitialRepoStats = async () => {
+    const headers = {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+    };
+    const stats = {
+        stars: null as number | null,
+        forks: null as number | null,
+    };
+
+    try {
+        const response = await fetch(repoApiUrl, {
+            headers,
+            signal: AbortSignal.timeout(3000),
+        });
+        if (response.ok) {
+            const data = await response.json();
+            stats.stars = data.stargazers_count;
+            stats.forks = data.forks_count;
+        }
+    } catch {}
+
+    return stats;
+};
+
+const initialRepoStats = await loadInitialRepoStats();
+const initialStars = initialRepoStats.stars ?? 63;
+const initialForks = initialRepoStats.forks ?? 26;
+const structuredData = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+        {
+            '@type': 'Organization',
+            '@id': organizationId,
+            name: 'TouchAI',
+            url: siteUrl,
+            logo: {
+                '@type': 'ImageObject',
+                url: `${siteUrl}logo.svg`,
+            },
+            sameAs: [repoUrl],
+        },
+        {
+            '@type': 'WebSite',
+            '@id': websiteId,
+            url: pageUrl,
+            name: 'TouchAI',
+            alternateName: 'TouchAI Desktop Agent',
+            description: socialDescription,
+            inLanguage: htmlLang(lang),
+            publisher: {
+                '@id': organizationId,
+            },
+        },
+        {
+            '@type': 'SoftwareApplication',
+            '@id': softwareId,
+            name: 'TouchAI',
+            alternateName: 'TouchAI Desktop Agent',
+            url: siteUrl,
+            description: socialDescription,
+            applicationCategory: 'ProductivityApplication',
+            applicationSubCategory: 'Desktop AI agent',
+            operatingSystem: 'Windows 10/11, macOS 12+, Linux (Ubuntu 20.04+, Fedora 35+)',
+            image: socialImageUrl,
+            downloadUrl: releasesUrl,
+            mainEntityOfPage: pageUrl,
+            inLanguage: htmlLang(lang),
+            keywords,
+            author: {
+                '@id': organizationId,
+            },
+            publisher: {
+                '@id': organizationId,
+            },
+            license: `${repoUrl}/blob/main/COPYING`,
+            isAccessibleForFree: true,
+            offers: {
+                '@type': 'Offer',
+                price: '0',
+                priceCurrency: 'USD',
+            },
+        },
+    ],
+});
+
+// Two release channels share one card set; the tab above the cards swaps the version and links.
+const stableVersion = '1.2.2';
+const betaTag = '1.3.0-beta.5';
+const channels = [
+    {
+        id: 'stable',
+        label: t('正式版', 'Stable'),
+        version: stableVersion,
+        file: (name: string) =>
+            `${releasesUrl}/download/v${stableVersion}/TouchAI-${stableVersion}-${name}`,
+    },
+    {
+        id: 'beta',
+        label: 'Beta',
+        version: '1.3.0',
+        file: (name: string) =>
+            `${releasesUrl}/download/v${betaTag}/TouchAI-beta-${betaTag}-${name}`,
+    },
+] as const;
+// The version badge after the heading rolls each digit from one channel to the other.
+const verLen = Math.max(...channels.map((c) => c.version.length));
+const verDigits = Array.from({ length: verLen }, (_, i) => channels.map((c) => c.version[i] ?? ''));
+const platforms = [
+    {
+        id: 'windows',
+        name: 'Windows',
+        icon: 'b-windows',
+        size: { stable: '19.0 MB', beta: '30.0 MB' },
+        files: [{ label: '.msi', name: 'windows.msi' }],
+    },
+    {
+        id: 'mac',
+        name: 'macOS',
+        icon: 'b-apple',
+        size: { stable: '11.4 MB', beta: '26.9 MB' },
+        files: [{ label: '.dmg', name: 'macos.dmg' }],
+    },
+    {
+        id: 'linux',
+        name: 'Linux',
+        icon: 'b-linux',
+        size: { stable: '18.5 MB', beta: '29.0 MB' },
+        files: [
+            { label: '.deb', name: 'linux-amd64.deb' },
+            { label: '.rpm', name: 'linux-x86_64.rpm' },
+            { label: '.AppImage', name: 'linux.AppImage' },
+        ],
+    },
+];
+const providers = [
+    ['openai', 'OpenAI'],
+    ['anthropic', 'Anthropic'],
+    ['gemini', 'Gemini'],
+    ['deepseek', 'DeepSeek'],
+    ['grok', 'Grok'],
+    ['mimo', 'Xiaomi MiMo'],
+    ['moonshot', t('月之暗面', 'Moonshot AI')],
+    ['zhipu', t('智谱', 'Zhipu AI')],
+    ['minimax', 'MiniMax'],
+    ['bailian', t('阿里云百炼', 'Alibaba Model Studio')],
+    ['volcengine', t('火山引擎', 'Volcengine')],
+    ['hunyuan', t('腾讯混元', 'Tencent Hunyuan')],
+] as const;
+// Sources shown in the search scene; the card and citation styles follow PR #920.
+const sources = [
+    {
+        title: 'Permissions | Tauri',
+        host: 'v2.tauri.app',
+        site: 'v2.tauri.app',
+        icon: '/img/favicons/tauri.svg',
+        href: 'https://v2.tauri.app/security/permissions/',
+    },
+    {
+        title: 'Capabilities | Tauri',
+        host: 'v2.tauri.app',
+        site: 'v2.tauri.app',
+        icon: '/img/favicons/tauri.svg',
+        href: 'https://v2.tauri.app/security/capabilities/',
+    },
+    {
+        title: 'File System | Tauri',
+        host: 'v2.tauri.app',
+        site: 'v2.tauri.app',
+        icon: '/img/favicons/tauri.svg',
+        href: 'https://v2.tauri.app/plugin/file-system/',
+    },
+    {
+        title: 'tauri-apps/plugins-workspace: fs',
+        host: 'github.com',
+        site: 'github.com',
+        icon: '/img/favicons/github.svg',
+        href: 'https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/fs',
+    },
+] as const;
+// Scene 06: the laptop keyboard. Each key: [id, label, width-in-units, sub-label?]
+const kbRows: [string, string, number, string?][][] = [
+    [
+        ['Backquote', '`', 1],
+        ['1', '1', 1, '!'],
+        ['2', '2', 1, '@'],
+        ['3', '3', 1, '#'],
+        ['4', '4', 1, '$'],
+        ['5', '5', 1, '%'],
+        ['6', '6', 1, '^'],
+        ['7', '7', 1, '&'],
+        ['8', '8', 1, '*'],
+        ['9', '9', 1, '('],
+        ['0', '0', 1, ')'],
+        ['Minus', '-', 1],
+        ['Equal', '=', 1],
+        ['Backspace', '⌫', 1.6],
+    ],
+    [
+        ['Tab', 'Tab', 1.6],
+        ['Q', 'Q', 1],
+        ['W', 'W', 1],
+        ['E', 'E', 1],
+        ['R', 'R', 1],
+        ['T', 'T', 1],
+        ['Y', 'Y', 1],
+        ['U', 'U', 1],
+        ['I', 'I', 1],
+        ['O', 'O', 1],
+        ['P', 'P', 1],
+        ['BracketLeft', '[', 1],
+        ['BracketRight', ']', 1],
+        ['Backslash', '\\', 1],
+    ],
+    [
+        ['Caps', 'Caps', 1.85],
+        ['A', 'A', 1],
+        ['S', 'S', 1],
+        ['D', 'D', 1],
+        ['F', 'F', 1],
+        ['G', 'G', 1],
+        ['H', 'H', 1],
+        ['J', 'J', 1],
+        ['K', 'K', 1],
+        ['L', 'L', 1],
+        ['Semicolon', ';', 1],
+        ['Quote', "'", 1],
+        ['Enter', 'Enter', 1.75],
+    ],
+    [
+        ['ShiftLeft', 'Shift', 2.3],
+        ['Z', 'Z', 1],
+        ['X', 'X', 1],
+        ['C', 'C', 1],
+        ['V', 'V', 1],
+        ['B', 'B', 1],
+        ['N', 'N', 1],
+        ['M', 'M', 1],
+        ['Comma', ',', 1, '，'],
+        ['Period', '.', 1],
+        ['Slash', '/', 1, '?'],
+        ['ShiftRight', 'Shift', 2.3],
+    ],
+    [
+        ['Ctrl', 'Ctrl', 1.3],
+        ['Win', 'Win', 1.3],
+        ['Alt', 'Alt', 1.3],
+        ['Space', '', 5.6],
+        ['AltRight', 'Alt', 1.3],
+        ['ArrowLeft', '←', 1],
+        ['ArrowUpDown', '', 1],
+        ['ArrowRight', '→', 1],
+    ],
+];
+const scenes = [
+    {
+        id: 'context',
+        no: '01',
+        title: t('桌面上下文', 'Desktop context'),
+        line: t('选中的、复制的、你在做的，随时让Agent接手。', 'Whatever you’ve selected, copied or have open, the agent can pick it up.'),
+    },
+    { id: 'search', no: '02', title: t('全网搜索', 'Search the web'), line: t('内置丰富数据源，免配开箱即用。', 'Rich sources built in. Nothing to set up.') },
+    {
+        id: 'knowledge',
+        no: '03',
+        title: t('你的收藏派上用场', 'Put your library to work'),
+        line: t('一句话搜你积累的收藏和资料，知识不再吃灰。', 'One sentence searches everything you’ve saved, so nothing gathers dust.'),
+    },
+    {
+        id: 'action',
+        no: '04',
+        title: t('随时都在的帮手', 'Always within reach'),
+        line: t('随时随地一触即达的AI伙伴，做你的第三只手。', 'An AI partner one touch away, wherever you are. Your third hand.'),
+    },
+    {
+        id: 'privacy',
+        no: '05',
+        title: t('保护你的隐私', 'Your privacy, protected'),
+        line: t('本地模型脱敏，个人事务放心交给她。', 'A local model masks personal details first, so private matters stay private.'),
+    },
+    {
+        id: 'keys',
+        no: '06',
+        title: t('全键盘操作', 'Keyboard all the way'),
+        line: t('从唤起到发送，手不用离开键盘，所以更快。', 'From summon to send, your hands never leave the keys. That’s why it’s fast.'),
+    },
+] as const;
+// Web search sources shipped in the app (PR #920: modules/tools/builtin/web-search, searchProviderLogos.ts).
+// The four hero scenarios, played in scene 01 instead of piling them into the first screen.
+const demoTabs = [
+    ['clip', t('文档', 'Doc'), 'i-file-text'],
+    ['shot', t('截图', 'Screenshot'), 'i-crop'],
+    ['file', t('表格', 'Sheet'), 'i-file-spreadsheet'],
+    ['web', t('网页', 'Web page'), 'i-globe'],
+] as const;
+const searchProviders = [
+    ['anysearch.webp', 'AnySearch'],
+    ['wikipedia.webp', 'Wikipedia'],
+    ['openalex.webp', 'OpenAlex'],
+    ['semantic-scholar.webp', 'Semantic Scholar'],
+    ['github.svg', 'GitHub'],
+    ['tavily.svg', 'Tavily'],
+    ['exa.svg', 'Exa'],
+    ['firecrawl.svg', 'Firecrawl'],
+    ['keenable.webp', 'Keenable'],
+    ['brave.svg', 'Brave'],
+    ['searxng.svg', 'SearXNG'],
+    ['deepseek.webp', 'DeepSeek'],
+    ['zhihu.svg', t('知乎', 'Zhihu')],
+    ['yuanbao.svg', t('元宝', 'Yuanbao')],
+    ['grok-search.webp', 'Grok'],
+    ['doubao.webp', t('豆包', 'Doubao')],
+    ['qianfan.webp', t('千帆', 'Qianfan')],
+    ['tinyfish.svg', 'TinyFish'],
+    ['serper.webp', 'Serper'],
+] as const;
+const footerLinks = [
+    { label: 'GitHub', href: repoUrl, event: 'open_repository' },
+    { label: 'Discussions', href: `${repoUrl}/discussions`, event: 'open_discussions' },
+    { label: t('反馈问题', 'Report an issue'), href: `${repoUrl}/issues`, event: 'open_issues' },
+];
+// Positioning: less friction between people and AI. Options are listed in docs/homepage-content.md.
+const statement = [
+    [
+        { t: t('不用', 'No ') },
+        { t: t('切换，', 'switching.'), icon: 'i-app-switch' },
+        { t: t('不用', 'No ') },
+        { t: t('复制粘贴。', 'copy-paste.'), icon: 'i-clipboard-paste' },
+    ],
+    [{ t: t('在哪看到，', 'Ask right ') }, { t: t('就在哪问。', 'where you see it.') }],
+] as const;
+---
+
+<!doctype html>
+<html lang={htmlLang(lang)} data-theme="light">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <link rel="preload" href={heroFontUrl} as="font" type="font/woff2" crossorigin />
+        <link
+            rel="preload"
+            href="/fonts/misans/MiSans-400.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        />
+        <meta
+            name="robots"
+            content={concept
+                ? 'noindex,nofollow'
+                : 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'}
+        />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
+        <meta name="application-name" content="TouchAI" />
+        <meta name="apple-mobile-web-app-title" content="TouchAI" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="format-detection" content="telephone=no, address=no, email=no" />
+        <meta name="color-scheme" content="light dark" />
+        <title>{concept ? `方案 ${concept.toUpperCase()} · ${titleZh}` : titleZh}</title>
+        <meta name="description" content={descriptionZh} />
+        <meta name="keywords" content={keywords} />
+        <meta name="author" content="TouchAI" />
+        <meta name="theme-color" content="#ffffff" />
+        <!-- Theme before first paint: the previous site's inline script (origin/main index.astro),
+             verbatim except the dark theme-color, which follows this site's dark canvas. A saved
+             language choice (touchai-language, also the old site's key) opens the matching page. -->
+        <script
+            is:inline
+            set:html={`(() => {
+                try {
+                    const storedTheme = localStorage.getItem('touchai-theme');
+                    const nextTheme =
+                        storedTheme === 'dark' || storedTheme === 'light'
+                            ? storedTheme
+                            : window.matchMedia('(prefers-color-scheme: dark)').matches
+                              ? 'dark'
+                              : 'light';
+                    document.documentElement.dataset.theme = nextTheme;
+                    document
+                        .querySelector('meta[name="theme-color"]')
+                        ?.setAttribute('content', nextTheme === 'dark' ? '#121211' : '#ffffff');
+                } catch {}
+            })();`}
+        />
+        {
+            !concept && (
+                <script
+                    is:inline
+                    set:html={`(() => {
+                try {
+                    const saved = localStorage.getItem('touchai-language');
+                    const here = ${en ? "'en'" : "'zh'"};
+                    if (here === 'zh' && saved === 'en') location.replace('/en/' + location.search + location.hash);
+                    else if (here === 'en') localStorage.setItem('touchai-language', 'en');
+                } catch {}
+            })();`}
+                />
+            )
+        }
+        <meta property="og:type" content="website" />
+        <meta property="og:locale" content={en ? 'en_US' : 'zh_CN'} />
+        <meta property="og:locale:alternate" content={en ? 'zh_CN' : 'en_US'} />
+        <meta property="og:title" content={socialTitle} />
+        <meta property="og:description" content={socialDescription} />
+        <meta property="og:url" content={pageUrl} />
+        <meta property="og:site_name" content="TouchAI" />
+        <meta property="og:image" content={socialImageUrl} />
+        <meta property="og:image:secure_url" content={socialImageUrl} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={t('TouchAI 桌面 Agent 预览', 'TouchAI desktop agent preview')} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:url" content={pageUrl} />
+        <meta name="twitter:title" content={socialTitle} />
+        <meta name="twitter:description" content={socialDescription} />
+        <meta name="twitter:image" content={socialImageUrl} />
+        <meta name="twitter:image:alt" content={t('TouchAI 桌面 Agent 预览', 'TouchAI desktop agent preview')} />
+        <link rel="canonical" href={pageUrl} />
+        <link rel="alternate" hreflang="zh-CN" href={siteUrl} />
+        <link rel="alternate" hreflang="en" href={`${siteUrl}en/`} />
+        <link rel="alternate" hreflang="x-default" href={siteUrl} />
+        <link rel="manifest" href="/site.webmanifest" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="shortcut icon" href="/favicon.ico" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <script type="application/ld+json" set:html={structuredData} />
+        {
+            CLARITY_ID && (
+                <script
+                    is:inline
+                    set:html={`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,'clarity','script','${CLARITY_ID}');`}
+                />
+            )
+        }
+    </head>
+    <body data-analytics-endpoint={ANALYTICS_ENDPOINT}>
+        <script is:inline>
+            document.documentElement.classList.add('js');
+            if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+                document.documentElement.dataset.os = 'mac';
+            }
+        </script>
+        <IconSprite />
+        <a class="skip" href="#main">{t('跳到正文', 'Skip to content')}</a>
+
+        <header class="nav" id="nav">
+            <div class="wrap nav-in rise">
+                <a class="brand" href="#top" aria-label={t('TouchAI 首页', 'TouchAI home')}>
+                    <img
+                        class="brand-mark"
+                        src="/img/touchai-wordmark.svg"
+                        alt="TouchAI"
+                        width="97"
+                        height="25"
+                        decoding="async"
+                    />
+                </a>
+                <div class="nav-right">
+                    <a
+                        class="nav-gh"
+                        href={repoUrl}
+                        target="_blank"
+                        rel="noopener"
+                        aria-label={t('GitHub 仓库', 'GitHub repository')}
+                        data-analytics-event="open_repository"
+                    >
+                        <svg class="ic" aria-hidden="true"><use href="#b-github"></use></svg>
+                        <span>GitHub</span>
+                    </a>
+                    <!-- Language and theme switches: markup, labels and behaviour ported from the previous
+                         site (origin/main apps/site/src/pages/index.astro: .lang-toggle / .theme-toggle). -->
+                    {
+                        !concept && (
+                            <button
+                                class="lang-toggle"
+                                type="button"
+                                aria-label={en ? '切换到中文' : 'Switch to English'}
+                                title={en ? '切换到中文' : 'Switch to English'}
+                                aria-pressed={en ? 'true' : 'false'}
+                                data-href={en ? '/' : '/en/'}
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <circle cx="12" cy="12" r="10" />
+                                    <path d="M2 12h20" />
+                                    <path d="M12 2a15.3 15.3 0 0 1 0 20" />
+                                    <path d="M12 2a15.3 15.3 0 0 0 0 20" />
+                                </svg>
+                                <span>{en ? 'EN' : '中'}</span>
+                            </button>
+                        )
+                    }
+                    <button
+                        class="theme-toggle"
+                        type="button"
+                        aria-label={t('切换黑夜模式', 'Switch to dark mode')}
+                        aria-pressed="false"
+                        title={t('切换黑夜模式', 'Switch to dark mode')}
+                    >
+                        <svg
+                            class="moon-icon"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M12 3a6.6 6.6 0 0 0 8.9 8.9A9 9 0 1 1 12 3Z" />
+                        </svg>
+                        <svg
+                            class="sun-icon"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 2v2" />
+                            <path d="M12 20v2" />
+                            <path d="m4.93 4.93 1.41 1.41" />
+                            <path d="m17.66 17.66 1.41 1.41" />
+                            <path d="M2 12h2" />
+                            <path d="M20 12h2" />
+                            <path d="m6.34 17.66-1.41 1.41" />
+                            <path d="m19.07 4.93-1.41 1.41" />
+                        </svg>
+                    </button>
+                    <a
+                        class="btn btn--ink btn--sm"
+                        href="#download"
+                        data-analytics-event="scroll_download"
+                    >
+                        {t('下载', 'Download')}
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main id="main">
+            <!-- 1 · HERO: the chosen first screen (concepts/hero-1): the #920 input typing its own context -->
+            <HeroConcept
+                lang={lang}
+                variant={heroVariant || 1}
+                auroraId={heroVariant ? undefined : 'hero-aurora'}
+                betaReleaseUrl={betaReleaseUrl}
+                repoUrl={repoUrl}
+            />
+
+            <!-- 2 · STATEMENT: pinned for the length of its scroll; only this line is on screen -->
+            <section class="statement-sec" id="statementSec" aria-label={t('理念', 'Philosophy')}>
+                <div class="statement-pin">
+                    <p class="statement" id="statement">
+                        {
+                            statement.map((line) => (
+                                <span class="st-line">
+                                    {line.map((word) => (
+                                        <span class={'icon' in word ? 'w w--hi' : 'w'}>
+                                            {'icon' in word && (
+                                                <svg class="ic st-ic" aria-hidden="true">
+                                                    <use href={`#${word.icon}`} />
+                                                </svg>
+                                            )}
+                                            {word.t}
+                                        </span>
+                                    ))}
+                                </span>
+                            ))
+                        }
+                    </p>
+                </div>
+            </section>
+
+            {
+                concept && !reviewSwitch && (
+                    <ConceptSection concept={concept as 'a' | 'b' | 'c' | 'ac'} />
+                )
+            }
+            {reviewSwitch && <ConceptSwitch current={concept!} />}
+            {(!concept || concept === 'ac' || reviewSwitch) && <AltSpaceSection lang={lang} />}
+
+            <!-- 3 · SCENES: sticky product window, steps scroll past -->
+            <section class="scenes" id="scenes" aria-labelledby="scenes-title">
+                <div class="wrap">
+                    <header class="head rv">
+                        <h2 id="scenes-title">{t('日常小事，一句话办好', 'Everyday tasks, done in a sentence')}</h2>
+                    </header>
+                    <div class="scenes-grid">
+                        <ol class="steps">
+                            {
+                                scenes.map((scene, i) => (
+                                    <li
+                                        class="step"
+                                        id={`scene-${scene.id}`}
+                                        data-step={scene.id}
+                                        aria-current={i === 0 ? 'step' : undefined}
+                                    >
+                                        <button type="button" class="step-btn" data-goto={scene.id}>
+                                            <span class="step-no">{scene.no}</span>
+                                            <span class="step-title">{scene.title}</span>
+                                            <span class="step-line">{scene.line}</span>
+                                            <span class="step-prog" aria-hidden="true">
+                                                <i />
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))
+                            }
+                        </ol>
+                        <div class="scene-sticky">
+                            <div class="scene-win" id="sceneWin" data-scene="context">
+                                <span class="sbg sbg--context" aria-hidden="true"></span>
+                                <span class="sbg sbg--search" aria-hidden="true"></span>
+                                <span class="sbg sbg--knowledge" aria-hidden="true"></span>
+                                <span class="sbg sbg--action" aria-hidden="true"></span>
+                                <span class="sbg sbg--privacy" aria-hidden="true"></span>
+                                <span class="sbg sbg--keys" aria-hidden="true"></span>
+                                <!-- 01 context -->
+                                <div class="sp" data-panel="context" aria-hidden="false">
+                                    <div class="sx" id="sceneDemo" data-ctx="clip">
+                                        <div
+                                            class="sx-tabs"
+                                            role="group"
+                                            aria-label={t('换一种上下文看看', 'Try another context')}
+                                        >
+                                            {
+                                                demoTabs.map(([id, name, icon]) => (
+                                                    <button
+                                                        type="button"
+                                                        data-demo={id}
+                                                        aria-pressed={
+                                                            id === 'clip' ? 'true' : 'false'
+                                                        }
+                                                    >
+                                                        <svg class="ic" aria-hidden="true">
+                                                            <use href={`#${icon}`} />
+                                                        </svg>
+                                                        {name}
+                                                    </button>
+                                                ))
+                                            }
+                                        </div>
+                                        <div class="sw sx-win p-sent">
+                                            <div class="sw-reveal">
+                                                <div class="sw-convo">
+                                                    {
+                                                        productScenes.map((scene) => (
+                                                            <div
+                                                                class="convo"
+                                                                data-convo={scene.id}
+                                                            >
+                                                                <Fragment
+                                                                    set:html={renderProductConversation(
+                                                                        scene,
+                                                                        lang
+                                                                    )}
+                                                                />
+                                                            </div>
+                                                        ))
+                                                    }
+                                                </div>
+                                            </div>
+                                            <div class="sw-bar">
+                                                <img
+                                                    class="sw-logo"
+                                                    src="/logo.svg"
+                                                    alt=""
+                                                    width="32"
+                                                    height="32"
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                />
+                                                <div class="sw-editor">
+                                                    <span class="sw-ph">
+                                                        {t('搜索文件，或向 AI 提问…', 'Search files or ask AI…')}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 02 search: the #920 search-sources card, citations and hover card -->
+                                <div class="sp" data-panel="search" aria-hidden="true">
+                                    <div
+                                        class="sw sc-win p-sent"
+                                        role="group"
+                                        aria-label={t('演示：搜索后回答，引用回到原文', 'Demo: an answer built from a web search, with citations back to the source')}
+                                    >
+                                        <div class="sw-reveal">
+                                            <div class="sw-convo">
+                                                <div class="sc-convo">
+                                                    <div class="msg-u" style="--i:0">
+                                                        {t('Tauri 2 怎么限制文件访问？', 'How does Tauri 2 restrict file access?')}
+                                                    </div>
+                                                    <div class="ws tool-call-log-wrapper s1">
+                                                        <span class="tool-call-log-line ws-head">
+                                                            <span class="tool-call-log-verb">
+                                                                {t('已搜索', 'Searched')}
+                                                            </span><span
+                                                                class="tool-call-log-content"
+                                                            >
+                                                                {t('Tauri 2 文件访问 权限 Capability', 'Tauri 2 file access permissions capability')}
+                                                            </span><span class="tool-call-log-tail">
+                                                                <span class="reveal-badge">
+                                                                    <span class="rb-ic">
+                                                                        <img
+                                                                            src="/img/search/tavily.svg"
+                                                                            alt=""
+                                                                            width="16"
+                                                                            height="16"
+                                                                        />
+                                                                    </span>
+                                                                    <span class="rb-label">
+                                                                        Tavily
+                                                                    </span>
+                                                                </span>
+                                                                <span
+                                                                    class="tool-call-log-duration"
+                                                                >
+                                                                    (1.4s)
+                                                                </span>
+                                                            </span>
+                                                        </span>
+                                                        <ol class="ws-rail">
+                                                            {
+                                                                sources.map((src, i) => (
+                                                                    <li>
+                                                                        <a
+                                                                            class="ws-card"
+                                                                            href={src.href}
+                                                                            target="_blank"
+                                                                            rel="noopener"
+                                                                        >
+                                                                            <span class="ws-title">
+                                                                                {src.title}
+                                                                            </span>
+                                                                            <span class="ws-meta">
+                                                                                <img
+                                                                                    class="favicon"
+                                                                                    src={src.icon}
+                                                                                    alt=""
+                                                                                    aria-hidden="true"
+                                                                                    draggable="false"
+                                                                                />
+                                                                                <span class="ws-site">
+                                                                                    {src.site}
+                                                                                </span>
+                                                                                <span class="ws-idx">
+                                                                                    {i + 1}
+                                                                                </span>
+                                                                            </span>
+                                                                        </a>
+                                                                    </li>
+                                                                ))
+                                                            }
+                                                        </ol>
+                                                    </div>
+                                                    <div class="msg-a s2">
+                                                        <p>
+                                                            {t('分三层：先在', 'Three layers: declare what’s allowed in ')}<span class="il-wrap">
+                                                                <a
+                                                                    class="il"
+                                                                    href={sources[0]!.href}
+                                                                    target="_blank"
+                                                                    rel="noopener"
+                                                                >
+                                                                    <img
+                                                                        class="favicon favicon--sm"
+                                                                        src={sources[0]!.icon}
+                                                                        alt=""
+                                                                        aria-hidden="true"
+                                                                        draggable="false"
+                                                                    />{t('权限', 'permissions')}
+                                                                </a>
+                                                            </span>{t('里声明能做什么，再用', ', bind it to windows with ')}<a
+                                                                class="il"
+                                                                href={sources[1]!.href}
+                                                                target="_blank"
+                                                                rel="noopener"
+                                                            >
+                                                                <img
+                                                                    class="favicon favicon--sm"
+                                                                    src={sources[1]!.icon}
+                                                                    alt=""
+                                                                    aria-hidden="true"
+                                                                    draggable="false"
+                                                                />{t('Capability', 'capabilities')}
+                                                            </a>{t('绑定到窗口，最后用', ', then limit reachable paths with ')}<a
+                                                                class="il"
+                                                                href={sources[2]!.href}
+                                                                target="_blank"
+                                                                rel="noopener"
+                                                            >
+                                                                <img
+                                                                    class="favicon favicon--sm"
+                                                                    src={sources[2]!.icon}
+                                                                    alt=""
+                                                                    aria-hidden="true"
+                                                                    draggable="false"
+                                                                />{t('文件系统范围', 'file-system scopes')}
+                                                            </a>{t('限定可访问的路径。', '.')}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="sw-bar">
+                                            <img
+                                                class="sw-logo"
+                                                src="/logo.svg"
+                                                alt=""
+                                                width="32"
+                                                height="32"
+                                                loading="lazy"
+                                                decoding="async"
+                                            />
+                                            <div class="sw-editor">
+                                                <span class="sw-ph">{t('搜索文件，或向 AI 提问…', 'Search files or ask AI…')}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 03 knowledge -->
+                                <div class="sp" data-panel="knowledge" aria-hidden="true">
+                                    <div class="kb">
+                                        <div class="glass-card kb-list">
+                                            <p class="kb-h">
+                                                <svg class="ic">
+                                                    <use href="#i-folder"></use>
+                                                </svg>{t('品牌与内容', 'Brand & content')}
+                                            </p>
+                                            <span style="--i:0">
+                                                <svg class="ic">
+                                                    <use href="#i-file-text"></use>
+                                                </svg>{t('品牌手册', 'Brand handbook')}
+                                            </span>
+                                            <span style="--i:1">
+                                                <svg class="ic">
+                                                    <use href="#i-file-text"></use>
+                                                </svg>{t('产品介绍', 'Product overview')}
+                                            </span>
+                                            <span style="--i:2">
+                                                <svg class="ic">
+                                                    <use href="#i-file-text"></use>
+                                                </svg>{t('内容规范', 'Content guidelines')}
+                                            </span>
+                                        </div>
+                                        <div class="glass-card kb-chat">
+                                            <p class="q">{t('这次介绍，语气要注意什么？', 'What tone should this intro take?')}</p>
+                                            <p class="kb-reading s1">
+                                                <svg class="ic" aria-hidden="true">
+                                                    <use href="#i-book-open"></use>
+                                                </svg>{t('正在参考 3 份资料', 'Referencing 3 documents')}
+                                            </p>
+                                            <p class="a s2">{t('句子简短，先讲用途，少用夸张形容词。', 'Keep sentences short, lead with what it does, and go easy on superlatives.')}</p>
+                                            <p class="cite s3">
+                                                <span>{t('品牌手册', 'Brand handbook')}</span><span>{t('内容规范', 'Content guidelines')}</span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 04 action: the #920 approval panel above the input -->
+                                <div class="sp" data-panel="action" aria-hidden="true">
+                                    <div
+                                        class="sw sc-win p-sent"
+                                        role="group"
+                                        aria-label={t('演示：命令执行前，先请你批准', 'Demo: TouchAI asks for your approval before it runs a command')}
+                                    >
+                                        <div class="sw-reveal">
+                                            <div class="sw-convo">
+                                                <div class="sc-convo">
+                                                    <div class="msg-u" style="--i:0">
+                                                        {t('把桌面上的截图按月份归档', 'Sort the screenshots on my desktop into monthly folders')}
+                                                    </div>
+                                                    <div
+                                                        class="msg-step tool-call-log-wrapper"
+                                                        style="--i:1"
+                                                    >
+                                                        <span class="tool-call-log-line">
+                                                            <span class="tool-call-log-verb">
+                                                                {t('已搜索', 'Searched')}
+                                                            </span><span
+                                                                class="tool-call-log-content"
+                                                            >
+                                                                {t('~/Desktop · 23 张截图', '~/Desktop · 23 screenshots')}
+                                                            </span><span
+                                                                class="tool-call-log-duration"
+                                                            >
+                                                                (0.3s)
+                                                            </span>
+                                                        </span>
+                                                    </div>
+                                                    <div class="msg-step tool-call-log-wrapper s3">
+                                                        <span class="tool-call-log-line">
+                                                            <span class="tool-call-log-verb">
+                                                                {t('已运行', 'Ran')}
+                                                            </span><span
+                                                                class="tool-call-log-content"
+                                                            >
+                                                                {t('移动 23 张截图 → 4 个月份文件夹', 'Moved 23 screenshots → 4 monthly folders')}
+                                                            </span><span
+                                                                class="tool-call-log-duration"
+                                                            >
+                                                                (1.1s)
+                                                            </span>
+                                                        </span>
+                                                    </div>
+                                                    <div class="msg-a s3">
+                                                        <p>
+{t('整理好了：2026-08 到 2026-11，共 4 个文件夹。', 'All sorted: 2026-08 through 2026-11, in 4 folders.')}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <!-- AskUserApproval from the desktop app (src/vendor/desktop, pr-920). -->
+                                        <div class="ask-dock s1 x3 tai-ui">
+                                            <SceneApproval lang={lang} />
+                                        </div>
+                                        <div class="sw-bar">
+                                            <img
+                                                class="sw-logo"
+                                                src="/logo.svg"
+                                                alt=""
+                                                width="32"
+                                                height="32"
+                                                loading="lazy"
+                                                decoding="async"
+                                            />
+                                            <div class="sw-editor">
+                                                <span class="sw-ph">{t('搜索文件，或向 AI 提问…', 'Search files or ask AI…')}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 05 privacy: what you see vs what the cloud model sees -->
+                                <div class="sp" data-panel="privacy" aria-hidden="true">
+                                    <PrivacyVisual variant={privacyVariant} lang={lang} />
+                                </div>
+
+                                <!-- 06 keys: a real end-to-end flow, keyboard only (sequence from #920 source; see docs) -->
+                                <div class="sp" data-panel="keys" aria-hidden="true">
+                                    <div
+                                        class="kb3"
+                                        id="kb3"
+                                        data-beat="0"
+                                        role="img"
+                                        aria-label={t('全键盘演示：Alt Space 唤起，输入 @季度 后 Tab 引用文件，输入 /ppt 后 ↓ 选中、Tab 插入技能，输入要求后 Enter 发送，Enter 批准，Alt Space 收起。', 'Keyboard-only demo: Alt Space summons TouchAI; type @Q3, press ↓ and Tab to reference the file; type /ppt, press ↓ and Tab to insert the skill; describe the task and press Enter to send, Enter again to approve, then Alt Space to hide.')}
+                                    >
+                                        <!-- The window is the desktop app's own SearchView pieces (src/vendor/desktop, pr-920). -->
+                                        <div class="kb3-screen">
+                                            <KeyboardFlowWindow lang={lang} />
+                                        </div>
+                                        <p class="kb3-cap" aria-hidden="true">
+                                            <span class="kb3-keys" id="kb3Keys"></span><span
+                                                class="kb3-act"
+                                                id="kb3Act"
+                                            >
+                                            </span>
+                                        </p>
+                                        <div class="kb3-stage" aria-hidden="true">
+                                            <div class="kb3-deck">
+                                                {
+                                                    kbRows.map((row) => (
+                                                        <div class="kb3-krow">
+                                                            {row.map(([id, label, w, sub]) =>
+                                                                id === 'ArrowUpDown' ? (
+                                                                    <span
+                                                                        class="k k-ud"
+                                                                        style={`--w:${w}`}
+                                                                    >
+                                                                        <i data-k="ArrowUp">↑</i>
+                                                                        <i data-k="ArrowDown">↓</i>
+                                                                    </span>
+                                                                ) : (
+                                                                    <span
+                                                                        class="k"
+                                                                        data-k={id}
+                                                                        style={`--w:${w}`}
+                                                                    >
+                                                                        {sub && (
+                                                                            <small>{sub}</small>
+                                                                        )}
+                                                                        {label}
+                                                                    </span>
+                                                                )
+                                                            )}
+                                                        </div>
+                                                    ))
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4 · CAPABILITIES: what makes everyday asks fast -->
+            <section class="features" id="features" aria-labelledby="features-title">
+                <div class="wrap">
+                    <header class="head head--center rv">
+                        <h2 id="features-title">{t('每件小事，都快一点', 'Every little thing, a little faster')}</h2>
+                    </header>
+                    <div class="bento">
+                        <article class="cell c-tall rv" id="files">
+                            <!-- QuickSearchPanel: Enter opens (launcher), Tab references it into the ask (agent). -->
+                            <div class="viz viz-files" aria-hidden="true">
+                                <span class="vf-input">
+                                    <span class="vf-q">{t('季度汇报', 'Q3 report')}</span>
+                                    <span class="vf-ask">
+                                        <span class="vf-chip">
+                                            <svg class="ic">
+                                                <use href="#i-file-spreadsheet"></use>
+                                            </svg>{t('季度汇报-终稿.xlsx', 'Q3 Report-Final.xlsx')}
+                                        </span>{t('总结要点，做成三页 PPT', 'Summarize it into a 3-slide deck')}
+                                    </span>
+                                </span>
+                                <span class="vf-rows">
+                                    <span class="vf-row on">
+                                        <svg class="ic"><use href="#i-file-spreadsheet"></use></svg>
+                                        <b>{t('季度汇报-终稿.xlsx', 'Q3 Report-Final.xlsx')}</b><em>{t('D:\\工作\\2026', 'D:\\Work\\2026')}</em>
+                                    </span>
+                                    <span class="vf-row">
+                                        <svg class="ic"><use href="#i-file-text"></use></svg>
+                                        <b>{t('季度汇报.docx', 'Q3 Report.docx')}</b><em>{t('C:\\Users\\文档', 'C:\\Users\\Documents')}</em>
+                                    </span>
+                                    <span class="vf-row">
+                                        <svg class="ic"><use href="#i-folder"></use></svg>
+                                        <b>{t('季度汇报素材', 'Q3 Report Assets')}</b><em>{t('E:\\备份', 'E:\\Backup')}</em>
+                                    </span>
+                                    <span class="vf-row">
+                                        <svg class="ic"><use href="#i-image"></use></svg>
+                                        <b>{t('季度汇报-封面.png', 'Q3 Report-Cover.png')}</b><em>~/Desktop</em>
+                                    </span>
+                                </span>
+                                <span class="vf-keys">
+                                    <span class="vf-k vf-k-open"><kbd>Enter</kbd>{t('打开', 'Open')}</span>
+                                    <span class="vf-k vf-k-ref"><kbd>Tab</kbd>{t('引用给 AI', 'Send to AI')}</span>
+                                </span>
+                            </div>
+                            <h3>{t('全局搜索', 'Global search')}</h3>
+                            <p>{t('敲几个字就找到，Enter 打开，Tab 发给 AI。', 'Type a few letters to find it. Enter opens it, Tab hands it to AI.')}</p>
+                        </article>
+                        <article class="cell c-wide rv" id="search">
+                            <div class="viz viz-providers" aria-hidden="true">
+                                {
+                                    searchProviders.map(([file, name], i) => (
+                                        <span class="pv-logo" style={`--i:${i}`} data-name={name}>
+                                            <img
+                                                src={`/img/search/${file}`}
+                                                alt=""
+                                                width="28"
+                                                height="28"
+                                                loading="lazy"
+                                                decoding="async"
+                                            />
+                                        </span>
+                                    ))
+                                }
+                            </div>
+                            <h3>{searchProviders.length}{t(' 个搜索源，开箱即用', ' search sources, ready to go')}</h3>
+                            <p>{t('不用先配源，问了就查，结果马上回来。', 'Nothing to configure. Ask, and results come right back.')}</p>
+                            <p class="sr-only">
+                                {t('支持的搜索源：', 'Supported search sources: ')}{searchProviders.map(([, name]) => name).join(t('、', ', '))}
+                            </p>
+                        </article>
+                        <article class="cell rv" id="privacy">
+                            <div class="viz viz-mask" aria-hidden="true">
+                                <span class="m-row">
+                                    <i>contact@example.com</i><b>{'{{EMAIL_1}}'}</b>
+                                </span>
+                                <span class="m-row">
+                                    <i>138 0013 8000</i><b>{'{{PHONE_1}}'}</b>
+                                </span>
+                            </div>
+                            <h3>{t('隐私自动处理好', 'Privacy, handled for you')}</h3>
+                            <p>{t('无需手动去隐私，发出去之前已经遮好。', 'No manual scrubbing. Sensitive details are masked before anything leaves.')}</p>
+                        </article>
+                        <article class="cell c-wide rv" id="knowledge">
+                            <div class="viz viz-kb" aria-hidden="true">
+                                <span>
+                                    <svg class="ic"><use href="#i-file-text"></use></svg>{t('品牌手册', 'Brand handbook')}
+                                </span>
+                                <span>
+                                    <svg class="ic"><use href="#i-file-text"></use></svg>{t('产品介绍', 'Product overview')}
+                                </span>
+                                <span>
+                                    <svg class="ic"><use href="#i-table-2"></use></svg>{t('销售数据', 'Sales data')}
+                                </span>
+                            </div>
+                            <h3>{t('知识库随时可调用', 'Your knowledge base, on call')}</h3>
+                            <p>{t('收藏就在手边，一句话调出来用。', 'Everything you’ve saved, one sentence away.')}</p>
+                        </article>
+                        <article class="cell rv" id="widgets">
+                            <div class="viz viz-bars" aria-hidden="true">
+                                <i style="--h:52%"></i><i style="--h:70%"></i><i style="--h:62%">
+                                </i><i class="hi" style="--h:92%"></i>
+                            </div>
+                            <h3>{t('可视化回答', 'Visual answers')}</h3>
+                            <p>{t('数字一出来就是图，扫一眼就懂。', 'Numbers arrive as charts, clear at a glance.')}</p>
+                        </article>
+                        <article class="cell c-wide rv" id="actions">
+                            <!-- She drives the browser: the pointer moves, clicks, types, submits; tasks tick off. -->
+                            <div class="viz viz-act" aria-hidden="true">
+                                <div class="va-browser">
+                                    <span class="vb-bar">
+                                        <i></i><i></i><i></i><em>{t('oa.example.com/报销', 'oa.example.com/expenses')}</em>
+                                    </span>
+                                    <span class="va-label">{t('金额', 'Amount')}</span>
+                                    <span class="va-field va-f1"><b>¥ 1,280.00</b></span>
+                                    <span class="va-label">{t('事由', 'Purpose')}</span>
+                                    <span class="va-field va-f2">
+                                        <b>{t('11 月上海出差 · 高铁+酒店', 'Nov trip to Shanghai · train + hotel')}</b>
+                                    </span>
+                                    <span class="va-submit">{t('提交', 'Submit')}</span>
+                                    <span class="va-toast">
+                                        <svg class="ic">
+                                            <use href="#i-circle-check"></use>
+                                        </svg>{t('已提交', 'Submitted')}
+                                    </span>
+                                    <svg class="va-ptr"><use href="#i-mouse-pointer-2"></use></svg>
+                                </div>
+                            </div>
+                            <h3>{t('能说，也要能干', 'It doesn’t just talk. It acts.')}</h3>
+                            <p>{t('不用切窗口点来点去，一句话交代完。', 'No window-hopping, no clicking around. Say it once and it’s done.')}</p>
+                        </article>
+                        <article class="cell c-wide rv" id="skills">
+                            <div class="viz viz-skills" aria-hidden="true">
+                                <span class="vsk-row">
+                                    <em style="--i:0">{t('/ 周报', '/ weekly report')}</em>
+                                    <em style="--i:1">{t('/ 翻译', '/ translate')}</em>
+                                    <em style="--i:2">{t('$ 会议纪要', '$ meeting notes')}</em>
+                                </span>
+                                <span class="vsk-row vsk-mcp">
+                                    <em style="--i:0">
+                                        <svg class="ic"><use href="#i-folder"></use></svg>{t('文件系统', 'File system')}
+                                    </em>
+                                    <em style="--i:1">
+                                        <svg class="ic"><use href="#b-github"></use></svg>GitHub
+                                    </em>
+                                    <em style="--i:2">
+                                        <svg class="ic"><use href="#i-hard-drive"></use></svg>{t('数据库', 'Database')}
+                                    </em>
+                                </span>
+                            </div>
+                            <h3>{t('技能与 MCP', 'Skills & MCP')}</h3>
+                            <p>{t('斜杠一敲技能上手，少点几步就办完。', 'Type a slash to bring in a skill. Fewer steps, done sooner.')}</p>
+                        </article>
+                        <article class="cell c-wide rv" id="usage">
+                            <!-- Week bars (left) + #920 live tok/s curve (right), side by side. -->
+                            <div class="viz viz-usage" aria-hidden="true">
+                                <div class="vu-bars" aria-hidden="true">
+                                    <i style="--h:34%;--i:0"></i><i style="--h:52%;--i:1"></i><i
+                                        style="--h:44%;--i:2"
+                                    >
+                                    </i><i style="--h:68%;--i:3"></i><i style="--h:58%;--i:4"></i><i
+                                        style="--h:80%;--i:5"
+                                    >
+                                    </i><i class="hi" style="--h:96%;--i:6"></i>
+                                </div>
+                                <div class="vu-panel" id="usageLive">
+                                    <div class="vu-top">
+                                        <span class="vu-num">
+                                            <small>{t('本周 tokens', 'Tokens this week')}</small>
+                                            <b data-count="1284300">1,284,300</b>
+                                        </span>
+                                        <span class="vu-speed">
+                                            <b data-speed>48</b><small>tok/s</small>
+                                            <em><i class="vu-live"></i>{t('实时', 'Live')}</em>
+                                        </span>
+                                    </div>
+                                    <svg
+                                        class="vu-curve"
+                                        viewBox="0 0 300 72"
+                                        preserveAspectRatio="none"
+                                    >
+                                        <line
+                                            class="vu-grid"
+                                            x1="0"
+                                            x2="300"
+                                            y1="8"
+                                            y2="8"
+                                            stroke-dasharray="2 3"
+                                        >
+                                        </line>
+                                        <line class="vu-grid" x1="0" x2="300" y1="72" y2="72">
+                                        </line>
+                                        <path
+                                            class="vu-area"
+                                            d="M0 72 L0 46 C40 40 60 30 100 34 C140 38 160 22 200 20 C240 18 260 28 300 24 L300 72 Z"
+                                        >
+                                        </path>
+                                        <path
+                                            class="vu-line"
+                                            d="M0 46 C40 40 60 30 100 34 C140 38 160 22 200 20 C240 18 260 28 300 24"
+                                        >
+                                        </path>
+                                        <circle class="vu-dot" cx="300" cy="24" r="2.5"></circle>
+                                    </svg>
+                                </div>
+                            </div>
+                            <h3>{t('用量统计', 'Usage at a glance')}</h3>
+                            <p>{t('用量实时看得见，不用再翻账单。', 'See usage live. No more digging through bills.')}</p>
+                        </article>
+                        <article class="cell c-wide rv" id="providers">
+                            <!-- 12 providers in two rows drifting opposite ways; each logo keeps its name. -->
+                            <div class="viz viz-models" aria-hidden="false">
+                                {
+                                    [providers.slice(0, 6), providers.slice(6)].map((row, r) => (
+                                        <div
+                                            class:list={['marquee', r === 1 && 'marquee--rev']}
+                                            id={r === 0 ? 'models' : undefined}
+                                        >
+                                            <ul class="marquee-track">
+                                                {[...row, ...row, ...row, ...row].map(([id, name], i) => (
+                                                    <li aria-hidden={i >= row.length ? 'true' : undefined}>
+                                                        <img
+                                                            src={`/img/providers/${id}.webp`}
+                                                            alt=""
+                                                            width="28"
+                                                            height="28"
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                        />
+                                                        {name}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    ))
+                                }
+                            </div>
+                            <h3 id="trust-title">{t('自带 Key，接入 12 家模型服务商', 'Bring your own key, 12 model providers')}</h3>
+                            <p>{t('模型升级链：难题自动换更强的模型。', 'Model escalation: harder questions move up to a stronger model on their own.')}</p>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6 · DOWNLOAD: three platform cards on a scene; details appear on hover -->
+            <section class="cta" id="download" aria-labelledby="download-title">
+                <div class="wrap">
+                    <header class="dl-head rv">
+                        <h2 id="download-title">
+                            {t('下载', 'Download')}<img
+                                class="dl-logo"
+                                src="/logo.svg"
+                                alt=""
+                                width="44"
+                                height="44"
+                                loading="lazy"
+                                decoding="async"
+                            />TouchAI<span
+                                class="dl-badge"
+                                id="dlBadge"
+                                style="--ch-i:0"
+                                aria-label={`${t('版本', 'Version')} V${channels[0]!.version}`}
+                                ><span class="dl-badge-v" aria-hidden="true">V</span>{
+                                    verDigits.map((col, i) => (
+                                        <span class="dl-digit" style={`--d:${i}`} aria-hidden="true">
+                                            <span class="dl-strip">
+                                                {col.map((ch) => (
+                                                    <span>{ch}</span>
+                                                ))}
+                                            </span>
+                                        </span>
+                                    ))
+                                }</span>
+                        </h2>
+                    </header>
+                    <div class="dl-stage rv" id="dlStage" data-channel="stable">
+                        <div class="dl-channel" role="group" aria-label={t('版本通道', 'Release channel')}>
+                            {
+                                channels.map((c) => (
+                                    <button
+                                        type="button"
+                                        data-channel={c.id}
+                                        aria-pressed={c.id === 'stable' ? 'true' : 'false'}
+                                    >
+                                        {c.label}
+                                    </button>
+                                ))
+                            }
+                        </div>
+                        <div class="dl-cards">
+                            {
+                                platforms.map((p) => (
+                                    <article class="plat" data-platform={p.id}>
+                                        <svg class="ic plat-ic" aria-hidden="true">
+                                            <use href={`#${p.icon}`} />
+                                        </svg>
+                                        <h3>{p.name}</h3>
+                                        {channels.map((c) => (
+                                            <div class="plat-ch" data-ch={c.id}>
+                                                <a
+                                                    class="btn btn--ghost plat-btn"
+                                                    href={c.file(p.files[0]!.name)}
+                                                    data-analytics-event="download_release"
+                                                    aria-label={`${t('下载', 'Download')} ${p.name} ${c.label} ${p.files[0]!.label}`}
+                                                >
+                                                    <svg class="ic" aria-hidden="true">
+                                                        <use href="#i-download" />
+                                                    </svg>
+                                                    {t('下载', 'Download')}
+                                                </a>
+                                                <span class="plat-size">{p.size[c.id]}</span>
+                                            </div>
+                                        ))}
+                                    </article>
+                                ))
+                            }
+                        </div>
+                        <div class="dl-more">
+                            {
+                                channels.map((c) => (
+                                    <a
+                                        class="dl-all"
+                                        data-ch={c.id}
+                                        href={c.id === 'beta' ? betaReleaseUrl : releasesUrl}
+                                        target="_blank"
+                                        rel="noopener"
+                                        data-analytics-event="view_releases"
+                                    >
+                                        {t('全部版本', 'All releases')}
+                                        <svg class="ic" aria-hidden="true">
+                                            <use href="#i-arrow-right" />
+                                        </svg>
+                                    </a>
+                                ))
+                            }
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Shown while a screen is pinned: scrolling plays it, so say so. -->
+        <div class="scroll-cue" id="scrollCue" aria-hidden="true">
+            <svg class="ic"><use href="#i-chevron-down"></use></svg>
+        </div>
+        <footer class="foot" id="foot">
+            <div class="wrap foot-in">
+                <a class="brand" href="#top" aria-label={t('TouchAI 首页', 'TouchAI home')}>
+                    <img
+                        class="brand-mark"
+                        src="/img/touchai-wordmark.svg"
+                        alt="TouchAI"
+                        width="85"
+                        height="22"
+                        loading="lazy"
+                        decoding="async"
+                    />
+                </a>
+                <nav class="foot-links" aria-label={t('开源与社区', 'Open source and community')}>
+                    {
+                        footerLinks.map((l) => (
+                            <a
+                                href={l.href}
+                                target="_blank"
+                                rel="noopener"
+                                data-analytics-event={l.event}
+                            >
+                                {l.label}
+                            </a>
+                        ))
+                    }
+                </nav>
+            </div>
+            <div class="wrap foot-base">
+                <span>© 2026 TouchAI</span>
+                <span class="foot-note">{t('本站使用基础统计与 Microsoft Clarity 优化体验。', 'This site uses basic analytics and Microsoft Clarity to improve your experience.')}</span>
+            </div>
+            <p class="foot-word" aria-hidden="true">TouchAI</p>
+        </footer>
+
+        <script>
+            import '../scripts/site-analytics';
+            import '../scripts/github-stats';
+            import '../scripts/home';
+            import '../scripts/switches';
+        </script>
+    </body>
+</html>

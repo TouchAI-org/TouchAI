@@ -1,0 +1,17 @@
+/* Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/components/ui/tooltip/style.css */
+[data-reka-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+    pointer-events: none;
+}
+
+[data-slot='tooltip-content']:not(.pointer-events-none) {
+    pointer-events: auto;
+}
+
+[data-slot='tooltip-content'] {
+    z-index: var(--z-tooltip);
+    max-width: min(var(--container-xs), var(--reka-popper-available-width));
+    max-height: var(--reka-popper-available-height);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}

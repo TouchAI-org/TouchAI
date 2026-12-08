@@ -1,0 +1,8 @@
+/* Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/views/SearchView/components/QuickSearchPanel/style.css */
+.quick-search-grid {
+    display: grid;
+    width: 100%;
+    margin: 0;
+    flex: 0 0 auto;
+    align-content: start;
+}

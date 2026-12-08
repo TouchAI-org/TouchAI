@@ -1,0 +1,244 @@
+---
+import AppMock from './AppMock.astro';
+import ConceptSwitch from './ConceptSwitch.astro';
+import MiniWindow, { type MiniItem } from './MiniWindow.astro';
+
+interface Props {
+    concept: 'a' | 'b' | 'c' | 'ac';
+}
+const { concept } = Astro.props;
+
+const deskItems: readonly MiniItem[] = [
+    {
+        id: 'doc',
+        chip: '选中的文字',
+        icon: 'i-scan-text',
+        question: '改简洁一点',
+        answer: '<p>上线顺延至下周三。</p>',
+    },
+    {
+        id: 'web',
+        chip: '当前网页',
+        icon: 'i-globe',
+        question: '三句话总结',
+        answer: '<ul><li>混合办公成了默认选项。</li><li>效率没降，新人融入变慢。</li><li>好团队都把“写清楚”当基本功。</li></ul>',
+    },
+    {
+        id: 'sheet',
+        chip: 'B2:B5',
+        icon: 'i-table-2',
+        question: '第 46 周环比多少？',
+        answer: '<p>环比 <b>+12.4%</b>，是本月最高的一周。</p>',
+    },
+    {
+        id: 'chat',
+        chip: 'Alex 的消息',
+        icon: 'i-message-circle',
+        question: '回他：可以，周五上午',
+        answer: '<p>Sure — Friday morning works. Does 10am suit you?</p>',
+    },
+];
+const tourItems: readonly MiniItem[] = [
+    { id: 'doc', chip: '选中的文字', icon: 'i-scan-text', question: '改简洁一点' },
+    { id: 'web', chip: '当前网页', icon: 'i-globe', question: '三句话总结' },
+    { id: 'sheet', chip: 'B2:B5', icon: 'i-table-2', question: '算一下环比' },
+    { id: 'chat', chip: 'Alex 的消息', icon: 'i-message-circle', question: '帮我回一句' },
+    { id: 'code', chip: '报错信息', icon: 'i-code-xml', question: '为什么报错？' },
+];
+const tourWords = [
+    ['doc', '文档'],
+    ['web', '网页'],
+    ['sheet', '表格'],
+    ['chat', '聊天'],
+    ['code', '编辑器'],
+] as const;
+const oldWay = [
+    ['i-copy', '复制', ''],
+    ['i-panel-top', '切到浏览器', '切换'],
+    ['i-globe', '打开 AI 网站', '切换'],
+    ['i-clipboard', '粘贴，补一句背景', ''],
+    ['i-clock', '等回答', ''],
+    ['i-copy', '复制答案', ''],
+    ['i-corner-down-left', '切回原来的窗口', '切换'],
+] as const;
+const newWay = [
+    ['i-scan-text', '选中'],
+    ['i-keyboard', 'Alt Space，问一句'],
+    ['i-corner-down-left', '再按 Alt Space，回到原处'],
+] as const;
+---
+
+<ConceptSwitch current={concept} />
+
+{
+    concept === 'a' && (
+        <section class="concept concept-a" id="concept" aria-labelledby="concept-title">
+            <div class="wrap">
+                <header class="head head--center rv">
+                    <h2 id="concept-title">不用离开手头的事</h2>
+                    <p class="head-line">
+                        在任何应用上按{' '}
+                        <kbd class="k" data-key-alt>
+                            Alt
+                        </kbd>
+                        <kbd class="k">Space</kbd>，问完再按一次，接着干活。
+                    </p>
+                </header>
+                <div class="ca rv" id="conceptA" data-app="doc">
+                    <div class="ca-screen">
+                        <div class="ca-apps">
+                            <AppMock kind="web" />
+                            <AppMock kind="sheet" />
+                            <AppMock kind="chat" />
+                            <AppMock kind="doc" />
+                        </div>
+                        <MiniWindow id="caWin" class="ca-win" items={deskItems} />
+                        <span class="ca-key" aria-hidden="true">
+                            <span class="ca-key-open">
+                                <kbd data-key-alt>Alt</kbd>
+                                <kbd>Space</kbd>
+                            </span>
+                            <span class="ca-key-close">
+                                <kbd data-key-alt>Alt</kbd>
+                                <kbd>Space</kbd>
+                            </span>
+                        </span>
+                    </div>
+                    <div class="ca-meta" aria-live="off">
+                        <span>
+                            切换窗口 <b>0</b> 次
+                        </span>
+                        <span>
+                            本次用时 <b id="caTime">0.0</b> 秒
+                        </span>
+                        <span class="ca-old">
+                            以前：复制 → 切到浏览器 → 打开 AI → 粘贴 → 再复制回来
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    )
+}
+
+{
+    concept === 'b' && (
+        <section class="concept concept-b" id="concept" aria-labelledby="concept-title">
+            <div class="wrap">
+                <header class="head head--center rv">
+                    <h2 id="concept-title">同一个问题，少走五步</h2>
+                    <p class="head-line">不切换窗口，不复制粘贴，上下文自动带上。</p>
+                </header>
+                <div class="cb rv" id="conceptB">
+                    <div class="cb-lane cb-lane--old" data-lane="old">
+                        <div class="cb-head">
+                            <span>以前</span>
+                            <span class="cb-clock">
+                                <b data-clock>0</b> 秒
+                            </span>
+                        </div>
+                        <span class="cb-progress">
+                            <i />
+                        </span>
+                        <ol>
+                            {oldWay.map(([icon, label, tag]) => (
+                                <li>
+                                    <svg class="ic" aria-hidden="true">
+                                        <use href={`#${icon}`} />
+                                    </svg>
+                                    {label}
+                                    {tag && <em>{tag}</em>}
+                                </li>
+                            ))}
+                        </ol>
+                        <p class="cb-foot">
+                            切换窗口 <b>3</b> 次
+                        </p>
+                    </div>
+                    <div class="cb-lane cb-lane--new" data-lane="new">
+                        <div class="cb-head">
+                            <span>
+                                <img src="/logo.svg" alt="" width="18" height="18" />
+                                TouchAI
+                            </span>
+                            <span class="cb-clock">
+                                <b data-clock>0</b> 秒
+                            </span>
+                        </div>
+                        <span class="cb-progress">
+                            <i />
+                        </span>
+                        <ol>
+                            {newWay.map(([icon, label]) => (
+                                <li>
+                                    <svg class="ic" aria-hidden="true">
+                                        <use href={`#${icon}`} />
+                                    </svg>
+                                    {label}
+                                </li>
+                            ))}
+                        </ol>
+                        <p class="cb-foot">
+                            切换窗口 <b>0</b> 次
+                        </p>
+                        <span class="cb-done">
+                            <svg class="ic" aria-hidden="true">
+                                <use href="#i-check" />
+                            </svg>
+                            已经回到手头的事
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    )
+}
+
+{
+    concept === 'c' && (
+        <section class="concept concept-c" id="concept" aria-labelledby="concept-title">
+            <div class="cc" id="conceptC" data-step="doc">
+                <div class="cc-sticky">
+                    <div class="wrap cc-grid">
+                        <div class="cc-copy">
+                            <h2 id="concept-title" class="cc-line">
+                                <span>在</span>
+                                <span class="cc-slot" aria-live="polite">
+                                    {tourWords.map(([id, word]) => (
+                                        <span data-word={id}>{word}</span>
+                                    ))}
+                                </span>
+                                <span>里，</span>
+                                <br />
+                                <span>按一下就问。</span>
+                            </h2>
+                            <p class="head-line">
+                                <kbd class="k" data-key-alt>
+                                    Alt
+                                </kbd>
+                                <kbd class="k">Space</kbd> 在哪都能唤起，不用离开当前窗口。
+                            </p>
+                            <ol class="cc-dots" aria-hidden="true">
+                                {tourWords.map(([id]) => (
+                                    <li data-dot={id} />
+                                ))}
+                            </ol>
+                        </div>
+                        <div class="cc-screen">
+                            <AppMock kind="doc" />
+                            <AppMock kind="web" />
+                            <AppMock kind="sheet" />
+                            <AppMock kind="chat" />
+                            <AppMock kind="code" />
+                            <MiniWindow id="ccWin" class="cc-win" items={tourItems} />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    )
+}
+
+<script>
+    import '../../scripts/concepts';
+</script>

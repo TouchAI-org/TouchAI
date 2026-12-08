@@ -1,0 +1,92 @@
+/* Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/styles/focus.css */
+/* Shared by the document, code Shadow DOM and isolated widget documents.
+ * Focus uses an in-place tint or underline, never a second enclosing stroke.
+ * Keep the reset unlayered so browser and renderer styles cannot restore rings.
+ */
+:focus,
+.ProseMirror-selectednode {
+    outline: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    --tw-inset-ring-shadow: 0 0 #0000 !important;
+}
+
+:where(
+        button,
+        summary,
+        [role='button'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='tab'],
+        [role='option'],
+        [role='menuitem'],
+        [role='separator'],
+        .shortcut-capture-input,
+        input[type='checkbox'],
+        input[type='radio'],
+        input[type='button'],
+        input[type='submit']
+    ):not([data-focus-managed]):focus-visible {
+    background-image: linear-gradient(var(--color-focus-tint), var(--color-focus-tint));
+}
+
+:where(a[href]):focus-visible {
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
+}
+
+:where(
+        input:not(
+            .shortcut-capture-input,
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='color']
+        ),
+        textarea,
+        select
+    ):not([data-focus-managed]):focus-visible {
+    border-bottom-color: var(--color-focus);
+}
+
+.shortcut-capture-input {
+    appearance: none;
+    caret-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.shortcut-capture-input::selection {
+    background: transparent;
+}
+
+/* Numeric fields keep their keyboard, range and stepper semantics without
+ * painting the browser's native control chrome. */
+:where(input[type='number']) {
+    appearance: none;
+    -moz-appearance: textfield;
+}
+
+:where(input[type='number'])::-webkit-inner-spin-button,
+:where(input[type='number'])::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--color-control, var(--color-text-primary));
+}
+
+:where(label):has(input:is([type='checkbox'], [type='radio']):focus-visible),
+:where(input[type='checkbox'], input[type='radio']):focus-visible + label {
+    background-color: var(--color-focus-surface);
+}
+
+:where([data-markdown-image], [data-attachment-card]):focus-visible img {
+    filter: brightness(var(--brightness-focus-image));
+}

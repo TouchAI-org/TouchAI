@@ -1,0 +1,33 @@
+---
+// Review-only switcher shared by every concept page.
+interface Props {
+    current: string;
+}
+const { current } = Astro.props;
+const items = [
+    ['a', 'A 桌面'],
+    ['b', 'B 对比'],
+    ['c', 'C 滚动'],
+    ['ac', 'AC 合并'],
+    ['hero-1', '首屏 1'],
+    ['hero-2', '首屏 2'],
+    ['hero-3', '首屏 3'],
+    ['privacy-1', '隐私 1 模糊'],
+    ['privacy-2', '隐私 2 扫描'],
+    ['privacy-3', '隐私 3 对照'],
+] as const;
+---
+
+<div class="concept-switch" aria-label="方案切换">
+    {
+        items.map(([id, label]) => (
+            <a
+                href={`/concepts/${id}/${id.startsWith('privacy') ? '#scene-privacy' : ''}`}
+                aria-current={current === id ? 'page' : undefined}
+            >
+                {label}
+            </a>
+        ))
+    }
+    <a href="/">正式页</a>
+</div>

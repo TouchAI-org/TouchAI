@@ -1,0 +1,128 @@
+---
+/**
+ * Calm, CSS-drawn stand-ins for everyday apps (doc, browser, sheet, chat, code).
+ * Used by the Alt+Space concept prototypes; purely decorative.
+ */
+import { tr, type Lang } from '../../i18n/site';
+
+interface Props {
+    kind: 'doc' | 'web' | 'sheet' | 'chat' | 'code';
+    class?: string;
+    lang?: Lang;
+}
+const { kind, class: className = '', lang = 'zh' } = Astro.props;
+const t = tr(lang);
+const titles = {
+    doc: t('周报.docx', 'Weekly update.docx'),
+    web: 'Remote work, three years in',
+    sheet: t('销售数据-11月.xlsx', 'Sales-Nov.xlsx'),
+    chat: t('产品组', 'Product team'),
+    code: 'upload.ts',
+};
+---
+
+<div class:list={['app', `app--${kind}`, className]} data-app={kind} aria-hidden="true">
+    <div class="app-bar">
+        <span class="app-dots"><i></i><i></i><i></i></span>
+        {kind === 'web' ? <span class="app-url">example.com/remote-work</span> : null}
+        <span class="app-title">{titles[kind]}</span>
+    </div>
+    <div class="app-body">
+        {
+            kind === 'doc' && (
+                <>
+                    <b class="doc-h">{t('本周进展', 'This week')}</b>
+                    <i style="--w:92%" />
+                    <i style="--w:84%" />
+                    <p class="doc-p">
+                        <span class="sel">
+                            <span class="before">
+                                {t(
+                                    '由于各方面的原因，本周的上线时间可能会稍微往后推迟几天左右。',
+                                    'Due to a number of different factors, this week’s launch may possibly slip back by a few days or so.'
+                                )}
+                            </span>
+                            <span class="after">{t('上线顺延至下周三。', 'Launch moves to next Wednesday.')}</span>
+                        </span>
+                    </p>
+                    <i style="--w:88%" />
+                    <i style="--w:56%" />
+                </>
+            )
+        }
+        {
+            kind === 'web' && (
+                <>
+                    <b class="web-h">Remote work, three years in</b>
+                    <i style="--w:96%" />
+                    <i style="--w:90%" />
+                    <i style="--w:94%" />
+                    <i style="--w:70%" />
+                    <span class="web-img" />
+                    <i style="--w:92%" />
+                    <i style="--w:60%" />
+                </>
+            )
+        }
+        {
+            kind === 'sheet' && (
+                <span class="sheet">
+                    <span class="th">{t('周', 'Week')}</span>
+                    <span class="th">{t('销售额', 'Sales')}</span>
+                    <span class="th">{t('环比', 'WoW')}</span>
+                    <span>43</span>
+                    <span>{t('18.2 万', '182K')}</span>
+                    <span>—</span>
+                    <span>44</span>
+                    <span>{t('20.0 万', '200K')}</span>
+                    <span>+9.9%</span>
+                    <span>45</span>
+                    <span>{t('19.6 万', '196K')}</span>
+                    <span>-2.0%</span>
+                    <span>46</span>
+                    <span class="hl">{t('22.0 万', '220K')}</span>
+                    <span class="cur">
+                        <em class="after">+12.4%</em>
+                    </span>
+                </span>
+            )
+        }
+        {
+            kind === 'chat' && (
+                <span class="chat">
+                    <span class="bub">
+                        <small>Alex</small>
+                        Could we move tomorrow's review to Friday? Something came up.
+                    </span>
+                    <span class="bub bub--me sel">
+                        <span class="after">Sure — Friday morning works. Does 10am suit you?</span>
+                    </span>
+                    <span class="chat-input">
+                        <i />
+                    </span>
+                </span>
+            )
+        }
+        {
+            kind === 'code' && (
+                <span class="code">
+                    <span>
+                        <em>12</em>const file = files[0];
+                    </span>
+                    <span>
+                        <em>13</em>await upload(file.name, file.size);
+                    </span>
+                    <span>
+                        <em>14</em>
+                    </span>
+                    <span class="err sel">
+                        TypeError: Cannot read properties of undefined (reading 'name')
+                    </span>
+                    <span class="fix after">
+                        <em>+</em>if (!files.length) return;
+                    </span>
+                </span>
+            )
+        }
+    </div>
+</div>

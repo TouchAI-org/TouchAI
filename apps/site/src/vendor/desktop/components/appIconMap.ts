@@ -1,0 +1,137 @@
+// Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/components/appIconMap.ts
+import type { Component } from 'vue';
+
+import IconArrowBigUp from '~icons/lucide/arrow-big-up';
+import IconArrowDown from '~icons/lucide/arrow-down';
+import IconArrowLeft from '~icons/lucide/arrow-left';
+import IconArrowRight from '~icons/lucide/arrow-right';
+import IconBlocks from '~icons/lucide/blocks';
+import IconSkill from '~icons/lucide/box';
+import IconBoxes from '~icons/lucide/boxes';
+import IconBriefcase from '~icons/lucide/briefcase';
+import IconBug from '~icons/lucide/bug';
+import IconChartColumn from '~icons/lucide/chart-column';
+import IconCheck from '~icons/lucide/check';
+import IconChevronDown from '~icons/lucide/chevron-down';
+import IconChevronRight from '~icons/lucide/chevron-right';
+import IconChevronUp from '~icons/lucide/chevron-up';
+import IconCheckCircle from '~icons/lucide/circle-check';
+import IconXCircle from '~icons/lucide/circle-x';
+import IconCopy from '~icons/lucide/copy';
+import IconEnter from '~icons/lucide/corner-down-left';
+import IconData from '~icons/lucide/database';
+import IconDownload from '~icons/lucide/download';
+import IconLinkExternal from '~icons/lucide/external-link';
+import IconShow from '~icons/lucide/eye';
+import IconHide from '~icons/lucide/eye-off';
+import IconFile from '~icons/lucide/file';
+import IconFileJson from '~icons/lucide/file-json';
+import IconFileBlank from '~icons/lucide/file-text';
+import IconFolderOpen from '~icons/lucide/folder-open';
+import IconGithub from '~icons/lucide/github';
+import IconGlobe from '~icons/lucide/globe';
+import IconGridAlt from '~icons/lucide/grid-2x2';
+import IconHistory from '~icons/lucide/history';
+import IconInbox from '~icons/lucide/inbox';
+import IconInfoCircle from '~icons/lucide/info';
+import IconKeyboard from '~icons/lucide/keyboard';
+import IconLeaf from '~icons/lucide/leaf';
+import IconLoader from '~icons/lucide/loader-circle';
+import IconMaximize from '~icons/lucide/maximize';
+import IconMenu from '~icons/lucide/menu';
+import IconChatHistory from '~icons/lucide/messages-square';
+import IconWindowRestore from '~icons/lucide/minimize';
+import IconCompress from '~icons/lucide/minimize-2';
+import IconMinus from '~icons/lucide/minus';
+import IconPointer from '~icons/lucide/mouse-pointer-2';
+import IconEdit from '~icons/lucide/pencil';
+import IconPin from '~icons/lucide/pin';
+import IconPlay from '~icons/lucide/play';
+import IconPlus from '~icons/lucide/plus';
+import IconRefresh from '~icons/lucide/refresh-cw';
+import IconSearch from '~icons/lucide/search';
+import IconCog from '~icons/lucide/settings';
+import IconShieldCheck from '~icons/lucide/shield-check';
+import IconStop from '~icons/lucide/square';
+import IconNewSession from '~icons/lucide/square-pen';
+import IconTerminal from '~icons/lucide/terminal';
+import IconTrash from '~icons/lucide/trash-2';
+import IconError from '~icons/lucide/triangle-alert';
+import IconUndo from '~icons/lucide/undo';
+import IconWrench from '~icons/lucide/wrench';
+import IconX from '~icons/lucide/x';
+
+import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
+
+export const appIconMap = {
+    'arrow-down': IconArrowDown,
+    'arrow-big-up': IconArrowBigUp,
+    'arrow-left': IconArrowLeft,
+    'arrow-right': IconArrowRight,
+    'check-circle': IconCheckCircle,
+    check: IconCheck,
+    chart: IconChartColumn,
+    'chevron-down': IconChevronDown,
+    'chevron-right': IconChevronRight,
+    'chevron-up': IconChevronUp,
+    close: IconX,
+    compress: IconCompress,
+    cursor: IconPointer,
+    copy: IconCopy,
+    database: IconData,
+    delete: IconTrash,
+    'document-text': IconFileBlank,
+    download: IconDownload,
+    edit: IconEdit,
+    enter: IconEnter,
+    'exclamation-triangle': IconError,
+    eye: IconShow,
+    'eye-off': IconHide,
+    file: IconFile,
+    'file-json': IconFileJson,
+    folder: IconFolderOpen,
+    'folder-open': IconFolderOpen,
+    'maximize-square': IconStop,
+    github: IconGithub,
+    'grid-alt': IconGridAlt,
+    globe: IconGlobe,
+    history: IconHistory,
+    inbox: IconInbox,
+    'list-ul': IconMenu,
+    'chat-history': IconChatHistory,
+    'message-circle-question': IconMessageCircleQuestion,
+    maximize: IconMaximize,
+    restore: IconWindowRestore,
+    'information-circle': IconInfoCircle,
+    keyboard: IconKeyboard,
+    llm: IconBoxes,
+    leaf: IconLeaf,
+    loader: IconLoader,
+    loading: IconLoader,
+    'external-link': IconLinkExternal,
+    mcp: IconBlocks,
+    minimize: IconMinus,
+    'new-session': IconNewSession,
+    pin: IconPin,
+    play: IconPlay,
+    plus: IconPlus,
+    refresh: IconRefresh,
+    search: IconSearch,
+    'shield-check': IconShieldCheck,
+    settings: IconCog,
+    skill: IconSkill,
+    stop: IconStop,
+    terminal: IconTerminal,
+    tool: IconBriefcase,
+    trash: IconTrash,
+    undo: IconUndo,
+    bug: IconBug,
+    wrench: IconWrench,
+    x: IconX,
+    'x-circle': IconXCircle,
+    'restore-square': IconCopy,
+} satisfies Record<string, Component>;
+
+export const appIconFallback = IconInfoCircle;
+
+export type AppIconName = keyof typeof appIconMap;

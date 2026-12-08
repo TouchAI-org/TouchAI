@@ -1,0 +1,216 @@
+---
+// Three first-screen options for review (/concepts/hero-1|2|3). Same page below; only the hero differs.
+// The four everyday contexts are explained in scene 01 and the Alt Space section, so none of
+// these heroes plays an answer for more than one of them.
+import Aurora from '../ui/Aurora.astro';
+import { getProductScenes, renderProductConversation } from '../../data/productScenes';
+import { tr, type Lang } from '../../i18n/site';
+
+interface Props {
+    variant: 1 | 2 | 3;
+    /** The real homepage passes its own id; review pages get one per option. */
+    auroraId?: string;
+    betaReleaseUrl: string;
+    repoUrl: string;
+    lang?: Lang;
+}
+const { variant, betaReleaseUrl, repoUrl, auroraId, lang = 'zh' } = Astro.props;
+const t = tr(lang);
+const productScenes = getProductScenes(lang);
+
+const clip = productScenes.find((scene) => scene.id === 'clip')!;
+// One chip per context, as the app shows an attachment in the input (PR #920 AttachmentCard).
+const chips = [
+    {
+        id: 'clip',
+        icon: 'i-clipboard',
+        label: "8.2 In no event shall Supplier's…",
+        name: t('复制的内容', 'Copied text'),
+    },
+    { id: 'shot', icon: 'i-crop', label: t('截图 · 月活趋势', 'Screenshot · MAU trend'), name: t('屏幕截图', 'Screenshot') },
+    { id: 'file', icon: 'i-file-spreadsheet', label: t('销售数据-11月.xlsx', 'Sales-Nov.xlsx'), name: t('选中的文件', 'Selected file') },
+    { id: 'web', icon: 'i-globe', label: 'example.com/remote-work', name: t('当前网页', 'Current page') },
+] as const;
+const questionOf = (id: string) => productScenes.find((scene) => scene.id === id)!.question;
+---
+
+<section class={`hero hc hc-${variant}`} id="top" data-hc={variant}>
+    <Aurora
+        id={auroraId ?? `hero-aurora-${variant}`}
+        class="hero-aurora"
+        colorStops={[
+            'var(--hero-aurora-lilac)',
+            'var(--hero-aurora-mint)',
+            'var(--hero-aurora-blue)',
+        ]}
+        amplitude={1.25}
+        blend={0.5}
+        height={0.45}
+        speed={2.8}
+        glow={0.6}
+        opacity={0.4}
+        dpr={0.5}
+        intro={false}
+        lightMode
+    />
+    <div class="hero-copy">
+        <a
+            class="tag rise"
+            style="--d:0"
+            href={betaReleaseUrl}
+            target="_blank"
+            rel="noopener"
+            data-analytics-event="view_releases"
+        >
+            <b>1.3 Beta</b><span>{t('多源搜索与隐私保护', 'Multi-source search & privacy protection')}</span>
+            <svg class="ic" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+        </a>
+        <h1 class="hero-title rise" style="--d:1">
+            {
+                variant === 3 ? (
+                    <>
+                        {t('让AI', 'Bring AI')}
+                        <br />
+                        {t('离你再近一点', 'a little closer')}
+                    </>
+                ) : (
+                    t('让AI离你再近一点', 'Bring AI a little closer')
+                )
+            }
+        </h1>
+        <p class="hero-sub rise" style="--d:2">{t('随处唤起，自动带上下文，和 AI 说话快一点', 'Summon it anywhere, bring the context along, and get to the answer faster.')}</p>
+        {
+            variant === 2 && (
+                <div class="hero-cta rise" style="--d:3">
+                    <a class="btn btn--ink" href="#download" data-analytics-event="scroll_download">
+                        <svg class="ic" aria-hidden="true">
+                            <use href="#i-download" />
+                        </svg>
+                        {t('立即下载', 'Download now')}
+                    </a>
+                    <a
+                        class="btn btn--ghost"
+                        href={repoUrl}
+                        target="_blank"
+                        rel="noopener"
+                        data-analytics-event="open_repository"
+                    >
+                        <svg class="ic" aria-hidden="true">
+                            <use href="#b-github" />
+                        </svg>
+                        GitHub
+                    </a>
+                </div>
+            )
+        }
+    </div>
+
+    {
+        variant === 2 ? (
+            <div class="hc-stage rise" style="--d:4">
+                <div
+                    class="hc-win sw p-chip p-sent"
+                    id="hcWin"
+                    data-ctx="clip"
+                    role="img"
+                    aria-label={t('演示：把复制的合同条款交给 TouchAI，提问后直接得到回答', 'Demo: hand a copied contract clause to TouchAI, ask, and get the answer right there')}
+                >
+                    <div class="sw-reveal">
+                        <div class="sw-convo">
+                            <div class="convo" data-convo="clip" data-question={clip.question}>
+                                <Fragment set:html={renderProductConversation(clip, lang)} />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sw-bar">
+                        <img class="sw-logo" src="/logo.svg" alt="" width="32" height="32" />
+                        <div class="sw-editor">
+                            <span class="sw-att" data-chip="clip" data-question={clip.question}>
+                                <svg class="ic">
+                                    <use href="#i-clipboard" />
+                                </svg>
+                                <span>8.2 In no event shall Supplier's…</span>
+                            </span>
+                            <span class="sw-typed" id="hcTyped" />
+                            <span class="sw-ph">{t('搜索文件，或向 AI 提问…', 'Search files or ask AI…')}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ) : (
+            <div class="hc-anchor rise" style="--d:3">
+                {variant === 3 && (
+                    <div class="sx-tabs hc3-src" role="group" aria-label={t('自动带上的上下文', 'Context it brings along')}>
+                        {chips.map((chip) => (
+                            <button
+                                type="button"
+                                data-src={chip.id}
+                                aria-pressed={chip.id === 'clip' ? 'true' : 'false'}
+                            >
+                                <svg class="ic" aria-hidden="true">
+                                    <use href={`#${chip.icon}`} />
+                                </svg>
+                                {chip.name}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                <div
+                    class="hc-win sw p-chip p-ask"
+                    id="hcWin"
+                    data-ctx="clip"
+                    role="img"
+                    aria-label={t('演示：TouchAI 的输入框自动带上上下文，再输入问题', 'Demo: the TouchAI input brings the context along, then you type the question')}
+                >
+                    <div class="sw-bar">
+                        <img class="sw-logo" src="/logo.svg" alt="" width="32" height="32" />
+                        <div class="sw-editor">
+                            {chips.map((chip) => (
+                                <span
+                                    class="sw-att"
+                                    data-chip={chip.id}
+                                    data-question={questionOf(chip.id)}
+                                >
+                                    <svg class="ic">
+                                        <use href={`#${chip.icon}`} />
+                                    </svg>
+                                    <span>{chip.label}</span>
+                                </span>
+                            ))}
+                            <span class="sw-typed" id="hcTyped">
+                                {questionOf('clip')}
+                            </span>
+                            <span class="sw-ph">{t('搜索文件，或向 AI 提问…', 'Search files or ask AI…')}</span>
+                        </div>
+                    </div>
+                </div>
+                {variant === 3 && (
+                    <div class="hero-cta">
+                        <a
+                            class="btn btn--ink"
+                            href="#download"
+                            data-analytics-event="scroll_download"
+                        >
+                            <svg class="ic" aria-hidden="true">
+                                <use href="#i-download" />
+                            </svg>
+                            {t('立即下载', 'Download now')}
+                        </a>
+                        <a
+                            class="btn btn--ghost"
+                            href={repoUrl}
+                            target="_blank"
+                            rel="noopener"
+                            data-analytics-event="open_repository"
+                        >
+                            <svg class="ic" aria-hidden="true">
+                                <use href="#b-github" />
+                            </svg>
+                            GitHub
+                        </a>
+                    </div>
+                )}
+            </div>
+        )
+    }
+</section>

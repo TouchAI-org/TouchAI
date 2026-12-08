@@ -29,7 +29,9 @@ describe('user opens a website product example', () => {
         const view = viewScene(2);
 
         expect(view.textContent).toContain('销售数据-11月.xlsx');
-        expect(view.textContent).toContain('读取 销售数据-11月.xlsx');
+        expect(view.querySelector('.tool-call-log-line')?.textContent).toBe(
+            '已读取销售数据-11月.xlsx(0.4s)'
+        );
         expect(view.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
             '四周销售额趋势图'
         );
@@ -39,7 +41,8 @@ describe('user opens a website product example', () => {
     it('user sees the completed webpage summary when choosing the browser example', () => {
         const view = viewScene(3);
 
-        expect(view.textContent).toContain('读取浏览器当前页面');
+        expect(view.querySelector('.tool-call-log-verb')?.textContent).toBe('已读取');
+        expect(view.textContent).toContain('example.com/remote-work');
         expect(view.textContent).toContain('混合办公成了默认选项');
         expect(view.textContent).toContain('新人融入的时间变长了');
     });

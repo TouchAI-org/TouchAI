@@ -1,0 +1,579 @@
+/* Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/styles/tailwind.css */
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ */
+
+@import 'tailwindcss';
+@import 'markstream-vue/index.css';
+@import 'katex/dist/katex.min.css';
+@import 'vue-sonner/style.css';
+@import './tokens/primitive.css';
+@import './tokens/semantic.css';
+@import './markdown.css';
+@import './motion.css';
+@import './focus.css';
+@import '../components/ui/scroll-area/scrollbars.css';
+
+:root {
+    --search-surface-border: var(--color-window-border);
+    --search-surface-border-width: 1px;
+    --search-surface-radius: var(--radius-window);
+}
+
+/* 全局基础样式 */
+@layer base {
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    /* Shared by every native window; components own their keyboard focus feedback. */
+    :focus {
+        outline: none;
+    }
+
+    html,
+    body,
+    #app {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+    }
+
+    #app {
+        overflow: visible;
+    }
+
+    body {
+        overflow: hidden;
+        background: transparent;
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        /* 禁止文本选择 */
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+    }
+
+    ::selection {
+        background-color: var(--color-selection-bg);
+        color: inherit;
+    }
+
+    ::-moz-selection {
+        background-color: var(--color-selection-bg);
+        color: inherit;
+    }
+
+    /* 允许输入框和文本区域选择文本 */
+    input,
+    textarea,
+    [contenteditable='true'] {
+        user-select: text;
+        -webkit-user-select: text;
+        -moz-user-select: text;
+        -ms-user-select: text;
+    }
+
+    /* 图标线条粗细：Lucide 原生 2，这里统一调细到 1.8。
+       stroke-width 在不同图标里可能挂在 path 或外层 g 上，且 SVG 继承
+       盖不住子元素自带的属性，故用后代选择器覆盖根节点与全部子元素。
+       想全局调整粗细，只改这一个变量即可。 */
+    .app-icon {
+        --app-icon-stroke: 1.8;
+    }
+
+    .app-icon,
+    .app-icon * {
+        stroke-width: var(--app-icon-stroke);
+    }
+}
+
+@layer components {
+    .search-view-container {
+        background-color: var(--color-search-surface);
+    }
+
+    /* Floating panels preserve the warmer white card surface above the paper canvas. */
+    .history-popover,
+    .model-dropdown-popover {
+        background-color: var(--color-popover);
+    }
+
+    .search-surface-elevated {
+        position: relative;
+        border: var(--search-surface-border-width, 1px) solid var(--search-surface-border);
+        border-radius: var(--search-surface-radius);
+        box-shadow: var(--shadow-window-ambient);
+    }
+
+    .search-view-surface-card.search-surface-elevated {
+        box-shadow: var(--shadow-main-window-ambient);
+    }
+
+    /*
+     * The one hairline stroke for content surfaces.
+     *
+     * 0.5px rather than 1px: at 2x it lands on one device pixel and reads as a
+     * rule, not a frame. Used by ui/Card, ui/CodeSurface, the markdown code
+     * shell, the source cards and the search surfaces.
+     */
+    .hairline {
+        border: 0.5px solid var(--color-hairline);
+    }
+
+    .floating-card {
+        border: 1px solid var(--color-search-border);
+        border-radius: var(--radius-card);
+        background-color: var(--color-popover);
+        box-shadow: var(--shadow-popover);
+    }
+
+    .composer-overlay {
+        @apply relative z-20 mx-auto min-h-0 w-4/5 max-w-composer-overlay translate-y-px;
+    }
+
+    .composer-overlay:not([data-in-flow]) {
+        @apply absolute inset-x-0 bottom-full;
+    }
+
+    /* Clip only the shadow at the join. Clipping the host would also isolate the panel's backdrop blur. */
+    .composer-overlay:has(.composer-panel)::before {
+        content: '';
+        @apply pointer-events-none absolute inset-0;
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+        box-shadow: var(--shadow-composer-panel);
+        clip-path: inset(-100vmax -100vmax 0);
+    }
+
+    /* One material for skills, files, questions and approvals above the composer. */
+    .composer-panel {
+        border: 1px solid var(--color-search-border);
+        border-bottom: 0;
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+        background-color: var(--color-search-floating-surface);
+        backdrop-filter: blur(var(--blur-search-floating));
+    }
+
+    /* Hidden overflow reserves the same native gutters in the fixed header and the list.
+     * Both remain aligned when filtering removes the list's overflow. */
+    .popover-search-header {
+        @apply shrink-0 overflow-hidden pt-2.5 pb-1;
+    }
+
+    .popover-search-header,
+    .popover-scrollport {
+        scrollbar-gutter: stable both-edges;
+    }
+
+    .popover-scrollport {
+        @apply mb-2 py-2;
+        scroll-padding-block: calc(var(--spacing) * 2);
+    }
+
+    /*
+     * The one-line tool log: verb, target, duration.
+     *
+     * It is used by the generic tool call, the bash card and the web search
+     * sources card, and was copied into all three scoped blocks with the same
+     * cold greys. Two of the three roots already share `tool-call-log-wrapper`;
+     * the third is named here so the hover state also has one definition.
+     */
+    .tool-call-log-line {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        margin: 0;
+        overflow: hidden;
+        color: var(--color-text-tertiary);
+        cursor: default;
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: inherit;
+        line-height: inherit;
+        letter-spacing: inherit;
+        white-space: nowrap;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: color var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .tool-call-log-wrapper:hover .tool-call-log-line,
+    .web-search-sources:hover .tool-call-log-line {
+        color: var(--color-text-primary);
+    }
+
+    .tool-call-log-verb {
+        flex: 0 0 auto;
+        color: inherit;
+        font-size: 0.9em;
+    }
+
+    .tool-call-log-icon {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        color: inherit;
+    }
+
+    .tool-call-log-content,
+    .tool-call-log-duration {
+        color: var(--color-text-tertiary);
+        font-size: 0.9em;
+        transition: color var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .tool-call-log-content {
+        min-width: 0;
+        flex: 0 1 auto;
+        margin-inline-start: 0.35rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tool-call-log-tail {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: baseline;
+        gap: 0.35rem;
+        margin-left: 0.35rem;
+        white-space: nowrap;
+    }
+
+    .tool-call-log-duration {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .tool-call-log-wrapper:hover .tool-call-log-content,
+    .tool-call-log-wrapper:hover .tool-call-log-duration,
+    .web-search-sources:hover .tool-call-log-content,
+    .web-search-sources:hover .tool-call-log-duration {
+        color: var(--color-text-secondary);
+    }
+
+    .tool-call-log-wrapper
+        :is(.tool-call-log-verb, .tool-call-log-content, .tool-call-log-duration),
+    .web-search-sources .tool-call-log-verb,
+    .web-search-sources .tool-call-log-content,
+    .web-search-sources .tool-call-log-duration {
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    /*
+     * Every top-level route paints its own background inside this shell. The
+     * transparent native window lets the browser anti-alias the radius; a
+     * native window region is 1-bit and produces stair-stepped corners on
+     * Windows Server and some Linux compositors.
+     */
+    .window-shell {
+        background: var(--color-background-primary);
+        border-radius: var(--radius-window);
+        overflow: hidden;
+    }
+
+    /*
+     * A window that needs a drop shadow keeps transparent room for it inside
+     * the native window. The native window is sized with the same gutter, so
+     * the visible surface keeps its designed size.
+     */
+    .window-frame {
+        --window-frame-gutter: var(--spacing-window-gutter);
+        padding: var(--window-frame-gutter);
+    }
+
+    .window-shell-floating {
+        @apply relative;
+        box-shadow: var(--shadow-window-ambient);
+    }
+
+    .window-shell-floating::after,
+    .search-view-surface-card.search-surface-elevated::after {
+        @apply pointer-events-none absolute inset-0 z-50;
+        content: '';
+        border-radius: inherit;
+        corner-shape: inherit;
+    }
+
+    .window-shell-floating::after {
+        box-shadow: var(--shadow-window-stroke);
+    }
+
+    .search-view-surface-card.search-surface-elevated::after {
+        box-shadow: var(--shadow-main-window-stroke);
+    }
+
+    /* Without mask compositing the gradient would cover the content. */
+    @supports (mask-composite: exclude) {
+        .window-shell-floating::before,
+        .search-surface-elevated:not(.search-view-surface-card)::before {
+            @apply pointer-events-none absolute z-50;
+            content: '';
+            inset: 1px;
+            padding: 1px;
+            border-radius: calc(var(--radius-window) - 1px);
+            corner-shape: inherit;
+            background: linear-gradient(
+                to bottom,
+                var(--color-window-rim-top),
+                var(--color-window-rim-middle) 30%,
+                var(--color-window-rim-body) 70%,
+                var(--color-window-rim-bottom)
+            );
+            mask:
+                linear-gradient(#000 0 0) content-box,
+                linear-gradient(#000 0 0);
+            mask-composite: exclude;
+        }
+    }
+
+    @supports (corner-shape: superellipse(1.25)) {
+        .window-shell,
+        .search-surface-elevated {
+            corner-shape: superellipse(1.25);
+        }
+    }
+
+    :root[data-window-maximized='true'] .window-shell {
+        border-radius: 0;
+    }
+
+    :root[data-window-maximized='true'] .window-frame {
+        --window-frame-gutter: 0px;
+    }
+
+    :root[data-window-maximized='true'] .window-shell-floating,
+    :root[data-window-maximized='true'] .window-shell-floating::after {
+        box-shadow: none;
+    }
+
+    :root[data-window-maximized='true'] .window-shell-floating::before {
+        display: none;
+    }
+
+    .settings-page {
+        @apply min-w-0 pt-[83px] pb-12;
+        width: min(1000px, calc(100% - 136px));
+        margin-inline: auto;
+    }
+
+    @media (max-width: 760px) {
+        .settings-page {
+            width: calc(100% - 48px);
+        }
+    }
+
+    .settings-page-wide {
+        @apply w-full min-w-0 px-6 pt-6 pb-7;
+    }
+
+    .settings-section-stack {
+        @apply space-y-12;
+    }
+
+    .settings-page-header {
+        @apply mb-14 w-full;
+    }
+
+    .settings-page-title {
+        @apply text-subtitle leading-7 font-medium text-text-heading;
+    }
+
+    .settings-section-title {
+        @apply text-reading leading-6 font-medium text-text-heading;
+    }
+
+    .settings-section-description {
+        @apply mt-1.5 text-compact leading-6 text-text-tertiary;
+    }
+
+    .settings-card {
+        @apply rounded-card border border-hairline bg-surface-raised p-4 shadow-none;
+    }
+
+    .settings-row-group {
+        @apply overflow-hidden rounded-card border border-hairline bg-surface-raised shadow-none;
+    }
+
+    .settings-side-panel {
+        @apply relative flex h-full shrink-0 flex-col border-r border-border bg-canvas-sunken;
+        --search-field-background: var(--color-surface-hover);
+    }
+
+    .settings-side-panel-footer {
+        @apply shrink-0 overflow-hidden px-4 py-3.5;
+        scrollbar-gutter: stable both-edges;
+    }
+
+    /* Native layout reserves equal edges, including when filtering removes overflow. */
+    .settings-scrollbar,
+    .settings-scroll-gutter {
+        scrollbar-gutter: stable both-edges;
+    }
+
+    /* A scrolling column keeps the same left edge as the heading, dialog padding or card
+     * title above it; only the trailing edge reserves the thumb. */
+    .settings-scrollbar-start-aligned {
+        scrollbar-gutter: stable;
+    }
+
+    .settings-scroll-gutter {
+        overflow: hidden;
+    }
+
+    .settings-side-panel-resizer {
+        @apply absolute top-0 h-full w-1.5 cursor-col-resize transition-colors hover:bg-surface-hover;
+        right: -3px;
+    }
+
+    .settings-item-selected {
+        @apply border-transparent bg-surface-selected shadow-none;
+    }
+
+    .settings-item-unselected {
+        @apply border-transparent bg-transparent hover:border-transparent hover:bg-surface-hover;
+    }
+
+    .settings-scroll-fade,
+    [data-scroll-fade] {
+        -webkit-mask-image: linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--scroll-fade-top, 0px),
+            #000 calc(100% - var(--scroll-fade-bottom, 0px)),
+            transparent
+        );
+        mask-image: linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--scroll-fade-top, 0px),
+            #000 calc(100% - var(--scroll-fade-bottom, 0px)),
+            transparent
+        );
+    }
+
+    /* 隐藏密码输入框的原生显示/隐藏按钮 */
+    input[type='password']::-ms-reveal,
+    input[type='password']::-ms-clear {
+        display: none;
+    }
+
+    input[type='password']::-webkit-credentials-auto-fill-button,
+    input[type='password']::-webkit-contacts-auto-fill-button {
+        visibility: hidden;
+        pointer-events: none;
+        position: absolute;
+        right: 0;
+    }
+}
+
+/* The native host is a stable transparent envelope. The visible card is the
+ * only element that owns the border, radius, shadow, and clipping. Keeping the
+ * two layout wrappers transparent prevents their bounds from fighting the CSS
+ * height transition and avoids square corners showing through the card. */
+.search-view-surface-viewport,
+.search-view-surface-clip {
+    overflow: visible;
+}
+
+/* Keep the card at the host's top inset; the geometry owner coordinates their motion. */
+.search-view-surface-clip {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+}
+
+.search-view-surface-card {
+    isolation: isolate;
+}
+
+/* QuickSearch hands its existing viewport to the conversation card. Keeping the
+ * component mounted lets the reverse reveal use the same timing as the forward
+ * session reveal instead of producing a display:none frame. */
+.quick-search-handoff-slot {
+    width: 100%;
+}
+
+.quick-search-handoff-shell {
+    display: grid;
+    /* Start every reveal from a real collapsed row. Measuring temporarily opens
+     * the row only so the native host can learn the final height. */
+    grid-template-rows: 0fr;
+    min-height: 0;
+    overflow: hidden;
+    transition: grid-template-rows var(--search-reveal-duration) var(--search-reveal-easing);
+}
+
+.quick-search-handoff-shell--measuring {
+    grid-template-rows: 1fr;
+    transition: none;
+}
+
+.quick-search-handoff-shell--open {
+    grid-template-rows: 1fr;
+}
+
+/* The card folds the list away: the row keeps its full height so the shrinking card edge
+ * is what hides the results, instead of the results fading into an empty card first. */
+.quick-search-handoff-shell--folding {
+    grid-template-rows: 1fr;
+    transition: none;
+    pointer-events: none;
+}
+
+/* Handing the viewport over to a conversation.
+ *
+ * The results keep their place in the layout and collapse: the row animates from the list's own
+ * height to zero on the card's curve, while the conversation above the editor grows into the space
+ * the row gives up. The editor rides between the two, so the whole swap reads as the list shrinking
+ * and the conversation growing instead of one fading out of a card that never changes size.
+ *
+ * The row has to stay in the layout for that: lifting it out (a fixed overlay above the editor)
+ * made the editor jump to the bottom of the card in a single frame, which left only the fade.
+ */
+.quick-search-handoff-shell--handoff {
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--search-surface-duration) var(--search-surface-easing);
+    pointer-events: none;
+}
+
+/* The results are painted at full opacity as soon as the row opens.
+ *
+ * A separate fade here ran slower than the card height animation, so the surface showed an
+ * empty white card first and the results only faded in afterwards (the visible "flash"). The
+ * card animation already provides the motion, so the content must not animate on top of it. */
+.quick-search-handoff-shell__content {
+    min-height: 0;
+    height: auto;
+    overflow: hidden;
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .quick-search-handoff-shell,
+    .quick-search-handoff-shell__content {
+        transition: none;
+    }
+}
+
+/* The card is the panel, not the host interior.
+ *
+ * The native host is committed instantly to the final height (so it is never smaller
+ * than the content), a fixed overlay reserves host height below the panel, and the card
+ * itself owns the height it shows. Unlayered on purpose: this has to win over `h-full`. */
+.search-view-surface-card {
+    height: var(--search-surface-card-height, 100%);
+}
+
+.search-view-surface-card--revealing {
+    will-change: height;
+}

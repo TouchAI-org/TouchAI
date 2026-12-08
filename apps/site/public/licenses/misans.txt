@@ -1,0 +1,9 @@
+MiSans
+Copyright (c) Xiaomi Inc.
+
+MiSans is provided by Xiaomi free of charge for personal and commercial use,
+subject to the MiSans Font Intellectual Property License Agreement:
+https://hyperos.mi.com/font
+
+The files in /fonts/misans/ are subsets generated from the npm package
+`misans` (https://github.com/dsrkafuu/misans) by apps/site/scripts/subset-misans.py.

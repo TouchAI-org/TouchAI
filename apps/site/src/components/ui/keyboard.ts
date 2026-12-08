@@ -11,10 +11,7 @@ export function renderKeyGroup(keys: readonly string[], isMac = false): string {
 
     const labels: Record<string, string> = isMac ? { Ctrl: '⌘', Alt: '⌥' } : {};
     const hints = keys
-        .map(
-            (key) =>
-                `<kbd class="key" data-slot="kbd">${escapeMarkup(labels[key] ?? key)}</kbd>`
-        )
+        .map((key) => `<kbd class="key" data-slot="kbd">${escapeMarkup(labels[key] ?? key)}</kbd>`)
         .join('');
 
     return `<kbd class="kc" data-slot="kbd-group">${hints}</kbd>`;

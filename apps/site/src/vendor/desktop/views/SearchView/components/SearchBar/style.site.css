@@ -1,0 +1,201 @@
+/* SITE COPY of SearchBar/style.css (pr-920 e62eb2b9). The app loads it as <style scoped>; here each
+   :deep(x) is unwrapped and anchored to .search-bar-container. Declarations are unchanged. */
+/* ─── Tiptap 基础样式 ──────────────────────────────────────────── */
+
+.search-bar-container {
+    --search-input-font-size: var(--text-xl);
+    --search-input-line-height: calc(var(--spacing) * 8);
+    --search-input-optical-rise: calc(var(--spacing) / 4);
+}
+
+
+.search-bar-editor-host {
+    max-height: calc(var(--search-input-line-height) * 7 + var(--spacing) * 2);
+    /* The system font's ink sits slightly below the center of its line box. */
+    padding-block: calc(var(--spacing) - var(--search-input-optical-rise))
+        calc(var(--spacing) + var(--search-input-optical-rise));
+}
+
+
+.search-bar-container .tiptap {
+    width: 100%;
+    min-height: var(--search-input-line-height);
+    outline: none;
+    color: var(--color-search-text);
+    font-size: var(--search-input-font-size);
+    line-height: var(--search-input-line-height);
+    caret-color: var(--color-search-caret);
+    caret-shape: bar;
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-normal);
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+
+/* 框选期间禁用标签的 pointer-events，避免鼠标经过标签时中断选区 */
+.search-bar-editor-host--range-selecting [data-search-tag],
+.search-bar-editor-host--range-selecting [data-tag-close] {
+    pointer-events: none;
+}
+
+
+.search-bar-container .tiptap p {
+    margin: 0;
+    min-height: var(--search-input-line-height);
+    /* 防止仅剩 trailingBreak 的空段落宽度塌缩到 0，导致光标不可见。 */
+    min-width: 3px;
+}
+
+
+/* ─── 占位提示 ─────────────────────────────────────────────────── */
+
+/* 占位提示脱离文本流，长文案单行截断，不挤压空段落的高度与光标位置 */
+.search-bar-container .tiptap p.is-editor-empty:first-child {
+    position: relative;
+}
+
+
+.search-bar-container .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    overflow: hidden;
+    color: var(--color-search-placeholder);
+    font-weight: var(--font-weight-ultralight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+}
+
+
+.search-bar-container [data-inline-completion] {
+    color: var(--color-search-muted);
+    pointer-events: none;
+    user-select: none;
+}
+
+
+.search-bar-container [data-inline-completion]::after {
+    content: attr(data-inline-completion);
+}
+
+
+/* 标签为原子节点，禁用浏览器原生 ::selection 高亮，由 range-selected 类统一控制 */
+.search-bar-container [data-search-tag]::selection,
+.search-bar-container [data-search-tag] *::selection {
+    background: transparent;
+    color: inherit;
+}
+
+
+.search-bar-container [data-search-tag]::-moz-selection,
+.search-bar-container [data-search-tag] *::-moz-selection {
+    background: transparent;
+    color: inherit;
+}
+
+
+/* ─── 标签通用样式 ─────────────────────────────────────────────── */
+
+.search-bar-container [data-search-tag] {
+    display: inline-block;
+    box-sizing: border-box;
+    border-radius: var(--radius-xs);
+    font-size: 0.75rem;
+    line-height: 1.5rem;
+    vertical-align: top;
+    white-space: nowrap;
+    user-select: none;
+    margin-right: 0.125rem;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        border-color var(--duration-quick) var(--ease-smooth-out),
+        box-shadow var(--duration-quick) var(--ease-smooth-out),
+        scale var(--duration-quick) var(--ease-smooth-out);
+}
+
+
+.search-bar-container .search-tag-content {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: top;
+    gap: 0.25rem;
+    min-height: 1.5rem;
+}
+
+
+.search-bar-container [data-search-tag-kind='model'] {
+    /* A positioned atom paints its background over the native caret at its edge. */
+    display: inline-flex;
+    align-items: center;
+    height: var(--search-input-line-height);
+    max-width: 100%;
+    margin-right: var(--spacing);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+
+.search-bar-container [data-search-tag-kind='skill'] {
+    display: inline;
+    margin-right: 0;
+    border-radius: var(--radius-xs);
+    font-size: inherit;
+    line-height: inherit;
+    vertical-align: baseline;
+    white-space: normal;
+}
+
+
+.search-bar-container [data-attachment-tag] {
+    display: inline-grid;
+    max-width: 100%;
+    align-items: center;
+    font: inherit;
+    vertical-align: baseline;
+    margin: 0;
+    padding-inline: var(--spacing);
+}
+
+
+/* Use the surrounding font's baseline even when the thumbnail is taller than the text. */
+.search-bar-container [data-attachment-tag]::before {
+    content: '\200b';
+    line-height: normal;
+}
+
+
+.search-bar-container [data-attachment-tag]::before,
+.search-bar-container [data-attachment-tag] > [data-attachment-card] {
+    grid-area: 1 / 1;
+}
+
+
+.search-bar-container .search-tag-label {
+    display: block;
+    line-height: 1;
+    pointer-events: none;
+}
+
+
+/* Range selections use the same fill as node selections. */
+.search-bar-container [data-search-tag]:not([data-model-tag]).search-tag-range-selected,
+.search-bar-container [data-search-tag][data-range-selected='true'] {
+    background-color: var(--color-selection-bg);
+}
+
+
+/* Node selection uses the same fill as range selection. */
+.search-bar-container [data-search-tag]:not([data-model-tag]).ProseMirror-selectednode {
+    background-color: var(--color-selection-bg);
+}
+
+
+.search-bar-container [data-tag-close]:active {
+    scale: var(--scale-small);
+}

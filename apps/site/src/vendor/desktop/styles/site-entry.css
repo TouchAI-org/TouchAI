@@ -1,0 +1,14 @@
+/* SITE ENTRY (not from pr-920): compiles the vendored desktop UI with the app's own Tailwind
+   setup — same tokens and component layer — for the website's product mocks only.
+   scripts/build-desktop-ui-css.mjs compiles this and scopes every global rule to .tai-ui. */
+@import 'tailwindcss' source(none);
+@import './tokens/primitive.css';
+@import './tokens/semantic.css';
+@import './markdown.css';
+@import './motion.css';
+@import './tailwind.body.css';
+@import '../views/SearchView/components/SearchBar/style.site.css';
+@import '../views/SearchView/components/QuickSearchPanel/style.css';
+@import '../views/SearchView/components/ConversationPanel/components/ConversationReadingColumn.site.css';
+@source '../';
+@source '../../../components/desktop/';

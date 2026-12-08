@@ -1,0 +1,80 @@
+---
+/**
+ * The search window from PR #920 (same classes as the hero mock), driven by
+ * state classes on the root: p-chip → p-ask → p-sent, keyed by data-ctx.
+ */
+import { tr, type Lang } from '../../i18n/site';
+
+export interface MiniItem {
+    id: 'doc' | 'web' | 'sheet' | 'chat' | 'code';
+    chip: string;
+    icon: string;
+    question: string;
+    answer?: string;
+}
+interface Props {
+    id?: string;
+    items: readonly MiniItem[];
+    class?: string;
+    lang?: Lang;
+}
+const { id, items, class: className = '', lang = 'zh' } = Astro.props;
+const t = tr(lang);
+---
+
+<div id={id} class:list={['cw', className]} data-ctx={items[0]?.id} aria-hidden="true">
+    <div class="sw">
+        <div class="sw-reveal">
+            <div class="sw-convo">
+                <div class="sw-toolbar">
+                    <!-- #920 ConversationToolbar: new session, history | maximize, pin -->
+                    <span>
+                        <svg class="ic"><use href="#i-new-session"></use></svg>
+                        <svg class="ic"><use href="#i-chat-history"></use></svg>
+                    </span>
+                    <span>
+                        <svg class="ic"><use href="#i-maximize"></use></svg>
+                        <svg class="ic"><use href="#i-pin-app"></use></svg>
+                    </span>
+                </div>
+                {
+                    items
+                        .filter((item) => item.answer)
+                        .map((item) => (
+                            <div class="cw-convo" data-convo={item.id}>
+                                <div class="msg-u">
+                                    <span class="chip-file">
+                                        <svg class="ic">
+                                            <use href={`#${item.icon}`} />
+                                        </svg>
+                                        {item.chip}
+                                    </span>
+                                    {item.question}
+                                </div>
+                                <div class="msg-a">
+                                    <Fragment set:html={item.answer} />
+                                </div>
+                            </div>
+                        ))
+                }
+            </div>
+        </div>
+        <div class="sw-bar">
+            <img class="sw-logo" src="/logo.svg" alt="" width="32" height="32" decoding="async" />
+            <div class="sw-editor">
+                {
+                    items.map((item) => (
+                        <span class="sw-att" data-chip={item.id} data-question={item.question}>
+                            <svg class="ic">
+                                <use href={`#${item.icon}`} />
+                            </svg>
+                            <span>{item.chip}</span>
+                        </span>
+                    ))
+                }
+                <span class="sw-typed"></span>
+                <span class="sw-ph">{t('搜索文件，或向 AI 提问…', 'Search files or ask AI…')}</span>
+            </div>
+        </div>
+    </div>
+</div>

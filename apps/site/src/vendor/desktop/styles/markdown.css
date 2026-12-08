@@ -1,0 +1,576 @@
+/* Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/styles/markdown.css */
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ */
+
+@layer components {
+    .touchai-markdown {
+        --link-color: var(--color-link);
+        --blockquote-border-color: var(--color-border);
+        --hr-border-color: var(--color-border);
+        --table-border: var(--color-border);
+        --touchai-markdown-body-size: 15px;
+        --touchai-markdown-body-leading: 2.05;
+        --touchai-flow-paragraph-y: 1.08rem;
+        --touchai-flow-blockquote-y: 1.12rem;
+        --touchai-flow-list-y: 1.02rem;
+        --touchai-flow-list-item-y: 0.38rem;
+        --touchai-flow-codeblock-y: 1.04rem;
+        --touchai-flow-table-y: 1.04rem;
+        --touchai-flow-diagram-y: 1.04rem;
+        --touchai-flow-footnote-y: 1.05rem;
+        --touchai-flow-hr-y: 1.18rem;
+        --touchai-flow-admonition-y: 1.05rem;
+        --touchai-flow-table-cell: 0.58rem 0.72rem;
+        --touchai-heading-1-size: 1.72em;
+        --touchai-heading-2-size: 1.38em;
+        --touchai-heading-3-size: 1.16em;
+        --touchai-heading-4-size: 1.04em;
+        --touchai-flow-heading-1-mt: 1.72rem;
+        --touchai-flow-heading-1-mb: 1rem;
+        --touchai-flow-heading-2-mt: 1.56rem;
+        --touchai-flow-heading-2-mb: 0.86rem;
+        --touchai-flow-heading-3-mt: 1.3rem;
+        --touchai-flow-heading-3-mb: 0.68rem;
+        --touchai-flow-heading-4-mt: 1.12rem;
+        --touchai-flow-heading-4-mb: 0.52rem;
+        --touchai-flow-heading-5-mt: 0.98rem;
+        --touchai-flow-heading-5-mb: 0.38rem;
+        --touchai-flow-heading-6-mt: 0.98rem;
+        --touchai-flow-heading-6-mb: 0.38rem;
+        --touchai-code-body-bg: var(--color-code-surface);
+        --touchai-markdown-surface: var(--color-markdown-surface);
+        --touchai-markdown-surface-soft: var(--color-markdown-surface-soft);
+        --touchai-markdown-surface-border: var(--color-markdown-surface-border);
+        --touchai-markdown-surface-shadow: var(--shadow-card);
+
+        font-family: var(--font-serif);
+        font-size: 15px;
+        line-height: 2.05;
+        letter-spacing: 0.02em;
+        color: var(--color-markdown-body);
+    }
+
+    .touchai-markdown .paragraph-node {
+        margin: var(--touchai-flow-paragraph-y) 0;
+    }
+
+    .touchai-markdown .paragraph-node:first-child {
+        margin-top: 0;
+    }
+
+    .touchai-markdown .paragraph-node:last-child {
+        margin-bottom: 0;
+    }
+
+    .touchai-markdown .heading-node {
+        font-family: var(--font-serif);
+        color: var(--color-markdown-heading);
+        letter-spacing: 0.01em;
+    }
+
+    .touchai-markdown .code-block-container {
+        @apply overflow-hidden transition-colors;
+        border: 0.5px solid var(--color-code-border);
+        border-radius: var(--radius-card);
+        background-color: var(--color-code-surface-strong);
+        box-shadow: var(--shadow-card);
+        --markstream-code-fallback-bg: var(--touchai-code-body-bg);
+        --markstream-code-fallback-fg: var(--color-code-foreground);
+        --markstream-code-fallback-selection-bg: var(--color-selection-bg);
+    }
+
+    .touchai-markdown .code-block-header {
+        background-color: var(--color-code-surface-strong) !important;
+        border-bottom-color: transparent !important;
+        color: var(--color-code-foreground) !important;
+        min-height: 2.75rem;
+        padding-top: 0.55rem !important;
+        padding-bottom: 0.55rem !important;
+    }
+
+    /* Renderer borders use the same quiet edge as the shared code primitive. */
+    .touchai-markdown .code-block-container .border-gray-200,
+    .touchai-markdown .code-block-container .border-b,
+    .touchai-markdown .code-block-container .border-t,
+    .touchai-markdown .code-block-container .border {
+        border-color: var(--color-code-border) !important;
+    }
+
+    /* Header and body are one flat card: no divider line. */
+    .touchai-markdown .code-block-container .code-block-header.border-b {
+        border-bottom-color: transparent !important;
+    }
+
+    .touchai-markdown .code-block-content,
+    .touchai-markdown .code-editor-container,
+    .touchai-markdown .stream-diffs-shell,
+    .touchai-markdown .code-pre-fallback {
+        background-color: var(--touchai-code-body-bg);
+    }
+
+    /* The constrained editor is the single scroll viewport. The upgraded
+     * stream-diffs shell otherwise adds a second scroll root whose horizontal
+     * bar sits below its full code height and is hidden until vertical scroll
+     * reaches the bottom. */
+    .touchai-markdown .code-editor-container {
+        overflow: auto !important;
+    }
+
+    .touchai-markdown .stream-diffs-shell {
+        overflow: visible !important;
+    }
+
+    .touchai-markdown .code-block-content pre,
+    .touchai-markdown .code-pre-fallback {
+        margin: 0;
+        font-size: 0.8125rem;
+        line-height: 1.65;
+    }
+
+    .touchai-markdown .code-action-btn {
+        color: var(--color-text-secondary);
+        border-radius: var(--radius-xs);
+    }
+
+    .touchai-markdown .code-action-btn:hover {
+        color: var(--color-text-primary);
+        background-color: var(--color-code-hover);
+    }
+
+    /* File/Diff surfaces use Shadow DOM; pass theme tokens through the host. */
+    .touchai-markdown .code-block-container diffs-container {
+        /* markstream updates the parent style attribute during surface handoff. */
+        --diffs-font-family: Consolas, 'Courier New', monospace;
+        --diffs-font-size: 14px;
+        --diffs-line-height: 19px;
+        --diffs-bg: var(--touchai-code-body-bg);
+        --diffs-bg-context: var(--touchai-code-body-bg);
+        --diffs-bg-context-gutter: var(--touchai-code-body-bg);
+        --diffs-fg-number: var(--color-text-tertiary);
+        --diffs-gap-block: 0px;
+    }
+
+    .touchai-markdown .table-node th :where(figure, picture, .placeholder-layer),
+    .touchai-markdown .table-node td :where(figure, picture, .placeholder-layer) {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    .touchai-markdown .table-node th :where(img, svg),
+    .touchai-markdown .table-node td :where(img, svg) {
+        display: block;
+        max-width: 100%;
+        height: auto;
+    }
+
+    .touchai-markdown .table-node th :where(figcaption, [class*='placeholder'], [class*='error']),
+    .touchai-markdown .table-node td :where(figcaption, [class*='placeholder'], [class*='error']) {
+        max-width: 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .touchai-markdown .footnote-reference {
+        color: var(--color-link);
+    }
+
+    .touchai-markdown .footnote-anchor {
+        color: var(--color-text-tertiary);
+    }
+
+    .touchai-markdown .highlight-node {
+        background-color: var(--color-highlight);
+        color: var(--color-highlight-foreground);
+        border-radius: var(--radius-xs);
+        padding: 0.125rem 0.25rem;
+        box-shadow: none;
+    }
+
+    .touchai-markdown .insert-node {
+        text-decoration-color: var(--color-status-success);
+        text-decoration-thickness: 2px;
+        text-underline-offset: 2px;
+        color: var(--color-status-success);
+        background-color: var(--color-status-success-surface);
+        border-radius: var(--radius-xs);
+        padding: 0.125rem 0.25rem;
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-block-header {
+        background-color: var(--touchai-markdown-surface) !important;
+        border-bottom-color: var(--touchai-markdown-surface-border) !important;
+        color: var(--color-text-primary) !important;
+    }
+
+    .touchai-markdown .markstream-vue .d2-block-header,
+    .touchai-markdown .markstream-vue .infographic-block-header {
+        background-color: var(--touchai-markdown-surface) !important;
+        border-bottom-color: var(--touchai-markdown-surface-border) !important;
+        color: var(--color-text-primary) !important;
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-action-btn,
+    .touchai-markdown .markstream-vue .mermaid-block-header button {
+        color: var(--color-text-secondary) !important;
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-block-header button[aria-pressed],
+    .touchai-markdown .markstream-vue .d2-block-header button[aria-pressed],
+    .touchai-markdown .markstream-vue .infographic-block-header button[aria-pressed] {
+        display: none !important;
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-action-btn:hover,
+    .touchai-markdown .markstream-vue .mermaid-block-header button:hover,
+    .touchai-markdown .markstream-vue .d2-block-header button:hover,
+    .touchai-markdown .markstream-vue .infographic-block-header button:hover {
+        color: var(--color-text-primary) !important;
+        background-color: var(--color-hover) !important;
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-block-header .font-mono {
+        font-size: 0;
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-block-header .font-mono::after {
+        content: '流程图';
+        font-size: 0.875rem;
+        font-family: var(--font-serif);
+    }
+
+    .touchai-markdown .markstream-vue .mermaid-block-header + div,
+    .touchai-markdown .markstream-vue [data-mermaid-wrapper],
+    .touchai-markdown .markstream-vue ._mermaid {
+        background-color: var(--touchai-markdown-surface) !important;
+        box-shadow: var(--touchai-markdown-surface-shadow);
+    }
+
+    .touchai-markdown--reasoning {
+        --touchai-markdown-body-size: 14px;
+        --touchai-markdown-body-leading: 1.92;
+        font-size: 14px;
+        line-height: 1.92;
+        color: var(--color-text-secondary);
+    }
+
+    .touchai-markdown--reasoning .heading-node,
+    .touchai-markdown--reasoning .strong-node {
+        color: var(--color-text-secondary);
+    }
+}
+
+/* markstream-vue ships unlayered styles, so typography and spacing overrides must stay unlayered too. */
+/*
+ * A layered rule can never win against the renderer's unlayered `.link-node` rules, so
+ * link ink lives outside the layer. The class repeats so the same rules also outrank the
+ * renderer's scoped `:hover` underline once both are unlayered: `InlineLink` paints that
+ * underline, and a second current-colour rule under the URL is what it must not see.
+ */
+.touchai-markdown .link-node.link-node {
+    color: var(--color-link);
+    text-underline-offset: 0.2rem;
+}
+
+.touchai-markdown .link-node.link-node:hover {
+    color: var(--color-link-hover);
+    text-decoration: none;
+}
+
+.touchai-markdown .markstream-vue {
+    --link-color: var(--color-link);
+    --blockquote-border: var(--color-border);
+    --hr-border: var(--color-border);
+    --table-border: var(--color-border);
+    --table-header-bg: transparent;
+    --ms-text-body: var(--touchai-markdown-body-size);
+    --ms-leading-body: var(--touchai-markdown-body-leading);
+    --ms-flow-paragraph-y: var(--touchai-flow-paragraph-y);
+    --ms-flow-blockquote-y: var(--touchai-flow-blockquote-y);
+    --ms-flow-list-y: var(--touchai-flow-list-y);
+    --ms-flow-list-item-y: var(--touchai-flow-list-item-y);
+    --ms-flow-codeblock-y: var(--touchai-flow-codeblock-y);
+    --ms-flow-table-y: var(--touchai-flow-table-y);
+    --ms-flow-diagram-y: var(--touchai-flow-diagram-y);
+    --ms-flow-footnote-y: var(--touchai-flow-footnote-y);
+    --ms-flow-hr-y: var(--touchai-flow-hr-y);
+    --ms-flow-admonition-y: var(--touchai-flow-admonition-y);
+    --ms-flow-table-cell: var(--touchai-flow-table-cell);
+    --ms-flow-heading-1-mt: var(--touchai-flow-heading-1-mt);
+    --ms-flow-heading-1-mb: var(--touchai-flow-heading-1-mb);
+    --ms-flow-heading-2-mt: var(--touchai-flow-heading-2-mt);
+    --ms-flow-heading-2-mb: var(--touchai-flow-heading-2-mb);
+    --ms-flow-heading-3-mt: var(--touchai-flow-heading-3-mt);
+    --ms-flow-heading-3-mb: var(--touchai-flow-heading-3-mb);
+    --ms-flow-heading-4-mt: var(--touchai-flow-heading-4-mt);
+    --ms-flow-heading-4-mb: var(--touchai-flow-heading-4-mb);
+    --ms-flow-heading-5-mt: var(--touchai-flow-heading-5-mt);
+    --ms-flow-heading-5-mb: var(--touchai-flow-heading-5-mb);
+    --ms-flow-heading-6-mt: var(--touchai-flow-heading-6-mt);
+    --ms-flow-heading-6-mb: var(--touchai-flow-heading-6-mb);
+    --ms-text-h1: calc(var(--touchai-markdown-body-size) * 1.72);
+    --ms-text-h2: calc(var(--touchai-markdown-body-size) * 1.38);
+    --ms-text-h3: calc(var(--touchai-markdown-body-size) * 1.16);
+    --ms-text-h4: calc(var(--touchai-markdown-body-size) * 1.04);
+    --ms-text-h5: var(--touchai-markdown-body-size);
+    --ms-text-h6: var(--touchai-markdown-body-size);
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.touchai-markdown .markstream-vue .paragraph-node {
+    margin: var(--touchai-flow-paragraph-y) 0;
+}
+
+.touchai-markdown .markstream-vue li .paragraph-node {
+    margin: 0;
+}
+
+.touchai-markdown .markstream-vue .paragraph-node:first-child {
+    margin-top: 0;
+}
+
+.touchai-markdown .markstream-vue .paragraph-node:last-child {
+    margin-bottom: 0;
+}
+
+/* Keep KaTeX's baseline; the renderer's middle alignment shifts it below prose. */
+.touchai-markdown .markstream-vue .math-inline {
+    vertical-align: baseline;
+}
+
+.touchai-markdown .markstream-vue .blockquote {
+    margin-top: var(--touchai-flow-blockquote-y);
+    margin-bottom: var(--touchai-flow-blockquote-y);
+    color: var(--color-text-secondary);
+    border-color: var(--color-highlight-border);
+}
+
+.touchai-markdown .markstream-vue .list-node {
+    margin-top: var(--touchai-flow-list-y);
+    margin-bottom: var(--touchai-flow-list-y);
+}
+
+.touchai-markdown .markstream-vue .list-item {
+    margin: var(--touchai-flow-list-item-y) 0;
+}
+
+.touchai-markdown .markstream-vue .footnote-node {
+    margin-top: var(--touchai-flow-footnote-y);
+    margin-bottom: var(--touchai-flow-footnote-y);
+}
+
+.touchai-markdown .markstream-vue .hr-node {
+    margin: var(--touchai-flow-hr-y) 0;
+}
+
+.touchai-markdown .markstream-vue .vmr-container {
+    margin-top: var(--touchai-flow-admonition-y);
+    margin-bottom: var(--touchai-flow-admonition-y);
+}
+
+.touchai-markdown .footnote-anchor {
+    color: var(--color-text-tertiary);
+}
+
+.touchai-markdown .highlight-node {
+    background-color: var(--color-highlight);
+    color: var(--color-highlight-foreground);
+    border-radius: var(--radius-xs);
+    padding: 0.125rem 0.25rem;
+    box-shadow: none;
+}
+
+/* This viewport only scrolls horizontally; a vertical gutter shortens the table. */
+.touchai-markdown .markstream-vue .table-node-wrapper {
+    scrollbar-gutter: auto;
+}
+
+.touchai-markdown .markstream-vue .table-node {
+    margin: var(--touchai-flow-table-y) 0;
+    border-collapse: separate;
+    border-color: var(--color-border);
+    border-spacing: 0;
+    border-radius: var(--radius-card);
+    box-shadow: none;
+}
+
+.touchai-markdown .markstream-vue .table-node thead th {
+    background-color: transparent;
+    border-bottom-width: 1px;
+}
+
+.touchai-markdown .markstream-vue .table-node th {
+    color: var(--color-text-heading);
+    font-weight: 600;
+}
+
+.touchai-markdown .markstream-vue .table-node td {
+    color: var(--color-text-primary);
+}
+
+.touchai-markdown .markstream-vue .table-node tbody tr:nth-child(2n) {
+    background-color: transparent;
+}
+
+.touchai-markdown .markstream-vue .table-node tbody tr:hover {
+    background-color: transparent;
+}
+
+.touchai-markdown .markdown-code-block,
+.touchai-markdown .markstream-vue .code-block-container {
+    margin: var(--touchai-flow-codeblock-y) 0;
+    border: 0.5px solid var(--color-code-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-code-surface-strong);
+    box-shadow: var(--shadow-card);
+}
+
+.touchai-markdown
+    .markstream-vue
+    :is(.mermaid-block-container, .infographic-block-container, .d2-block-container) {
+    margin: var(--touchai-flow-diagram-y) 0;
+}
+
+.touchai-markdown .markstream-vue .code-block-header {
+    background-color: var(--color-code-surface-strong) !important;
+    border-bottom-color: transparent !important;
+    color: var(--color-code-foreground) !important;
+}
+
+.touchai-markdown .markstream-vue code:not(pre *, .code-block-container *) {
+    font-family: var(--font-serif);
+    font-size: 0.875em;
+    font-weight: inherit;
+    color: var(--color-code-foreground) !important;
+    background-color: var(--color-card-sunken) !important;
+    border-radius: var(--radius-xs);
+    padding: 0.125rem 0.375rem;
+    border: 0;
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        color var(--duration-quick) var(--ease-smooth-out);
+}
+
+.touchai-markdown .markstream-vue code:not(pre *, .code-block-container *):hover {
+    background-color: var(--color-code-hover) !important;
+}
+
+.touchai-markdown .markstream-vue .mermaid-block-header {
+    background-color: var(--touchai-markdown-surface) !important;
+    border-bottom-color: var(--touchai-markdown-surface-border) !important;
+    color: var(--color-text-primary) !important;
+}
+
+.touchai-markdown .markstream-vue .d2-block-header,
+.touchai-markdown .markstream-vue .infographic-block-header {
+    background-color: var(--touchai-markdown-surface) !important;
+    border-bottom-color: var(--touchai-markdown-surface-border) !important;
+    color: var(--color-text-primary) !important;
+}
+
+.touchai-markdown .markstream-vue .hr-node + .heading-node {
+    margin-top: 0 !important;
+}
+
+.touchai-markdown .markstream-vue > .heading-node:first-child {
+    margin-top: 0 !important;
+}
+
+.touchai-markdown .heading-node.heading-1 {
+    margin-top: var(--touchai-flow-heading-1-mt) !important;
+    margin-bottom: var(--touchai-flow-heading-1-mb) !important;
+    font-size: var(--touchai-heading-1-size) !important;
+    line-height: 1.3 !important;
+    font-weight: 700 !important;
+}
+
+.touchai-markdown .heading-node.heading-2 {
+    margin-top: var(--touchai-flow-heading-2-mt) !important;
+    margin-bottom: var(--touchai-flow-heading-2-mb) !important;
+    font-size: var(--touchai-heading-2-size) !important;
+    line-height: 1.35 !important;
+    font-weight: 700 !important;
+}
+
+.touchai-markdown .heading-node.heading-3 {
+    margin-top: var(--touchai-flow-heading-3-mt) !important;
+    margin-bottom: var(--touchai-flow-heading-3-mb) !important;
+    font-size: var(--touchai-heading-3-size) !important;
+    line-height: 1.4 !important;
+    font-weight: 600 !important;
+}
+
+.touchai-markdown .heading-node.heading-4 {
+    margin-top: var(--touchai-flow-heading-4-mt) !important;
+    margin-bottom: var(--touchai-flow-heading-4-mb) !important;
+    font-size: var(--touchai-heading-4-size) !important;
+    line-height: 1.45 !important;
+    font-weight: 600 !important;
+}
+
+.touchai-markdown .heading-node.heading-5 {
+    margin-top: var(--touchai-flow-heading-5-mt) !important;
+    margin-bottom: var(--touchai-flow-heading-5-mb) !important;
+    line-height: 1.45 !important;
+}
+
+.touchai-markdown .heading-node.heading-6 {
+    margin-top: var(--touchai-flow-heading-6-mt) !important;
+    margin-bottom: var(--touchai-flow-heading-6-mb) !important;
+    line-height: 1.45 !important;
+}
+
+/* Unlayered: markstream renders task markers as .checkbox-node, not <input>. */
+.touchai-markdown .checkbox-node {
+    display: inline-flex;
+    width: 0.875rem;
+    height: 0.875rem;
+    align-items: center;
+    justify-content: center;
+    margin-right: 0.5em;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-xs);
+    background-color: var(--color-card);
+    vertical-align: middle;
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        border-color var(--duration-quick) var(--ease-smooth-out);
+}
+
+.touchai-markdown .checkbox-node svg {
+    display: none;
+}
+
+.touchai-markdown .checkbox-node::before {
+    content: '';
+    width: 0.25rem;
+    height: 0.5rem;
+    margin-top: -2px;
+    border: solid var(--color-text-inverse);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg) scale(0);
+    transform-origin: center;
+    transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+
+.touchai-markdown .checkbox-node[aria-label='checked'] {
+    border-color: var(--color-text-primary);
+    background-color: var(--color-text-primary);
+}
+
+.touchai-markdown .checkbox-node[aria-label='checked']::before {
+    transform: rotate(45deg) scale(1);
+}
+
+.touchai-markdown .checkbox-node:focus-visible {
+    background-color: var(--color-focus-surface);
+}

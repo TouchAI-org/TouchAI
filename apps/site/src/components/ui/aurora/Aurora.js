@@ -142,6 +142,11 @@ function mountAurora(container) {
     const canvas = original.cloneNode();
     original.replaceWith(canvas);
     const settings = JSON.parse(container.dataset.settings);
+    // TouchAI site: a light-mode aurora follows the page theme (html[data-theme], switched by
+    // scripts/switches.ts) — the additive glow reads right on the dark canvas.
+    const themeAware = settings.lightMode;
+    const isDark = () => document.documentElement.dataset.theme === 'dark';
+    if (themeAware) settings.lightMode = !isDark();
     const gl = canvas.getContext('webgl2', {
         alpha: true,
         premultipliedAlpha: true,
@@ -340,6 +345,16 @@ function mountAurora(container) {
         stop();
         wake();
     };
+    const onTheme = () => {
+        settings.lightMode = !isDark();
+        if (pipeline) {
+            gl.useProgram(pipeline.program);
+            gl.uniform1f(pipeline.uniforms.uLightMode, settings.lightMode ? 1 : 0);
+        }
+        needsStillFrame = true;
+        stop();
+        wake();
+    };
     const onContextLost = (event) => {
         event.preventDefault();
         stop();
@@ -364,6 +379,7 @@ function mountAurora(container) {
     coarse.addEventListener('change', onPreference);
     canvas.addEventListener('webglcontextlost', onContextLost);
     canvas.addEventListener('webglcontextrestored', initialize);
+    if (themeAware) document.addEventListener('touchai:theme', onTheme);
     initialize();
 
     return () => {
@@ -377,6 +393,7 @@ function mountAurora(container) {
         coarse.removeEventListener('change', onPreference);
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', initialize);
+        document.removeEventListener('touchai:theme', onTheme);
         pipeline?.destroy();
         disposeFallback?.();
         gl.getExtension('WEBGL_lose_context')?.loseContext();

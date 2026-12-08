@@ -1,0 +1,12 @@
+/* SITE COPY of the <style scoped> block in apps/desktop/src/views/SearchView/components/ConversationPanel/
+   components/ConversationReadingColumn.vue (pr-920 e62eb2b9); :deep() unwrapped, declarations unchanged. */
+[data-slot='reading-frame'] {
+    --reading-gutter: min(
+        calc((100% - min(var(--column-width), var(--default-column-width))) / 2),
+        calc(var(--spacing) * 22)
+    );
+}
+
+[data-slot='reading-frame'] .reading-viewport {
+    padding-inline: max(calc(var(--spacing) * 6), var(--reading-gutter));
+}

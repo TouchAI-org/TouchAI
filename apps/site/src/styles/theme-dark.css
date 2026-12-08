@@ -1,0 +1,23 @@
+/* ============ v15 · dark theme: hand-tuned parts ============ */
+/* Loads after site.css and site-dark.generated.css (the mechanical colour flip). This file covers what a
+   colour map cannot: photos and wallpapers, the aurora, and a few layered surfaces. The theme is set on
+   <html data-theme> before first paint (inline script in HomePage.astro) and switched by
+   scripts/switches.ts under the glimm sweep. */
+html[data-theme='dark'] {
+    color-scheme: dark;
+}
+/* Scene wallpapers: the same photos at dusk. */
+html[data-theme='dark'] .sbg {
+    filter: brightness(0.52) saturate(0.85) contrast(1.05);
+}
+/* Download stage and the Alt+Space desk: same wallpapers, dimmed to the dark canvas. */
+html[data-theme='dark'] .dl-stage {
+    background:
+        linear-gradient(180deg, rgb(12 14 20 / 0.5), rgb(12 14 20 / 0.62)),
+        #1b2330 url('/img/wallpaper.webp') center / cover no-repeat;
+}
+html[data-theme='dark'] .alt-screen {
+    background:
+        linear-gradient(180deg, rgb(14 14 13 / 0.5), rgb(14 14 13 / 0.5)),
+        #23231f url('/img/scenes/dawn-1200.webp') center / cover no-repeat;
+}

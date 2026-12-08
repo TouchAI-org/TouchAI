@@ -1,0 +1,120 @@
+---
+/**
+ * Alt+Space: the entry advantage. Scroll walks through everyday apps open on one
+ * desktop; in each, Alt Space summons the #920 search window over a soft veil with
+ * the context already attached, the answer grows out from the middle, Alt Space again
+ * (or a click elsewhere) hides it and the result sits back where it belongs. Without JS / with reduced motion it rests on one answer.
+ */
+import AppMock from './concepts/AppMock.astro';
+import MiniWindow, { type MiniItem } from './concepts/MiniWindow.astro';
+import { tr, type Lang } from '../i18n/site';
+
+interface Props {
+    lang?: Lang;
+}
+const { lang = 'zh' } = Astro.props;
+const t = tr(lang);
+
+const items: readonly MiniItem[] = [
+    {
+        id: 'doc',
+        chip: t('选中的文字', 'Selected text'),
+        icon: 'i-scan-text',
+        question: t('改简洁一点', 'Make it tighter'),
+        answer: t('<p>上线顺延至下周三。</p>', '<p>Launch moves to next Wednesday.</p>'),
+    },
+    {
+        id: 'web',
+        chip: t('当前网页', 'Current page'),
+        icon: 'i-globe',
+        question: t('三句话总结', 'Sum it up in three lines'),
+        answer: t(
+            '<ul><li>混合办公成了默认选项。</li><li>效率没降，新人融入变慢。</li><li>好团队都把“写清楚”当基本功。</li></ul>',
+            '<ul><li>Hybrid is now the default.</li><li>Output held up; onboarding slowed.</li><li>Great teams treat clear writing as a core skill.</li></ul>'
+        ),
+    },
+    {
+        id: 'sheet',
+        chip: 'B2:B5',
+        icon: 'i-table-2',
+        question: t('第 46 周环比多少？', 'How did week 46 do vs. last week?'),
+        answer: t(
+            '<p>环比 <b>+12.4%</b>，是本月最高的一周。</p>',
+            '<p>Up <b>+12.4%</b> week over week, the best week this month.</p>'
+        ),
+    },
+    {
+        id: 'chat',
+        chip: t('Alex 的消息', 'Message from Alex'),
+        icon: 'i-message-circle',
+        question: t('回他：可以，周五上午', 'Reply: sure, Friday morning'),
+        answer: '<p>Sure — Friday morning works. Does 10am suit you?</p>',
+    },
+    {
+        id: 'code',
+        chip: t('报错信息', 'Error message'),
+        icon: 'i-code-xml',
+        question: t('为什么报错？', 'Why does this fail?'),
+        answer: t(
+            '<p><code>files</code> 为空时 <code>files[0]</code> 是 undefined。上传前先判断：<code>if (!files.length) return;</code></p>',
+            '<p>When <code>files</code> is empty, <code>files[0]</code> is undefined. Check before uploading: <code>if (!files.length) return;</code></p>'
+        ),
+    },
+];
+const words = [
+    ['doc', t('文档', 'doc'), 'i-file-text'],
+    ['web', t('网页', 'browser'), 'i-globe'],
+    ['sheet', t('表格', 'spreadsheet'), 'i-table-2'],
+    ['chat', t('聊天', 'chat'), 'i-message-circle'],
+    ['code', t('编辑器', 'editor'), 'i-code-xml'],
+] as const;
+---
+
+<section class="alt" id="alt" aria-labelledby="alt-title">
+    <div class="alt-tour is-summoned" id="altTour" data-step="doc">
+        <div class="alt-sticky">
+            <div class="wrap alt-grid">
+                <div class="alt-copy">
+                    <h2 id="alt-title" class="alt-line" aria-label={t('在任何应用里，按一下就问。', 'In any app, one press and you can ask.')}>
+                        <span class="alt-l1">
+                            <span>{t('在', 'In your')}</span>
+                            <span class="alt-slot">
+                                {
+                                    words.map(([id, word, icon]) => (
+                                        <span class="alt-word" data-word={id}>
+                                            <svg class="ic" aria-hidden="true">
+                                                <use href={`#${icon}`} />
+                                            </svg>
+                                            {word}
+                                        </span>
+                                    ))
+                                }
+                            </span>
+                            <span>{t('里，', ',')}</span>
+                        </span>
+                        <span class="alt-l2">{t('按一下就问。', 'one press and ask.')}</span>
+                    </h2>
+                    <ol class="alt-dots" aria-hidden="true">
+                        {words.map(([id]) => <li data-dot={id} />)}
+                    </ol>
+                </div>
+                <div class="alt-screen">
+                    {words.map(([id]) => <AppMock kind={id} lang={lang} />)}
+                    <span class="alt-mask" aria-hidden="true"></span>
+                    <MiniWindow id="altWin" class="alt-win p-open p-sent" items={items} lang={lang} />
+                    <!-- Keys appear alone in the center after the veil, then vanish as the window arrives. -->
+                    <div class="alt-keys" aria-hidden="true">
+                        <span class="alt-keys-inner">
+                            <kbd data-key-alt>Alt</kbd>
+                            <kbd>Space</kbd>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    import '../scripts/altspace';
+</script>

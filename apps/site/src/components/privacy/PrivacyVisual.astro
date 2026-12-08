@@ -1,0 +1,144 @@
+---
+// Scene 05: how sensitive details are kept on this computer. Three concepts share one panel;
+// the scroll stage (st-1…st-3 on #sceneWin) plays each one. Without JS the final frame shows.
+// The homepage shows variant 1 in both languages; variants 2 and 3 are Chinese-only review pages.
+import { tr, type Lang } from '../../i18n/site';
+
+interface Props {
+    variant?: 1 | 2 | 3;
+    lang?: Lang;
+}
+const { variant = 1, lang = 'zh' } = Astro.props;
+const t = tr(lang);
+const email = t('zhang.wei@acme.com', 'alex.chen@acme.com');
+const phone = t('138 0013 8000', '+1 415 555 0142');
+---
+
+{
+    variant === 1 && (
+        <div
+            class="pv pv1"
+            role="img"
+            aria-label={t('你的邮箱和电话在发到云端前被遮住，云端只看到模糊块，回复回到你的电脑后再还原。', 'Your email and phone number are masked before anything reaches the cloud. The cloud sees only blurred blocks, and the details come back when the reply reaches your computer.')}
+        >
+            <div class="pv-card">
+                <p class="pv-tag">
+                    <svg class="ic" aria-hidden="true">
+                        <use href="#i-laptop" />
+                    </svg>
+                    {t('你的电脑', 'Your computer')}
+                </p>
+                <p class="pv-msg">
+                    {t('把合同发给 ', 'Send the contract to ')}<b class="pv-s">{email}</b>{t('，电话 ', ', my number is ')}<b class="pv-s">{phone}</b>
+                </p>
+                <p class="pv-msg pv-back pv-st3">
+                    {t('已发给 ', 'Sent to ')}<b class="pv-s pv-ok">{email}</b>
+                </p>
+            </div>
+            <div class="pv-arrow pv-st1" aria-hidden="true">
+                <span />
+                {t('发到云端', 'To the cloud')}
+            </div>
+            <div class="pv-card pv-cloud pv-st1">
+                <p class="pv-tag">
+                    <svg class="ic" aria-hidden="true">
+                        <use href="#i-cloud" />
+                    </svg>
+                    {t('云端看到的', 'What the cloud sees')}
+                </p>
+                <p class="pv-msg">
+                    {t('把合同发给 ', 'Send the contract to ')}<b class="pv-blur">{email}</b>{t('，电话 ', ', my number is ')}<b class="pv-blur">{phone}</b>
+                </p>
+                <p class="pv-msg pv-st2">
+                    {t('好的，发给 ', 'Sure, sending it to ')}<b class="pv-blur">{email}</b>
+                </p>
+            </div>
+        </div>
+    )
+}
+{
+    variant === 2 && (
+        <div
+            class="pv pv2"
+            role="img"
+            aria-label="本地模型扫过你的话，把邮箱和电话换成圆点，云端只收到圆点。"
+        >
+            <div class="pv-bubble">
+                <span class="pv-scan" aria-hidden="true">
+                    <svg class="ic">
+                        <use href="#i-shield-check" />
+                    </svg>
+                </span>
+                <p class="pv-msg">
+                    把合同发给{' '}
+                    <b class="pv-dot" data-dots="••••••••••••">
+                        <span>{email}</span>
+                    </b>
+                    ，电话{' '}
+                    <b class="pv-dot" data-dots="•••••••••">
+                        <span>{phone}</span>
+                    </b>
+                </p>
+            </div>
+            <p class="pv-note pv-st1">
+                <svg class="ic" aria-hidden="true">
+                    <use href="#i-lock" />
+                </svg>
+                本地模型脱敏
+            </p>
+            <div class="pv-cloudline pv-st2">
+                <svg class="ic" aria-hidden="true">
+                    <use href="#i-cloud" />
+                </svg>
+                <span>
+                    云端收到：把合同发给 <b>••••••••••••</b>，电话 <b>•••••••••</b>
+                </span>
+            </div>
+            <p class="pv-note pv-note--ok pv-st3">
+                <svg class="ic" aria-hidden="true">
+                    <use href="#i-check" />
+                </svg>
+                回复回到你这里，自动还原
+            </p>
+        </div>
+    )
+}
+{
+    variant === 3 && (
+        <div
+            class="pv pv3"
+            role="img"
+            aria-label="左边是你看到的原文，右边是 AI 看到的：邮箱和电话已在本机换成占位符。"
+        >
+            <div class="pv-pane">
+                <p class="pv-tag">
+                    <svg class="ic" aria-hidden="true">
+                        <use href="#i-eye" />
+                    </svg>
+                    你看到的
+                </p>
+                <p class="pv-msg pv-u">
+                    把合同发给 <b class="pv-s">{email}</b>，电话 <b class="pv-s">{phone}</b>
+                </p>
+                <p class="pv-msg pv-a pv-st3">
+                    已写好邮件，发给 <b class="pv-s">{email}</b>
+                </p>
+            </div>
+            <div class="pv-pane pv-ai pv-st1">
+                <p class="pv-tag">
+                    <svg class="ic" aria-hidden="true">
+                        <use href="#i-sparkles" />
+                    </svg>
+                    AI 看到的
+                </p>
+                <p class="pv-msg pv-u">
+                    把合同发给 <code class="pv-tok">{'{{EMAIL_1}}'}</code>，电话{' '}
+                    <code class="pv-tok">{'{{PHONE_1}}'}</code>
+                </p>
+                <p class="pv-msg pv-a pv-st2">
+                    已写好邮件，发给 <code class="pv-tok">{'{{EMAIL_1}}'}</code>
+                </p>
+            </div>
+        </div>
+    )
+}

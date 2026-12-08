@@ -1,0 +1,259 @@
+/* Vendored verbatim from TouchAI pr-920 (e62eb2b9): apps/desktop/src/styles/tokens/primitive.css */
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ */
+
+/*
+ * Layer 1 — primitive tokens.
+ *
+ * Raw values only: palettes, families, sizes, radii. Nothing in this file knows
+ * what a "surface" or a "card" is, and nothing here should be referenced from a
+ * component. Components read semantic tokens (see semantic.css), which point back
+ * at these values.
+ *
+ * Every entry lives in `@theme`, because Tailwind v4 only generates utilities for
+ * custom properties declared there. A variable declared in `:root` produces no
+ * utility and silently does nothing when used as a class name.
+ */
+
+@theme {
+    --color-logo-blue-start: #2d78fb;
+    --color-logo-blue-end: #338efd;
+    --default-transition-duration: var(--duration-quick);
+    --default-transition-timing-function: var(--ease-smooth-out);
+
+    /* ── Typography families ─────────────────────────────────────────────── */
+
+    --font-sans:
+        'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont,
+        'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+    --font-serif:
+        'TouchAI Source Han Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Noto Serif SC',
+        'Songti SC', 'STSong', 'SimSun', 'NSimSun', serif;
+    /*
+     * Previously absent, which meant the 28 `font-mono` usages fell back to
+     * Tailwind's default stack while 6 places hard-coded JetBrains Mono by hand.
+     * Declaring it here is what makes those two agree.
+     */
+    --font-mono:
+        'JetBrains Mono', 'Fira Code', 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, Monaco,
+        'Noto Sans Mono CJK SC', 'DejaVu Sans Mono', monospace;
+
+    --font-weight-ultralight: 250;
+    --brightness-dimmed: 0.88;
+
+    /*
+     * ── Type scale ────────────────────────────────────────────────────────
+     *
+     * The steps below are the sizes actually present in the app, measured from
+     * the arbitrary `text-[Npx]` utilities plus the Tailwind steps already in
+     * use. Four steps reuse Tailwind's built-in names because their values are
+     * identical (xs 12px, sm 14px, base 16px, lg 18px); the rest are declared
+     * here to fill the gaps that had no token at all.
+     *
+     * Line heights are deliberately omitted so these utilities set font-size
+     * only, matching the behaviour of the arbitrary values they replace.
+     */
+    --text-3xs: 9px;
+    --text-2xs: 10px;
+    --text-caption: 11px;
+    --text-dense: 12px;
+    --text-compact: 13px;
+    --text-reading: 15px;
+    --text-subtitle: 20px;
+    --text-title: 22px;
+
+    /*
+     * ── Line height ───────────────────────────────────────────────────────
+     *
+     * Intentionally empty. Markdown owns its reading rhythm through
+     * `--touchai-markdown-body-leading` in markdown.css (2.05), and that value
+     * applies to one surface only. Hoisting it here would create a global
+     * `leading-reading` utility with a single consumer, which is the "token
+     * exists, nobody uses it" shape this refactor is removing.
+     */
+
+    /*
+     * ── Letter spacing ────────────────────────────────────────────────────
+     *
+     * Intentionally empty. The three arbitrary tracking values in the codebase
+     * (`-0.005em`, `0`, `0.02em`) live in three places, and declaring
+     * `--tracking-*` here would overwrite Tailwind's defaults — `tracking-wide`
+     * is already in use at `ShortcutChip.vue` and would silently change from
+     * 0.025em to 0.02em. Introducing the tokens has to start by migrating those
+     * call sites, which is a visual decision, not a rename.
+     */
+
+    /* ── Interface neutrals ──────────────────────────────────────────────── */
+    /* White and tea anchor one neutral ladder for surfaces and interaction states. */
+    --color-ui-0: #ffffff;
+    --color-ui-50: #fbfbfa;
+    --color-ui-100: #f7f7f4;
+    --color-ui-200: #f3f2ee;
+    --color-ui-300: #efeee9;
+    --color-ui-400: #eae9e4;
+    --color-ui-500: #e5e4df;
+    --color-ui-600: #e0dfd9;
+    --color-ui-700: #dbdad4;
+    --color-ui-800: #d6d5ce;
+    --color-ui-gray-50: #f1f1ef;
+    --color-ui-gray-100: #eaeae7;
+    --color-ui-paper: #f7f6f2;
+
+    /* Compatibility aliases still consumed by conversation chrome. */
+    --color-chrome-gray-400: #9ca3af;
+    --color-chrome-gray-600: #52525b;
+    --color-chrome-scrollbar: rgba(156, 163, 175, 0.25);
+    --color-chrome-scrollbar-hover: rgba(156, 163, 175, 0.4);
+    --shadow-control-soft: 0 6px 18px rgb(15 23 42 / 0.08);
+    --shadow-control-warm: 0 6px 18px rgb(107 95 84 / 0.12);
+    --shadow-preview-soft:
+        0 12px 28px -10px rgb(74 64 57 / 0.26), 0 2px 8px -2px rgb(74 64 57 / 0.16),
+        0 0 0 1px rgb(150 139 125 / 0.22);
+    --shadow-preview-outlined: 0 2px 8px rgb(74 64 57 / 0.07);
+
+    /* Warm charcoal: readable neutrals, separate from the brand accent ramp. */
+    --color-ink-400: #74736f;
+    --color-ink-500: #6b6a65;
+    --color-ink-600: #63635e;
+    --color-ink-700: #30302e;
+    --color-ink-800: #21201c;
+    --color-ink-600-a18: rgba(99, 99, 94, 0.18);
+    --color-ink-600-a38: rgba(99, 99, 94, 0.38);
+
+    /* Categorical data colours; reserved for charts, never control decoration. */
+    --color-data-terracotta: #b57051;
+    --color-data-olive: #7c8964;
+    --color-data-slate: #6c8592;
+    --color-data-ochre: #b09a62;
+    --color-data-clay: #9e7c72;
+
+    /*
+     * The window edge shares the canvas's warm neutral instead of reading as
+     * an input-field border.
+     */
+    --color-window-stroke: rgb(33 32 28 / 0.07);
+
+    /*
+     * The transparent room around a floating window. Keep this in sync with
+     * WINDOW_SHADOW_GUTTER in src-tauri/src/core/window/mod.rs.
+     */
+    --spacing-window-gutter: 24px;
+    --stroke-hairline: 0.5px;
+
+    /* ── Radius ──────────────────────────────────────────────────────────── */
+    /*
+     * Component surfaces use the roles below. The legacy sm/md/lg aliases stay
+     * available for third-party contracts while product UI migrates away from
+     * them. Nested surfaces derive their radius from the parent instead of
+     * choosing an unrelated step.
+     */
+    --radius-sm: 0.5rem;
+    --radius-md: 0.625rem;
+    --radius-lg: 0.75rem;
+
+    --radius-xs: 0.25rem;
+    --radius-micro: 0.125rem;
+    --radius-full: calc(infinity * 1px);
+    --radius-control: 0.625rem;
+    --radius-card: 0.75rem;
+    --radius-panel: 1rem;
+    --radius-shell: 1.25rem;
+
+    /*
+     * Contact and ambient layers share the text's warm charcoal. The negative
+     * spread lets the ambient shadow fade within the 24px native gutter.
+     */
+    --shadow-window-ring: inset 0 0 0 1px var(--color-window-stroke);
+    --shadow-window-contact: 0 2px 4px -1px rgb(33 32 28 / 0.07);
+    --shadow-window-far: 0 8px 20px -4px rgb(33 32 28 / 0.14);
+
+    /* The main search host reserves 96px for this wider elevation. */
+    --color-main-window-stroke: #e2e1de;
+    --shadow-main-window-lift: 0 1px 2px rgb(30 25 20 / 0.05), 0 18px 50px rgb(30 25 20 / 0.1);
+
+    /* ── Brand ramp (warm brown) ─────────────────────────────────────────── */
+
+    --color-primary-50: #f7f5f3;
+    --color-primary-100: #ebe7e3;
+    --color-primary-200: #d9d3cc;
+    --color-primary-300: #b8afa5;
+    --color-primary-400: #968b7d;
+    --color-primary-500: #6b5f54;
+    --color-primary-600: #5a4f45;
+    --color-primary-700: #4a4039;
+
+    /*
+     * ── Status ramps ──────────────────────────────────────────────────────
+     *
+     * These are kept so existing `var(--color-error-700)` style references keep
+     * resolving. New code should not reach for a ramp step directly: semantic.css
+     * exposes the status roles, and that is the only layer components should use.
+     *
+     * Their gaps are deliberate. `secondary` is missing 200-400, `success` is
+     * missing 200-400, `danger` only has 50/600/700, and each of `error`,
+     * `warning` and `info` is missing 200-400. Filling them in with Tailwind's
+     * default values would add roughly thirty tokens with no consumer — the audit
+     * found that 29 of the 32 existing status ramp tokens were already unused, and
+     * adding more would recreate exactly the "token exists, nobody uses it"
+     * problem this refactor is removing.
+     *
+     * The audit also found the app expresses status through Tailwind's own
+     * palette: 63 uses of `red-*` against 3 uses of the brand status colours.
+     * So the right fix is not a complete ramp; it is to either migrate those 63
+     * call sites onto status roles, or delete the ramps. That decision needs a
+     * visual review of each status surface, so it is left to its own change.
+     */
+    --color-secondary-50: #faf5ff;
+    --color-secondary-100: #f3e8ff;
+    --color-secondary-500: #a855f7;
+    --color-secondary-600: #9333ea;
+    --color-secondary-700: #7e22ce;
+
+    --color-success-50: #f0fdf4;
+    --color-success-100: #dcfce7;
+    --color-success-500: #22c55e;
+    --color-success-600: #16a34a;
+    --color-success-700: #15803d;
+    --color-success-800: #166534;
+
+    --color-danger-50: #fef2f2;
+    --color-danger-600: #dc2626;
+    --color-danger-700: #b91c1c;
+
+    --color-error-50: #fef2f2;
+    --color-error-100: #fee2e2;
+    --color-error-500: #ef4444;
+    --color-error-600: #dc2626;
+    --color-error-700: #b91c1c;
+    --color-error-800: #991b1b;
+
+    --color-warning-50: #fffbeb;
+    --color-warning-100: #fef3c7;
+    --color-warning-500: #f59e0b;
+    --color-warning-600: #d97706;
+    --color-warning-700: #b45309;
+    --color-warning-800: #92400e;
+
+    --color-info-50: #eff6ff;
+    --color-info-100: #dbeafe;
+    --color-info-500: #3b82f6;
+    --color-info-600: #2563eb;
+    --color-info-700: #1d4ed8;
+    --color-info-800: #1e40af;
+
+    --color-info-900-a35: rgba(12, 68, 124, 0.35);
+    --color-error-900-a35: rgba(121, 31, 31, 0.35);
+    --color-success-900-a35: rgba(39, 80, 10, 0.35);
+    --color-warning-900-a35: rgba(99, 56, 6, 0.35);
+
+    /* ── Provider brand colours ──────────────────────────────────────────── */
+
+    --color-openai-light: #dcfce7;
+    --color-openai: #16a34a;
+    --color-openai-dark: #166534;
+
+    --color-claude-light: #f3e8ff;
+    --color-claude: #9333ea;
+    --color-claude-dark: #6b21a8;
+}

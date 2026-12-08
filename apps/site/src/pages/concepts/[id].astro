@@ -1,0 +1,42 @@
+---
+// Alt+Space concept prototypes for design review. Built only with SITE_CONCEPTS=1,
+// so production builds (and the sitemap) never include them.
+import HomePage from '../../components/HomePage.astro';
+
+export function getStaticPaths() {
+    if (process.env.SITE_CONCEPTS !== '1') return [];
+    return (
+        [
+            'a',
+            'b',
+            'c',
+            'ac',
+            'hero-1',
+            'hero-2',
+            'hero-3',
+            'privacy-1',
+            'privacy-2',
+            'privacy-3',
+        ] as const
+    ).map((id) => ({
+        params: { id },
+        props: { id },
+    }));
+}
+
+const { id } = Astro.props as {
+    id:
+        | 'a'
+        | 'b'
+        | 'c'
+        | 'ac'
+        | 'hero-1'
+        | 'hero-2'
+        | 'hero-3'
+        | 'privacy-1'
+        | 'privacy-2'
+        | 'privacy-3';
+};
+---
+
+<HomePage concept={id} />
