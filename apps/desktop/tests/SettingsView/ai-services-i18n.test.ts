@@ -3,7 +3,6 @@ import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale } from '@/i18n';
-import { createDomLocalizer } from '@/i18n/domLocalizer';
 import ModelList from '@/views/SettingsView/components/AiServices/components/ModelList.vue';
 import ProviderConfig from '@/views/SettingsView/components/AiServices/components/ProviderConfig.vue';
 import ProviderFormDialog from '@/views/SettingsView/components/AiServices/components/ProviderFormDialog.vue';
@@ -92,10 +91,6 @@ vi.mock('@/views/SettingsView/components/AiServices/components/ModelFormDialog.v
         name: 'ModelFormDialog',
         template: '<section data-testid="model-form-dialog" />',
     },
-}));
-
-vi.mock('@/utils/modelSchemas', () => ({
-    parseModelModalities: vi.fn(() => null),
 }));
 
 vi.mock('@/app/api/models/metadata', () => ({
@@ -374,9 +369,6 @@ describe('user reads the provider and model settings', () => {
             },
             attachTo: document.body,
         });
-
-        const localizer = createDomLocalizer(document.body);
-        localizer.translateNow();
 
         expect(wrapper.text()).toContain('Default');
         expect(wrapper.get('.provider-card h3').text()).toBe('服务商');

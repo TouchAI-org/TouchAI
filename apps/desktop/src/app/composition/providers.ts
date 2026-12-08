@@ -2,6 +2,7 @@ import { createModels, type ProviderRegistration } from '@touchai/models';
 import { AlibabaProviderAdapter } from '@touchai/models/providers/alibaba';
 import { AnthropicProviderAdapter } from '@touchai/models/providers/anthropic';
 import { AnthropicCompatibleProviderAdapter } from '@touchai/models/providers/anthropic-compatible';
+import { CohereProviderAdapter } from '@touchai/models/providers/cohere';
 import { DeepSeekProviderAdapter } from '@touchai/models/providers/deepseek';
 import { GoogleProviderAdapter } from '@touchai/models/providers/google';
 import { MiMoProviderAdapter } from '@touchai/models/providers/mimo';
@@ -9,11 +10,14 @@ import { MiniMaxProviderAdapter } from '@touchai/models/providers/minimax';
 import { MoonshotProviderAdapter } from '@touchai/models/providers/moonshot';
 import { OpenAIProviderAdapter } from '@touchai/models/providers/openai';
 import { OpenAICompatibleProviderAdapter } from '@touchai/models/providers/openai-compatible';
+import { TypeSafeProviderAdapter } from '@touchai/models/providers/typesafe';
 import { XaiProviderAdapter } from '@touchai/models/providers/xai';
 import { ZhipuProviderAdapter } from '@touchai/models/providers/zhipu';
 
 export function createProviderRegistry() {
     const providers: readonly ProviderRegistration[] = [
+        { driver: 'typesafe', create: (config, host) => new TypeSafeProviderAdapter(config, host) },
+        { driver: 'cohere', create: (config, host) => new CohereProviderAdapter(config, host) },
         { driver: 'openai', create: (config, host) => new OpenAIProviderAdapter(config, host) },
         {
             driver: 'openai-compatible',

@@ -1,8 +1,12 @@
-import { createHash } from 'node:crypto';
-
-import { mockTauriCommand } from '@tests/utils/tauri';
+import {
+    digest,
+    installAttachmentFilesystem,
+    system,
+    targetPath,
+} from '@tests/utils/attachmentFilesystem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { publishOriginalImage, readOriginalImage } from '@/modules/attachments/originals.io';
 import {
     createAttachment,
     createPersistedAttachmentFromData,
@@ -18,79 +22,13 @@ import {
     routeQueriesTo,
 } from '../../../../database/sqliteHarness';
 
-const system = vi.hoisted(() => ({
-    files: new Map<string, Uint8Array>(),
-    directories: new Set<string>(),
-}));
-
-vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
-    convertFileSrc: (path: string) => `asset://${path}`,
-}));
-vi.mock('@tauri-apps/api/path', () => ({
-    join: (...parts: string[]) => Promise.resolve(parts.join('/')),
-}));
-vi.mock('@tauri-apps/plugin-fs', () => ({
-    mkdir: async (path: string) => {
-        system.directories.add(path);
-    },
-    exists: async (path: string) => system.files.has(path) || system.directories.has(path),
-    stat: async (path: string) => {
-        if (system.directories.has(path)) return { isDirectory: true, isFile: false, size: 0 };
-        const bytes = system.files.get(path);
-        if (!bytes) throw new Error('source unavailable');
-        return { isDirectory: false, isFile: true, size: bytes.byteLength };
-    },
-    writeFile: async (path: string, bytes: Uint8Array) => {
-        system.files.set(path, bytes.slice());
-    },
-}));
-vi.mock('tauri-plugin-fs-pro-api', () => ({
-    fullName: async (path: string) => path.split(/[\\/]/).pop() ?? '',
-    icon: async () => '/icons/file.png',
-    size: async (path: string) => system.files.get(path)?.byteLength ?? 0,
-}));
-
 let database: ReturnType<typeof openMigratedDatabase>;
 const sample = new Uint8Array([1, 2, 3, 4]);
-const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
-const targetPath = (type: string, hash: string) =>
-    `/cache/attachments/${type === 'image' ? 'images' : 'files'}/${hash.slice(0, 3)}/${hash}`;
 
 beforeEach(() => {
-    system.files.clear();
-    system.directories.clear();
     database = openMigratedDatabase();
     routeQueriesTo(database);
-    mockTauriCommand('get_app_directory_path', '/cache');
-    mockTauriCommand('storage_hold', 'fixture-activity');
-    mockTauriCommand('storage_release', undefined);
-    mockTauriCommand('storage_publish_attachment', (payload: unknown) => {
-        const { attachmentType, sourcePath, expectedHash } = payload as {
-            attachmentType: string;
-            sourcePath: string;
-            expectedHash?: string;
-        };
-        const bytes = system.files.get(sourcePath);
-        if (!bytes) throw new Error('source unavailable');
-        const hash = digest(bytes);
-        if (expectedHash && hash !== expectedHash) throw new Error('storage_corrupt_attachment');
-        const path = targetPath(attachmentType, hash);
-        const existing = system.files.get(path);
-        if (existing && digest(existing) !== hash) throw new Error('storage_corrupt_attachment');
-        if (!existing) system.files.set(path, bytes.slice());
-        if (sourcePath.includes('/.staging/')) system.files.delete(sourcePath);
-        return { hash, path, size: bytes.byteLength };
-    });
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: string) => {
-            const bytes = system.files.get(String(url).slice('asset://'.length));
-            return bytes
-                ? new Response(new Uint8Array(bytes).buffer)
-                : new Response(null, { status: 404, statusText: 'Not Found' });
-        })
-    );
+    installAttachmentFilesystem();
 });
 
 afterEach(() => {
@@ -278,5 +216,88 @@ describe('given a stored conversation is reopened', () => {
 
     it('user keeps an empty attachment list when the message contained no media', async () => {
         expect(await hydratePersistedAttachments([])).toEqual([]);
+    });
+});
+
+describe('assistant original publication and authorized replay', () => {
+    it('user publishes a new original without renderer access to hidden staging files and reads the exact bytes', async () => {
+        const bytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+                'base64'
+            )
+        );
+        const signal = new AbortController().signal;
+        const asset = await publishOriginalImage(
+            { id: 'original', mediaType: 'image/png', data: bytes },
+            signal
+        );
+        expect(asset.size).toBe(bytes.length);
+        expect(records()).toHaveLength(1);
+        await expect(readOriginalImage(asset, signal)).resolves.toEqual(bytes);
+    });
+
+    it('user reuses the same pixels twice and each occurrence recovers its own Google signature', async () => {
+        const { assistantProviderOptions, publishAssistantImage, createAssistantImageResolver } =
+            await import('@/app/workflows/agent/assistantMedia');
+        database.exec(
+            "INSERT INTO providers(id,name,driver,api_endpoint,logo) VALUES(44,'Images','google','https://fixture.test','')"
+        );
+        const profile = {
+            providerId: 44,
+            driver: 'google' as const,
+            apiEndpoint: 'https://fixture.test',
+            config: null,
+        };
+        const bytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+                'base64'
+            )
+        );
+        const signal = new AbortController().signal;
+        const publish = (signature: string) =>
+            publishAssistantImage(
+                {
+                    id: 'provider-file',
+                    mediaType: 'image/png',
+                    data: bytes,
+                    providerOptions: { google: { thoughtSignature: signature } },
+                },
+                profile,
+                'image-model',
+                signal
+            );
+        const one = await publish('first');
+        const two = await publish('second');
+        expect(one.key).toBe(two.key);
+        expect(one.name).not.toBe(two.name);
+        expect(records()).toHaveLength(1);
+        await expect(assistantProviderOptions(one, profile, 'image-model')).resolves.toEqual({
+            google: { thoughtSignature: 'first' },
+        });
+        await expect(assistantProviderOptions(two, profile, 'image-model')).resolves.toEqual({
+            google: { thoughtSignature: 'second' },
+        });
+        await expect(
+            assistantProviderOptions(
+                one,
+                { ...profile, apiEndpoint: 'https://changed.test' },
+                'image-model'
+            )
+        ).rejects.toMatchObject({ code: 'UNSUPPORTED_INPUT' });
+        const { DEFAULT_PRIVACY_FILTER_SETTINGS } = await import('@/modules/privacy/public');
+        let enabled = false;
+        const resolve = createAssistantImageResolver({
+            initialize: async () => {},
+            getPrivacyFilterSettings: () => ({ ...DEFAULT_PRIVACY_FILTER_SETTINGS, enabled }),
+        });
+        await expect(resolve(profile, one, { model: 'image-model', signal })).resolves.toEqual(
+            bytes
+        );
+        enabled = true;
+        await expect(resolve(profile, two, { model: 'image-model', signal })).rejects.toMatchObject(
+            { code: 'UNSUPPORTED_INPUT' }
+        );
     });
 });

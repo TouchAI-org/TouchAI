@@ -1,11 +1,14 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
+import { APICallError, uploadFile } from 'ai';
+
 import { getProviderAttachmentCapabilities } from '../catalog/capabilities';
 import type { ModelsHost } from '../contracts/host';
 import type { AiContentPart, MediaTransportDecision } from '../contracts/message';
 import type { ProviderDriver } from '../contracts/model';
 import type { ProviderApiTargets, ProviderAttachmentFileRefStrategy } from '../contracts/model';
-import { base64ToUint8Array, bytesToArrayBuffer } from '../encoding/attachments';
 
 type AttachmentCarrierPart = Extract<AiContentPart, { type: 'image' | 'file' }>;
 
@@ -61,21 +64,11 @@ function isAttachmentRemoteRefExpired(expiresAt: string | null | undefined): boo
 }
 
 function shouldPermanentlyDisableProviderFileRefUpload(error: unknown): boolean {
-    if (error instanceof AttachmentRemoteRefUploadError) {
+    if (error instanceof AttachmentRemoteRefUploadError || APICallError.isInstance(error)) {
         return [400, 401, 403, 404, 405, 415, 422, 501].includes(error.statusCode ?? 0);
     }
 
-    const message =
-        error instanceof Error ? error.message.toLowerCase() : String(error ?? '').toLowerCase();
-
-    return (
-        message.includes('forbidden') ||
-        message.includes('unauthorized') ||
-        message.includes('not allowed') ||
-        message.includes('not supported') ||
-        message.includes('unsupported') ||
-        message.includes('not implemented')
-    );
+    return false;
 }
 
 function logProviderFileRefFallback(
@@ -93,245 +86,89 @@ function logProviderFileRefFallback(
         kind: 'upload-fallback',
         driver: context.driver,
         statusCode:
-            error instanceof AttachmentRemoteRefUploadError ? (error.statusCode ?? null) : null,
+            error instanceof AttachmentRemoteRefUploadError || APICallError.isInstance(error)
+                ? (error.statusCode ?? null)
+                : null,
         disabled,
     });
-}
-
-function buildAttachmentBlob(part: AttachmentCarrierPart): Blob {
-    if (part.type === 'image') {
-        return new Blob([bytesToArrayBuffer(base64ToUint8Array(part.data))], {
-            type: part.mimeType,
-        });
-    }
-
-    if (part.base64Data) {
-        return new Blob([bytesToArrayBuffer(base64ToUint8Array(part.base64Data))], {
-            type: part.mimeType,
-        });
-    }
-
-    if (part.textContent !== undefined) {
-        return new Blob([part.textContent], { type: part.mimeType });
-    }
-
-    throw new Error(`Attachment part has no uploadable payload: ${part.name}`);
 }
 
 async function uploadOpenAiAttachment(
     part: AttachmentCarrierPart,
     context: ProviderAttachmentRequestContext
 ): Promise<UploadedAttachmentRemoteRef> {
-    const formData = new FormData();
-    formData.append('purpose', 'user_data');
-    formData.append('file', buildAttachmentBlob(part), part.name);
-
-    const response = await context.fetch(`${context.apiTargets.sdkBaseUrl}/files`, {
-        signal: context.signal,
-        method: 'POST',
-        headers: {
-            ...(context.apiKey
-                ? {
-                      Authorization: `Bearer ${context.apiKey}`,
-                  }
-                : {}),
-            ...context.customHeaders,
-        },
-        body: formData,
+    const data = part.type === 'image' ? part.data : part.base64Data;
+    const text = part.type === 'file' ? part.textContent : undefined;
+    if (!data && text === undefined)
+        throw new Error(`Attachment part has no uploadable payload: ${part.name}`);
+    const result = await uploadFile({
+        api: createOpenAI({
+            apiKey: context.apiKey || '',
+            baseURL: context.apiTargets.sdkBaseUrl,
+            headers: context.customHeaders,
+            fetch: context.fetch,
+        }),
+        data: data || { type: 'text', text: text! },
+        mediaType: part.mimeType,
+        filename: part.name,
+        abortSignal: context.signal,
+        providerOptions: { openai: { purpose: 'user_data' } },
     });
-
-    if (!response.ok) {
-        throw new AttachmentRemoteRefUploadError(
-            `OpenAI file upload failed: ${response.status} ${response.statusText}`,
-            response.status
-        );
-    }
-
-    const payload = (await response.json()) as { id?: string };
-    if (!payload.id) {
+    const remoteRef = result.providerReference.openai;
+    if (!remoteRef) {
         throw new AttachmentRemoteRefUploadError('OpenAI file upload returned no file id');
     }
-
     return {
-        remoteRef: payload.id,
-        expiresAt: null,
+        remoteRef,
+        expiresAt: result.expiresAt?.toISOString() ?? null,
     };
-}
-
-function getGoogleUploadBaseUrl(apiTargets: ProviderApiTargets): string {
-    return apiTargets.sdkBaseUrl.replace(/\/v1beta$/, '/upload/v1beta');
-}
-
-function extractGoogleFileRecord(payload: unknown): {
-    name?: string;
-    uri?: string;
-    state?: string;
-    expirationTime?: string;
-} | null {
-    if (!payload || typeof payload !== 'object') {
-        return null;
-    }
-
-    const record = payload as Record<string, unknown>;
-    const file =
-        record.file && typeof record.file === 'object'
-            ? (record.file as Record<string, unknown>)
-            : record;
-
-    return {
-        name: typeof file.name === 'string' ? file.name : undefined,
-        uri: typeof file.uri === 'string' ? file.uri : undefined,
-        state:
-            typeof file.state === 'string'
-                ? file.state
-                : file.state && typeof file.state === 'object' && 'name' in file.state
-                  ? String((file.state as Record<string, unknown>).name ?? '')
-                  : undefined,
-        expirationTime: typeof file.expirationTime === 'string' ? file.expirationTime : undefined,
-    };
-}
-
-function waitForProcessing(signal: AbortSignal): Promise<void> {
-    signal.throwIfAborted();
-    return new Promise((resolve, reject) => {
-        const onAbort = () => {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', onAbort);
-            reject(signal.reason);
-        };
-        const timer = setTimeout(() => {
-            signal.removeEventListener('abort', onAbort);
-            resolve();
-        }, 500);
-        signal.addEventListener('abort', onAbort, { once: true });
-    });
-}
-
-async function waitForGoogleFileActive(
-    file: ReturnType<typeof extractGoogleFileRecord>,
-    context: ProviderAttachmentRequestContext
-): Promise<UploadedAttachmentRemoteRef> {
-    if (!file || !file.name) {
-        throw new AttachmentRemoteRefUploadError('Google file upload returned no file name');
-    }
-
-    let current = file;
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-        if (current?.uri && (!current.state || current.state === 'ACTIVE')) {
-            return {
-                remoteRef: current.uri,
-                expiresAt: current.expirationTime ?? null,
-            };
-        }
-
-        if (current?.state === 'FAILED') {
-            throw new AttachmentRemoteRefUploadError('Google file processing failed');
-        }
-
-        await waitForProcessing(context.signal);
-
-        const response = await context.fetch(`${context.apiTargets.sdkBaseUrl}/${current.name}`, {
-            signal: context.signal,
-            method: 'GET',
-            headers: {
-                ...(context.apiKey
-                    ? {
-                          'x-goog-api-key': context.apiKey,
-                      }
-                    : {}),
-                ...context.customHeaders,
-            },
-        });
-        if (!response.ok) {
-            throw new AttachmentRemoteRefUploadError(
-                `Google file status lookup failed: ${response.status} ${response.statusText}`,
-                response.status
-            );
-        }
-        const next = extractGoogleFileRecord(await response.json());
-        if (!next) {
-            throw new AttachmentRemoteRefUploadError(
-                'Google file status lookup returned invalid payload'
-            );
-        }
-        current = next;
-    }
-
-    throw new AttachmentRemoteRefUploadError('Google file did not become ACTIVE in time');
 }
 
 async function uploadGoogleAttachment(
     part: AttachmentCarrierPart,
     context: ProviderAttachmentRequestContext
 ): Promise<UploadedAttachmentRemoteRef> {
-    const blob = buildAttachmentBlob(part);
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-
-    const startResponse = await context.fetch(
-        `${getGoogleUploadBaseUrl(context.apiTargets)}/files`,
-        {
-            signal: context.signal,
-            method: 'POST',
-            headers: {
-                ...(context.apiKey
-                    ? {
-                          'x-goog-api-key': context.apiKey,
-                      }
-                    : {}),
-                ...context.customHeaders,
-                'X-Goog-Upload-Protocol': 'resumable',
-                'X-Goog-Upload-Command': 'start',
-                'X-Goog-Upload-Header-Content-Length': String(bytes.byteLength),
-                'X-Goog-Upload-Header-Content-Type': part.mimeType,
-                'Content-Type': 'application/json',
+    const data = part.type === 'image' ? part.data : part.base64Data;
+    const text = part.type === 'file' ? part.textContent : undefined;
+    if (!data && text === undefined)
+        throw new Error(`Attachment part has no uploadable payload: ${part.name}`);
+    const result = await uploadFile({
+        api: createGoogleGenerativeAI({
+            apiKey: context.apiKey || '',
+            baseURL: context.apiTargets.sdkBaseUrl,
+            headers: context.customHeaders,
+            fetch: async (input, init) => {
+                const response = await context.fetch(input, init);
+                // Google Files init/finalize omit structured status in their SDK errors.
+                if (!response.ok) {
+                    try {
+                        await response.body?.cancel();
+                    } catch {
+                        // Cleanup must not hide the provider's HTTP failure.
+                    }
+                    throw new AttachmentRemoteRefUploadError(
+                        'Google file upload failed',
+                        response.status
+                    );
+                }
+                return response;
             },
-            body: JSON.stringify({
-                file: {
-                    display_name: part.name,
-                },
-            }),
-        }
-    );
-
-    if (!startResponse.ok) {
-        throw new AttachmentRemoteRefUploadError(
-            `Google file upload init failed: ${startResponse.status} ${startResponse.statusText}`,
-            startResponse.status
-        );
-    }
-
-    const uploadUrl =
-        startResponse.headers.get('x-goog-upload-url') ??
-        startResponse.headers.get('X-Goog-Upload-URL');
-    if (!uploadUrl) {
-        throw new AttachmentRemoteRefUploadError('Google file upload init returned no upload URL');
-    }
-
-    const uploadResponse = await context.fetch(uploadUrl, {
-        signal: context.signal,
-        method: 'POST',
-        headers: {
-            ...(context.apiKey
-                ? {
-                      'x-goog-api-key': context.apiKey,
-                  }
-                : {}),
-            ...context.customHeaders,
-            'Content-Type': part.mimeType,
-            'X-Goog-Upload-Offset': '0',
-            'X-Goog-Upload-Command': 'upload, finalize',
+        }),
+        data: data || { type: 'text', text: text! },
+        mediaType: part.mimeType,
+        abortSignal: context.signal,
+        providerOptions: {
+            google: { displayName: part.name, pollIntervalMs: 2000, pollTimeoutMs: 60_000 },
         },
-        body: bytes,
     });
-
-    if (!uploadResponse.ok) {
-        throw new AttachmentRemoteRefUploadError(
-            `Google file upload finalize failed: ${uploadResponse.status} ${uploadResponse.statusText}`,
-            uploadResponse.status
-        );
-    }
-
-    return waitForGoogleFileActive(extractGoogleFileRecord(await uploadResponse.json()), context);
+    const remoteRef = result.providerReference.google;
+    const metadata = result.providerMetadata?.google;
+    if (!remoteRef || !metadata?.name || (metadata.state && metadata.state !== 'ACTIVE'))
+        throw new AttachmentRemoteRefUploadError('Google file upload returned no active file');
+    return {
+        remoteRef,
+        expiresAt: typeof metadata.expirationTime === 'string' ? metadata.expirationTime : null,
+    };
 }
 
 async function uploadAttachmentRemoteRef(

@@ -8,4 +8,3 @@ const changed = createWindowEvent<{ sourceId?: string; updatedAt: number }>(
     MODEL_OPTIONS_UPDATED_EVENT
 );
 export const onModelOptionsChanged = changed.on;
-export const publishModelOptionsChanged = changed.emit;

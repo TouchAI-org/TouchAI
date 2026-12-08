@@ -126,11 +126,6 @@ impl ClipboardSnapshotReadMode {
 }
 
 impl ClipboardRuntime {
-    /// 初始化剪贴板运行时、缓存目录和系统 watcher。
-    pub fn initialize() -> Result<Self, String> {
-        Self::initialize_inner(None)
-    }
-
     pub fn initialize_with_storage(
         storage: crate::core::storage::StorageRuntime,
     ) -> Result<Self, String> {

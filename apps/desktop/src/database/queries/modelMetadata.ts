@@ -9,7 +9,7 @@ import {
     type NewLlmMetadataAlias,
     StatisticKey,
 } from '../schema';
-import type { RecordUpstreamModelMetadataPayload } from '../types';
+import type { ModelUpdateData, RecordUpstreamModelMetadataPayload } from '../types';
 import { createModels, recordUpstreamModelMetadata } from './models';
 import { setStatistic } from './statistics';
 
@@ -60,22 +60,13 @@ export function synchronizeModelMetadata(policy: MetadataSyncPolicy): Promise<vo
     return synchronizeMetadataRows(policy, db);
 }
 
-async function synchronizeMetadataRows(
+async function resolveMetadataRows(
     policy: MetadataSyncPolicy,
+    targets: readonly MetadataTargetRow[],
     database: DatabaseExecutor
-): Promise<void> {
-    const targets = await database
-        .select({
-            id: models.id,
-            modelId: models.model_id,
-            upstreamMetadata: models.upstream_metadata,
-        })
-        .from(models)
-        .where(eq(models.is_custom_metadata, 0))
-        .all();
-
+): Promise<MetadataUpdateRow[]> {
     if (targets.length === 0) {
-        return;
+        return [];
     }
 
     const candidates = policy.candidates(targets);
@@ -112,7 +103,84 @@ async function synchronizeMetadataRows(
                   .all()
             : [];
 
-    const rows = policy.resolve({ targets, aliases: aliasRows, records: metadataRows });
+    return policy.resolve({ targets, aliases: aliasRows, records: metadataRows });
+}
+
+async function resolveModelDefaults(
+    { id, modelId }: { id: number; modelId?: string },
+    policy: MetadataSyncPolicy,
+    database: DatabaseExecutor
+) {
+    const model = await database.select().from(models).where(eq(models.id, id)).get();
+    if (!model) return undefined;
+    const targetId = modelId ?? model.model_id;
+    const upstream = targetId === model.model_id ? model.upstream_metadata : null;
+    const [resolved] = await resolveMetadataRows(
+        policy,
+        [{ id, modelId: targetId, upstreamMetadata: upstream }],
+        database
+    );
+    // Reset missing declarations to the row defaults, never to the manual override.
+    const patch = {
+        model_id: targetId,
+        upstream_metadata: upstream,
+        is_custom_metadata: 0,
+        attachment: resolved?.attachment ?? 0,
+        modalities: resolved?.modalities ?? null,
+        open_weights: resolved?.open_weights ?? 0,
+        reasoning: resolved?.reasoning ?? 0,
+        reasoning_options: resolved?.reasoning_options ?? null,
+        release_date: resolved?.release_date ?? null,
+        temperature: resolved?.temperature ?? 1,
+        tool_call: resolved?.tool_call ?? 0,
+        knowledge: resolved?.knowledge ?? null,
+        context_limit: resolved?.context_limit ?? null,
+        output_limit: resolved?.output_limit ?? null,
+    };
+    return { patch, model: { ...model, ...patch } };
+}
+
+export async function previewModelMetadata(
+    input: { id: number; modelId: string },
+    policy: MetadataSyncPolicy
+) {
+    return (await resolveModelDefaults(input, policy, db))?.model;
+}
+
+export function restoreModelMetadata(
+    { id, modelPatch }: { id: number; modelPatch: ModelUpdateData },
+    policy: MetadataSyncPolicy
+): Promise<boolean> {
+    return db.transaction(async (tx) => {
+        const defaults = await resolveModelDefaults(
+            { id, modelId: modelPatch.model_id },
+            policy,
+            tx
+        );
+        if (!defaults) return false;
+        await tx
+            .update(models)
+            .set({ ...modelPatch, ...defaults.patch })
+            .where(eq(models.id, id))
+            .run();
+        return true;
+    });
+}
+
+async function synchronizeMetadataRows(
+    policy: MetadataSyncPolicy,
+    database: DatabaseExecutor
+): Promise<void> {
+    const targets = await database
+        .select({
+            id: models.id,
+            modelId: models.model_id,
+            upstreamMetadata: models.upstream_metadata,
+        })
+        .from(models)
+        .where(eq(models.is_custom_metadata, 0))
+        .all();
+    const rows = await resolveMetadataRows(policy, targets, database);
 
     if (rows.length === 0) {
         return;

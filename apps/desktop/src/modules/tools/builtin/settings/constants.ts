@@ -21,19 +21,9 @@ export const SEARCH_WINDOW_SIZE_PRESETS = Object.keys(SearchWindowSizePresets) a
     'normal',
     'large',
 ];
-export const TOOL_KEY_TO_STORE_KEY = {
-    global_shortcut: 'globalShortcut',
-    start_on_boot: 'startOnBoot',
-    start_minimized: 'startMinimized',
-    output_scroll_behavior: 'outputScrollBehavior',
-    search_window_size_preset: 'searchWindowSizePreset',
-    language: 'language',
-} as const;
 
-export type SettingToolAction = (typeof SETTING_TOOL_ACTIONS)[number];
 export type SupportedSettingKey = (typeof SUPPORTED_SETTING_KEYS)[number];
 export type SupportedSettingValue = string | number | boolean;
-export type StoreSettingKey = (typeof TOOL_KEY_TO_STORE_KEY)[SupportedSettingKey];
 
 export interface SettingToolItem {
     key: SupportedSettingKey;

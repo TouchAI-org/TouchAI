@@ -34,7 +34,7 @@ export function memoryPersistence() {
         progress: async (parts, target) => {
             progress.push({
                 attempt: target.attemptToken,
-                parts: parts.map((part) => part.content),
+                parts: parts.map((part) => (part.type === 'media' ? part.asset.key : part.content)),
             });
         },
         toolCalls: async () => `message-${++sequence}`,

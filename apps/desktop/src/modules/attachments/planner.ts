@@ -5,34 +5,8 @@
 import { getProviderAttachmentCapabilities } from '@touchai/models/catalog';
 import type { ProviderDriver } from '@touchai/models/contracts';
 
-import type {
-    AttachmentContentPart as AiContentPart,
-    AttachmentDerivedKind,
-    AttachmentMessage as AiMessage,
-    AttachmentTransportDecision,
-    AttachmentTransportMode,
-} from './contracts';
+import type { AttachmentDerivedKind, AttachmentTransportDecision } from './contracts';
 import { MAX_INLINE_PDF_BYTES } from './limits';
-
-type AttachmentCarrierPart = Extract<AiContentPart, { type: 'image' | 'file' }>;
-
-export interface AttachmentDeliveryPlanEntry {
-    messageIndex: number;
-    partIndex: number;
-    role: 'user' | 'tool';
-    messageContext: 'user' | 'tool-result';
-    toolCallId?: string;
-    toolName?: string;
-    part: AttachmentCarrierPart;
-    decision: AttachmentTransportDecision;
-}
-
-export interface AttachmentDeliveryPlan {
-    providerDriver: ProviderDriver;
-    providerId: number | null;
-    modelId: string;
-    entries: AttachmentDeliveryPlanEntry[];
-}
 
 export function buildAttachmentTransportDecision(options: {
     kind: AttachmentDerivedKind;
@@ -117,78 +91,4 @@ export function buildAttachmentTransportDecision(options: {
         canReuseRemoteRef: false,
         messagePositionMode: 'inline',
     };
-}
-
-export function resolveDeliveredInlineTransportMode(
-    part: AttachmentCarrierPart
-): Exclude<AttachmentTransportMode, 'provider-file-ref' | 'external-url'> {
-    if (part.type === 'image') {
-        return 'inline-image';
-    }
-
-    return part.base64Data !== undefined && part.textContent === undefined
-        ? 'inline-base64'
-        : 'inline-text';
-}
-
-export function planAttachmentDeliveryForMessages(options: {
-    messages: AiMessage[];
-    providerDriver: ProviderDriver;
-    providerId?: number;
-    modelId: string;
-}): AttachmentDeliveryPlan {
-    const entries: AttachmentDeliveryPlanEntry[] = [];
-
-    options.messages.forEach((message, messageIndex) => {
-        if (!Array.isArray(message.content)) {
-            return;
-        }
-
-        const messageContext =
-            message.role === 'tool' ? 'tool-result' : message.role === 'user' ? 'user' : null;
-        if (!messageContext) {
-            return;
-        }
-
-        message.content.forEach((part, partIndex) => {
-            if (part.type !== 'image' && part.type !== 'file') {
-                return;
-            }
-
-            entries.push({
-                messageIndex,
-                partIndex,
-                role: message.role === 'tool' ? 'tool' : 'user',
-                messageContext,
-                toolCallId: message.tool_call_id,
-                toolName: message.name,
-                part,
-                decision: buildAttachmentTransportDecision({
-                    kind: part.kind,
-                    size: part.size ?? undefined,
-                    providerDriver: options.providerDriver,
-                    messageContext,
-                }),
-            });
-        });
-    });
-
-    return {
-        providerDriver: options.providerDriver,
-        providerId: options.providerId ?? null,
-        modelId: options.modelId,
-        entries,
-    };
-}
-
-export function getAttachmentDeliveryPlanEntry(
-    plan: AttachmentDeliveryPlan,
-    messageIndex: number,
-    partIndex: number
-): AttachmentDeliveryPlanEntry | null {
-    return (
-        plan.entries.find(
-            (entry) => entry.messageIndex === messageIndex && entry.partIndex === partIndex
-        ) ?? null
-    );
 }

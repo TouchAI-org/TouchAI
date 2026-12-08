@@ -19,7 +19,9 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         createProvider: inputHost.createProvider.bind(inputHost),
         fetch: inputHost.fetch.bind(inputHost),
         readConnectionState: inputHost.readConnectionState.bind(inputHost),
+        classifyModels: inputHost.classifyModels?.bind(inputHost),
         createResources: inputHost.createResources.bind(inputHost),
+        resolveAssistantImage: inputHost.resolveAssistantImage?.bind(inputHost),
         diagnostics: inputHost.diagnostics?.bind(inputHost),
     });
     const connections = new Set<ConfiguredModelConnection>();
@@ -31,7 +33,8 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
     let disposed = false;
     function openConnection(
         input: ConnectionProfile,
-        purpose: 'execution' | 'discovery'
+        purpose: 'execution' | 'discovery',
+        authorize?: () => Promise<void>
     ): ConfiguredModelConnection {
         if (disposed) throw new Error('Models module disposed');
         const profile = structuredClone(input);
@@ -73,8 +76,19 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                         if (released || disposed) throw new Error('MODEL_CONNECTION_DISPOSED');
                         if (init?.signal?.aborted)
                             throw new DOMException('The request was aborted', 'AbortError');
+                        await authorize?.();
+                        if (released || disposed) throw new Error('MODEL_CONNECTION_DISPOSED');
+                        init?.signal?.throwIfAborted();
                         return host.fetch(request, init);
                     },
+                    resolveAssistantImage:
+                        purpose === 'execution' && host.resolveAssistantImage
+                            ? async (asset, context) => {
+                                  if (!(await isCurrentBinding()))
+                                      throw new ModelConfigurationError('PROVIDER_BINDING_REVOKED');
+                                  return host.resolveAssistantImage!(profile, asset, context);
+                              }
+                            : undefined,
                     remoteRefs: resources.remoteRefs,
                     diagnostics: host.diagnostics,
                 },
@@ -85,6 +99,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         }
         const connection: ConfiguredModelConnection = Object.freeze({
             connectionKey: crypto.randomUUID(),
+            isCurrent: isCurrentBinding,
             providerId: profile.providerId,
             provider,
             resourceKey: (id: number) =>
@@ -103,12 +118,16 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         connections.add(connection);
         return connection;
     }
-    function createConnection(input: ConnectionProfile): ConfiguredModelConnection {
-        return openConnection(input, 'execution');
+    function createConnection(input: ConnectionProfile, authorize?: () => Promise<void>) {
+        return openConnection(input, 'execution', authorize);
     }
     return Object.freeze({
         createConnection,
-        async discoverModels(providerId: number, signal?: AbortSignal): Promise<ModelInfo[]> {
+        async discoverModels(
+            providerId: number,
+            signal?: AbortSignal,
+            includeNonLanguage = false
+        ): Promise<ModelInfo[]> {
             if (disposed) throw new Error('Models module disposed');
             const profile = await awaitAbortable(
                 () => host.readConnectionState(providerId),
@@ -121,7 +140,13 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
             const cancel = () => connection.dispose();
             signal?.addEventListener('abort', cancel, { once: true });
             try {
-                return await awaitAbortable(() => connection.provider.listModels(), signal);
+                const models = await awaitAbortable(
+                    () => connection.provider.listModels({ includeNonLanguage }),
+                    signal
+                );
+                return host.classifyModels
+                    ? await awaitAbortable(() => host.classifyModels!(models, signal), signal)
+                    : models;
             } finally {
                 signal?.removeEventListener('abort', cancel);
                 connection.dispose();
@@ -171,9 +196,9 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                     requireLive();
                     return result;
                 },
-                async listModels() {
+                async listModels(options: Parameters<AiProvider['listModels']>[0]) {
                     requireLive();
-                    const result = await provider.listModels();
+                    const result = await provider.listModels(options);
                     requireLive();
                     return result;
                 },
@@ -193,6 +218,8 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                 }
             }
             return Object.freeze({
+                isCurrent: async () =>
+                    !released && !disposed && !!(await owned.connection.isCurrent?.()),
                 connectionKey: owned.connection.connectionKey,
                 providerId: owned.connection.providerId,
                 provider: leaseProvider,

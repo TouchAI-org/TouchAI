@@ -36,13 +36,6 @@ export class SettingsServiceError extends Error {
     }
 }
 
-export type SettingsMutationStatus =
-    | 'committed'
-    | 'rejected'
-    | 'restored'
-    | 'recovery-required'
-    | 'unknown';
-
 export interface SettingsCommittedResult {
     status: 'committed';
     key: string;

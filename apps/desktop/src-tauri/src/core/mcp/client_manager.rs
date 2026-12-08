@@ -171,7 +171,7 @@ impl McpClientManager {
     }
 
     /// 获取所有已连接的服务器。
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub async fn get_all_servers(&self) -> Vec<i64> {
         let clients = self.clients.read().await;
         clients.keys().copied().collect()

@@ -296,6 +296,7 @@ impl DataLocationRuntime {
         })
     }
 
+    #[cfg(test)]
     pub fn schedule(&self, target: PathBuf) -> Result<DataLocationInfo, String> {
         let target = files::resolve_platform_path(&target)?;
         let source = files::resolve_platform_path(&self.current)?;

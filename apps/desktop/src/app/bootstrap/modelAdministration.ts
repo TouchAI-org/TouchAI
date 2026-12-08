@@ -60,6 +60,11 @@ const commands = z.discriminatedUnion('operation', [
     z.strictObject({ operation: z.literal('default') }),
     z.strictObject({ operation: z.literal('models'), providerId: id.optional() }),
     z.strictObject({ operation: z.literal('model-create'), data: modelDraftSchema }),
+    z.strictObject({
+        operation: z.literal('model-metadata-preview'),
+        id,
+        modelId: z.string().min(1),
+    }),
     z.strictObject({ operation: z.literal('model-update'), id, patch: modelPatchSchema }),
     z.strictObject({ operation: z.literal('model-delete'), id }),
     z.strictObject({ operation: z.literal('set-default'), id }),
@@ -171,6 +176,12 @@ export function createModelAdministrationWindow(input: {
                         break;
                     case 'model-create':
                         result = await owner.createModel(command.data);
+                        break;
+                    case 'model-metadata-preview':
+                        result = await owner.previewModelMetadata({
+                            id: command.id,
+                            modelId: command.modelId,
+                        });
                         break;
                     case 'model-update':
                         await owner.updateModel({ id: command.id, modelPatch: command.patch });
@@ -333,6 +344,8 @@ export function createModelAdministrationWindow(input: {
                 .parse(await request({ operation: 'models', providerId: options?.providerId })),
         createModel: async (data) =>
             modelSchema.parse(await request({ operation: 'model-create', data })),
+        previewModelMetadata: async ({ id, modelId }) =>
+            modelSchema.parse(await request({ operation: 'model-metadata-preview', id, modelId })),
         updateModel: async ({ id, modelPatch }) => {
             await request({ operation: 'model-update', id, patch: modelPatch });
         },

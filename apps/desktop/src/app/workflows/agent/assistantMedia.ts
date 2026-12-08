@@ -1,0 +1,92 @@
+import {
+    AiError,
+    AiErrorCode,
+    type JsonObject,
+    type ModelAssetReference,
+    type ModelMedia,
+} from '@touchai/models/contracts';
+
+import type { PrivacySettingsApi } from '@/app/api/privacy';
+import {
+    createAssistantContinuationStore,
+    publishOriginalImage,
+    readOriginalImage,
+} from '@/modules/attachments';
+import type { ConnectionProfile } from '@/modules/models';
+import { sha256Text } from '@/utils/hash';
+
+async function continuationKey(
+    asset: ModelAssetReference,
+    profile: ConnectionProfile,
+    model: string
+) {
+    const match = /^([1-9]\d*):([0-9a-f]{64})$/.exec(asset.key);
+    if (!match || !profile.providerId || profile.driver !== 'google')
+        throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+    // The import path remaps both numeric foreign keys. Keep the lookup scope portable.
+    const occurrence = await sha256Text(
+        JSON.stringify([
+            profile.driver,
+            profile.apiEndpoint,
+            profile.config,
+            model,
+            asset.name,
+            match[2],
+        ])
+    );
+    return {
+        attachmentId: Number(match[1]),
+        providerId: profile.providerId,
+        transportKind: `google-assistant-image:${occurrence}`,
+    };
+}
+export async function assistantProviderOptions(
+    asset: ModelAssetReference,
+    profile: ConnectionProfile,
+    model: string
+): Promise<Record<string, JsonObject> | undefined> {
+    const key = await continuationKey(asset, profile, model);
+    const signature = await createAssistantContinuationStore().read(key);
+    if (signature === undefined || signature.length > 65536)
+        throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+    return signature ? { google: { thoughtSignature: signature } } : undefined;
+}
+export async function publishAssistantImage(
+    media: ModelMedia,
+    profile: ConnectionProfile,
+    model: string,
+    signal: AbortSignal
+) {
+    const signature = media.providerOptions?.google?.thoughtSignature;
+    if (signature !== undefined && (typeof signature !== 'string' || signature.length > 65536))
+        throw new AiError(AiErrorCode.INVALID_RESPONSE);
+    const asset = await publishOriginalImage(media, signal);
+    if (profile.driver === 'google') {
+        const key = await continuationKey(asset, profile, model);
+        signal.throwIfAborted();
+        await createAssistantContinuationStore().write(key, asset.mediaType, signature ?? '');
+    }
+    signal.throwIfAborted();
+    return asset;
+}
+export function createAssistantImageResolver(
+    privacy: Pick<PrivacySettingsApi, 'initialize' | 'getPrivacyFilterSettings'>
+) {
+    return async (
+        profile: ConnectionProfile,
+        asset: ModelAssetReference,
+        context: { model: string; signal: AbortSignal }
+    ) => {
+        await privacy.initialize();
+        const authorize = () => {
+            context.signal.throwIfAborted();
+            if (privacy.getPrivacyFilterSettings().enabled)
+                throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+        };
+        authorize();
+        await assistantProviderOptions(asset, profile, context.model);
+        const bytes = await readOriginalImage(asset, context.signal);
+        authorize();
+        return bytes;
+    };
+}

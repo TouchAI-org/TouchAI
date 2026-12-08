@@ -113,24 +113,12 @@ function attachmentContext(
 }
 
 function jsonResponse(payload: unknown, init: { status?: number } = {}): Response {
-    return {
-        ok: (init.status ?? 200) < 400,
-        status: init.status ?? 200,
-        statusText: init.status === 404 ? 'Not Found' : 'OK',
-        json: async () => payload,
-        headers: new Headers(),
-    } as unknown as Response;
+    return Response.json(payload, init);
 }
 
 /** The resumable-upload start call answers with the session URL in a header. */
 function uploadStartResponse(uploadUrl: string): Response {
-    return {
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        json: async () => ({}),
-        headers: new Headers({ 'x-goog-upload-url': uploadUrl }),
-    } as unknown as Response;
+    return new Response(null, { headers: { 'x-goog-upload-url': uploadUrl } });
 }
 
 function userMessage(content: AiMessage['content']): AiMessage {

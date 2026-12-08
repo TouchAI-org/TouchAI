@@ -29,12 +29,6 @@ export interface DiagnosticBundlePreview {
     logDirectoryFallback: boolean;
 }
 
-export interface PopupConfig {
-    id: string;
-    width: number;
-    height: number;
-}
-
 export type BuiltInCommandShell = 'bash' | 'zsh' | 'sh' | 'pwsh' | 'powershell';
 
 export interface BuiltInBashExecutionRequest {
@@ -50,12 +44,6 @@ export interface BuiltInBashExecutionRequest {
 }
 
 export type BuiltInBashStreamChannel = 'stdout' | 'stderr';
-
-export interface BuiltInBashStreamChunk {
-    executionId: string;
-    stream: BuiltInBashStreamChannel;
-    chunk: string;
-}
 
 export interface BuiltInBashEventChunk {
     kind: 'chunk';

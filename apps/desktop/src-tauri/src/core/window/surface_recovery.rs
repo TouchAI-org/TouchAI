@@ -13,9 +13,6 @@
 
 use tauri::{Runtime, WebviewWindow};
 
-#[cfg(target_os = "windows")]
-use windows::Win32::Foundation::HWND;
-
 /// DWM 透明状态可能已经失效的系统事件。
 ///
 /// 数值与 Win32 消息常量一致，这里独立定义以便在非 Windows 平台编译和测试。
@@ -47,7 +44,7 @@ pub(crate) fn restore_transparent_surface<R: Runtime>(
 ) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        let hwnd = window_hwnd(window)?;
+        let hwnd = super::window_hwnd(window)?;
         // 马上要重建一次，就别让已经排队的定时器 100 毫秒后再重建一次。
         claim_pending_recovery(hwnd);
         // SAFETY: `hwnd` 来自仍然存活的顶层窗口，调用均只作用于该窗口。
@@ -106,12 +103,12 @@ fn claim_pending_recovery(hwnd: windows::Win32::Foundation::HWND) -> bool {
 pub(crate) fn install(window: &WebviewWindow<tauri::Wry>) -> Result<(), String> {
     use windows::Win32::UI::Shell::SetWindowSubclass;
 
-    let hwnd = window_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let key = hwnd.0 as isize;
     let installed =
         INSTALLED.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
     {
-        let mut installed = installed
+        let installed = installed
             .lock()
             .map_err(|_| "Surface recovery registry is poisoned".to_string())?;
         if installed.contains_key(&key) {
@@ -243,20 +240,6 @@ unsafe extern "system" fn surface_recovery_subclass_proc(
     }
 
     result
-}
-
-#[cfg(target_os = "windows")]
-fn window_hwnd<R: Runtime>(window: &WebviewWindow<R>) -> Result<HWND, String> {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-    let handle = window
-        .window_handle()
-        .map_err(|error| format!("Failed to get window handle: {error}"))?;
-
-    match handle.as_ref() {
-        RawWindowHandle::Win32(handle) => Ok(HWND(handle.hwnd.get() as _)),
-        _ => Err("Not a Win32 window".to_string()),
-    }
 }
 
 /// 同时修复 DWM 之外的另一种透明丢失：WebView2 的默认背景色被恢复成不透明。

@@ -2,6 +2,7 @@
 
 import type {
     AgentStructuredPayload,
+    AiTextPhase,
     ConversationPresentation,
     ConversationSemantic,
     ToolExecutionSource,
@@ -82,10 +83,18 @@ export interface ToolCallInfo {
     structuredPayload?: AgentStructuredPayload;
 }
 
+export interface AssistantImagePart {
+    id: string;
+    type: 'image';
+    asset: import('@touchai/models/contracts').ModelAssetReference;
+}
+
 export interface TextMessagePart {
     id: string;
     type: 'text';
     content: string;
+    /** Live-only provider phase; restored history omits it. */
+    phase?: AiTextPhase;
 }
 
 export interface ReasoningMessagePart {
@@ -126,6 +135,7 @@ export interface ContextCompactionMessagePart {
 }
 
 export type SessionPart =
+    | AssistantImagePart
     | TextMessagePart
     | ReasoningMessagePart
     | ToolCallMessagePart
@@ -319,6 +329,10 @@ export interface SessionMessage {
     widgets?: WidgetInfo[];
     parts: SessionPart[];
     timestamp: number;
+    runStartedAt?: number;
+    /** Elapsed turn time when this bubble closes, including earlier attempts and splits. */
+    runDurationMs?: number;
+    runStatus?: 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
     isStreaming?: boolean;
     isCancelled?: boolean;
     isError?: boolean;

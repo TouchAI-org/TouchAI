@@ -1,10 +1,10 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import { type DatabaseExecutor, db } from '../index';
-import { messageParts, messages } from '../schema';
+import { attachments, messageParts, messages } from '../schema';
 import type { MessagePartCreateData, MessagePartEntity } from '../types';
 
 /** Derive plain text only at consumers that need it; parts remain the source of truth. */
@@ -193,23 +193,28 @@ export function messageText(messageId: AnySQLiteColumn) {
     ), '')`;
 }
 
-/** Update only changed output parts; caller owns the transaction. Tool/file parts are untouched. */
+/** Update only changed output parts; caller owns the transaction. Tool results retain their own attachment associations. */
 export async function syncOutputParts(
     messageId: number,
     drafts: MessagePartCreateData[],
     database: DatabaseExecutor = db
 ): Promise<void> {
     if (database === db) return db.transaction((tx) => syncOutputParts(messageId, drafts, tx));
-    const existing = await database
-        .select()
-        .from(messageParts)
-        .where(
+    const ownedOutput = and(
+        eq(messageParts.message_id, messageId),
+        or(
+            inArray(messageParts.type, ['text', 'reasoning']),
             and(
-                eq(messageParts.message_id, messageId),
-                inArray(messageParts.type, ['text', 'reasoning'])
+                eq(messageParts.type, 'attachment'),
+                sql`json_extract(${messageParts.data}, '$.toolCallId') IS NULL`,
+                // A legacy attachment also has no tool call. Only original-image occurrences
+                // published by the host belong to the replaceable assistant output.
+                sql`json_extract(${messageParts.data}, '$.originPath') GLOB 'image-????????-????-????-????-????????????.*'`,
+                sql`EXISTS (SELECT 1 FROM ${attachments} WHERE ${attachments.id} = ${messageParts.attachment_id} AND ${attachments.type} = 'image')`
             )
         )
-        .all();
+    );
+    const existing = await database.select().from(messageParts).where(ownedOutput).all();
     const byOrder = new Map(existing.map((part) => [part.sort_order, part]));
     for (const draft of drafts) {
         const previous = byOrder.get(draft.sort_order);
@@ -243,8 +248,7 @@ export async function syncOutputParts(
         .delete(messageParts)
         .where(
             and(
-                eq(messageParts.message_id, messageId),
-                inArray(messageParts.type, ['text', 'reasoning']),
+                ownedOutput,
                 ...(orders.length ? [notInArray(messageParts.sort_order, orders)] : [])
             )
         )

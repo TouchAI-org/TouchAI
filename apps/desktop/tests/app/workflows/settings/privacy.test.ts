@@ -5,6 +5,40 @@ let fixture: ReturnType<typeof createSettingsWindowFixture> | undefined;
 afterEach(() => fixture?.dispose());
 
 describe('given main owns serialized settings and secondary windows edit privacy preferences', () => {
+    it('user changes raw-operation policy then main and a reopened settings window retain the choice without changing chat masking', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                privacy_filter_settings: JSON.stringify({
+                    version: 2,
+                    enabled: true,
+                    useLocalModel: false,
+                }),
+            },
+        });
+        await fixture.initialize();
+        const client = fixture.createClient();
+        await client.privacySettings.initialize();
+        expect(client.privacySettings.getPrivacyFilterSettings().operationMode).toBe('deny');
+        await client.privacySettings.updatePrivacyFilterSettings({
+            ...client.privacySettings.getPrivacyFilterSettings(),
+            operationMode: 'ask',
+        });
+        client.dispose();
+        const reopened = fixture.createClient();
+        await reopened.privacySettings.initialize();
+        expect(fixture.owner.privacySettings.getPrivacyFilterSettings()).toMatchObject({
+            enabled: true,
+            operationMode: 'ask',
+        });
+        expect(reopened.privacySettings.getPrivacyFilterSettings()).toMatchObject({
+            enabled: true,
+            operationMode: 'ask',
+        });
+        expect(JSON.parse(fixture.values.get('privacy_filter_settings')!)).toMatchObject({
+            version: 3,
+            operationMode: 'ask',
+        });
+    });
     it('user opens privacy settings without a saved failure action then sees rules fallback', async () => {
         fixture = createSettingsWindowFixture();
         await fixture.initialize();
@@ -95,7 +129,8 @@ describe('given main owns serialized settings and secondary windows edit privacy
         const client = fixture.createClient();
         await client.privacySettings.initialize();
         expect(client.privacySettings.getPrivacyFilterSettings()).toMatchObject({
-            version: 2,
+            version: 3,
+            operationMode: 'deny',
             enabled: true,
             useLocalModel: false,
             categories: { secrets: false, email: true },

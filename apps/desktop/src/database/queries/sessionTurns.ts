@@ -27,6 +27,7 @@ export interface SessionTurnHistoryRow {
     response_message_id: number | null;
     status: SessionTurnEntity['status'];
     error_message: string | null;
+    duration_ms?: number | null;
     created_at: string;
     updated_at: string;
 }
@@ -183,6 +184,7 @@ export const findSessionTurnsBySessionId = async (
             response_message_id: sessionTurns.response_message_id,
             status: sessionTurns.status,
             error_message: sessionTurns.error_message,
+            duration_ms: sessionTurns.duration_ms,
             created_at: sessionTurns.created_at,
             updated_at: sessionTurns.updated_at,
         })

@@ -8,6 +8,41 @@ import {
 } from '@/modules/privacy/public';
 
 describe('given privacy filter preferences have not been configured', () => {
+    it.each([true, false])(
+        'user reopens legacy protection enabled=%s then raw operations keep the existing protection level',
+        (enabled) => {
+            const settings = parsePrivacyFilterSettings(JSON.stringify({ version: 2, enabled }));
+            expect(settings.operationMode).toBe(enabled ? 'deny' : 'allow');
+            expect(parsePrivacyFilterSettings(serializePrivacyFilterSettings(settings))).toEqual(
+                settings
+            );
+        }
+    );
+
+    it.each(['allow', 'ask', 'deny'] as const)(
+        'user saves raw-operation mode %s then reopening keeps it independent of chat masking',
+        (operationMode) => {
+            const settings = parsePrivacyFilterSettings(
+                JSON.stringify({ enabled: false, operationMode })
+            );
+            expect(settings.operationMode).toBe(operationMode);
+            expect(parsePrivacyFilterSettings(serializePrivacyFilterSettings(settings))).toEqual(
+                settings
+            );
+            expect(settings.enabled).toBe(false);
+        }
+    );
+
+    it.each(['unknown', null, 42])(
+        'user opens an invalid raw-operation policy %s then sensitive input is denied',
+        (operationMode) => {
+            expect(
+                parsePrivacyFilterSettings(JSON.stringify({ enabled: false, operationMode }))
+                    .operationMode
+            ).toBe('deny');
+        }
+    );
+
     it('user sees filtering disabled and local detection selected when settings are opened', () => {
         expect(parsePrivacyFilterSettings(null)).toEqual(DEFAULT_PRIVACY_FILTER_SETTINGS);
         expect(DEFAULT_PRIVACY_FILTER_SETTINGS.enabled).toBe(false);
@@ -73,7 +108,7 @@ describe('given privacy filter preferences have not been configured', () => {
             })
         );
 
-        expect(parsed.version).toBe(2);
+        expect(parsed.version).toBe(3);
         expect(parsed.categories).toMatchObject({
             secrets: false,
             email: true,

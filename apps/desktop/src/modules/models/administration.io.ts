@@ -1,3 +1,6 @@
+import { isLanguageProviderDriver } from '@touchai/models/catalog';
+
+import { previewModelMetadata, restoreModelMetadata } from '@/database/queries/modelMetadata';
 import {
     createModel,
     deleteModel,
@@ -23,6 +26,7 @@ import {
     providerPatchSchema,
 } from './administration';
 import { persistRefreshedModels } from './metadata/refresh.io';
+import { modelMetadataPolicy } from './metadata/sync.io';
 
 export function createModelAdministration() {
     // Default changes and provider guards share one owner admission order.
@@ -76,7 +80,12 @@ export function createModelAdministration() {
             write(async () => {
                 const providerPatch = providerPatchSchema.parse(input.providerPatch);
                 await requireProvider(input.id);
-                if (providerPatch.enabled === 0) await guardDefaultProvider(input.id);
+                if (
+                    providerPatch.enabled === 0 ||
+                    (providerPatch.driver && !isLanguageProviderDriver(providerPatch.driver))
+                ) {
+                    await guardDefaultProvider(input.id);
+                }
                 await updateProvider({ id: input.id, providerPatch });
             }),
         deleteProvider: ({ id }) =>
@@ -87,8 +96,28 @@ export function createModelAdministration() {
                 return deleteProvider({ id });
             }),
         createModel: (data) => write(() => createModel(modelDraftSchema.parse(data))),
+        previewModelMetadata: (input) =>
+            read(async () => {
+                const model = await previewModelMetadata(input, modelMetadataPolicy);
+                requireOpen();
+                if (!model) throw new ModelAdministrationError('MODEL_NOT_FOUND');
+                return model;
+            }),
         updateModel: ({ id, modelPatch }) =>
-            write(() => updateModel({ id, modelPatch: modelPatchSchema.parse(modelPatch) })),
+            write(async () => {
+                const patch = modelPatchSchema.parse(modelPatch);
+                if (patch.is_custom_metadata === 0) {
+                    if (
+                        !(await restoreModelMetadata(
+                            { id, modelPatch: patch },
+                            modelMetadataPolicy
+                        ))
+                    )
+                        throw new ModelAdministrationError('MODEL_NOT_FOUND');
+                } else {
+                    await updateModel({ id, modelPatch: patch });
+                }
+            }),
         deleteModel: (input) => write(() => deleteModel(input)),
         setDefaultModel: ({ modelId }) =>
             write(async () => {
@@ -96,7 +125,8 @@ export function createModelAdministration() {
                     (candidate) => candidate.id === modelId
                 );
                 requireOpen();
-                if (!model) throw new ModelAdministrationError('MODEL_NOT_FOUND');
+                if (!model || !isLanguageProviderDriver(model.provider_driver))
+                    throw new ModelAdministrationError('MODEL_NOT_FOUND');
                 // Existing settings behavior activates first; the default flags remain one native transaction.
                 if (model.provider_enabled === 0)
                     await updateProvider({ id: model.provider_id, providerPatch: { enabled: 1 } });

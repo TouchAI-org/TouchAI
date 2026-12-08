@@ -6,9 +6,10 @@ import {
     updateModelLastUsed,
 } from '@database/queries/models';
 import {
+    isLanguageProviderDriver,
+    parseLanguageProviderDriver,
     parseModelModalities,
     parseProviderConfigJson,
-    parseProviderDriver,
 } from '@touchai/models/catalog';
 import { parseReasoningOptions } from '@touchai/models/contracts';
 
@@ -17,7 +18,7 @@ import type { ConfiguredModel } from './contracts';
 import { ModelConfigurationError } from './errors';
 
 function modelSnapshot(model: ModelWithProvider, updatedAt?: string | null): ConfiguredModel {
-    const driver = parseProviderDriver(model.provider_driver);
+    const driver = parseLanguageProviderDriver(model.provider_driver);
     return {
         summary: {
             modelDbId: model.id,
@@ -59,7 +60,7 @@ export function createModelSelection() {
                   modelId: reference!.modelId!,
               })
             : await findDefaultModelWithProvider();
-        if (!model)
+        if (!model || !isLanguageProviderDriver(model.provider_driver))
             throw new ModelConfigurationError(explicit ? 'MODEL_NOT_FOUND' : 'NO_ACTIVE_MODEL');
         if (model.provider_enabled === 0) throw new ModelConfigurationError('PROVIDER_DISABLED');
         const state = await readConnectionState(model.provider_id);
