@@ -139,3 +139,9 @@
         </TooltipContent>
     </Tooltip>
 </template>
+
+<style scoped>
+    [data-privacy-protection='trigger'] {
+        text-decoration-thickness: var(--stroke-hairline);
+    }
+</style>

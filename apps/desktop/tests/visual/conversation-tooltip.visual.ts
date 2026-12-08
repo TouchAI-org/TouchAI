@@ -56,6 +56,11 @@ for (const width of [420, 750]) {
         await viewport.focus();
         await page.keyboard.press('Home');
         await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+        const underlineThickness = await trigger.evaluate((element) =>
+            Number.parseFloat(getComputedStyle(element).textDecorationThickness)
+        );
+        expect(underlineThickness).toBeGreaterThan(0);
+        expect(underlineThickness).toBeLessThan(1);
         async function settleLayout() {
             await page.evaluate(
                 () =>
