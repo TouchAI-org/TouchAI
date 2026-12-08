@@ -80,7 +80,7 @@ rmcp = { version = "3.0", features = [
 reqwest = { version = "0.13", features = ["json", "stream", "blocking"] }
 # Inference only: esaxx_fast's training library forces a conflicting MSVC CRT.
 tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "api-24"] }
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "download-binaries", "tls-native", "api-24"] }
 futures = "0.3"
 tokio-tungstenite = "0.29"
 clipboard-rs = "0.3.4"
