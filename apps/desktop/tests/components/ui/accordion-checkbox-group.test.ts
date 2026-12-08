@@ -1,9 +1,11 @@
-import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent } from 'vue';
 
 import { Accordion, AccordionCheckboxGroup } from '@/components/ui/accordion';
 import CheckboxOption from '@/components/ui/checkbox/CheckboxOption.vue';
+
+enableAutoUnmount(afterEach);
 
 describe('given a collapsible group of checkbox choices', () => {
     it.each([false, true, 'indeterminate'] as const)(

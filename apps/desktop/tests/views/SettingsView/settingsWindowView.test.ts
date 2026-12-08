@@ -2,7 +2,7 @@ import { emit } from '@tauri-apps/api/event';
 import { createUpdateClientBoundary } from '@tests/utils/updateClient';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { config } from '@vue/test-utils';
-import { flushPromises, mount, shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount, shallowMount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { h, onMounted, ref } from 'vue';
@@ -15,6 +15,7 @@ import SettingsWindowView from '@/views/SettingsView/index.vue';
 import { useTestPrivacyApi } from '../../utils/privacyApi';
 
 useTestPrivacyApi();
+enableAutoUnmount(afterEach);
 
 /*
  * 标题栏的窗口控制按钮现在包在 ui/Tooltip 里。reka-ui 的 TooltipContent 通过
@@ -351,7 +352,7 @@ describe('user opens the settings window', () => {
         expect(wrapper.get('[data-testid="settings-content-shell"]').find('button').exists()).toBe(
             false
         );
-        expect(wrapper.get('.t-page').attributes('data-scrollbar')).toBe('hidden');
+        expect(wrapper.get('.settings-scrollbar').attributes('data-scrollbar')).toBe('hidden');
 
         wrapper.unmount();
         expect(document.documentElement.dataset.windowSurface).toBeUndefined();
@@ -558,7 +559,7 @@ describe('user opens the settings window', () => {
     it('user returning to a section restores its position after async content resolves', async () => {
         const wrapper = mountSettingsWindow();
         await flushPromises();
-        const viewport = wrapper.get('.t-page').element as HTMLElement;
+        const viewport = wrapper.get('.settings-scrollbar').element as HTMLElement;
         let ready = true;
         Object.defineProperty(viewport, 'scrollHeight', { get: () => (ready ? 1200 : 100) });
         Object.defineProperty(viewport, 'clientHeight', { value: 100 });

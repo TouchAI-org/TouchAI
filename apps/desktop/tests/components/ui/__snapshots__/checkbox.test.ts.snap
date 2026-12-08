@@ -25,7 +25,7 @@ exports[`given a selection checkbox > user opens details without changing select
   "hover:bg-surface-active",
   "items-center",
   "justify-center",
-  "rounded-sm",
+  "rounded-control",
   "shrink-0",
   "size-6",
   "text-text-secondary",

@@ -1,8 +1,10 @@
 import DialogStatus from '@components/ui/dialog/DialogStatus.vue';
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { DialogRoot } from 'reka-ui';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent } from 'vue';
+
+enableAutoUnmount(afterEach);
 
 describe('given shared operation dialog headings', () => {
     it('user opens a dialog with center alignment then sees its title and description in the shared style', () => {

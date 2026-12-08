@@ -1,12 +1,14 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 import type { Model } from '@database/schema';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale } from '@/i18n';
 import ModelFormDialog from '@/views/SettingsView/components/AiServices/components/ModelFormDialog.vue';
+
+enableAutoUnmount(afterEach);
 
 const alertMock = vi.hoisted(() => ({
     error: vi.fn(),
@@ -75,7 +77,7 @@ describe('user adds a model to a provider', () => {
 
         expect(wrapper.text()).toContain('添加模型');
         expect((wrapper.get('input').element as HTMLInputElement).value).toBe('');
-        expect(capabilityButton(wrapper, '推理').classes()).not.toContain('bg-control');
+        expect(capabilityButton(wrapper, '推理').classes()).toContain('bg-card');
     });
 
     it('user is told to fill in both fields before saving', async () => {
@@ -133,7 +135,7 @@ describe('user adds a model to a provider', () => {
         expect(chip.classes()).toContain('bg-card');
 
         await chip.trigger('click');
-        expect(chip.classes()).toContain('bg-control');
+        expect(chip.classes()).toContain('bg-badge-blue');
 
         await chip.trigger('click');
         expect(chip.classes()).toContain('bg-card');
@@ -157,8 +159,8 @@ describe('user edits an existing model', () => {
         const inputs = wrapper.findAll('input');
         expect((inputs[0]!.element as HTMLInputElement).value).toBe('GPT 5');
         expect((inputs[1]!.element as HTMLInputElement).value).toBe('gpt-5');
-        expect(capabilityButton(wrapper, '推理').classes()).toContain('bg-control');
-        expect(capabilityButton(wrapper, '多模态').classes()).toContain('bg-control');
+        expect(capabilityButton(wrapper, '推理').classes()).toContain('bg-badge-blue');
+        expect(capabilityButton(wrapper, '多模态').classes()).toContain('bg-badge-purple');
         expect(capabilityButton(wrapper, '文件').classes()).toContain('bg-card');
     });
 

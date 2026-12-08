@@ -20,7 +20,7 @@ const source: WebSearchSource = {
 
 async function openPreview(wrapper: ReturnType<typeof mount>) {
     await wrapper.get('a').trigger('pointerenter', { pointerType: 'mouse' });
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(700);
     await flushPromises();
 }
 

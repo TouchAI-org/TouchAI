@@ -1,10 +1,11 @@
 import MarkdownContent from '@components/MarkdownContent.vue';
 import { mockTauriCommand } from '@tests/utils/tauri';
-import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale } from '@/i18n';
 const clipboardWriteTextMock = vi.fn();
+enableAutoUnmount(afterEach);
 
 /*
  * MarkdownContent-i18n covers the rendering, the parser options and the clipboard
@@ -13,28 +14,17 @@ const clipboardWriteTextMock = vi.fn();
  * copied twice, and a refused copy has to tell the user instead of failing silently.
  */
 
-const { notifyMock, parseMarkdownToStructureMock, setDefaultI18nMapMock } = vi.hoisted(() => ({
+const { notifyMock } = vi.hoisted(() => ({
     notifyMock: vi.fn(),
-    parseMarkdownToStructureMock: vi.fn(() => []),
-    setDefaultI18nMapMock: vi.fn(),
 }));
 
-vi.mock('markdown-it-emoji', () => ({ full: {} }));
-
-vi.mock('markstream-vue', () => ({
+vi.mock('markstream-vue', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('markstream-vue')>()),
     default: {
         name: 'MarkdownRender',
         props: ['nodes'],
         template: '<div data-testid="markdown-render" />',
     },
-    enableKatex: vi.fn(),
-    enableMermaid: vi.fn(),
-    getMarkdown: vi.fn(() => ({ use: vi.fn() })),
-    languageMap: {},
-    LinkNode: { name: 'LinkNode', template: '<a />' },
-    parseMarkdownToStructure: parseMarkdownToStructureMock,
-    setCustomComponents: vi.fn(),
-    setDefaultI18nMap: setDefaultI18nMapMock,
 }));
 
 vi.mock('@/app/api/windows/notifications', () => ({ notify: notifyMock }));

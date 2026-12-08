@@ -1,8 +1,10 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 
 import { RadioGroup, RadioOption } from '@/components/ui/radio-group';
+
+enableAutoUnmount(afterEach);
 
 function mountGroup() {
     return mount(

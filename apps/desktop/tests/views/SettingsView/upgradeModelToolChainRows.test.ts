@@ -56,6 +56,8 @@ async function choose(field: 'provider' | 'model', label: string) {
         .find((button) => button.text().includes(label));
     expect(choice).toBeDefined();
     await choice!.trigger('mousedown');
+    await choice!.trigger('mouseup');
+    await choice!.trigger('click');
     await flushPromises();
 }
 function latestChain() {

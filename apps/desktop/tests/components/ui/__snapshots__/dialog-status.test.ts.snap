@@ -4,6 +4,7 @@ exports[`given shared operation dialog headings > user opens a dialog with cente
 [
   "flex min-w-0 flex-col items-center text-center",
   "mb-4 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text-heading",
+  "flex",
   "app-icon size-6",
   "font-serif text-base font-semibold text-text-heading",
   "mt-2 max-w-full text-compact break-words whitespace-pre-line text-text-secondary",

@@ -10,9 +10,11 @@
  *   - 标签为 <label> 且控件容器带额外 class 的行
  */
 import SettingsRow from '@components/SettingsRow.vue';
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
+
+enableAutoUnmount(afterEach);
 
 const mountRow = (props: Record<string, unknown> = {}, options: Record<string, unknown> = {}) =>
     mount(SettingsRow, {
@@ -83,7 +85,7 @@ describe('user reads a settings row', () => {
                 'text-compact',
                 'leading-6',
                 'font-normal',
-                'text-text-heading',
+                'text-neutral-900',
             ]) {
                 expect(label.classes()).toContain(expected);
             }
@@ -102,7 +104,7 @@ describe('user reads a settings row', () => {
         it('user reads the description under the label', () => {
             const desc = mountRow({ description: '说明文字' }).get('.mt-1');
             expect(desc.classes()).toContain('text-xs');
-            expect(desc.classes()).toContain('text-text-tertiary');
+            expect(desc.classes()).toContain('text-neutral-500');
             expect(desc.text()).toBe('说明文字');
         });
     });
