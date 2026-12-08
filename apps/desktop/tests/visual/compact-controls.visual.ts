@@ -293,10 +293,13 @@ for (const width of [420, 750]) {
         );
         const field = page.getByTestId('search-bar');
         const editor = field.locator('.tiptap');
-        await expect(editor).toBeVisible();
+        await editor.waitFor();
+        await page.evaluate(() => document.fonts.ready);
         await field.locator('.logo-container').click();
         await page.locator('.model-dropdown-row').filter({ hasText: 'Gemini 3 Pro' }).click();
         await expect(editor.locator('[data-model-tag]')).toBeVisible();
+        await expect(page.locator('.model-dropdown-row')).toHaveCount(0);
+        await expect(editor).toBeFocused();
         await editor.press('Control+End');
         const geometry = await editor.evaluate((element) => {
             const tag = element.querySelector('[data-model-tag]')!.getBoundingClientRect();
