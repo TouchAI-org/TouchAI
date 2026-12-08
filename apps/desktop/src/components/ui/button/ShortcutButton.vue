@@ -122,6 +122,11 @@
                           : 'aria-pressed:bg-shortcut-surface',
                   ],
         ]"
+        :style="
+            variant === 'chrome'
+                ? { '--color-shortcut-keycap': 'var(--color-surface-elevated)' }
+                : undefined
+        "
         :aria-keyshortcuts="keyshortcuts"
     >
         <motion.span

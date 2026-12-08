@@ -431,10 +431,12 @@ same stages. Reduced motion skips the animation after the same hold delay. Unbou
 have no hint. Releasing the modifier, losing window focus, hiding the page or unmounting
 the toolbar clears any pending reveal without changing editor focus or shortcut handling.
 The 28px control uses `--color-shortcut-surface`; its 20px `Badge` keycap uses
-the white `--color-shortcut-keycap`, including when the action is pressed. The outer
-control retains its own hover and selected fill. Shortcut text uses Source Han Serif at 12px.
+`--color-shortcut-keycap`. Only the toolbar's chrome variant scopes that token to the
+white elevated surface, including when the action is pressed. The outer control retains
+its own hover and selected fill. Shortcut text uses Source Han Serif at 12px.
 The floating return-to-latest control keeps its white popover surface while hints
 expand, on hover and on keyboard focus; only its label animates, without the toolbar fill.
+Its keycaps keep the default muted `--color-surface-hover` background.
 Its hint shows Ctrl/Cmd + ↓. The page keyboard owner routes that shortcut and the
 retained Ctrl/Cmd+End alias to the same smooth return as a click, without moving focus.
 It works from the reading surface, page background, controls and empty main composer;

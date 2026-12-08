@@ -289,7 +289,7 @@
         var(--color-text-primary)
     );
     --color-shortcut-surface: var(--color-surface-sunken);
-    --color-shortcut-keycap: var(--color-surface-elevated);
+    --color-shortcut-keycap: var(--color-surface-hover);
     --color-badge-surface: var(--color-ui-200);
     --color-badge-border: var(--color-border);
     --color-badge-foreground: var(--color-text-secondary);
