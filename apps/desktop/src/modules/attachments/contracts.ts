@@ -117,10 +117,3 @@ export type AttachmentContentPart =
       }
     | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
     | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
-
-export interface AttachmentMessage {
-    role: 'user' | 'assistant' | 'system' | 'tool';
-    content: string | AttachmentContentPart[];
-    tool_call_id?: string;
-    name?: string;
-}

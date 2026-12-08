@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { asc, count, eq, inArray } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import { type DatabaseExecutor, db } from '../index';
 import { sessionTurnAttempts, sessionTurns } from '../schema';
@@ -122,41 +122,4 @@ export const findSessionTurnAttemptsBySessionId = async (
             asc(sessionTurnAttempts.id)
         )
         .all();
-};
-
-/**
- * 查询指定轮次的尝试元数据。
- */
-export const findSessionTurnAttemptsByTurnIds = async (
-    turnIds: number[]
-): Promise<SessionTurnAttemptHistoryRow[]> => {
-    if (turnIds.length === 0) {
-        return [];
-    }
-
-    return db
-        .select(SESSION_TURN_ATTEMPT_HISTORY_SELECTION)
-        .from(sessionTurnAttempts)
-        .where(inArray(sessionTurnAttempts.turn_id, turnIds))
-        .orderBy(
-            asc(sessionTurnAttempts.turn_id),
-            asc(sessionTurnAttempts.attempt_index),
-            asc(sessionTurnAttempts.id)
-        )
-        .all();
-};
-
-/**
- * 统计会话轮次尝试数量。
- */
-export const countSessionTurnAttempts = async (): Promise<number> => {
-    const result = await db.select({ count: count() }).from(sessionTurnAttempts).get();
-    return result?.count || 0;
-};
-
-/**
- * 删除所有会话轮次尝试。
- */
-export const deleteAllSessionTurnAttempts = async (): Promise<void> => {
-    await db.delete(sessionTurnAttempts).run();
 };

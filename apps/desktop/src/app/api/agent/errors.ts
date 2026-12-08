@@ -230,22 +230,6 @@ export class AiError extends Error {
     }
 
     /**
-     * 判断是否为用户可操作的错误（需要用户修改配置）
-     */
-    isUserActionable(): boolean {
-        return [
-            AiErrorCode.NO_ACTIVE_MODEL,
-            AiErrorCode.MODEL_DISABLED,
-            AiErrorCode.PROVIDER_DISABLED,
-            AiErrorCode.INVALID_API_KEY,
-            AiErrorCode.UNAUTHORIZED,
-            AiErrorCode.INVALID_CONFIG,
-            AiErrorCode.MISSING_ENDPOINT,
-            AiErrorCode.UNSUPPORTED_INPUT,
-        ].includes(this.code);
-    }
-
-    /**
      * 从普通 Error 转换为 AiError
      */
     static fromError(error: unknown, defaultCode = AiErrorCode.UNKNOWN): AiError {

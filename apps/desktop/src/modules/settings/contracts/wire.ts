@@ -215,7 +215,3 @@ export function parseSettingsWireMessage(value: unknown): SettingsWireMessage | 
     const parsed = schema.safeParse(value);
     return parsed.success ? (parsed.data as SettingsWireMessage) : null;
 }
-
-export function isSettingsWireMessage(value: unknown): value is SettingsWireMessage {
-    return parseSettingsWireMessage(value) !== null;
-}

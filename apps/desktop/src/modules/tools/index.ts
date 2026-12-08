@@ -135,12 +135,11 @@ export type {
     McpConnectionStatus,
     McpResourceCapabilities,
 } from './contracts/mcp';
-export type { TaskToolAudit, ToolAuditOptions } from './execution/audit.io';
+export type { ToolAuditOptions } from './execution/audit.io';
 export { createToolAudit } from './execution/audit.io';
 export { createToolFormatting } from './execution/formatting';
 export { ToolExecutionError } from './execution/pipeline';
 export { createMcpAdministration, createMcpCatalog } from './mcp/administration.io';
-export type { McpConnections } from './mcp/create.io';
 export { createMcpConnections } from './mcp/create.io';
 export { createMcpFormatting } from './mcp/formatting';
 export { createBuiltinAdministration } from './registry/administration.io';

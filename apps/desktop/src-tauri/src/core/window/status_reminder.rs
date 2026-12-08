@@ -161,14 +161,6 @@ impl SessionStatusReminderNotificationRuntime {
             .push(identifier);
     }
 
-    #[cfg(target_os = "macos")]
-    pub fn clear_active_notification_ids(&self) {
-        self.active_notification_ids
-            .lock()
-            .expect("session status reminder runtime poisoned")
-            .clear();
-    }
-
     #[cfg(target_os = "linux")]
     pub fn track_active_notification(&self, handle: notify_rust::NotificationHandle) {
         self.active_notifications

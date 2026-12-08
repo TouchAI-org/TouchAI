@@ -415,19 +415,3 @@ export function createDrizzleDb(): DrizzleDb {
 
     return db;
 }
-
-/**
- * 原始 SQL 查询，仅用于调试或少量特殊读写。
- */
-export async function rawQuery<T = Record<string, unknown>>(
-    sql: string,
-    params: SqlValue[] = []
-): Promise<T[]> {
-    const response = await native.database.query({
-        sql,
-        params,
-        method: 'all',
-    });
-
-    return response.rows as T[];
-}

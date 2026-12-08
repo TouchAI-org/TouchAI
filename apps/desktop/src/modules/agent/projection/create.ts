@@ -139,10 +139,6 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    getPendingToolApproval(): PendingToolApproval | null {
-        return this.decisions.pendingApproval;
-    }
-
     /**
      * 纯格式化：生成审批展示数据，不登记等待、不创建 Promise。
      */
@@ -198,10 +194,6 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    getPendingUserQuestionView(): PendingUserQuestionView | null {
-        return this.decisions.pendingQuestion;
-    }
-
     observeApproval(display: PendingToolApproval, payload: ToolApprovalDecisionRequest): void {
         this.decisions.recordApproval(display);
         this.renderApproval(display, payload);
@@ -222,18 +214,6 @@ export class SessionTaskProjection {
 
     clearPendingApprovals(reason = this.messages.tt('请求已取消')): void {
         this.applyInteractionSettlements(this.decisions.clear(), reason);
-        this.syncPendingApprovalState();
-        this.touch();
-        this.publish();
-    }
-
-    /** 把一次交互释放（重试/终态/取消）同步到审批卡片与快照。 */
-    syncInteractionRelease(release: InteractionRelease, reason: string): void {
-        if (release.approvals.length === 0 && release.questionCallIds.length === 0) {
-            return;
-        }
-
-        this.applyInteractionSettlements(release, reason);
         this.syncPendingApprovalState();
         this.touch();
         this.publish();

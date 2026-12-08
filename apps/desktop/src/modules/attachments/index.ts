@@ -39,7 +39,6 @@ export {
 } from './storage.io';
 export type { AttachmentCapabilities, AttachmentType } from './support';
 export {
-    getModelAttachmentCapabilities,
     getUnsupportedAttachmentTypes,
     isAttachmentSupported,
     resolveAttachmentSupportStatus,

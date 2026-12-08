@@ -11,7 +11,6 @@ import type {
     NewMessagePart as DbNewMessagePart,
     ProviderDriver,
     StatisticKey,
-    ToolLogKind,
     ToolLogStatus,
     TransportType,
     TurnStatus,
@@ -25,16 +24,10 @@ export type StatisticIdentifier = string | StatisticKey;
 export type DbMessageRole = MessageRole;
 export type DbProviderDriver = ProviderDriver;
 export type DbTurnStatus = TurnStatus;
-export type DbRequestStatus = TurnStatus;
 export type DbTransportType = TransportType;
 export type DbToolLogStatus = ToolLogStatus;
-export type DbToolLogKind = ToolLogKind;
 
 // ==================== 通用请求对象 ====================
-
-export interface SessionIdPayload {
-    sessionId: number;
-}
 
 export interface ProviderIdPayload {
     providerId: number;
@@ -171,8 +164,6 @@ export interface AttachmentRemoteRefCreateData {
     created_at?: string;
     updated_at?: string;
 }
-
-export type AttachmentRemoteRefUpdateData = Partial<AttachmentRemoteRefCreateData>;
 
 // ==================== 设置 ====================
 
@@ -486,24 +477,6 @@ export type SessionTurnAttemptUsagePatch = Partial<{
 }>;
 
 // ==================== LLM 元数据 ====================
-
-export interface LlmMetadataEntity {
-    id: number;
-    model_id: string;
-    name: string;
-    attachment: number;
-    modalities: string;
-    open_weights: number;
-    reasoning: number;
-    reasoning_options: string | null;
-    release_date: string | null;
-    temperature: number;
-    tool_call: number;
-    knowledge: string | null;
-    limit: string | null;
-    created_at: string;
-    updated_at: string;
-}
 
 export interface LlmMetadataCreateData {
     model_id: string;
