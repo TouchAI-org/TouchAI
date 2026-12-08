@@ -2,7 +2,6 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vite'
-import monacoEditorEsmPlugin from 'vite-plugin-monaco-editor-esm'
 
 import { createDesktopVitePlugins } from './vite.shared-plugins.mjs'
 
@@ -49,7 +48,6 @@ const chunkGroups = [
   ),
   createNodeModulesGroup('vendor-markdown', ['markstream-vue', 'markdown-it-emoji'], 40),
   createNodeModulesGroup('vendor-diagrams', ['mermaid', 'katex'], 30),
-  createNodeModulesGroup('vendor-monaco', ['monaco-editor'], 20),
   createNodeModulesGroup(
     'vendor-tauri',
     [
@@ -60,7 +58,6 @@ const chunkGroups = [
       '@tauri-apps/plugin-notification',
       '@tauri-apps/plugin-opener',
       '@tauri-apps/plugin-process',
-      '@tauri-apps/plugin-sql',
     ],
     10,
   ),
@@ -93,15 +90,6 @@ export default defineConfig({
     ],
   },
   plugins: [
-    monacoEditorEsmPlugin({
-      languageWorkers: [],
-      customWorkers: [
-        {
-          label: 'editorWorkerService',
-          entry: 'monaco-editor/esm/vs/editor/editor.worker.js',
-        },
-      ],
-    }),
     ...createDesktopVitePlugins(__dirname),
   ],
   resolve: {

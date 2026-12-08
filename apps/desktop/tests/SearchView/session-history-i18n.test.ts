@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import { setLocale } from '@/i18n';
-import { createDomLocalizer } from '@/i18n/domLocalizer';
 import SessionHistoryPopover from '@/views/SearchView/components/SessionHistoryPopover/index.vue';
 
 vi.mock('@components/AppIcon.vue', () => ({
@@ -268,10 +267,6 @@ describe('user opens the session history', () => {
                 },
             },
         });
-        const localizer = createDomLocalizer(wrapper.element);
-
-        localizer.translateNow();
-        localizer.stop();
 
         expect(wrapper.get('input').attributes('placeholder')).toBe('Search titles or messages');
         expect(wrapper.get('.history-session-title').attributes('data-no-i18n')).toBe('true');
