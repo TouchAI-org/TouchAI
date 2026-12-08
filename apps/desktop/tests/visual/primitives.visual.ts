@@ -108,6 +108,21 @@ test.describe('user reviews component primitives', () => {
                         ? page.locator('body')
                         : page.locator('#storybook-root');
 
+                    // Element screenshots enlarge the viewport for tall stories, then restore
+                    // it on every attempt. Settle that resize before measuring code/gutters.
+                    const bounds = (await target.boundingBox())!;
+                    if (bounds.height > DEFAULT_VIEWPORT.height) {
+                        await page.setViewportSize({
+                            width: DEFAULT_VIEWPORT.width,
+                            height: Math.ceil(bounds.height) + DEFAULT_VIEWPORT.height,
+                        });
+                    }
+                    await expect(
+                        page.locator(
+                            '[data-markstream-code-block]:visible:not([data-markstream-enhanced="true"])'
+                        )
+                    ).toHaveCount(0);
+
                     // Soft, so one moved baseline does not abort the loop and hide every later
                     // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
                     // request with two regressions reported only the first — the second went

@@ -301,6 +301,11 @@ for (const width of [420, 750]) {
         await page.keyboard.press('Home');
         await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
         await expect(viewport).toBeFocused();
+        // scrollTop rounds to zero before the native Home scroll and Virtua settle.
+        await expect(viewport.locator('[data-message-id="user-1"]')).toHaveCSS(
+            'pointer-events',
+            'auto'
+        );
         await viewport.press('PageDown');
         await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
         await expectHiddenScrollbar();
