@@ -38,8 +38,16 @@ for (const width of [420, 750]) {
         const menu = page.getByRole('listbox');
         const option = menu.getByRole('option').first();
         await expect(option).toBeVisible();
-        const menuBox = (await menu.boundingBox())!;
-        const rowBox = (await option.boundingBox())!;
+        await page.evaluate(() => document.fonts.ready);
+        const { menuBox, rowBox } = await menu.evaluate(async (element) => {
+            await Promise.all(
+                element.getAnimations({ subtree: true }).map((animation) => animation.finished)
+            );
+            return {
+                menuBox: element.getBoundingClientRect().toJSON(),
+                rowBox: element.querySelector('[role="option"]')!.getBoundingClientRect().toJSON(),
+            };
+        });
         await page.screenshot({ path: testInfo.outputPath('providers.png'), clip: menuBox });
         expect(menuBox.width).toBeLessThan(200);
         expect(rowBox.height).toBeLessThanOrEqual(30);

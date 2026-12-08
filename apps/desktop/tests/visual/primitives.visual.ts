@@ -97,11 +97,6 @@ test.describe('user reviews component primitives', () => {
                                 return image.decode();
                             })
                         );
-                        await new Promise<void>((resolve) =>
-                            requestAnimationFrame(() =>
-                                requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-                            )
-                        );
                     });
 
                     const target = PORTALLED_STORIES.has(story.id)
@@ -116,6 +111,19 @@ test.describe('user reviews component primitives', () => {
                             '[data-markstream-code-block]:visible:not([data-markstream-enhanced="true"])'
                         )
                     ).toHaveCount(0);
+                    await target.scrollIntoViewIfNeeded();
+                    // The enhanced marker precedes nextTick and two layout animation frames.
+                    // Flush those after capture scrolling, before its crop is measured.
+                    await page.evaluate(
+                        () =>
+                            new Promise<void>((resolve) =>
+                                requestAnimationFrame(() =>
+                                    requestAnimationFrame(() =>
+                                        requestAnimationFrame(() => resolve())
+                                    )
+                                )
+                            )
+                    );
 
                     // Soft, so one moved baseline does not abort the loop and hide every later
                     // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull

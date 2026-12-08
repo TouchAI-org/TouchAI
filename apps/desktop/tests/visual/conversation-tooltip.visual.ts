@@ -61,15 +61,13 @@ for (const width of [420, 750]) {
         );
         expect(underlineThickness).toBeGreaterThan(0);
         expect(underlineThickness).toBeLessThan(1);
-        async function settleLayout() {
-            await page.evaluate(
-                () =>
-                    new Promise<void>((resolve) =>
-                        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-                    )
-            );
+        async function restoreReadingPosition() {
+            await viewport.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+            await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+            // Virtua disables pointer events until its scroll lifecycle has settled.
+            await expect(trigger).toHaveCSS('pointer-events', 'auto');
         }
-        await settleLayout();
+        await restoreReadingPosition();
 
         async function expectToolbarClear() {
             await expect(tip).toBeVisible();
@@ -96,16 +94,14 @@ for (const width of [420, 750]) {
         });
         await expect(tip).toHaveCount(0);
         await page.mouse.move(0, 0);
-        await trigger.scrollIntoViewIfNeeded();
-        await settleLayout();
+        await restoreReadingPosition();
         await trigger.hover();
         await expectToolbarClear();
 
         await page.setViewportSize({ width: width + 32, height: 720 });
         await expect(tip).toHaveCount(0);
         await page.mouse.move(0, 0);
-        await trigger.scrollIntoViewIfNeeded();
-        await settleLayout();
+        await restoreReadingPosition();
         await trigger.hover();
         await expectToolbarClear();
         await page.keyboard.press('Escape');

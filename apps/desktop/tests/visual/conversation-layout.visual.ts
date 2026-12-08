@@ -126,19 +126,30 @@ test('user reading earlier messages stays there when the live process folds', as
     );
     const viewport = page.locator('.reading-viewport');
     await page.getByRole('button', { name: 'Start work' }).click({ timeout: 45_000 });
+    await page.evaluate(() => document.fonts.ready);
     await expect
         .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
         .toBeLessThanOrEqual(2);
     await viewport.focus();
     await page.keyboard.press('Home');
-    await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    const earlierMessage = viewport.locator('[data-message-id="question-0"]');
+    await expect(earlierMessage).toBeInViewport({ ratio: 1 });
+    await expect(earlierMessage).toHaveCSS('pointer-events', 'auto');
+    // Row measurements can compensate the Home scroll. Preserve the settled reading position.
+    const readingOffset = () =>
+        earlierMessage.evaluate(
+            (el) =>
+                el.getBoundingClientRect().top -
+                el.closest('[data-slot="message-scroller-viewport"]')!.getBoundingClientRect().top
+        );
+    const before = await readingOffset();
     await page.getByRole('button', { name: 'Start final reply' }).click();
     await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'true');
-    expect(await viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    expect(await readingOffset()).toBe(before);
     await page.getByRole('button', { name: 'Finish reply' }).click();
     await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'false');
-    await expect(viewport.locator('[data-message-id="question-0"]')).toBeInViewport();
-    expect(await viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(earlierMessage).toBeInViewport({ ratio: 1 });
+    expect(await readingOffset()).toBe(before);
 });
 
 test('user opening a long conversation can reach either end without mounting the entire history', async ({
