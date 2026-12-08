@@ -22,6 +22,9 @@ test('user keeps the update actions visible while release notes scroll above the
     const scroll = page.getByTestId('settings-update-dialog-scroll');
     const footer = dialog.locator('footer');
     await expect(dialog).toBeVisible();
+    await dialog.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
     await expect(footer.getByRole('button')).toHaveCount(2);
     await expect
         .poll(() => scroll.evaluate((element) => element.scrollHeight > element.clientHeight))
