@@ -620,7 +620,10 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         return true;
     }
 
-    function applyState(state: Awaited<ReturnType<typeof searchWindow.commitSearchPanelResize>>) {
+    function applyState(
+        state: Awaited<ReturnType<typeof searchWindow.commitSearchPanelResize>>,
+        { preserveOrigin = false } = {}
+    ) {
         nativePanelCenter = state.physicalPanelCenter;
         const nextScale = state.rendererScaleFactor ?? scaleFactor();
         if (nextScale !== scaleFactor()) {
@@ -631,6 +634,20 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         searchWindowHeightMode.value = state.heightMode;
         monitorHost.value = state.monitorHost;
         commitLogicalPanelHeight(state.currentHeight);
+        if (state.monitorHost && nativePanelCenter && !preserveOrigin) {
+            // The accepted centre also covers a DPI event delivered before a clamped-size reply.
+            panelLeft.value =
+                (nativePanelCenter.x - hostOrigin.value.x) / nextScale - state.currentWidth / 2;
+            panelCenterY.value = (nativePanelCenter.y - hostOrigin.value.y) / nextScale;
+            if (restorePanelFrame) {
+                restorePanelFrame = {
+                    left: nativePanelCenter.x / nextScale - state.currentWidth / 2,
+                    top: nativePanelCenter.y / nextScale - state.currentHeight / 2,
+                    width: state.currentWidth,
+                    height: state.currentHeight,
+                };
+            }
+        }
     }
 
     function resolveEffectivePanelHeight(
@@ -933,7 +950,12 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         const generation = commitGeneration;
         await enqueueGeometry(generation, async () => {
             const state = await searchWindow.getSearchWindowState();
-            if (!isCurrentGeometry(generation) || isLogicalPanelResizing.value) return;
+            if (
+                !isCurrentGeometry(generation) ||
+                isLogicalPanelResizing.value ||
+                isPanelDragging.value
+            )
+                return;
             applyState(state);
         });
     }
@@ -1128,7 +1150,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         await syncWindowState();
         await syncSearchWindowAllowHeightOverride();
         await syncSearchWindowMinSizeConstraints();
-        recoverPanelAfterDisplayChange();
+        await recoverPanelAfterDisplayChange();
 
         if (pendingDefaultSizeApplyAfterRestore && !effectiveWindowMaximized.value) {
             await syncSearchWindowDefaults();
@@ -1146,7 +1168,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         }
     }
 
-    function recoverPanelAfterDisplayChange() {
+    async function recoverPanelAfterDisplayChange() {
         if (
             !monitorHost.value ||
             isPanelDragging.value ||
@@ -1172,16 +1194,32 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         // Recover only an unreachable panel; ordinary off-screen dragging stays free.
         const width = currentWidth.value || options.defaultSize.value.width;
         const height = currentHeight.value || options.defaultSize.value.height;
-        panelLeft.value = Math.max(area.left, (area.left + area.right - width) / 2);
-        panelCenterY.value = (area.top + area.bottom) / 2;
-        if (restorePanelFrame) {
-            restorePanelFrame = {
-                left: hostOrigin.value.x / scaleFactor() + panelLeft.value,
-                top: hostOrigin.value.y / scaleFactor() + panelCenterY.value - height / 2,
-                width,
-                height,
-            };
-        }
+        const center = {
+            x: hostOrigin.value.x + ((area.left + area.right) / 2) * scaleFactor(),
+            y: hostOrigin.value.y + ((area.top + area.bottom) / 2) * scaleFactor(),
+        };
+        const generation = claimGeometry();
+        await enqueueGeometry(generation, async () => {
+            const state = await searchWindow.commitSearchPanelResize({
+                from: { width, height },
+                to: { width, height },
+                auto: true,
+                respectManualOverride: true,
+                placement: 'preserve-origin',
+                physicalOrigin: {
+                    x: Math.round(
+                        center.x - (width / 2 + SEARCH_WINDOW_VISUAL_OUTSET) * scaleFactor()
+                    ),
+                    y: Math.round(
+                        center.y - (height / 2) * scaleFactor() - SEARCH_WINDOW_TOP_INSET
+                    ),
+                },
+            });
+            if (!isCurrentGeometry(generation)) return;
+            applyState({ ...state, physicalPanelCenter: state.physicalPanelCenter ?? center });
+        });
+        if (!isCurrentGeometry(generation)) return;
+        await syncWindowState();
         options.onLogicalPanelGeometryChange?.();
     }
 
@@ -1468,7 +1506,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
                         scaleFactor() +
                     state.currentHeight / 2;
             }
-            applyState(state);
+            applyState(state, { preserveOrigin: true });
             return state;
         });
     }

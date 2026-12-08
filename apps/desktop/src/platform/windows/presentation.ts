@@ -1,8 +1,28 @@
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { currentMonitor, getCurrentWindow, monitorFromPoint } from '@tauri-apps/api/window';
+import {
+    availableMonitors,
+    currentMonitor,
+    getCurrentWindow,
+    type Monitor,
+    monitorFromPoint,
+} from '@tauri-apps/api/window';
 import { exit } from '@tauri-apps/plugin-process';
 
 import { native } from '@/platform/native';
+
+function distanceToMonitor(point: { x: number; y: number }, monitor: Monitor) {
+    const dx = Math.max(
+        monitor.position.x - point.x,
+        0,
+        point.x - monitor.position.x - monitor.size.width
+    );
+    const dy = Math.max(
+        monitor.position.y - point.y,
+        0,
+        point.y - monitor.position.y - monitor.size.height
+    );
+    return dx * dx + dy * dy;
+}
 
 /** The SDK handles stay in platform; callers receive declared commands and value events only. */
 export function createNativeWindowPresentation() {
@@ -37,10 +57,22 @@ export function createNativeWindowPresentation() {
             // DOM measurements use CSS pixels, including monitor-compensating WebView zoom.
             scaleFactor: async () => window.devicePixelRatio,
             currentMonitor: async (physicalPoint?: { x: number; y: number }) => {
-                const pointedMonitor = physicalPoint
+                let pointedMonitor = physicalPoint
                     ? await monitorFromPoint(physicalPoint.x, physicalPoint.y)
                     : null;
-                // A removed display has no monitor at the old panel position.
+                // Tauri returns null outside a display; match the native host's nearest-monitor rule.
+                if (physicalPoint && !pointedMonitor) {
+                    const monitors = await availableMonitors();
+                    pointedMonitor = monitors.reduce<Monitor | null>(
+                        (nearest, candidate) =>
+                            !nearest ||
+                            distanceToMonitor(physicalPoint, candidate) <
+                                distanceToMonitor(physicalPoint, nearest)
+                                ? candidate
+                                : nearest,
+                        null
+                    );
+                }
                 const monitor = pointedMonitor ?? (await currentMonitor());
                 return monitor
                     ? {

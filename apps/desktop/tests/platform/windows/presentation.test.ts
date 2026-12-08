@@ -2,14 +2,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createNativeWindowPresentation } from '@/platform/windows/presentation';
 
-const { current } = vi.hoisted(() => ({
+const { current, monitorAtPoint, monitors, hostMonitor } = vi.hoisted(() => ({
+    monitorAtPoint: vi.fn(),
+    monitors: vi.fn(),
+    hostMonitor: vi.fn(),
     current: {
         label: 'main',
         scaleFactor: vi.fn(async () => 1),
         onScaleChanged: vi.fn(async () => () => undefined),
     },
 }));
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => current }));
+vi.mock('@tauri-apps/api/window', () => ({
+    getCurrentWindow: () => current,
+    monitorFromPoint: monitorAtPoint,
+    availableMonitors: monitors,
+    currentMonitor: hostMonitor,
+}));
 
 describe('given a stationary search host with monitor-compensating zoom', () => {
     afterEach(() => vi.unstubAllGlobals());
@@ -37,5 +45,23 @@ describe('given a stationary search host with monitor-compensating zoom', () => 
         } finally {
             stop();
         }
+    });
+
+    it('user disconnects a left display and recovers onto the nearest surviving display rather than the desktop host display', async () => {
+        const makeMonitor = (x: number, width: number, scaleFactor: number) => ({
+            position: { x, y: 0 },
+            size: { width, height: 1080 },
+            workArea: { position: { x, y: 0 }, size: { width, height: 1040 } },
+            scaleFactor,
+        });
+        const primary = makeMonitor(0, 3840, 2);
+        const left = makeMonitor(-1920, 1920, 1);
+        monitorAtPoint.mockResolvedValue(null);
+        monitors.mockResolvedValue([primary, left]);
+        hostMonitor.mockResolvedValue(primary);
+        const search = createNativeWindowPresentation().search;
+        expect(await search.currentMonitor({ x: -2500, y: 500 })).toEqual(left);
+        monitors.mockResolvedValue([]);
+        expect(await search.currentMonitor({ x: -2500, y: 500 })).toEqual(primary);
     });
 });
