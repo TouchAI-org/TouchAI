@@ -48,7 +48,6 @@ const SETTING_TOOL_CALL = {
         keys: ['language'],
     },
 };
-const TOOL_CALL_MUTED_COLOR_RGB = [107, 114, 128];
 
 function assertPendingOrder(state, expectedTexts) {
     const actual = pendingMessages(state).map((message) =>
@@ -63,16 +62,10 @@ function assertPendingOrder(state, expectedTexts) {
     );
 }
 
-function assertToolCallMutedColor(color, label, message) {
-    const channels = /^rgb\((\d+), (\d+), (\d+)\)$/
-        .exec(color ?? '')
-        ?.slice(1)
-        .map(Number);
+function assertMessageMutedColor(color, label, message) {
     assertVisible(
-        channels?.every(
-            (channel, index) => Math.abs(channel - TOOL_CALL_MUTED_COLOR_RGB[index]) <= 2
-        ),
-        `The queued message ${label} did not match the tool-call color: ${JSON.stringify(message)}.`
+        Boolean(message.mutedColorRgb) && color === message.mutedColorRgb,
+        `The queued message ${label} did not match its muted text token: ${JSON.stringify(message)}.`
     );
 }
 
@@ -106,8 +99,12 @@ function assertQueuedMessage(message) {
         message.borderStyle === 'dashed',
         `The queued message lost its dashed outline: ${JSON.stringify(message)}.`
     );
-    assertToolCallMutedColor(message.textColorRgb, 'text', message);
-    assertToolCallMutedColor(message.borderColorRgb, 'outline', message);
+    assertVisible(
+        message.mutedColorRgb !== message.messageForegroundColorRgb,
+        `The queued message muted color must stay distinct from normal message text: ${JSON.stringify(message)}.`
+    );
+    assertMessageMutedColor(message.textColorRgb, 'text', message);
+    assertMessageMutedColor(message.borderColorRgb, 'outline', message);
     assertVisible(
         message.hasPendingActions && message.hasSendNow && message.hasEdit && message.hasRemove,
         `The queued message lost one of its actions: ${JSON.stringify(message)}.`
@@ -1108,9 +1105,9 @@ describe('user sends queued and priority messages during a running answer', () =
                     editingMessage.backgroundColor === 'transparent'),
             `Editing changed the queued bubble surface: ${JSON.stringify(editingMessage)}.`
         );
-        assertToolCallMutedColor(
+        assertMessageMutedColor(
             editingMessage.pendingActionColorRgb,
-            'editing actions',
+            'editing status',
             editingMessage
         );
         assertSolidSteer(messageByText(state, steered));

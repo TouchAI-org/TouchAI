@@ -319,36 +319,64 @@ for (const width of [420, 750]) {
         // Ctrl+Home can leave the DOM caret at the tag's trailing edge on Linux.
         await editor.press('ArrowLeft');
         const tag = (await editor.locator('[data-model-tag]').boundingBox())!;
-        const image = await page.screenshot({
-            caret: 'initial',
-            path: testInfo.outputPath('native-caret.png'),
-        });
+        const shownCaret = await page.screenshot({ caret: 'initial' });
+        const hiddenCaret = await page.screenshot({ caret: 'hide' });
         const paintedCaret = await page.evaluate(
-            async ({ imageData, tag }) => {
-                const image = new Image();
-                image.src = `data:image/png;base64,${imageData}`;
-                await image.decode();
-                const canvas = document.createElement('canvas');
-                canvas.width = image.width;
-                canvas.height = image.height;
-                const context = canvas.getContext('2d')!;
-                context.drawImage(image, 0, 0);
-                const rows = [];
+            async ({ shown, hidden, tag }) => {
+                const readPixels = async (imageData: string) => {
+                    const image = new Image();
+                    image.src = `data:image/png;base64,${imageData}`;
+                    await image.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.width;
+                    canvas.height = image.height;
+                    const context = canvas.getContext('2d')!;
+                    context.drawImage(image, 0, 0);
+                    return context.getImageData(0, 0, image.width, image.height).data;
+                };
+                const [shownPixels, hiddenPixels] = await Promise.all([
+                    readPixels(shown),
+                    readPixels(hidden),
+                ]);
+                const changed = [];
                 for (let y = Math.floor(tag.y - 8); y < tag.y + tag.height + 8; y++) {
-                    for (let x = Math.floor(tag.x - 2); x <= tag.x + 1; x++) {
-                        const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
-                        if (Math.max(red!, green!, blue!) < 180) {
-                            rows.push(y);
-                            break;
-                        }
+                    for (let x = Math.floor(tag.x - 3); x <= tag.x + tag.width + 3; x++) {
+                        const index = 4 * (y * window.innerWidth + x);
+                        const difference = Math.max(
+                            Math.abs(shownPixels[index]! - hiddenPixels[index]!),
+                            Math.abs(shownPixels[index + 1]! - hiddenPixels[index + 1]!),
+                            Math.abs(shownPixels[index + 2]! - hiddenPixels[index + 2]!)
+                        );
+                        if (difference > 40) changed.push({ x, y });
                     }
                 }
-                return { height: rows.length, centre: ((rows[0] ?? 0) + (rows.at(-1) ?? 0)) / 2 };
+                if (changed.length === 0) return { height: 0, centreX: 0, centreY: 0 };
+                const xs = changed.map(({ x }) => x);
+                const ys = changed.map(({ y }) => y);
+                const minX = Math.min(...xs);
+                const maxX = Math.max(...xs);
+                const minY = Math.min(...ys);
+                const maxY = Math.max(...ys);
+                return {
+                    height: maxY - minY + 1,
+                    centreX: (minX + maxX + 1) / 2,
+                    centreY: (minY + maxY + 1) / 2,
+                };
             },
-            { imageData: image.toString('base64'), tag }
+            {
+                shown: shownCaret.toString('base64'),
+                hidden: hiddenCaret.toString('base64'),
+                tag,
+            }
         );
         expect(paintedCaret.height).toBeGreaterThanOrEqual(18);
-        expect(Math.abs(paintedCaret.centre - tag.y - tag.height / 2)).toBeLessThanOrEqual(3);
+        expect(
+            Math.min(
+                Math.abs(paintedCaret.centreX - tag.x),
+                Math.abs(paintedCaret.centreX - tag.x - tag.width)
+            )
+        ).toBeLessThanOrEqual(2);
+        expect(Math.abs(paintedCaret.centreY - tag.y - tag.height / 2)).toBeLessThanOrEqual(3);
         await editor.press('Control+End');
         await editor.pressSequentially('Hello');
         await expect(editor).toContainText('Hello');

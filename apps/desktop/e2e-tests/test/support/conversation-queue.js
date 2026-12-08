@@ -71,12 +71,23 @@ export async function readConversationMessages() {
         const colorContext = colorCanvas.getContext('2d', { willReadFrequently: true });
         const comparableColor = (color) => {
             if (!color || !colorContext) return null;
+            const probe = document.createElement('span');
+            probe.style.color = color;
+            probe.style.display = 'none';
+            document.body.append(probe);
+            const resolvedColor = getComputedStyle(probe).color;
+            probe.remove();
             colorContext.clearRect(0, 0, 1, 1);
-            colorContext.fillStyle = color;
+            colorContext.fillStyle = resolvedColor;
             colorContext.fillRect(0, 0, 1, 1);
             const [red, green, blue] = colorContext.getImageData(0, 0, 1, 1).data;
             return `rgb(${red}, ${green}, ${blue})`;
         };
+        const tokens = getComputedStyle(document.documentElement);
+        const mutedColorRgb = comparableColor(tokens.getPropertyValue('--color-message-muted'));
+        const messageForegroundColorRgb = comparableColor(
+            tokens.getPropertyValue('--color-message-foreground')
+        );
 
         return [...document.querySelectorAll('[data-message-id]')].map((node, index) => {
             const pendingBubble = node.querySelector('[data-pending-delivery]');
@@ -95,6 +106,8 @@ export async function readConversationMessages() {
                 text: textElement?.textContent?.trim() ?? null,
                 textColor: textStyle?.color ?? null,
                 textColorRgb: comparableColor(textStyle?.color),
+                mutedColorRgb,
+                messageForegroundColorRgb,
                 pendingDelivery: pendingBubble?.getAttribute('data-pending-delivery') ?? null,
                 borderStyle: style?.borderTopStyle ?? null,
                 borderColor: style?.borderTopColor ?? null,

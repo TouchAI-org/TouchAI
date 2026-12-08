@@ -250,15 +250,25 @@ async function readFocusOutlines(rootSelector = 'body') {
         async function settle(control) {
             await Promise.all(control.getAnimations().map((animation) => animation.finished));
         }
+        function appearance(control) {
+            const style = getComputedStyle(control);
+            const label = control.querySelector('.settings-sidebar-nav-label') ?? control;
+            return [
+                style.backgroundColor,
+                style.backgroundImage,
+                style.color,
+                getComputedStyle(label).textDecorationLine,
+            ];
+        }
         for (const control of controls) {
             control.blur();
             await settle(control);
-            const restingStyle = getComputedStyle(control);
-            const restingColors = [restingStyle.backgroundColor, restingStyle.color];
+            const restingAppearance = appearance(control);
             control.focus({ preventScroll: true });
             if (document.activeElement !== control) continue;
             await settle(control);
             const style = getComputedStyle(control);
+            const focusedAppearance = appearance(control);
             outlines.push({
                 tag: control.tagName,
                 testId: control.getAttribute('data-testid'),
@@ -266,8 +276,11 @@ async function readFocusOutlines(rootSelector = 'body') {
                 outlineStyle: style.outlineStyle,
                 outlineColor: style.outlineColor,
                 focusVisible: control.matches(':focus-visible'),
-                colorsChanged:
-                    restingColors[0] !== style.backgroundColor || restingColors[1] !== style.color,
+                feedbackChanged: focusedAppearance.some(
+                    (value, index) => value !== restingAppearance[index]
+                ),
+                restingAppearance,
+                focusedAppearance,
             });
         }
         if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
@@ -389,6 +402,13 @@ describe('given a real protected request in the desktop conversation', () => {
         } finally {
             if (server) await new Promise((resolve) => server.close(resolve));
         }
+    });
+
+    afterEach(async () => {
+        await waitForE2eBridge();
+        await browser.execute(async () =>
+            window.__TAURI_INTERNALS__.invoke('plugin:window|hide', { label: 'settings' })
+        );
     });
 
     it('user hovers the actual masked value then sees short tags the sent placeholder and status in either language at normal and minimum width', async () => {
@@ -554,8 +574,8 @@ describe('given a real protected request in the desktop conversation', () => {
             'privacy-filter-enabled-toggle',
         ]) {
             assertVisible(
-                settingsControls.find((control) => control.testId === testId)?.colorsChanged,
-                `Keyboard focus has no visible color feedback on ${testId}.`
+                settingsControls.find((control) => control.testId === testId)?.feedbackChanged,
+                `Keyboard focus has no visible feedback on ${testId}: ${JSON.stringify(settingsControls)}.`
             );
         }
         const select = await waitForTestIdDisplayed('privacy-protection-records-range');

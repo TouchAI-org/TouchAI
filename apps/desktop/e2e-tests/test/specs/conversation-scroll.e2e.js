@@ -128,15 +128,11 @@ async function waitForConversationLayout() {
     );
 }
 
-async function scrollViewportTo(scrollTop) {
-    await browser.execute((top) => {
-        const viewport = document.querySelector(
-            '[data-slot="message-scroller"] section[aria-label]'
-        );
-        if (viewport) {
-            viewport.scrollTop = top;
-        }
-    }, scrollTop);
+async function scrollViewportToTop() {
+    const viewport = await browser.$('[data-slot="message-scroller-viewport"]');
+    await browser.execute((element) => element.focus({ preventScroll: true }), viewport);
+    await browser.keys('Home');
+    await browser.waitUntil(async () => (await readScrollState()).scrollTop === 0);
     await waitForConversationLayout();
 }
 
@@ -181,10 +177,7 @@ describe('user scrolls a long conversation', () => {
     });
 
     it('user keeps their reading position when a streamed answer arrives', async () => {
-        const before = await readScrollState();
-        const readingPosition = Math.min(200, Math.max(0, before.scrollTop));
-
-        await scrollViewportTo(readingPosition);
+        await scrollViewportToTop();
         const scrolled = await readScrollState();
         assertVisible(
             distanceFromBottom(scrolled) > JUMPED_AWAY_LIMIT_PX,
@@ -208,7 +201,7 @@ describe('user scrolls a long conversation', () => {
     });
 
     it('user gets the newest message again after using the scroll-to-latest control', async () => {
-        await scrollViewportTo(200);
+        await scrollViewportToTop();
         const scrollToLatest = await $('button[aria-label="Scroll to latest message"]');
         await scrollToLatest.waitForClickable();
         await scrollToLatest.click();
@@ -303,7 +296,7 @@ describe('user scrolls a long conversation', () => {
     it('user can keep scrolling after selecting a question', async () => {
         await sampleConversationNavigation(4, 'e2e-scroll-8');
         const viewport = await browser.$('[data-slot="message-scroller"] section[aria-label]');
-        await viewport.click();
+        await browser.execute((element) => element.focus({ preventScroll: true }), viewport);
         const readQuestionOffset = () =>
             browser.execute(() => {
                 const viewport = document.querySelector('[data-slot="message-scroller"] section');
@@ -314,7 +307,7 @@ describe('user scrolls a long conversation', () => {
             });
         const before = await readQuestionOffset();
         assertVisible(before !== null, 'The selected question was not mounted.');
-        await browser.keys('PageDown');
+        await wheelConversation(240);
         await browser.waitUntil(
             async () => {
                 const offset = await readQuestionOffset();

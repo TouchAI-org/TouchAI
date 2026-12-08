@@ -141,7 +141,13 @@ describe('user works in the main window with a conversation', () => {
             const context = document.createElement('canvas').getContext('2d');
             const rootStyle = getComputedStyle(document.documentElement);
             const rgb = (value) => {
-                context.fillStyle = value;
+                const probe = document.createElement('span');
+                probe.style.color = value;
+                probe.style.display = 'none';
+                document.body.append(probe);
+                const resolvedColor = getComputedStyle(probe).color;
+                probe.remove();
+                context.fillStyle = resolvedColor;
                 context.fillRect(0, 0, 1, 1);
                 return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
             };
@@ -157,7 +163,7 @@ describe('user works in the main window with a conversation', () => {
                     copy: rgb(getComputedStyle(message.querySelector('button')).color),
                 },
                 expected: {
-                    bubble: [251, 251, 250],
+                    bubble: rgb(rootStyle.getPropertyValue('--color-message-bubble')),
                     text: rgb(rootStyle.getPropertyValue('--color-message-foreground')),
                     attachment: rgb(rootStyle.getPropertyValue('--color-message-attachment')),
                     filename: rgb(rootStyle.getPropertyValue('--color-text-primary')),

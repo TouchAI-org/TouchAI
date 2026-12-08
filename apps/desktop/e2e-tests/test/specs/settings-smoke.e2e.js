@@ -118,7 +118,8 @@ describe('user works in the settings window', () => {
                     '-ClientY',
                     String(before.y),
                     '-Distance',
-                    '32',
+                    // The 1024px CI desktop has no space to grow the window to the right.
+                    '-32',
                     '-Scale',
                     String(before.scale),
                 ],
@@ -140,10 +141,10 @@ describe('user works in the settings window', () => {
                                     label: 'settings',
                                 })
                             )
-                        ).width >
-                        before.width + 16,
+                        ).width <
+                        before.width - 16,
                     {
-                        timeoutMsg: 'Dragging the visible settings edge did not widen the window.',
+                        timeoutMsg: 'Dragging the visible settings edge did not narrow the window.',
                     }
                 );
             } finally {
