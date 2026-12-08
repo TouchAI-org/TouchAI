@@ -8,16 +8,6 @@
  * one bar rather than a pile of blocks.
  */
 
-export type Segment = { key: string; value: number; color: string };
-
-export interface Column {
-    key: string;
-    label: string;
-    /** Short axis label; omitted when absent. */
-    axisLabel?: string;
-    segments: Segment[];
-}
-
 /** Maximum corner radius at the top of a column. */
 const RADIUS = 4;
 
@@ -79,11 +69,6 @@ export function niceScale(value: number): { max: number; ticks: number[] } {
     }
 
     return { max: Math.ceil(value), ticks: [0, Math.ceil(value)] };
-}
-
-/** Top only, for call sites that just need a ratio. */
-export function niceMax(value: number): number {
-    return niceScale(value).max;
 }
 
 /**

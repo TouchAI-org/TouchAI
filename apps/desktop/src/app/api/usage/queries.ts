@@ -32,7 +32,6 @@ export {
     getUsageSummary,
     getUsageTrend,
     getUsageTrendFromArchive,
-    resolveUsageBucket,
     resolveUsageBucketMs,
     USAGE_TARGET_BUCKETS,
 } from '@/modules/usage/public';

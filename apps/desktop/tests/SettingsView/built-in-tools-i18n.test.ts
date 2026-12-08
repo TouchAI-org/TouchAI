@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 
 import { setLocale } from '@/i18n';
-import { createDomLocalizer } from '@/i18n/domLocalizer';
 import BashToolConfig from '@/views/SettingsView/components/BuiltInTools/components/BashToolConfig.vue';
 import BuiltInToolList from '@/views/SettingsView/components/BuiltInTools/components/BuiltInToolList.vue';
 import BuiltInToolLogViewer from '@/views/SettingsView/components/BuiltInTools/components/BuiltInToolLogViewer.vue';
@@ -182,16 +181,12 @@ describe('given built-in settings use the current owners and active locale', () 
             attachTo: document.body,
         });
 
-        const localizer = createDomLocalizer(document.body);
-        localizer.translateNow();
-
         const title = wrapper.get('h3');
         expect(title.text()).toBe('工具');
         expect(title.attributes('data-no-i18n')).toBe('true');
         expect(title.attributes('translate')).toBe('no');
         expect(wrapper.text()).toContain('Execute terminal commands');
 
-        localizer.stop();
         wrapper.unmount();
     });
 
@@ -287,23 +282,18 @@ describe('given built-in settings use the current owners and active locale', () 
         });
         await flushMountedPromises();
 
-        const localizer = createDomLocalizer(document.body);
-        localizer.translateNow();
-
         const toolTitle = wrapper.get('button.w-full span[data-no-i18n="true"]');
         expect(toolTitle.text()).toBe('工具');
 
         await wrapper.get('button.w-full').trigger('click');
         await nextTick();
         await flushMountedPromises();
-        localizer.translateNow();
 
         expect(toolTitle.text()).toBe('工具');
         expect(wrapper.get('[data-testid="tool-log-content"]').text()).toContain('done');
         expect(wrapper.text()).not.toContain('Call ID:');
         expect(wrapper.text()).not.toContain('Approval:');
 
-        localizer.stop();
         wrapper.unmount();
     });
 

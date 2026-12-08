@@ -4,8 +4,8 @@
     import { Badge } from '@components/ui/badge';
     import { computed } from 'vue';
 
+    import { parseModelModalities, supportsImageModality } from '@/app/api/models/catalog';
     import { type MessageKey, t } from '@/i18n';
-    import { parseModelModalities, supportsImageModality } from '@/utils/modelSchemas';
 
     interface ModelCapabilitySource {
         reasoning?: number | null;

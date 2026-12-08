@@ -42,33 +42,42 @@ function resolveToolDisplayInfo(toolEvent: Extract<ToolEvent, { type: 'call_star
     };
 }
 
-export function createToolCallProjection(tools: AgentPresentationTools) {
-    const resolveBuiltInToolConversationSemantic = tools.resolveSemantic.bind(tools);
-    const buildBuiltInToolConversationPresentation = tools.presentation.bind(tools);
+export function syncBuiltInToolCallPresentation(
+    toolCall: ToolCallInfo,
+    tools: Pick<AgentPresentationTools, 'resolveSemantic' | 'presentation'>
+): void {
+    if (toolCall.source !== 'builtin') {
+        delete toolCall.builtinConversationSemantic;
+        delete toolCall.builtinPresentation;
+        return;
+    }
 
-    function syncBuiltInToolCallPresentation(toolCall: ToolCallInfo): void {
-        if (toolCall.source !== 'builtin') {
-            delete toolCall.builtinConversationSemantic;
-            delete toolCall.builtinPresentation;
-            return;
-        }
-
-        if (!toolCall.builtinConversationSemantic) {
-            toolCall.builtinConversationSemantic =
-                resolveBuiltInToolConversationSemantic(
-                    toolCall.namespacedName || toolCall.name,
-                    toolCall.arguments ?? {}
-                ) ?? undefined;
-        }
-        toolCall.builtinPresentation =
-            buildBuiltInToolConversationPresentation(
+    if (!toolCall.builtinConversationSemantic) {
+        toolCall.builtinConversationSemantic =
+            tools.resolveSemantic(
                 toolCall.namespacedName || toolCall.name,
-                toolCall.arguments ?? {},
-                toolCall.status,
-                {
-                    semantic: toolCall.builtinConversationSemantic,
-                }
+                toolCall.arguments ?? {}
             ) ?? undefined;
+    }
+    toolCall.builtinPresentation =
+        tools.presentation(
+            toolCall.namespacedName || toolCall.name,
+            toolCall.arguments ?? {},
+            toolCall.status,
+            {
+                semantic: toolCall.builtinConversationSemantic,
+            }
+        ) ?? undefined;
+}
+
+export function createToolCallProjection(tools: AgentPresentationTools) {
+    const boundTools = {
+        resolveSemantic: tools.resolveSemantic.bind(tools),
+        presentation: tools.presentation.bind(tools),
+    };
+
+    function syncPresentation(toolCall: ToolCallInfo): void {
+        syncBuiltInToolCallPresentation(toolCall, boundTools);
     }
 
     // ────────────────────── 工具调用生命周期 ──────────────────────
@@ -94,7 +103,7 @@ export function createToolCallProjection(tools: AgentPresentationTools) {
             if (toolCall.status !== 'awaiting_approval') {
                 toolCall.status = 'executing';
             }
-            syncBuiltInToolCallPresentation(toolCall);
+            syncPresentation(toolCall);
             return toolCall;
         }
 
@@ -111,7 +120,7 @@ export function createToolCallProjection(tools: AgentPresentationTools) {
             status: 'executing',
             startedAt: toolEvent.startedAt ?? Date.now(),
         };
-        syncBuiltInToolCallPresentation(toolCall);
+        syncPresentation(toolCall);
         message.parts.push(createToolCallPart(toolCall));
         return toolCall;
     }
@@ -127,14 +136,14 @@ export function createToolCallProjection(tools: AgentPresentationTools) {
 
         if (toolCall) {
             updater(toolCall);
-            syncBuiltInToolCallPresentation(toolCall);
+            syncPresentation(toolCall);
         }
     }
 
     return Object.freeze({
         listToolCalls,
         resolveToolDisplayInfo,
-        syncBuiltInToolCallPresentation,
+        syncBuiltInToolCallPresentation: syncPresentation,
         upsertToolCall,
         updateToolCallStatus,
     });

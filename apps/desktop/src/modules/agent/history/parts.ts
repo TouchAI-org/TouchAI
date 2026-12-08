@@ -7,8 +7,6 @@ import type {
 } from '../contracts/history';
 import type { AiTextPhase } from '../contracts/presentation';
 
-export type SessionStatusReminderKind = 'completed' | 'failed' | 'waiting_approval';
-
 /**
  * 创建带唯一 ID 的文本消息片段。
  */

@@ -1,13 +1,8 @@
 import { eq } from 'drizzle-orm';
 
 import { messageParts } from '../schema';
-import type {
-    BuiltInToolLogCreateData,
-    BuiltInToolLogEntity,
-    BuiltInToolLogUpdateData,
-} from '../types';
+import type { BuiltInToolLogEntity, BuiltInToolLogUpdateData } from '../types';
 import {
-    createToolPart,
     findToolPartById,
     findToolParts,
     findToolPartSummaries,
@@ -39,7 +34,5 @@ export const findBuiltInToolLogSummariesByToolId = async (
 export const findBuiltInToolLogById = async (id: number) =>
     (await findToolPartById('builtin', id)) as BuiltInToolLogEntity | undefined;
 
-export const createBuiltInToolLog = async (data: BuiltInToolLogCreateData) =>
-    (await createToolPart('builtin', { ...data })) as BuiltInToolLogEntity;
 export const updateBuiltInToolLogById = async (id: number, data: BuiltInToolLogUpdateData) =>
     (await updateToolPart('builtin', id, data)) as BuiltInToolLogEntity | undefined;

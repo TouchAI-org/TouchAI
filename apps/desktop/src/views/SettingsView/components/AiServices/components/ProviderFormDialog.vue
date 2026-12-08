@@ -25,6 +25,7 @@
         providerDriverDefinitions,
     } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
+    import { providerLogos } from '@/views/SettingsView/utils/providerLogos';
 
     /*
      * 新增与编辑服务商的表单原本是两个文件，名称 / 类型 / 基址预览三段
@@ -57,17 +58,6 @@
     }>();
 
     const alert = useAlert();
-
-    const rawProviderLogos = import.meta.glob<{ default: string }>('@assets/logos/providers/*', {
-        eager: true,
-    });
-    const providerLogos: Record<string, string> = {};
-    for (const [path, mod] of Object.entries(rawProviderLogos)) {
-        const fileName = path.split('/').pop();
-        if (fileName && mod.default) {
-            providerLogos[fileName] = mod.default;
-        }
-    }
 
     const driverOptions = providerDriverDefinitions.map((definition) => ({
         label: definition.label,

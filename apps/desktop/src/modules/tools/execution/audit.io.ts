@@ -241,5 +241,3 @@ export function createToolAudit(options: ToolAuditOptions) {
         },
     });
 }
-
-export type TaskToolAudit = ReturnType<typeof createToolAudit>;

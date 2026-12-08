@@ -409,22 +409,6 @@ fn win32_bool_result(result: windows::core::BOOL, action: &str) -> Result<(), St
 }
 
 #[cfg(target_os = "windows")]
-fn search_host_hwnd<R: Runtime>(
-    window: &tauri::WebviewWindow<R>,
-) -> Result<windows::Win32::Foundation::HWND, String> {
-    use raw_window_handle::HasWindowHandle;
-    let handle = window
-        .window_handle()
-        .map_err(|error| format!("Failed to get search host handle: {error}"))?;
-    match handle.as_ref() {
-        raw_window_handle::RawWindowHandle::Win32(handle) => {
-            Ok(windows::Win32::Foundation::HWND(handle.hwnd.get() as _))
-        }
-        _ => return Err("Search host is not a Win32 window".to_string()),
-    }
-}
-
-#[cfg(target_os = "windows")]
 fn search_host_scale_factor(hwnd: windows::Win32::Foundation::HWND) -> Result<f64, String> {
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
 
@@ -477,7 +461,7 @@ fn apply_host_frame<R: Runtime>(
         SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
     };
 
-    let hwnd = search_host_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let current = current_host_frame(hwnd)?;
     reconcile_host_frame(
         current,
@@ -527,7 +511,7 @@ pub fn resize_main_search_host_for_panel_with_origin<R: Runtime>(
     if window.label() != "main" {
         return Err("Search host resize requires the main window".to_string());
     }
-    let hwnd = search_host_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let current = current_host_frame(hwnd)?;
     let work_area = monitor_work_area_for_window(hwnd)?;
     let scale_factor = search_host_scale_factor(hwnd)?;
@@ -573,7 +557,7 @@ pub fn prepare_main_search_host_for_panel<R: Runtime>(
     panel_height: f64,
 ) -> Result<PreparedSearchHost, String> {
     if is_work_area_host(window) {
-        let hwnd = search_host_hwnd(window)?;
+        let hwnd = super::window_hwnd(window)?;
         let work_area = monitor_work_area_for_window(hwnd)?;
         return prepare_main_search_host_for_target_frame(
             window,
@@ -604,7 +588,7 @@ pub fn prepare_main_search_host_for_target_frame<R: Runtime>(
     if window.label() != "main" {
         return Err("Search host preparation requires the main window".to_string());
     }
-    let hwnd = search_host_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let scale_factor = search_host_scale_factor(hwnd)?;
     let work_area = monitor_work_area_for_window(hwnd)?;
     let target_frame = preserve_host_origin_within_work_area(target_frame, target_frame, work_area);
@@ -637,7 +621,7 @@ pub fn inspect_main_search_host_for_panel<R: Runtime>(
     if window.label() != "main" {
         return Err("Search host inspection requires the main window".to_string());
     }
-    let hwnd = search_host_hwnd(window)?;
+    let hwnd = super::window_hwnd(window)?;
     let current = current_host_frame(hwnd)?;
     let scale_factor = search_host_scale_factor(hwnd)?;
     let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };

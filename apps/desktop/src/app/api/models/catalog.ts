@@ -13,6 +13,7 @@ export {
     isLanguageProviderDriver as isProviderDriver,
     parseModelModalities,
     parseLanguageProviderDriver as parseProviderDriver,
+    supportsImageModality,
 } from '@touchai/models/catalog';
 export type {
     ProviderApiTargets,
