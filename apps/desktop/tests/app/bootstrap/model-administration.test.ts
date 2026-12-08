@@ -24,6 +24,23 @@ function settings() {
 }
 
 describe('given production model configuration ownership', () => {
+    it('user previews and saves restored model declarations through the settings owner boundary', async () => {
+        const fixture = await main();
+        fixture.database.exec(`UPDATE models SET is_custom_metadata = 1, reasoning = 1,
+            upstream_metadata = '{"reasoning":0,"tool_call":1}' WHERE id = 1;`);
+        const api = settings().modelAdministration!;
+        const saved = (await api.findDefaultModel())!;
+        const defaults = await api.previewModelMetadata({ id: saved.id, modelId: saved.model_id });
+        expect(defaults).toMatchObject({ reasoning: 0, tool_call: 1, is_custom_metadata: 0 });
+        expect((await api.findDefaultModel())?.is_custom_metadata).toBe(1);
+        await api.updateModel({ id: saved.id, modelPatch: { is_custom_metadata: 0 } });
+        expect(await api.findDefaultModel()).toMatchObject({
+            reasoning: 0,
+            tool_call: 1,
+            is_custom_metadata: 0,
+        });
+    });
+
     it('user given ordinary windows when reading model capabilities then cannot read credentials or obtain an administration writer', async () => {
         const fixture = await main();
         expect(fixture.window.modelAdministration).toBeUndefined();
@@ -60,6 +77,18 @@ describe('given production model configuration ownership', () => {
         expect(
             fixture.database.prepare('SELECT is_default FROM models WHERE id = 1').get()
         ).toEqual({ is_default: 1 });
+    });
+
+    it('user keeps the chat default when editing its connection to a decision-only driver', async () => {
+        const fixture = await main();
+        const api = settings().modelAdministration!;
+        await expect(
+            api.updateProvider({ id: 1, providerPatch: { driver: 'typesafe' } })
+        ).rejects.toMatchObject({ code: 'PROVIDER_HAS_DEFAULT_MODEL' });
+        expect((await api.findProviderById({ id: 1 }))?.driver).toBe('openai-compatible');
+        expect(
+            fixture.database.prepare('SELECT id FROM models WHERE is_default = 1').get()?.id
+        ).toBe(1);
     });
 
     it('user given a disabled provider when choosing its model as default then preserves the existing activation and native default transaction', async () => {
@@ -145,5 +174,33 @@ describe('given production model configuration ownership', () => {
         expect(fixture.database.prepare('SELECT name FROM providers WHERE id = 1').get()).toEqual({
             name: 'Admitted',
         });
+    });
+});
+
+describe('given a main window observing configured model purposes', () => {
+    it('user sees image generation appear and disappear when settings binds and clears a model', async () => {
+        const fixture = await main();
+        const observed: boolean[] = [];
+        const stop = fixture.window.purposeAvailability!.observe('image', (value) =>
+            observed.push(value)
+        );
+        const client = settings();
+        expect(client.purposeAvailability).toBeUndefined();
+        const { createPurposeBinding } = await import('@/app/api/models/operations');
+        const value = await createPurposeBinding(
+            {
+                providerId: 1,
+                driver: 'openai-compatible',
+                apiEndpoint: 'https://fixture.invalid/v1',
+            },
+            'raster'
+        );
+        const purposes = client.modelPurposes!;
+        await purposes.write('image', value);
+        await purposes.write('embedding', value);
+        await purposes.write('image', '');
+        stop();
+        await purposes.write('image', value);
+        expect(observed).toEqual([false, true, false]);
     });
 });

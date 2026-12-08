@@ -5,18 +5,24 @@ import {
     parseProviderConfigJson,
     type ProviderDriverDefinition,
 } from '@touchai/models/catalog';
-import type { ProviderDriver } from '@touchai/models/contracts';
+import type { LanguageProviderDriver, ProviderDriver } from '@touchai/models/contracts';
 
 import { tt } from '@/i18n';
 
 export {
-    isProviderDriver,
+    isLanguageProviderDriver as isProviderDriver,
     parseModelModalities,
-    parseProviderDriver,
+    parseLanguageProviderDriver as parseProviderDriver,
+    supportsImageModality,
 } from '@touchai/models/catalog';
-export type { ProviderApiTargets, ProviderDriver } from '@touchai/models/contracts';
+export type {
+    ProviderApiTargets,
+    LanguageProviderDriver as ProviderDriver,
+} from '@touchai/models/contracts';
 
-function localizeDriver(definition: ProviderDriverDefinition): ProviderDriverDefinition {
+function localizeDriver<D extends ProviderDriver>(
+    definition: ProviderDriverDefinition<D>
+): ProviderDriverDefinition<D> {
     return { ...definition, label: tt(definition.label) };
 }
 
@@ -24,7 +30,7 @@ export function getProviderDriverDefinition(driver: ProviderDriver): ProviderDri
     return localizeDriver(readDriverDefinition(driver));
 }
 
-export function getProviderDriverDefinitions(): ProviderDriverDefinition[] {
+export function getProviderDriverDefinitions(): ProviderDriverDefinition<LanguageProviderDriver>[] {
     return readDriverDefinitions().map(localizeDriver);
 }
 

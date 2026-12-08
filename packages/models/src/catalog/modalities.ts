@@ -74,16 +74,6 @@ export function parseModelModalities(modalitiesJson?: string | null): ModelModal
 }
 
 /**
- * 解析模型上下文/输出上限 JSON；脏数据时回退为空对象。
- *
- * @param limitJson 数据库存储的 limit JSON。
- * @returns 标准化后的 limit 结构。
- */
-export function parseModelLimit(limitJson?: string | null): ModelLimit {
-    return safeParseJsonWithSchema(modelLimitSchema, limitJson, {});
-}
-
-/**
  * 序列化模型上下文/输出上限；若两个字段都不可用则返回 `null`。
  *
  * @param limit 已解析的 limit 结构。

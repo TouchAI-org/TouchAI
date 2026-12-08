@@ -16,7 +16,6 @@ pub fn sync_window_corner_style<R: Runtime>(window: &WebviewWindow<R>) -> Result
 
 #[cfg(target_os = "windows")]
 mod win {
-    use raw_window_handle::HasWindowHandle;
     use tauri::{Runtime, WebviewWindow};
     use windows::Win32::{
         Foundation::{HWND, RECT},
@@ -44,18 +43,6 @@ mod win {
 
         let corner_diameter = FALLBACK_CORNER_RADIUS_PX * 2;
         Some((width + 1, height + 1, corner_diameter, corner_diameter))
-    }
-
-    /// Get the Win32 HWND for a Tauri webview window.
-    fn window_hwnd<R: Runtime>(window: &WebviewWindow<R>) -> Result<HWND, String> {
-        let window_handle = window
-            .window_handle()
-            .map_err(|e| format!("Failed to get window handle: {}", e))?;
-
-        match window_handle.as_ref() {
-            raw_window_handle::RawWindowHandle::Win32(handle) => Ok(HWND(handle.hwnd.get() as _)),
-            _ => Err("Not a Win32 window".to_string()),
-        }
     }
 
     fn set_dwm_corner_preference(hwnd: HWND) -> Result<(), String> {
@@ -134,7 +121,7 @@ mod win {
             return Ok(());
         }
 
-        let hwnd = window_hwnd(window)?;
+        let hwnd = super::super::window_hwnd(window)?;
         match set_dwm_corner_preference(hwnd) {
             Ok(()) => clear_window_region(hwnd),
             Err(_) => set_window_region_rounded_corners(hwnd),

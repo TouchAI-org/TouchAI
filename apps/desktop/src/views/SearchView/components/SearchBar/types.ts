@@ -18,6 +18,13 @@ export interface SearchModelOverride {
     providerId: number | null;
 }
 
+export function createEmptyModelOverride(): SearchModelOverride {
+    return {
+        modelId: null,
+        providerId: null,
+    };
+}
+
 export interface SearchModelDropdownState {
     isOpen: boolean;
 }

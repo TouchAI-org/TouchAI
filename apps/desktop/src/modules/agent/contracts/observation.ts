@@ -11,6 +11,11 @@ export type ProjectionTaskEvent =
           model: TaskModelSummary;
       }
     | { type: 'checkpoint_committed' | 'retry_scheduled' }
-    | { type: 'task_completed'; turnId: number | null; model: TaskModelSummary }
-    | { type: 'task_failed'; turnId: number | null; error: string }
-    | { type: 'task_cancelled'; turnId: number | null };
+    | {
+          type: 'task_completed';
+          turnId: number | null;
+          model: TaskModelSummary;
+          durationMs?: number;
+      }
+    | { type: 'task_failed'; turnId: number | null; error: string; durationMs?: number }
+    | { type: 'task_cancelled'; turnId: number | null; durationMs?: number };

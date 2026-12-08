@@ -11,6 +11,9 @@ import { prepareModelRequest } from '../models/transport';
 import type { AgentMessageAdapter } from './messages';
 
 export interface CoreModelStreamOptions {
+    restoreAssistantImage?(
+        asset: import('@touchai/models/contracts').ModelAssetReference
+    ): Promise<Record<string, import('@touchai/models/contracts').JsonObject> | undefined>;
     connection: ConfiguredModelConnection;
     messages: AgentMessageAdapter;
     languageContext: ModelLanguageContext;
@@ -53,6 +56,16 @@ export function createCoreModelStream(options: CoreModelStreamOptions) {
             onAttachmentManifestResolved: saveManifest,
             modelLanguageContext: languageContext,
         };
+        for (const message of desktop.messages) {
+            if (!Array.isArray(message.content)) continue;
+            for (const part of message.content) {
+                if (part.type !== 'asset') continue;
+                request.signal?.throwIfAborted();
+                if (message.role !== 'assistant' || !options.restoreAssistantImage)
+                    throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+                part.providerOptions = await options.restoreAssistantImage(part.asset);
+            }
+        }
         const prepared = prepareModelRequest(desktop, { driver, providerId, resourceKey });
         const send = (input: DesktopModelRequest) => {
             if (input === desktop) return stream(prepared);

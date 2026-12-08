@@ -26,6 +26,9 @@ mod overview;
 #[path = "review_tests.rs"]
 mod review;
 
+#[path = "byte_publication_tests.rs"]
+mod byte_publication;
+
 struct FixtureRoot(tempfile::TempDir);
 
 impl std::ops::Deref for FixtureRoot {

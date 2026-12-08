@@ -286,9 +286,8 @@ fn apply_window_regions_impl<R: Runtime>(
     regions: &[SearchWindowRegion],
     expected_label: &str,
 ) -> Result<(), String> {
-    use raw_window_handle::HasWindowHandle;
     use windows::Win32::{
-        Foundation::{HWND, POINT, RECT},
+        Foundation::{POINT, RECT},
         Graphics::Gdi::{
             ClientToScreen, CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject,
             SetWindowRgn, HGDIOBJ, RGN_ERROR, RGN_OR,
@@ -303,13 +302,7 @@ fn apply_window_regions_impl<R: Runtime>(
         ));
     }
 
-    let window_handle = window
-        .window_handle()
-        .map_err(|error| format!("Failed to get search window handle: {error}"))?;
-    let hwnd = match window_handle.as_ref() {
-        raw_window_handle::RawWindowHandle::Win32(handle) => HWND(handle.hwnd.get() as _),
-        _ => return Err("Search window does not have a Win32 handle".to_string()),
-    };
+    let hwnd = super::window_hwnd(window)?;
     let scale_factor = window
         .scale_factor()
         .map_err(|error| format!("Failed to read search window scale factor: {error}"))?;

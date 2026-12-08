@@ -30,6 +30,7 @@ export function createModels(options: { providers: readonly ProviderRegistration
                 structuredClone(config),
                 Object.freeze({
                     fetch: host.fetch,
+                    resolveAssistantImage: host.resolveAssistantImage?.bind(host),
                     remoteRefs: Object.freeze({
                         read: host.remoteRefs.read.bind(host.remoteRefs),
                         touch: host.remoteRefs.touch.bind(host.remoteRefs),

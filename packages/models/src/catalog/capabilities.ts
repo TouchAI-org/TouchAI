@@ -5,10 +5,24 @@ import type { ProviderAttachmentCapabilities } from '../contracts/model';
 
 const DEFAULT_MAX_INLINE_REQUEST_BYTES = 1024 * 1024;
 
+const noLanguageAttachments: ProviderAttachmentCapabilities = {
+    supportsImageInput: false,
+    supportsDocumentInput: false,
+    supportsExternalUrl: false,
+    supportsProviderFileRef: false,
+    supportsMediaInToolResults: false,
+    prefersFileRefForPdf: false,
+    maxInlineRequestBytes: DEFAULT_MAX_INLINE_REQUEST_BYTES,
+    fileRefStrategy: 'none',
+    remoteRefTransportMode: 'provider-file-ref',
+};
+
 const providerAttachmentCapabilitiesByDriver: Record<
     ProviderDriver,
     ProviderAttachmentCapabilities
 > = {
+    typesafe: noLanguageAttachments,
+    cohere: noLanguageAttachments,
     openai: {
         supportsImageInput: true,
         supportsDocumentInput: true,

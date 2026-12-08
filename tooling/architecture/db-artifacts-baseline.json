@@ -4,7 +4,7 @@
     "apps/desktop/src/database/artifacts/import/computer_use.sql": "943c2ba69f2c281f0a3a013b18cd2cb39c6f0f8767480d3b280ed906cd73e3cf",
     "apps/desktop/src/database/artifacts/import/full_statistics.sql": "1034e98521395cbdd19a55039962b0dbc7ee47b27acbe8c1fe9c7af57e040d69",
     "apps/desktop/src/database/artifacts/import/mcp.sql": "c2fd64f2e5c811c36ee9f3638705e3054ac290aa52774141a00b75dcfffe3374",
-    "apps/desktop/src/database/artifacts/import/models.sql": "795faf4500d2fcb5142e5ea31cf79a799e5e041ea4d38770e57031926cc629f1",
+    "apps/desktop/src/database/artifacts/import/models.sql": "eba31210caf0ab4c6c600341628d3ca5f8af655d2d2b5996f77ea9fd485b3aa3",
     "apps/desktop/src/database/artifacts/import/preferences.sql": "ded27c782ed1a88b11a84ddff988c4b36f56696816ed7c9a142f11aef18dfce4",
     "apps/desktop/src/database/artifacts/import/search_history.sql": "d3a990902966c381350ed61c6f0e16b387a8f3080735458b9778b050e1047659",
     "apps/desktop/src/database/artifacts/import/settings_metadata.sql": "a6d5085b7a7f76c9e378e2be8fd85919a9ef72bf2dd88c0c0495c7cc07e38677",
@@ -37,6 +37,7 @@
     "apps/desktop/src/database/drizzle/0005_performance_query_indexes.sql": "1f6727dca0494cf9c9d2d5e2fd10d5b18231b20f5bb5c15f5f933584fea345eb",
     "apps/desktop/src/database/drizzle/0006_blue_solo.sql": "d8d2d236ebf627c390085bb84dd1490a659ece806206ffcd8dcbbe9c987ed184",
     "apps/desktop/src/database/drizzle/0007_preserve_turn_history.sql": "7eda2f1c4abb2160bad6b34de5c535ac35a9b748f0d275b6bc971d6c0dc1354d",
+    "apps/desktop/src/database/drizzle/0008_long_martin_li.sql": "45b55a5c9d249e3ba654ac486ea27db424357bd17c2b860b8ee0b8778e32fdab",
     "apps/desktop/src/database/drizzle/meta/0000_snapshot.json": "74ae0cab5e7df5b581daecf4788257a5f77505f7b2b6219ffd7f38a8dc0f4ce5",
     "apps/desktop/src/database/drizzle/meta/0002_snapshot.json": "8c18ac39f32650389a4c6777daf97a9c1e5075a8e7ec0ddec7c0197886158384",
     "apps/desktop/src/database/drizzle/meta/0003_snapshot.json": "ecbbfcf3b5a95779475a3ba2ed83ef9375d2ef6208d27ba31050b23fa0d55a09",
@@ -44,5 +45,6 @@
     "apps/desktop/src/database/drizzle/meta/0005_snapshot.json": "57a1dc45d5e58f6b87dceb9ea4345dfd9f4d4cb84b6e7fe24a117426d435c0f6",
     "apps/desktop/src/database/drizzle/meta/0006_snapshot.json": "4890d1891e4720a432535b928869b27cd10bc4072848bc8e5cfef43f0ca7fa07",
     "apps/desktop/src/database/drizzle/meta/0007_snapshot.json": "627bf14fe2e102438e996dbd4e96119bc43ec5040e2b8c140085cf3110bebbac",
-    "apps/desktop/src/database/drizzle/meta/_journal.json": "ab9bbfc26d0e7e254a9947f4ea31ea9446cb0a0d9cb90fd92b960bbdd8654a4f"
+    "apps/desktop/src/database/drizzle/meta/0008_snapshot.json": "7b3c0939215cce87b14348e5f9977733fa7fb7c82c32a6f655b6ac6c9e5398f3",
+    "apps/desktop/src/database/drizzle/meta/_journal.json": "5a4b1bda61ec6520f045476b91dbbf0a046fd96facfade6f8a3fd38dec14a74b"
 }

@@ -945,22 +945,22 @@ describe('user sends queued and priority messages during a running answer', () =
         );
     });
 
-    it('user immediately steers a queued message while another queue stays at the bottom', async () => {
+    it('user promotes a queued correction after visible output and receives it after the completed tool step', async () => {
         const releasePromotedSteer = deferred();
         const finishPromotedStream = deferred();
         const holdPromotedAnswer = deferred();
         const queuedOne = 'Queue that becomes an immediate steer';
         const queuedTwo = 'Queue that waits for the next turn';
+        const initialText = 'Working before the user promotes a queue.';
+        const continuedText = 'Continuing until the completed tool step.';
 
         server.planNext(async ({ stream }) => {
-            stream.text('Working before the user promotes a queue.');
+            stream.text(initialText);
             await releasePromotedSteer.promise;
-            stream.text('Continuing until the immediate steer boundary.');
-            // Keep the first response open. A second request must arrive before
-            // it ends, proving the steer cut this stream instead of falling
-            // back to an end-of-run queue.
+            stream.text(continuedText);
             await finishPromotedStream.promise;
-            stream.finish('stop');
+            stream.toolCall(SETTING_TOOL_CALL);
+            stream.finish('tool_calls');
         });
         server.planNext(async ({ stream }) => {
             stream.text('Answering the promoted message.');
@@ -973,6 +973,11 @@ describe('user sends queued and priority messages during a running answer', () =
         });
 
         await startRunningTurn(server);
+        await browser.waitUntil(
+            async () =>
+                (await $('[data-message-role="assistant"]').getText()).includes(initialText),
+            { timeoutMsg: 'The initial answer was not visible before promotion.' }
+        );
         await submitWhileRunning(queuedOne, 'enter', 'queue', 1);
         await submitWhileRunning(queuedTwo, 'enter', 'queue', 2);
 
@@ -998,9 +1003,35 @@ describe('user sends queued and priority messages during a running answer', () =
         );
 
         releasePromotedSteer.resolve();
-        await server.waitForRequestCount(2);
+        await browser.waitUntil(
+            async () =>
+                (await $('[data-message-role="assistant"]').getText()).includes(continuedText),
+            {
+                timeoutMsg:
+                    'The promoted correction interrupted visible output before the step ended.',
+            }
+        );
+        assertVisible(
+            server.requests.length === 1,
+            'Promotion started a replacement before the step ended.'
+        );
         finishPromotedStream.resolve();
-        assertLatestUserText(server.requests[1], queuedOne);
+        await server.waitForRequestCount(2);
+        assertReceivedUserTexts(server.requests[1], [INITIAL_PROMPT, queuedOne]);
+        const deliveredMessages = server.requests[1].body.messages;
+        assertVisible(
+            deliveredMessages.some(
+                (message) =>
+                    message.role === 'assistant' && message.content === initialText + continuedText
+            ),
+            'The completed assistant text was lost from the next model request.'
+        );
+        assertVisible(
+            deliveredMessages.some(
+                (message) => message.role === 'tool' && message.tool_call_id === 'call_touchai_e2e'
+            ),
+            'The promoted correction bypassed the current tool result.'
+        );
 
         const afterDelivery = await waitForConversation((state) => {
             const promotedMessage = messageByText(state, queuedOne);

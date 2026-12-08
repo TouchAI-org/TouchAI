@@ -2,6 +2,7 @@ import { parseDbDateTimestamp } from '@/utils/date';
 import { normalizeString } from '@/utils/text';
 import { z } from '@/utils/zod';
 
+import { storedAssistantAssets } from '../contracts/assistantAsset';
 import { readContextSummary } from '../contracts/context';
 import { readStoredText as getMessageText } from '../contracts/contextRead';
 import type { SelectedSkill, SessionMessage, ToolCallInfo, WidgetInfo } from '../contracts/history';
@@ -24,6 +25,8 @@ import type {
     WidgetPayload as ShowWidgetPayload,
 } from '../contracts/presentation';
 import type { PromptInputSnapshot, PromptSnapshot } from '../contracts/prompt';
+import { isCancellationStatusText } from '../projection/helpers';
+import { syncBuiltInToolCallPresentation as syncToolCallPresentation } from '../projection/toolCalls';
 import { createPromptInputSnapshot } from '../prompt/serialization';
 import { createReasoningPart, createTextPart, createToolCallPart, selectToolCalls } from './parts';
 import {
@@ -67,12 +70,15 @@ export function createSessionHistory(host: SessionHistoryHost) {
         retryText: host.messages.retryText.bind(host.messages),
     });
     const tt = messages.tt;
-    const resolveBuiltInToolConversationSemantic = host.tools.resolveSemantic.bind(host.tools);
-    const buildBuiltInToolConversationPresentation = host.tools.presentation.bind(host.tools);
+    const presentationTools = {
+        resolveSemantic: host.tools.resolveSemantic.bind(host.tools),
+        presentation: host.tools.presentation.bind(host.tools),
+    };
     const SHOW_WIDGET_TOOL_NAME = host.tools.widgetToolName;
     const log = { error: host.diagnostics.error.bind(host.diagnostics) };
     type PersistedHistoryEntry = Omit<MessageRow, 'attachments'> & {
         attachments?: Awaited<ReturnType<typeof hydratePersistedAttachments>>;
+        images: ReturnType<typeof storedAssistantAssets>;
         toolCalls?: ToolCallInfo[];
     };
 
@@ -175,28 +181,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
     }
 
     function syncBuiltInToolCallPresentation(toolCall: ToolCallInfo): void {
-        if (toolCall.source !== 'builtin') {
-            delete toolCall.builtinConversationSemantic;
-            delete toolCall.builtinPresentation;
-            return;
-        }
-
-        if (!toolCall.builtinConversationSemantic) {
-            toolCall.builtinConversationSemantic =
-                resolveBuiltInToolConversationSemantic(
-                    toolCall.namespacedName || toolCall.name,
-                    toolCall.arguments ?? {}
-                ) ?? undefined;
-        }
-        toolCall.builtinPresentation =
-            buildBuiltInToolConversationPresentation(
-                toolCall.namespacedName || toolCall.name,
-                toolCall.arguments ?? {},
-                toolCall.status,
-                {
-                    semantic: toolCall.builtinConversationSemantic,
-                }
-            ) ?? undefined;
+        syncToolCallPresentation(toolCall, presentationTools);
     }
 
     function getPromptSnapshotInputSkills(promptSnapshot?: PromptSnapshot): SelectedSkill[] {
@@ -213,18 +198,6 @@ export function createSessionHistory(host: SessionHistoryHost) {
         }));
     }
 
-    function isCancellationStatusText(text?: string | null): boolean {
-        const normalized = normalizeString(text)?.toLowerCase() ?? '';
-        if (!normalized) {
-            return false;
-        }
-
-        return (
-            normalized.includes('取消') ||
-            normalized.includes('cancelled by user') ||
-            normalized.includes('request cancelled')
-        );
-    }
     function assertUnreachablePersistedToolStatus(value: never): never {
         throw new Error(`Unexpected persisted tool status: ${String(value)}`);
     }
@@ -323,6 +296,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             rows.map(async (row): Promise<PersistedHistoryEntry> => {
                 const entry: PersistedHistoryEntry = {
                     ...row,
+                    images: storedAssistantAssets(row.role === 'user' ? [] : row.attachments),
                     attachments:
                         row.role === 'user'
                             ? await hydratePersistedAttachments(row.attachments)
@@ -394,12 +368,22 @@ export function createSessionHistory(host: SessionHistoryHost) {
      * @param entries 已聚合的持久化历史记录。
      * @returns UI 可直接消费的对话历史。
      */
-    function appendAssistantOutput(message: SessionMessage, parts: MessagePartEntity[]): void {
+    function appendAssistantOutput(
+        message: SessionMessage,
+        parts: MessagePartEntity[],
+        images: PersistedHistoryEntry['images']
+    ): void {
         for (const part of parts) {
             if (part.type === 'text') {
                 if (!part.content) continue;
                 message.parts.push(createTextPart(part.content));
                 message.content += part.content;
+            } else if (part.type === 'attachment' && images.has(part.sort_order)) {
+                message.parts.push({
+                    type: 'image',
+                    id: `image-${part.id}`,
+                    asset: images.get(part.sort_order)!,
+                });
             } else if (part.type === 'reasoning') {
                 appendReasoningPart(message, part);
                 message.reasoning = `${message.reasoning ?? ''}${part.content}`;
@@ -641,10 +625,14 @@ export function createSessionHistory(host: SessionHistoryHost) {
             const assistantMessage = ensureAssistantMessage(entry);
 
             if (entry.role === 'assistant') {
-                appendAssistantOutput(assistantMessage, entry.parts);
+                appendAssistantOutput(assistantMessage, entry.parts, entry.images);
             } else if (entry.role === 'tool_call') {
                 // 只渲染工具调用之前的正文；尾部的 text 是工具结果，不应当成正文。
-                appendAssistantOutput(assistantMessage, splitToolCallRowParts(entry.parts).prose);
+                appendAssistantOutput(
+                    assistantMessage,
+                    splitToolCallRowParts(entry.parts).prose,
+                    entry.images
+                );
             }
 
             if (entry.role === 'tool_call' && entry.toolCalls?.length) {
@@ -803,6 +791,75 @@ export function createSessionHistory(host: SessionHistoryHost) {
         }
 
         return null;
+    }
+
+    /**
+     * Restore the authoritative whole-turn duration, including final answer streaming.
+     * Older rows without duration_ms fall back to the turn timestamps.
+     */
+    function attachTurnRunState(
+        buildResult: SessionHistoryBuildResult,
+        turns: SessionTurnHistoryRow[]
+    ): void {
+        const turnPromptIndexes = new Set(
+            turns.map((turn) =>
+                resolvePromptAnchorIndex(turn, buildResult.historyIndexByPersistedMessageId)
+            )
+        );
+        for (const turn of turns) {
+            const startedAt = parseDbDateTimestamp(turn.created_at);
+            const recordedDuration = turn.duration_ms;
+            const fallbackDuration = parseDbDateTimestamp(turn.updated_at) - startedAt;
+            const durationMs =
+                typeof recordedDuration === 'number' &&
+                Number.isFinite(recordedDuration) &&
+                recordedDuration >= 0
+                    ? recordedDuration
+                    : Math.max(0, fallbackDuration);
+            const promptIndex = resolvePromptAnchorIndex(
+                turn,
+                buildResult.historyIndexByPersistedMessageId
+            );
+            const responseIndex =
+                turn.response_message_id === null
+                    ? undefined
+                    : buildResult.historyIndexByPersistedMessageId.get(turn.response_message_id);
+            const responseMessageIndex =
+                buildResult.history[responseIndex ?? -1]?.role === 'assistant'
+                    ? responseIndex
+                    : undefined;
+            const firstIndex = promptIndex === null ? responseMessageIndex : promptIndex + 1;
+            if (firstIndex === undefined) {
+                continue;
+            }
+            const endedAt = Math.max(startedAt + durationMs, parseDbDateTimestamp(turn.updated_at));
+            const lastIndex = responseMessageIndex ?? buildResult.history.length - 1;
+            for (let index = firstIndex; index <= lastIndex; index += 1) {
+                if (turnPromptIndexes.has(index)) {
+                    break;
+                }
+                const message = buildResult.history[index];
+                const boundary = buildResult.history[index + 1];
+                if (responseMessageIndex === undefined && message && message.timestamp > endedAt) {
+                    break;
+                }
+                if (message?.role !== 'assistant') {
+                    continue;
+                }
+                const hasPriorityBoundary =
+                    boundary?.role === 'user' &&
+                    !turnPromptIndexes.has(index + 1) &&
+                    boundary.timestamp <= endedAt;
+                message.runStartedAt = startedAt;
+                message.runStatus =
+                    turn.status === 'pending' || turn.status === 'streaming'
+                        ? 'interrupted'
+                        : turn.status;
+                message.runDurationMs = hasPriorityBoundary
+                    ? Math.min(durationMs, Math.max(0, boundary.timestamp - startedAt))
+                    : Math.max(message.runDurationMs ?? 0, durationMs);
+            }
+        }
     }
 
     function resolveFailedRequestAnchorIndex(
@@ -1056,10 +1113,9 @@ export function createSessionHistory(host: SessionHistoryHost) {
             await buildPersistedEntries(messages, resolveServerName),
             inputSnapshotsByMessageId
         );
+        attachTurnRunState(buildResult, turns);
         return injectDerivedRequestStatuses(buildResult, turns, attempts);
     }
 
     return Object.freeze({ build: buildSessionHistory });
 }
-
-export type SessionHistory = ReturnType<typeof createSessionHistory>;

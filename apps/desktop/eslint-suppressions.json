@@ -55,11 +55,6 @@
             "count": 1
         }
     },
-    "src/components/TitleBar.vue": {
-        "vue/no-restricted-class": {
-            "count": 5
-        }
-    },
     "src/components/ToolLogContent.vue": {
         "tailwindcss/no-arbitrary-value": {
             "count": 3
@@ -161,7 +156,7 @@
             "count": 2
         },
         "tailwindcss/no-custom-classname": {
-            "count": 3
+            "count": 2
         }
     },
     "src/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue": {
@@ -187,11 +182,6 @@
     "src/views/SearchView/components/ConversationPanel/components/ToolCallItem.vue": {
         "tailwindcss/no-custom-classname": {
             "count": 18
-        }
-    },
-    "src/views/SearchView/components/ConversationPanel/components/ToolCallSection.vue": {
-        "tailwindcss/no-custom-classname": {
-            "count": 11
         }
     },
     "src/views/SearchView/components/ConversationPanel/components/UserMessage.vue": {

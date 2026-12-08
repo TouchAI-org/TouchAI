@@ -2,6 +2,8 @@
 
 import type { AiStreamChunk } from '@touchai/models/contracts';
 
+import { isCjk } from '@/utils/promptBreakdown';
+
 import type { UsageProgress, UsageThroughputSample } from './contracts';
 
 /** Minimum gap between pushes; denser only burns UI and IPC time. */
@@ -25,14 +27,6 @@ const SPEED_WINDOW_MS = 5000;
  */
 const CJK_TOKENS_PER_CHAR = 1 / 1.5;
 const OTHER_TOKENS_PER_CHAR = 1 / 4;
-
-function isCjk(codePoint: number): boolean {
-    return (
-        (codePoint >= 0x4e00 && codePoint <= 0x9fff) ||
-        (codePoint >= 0x3040 && codePoint <= 0x30ff) ||
-        (codePoint >= 0xac00 && codePoint <= 0xd7af)
-    );
-}
 
 export interface LiveUsageTrackerOptions {
     taskId: string;

@@ -2,8 +2,9 @@
 
 import type { FinishReason, LanguageModelUsage, TextStreamPart, ToolSet } from 'ai';
 
+import { AiError, AiErrorCode } from '../contracts/errors';
 import type { ModelsHost } from '../contracts/host';
-import type { AiStreamChunk, AiUsage, JsonObject } from '../contracts/message';
+import type { AiStreamChunk, AiTextPhase, AiUsage, JsonObject } from '../contracts/message';
 import type { AiToolCall } from '../contracts/message';
 import { normalizeToolName, toJsonObjectRecord } from '../encoding/utils';
 
@@ -40,6 +41,33 @@ function mergeProviderOptions(
         merged[provider] = { ...(merged[provider] ?? {}), ...options };
     }
     return merged;
+}
+
+function isTextPhase(value: unknown): value is AiTextPhase {
+    return value === 'commentary' || value === 'partial_answer' || value === 'final_answer';
+}
+
+/**
+ * Read the provider-declared text phase without assuming one provider key.
+ *
+ * OpenAI Responses exposes `phase` on `text-start` and `text-end` provider
+ * metadata. Other providers may omit it, so the caller must treat `undefined`
+ * as "unknown" instead of guessing from the text itself.
+ */
+function readTextPhase(providerMetadata: unknown): AiTextPhase | undefined {
+    const normalized = toJsonObjectRecord(providerMetadata);
+    if (!normalized) {
+        return undefined;
+    }
+
+    for (const options of Object.values(normalized)) {
+        const phase = options.phase;
+        if (isTextPhase(phase)) {
+            return phase;
+        }
+    }
+
+    return undefined;
 }
 
 function getToolIndex(state: ToolStreamState, callId: string): number {
@@ -199,17 +227,40 @@ export function createAiSdkStreamProcessor(
     }
 
     function consumePart<TOOLS extends ToolSet>(part: TextStreamPart<TOOLS>): AiStreamChunk[] {
+        if (part.type === 'reasoning-file') throw new AiError(AiErrorCode.UNSUPPORTED_OUTPUT);
+        if (part.type === 'file') {
+            if (!part.file.mediaType.startsWith('image/'))
+                throw new AiError(AiErrorCode.UNSUPPORTED_OUTPUT);
+            const eventOptions = toJsonObjectRecord(part.providerMetadata);
+            const fileOptions = toJsonObjectRecord(part.file.providerMetadata);
+            return [
+                {
+                    content: '',
+                    done: false,
+                    media: {
+                        id: crypto.randomUUID(),
+                        mediaType: part.file.mediaType,
+                        data: part.file.uint8Array,
+                        providerOptions: eventOptions
+                            ? mergeProviderOptions(fileOptions, eventOptions)
+                            : fileOptions,
+                    },
+                },
+            ];
+        }
         if (part.type === 'finish-step') {
             // Step usage still carries the provider fields; totalUsage discards raw.
             usageReported = (usageReported ?? false) || hasReportedUsage(part.usage);
             return [];
         }
         if (part.type === 'text-start' || part.type === 'text-end') {
+            const textPhase = readTextPhase(part.providerMetadata);
             return [
                 {
                     content: '',
                     done: false,
                     textState: part.type === 'text-start' ? 'start' : 'end',
+                    ...(textPhase ? { textPhase } : {}),
                 },
             ];
         }
@@ -492,12 +543,12 @@ function hasReportedUsage(usage: LanguageModelUsage | undefined): boolean {
 }
 
 /** 从供应商原始 usage 里尝试取「实际服务的模型名」。 */
-function extractServedModel(raw: JsonObject | null | undefined): string | undefined {
-    if (!raw) {
+function extractServedModel(raw: unknown): string | undefined {
+    if (!raw || typeof raw !== 'object') {
         return undefined;
     }
     for (const key of ['model', 'model_name', 'modelId', 'model_id']) {
-        const value = raw[key];
+        const value = (raw as Record<string, unknown>)[key];
         if (typeof value === 'string' && value.length > 0) {
             return value;
         }

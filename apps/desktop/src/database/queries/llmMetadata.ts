@@ -1,27 +1,22 @@
 ﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import { expandModelIdCandidates } from '@touchai/models/catalog';
-import { and, count, eq, inArray, isNotNull } from 'drizzle-orm';
+import { count, inArray, sql } from 'drizzle-orm';
 
 import { db } from '../index';
 import { llmMetadata, llmMetadataAliases } from '../schema';
-import type { LlmMetadataCreateData, LlmMetadataEntity } from '../types';
+import type { LlmMetadataCreateData } from '../types';
 
-/**
- * 根据 model_id 查询 LLM 元数据
- */
-export async function findLlmMetadataByModelId({
-    modelId,
-}: {
-    modelId: string;
-}): Promise<LlmMetadataEntity | null> {
-    const result = await db
-        .select()
+/** Types never follow the heuristic aliases used for limits and pricing. */
+export async function findModelCatalogTypes(modelIds: readonly string[]) {
+    if (modelIds.length === 0) return [];
+    return db
+        .select({ modelId: llmMetadata.model_id, type: llmMetadata.model_type })
         .from(llmMetadata)
-        .where(eq(llmMetadata.model_id, modelId))
-        .get();
-
-    return result || null;
+        .where(
+            sql`${llmMetadata.model_id} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(modelIds)])}))`
+        )
+        .all();
 }
 
 /**
@@ -198,20 +193,4 @@ export async function findModelPricing(rawModelId: string): Promise<ModelPricing
         currency: best.currency ?? 'USD',
         tiers: parseCostTiers(best.tiers),
     };
-}
-
-/** 统计已入库的定价条目数（用于设置页展示覆盖情况） */
-export async function countPricedModels(): Promise<number> {
-    const result = await db
-        .select({ count: count() })
-        .from(llmMetadata)
-        .where(
-            and(
-                isNotNull(llmMetadata.input_cost_per_million),
-                isNotNull(llmMetadata.output_cost_per_million)
-            )
-        )
-        .get();
-
-    return result?.count ?? 0;
 }

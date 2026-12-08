@@ -41,6 +41,45 @@ describe('user sees a provider stream turned into answer chunks', () => {
         ).toEqual([{ content: '', done: false, textState: state }]);
     });
 
+    it.each(['start', 'end'] as const)(
+        'user keeps the provider text phase on the %s boundary',
+        (state) => {
+            const processor = createAiSdkStreamProcessor();
+            expect(
+                processor.consumePart({
+                    type: state === 'start' ? 'text-start' : 'text-end',
+                    id: 'text-1',
+                    providerMetadata: {
+                        openai: {
+                            itemId: 'msg-1',
+                            phase: 'final_answer',
+                        },
+                    },
+                })
+            ).toEqual([
+                {
+                    content: '',
+                    done: false,
+                    textState: state,
+                    textPhase: 'final_answer',
+                },
+            ]);
+        }
+    );
+
+    it('user ignores a provider phase outside the known text phases', () => {
+        const processor = createAiSdkStreamProcessor();
+        expect(
+            processor.consumePart({
+                type: 'text-start',
+                id: 'text-1',
+                providerMetadata: {
+                    openai: { itemId: 'msg-1', phase: 'thinking' },
+                },
+            })
+        ).toEqual([{ content: '', done: false, textState: 'start' }]);
+    });
+
     it('user keeps a streamed tool call when the final event omits the tool name', () => {
         const processor = createAiSdkStreamProcessor();
 

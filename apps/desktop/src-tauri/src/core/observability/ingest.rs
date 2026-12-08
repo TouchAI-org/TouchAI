@@ -11,7 +11,7 @@ use log::Level;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::core::mcp::redact::{looks_like_secret_value, redact_url};
+use crate::core::mcp::redact::{is_url_like, looks_like_secret_value, redact_url};
 
 use super::format::{escape_value, OBS_TARGET};
 
@@ -367,21 +367,6 @@ fn split_wrapping_punctuation(token: &str) -> (&str, &str, &str) {
         .unwrap_or(start);
 
     (&token[..start], &token[start..end], &token[end..])
-}
-
-fn is_url_like(token: &str) -> bool {
-    let Some((scheme, rest)) = token.split_once("://") else {
-        return false;
-    };
-
-    !rest.is_empty()
-        && scheme
-            .chars()
-            .next()
-            .is_some_and(|character| character.is_ascii_alphabetic())
-        && scheme.chars().all(|character| {
-            character.is_ascii_alphanumeric() || matches!(character, '+' | '.' | '-')
-        })
 }
 
 fn truncate(value: &str, max_bytes: usize) -> String {

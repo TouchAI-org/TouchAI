@@ -18,6 +18,52 @@ const summary = {
 };
 
 describe('user manages application storage', () => {
+    it('user publishes only the supplied byte view and retains a Unicode source alias across native IPC', async () => {
+        const bytes = new Uint8Array([99, 0, 128, 255, 98]).subarray(1, 4);
+        const result = { hash: 'original-hash', path: '/cache/original', size: 3 };
+        mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
+            expect(payload).toEqual({
+                input: {
+                    attachmentType: 'image',
+                    aliasSourcePath: '/cache/截图.png',
+                    data: 'AID/',
+                },
+            });
+            return result;
+        });
+        await expect(
+            storage.publishAttachmentBytes('image', bytes, '/cache/截图.png')
+        ).resolves.toEqual(result);
+    });
+
+    it('user cannot publish bytes after native storage refuses and receives the original error', async () => {
+        mockTauriCommand('storage_publish_attachment_bytes', () => {
+            throw new Error('storage_corrupt_attachment');
+        });
+        await expect(storage.publishAttachmentBytes('file', new Uint8Array([1]))).rejects.toThrow(
+            'storage_corrupt_attachment'
+        );
+    });
+
+    it('user given too many bytes when publishing then gets a size error before any native write', async () => {
+        await expect(
+            storage.publishAttachmentBytes('image', new Uint8Array(50 * 1024 * 1024 + 1))
+        ).rejects.toThrow('storage_payload_too_large');
+        expect(getLastTauriInvokeCall('storage_publish_attachment_bytes')).toBeUndefined();
+    });
+
+    it('user given an empty file when publishing then retains its empty contents', async () => {
+        mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
+            expect(payload).toEqual({
+                input: { attachmentType: 'file', data: '', aliasSourcePath: undefined },
+            });
+            return { hash: 'empty', path: '/cache/empty', size: 0 };
+        });
+        await expect(
+            storage.publishAttachmentBytes('file', new Uint8Array())
+        ).resolves.toMatchObject({ size: 0 });
+    });
+
     it('user adjusts unused files then sends their compact scope and exclusions without expanding deletion to the whole category', async () => {
         mockTauriCommand('storage_cleanup_selected', { removedFiles: 1, summary });
         const selection = {

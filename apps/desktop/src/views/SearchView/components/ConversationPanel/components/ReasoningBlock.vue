@@ -2,8 +2,8 @@
 
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
-    import { useMotion } from '@composables/useMotion';
-    import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+    import { useVisibleClock } from '@composables/useVisibleClock';
+    import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 
     import { t } from '@/i18n';
 
@@ -17,14 +17,12 @@
     }>();
 
     const contentId = useId();
-    const { windowVisible } = useMotion();
     const preview = computed(() => buildReasoningPreview(props.content));
     const reasoningContentRef = ref<HTMLElement | null>(null);
     const isExpanded = ref(props.isStreaming);
-    const now = ref(Date.now());
+    const now = useVisibleClock(() => props.isStreaming, 1000);
     const fallbackStartedAt = ref(props.startedAt ?? now.value);
     const shouldFollowContent = ref(true);
-    let elapsedTimer: ReturnType<typeof setInterval> | null = null;
     let isSyncingScroll = false;
 
     const hasWallClockDuration = computed(
@@ -44,45 +42,6 @@
     const label = computed(() =>
         t(props.isStreaming ? 'assistant.reasoning.thinking' : 'assistant.reasoning.completed')
     );
-
-    function stopElapsedTimer() {
-        if (elapsedTimer !== null) {
-            clearInterval(elapsedTimer);
-            elapsedTimer = null;
-        }
-    }
-
-    /** 窗口隐藏时不需要逐秒刷新展示文本；恢复可见时按时间戳重算即可。 */
-    function isDocumentHidden(): boolean {
-        return !windowVisible.value || document.visibilityState === 'hidden';
-    }
-
-    function updateElapsed() {
-        now.value = Date.now();
-    }
-
-    function startElapsedTimer() {
-        stopElapsedTimer();
-        updateElapsed();
-        if (props.isStreaming && !isDocumentHidden()) {
-            elapsedTimer = setInterval(updateElapsed, 1000);
-        }
-    }
-
-    function handleVisibilityChange() {
-        if (!props.isStreaming) {
-            return;
-        }
-
-        if (isDocumentHidden()) {
-            stopElapsedTimer();
-            return;
-        }
-
-        startElapsedTimer();
-    }
-
-    watch(windowVisible, handleVisibilityChange);
 
     function isScrolledToBottom(element: HTMLElement): boolean {
         return element.scrollHeight - element.scrollTop - element.clientHeight <= 8;
@@ -149,7 +108,6 @@
                 fallbackStartedAt.value = startedAt;
             }
             isExpanded.value = streaming;
-            startElapsedTimer();
             void syncExpandedContent();
         },
         { immediate: true }
@@ -165,13 +123,7 @@
     );
 
     onMounted(() => {
-        document.addEventListener('visibilitychange', handleVisibilityChange);
         void syncExpandedContent();
-    });
-
-    onUnmounted(() => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        stopElapsedTimer();
     });
 </script>
 
@@ -251,8 +203,7 @@
         padding: 0.25rem 0.375rem;
         color: var(--color-gray-500);
         font-family: var(--font-serif), serif;
-        /* Match the 0.9em tool-call log verb in the surrounding 15px message. */
-        font-size: 0.9em;
+        font-size: var(--text-message-meta);
         font-weight: 400;
         line-height: 1.5;
         text-align: left;

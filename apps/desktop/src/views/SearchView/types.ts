@@ -1,5 +1,5 @@
 import type { SessionTaskStatus } from '@/app/api/agent/contracts';
-import type { InputHistorySnapshot, SessionMessage } from '@/app/api/agent/history';
+import type { InputHistorySnapshot } from '@/app/api/agent/history';
 import type { SessionListItem } from '@/app/api/agent/sessions';
 import type { Index } from '@/app/api/attachments/presentation';
 import type { ModelOption } from '@/app/api/models/selection';
@@ -7,11 +7,7 @@ import type { QuickShortcutItem } from '@/app/api/search/queries';
 import type { SearchActivationContext } from '@/app/api/search/queries';
 import type { SelectedSkill } from '@/app/api/skills/catalog';
 
-import type {
-    SearchCursorContext,
-    SearchModelDropdownState,
-    SearchModelOverride,
-} from './components/SearchBar/types';
+import type { SearchModelOverride } from './components/SearchBar/types';
 
 export type {
     SearchCursorContext,
@@ -142,14 +138,6 @@ export interface SearchDraftState {
     queryText: string;
     attachments: Index[];
     modelOverride: SearchModelOverride;
-}
-
-export interface SearchViewContext {
-    draft: SearchDraftState;
-    quickSearchOpen: boolean;
-    cursor: SearchCursorContext;
-    modelDropdown: SearchModelDropdownState;
-    sessionHistory: SessionMessage[];
 }
 
 export interface ModelDropdownItem {

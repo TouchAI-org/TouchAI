@@ -20,11 +20,11 @@ const testDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(testDirectory, '../../..');
 const shardCheckerPath = resolve(repositoryRoot, '.github/scripts/assert-frontend-shards.mjs');
 
-const checkoutAction = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
-const pnpmAction = 'pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413';
-const nodeAction = 'actions/setup-node@820762786026740c76f36085b0efc47a31fe5020';
-const uploadAction = 'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a';
-const downloadAction = 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333';
+const checkoutAction = 'actions/checkout';
+const pnpmAction = 'pnpm/action-setup';
+const nodeAction = 'actions/setup-node';
+const uploadAction = 'actions/upload-artifact';
+const downloadAction = 'actions/download-artifact';
 const shardJobId = 'frontend-test-shards';
 const aggregateJobId = 'frontend-tests';
 
@@ -146,7 +146,13 @@ function step(jobValue: DispatchableJob, name: string) {
 }
 
 function actionStep(jobValue: DispatchableJob, action: string) {
-    return jobValue.steps.find((candidate) => candidate.uses === action);
+    const selected = jobValue.steps.find((candidate) => candidate.uses?.startsWith(`${action}@`));
+
+    if (selected) {
+        expect(selected.uses?.slice(action.length + 1)).toMatch(/^[a-f0-9]{40}$/);
+    }
+
+    return selected;
 }
 
 function normalizedCommand(runValue: string | undefined) {
@@ -170,8 +176,9 @@ function source(value: unknown, label: string) {
 }
 
 function stepIndex(jobValue: DispatchableJob, actionOrName: string) {
+    const action = actionStep(jobValue, actionOrName);
     const selected = jobValue.steps.findIndex(
-        (candidate) => candidate.uses === actionOrName || candidate.name === actionOrName
+        (candidate) => candidate === action || candidate.name === actionOrName
     );
 
     if (selected < 0) {

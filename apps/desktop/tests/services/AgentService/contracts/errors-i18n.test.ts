@@ -1,4 +1,5 @@
 import { createCompatibleProvider } from '@tests/utils/provider';
+import { AiError as ModelError, AiErrorCode as ModelErrorCode } from '@touchai/models/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
@@ -32,6 +33,14 @@ describe('user reads request failures in their own language', () => {
         const error = new AiError(AiErrorCode.API_ERROR, undefined, 'provider raw payload');
 
         expect(error.getDisplayMessage()).toBe('provider raw payload');
+    });
+
+    it('user sees an explanation when the current Desktop cannot display native model output', () => {
+        setLocale('en-US');
+        const error = AiError.fromError(new ModelError(ModelErrorCode.UNSUPPORTED_OUTPUT));
+        expect(error.getDisplayMessage()).toBe(
+            'This version of TouchAI cannot display this model output.'
+        );
     });
 
     it('user sees an unsupported-endpoint failure explained for an input the model cannot take', () => {

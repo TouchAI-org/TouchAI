@@ -309,3 +309,55 @@ describe('a saved conversation is replayed to the model', () => {
         expect(await loadSessionTransportMessages({})).toEqual([]);
     });
 });
+
+describe('ordered assistant originals in a reopened database', () => {
+    afterEach(closeTestDatabases);
+    it('user reopens a mixed reply and the original reference stays between the two text parts', async () => {
+        database = openMigratedDatabase();
+        routeQueriesTo(database);
+        const hash = 'a'.repeat(64);
+        const name = 'image-12345678-1234-4123-8123-123456789abc.png';
+        database.exec(
+            "INSERT INTO sessions(id,session_id,title,model) VALUES(1,'mixed','Mixed','fixture')"
+        );
+        database
+            .prepare(
+                "INSERT INTO attachments(id,hash,type,original_name,origin_path,mime_type,size) VALUES(4,?,'image',?,?,'image/png',10)"
+            )
+            .run(hash, name, name);
+        storeRows([
+            createMessageRow({
+                id: 10,
+                role: 'assistant',
+                parts: [
+                    createMessagePart({
+                        id: 1,
+                        message_id: 10,
+                        type: 'text',
+                        content: 'left',
+                        sort_order: 0,
+                    }),
+                    createMessagePart({
+                        id: 2,
+                        message_id: 10,
+                        type: 'attachment',
+                        data: JSON.stringify({ attachmentId: 4, originPath: name }),
+                        sort_order: 1,
+                    }),
+                    createMessagePart({
+                        id: 3,
+                        message_id: 10,
+                        type: 'text',
+                        content: 'right',
+                        sort_order: 2,
+                    }),
+                ],
+            }),
+        ]);
+        expect((await loadSessionTransportMessages({ sessionId: 1 }))[0]?.content).toEqual([
+            { type: 'text', text: 'left' },
+            { type: 'asset', asset: { key: `4:${hash}`, name, mediaType: 'image/png', size: 10 } },
+            { type: 'text', text: 'right' },
+        ]);
+    });
+});

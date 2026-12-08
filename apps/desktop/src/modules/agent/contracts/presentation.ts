@@ -1,6 +1,8 @@
+import type { AiTextPhase } from '@touchai/models/contracts';
+
 import type { WebSearchSource } from './sources';
 
-export type { AiToolCall, AiToolCallDelta } from '@touchai/models/contracts';
+export type { AiTextPhase, AiToolCall, AiToolCallDelta } from '@touchai/models/contracts';
 
 export type ToolExecutionSource = 'mcp' | 'builtin';
 
@@ -93,10 +95,12 @@ export interface ConversationPresentation {
 }
 
 export interface AgentPresentationChunk {
+    asset?: { id: string; reference: import('@touchai/models/contracts').ModelAssetReference };
     content: string;
     reasoning?: string;
     reasoningState?: 'start' | 'end';
     textState?: 'start' | 'end';
+    textPhase?: AiTextPhase;
     done: boolean;
     toolBoundary?: boolean;
     toolEvent?: ToolEvent;

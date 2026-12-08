@@ -163,9 +163,6 @@
 [role='status'].animate-spin {
     animation-duration: var(--motion-spinner-cycle);
 }
-.t-rotate-indicator {
-    transition: transform var(--duration-quick) var(--ease-smooth-out);
-}
 .t-toggle-track {
     transition:
         background-color var(--duration-quick) var(--ease-smooth-out),
@@ -184,20 +181,6 @@
    delay: the destination mounts immediately, with only a quiet arrival. */
 .t-page {
     animation: t-page-in var(--duration-fast) var(--ease-smooth-out);
-}
-.t-feedback {
-    animation: t-feedback-in var(--duration-quick) var(--ease-smooth-out);
-}
-.t-icon-enter-active,
-.t-icon-leave-active {
-    transition:
-        opacity var(--duration-quick) var(--ease-in-out),
-        transform var(--duration-quick) var(--ease-smooth-out);
-}
-.t-icon-enter-from,
-.t-icon-leave-to {
-    opacity: 0;
-    transform: scale(var(--scale-large));
 }
 
 .t-fade-enter-active,
@@ -332,14 +315,6 @@
     to {
         opacity: 1;
         transform: translateY(0);
-    }
-}
-@keyframes t-feedback-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
     }
 }
 

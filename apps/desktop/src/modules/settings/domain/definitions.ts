@@ -343,28 +343,6 @@ export function getGeneralSettingEventValue(
     return definition.eventValue(definition.read(source));
 }
 
-export function parseGeneralSettingUpdateValue(
-    key: GeneralSettingKey,
-    value: GeneralSettingValue
-): GeneralSettingFieldValue {
-    return requireGeneralSettingDefinition(key).parseUpdate(value);
-}
-
-export function applyParsedGeneralSettingValue(
-    target: GeneralSettingsData,
-    key: GeneralSettingKey,
-    value: GeneralSettingFieldValue
-): void {
-    requireGeneralSettingDefinition(key).apply(target, value);
-}
-
-export function serializeParsedGeneralSettingValue(
-    key: GeneralSettingKey,
-    value: GeneralSettingFieldValue
-): string {
-    return requireGeneralSettingDefinition(key).serializeValue(value);
-}
-
 function requireGeneralSettingDefinition(key: GeneralSettingKey): GeneralSettingDefinition {
     const definition = getGeneralSettingDefinition(key);
     if (!definition) {
