@@ -56,6 +56,30 @@ afterEach(() => {
 });
 
 describe('user navigates topics across multiple pages', () => {
+    it('user given overlapping search words when reading a matching topic then sees every match without changing the title or preview', async () => {
+        const { wrapper } = openPicker();
+        const data = wrapper.props('data')!;
+        const title = 'TouchAI touchai 中文';
+        const preview = 'Keep TouchAI and touchAI together';
+        await wrapper.setProps({
+            data: {
+                ...data,
+                searchQuery: ' touch AI TOUCH ',
+                sessions: [{ ...data.sessions[0]!, title, last_message_preview: preview }],
+            },
+        });
+        const titleElement = wrapper.get('.history-session-title');
+        const previewElement = wrapper.get('.history-session-preview');
+        expect(titleElement.text()).toBe(title);
+        expect(previewElement.text()).toBe(preview);
+        expect(
+            titleElement.findAll('[data-slot="highlight"]').map((match) => match.text())
+        ).toEqual(['TouchAI', 'touchai']);
+        expect(
+            previewElement.findAll('[data-slot="highlight"]').map((match) => match.text())
+        ).toEqual(['TouchAI', 'touchAI']);
+    });
+
     it('user given a stationary pointer when holding Down then opens the topic reached by the keyboard', async () => {
         const { wrapper, key, onSessionOpen } = openPicker();
         const rows = wrapper.findAll('.history-session-row');

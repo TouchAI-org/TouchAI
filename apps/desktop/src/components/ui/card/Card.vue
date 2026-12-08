@@ -12,12 +12,6 @@
 
     import { cn } from '@/lib/utils';
 
-    /*
-     * The one content surface of the main window.
-     *
-     * Content uses the white fill and a hairline; overlays own elevation.
-     * Nested blocks use the next step of the same warm neutral palette.
-     */
     const cardVariants = cva('min-w-0 text-card-foreground', {
         variants: {
             variant: {
@@ -39,16 +33,10 @@
                 panel: 'rounded-panel',
             },
             interactive: {
-                true: '',
+                true: 'transition-colors hover:bg-card-hover hover:shadow-card-hover',
                 false: '',
             },
         },
-        compoundVariants: [
-            {
-                interactive: true,
-                class: 'transition-colors hover:bg-card-hover hover:shadow-card-hover',
-            },
-        ],
         defaultVariants: {
             variant: 'raised',
             padding: 'normal',

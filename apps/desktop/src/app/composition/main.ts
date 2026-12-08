@@ -36,9 +36,7 @@ import { EventTriggerRegistry, TaskScheduler } from '@/modules/scheduler';
 import type { SettingsApi } from '@/modules/settings/public';
 import { readMcpServerNames } from '@/modules/tools';
 import { recordOperationUsage } from '@/modules/usage';
-import { event as diagnosticEvent, log } from '@/platform/diagnostics';
-import { ATTR } from '@/platform/diagnostics/attributes';
-import { requestFailureAttributes } from '@/platform/diagnostics/errors';
+import { log } from '@/platform/diagnostics';
 import { acquireStorageActivity, retainStoragePaths } from '@/platform/native/storageActivity';
 import { requireMainExecutionHost } from '@/platform/windows/execution';
 import { combineAbortSignals } from '@/utils/abort';
@@ -83,49 +81,19 @@ export function assembleAgentHost(input: MainAgentAssembly) {
                     throw error;
                 }
                 const stop = core.subscribe(task.taskId, observe);
-                const completion = task.completion
-                    .catch((cause: unknown) => {
+                const completion = task.completion.finally(async () => {
+                    stop();
+                    releaseStaged(staged);
+                    try {
+                        await releaseTask(task.taskId);
+                    } catch (error) {
                         try {
-                            const view = core.getTask(task.taskId);
-                            if (view?.status === 'failed') {
-                                const model = view.modelKey
-                                    ? input.sessions.modelSummary(task.taskId, view.modelKey)
-                                    : null;
-                                diagnosticEvent(
-                                    'agent.request.failed',
-                                    {
-                                        ...requestFailureAttributes(cause),
-                                        ...(model
-                                            ? {
-                                                  [ATTR.providerName]: model.providerName.slice(
-                                                      0,
-                                                      256
-                                                  ),
-                                                  [ATTR.requestModel]: model.modelId.slice(0, 256),
-                                              }
-                                            : {}),
-                                    },
-                                    `task=${task.taskId} turn=${view.turnKey ?? 'unavailable'} attempt=${view.attempt}`
-                                );
-                            }
+                            report?.(error);
                         } catch {
-                            /* Diagnostics cannot replace the original rejection. */
+                            /* Passive diagnostics cannot change a committed completion. */
                         }
-                        throw cause;
-                    })
-                    .finally(async () => {
-                        stop();
-                        releaseStaged(staged);
-                        try {
-                            await releaseTask(task.taskId);
-                        } catch (error) {
-                            try {
-                                report?.(error);
-                            } catch {
-                                /* Passive diagnostics cannot change a committed completion. */
-                            }
-                        }
-                    });
+                    }
+                });
                 return { taskId: task.taskId, completion };
             },
             subscribe: core.subscribe,

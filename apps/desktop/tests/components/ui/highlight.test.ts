@@ -30,13 +30,6 @@ describe('user sees a highlighted match', () => {
         }
     });
 
-    it('user given a tinted row when marking a match then sees the same fill-only emphasis', () => {
-        const quiet = mountHighlight({ tone: 'quiet' }).classes();
-        const defaultTone = mountHighlight().classes();
-
-        expect(quiet).toEqual(defaultTone);
-    });
-
     it('user can render a match inside text without breaking the line box', () => {
         const classes = mountHighlight({ as: 'span' }).classes();
 

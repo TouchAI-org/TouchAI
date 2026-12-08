@@ -5,16 +5,12 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { FONT_EXPECTED_SHA256, sha256OfFile } from '../../e2e-tests/e2e-font.js';
+import { createDesktopVitePlugins } from '../../vite.shared-plugins.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)).replaceAll('\\', '/');
 process.chdir(root);
 const require = createRequire(`${root}/package.json`);
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
-const { default: vue } = await import(pathToFileURL(require.resolve('@vitejs/plugin-vue')).href);
-const { default: tailwind } = await import(
-    pathToFileURL(require.resolve('@tailwindcss/vite')).href
-);
-const { default: icons } = await import(pathToFileURL(require.resolve('unplugin-icons/vite')).href);
 const { chromium } = require('@playwright/test');
 const fontPath = process.env.TOUCHAI_LAYOUT_FONT;
 assert.ok(fontPath, 'Set TOUCHAI_LAYOUT_FONT to the local product font');
@@ -47,9 +43,7 @@ const result = await build({
                         : null,
             load: (id) => modules[id] ?? null,
         },
-        icons({ compiler: 'vue3' }),
-        tailwind(),
-        vue(),
+        ...createDesktopVitePlugins(root),
     ],
     resolve: {
         dedupe: ['vue', 'pinia'],

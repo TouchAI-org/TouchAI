@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { FONT_EXPECTED_SHA256, sha256OfFile } from '../../e2e-tests/e2e-font.js';
 import { widgetScrollbarsPlugin } from '../../scripts/widget-scrollbars-plugin.ts';
+import { createDesktopVitePlugins } from '../../vite.shared-plugins.mjs';
 
 // #804: Given real product controls, pointer/keyboard focus must never draw an
 // enclosing outline or ring. Keyboard focus stays visible and controls still work.
@@ -13,11 +14,6 @@ const root = fileURLToPath(new URL('../..', import.meta.url)).replaceAll('\\', '
 process.chdir(root);
 const require = createRequire(`${root}/package.json`);
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
-const { default: vue } = await import(pathToFileURL(require.resolve('@vitejs/plugin-vue')).href);
-const { default: tailwind } = await import(
-    pathToFileURL(require.resolve('@tailwindcss/vite')).href
-);
-const { default: icons } = await import(pathToFileURL(require.resolve('unplugin-icons/vite')).href);
 const { chromium, expect } = require('@playwright/test');
 const outputDirectory = process.env.TOUCHAI_LAYOUT_OUTPUT;
 assert.ok(outputDirectory, 'Set TOUCHAI_LAYOUT_OUTPUT to an existing external scratch location');
@@ -57,10 +53,8 @@ const result = await build({
                 return modules[id] ?? null;
             },
         },
-        icons({ compiler: 'vue3' }),
-        tailwind(),
         widgetScrollbarsPlugin(),
-        vue(),
+        ...createDesktopVitePlugins(root),
     ],
     resolve: {
         dedupe: ['vue', 'motion-v'],
@@ -87,7 +81,6 @@ const browser = await chromium.launch({
     headless: true,
 });
 const reports = [];
-const baseline = process.env.TOUCHAI_FOCUS_BASELINE === '1';
 function noRing(style, name) {
     assert.ok(
         style.outlineStyle === 'none' || style.outlineWidth === '0px',
@@ -501,10 +494,9 @@ try {
                 assert.equal(await checkbox.isChecked(), false);
                 noRing(await styles(checkbox), 'focused unchecked checkbox');
                 await page.screenshot({
-                    path: `${outputDirectory}/focus-${baseline ? 'before' : 'after'}-${width}.png`,
+                    path: `${outputDirectory}/focus-${width}.png`,
                     fullPage: true,
                 });
-                if (baseline) console.log(JSON.stringify({ width, failures }));
                 assert.deepEqual(failures, []);
             } finally {
                 await page.close();
@@ -513,8 +505,5 @@ try {
     }
 } finally {
     await browser.close();
-    await writeFile(
-        `${outputDirectory}/focus-${baseline ? 'before' : 'after'}.json`,
-        JSON.stringify(reports, null, 2)
-    );
+    await writeFile(`${outputDirectory}/focus.json`, JSON.stringify(reports, null, 2));
 }

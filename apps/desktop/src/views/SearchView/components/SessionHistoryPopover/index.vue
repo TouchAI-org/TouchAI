@@ -96,11 +96,7 @@
                                             )"
                                             :key="`title-${session.id}-${index}`"
                                         >
-                                            <Highlight
-                                                v-if="segment.matched"
-                                                as="span"
-                                                tone="quiet"
-                                            >
+                                            <Highlight v-if="segment.matched" as="span">
                                                 {{ segment.text }}
                                             </Highlight>
                                             <template v-else>{{ segment.text }}</template>
@@ -136,7 +132,7 @@
                                         )"
                                         :key="`preview-${session.id}-${index}`"
                                     >
-                                        <Highlight v-if="segment.matched" as="span" tone="quiet">
+                                        <Highlight v-if="segment.matched" as="span">
                                             {{ segment.text }}
                                         </Highlight>
                                         <template v-else>{{ segment.text }}</template>
@@ -161,6 +157,7 @@
 
     import { log } from '@/app/api/diagnostics';
     import { type MessageKey, t } from '@/i18n';
+    import { buildMatchTokens, splitNameByTokens } from '@/utils/searchHighlight';
     import { matchShortcut } from '@/utils/shortcuts';
 
     import type { SessionHistoryData, SessionHistorySessionItem } from '../../types';
@@ -180,11 +177,6 @@
     interface SessionGroup {
         label: string;
         sessions: SessionHistorySessionItem[];
-    }
-
-    interface HighlightSegment {
-        text: string;
-        matched: boolean;
     }
 
     interface SessionStatusMeta {
@@ -261,9 +253,7 @@
     };
 
     // 列表由页面层查询，这里只用已提交的 query 做高亮。
-    const searchTokens = computed(() => {
-        return searchQuery.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    });
+    const searchTokens = computed(() => buildMatchTokens(searchQuery.value));
     const isWaitingForSearchResults = computed(() => {
         // 已有结果时保留旧列表（即使正在检索），避免每敲一个字把列表整体抽掉再填回。
         if (groupedSessions.value.length > 0 && isLoading.value) {
@@ -388,83 +378,15 @@
         }
     }
 
-    function getHighlightedSegments(text: string): HighlightSegment[] {
-        if (!text || searchTokens.value.length === 0) {
-            return [{ text, matched: false }];
-        }
-
-        const normalizedText = text.toLocaleLowerCase();
-        const ranges: Array<{ start: number; end: number }> = [];
-
-        // 先收集并合并命中区间，避免高亮把文本切碎。
-        for (const token of searchTokens.value) {
-            let fromIndex = 0;
-
-            while (fromIndex < normalizedText.length) {
-                const matchIndex = normalizedText.indexOf(token, fromIndex);
-                if (matchIndex === -1) {
-                    break;
-                }
-
-                ranges.push({
-                    start: matchIndex,
-                    end: matchIndex + token.length,
-                });
-                fromIndex = matchIndex + Math.max(token.length, 1);
-            }
-        }
-
-        if (ranges.length === 0) {
-            return [{ text, matched: false }];
-        }
-
-        ranges.sort((left, right) => left.start - right.start || left.end - right.end);
-
-        const mergedRanges: Array<{ start: number; end: number }> = [];
-        for (const range of ranges) {
-            const previousRange = mergedRanges[mergedRanges.length - 1];
-            if (!previousRange || range.start > previousRange.end) {
-                mergedRanges.push({ ...range });
-                continue;
-            }
-
-            previousRange.end = Math.max(previousRange.end, range.end);
-        }
-
-        const segments: HighlightSegment[] = [];
-        let cursor = 0;
-
-        for (const range of mergedRanges) {
-            if (range.start > cursor) {
-                segments.push({
-                    text: text.slice(cursor, range.start),
-                    matched: false,
-                });
-            }
-
-            segments.push({
-                text: text.slice(range.start, range.end),
-                matched: true,
-            });
-            cursor = range.end;
-        }
-
-        if (cursor < text.length) {
-            segments.push({
-                text: text.slice(cursor),
-                matched: false,
-            });
-        }
-
-        return segments.filter((segment) => segment.text.length > 0);
+    function getSessionTitleSegments(session: SessionHistorySessionItem) {
+        return splitNameByTokens(
+            session.title || t('popup.sessionHistory.untitled'),
+            searchTokens.value
+        );
     }
 
-    function getSessionTitleSegments(session: SessionHistorySessionItem): HighlightSegment[] {
-        return getHighlightedSegments(session.title || t('popup.sessionHistory.untitled'));
-    }
-
-    function getSessionPreviewSegments(session: SessionHistorySessionItem): HighlightSegment[] {
-        return getHighlightedSegments(session.last_message_preview ?? '');
+    function getSessionPreviewSegments(session: SessionHistorySessionItem) {
+        return splitNameByTokens(session.last_message_preview ?? '', searchTokens.value);
     }
 
     function resolveSessionRowElement(

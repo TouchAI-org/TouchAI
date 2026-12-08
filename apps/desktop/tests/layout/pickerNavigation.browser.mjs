@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { FONT_EXPECTED_SHA256, sha256OfFile } from '../../e2e-tests/e2e-font.js';
+import { createDesktopVitePlugins } from '../../vite.shared-plugins.mjs';
 
 // Given a long model/topic list, holding an arrow key must keep the current row
 // fully highlighted and visible at the next paint, even beneath a parked pointer.
@@ -17,11 +18,6 @@ assert.equal(sha256OfFile(fontPath), FONT_EXPECTED_SHA256);
 const font = await readFile(fontPath);
 const require = createRequire(`${root}/package.json`);
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
-const { default: vue } = await import(pathToFileURL(require.resolve('@vitejs/plugin-vue')).href);
-const { default: tailwind } = await import(
-    pathToFileURL(require.resolve('@tailwindcss/vite')).href
-);
-const { default: icons } = await import(pathToFileURL(require.resolve('unplugin-icons/vite')).href);
 const { chromium } = require('@playwright/test');
 const fixture = `<script setup>
 import { nextTick, onMounted, ref } from 'vue';
@@ -74,9 +70,7 @@ const built = await build({
             resolveId: (id) => aliases[id] ?? (id.startsWith('picker:') ? id : null),
             load: (id) => modules[id] ?? null,
         },
-        icons({ compiler: 'vue3' }),
-        tailwind(),
-        vue(),
+        ...createDesktopVitePlugins(root),
     ],
     resolve: {
         dedupe: ['vue'],

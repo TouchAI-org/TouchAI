@@ -102,15 +102,9 @@
         if (props.variant === 'tag') {
             return `${tagTones[props.tone]} shadow-badge`;
         }
-        if (props.variant === 'toggle') {
-            return props.active
-                ? (toggleTones[props.tone] ?? toggleTones.neutral)
-                : 'bg-card text-text-tertiary hover:bg-card-hover hover:text-text-primary';
-        }
-        if (props.active) {
-            return 'bg-control text-control-foreground hover:bg-control-hover';
-        }
-        return 'bg-card text-text-tertiary hover:bg-card-hover hover:text-text-primary';
+        return props.active
+            ? toggleTones[props.tone]
+            : 'bg-card text-text-tertiary hover:bg-card-hover hover:text-text-primary';
     });
 
     const delegatedProps = computed(() => {

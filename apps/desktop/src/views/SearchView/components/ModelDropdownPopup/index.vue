@@ -20,7 +20,6 @@
         </div>
 
         <div
-            ref="dropdownListRef"
             class="popover-scrollport flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
             data-dropdown-list
         >
@@ -146,7 +145,6 @@
         );
     }
 
-    /** The product default, marked on the logo instead of with a second badge. */
     function isDefaultModel(model: ModelDropdownItem): boolean {
         return model.modelId === activeModelId.value && model.providerId === activeProviderId.value;
     }
@@ -324,13 +322,6 @@
 </script>
 
 <style scoped>
-    /*
-     * The default model keeps no badge: the mark is a small circle at the logo
-     * position. The logo is clipped by the circle, a scrim covers its lower
-     * half, and the caption sits inside the circle in the product serif. The
-     * column stays vertically centred in the row, so the circle never shifts
-     * the two-line content beside it.
-     */
     /* A fixed 32px leading cell keeps every logo on the same optical centre. */
     .model-logo-cell {
         display: inline-flex;

@@ -11,14 +11,6 @@
 
     import { cn } from '@/lib/utils';
 
-    /*
-     * One status treatment for tool calls, bash panels and resolved approvals.
-     *
-     * The tone names describe the outcome, not the colour, so a failed tool and a
-     * rejected approval cannot end up as two different reds. `appearance="text"`
-     * is for headers that only have room for coloured text; it uses exactly the
-     * same tone map.
-     */
     const statusPillVariants = cva(
         'inline-flex items-center gap-1 whitespace-nowrap font-serif font-medium',
         {
@@ -28,44 +20,39 @@
                     text: 'text-caption leading-tight',
                 },
                 tone: {
-                    running: '',
-                    success: '',
-                    warning: '',
-                    danger: '',
-                    neutral: '',
+                    running: 'text-status-running',
+                    success: 'text-status-success',
+                    warning: 'text-status-warning',
+                    danger: 'text-status-danger',
+                    neutral: 'text-status-neutral',
                 },
             },
             compoundVariants: [
                 {
                     appearance: 'pill',
                     tone: 'running',
-                    class: 'bg-status-running-surface text-status-running',
+                    class: 'bg-status-running-surface',
                 },
                 {
                     appearance: 'pill',
                     tone: 'success',
-                    class: 'bg-status-success-surface text-status-success',
+                    class: 'bg-status-success-surface',
                 },
                 {
                     appearance: 'pill',
                     tone: 'warning',
-                    class: 'bg-status-warning-surface text-status-warning',
+                    class: 'bg-status-warning-surface',
                 },
                 {
                     appearance: 'pill',
                     tone: 'danger',
-                    class: 'bg-status-danger-surface text-status-danger',
+                    class: 'bg-status-danger-surface',
                 },
                 {
                     appearance: 'pill',
                     tone: 'neutral',
-                    class: 'bg-status-neutral-surface text-status-neutral',
+                    class: 'bg-status-neutral-surface',
                 },
-                { appearance: 'text', tone: 'running', class: 'text-status-running' },
-                { appearance: 'text', tone: 'success', class: 'text-status-success' },
-                { appearance: 'text', tone: 'warning', class: 'text-status-warning' },
-                { appearance: 'text', tone: 'danger', class: 'text-status-danger' },
-                { appearance: 'text', tone: 'neutral', class: 'text-status-neutral' },
             ],
             defaultVariants: {
                 appearance: 'pill',
