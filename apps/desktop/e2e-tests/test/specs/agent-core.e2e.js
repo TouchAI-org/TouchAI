@@ -15,20 +15,15 @@ async function send(prompt, answer) {
     await visible(answer);
     await terminal();
 }
-async function choose(label) {
+async function selectAnswer(label) {
     let selected;
-    const armedAt = Date.now() + 500;
     await browser.waitUntil(
         async () => {
             const options = await $$('[data-testid="ask-user-panel"] [role="radio"]');
             for (const option of options) {
                 if ((await option.isDisplayed()) && (await option.getText()).includes(label)) {
                     selected = option;
-                    // The approval panel deliberately ignores activation during its 450ms arm delay.
-                    return (
-                        Date.now() >= armedAt &&
-                        (await option.getAttribute('aria-disabled')) !== 'true'
-                    );
+                    return (await option.getAttribute('aria-disabled')) !== 'true';
                 }
             }
             return false;
@@ -36,7 +31,9 @@ async function choose(label) {
         { timeoutMsg: `The user cannot choose ${label} in the question panel` }
     );
     await selected.click();
-    await $('[data-testid="ask-user-panel"]').waitForExist({ reverse: true });
+    await browser.waitUntil(async () => (await selected.getAttribute('aria-checked')) === 'true', {
+        timeoutMsg: `The question did not select ${label}`,
+    });
 }
 async function lastPromptCalls(prompt) {
     return getAgentFixture().provider.callsFor(prompt);
@@ -149,7 +146,17 @@ describe('user runs the production agent in the native application', () => {
         await submitPrompt('E2E ask a question');
         await visible('Choose an E2E color');
         assert.equal((await lastPromptCalls('E2E ask a question')).length, 1);
-        await choose('Teal');
+        await selectAnswer('Teal');
+        assert.equal(
+            (await lastPromptCalls('E2E ask a question')).length,
+            1,
+            'Selecting an answer must wait for the user to finish'
+        );
+        const panel = await $('[data-testid="ask-user-panel"]');
+        const finish = await panel.$('[data-slot="ask-user-continue"]');
+        await finish.waitForEnabled();
+        await finish.click();
+        await panel.waitForExist({ reverse: true });
         await visible('E2E question answered');
         await terminal();
         assert(
@@ -183,10 +190,14 @@ describe('user runs the production agent in the native application', () => {
                 answer: `E2E ${name} answer`,
             });
             await submitPrompt(prompt);
-            await $('[data-testid="ask-user-panel"]').waitForDisplayed();
+            const panel = await $('[data-testid="ask-user-panel"]');
+            await panel.waitForDisplayed();
             assert.equal(readSetting(), previous, 'The setting changed before user approval');
             assert.equal((await lastPromptCalls(prompt)).length, 1);
-            await choose(approved ? '\u6279\u51c6' : '\u62d2\u7edd');
+            const decision = await panel.$(`[data-action="${approved ? 'approve' : 'reject'}"]`);
+            await decision.waitForEnabled();
+            await decision.click();
+            await panel.waitForExist({ reverse: true });
             await visible(`E2E ${name} answer`);
             await terminal();
             assert.equal(readSetting(), approved ? String(requested) : previous);
@@ -234,10 +245,16 @@ describe('user runs the production agent in the native application', () => {
             )[0].count,
             0
         );
-        assert.equal(
-            fixture.query("SELECT COUNT(*) AS count FROM session_turns WHERE status='cancelled'")[0]
-                .count,
-            1
+        assert.deepEqual(
+            fixture
+                .query(
+                    `SELECT turn.status FROM session_turns AS turn
+                     JOIN message_parts AS part ON part.message_id = turn.prompt_message_id
+                     WHERE part.type = 'text' AND part.content = ?`,
+                    'E2E cancel request'
+                )
+                .map((turn) => turn.status),
+            ['cancelled']
         );
     });
     it('user given saved history when restarting and reopening the conversation retains its answer and next-turn context', async () => {
