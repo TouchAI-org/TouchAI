@@ -194,6 +194,7 @@ async fn user_runs_bundled_rg_with_full_cli_options_through_each_installed_unix_
             fixture.path(),
         );
         input.shell = Some(shell);
+        input.timeout_ms = None;
         let result = execute_bash(input, &BashExecutionRegistry::new(), None)
             .await
             .unwrap();
