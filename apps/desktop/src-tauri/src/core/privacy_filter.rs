@@ -817,8 +817,10 @@ impl LocalPrivacyModel {
             ..Default::default()
         }));
 
+        // rc.15 requires an explicit process environment for every session.
+        let environment = ort::init().build().map_err(|error| error.to_string())?;
         // The published INT8 graph uses ONNX Runtime's QAttention operator.
-        let session = Session::builder()
+        let session = Session::builder(&environment)
             .map_err(|error| error.to_string())?
             .with_intra_threads(inference_threads())
             .map_err(|error| error.to_string())?
