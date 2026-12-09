@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { withScreenshotLayout } from './fixtures/screenshot-layout';
+import { prepareScreenshot } from './fixtures/screenshot-layout';
 
 /**
  * Visual tests for the component primitives.
@@ -113,13 +113,14 @@ test.describe('user reviews component primitives', () => {
                             '[data-markstream-code-block]:visible:not([data-markstream-enhanced="true"])'
                         )
                     ).toHaveCount(0);
+                    const screenshotOptions = await prepareScreenshot(target);
                     // Soft, so one moved baseline does not abort the loop and hide every later
                     // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
                     // request with two regressions reported only the first — the second went
                     // unmentioned until the first was fixed.
-                    await withScreenshotLayout(target, () =>
-                        expect.soft(target).toHaveScreenshot(`${story.id}.png`)
-                    );
+                    await expect
+                        .soft(target)
+                        .toHaveScreenshot(`${story.id}.png`, screenshotOptions);
                 },
                 { timeout: 15_000 }
             );
