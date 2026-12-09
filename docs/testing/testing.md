@@ -74,6 +74,10 @@ set `TOUCHAI_STARTUP_TEST_BINARY` to the built executable and run
 `node --test apps/desktop/e2e-tests/startup-failure.test.js` from the repository root. Keep `TEMP`
 and `TMP` under the task's external scratch directory so the fixture does not use real app data.
 
+Each desktop E2E worker gets its own Tauri and native WebDriver ports. The runner waits for the
+native driver's `/status` response through Tauri before it opens a session. To check these rules
+without a desktop build, run `node --test apps/desktop/e2e-tests/wdio.driver.test.js`.
+
 CI runs both coverage gates on every desktop change: frontend in `frontend-tests`, Rust in `rust-coverage`. Each publishes a table to the step summary, and each failure blocks the required `CI Required` check.
 
 ## Coverage

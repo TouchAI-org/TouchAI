@@ -1,6 +1,5 @@
 import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -9,6 +8,7 @@ import { provisionFontForAppRoot } from './e2e-font.js';
 import { createAgentFixture } from './test/support/agent-fixture.js';
 import { useIsolatedGlobalShortcut, waitForE2eBridge } from './test/support/desktop.js';
 import { SKILL_FIXTURE_CONTENT, SKILL_FIXTURE_NAME } from './test/support/fixtures.js';
+import { allocateE2eDriverPorts, E2E_DRIVER_HOST, waitForE2eDriver } from './wdio.driver.js';
 import {
     resolveE2eAppBinaryPath,
     resolveE2eRuntimeDirectory,
@@ -61,21 +61,25 @@ function assertBuiltAppExists() {
     return appBinaryPath;
 }
 
-function assertFailedStartupExits() {
-    const result = spawnSync(process.execPath, ['--test', 'startup-failure.test.js'], {
-        cwd: __dirname,
-        stdio: 'inherit',
-        env: {
-            ...process.env,
-            TOUCHAI_STARTUP_TEST_BINARY: assertBuiltAppExists(),
-            TEMP: resolveTempDirectory(),
-            TMP: resolveTempDirectory(),
-        },
-    });
+function assertE2ePreflight() {
+    const result = spawnSync(
+        process.execPath,
+        ['--test', 'startup-failure.test.js', 'wdio.driver.test.js'],
+        {
+            cwd: __dirname,
+            stdio: 'inherit',
+            env: {
+                ...process.env,
+                TOUCHAI_STARTUP_TEST_BINARY: assertBuiltAppExists(),
+                TEMP: resolveTempDirectory(),
+                TMP: resolveTempDirectory(),
+            },
+        }
+    );
     if (result.error || result.status !== 0) {
         // WDIO can swallow onPrepare errors and still exit successfully. Terminate
         // the runner directly so this preflight failure always blocks the E2E gate.
-        console.error('The startup-failure regression test failed. Check the output above.');
+        console.error('Desktop E2E preflight failed. Check the output above.');
         process.exit(typeof result.status === 'number' ? result.status || 1 : 1);
     }
 }
@@ -154,32 +158,6 @@ function closeTauriDriver() {
     tauriDriver?.kill();
 }
 
-async function waitForDriverServer(port, timeoutMs = 15000) {
-    const startedAt = Date.now();
-
-    while (Date.now() - startedAt < timeoutMs) {
-        const connected = await new Promise((resolve) => {
-            const socket = net.createConnection({ host: '127.0.0.1', port }, () => {
-                socket.end();
-                resolve(true);
-            });
-
-            socket.on('error', () => {
-                socket.destroy();
-                resolve(false);
-            });
-        });
-
-        if (connected) {
-            return;
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-
-    throw new Error(`tauri-driver did not start listening on port ${port} within ${timeoutMs}ms.`);
-}
-
 function registerShutdownCleanup(handler) {
     const cleanup = () => {
         try {
@@ -201,8 +179,7 @@ registerShutdownCleanup(() => {
 });
 
 export const config = {
-    host: '127.0.0.1',
-    port: 4444,
+    hostname: E2E_DRIVER_HOST,
     specs: [
         [
             path.join(__dirname, 'test/specs/app-start.e2e.js'),
@@ -298,7 +275,7 @@ export const config = {
             }
             fs.mkdirSync(runtimeRoot, { recursive: true });
             assertBuiltAppExists();
-            assertFailedStartupExits();
+            assertE2ePreflight();
             return;
         }
 
@@ -325,9 +302,9 @@ export const config = {
         }
 
         assertBuiltAppExists();
-        assertFailedStartupExits();
+        assertE2ePreflight();
     },
-    beforeSession: async (_config, _capabilities, specs) => {
+    beforeSession: async (workerConfig, _capabilities, specs) => {
         assertBuiltAppExists();
         exitRequested = false;
 
@@ -366,9 +343,18 @@ export const config = {
             cacheDirectory: path.resolve(resolveCargoTargetDirectory(), 'e2e-font-cache'),
         });
 
-        const driverArgs = nativeDriverPath ? ['--native-driver', nativeDriverPath] : [];
         const webviewUserDataFolder = path.resolve(sessionRuntimePath, 'webview2-user-data');
         fs.mkdirSync(webviewUserDataFolder, { recursive: true });
+
+        const { port, nativePort } = await allocateE2eDriverPorts();
+        workerConfig.port = port;
+        const driverArgs = [
+            '--port',
+            String(port),
+            '--native-port',
+            String(nativePort),
+            ...(nativeDriverPath ? ['--native-driver', nativeDriverPath] : []),
+        ];
 
         // TouchAI.exe must be the application process msedgedriver attaches to.
         // Pass E2E env through tauri-driver so the app inherits TOUCHAI_E2E and
@@ -405,7 +391,12 @@ export const config = {
             }
         });
 
-        await waitForDriverServer(4444);
+        try {
+            await waitForE2eDriver(port);
+        } catch (error) {
+            console.error(`Could not start tauri-driver with native port ${nativePort}:`, error);
+            process.exit(1);
+        }
     },
     before: async () => {
         await waitForE2eBridge();
