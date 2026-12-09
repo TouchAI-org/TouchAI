@@ -22,9 +22,10 @@
         inputArea = ref(null),
         pickerContainer = ref(null);
     const viewReady = ref(false),
+        conversationStartedCompact = ref(false),
         sessionHistory = ref([]),
         isLoading = ref(false),
-        searchWindowDefaultSize = ref({ width: 750, height: 60 });
+        searchWindowDefaultSize = ref({ width: window.probeWidth, height: 60 });
     const quickSearchOpen = ref(false),
         skillAutocompleteOpen = ref(false),
         quickSearchHandoff = ref(false),
@@ -35,7 +36,8 @@
         fileSearchEnabled = ref(true),
         skillPickerMaxHeight = ref(420),
         filePickerMaxHeight = ref(420),
-        activeOverlay = ref('none');
+        activeOverlay = ref('none'),
+        askUserArea = ref(null);
     const quickSearchRevealPhase = ref('idle'),
         askUserStore = useAskUserStore();
     const floatingPicker = computed(
@@ -46,6 +48,8 @@
         cardHeight: cardPixelHeight,
         measurementHold: surfaceMeasurementHold,
         fillConversationAvailableHeight,
+        autoCollapseContentHeight,
+        askUserMaxHeight,
         isMaximized,
         effectiveWindowMaximized,
         settledWindowMaximized,
@@ -79,6 +83,7 @@
     /* __SURFACE_STYLE__ */
     /* __CONTENT_STYLES__ */
     /* __MEASURE_CONTENT__ */
+    /* __CONVERSATION_RESIZE__ */
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const message = {
@@ -118,8 +123,66 @@
         };
     };
     window.probe = {
+        async outputGrowth() {
+            const thought = {
+                id: 'reasoning', type: 'reasoning', isStreaming: true,
+                content: 'Checking the input.\n'.repeat(6).trim(),
+            };
+            const toolCall = {
+                id: 'shell', name: 'Bash', namespacedName: 'builtin__bash', source: 'builtin',
+                arguments: { command: 'echo result' }, status: 'executing',
+                result: 'Shell: bash\n\n' + 'result\n'.repeat(32),
+            };
+            const shell = { id: 'command', type: 'tool_call', toolCall };
+            const answer = { id: 'answer', type: 'text', content: 'Answer line\n'.repeat(45) };
+            const snapshot = () => ({
+                height: read().card,
+                width: searchViewCard.value.getBoundingClientRect().width,
+                open: [...document.querySelectorAll('.reasoning-trigger, .tool-call-bash-wrapper .tool-call-log-button')]
+                    .map(el => el.ariaExpanded === 'true'),
+            });
+            const show = async (parts) => {
+                sessionHistory.value = [user, { ...message, parts }];
+                await pause(700);
+                return snapshot();
+            };
+            conversationStartedCompact.value = true;
+            const short = await show([thought]);
+            const done = { ...thought, isStreaming: false };
+            const shortDone = await show([done]);
+            const tall = await show([done, shell]);
+            const finishedShell = { ...shell, toolCall: { ...toolCall, status: 'completed' } };
+            const bothDone = await show([done, finishedShell]);
+            let sample = true;
+            const heights = [];
+            const frame = () => {
+                heights.push(read().card);
+                if (sample) requestAnimationFrame(frame);
+            };
+            frame();
+            const full = await show([done, finishedShell, answer]);
+            sample = false;
+            const minimumDuringFold = Math.min(...heights);
+
+            // A single large chunk can finish the thought and fill the window in one render.
+            sessionHistory.value = [];
+            await nextTick();
+            await resize.resetSearchWindowBounds();
+            const beforeBurst = await show([thought]);
+            let heightAtFold = null;
+            const trigger = document.querySelector('.reasoning-trigger');
+            const observer = new MutationObserver(() => {
+                if (trigger.ariaExpanded === 'false') heightAtFold = read().card;
+            });
+            observer.observe(trigger, { attributes: true, attributeFilter: ['aria-expanded'] });
+            const afterBurst = await show([done, answer]);
+            observer.disconnect();
+            conversationStartedCompact.value = false;
+            return { short, shortDone, tall, bothDone, full, minimumDuringFold, beforeBurst, afterBurst, heightAtFold };
+        },
         async approval() {
             const samples = [];
+            let approvedFromKeyboard = false;
             const record = () => {
                 const geometry = read();
                 samples.push({
@@ -138,10 +201,10 @@
                 {
                     callId: 'layout-approval',
                     title: 'Run shell command',
-                    command: 'ls -la',
+                    command: Array.from({ length: 12 }, (_, index) => `echo "Line ${index + 1}"`).join('\n'),
                     keyboardApproveDelayMs: 0,
                 },
-                () => {}
+                (approved) => { approvedFromKeyboard = approved; }
             );
             await nextTick();
             await nextTick();
@@ -149,15 +212,22 @@
             record();
             await pause(750);
             sampling = false;
-            const focused = document.activeElement?.getAttribute('data-proximity-index') === '0';
             const card = searchViewCard.value.getBoundingClientRect();
             const approval = document
                 .querySelector('[data-testid="ask-user-panel"]')
                 .getBoundingClientRect();
-            const bounds = { top: approval.top - card.top, bottom: approval.bottom - card.bottom };
-            askUserStore.rejectCurrentApproval();
+            const toolbar = document.querySelector('.toolbar-fade-overlay').getBoundingClientRect();
+            const editor = document.querySelector('[data-testid="search-bar"]').getBoundingClientRect();
+            const bounds = {
+                aboveEditor: editor.top - approval.bottom,
+                belowToolbar: approval.top - toolbar.bottom,
+                editorBottom: editor.bottom - card.bottom,
+            };
+            document.activeElement?.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+            );
             await pause(750);
-            return { samples, focused, bounds };
+            return { samples, approvedFromKeyboard, bounds };
         },
         focusConversation() {
             conversationPanel.value.focus();

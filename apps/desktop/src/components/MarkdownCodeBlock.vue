@@ -1,8 +1,12 @@
+<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
-    import { CodeBlockNode, type CodeBlockNodeProps } from 'markstream-vue';
-    import { onUnmounted, ref } from 'vue';
+    import { CodeBlock } from '@components/ui/code-block';
+    import { CopyButton } from '@components/ui/copy-button';
+    import { CodeBlockNode, type CodeBlockNodeProps, type CodeBlockOptions } from 'markstream-vue';
+    import { computed, onUnmounted, ref } from 'vue';
 
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import { log } from '@/app/api/diagnostics';
@@ -20,62 +24,174 @@
             node: CodeBlockNodeProps['node'] & { privacyAnnotations?: PrivacyReviewAnnotation[] };
             showHeader?: boolean;
             showCopyButton?: boolean;
+            showCollapseButton?: boolean;
+            codeBlockOptions?: CodeBlockOptions;
         }>(),
-        { showHeader: true, showCopyButton: true }
+        {
+            showHeader: true,
+            showCopyButton: true,
+            showCollapseButton: true,
+            codeBlockOptions: undefined,
+        }
     );
-    const copied = ref(false);
-    let copyTimer: ReturnType<typeof setTimeout> | undefined;
+    const collapsed = ref(false);
+    const expanded = ref(false);
+    const lineCount = computed(() => props.node.code.split('\n').length);
+    const longCode = computed(() => lineCount.value > 80);
+    const rendererOptions = computed<CodeBlockOptions>(() => ({
+        ...props.codeBlockOptions,
+        // Ordinary code follows the document. Only a labelled long preview is bounded.
+        maxHeight:
+            (longCode.value && !expanded.value ? 40 : lineCount.value + 4) *
+            Number(props.codeBlockOptions?.lineHeight ?? 19),
+    }));
     let disposed = false;
 
-    async function copyCode() {
+    async function copyCode(): Promise<boolean> {
         try {
             await runResultAction('copy_code', () => writeClipboardText(props.node.code));
-            if (disposed) return;
-            copied.value = true;
-            clearTimeout(copyTimer);
-            copyTimer = setTimeout(() => {
-                copied.value = false;
-            }, 1000);
-            notify({ title: 'TouchAI', body: t('common.copied') });
+            if (disposed) return false;
+            return true;
         } catch (error) {
             log.error('[MarkdownCodeBlock] Failed to copy code:', error);
             if (!disposed) notify({ title: 'TouchAI', body: t('common.copyFailed') });
+            return false;
         }
     }
 
     onUnmounted(() => {
         disposed = true;
-        clearTimeout(copyTimer);
     });
 </script>
 
 <template>
-    <div class="relative">
-        <!-- Reserve copy space while retaining markstream's renderer and header controls. -->
+    <div v-if="node.privacyAnnotations?.length" class="relative">
         <MarkdownPrivacyCode
-            v-if="node.privacyAnnotations?.length"
             :node="{ ...node, privacyAnnotations: node.privacyAnnotations }"
             :show-header="showHeader"
         />
-        <CodeBlockNode
-            v-else
-            v-bind="$attrs"
-            class="[&_.code-block-header]:pr-12"
-            :node="node"
-            :show-header="showHeader"
-            :show-copy-button="false"
-        />
-        <Button
+        <CopyButton
             v-if="showHeader && showCopyButton"
-            variant="ghost-neutral"
-            class="absolute top-1.5 right-2"
-            :aria-label="copied ? t('common.copied') : t('common.copy')"
-            @click="copyCode"
-        >
-            <AppIcon :name="copied ? 'check-circle' : 'copy'" class="h-4 w-4" />
-        </Button>
-        <span class="sr-only" role="status" aria-live="polite">
-            {{ copied ? t('common.copied') : '' }}
-        </span>
+            appearance="plain"
+            button-class="absolute top-1.5 right-2"
+            :copy="copyCode"
+            :copy-label="t('common.copy')"
+            :copied-label="t('common.copied')"
+        />
     </div>
+    <CodeBlock
+        v-else
+        variant="block"
+        :language="props.showHeader ? props.node.language?.trim() || 'plain' : ''"
+        class="markdown-code-block"
+        :class="{ 'markdown-code-block--natural': !longCode || expanded }"
+        :style="{ '--code-block-line-digits': node.diff ? undefined : String(lineCount).length }"
+    >
+        <template
+            v-if="props.showHeader && (props.showCopyButton || props.showCollapseButton)"
+            #actions
+        >
+            <div class="code-block__actions">
+                <CopyButton
+                    v-if="props.showCopyButton"
+                    appearance="code"
+                    :copy="copyCode"
+                    :copy-label="t('common.copy')"
+                    :copied-label="t('common.copied')"
+                    icon-class="size-3.5"
+                />
+                <Button
+                    v-if="props.showCollapseButton"
+                    variant="chrome"
+                    size="icon-sm"
+                    :aria-label="
+                        collapsed
+                            ? t('conversation.message.expand')
+                            : t('conversation.message.collapse')
+                    "
+                    :aria-pressed="collapsed"
+                    @click="collapsed = !collapsed"
+                >
+                    <AppIcon
+                        name="chevron-right"
+                        class="code-block__collapse-icon size-3.5"
+                        :class="{ 'code-block__collapse-icon--expanded': !collapsed }"
+                    />
+                </Button>
+            </div>
+        </template>
+
+        <div v-show="!collapsed">
+            <CodeBlockNode
+                v-bind="$attrs"
+                :node="node"
+                :code-block-options="rendererOptions"
+                :show-header="false"
+                :show-copy-button="false"
+            />
+            <div v-if="longCode" class="flex justify-end pt-2">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    :aria-expanded="expanded"
+                    @click="expanded = !expanded"
+                >
+                    {{
+                        expanded
+                            ? t('conversation.message.collapse')
+                            : t('conversation.message.expandMore')
+                    }}
+                </Button>
+            </div>
+        </div>
+    </CodeBlock>
 </template>
+
+<style scoped>
+    /* markstream keeps its own shell; the frame belongs to ui/CodeBlock. */
+    .markdown-code-block :deep(.code-block-container) {
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .markdown-code-block :deep(.code-block-shell-content) {
+        background: transparent !important;
+    }
+
+    .markdown-code-block :deep(.code-block-header) {
+        display: none !important;
+    }
+
+    .markdown-code-block :deep(.code-block-content),
+    .markdown-code-block :deep(.code-editor-container),
+    .markdown-code-block :deep(.stream-diffs-shell),
+    .markdown-code-block :deep(.code-pre-fallback) {
+        padding: 0 !important;
+        background: transparent !important;
+    }
+
+    /* A measured fixed height omits the native horizontal gutter and creates a
+       spurious vertical scrollbar. Natural flow includes that gutter itself. */
+    .markdown-code-block--natural :deep(.code-editor-container) {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+    }
+
+    .code-block__actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .code-block__collapse-icon {
+        transition: transform var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    .code-block__collapse-icon--expanded {
+        transform: rotate(90deg);
+    }
+</style>

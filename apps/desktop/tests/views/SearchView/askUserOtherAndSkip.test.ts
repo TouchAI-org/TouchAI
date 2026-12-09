@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { t } from '@/i18n';
 import AskUserQuestions from '@/views/SearchView/components/AskUser/AskUserQuestions.vue';
 
 type AskUserQuestion = InstanceType<typeof AskUserQuestions>['$props']['questions'][number];
@@ -124,7 +125,9 @@ describe('user skips the question', () => {
     it('user gets the question reported as skipped rather than answered', async () => {
         const wrapper = mountQuestions(twoQuestions);
 
-        const skip = wrapper.findAll('button').find((button) => /skip/i.test(button.text()));
+        const skip = wrapper
+            .findAll('button')
+            .find((button) => button.text().includes(t('askUser.questions.skip')));
         await skip!.trigger('click');
 
         expect(lastAnswers(wrapper)?.q1?.skipped).toBe(true);
@@ -136,7 +139,9 @@ describe('user skips the question', () => {
     it('user gets moved on to the next question after skipping', async () => {
         const wrapper = mountQuestions(twoQuestions);
 
-        const skip = wrapper.findAll('button').find((button) => /skip/i.test(button.text()));
+        const skip = wrapper
+            .findAll('button')
+            .find((button) => button.text().includes(t('askUser.questions.skip')));
         await skip!.trigger('click');
 
         expect(wrapper.emitted('update:currentIndex')?.length).toBeGreaterThan(0);
@@ -147,7 +152,9 @@ describe('user skips the question', () => {
     it('user gets the answers completed when skipping the last question', async () => {
         const wrapper = mountQuestions(twoQuestions, { currentIndex: 1 });
 
-        const skip = wrapper.findAll('button').find((button) => /skip/i.test(button.text()));
+        const skip = wrapper
+            .findAll('button')
+            .find((button) => button.text().includes(t('askUser.questions.skip')));
         await skip!.trigger('click');
 
         expect(wrapper.emitted('complete')).toBeTruthy();
@@ -176,7 +183,7 @@ describe('user continues after choosing several options', () => {
         await wrapper.findAll('[role="checkbox"]')[0]!.trigger('click');
         const next = wrapper
             .findAll('button')
-            .find((button) => /continue|finish|next|done/i.test(button.text()));
+            .find((button) => button.text().includes(t('askUser.questions.finish')));
         expect(next).toBeTruthy();
         await next!.trigger('click');
 
@@ -203,6 +210,7 @@ describe('user answers a question with a controlled index', () => {
         const wrapper = mountQuestions(twoQuestions, { currentIndex: 0 });
 
         await wrapper.findAll('[role="radio"]')[0]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
 
         expect(wrapper.emitted('update:currentIndex')?.[0]?.[0]).toBe(1);
 

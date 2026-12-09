@@ -266,7 +266,6 @@ describe('useSearchPageLifecycle', () => {
         const interactionContext = createSearchInteractionContext();
         const isDragging = ref(false);
         const isPinned = ref(false);
-        const isMaximized = ref(false);
         const syncWindowPinState = vi.fn().mockResolvedValue(false);
 
         const mounted = await mountComposable(() =>
@@ -275,7 +274,6 @@ describe('useSearchPageLifecycle', () => {
                 viewReady: ref(true),
                 isDragging,
                 isPinned,
-                isMaximized,
                 interactionContext,
                 syncWindowPinState,
                 clearSession: vi.fn(),
@@ -604,19 +602,17 @@ describe('useSearchPageLifecycle', () => {
         }
     );
 
-    it.each(['refocus', 'shown', 'unmount', 'pin', 'drag', 'maximize'] as const)(
+    it.each(['refocus', 'shown', 'unmount', 'pin', 'drag'] as const)(
         'ignores a pending interaction-end hide after %s',
         async (action) => {
             const isDragging = ref(false);
             const isPinned = ref(false);
-            const isMaximized = ref(false);
             const mounted = await mountComposable(() =>
                 useSearchPageLifecycle({
                     controller: createController() as never,
                     viewReady: ref(true),
                     isDragging,
                     isPinned,
-                    isMaximized,
                     interactionContext: createSearchInteractionContext(),
                     syncWindowPinState: vi.fn().mockResolvedValue(false),
                     clearSession: vi.fn(),
@@ -641,7 +637,6 @@ describe('useSearchPageLifecycle', () => {
             else if (action === 'unmount') mounted.unmount();
             else if (action === 'pin') isPinned.value = true;
             else if (action === 'drag') isDragging.value = true;
-            else isMaximized.value = true;
             finishPolicy();
             await flushLifecycle();
             if (action !== 'unmount') mounted.unmount();
@@ -661,7 +656,6 @@ describe('useSearchPageLifecycle', () => {
                 viewReady: ref(true),
                 isDragging,
                 isPinned: ref(false),
-                isMaximized: ref(false),
                 interactionContext,
                 syncWindowPinState: vi.fn().mockResolvedValue(false),
                 clearSession: vi.fn(),
@@ -860,6 +854,45 @@ describe('useSearchPageLifecycle', () => {
 
         expect(currentWindowMock.isFocused).toHaveBeenCalledTimes(1);
         expect(reconcileSearchOverlays).not.toHaveBeenCalled();
+
+        documentHasFocus.mockRestore();
+        mounted.unmount();
+    });
+
+    it('user sees the search surface hide once a blur deferred by surface animation settles', async () => {
+        const controller = createController();
+        const interactionContext = createSearchInteractionContext();
+        const isSurfaceTransitioning = ref(true);
+        const documentHasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+        const mounted = await mountComposable(() =>
+            useSearchPageLifecycle({
+                controller: controller as never,
+                viewReady: ref(true),
+                isDragging: ref(false),
+                isPinned: ref(false),
+                isSurfaceTransitioning,
+                interactionContext,
+                syncWindowPinState: vi.fn().mockResolvedValue(false),
+                clearSession: vi.fn(),
+            })
+        );
+
+        await flushLifecycle();
+        nativeMock.window.reconcileSearchWindowBlur.mockClear();
+
+        window.dispatchEvent(new Event('blur'));
+        await vi.advanceTimersByTimeAsync(50);
+        await flushLifecycle();
+
+        expect(nativeMock.window.reconcileSearchWindowBlur).not.toHaveBeenCalled();
+
+        isSurfaceTransitioning.value = false;
+        await flushLifecycle();
+        await vi.advanceTimersByTimeAsync(50);
+        await flushLifecycle();
+
+        expect(nativeMock.window.reconcileSearchWindowBlur).toHaveBeenCalledTimes(1);
 
         documentHasFocus.mockRestore();
         mounted.unmount();

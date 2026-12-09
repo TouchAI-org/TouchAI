@@ -175,6 +175,10 @@ vi.mock('@/views/SearchView/components/SearchBar/utils/tiptap', () => ({
     DEFAULT_PLACEHOLDER_KEY: 'search.placeholder',
     createSearchEditorExtensions: createSearchEditorExtensionsMock,
     findSearchTagChip: vi.fn(() => null),
+    focusEditor: (editor: MockEditorInstance, position?: 'end') => {
+        if (position) editor.commands.focus(position);
+        else editor.view.dom.focus();
+    },
     getEditorJSON: vi.fn((editor: MockEditorInstance) => ({ type: 'doc', text: editor.__text })),
     getEditorText: getEditorTextMock,
     handleEditorClick: handleEditorClickMock,
@@ -620,7 +624,7 @@ describe('when the app language changes while the search bar is open', () => {
         expect(editor.view.dom.querySelectorAll('[data-placeholder]').length).toBe(1);
         expect(
             editor.view.dom.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')
-        ).toBe("Write what you're thinking... Use / or $ to search skills, @ to search files");
+        ).toBe('Search files or ask AI…');
 
         unmount();
     });

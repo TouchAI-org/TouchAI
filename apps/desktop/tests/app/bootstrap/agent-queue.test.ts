@@ -18,6 +18,7 @@ import type {
     PendingUserMessageInput,
     TaskViewSnapshot,
 } from '@/app/api/agent/contracts';
+import type { SessionMessage, UserMessageData } from '@/app/api/agent/history';
 import { initializeAgentWindow } from '@/app/bootstrap/agent';
 import { createPendingMessagePersistence } from '@/app/workflows/agent/pending';
 import { t } from '@/i18n';
@@ -88,6 +89,14 @@ async function steer(
 function userInputs() {
     return (network.requests.at(-1)?.messages as Array<{ role: string; content: unknown }>).filter(
         (message) => message.role === 'user'
+    );
+}
+
+function historyInputs(history: SessionMessage[]): UserMessageData[] {
+    return history.flatMap<UserMessageData>((message) =>
+        message.role === 'user'
+            ? [message]
+            : message.parts.filter((part) => part.type === 'user_message')
     );
 }
 
@@ -186,14 +195,14 @@ describe('user queues and steers through the production bootstrap', () => {
             expect(await completion).toMatchObject({ response: 'Corrected answer' });
             expect(userInputs().map((input) => input.content)).toEqual(['Start', 'Correct this']);
             await expect(createPendingMessagePersistence().load(sessionId)).resolves.toEqual([]);
-            expect(
-                (await fixture.window.api.loadSession(sessionId)).history.map(
-                    ({ role, content }) => ({ role, content })
-                )
-            ).toEqual([
+            const { history } = await fixture.window.api.loadSession(sessionId);
+            expect(history.map(({ role, content }) => ({ role, content }))).toEqual([
                 { role: 'user', content: 'Start' },
-                { role: 'user', content: 'Correct this' },
                 { role: 'assistant', content: 'Corrected answer' },
+            ]);
+            expect(history[1]!.parts).toMatchObject([
+                { type: 'user_message', content: 'Correct this' },
+                { type: 'text', content: 'Corrected answer' },
             ]);
         } finally {
             fixture.window.api.cancelTask(started.taskId);
@@ -244,7 +253,14 @@ describe('user queues and steers through the production bootstrap', () => {
             history
                 .filter((message) => message.role === 'assistant')
                 .map((message) => message.content)
-        ).toEqual([longText + ' End.', 'Final response']);
+        ).toEqual([longText + ' End.Final response']);
+        expect(
+            history[1]!.parts.filter((part) => part.type === 'text' || part.type === 'user_message')
+        ).toMatchObject([
+            { type: 'text', content: longText + ' End.' },
+            { type: 'user_message', content: pending.prompt },
+            { type: 'text', content: 'Final response' },
+        ]);
         expect(userInputs().at(-1)).toMatchObject({ content: pending.prompt });
     });
 
@@ -413,7 +429,7 @@ describe('user queues and steers through the production bootstrap', () => {
         await fixture.started.completion;
         expect(network.requests).toHaveLength(1);
         expect(
-            (await fixture.api.loadSession(fixture.sessionId)).history.some(
+            historyInputs((await fixture.api.loadSession(fixture.sessionId)).history).some(
                 (message) => message.content === 'Cleared steer'
             )
         ).toBe(false);
@@ -453,9 +469,12 @@ describe('user queues and steers through the production bootstrap', () => {
         const loaded = await fixture.api.loadSession(fixture.sessionId);
         expect(loaded.history.map(({ role, content }) => ({ role, content }))).toEqual([
             { role: 'user', content: 'Start' },
-            { role: 'assistant', content: 'Interrupted answer' },
-            { role: 'user', content: pending.prompt },
-            { role: 'assistant', content: 'After the steer' },
+            { role: 'assistant', content: 'Interrupted answerAfter the steer' },
+        ]);
+        expect(loaded.history[1]!.parts).toMatchObject([
+            { type: 'text', content: 'Interrupted answer' },
+            { type: 'user_message', content: pending.prompt },
+            { type: 'text', content: 'After the steer' },
         ]);
         expect(fixture.api.getTaskSnapshot(fixture.started.taskId)?.pendingUserMessages).toEqual(
             []
@@ -509,7 +528,8 @@ describe('user queues and steers through the production bootstrap', () => {
         expect(JSON.stringify(userInputs().at(-1))).toContain(marker);
         const loaded = await fixture.api.loadSession(fixture.sessionId);
         expect(
-            loaded.history.find((message) => message.content === inputSnapshot.text)?.inputSnapshot
+            historyInputs(loaded.history).find((message) => message.content === inputSnapshot.text)
+                ?.inputSnapshot
         ).toEqual(inputSnapshot);
         expect(JSON.stringify(loaded)).not.toContain(marker);
         expect(JSON.stringify(fixture.api.getTaskSnapshot(fixture.started.taskId))).not.toContain(
@@ -632,7 +652,7 @@ describe('user queues and steers through the production bootstrap', () => {
                 createPendingMessagePersistence().load(fixture.sessionId)
             ).resolves.toEqual([]);
             expect(
-                (await fixture.api.loadSession(fixture.sessionId)).history.some(
+                historyInputs((await fixture.api.loadSession(fixture.sessionId)).history).some(
                     (message) => message.content === input.prompt
                 )
             ).toBe(false);
@@ -924,7 +944,8 @@ describe('user queues and steers through the production bootstrap', () => {
         expect(JSON.stringify(parts.slice(2))).toContain('/fixture.pdf');
         const loaded = await fixture.api.loadSession(fixture.sessionId);
         expect(
-            loaded.history.find((message) => message.content === 'Use the reference')?.attachments
+            historyInputs(loaded.history).find((message) => message.content === 'Use the reference')
+                ?.attachments
         ).toEqual([expect.objectContaining({ hash, name: 'reference.pdf' })]);
         expect(JSON.stringify(loaded)).not.toContain(marker);
     });
@@ -972,11 +993,7 @@ describe('user queues and steers through the production bootstrap', () => {
         await steer(fixture, inputs.at(-1));
         await fixture.started.completion;
         const loaded = await fixture.api.loadSession(fixture.sessionId);
-        expect(
-            loaded.history
-                .filter((message) => message.role === 'user')
-                .map((message) => message.inputSnapshot)
-        ).toEqual([
+        expect(historyInputs(loaded.history).map((message) => message.inputSnapshot)).toEqual([
             initial,
             ...inputs.map(
                 (input) => input.inputSnapshot ?? { text: input.prompt, attachments: [] }
@@ -1089,9 +1106,9 @@ describe('user queues and steers through the production bootstrap', () => {
                     )
                     .run(`$.messageInputSnapshots."${row.message_id}"`, '{"skills":"invalid"}');
             }
-            const loaded = (await fixture.api.loadSession(fixture.sessionId)).history
-                .filter((message) => message.role === 'user')
-                .map((message) => message.inputSnapshot);
+            const loaded = historyInputs(
+                (await fixture.api.loadSession(fixture.sessionId)).history
+            ).map((message) => message.inputSnapshot);
             expect(loaded).toEqual(
                 context === 'older snapshot'
                     ? [

@@ -15,7 +15,7 @@ import type { Component } from 'vue';
 
 import { type AttachmentSupportStatus } from '@/app/api/attachments/presentation';
 
-import { appendTagSeparator, createSearchTagNode, createTagCloseButton } from '../factory';
+import { appendTagSeparator, createSearchTagNode } from '../factory';
 import { isRegisteredTagNode, registerSearchTag } from '../registry';
 import AttachmentTagView from './AttachmentTagView.vue';
 
@@ -105,7 +105,6 @@ const AttachmentTagNode = createSearchTagNode({
             ]);
         }
 
-        if (isImage) children.push(createTagCloseButton('attachment'));
         return children;
     },
     addNodeView: () => VueNodeViewRenderer(AttachmentTagView as Component),

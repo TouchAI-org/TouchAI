@@ -104,6 +104,7 @@ export function assembleWindowPresentation() {
             ? Object.freeze({
                   ...chrome!,
                   getShortcutStatus: command(native.settings.getShortcutStatus),
+                  startResizeDragging: command(native.settings.startResizeDragging),
               })
             : undefined;
     const tray: TrayWindowApi | undefined =

@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@/components/AppIcon.vue';
     import type { AppIconName } from '@/components/appIconMap';
+    import ActivityLabel from '@/components/ui/activity-label/ActivityLabel.vue';
 
     defineProps<{ label: string; icon: AppIconName; loading?: boolean }>();
 </script>
@@ -18,9 +19,9 @@
         />
         <span class="flex min-w-0 items-center gap-2">
             <AppIcon :name="icon" aria-hidden="true" class="size-3.5 shrink-0" />
-            <span class="min-w-0 text-center" :class="{ 't-text-shimmer': loading }">
+            <ActivityLabel class="min-w-0 text-center" :active="loading">
                 {{ label }}
-            </span>
+            </ActivityLabel>
         </span>
         <span
             aria-hidden="true"
@@ -31,6 +32,7 @@
 
 <style scoped>
     .t-text-shimmer {
+        --text-shimmer-base: currentColor;
         --text-shimmer-highlight: var(--color-muted-foreground);
     }
 

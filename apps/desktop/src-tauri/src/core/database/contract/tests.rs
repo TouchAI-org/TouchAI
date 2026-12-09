@@ -1,6 +1,24 @@
 use super::*;
 use sqlx::{Connection, SqliteConnection};
 
+#[tokio::test]
+async fn user_given_a_directory_as_database_path_when_opening_then_gets_a_prompt_sqlite_error() {
+    let root = tempfile::tempdir().expect("private database root");
+    let database_path = root.path().join("touchai.db");
+    fs::create_dir(&database_path).expect("directory at database path");
+
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        create_sqlite_pool(&database_path),
+    )
+    .await
+    .expect("a directory path must fail promptly");
+    let error = result.expect_err("a directory cannot be opened as a database");
+
+    assert!(error.contains("Failed to connect sqlite pool"));
+    assert!(database_path.is_dir(), "the invalid path must be preserved");
+}
+
 #[cfg(feature = "ui-preview-webdriver")]
 #[tokio::test]
 async fn user_given_a_preview_recorded_from_another_checkout_when_loading_storage_then_uses_its_bundled_schema(

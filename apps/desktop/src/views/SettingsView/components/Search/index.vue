@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
+    import { searchProviderLogos as providerLogos } from '@components/searchProviderLogos';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
@@ -28,25 +29,6 @@
         type WebFetchStrategy,
     } from '@/app/api/settings/tools';
     import { useToolsAdministrationApi } from '@/app/api/tools/administration';
-    import doubaoLogo from '@/assets/logos/models/doubao.png';
-    import anysearchLogo from '@/assets/logos/providers/anysearch.png';
-    import braveLogo from '@/assets/logos/providers/brave.svg';
-    import deepseekLogo from '@/assets/logos/providers/deepseek.png';
-    import exaLogo from '@/assets/logos/providers/exa.svg';
-    import firecrawlLogo from '@/assets/logos/providers/firecrawl.svg';
-    import githubLogo from '@/assets/logos/providers/github.svg';
-    import grokLogo from '@/assets/logos/providers/grok-search.png';
-    import keenableLogo from '@/assets/logos/providers/keenable.png';
-    import openalexLogo from '@/assets/logos/providers/openalex.png';
-    import qianfanLogo from '@/assets/logos/providers/qianfan.png';
-    import searxngLogo from '@/assets/logos/providers/searxng.svg';
-    import scholarLogo from '@/assets/logos/providers/semantic-scholar.png';
-    import serperLogo from '@/assets/logos/providers/serper.png';
-    import tavilyLogo from '@/assets/logos/providers/tavily.svg';
-    import tinyfishLogo from '@/assets/logos/providers/tinyfish.svg';
-    import wikipediaLogo from '@/assets/logos/providers/wikipedia.png';
-    import yuanbaoLogo from '@/assets/logos/providers/yuanbao.svg';
-    import zhihuLogo from '@/assets/logos/providers/zhihu.svg';
     import { type MessageKey, t } from '@/i18n';
     import { useToolSettingsStore } from '@/stores/toolSettings';
 
@@ -80,27 +62,7 @@
         'tinyfish',
         'grok',
     ]);
-    const providerLogos: Partial<Record<SearchProviderId, string>> = {
-        anysearch: anysearchLogo,
-        brave: braveLogo,
-        deepseek: deepseekLogo,
-        exa: exaLogo,
-        firecrawl: firecrawlLogo,
-        github: githubLogo,
-        grok: grokLogo,
-        keenable: keenableLogo,
-        openalex: openalexLogo,
-        searxng: searxngLogo,
-        semantic_scholar: scholarLogo,
-        tavily: tavilyLogo,
-        wikipedia: wikipediaLogo,
-        yuanbao: yuanbaoLogo,
-        zhihu: zhihuLogo,
-        doubao: doubaoLogo,
-        qianfan: qianfanLogo,
-        tinyfish: tinyfishLogo,
-        serper: serperLogo,
-    };
+
     const providersWithEndpoint = new Set<SearchProviderId>([
         'exa',
         'tavily',
@@ -735,7 +697,7 @@
                         v-model="priorityRows"
                         tag="ol"
                         data-testid="search-provider-priority"
-                        class="custom-scrollbar max-h-96 overflow-x-hidden overflow-y-auto rounded-card border border-border-subtle bg-surface-floating"
+                        class="settings-scrollbar max-h-96 overflow-x-hidden overflow-y-auto rounded-card border border-border-subtle bg-surface-floating"
                         handle="[data-search-priority-handle]"
                         :animation="duration(160)"
                         :force-fallback="true"
@@ -751,7 +713,7 @@
                         >
                             <button
                                 type="button"
-                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
+                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
                                 :disabled="!toolEnabled || priorityRows.length < 2"
                                 :aria-label="
                                     t('settings.search.priority.drag', {

@@ -423,7 +423,7 @@ describe('SearchOverlayHost', () => {
         wrapper.unmount();
     });
 
-    it('releases the closing overlay after the timeout fallback', async () => {
+    it('user given a closing overlay without transition events when its rendered duration expires then sees it removed', async () => {
         vi.useFakeTimers();
         const anchor = document.createElement('button');
         vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(rect(20, 20));
@@ -435,11 +435,15 @@ describe('SearchOverlayHost', () => {
         await nextTick();
         runFrames();
 
+        (
+            wrapper.get('[data-search-overlay-motion=true]').element as HTMLElement
+        ).style.transitionDuration = '0.25s';
+
         await wrapper.setProps({ open: false });
         await nextTick();
         expect(wrapper.find('[data-search-overlay-host=true]').exists()).toBe(true);
 
-        await vi.advanceTimersByTimeAsync(149);
+        await vi.advanceTimersByTimeAsync(249);
         expect(wrapper.find('[data-search-overlay-host=true]').exists()).toBe(true);
 
         await vi.advanceTimersByTimeAsync(1);
@@ -477,7 +481,7 @@ describe('SearchOverlayHost', () => {
         wrapper.unmount();
     });
 
-    it('keeps a reopened overlay mounted after the previous close timeout expires', async () => {
+    it('user given a closing overlay when reopening before its duration expires then keeps the reopened overlay', async () => {
         vi.useFakeTimers();
         const anchor = document.createElement('button');
         vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(rect(20, 20));
@@ -489,12 +493,16 @@ describe('SearchOverlayHost', () => {
         await nextTick();
         runFrames();
 
+        (
+            wrapper.get('[data-search-overlay-motion=true]').element as HTMLElement
+        ).style.transitionDuration = '0.25s';
+
         await wrapper.setProps({ open: false });
         await nextTick();
         await wrapper.setProps({ open: true });
         await nextTick();
 
-        await vi.advanceTimersByTimeAsync(150);
+        await vi.advanceTimersByTimeAsync(250);
         runFrames();
         runFrames();
         await nextTick();

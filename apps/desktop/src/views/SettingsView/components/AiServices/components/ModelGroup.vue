@@ -4,7 +4,8 @@
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { useConfirm } from '@composables/useConfirm';
-    import { ref } from 'vue';
+    import { useItemMotion } from '@composables/useContentMotion';
+    import { ref, watch } from 'vue';
 
     import type { Model, ModelPatch } from '@/app/api/models/administration';
     import { t } from '@/i18n';
@@ -19,6 +20,8 @@
     interface Props {
         group: ModelGroup;
         defaultModelId: number | null;
+        addedModelId?: number | null;
+        defaultGuide?: { modelId: number; sequence: number } | null;
     }
 
     interface Emits {
@@ -31,10 +34,18 @@
 
     const props = defineProps<Props>();
     const emit = defineEmits<Emits>();
+    const vItemMotion = useItemMotion();
 
     const { confirm } = useConfirm();
 
     const isExpanded = ref(true);
+    watch(
+        () => props.defaultGuide,
+        (guide) => {
+            if (guide && props.group.models.some((model) => model.id === guide.modelId))
+                isExpanded.value = true;
+        }
+    );
 
     const toggleExpand = () => {
         isExpanded.value = !isExpanded.value;
@@ -67,10 +78,10 @@
 </script>
 
 <template>
-    <div class="model-group border-b border-neutral-100 py-2 last:border-b-0">
+    <div class="model-group py-2">
         <div class="flex items-center gap-2">
             <button
-                class="flex flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-neutral-50"
+                class="flex flex-1 items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-surface-hover"
                 :aria-expanded="isExpanded"
                 @click="toggleExpand"
             >
@@ -78,21 +89,21 @@
                     name="chevron-right"
                     :class="
                         isExpanded
-                            ? 'h-4 w-4 rotate-90 text-neutral-400 transition-transform'
-                            : 'h-4 w-4 text-neutral-400 transition-transform'
+                            ? 'h-4 w-4 rotate-90 text-text-tertiary transition-transform'
+                            : 'h-4 w-4 text-text-tertiary transition-transform'
                     "
                 />
 
-                <span class="text-sm font-medium text-neutral-800">
+                <span class="text-sm font-medium text-text-heading">
                     {{ group.groupName }}
                 </span>
 
-                <span class="text-xs text-neutral-400">({{ group.models.length }})</span>
+                <span class="text-xs text-text-tertiary">({{ group.models.length }})</span>
             </button>
 
             <button
-                class="flex h-7 w-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-50 hover:text-neutral-700"
-                :title="t('settings.ai.deleteGroup')"
+                :aria-label="t('settings.ai.deleteGroup')"
+                class="flex h-7 w-7 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
                 @click="handleDeleteGroup(group.groupKey, group.models)"
             >
                 <AppIcon name="trash" class="h-4 w-4" />
@@ -104,8 +115,12 @@
                 <ModelCard
                     v-for="model in group.models"
                     :key="model.id"
+                    v-item-motion="model.id === addedModelId ? model.id : null"
                     :model="model"
                     :is-default="model.id === defaultModelId"
+                    :guide-sequence="
+                        defaultGuide?.modelId === model.id ? defaultGuide.sequence : undefined
+                    "
                     @update="(data) => emit('update', model.id, data)"
                     @delete="emit('delete', model.id)"
                     @set-default="emit('set-default', model.id)"

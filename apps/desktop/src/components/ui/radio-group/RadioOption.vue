@@ -40,12 +40,12 @@
         :data-testid="testId"
         class="shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
     >
-        <Badge as="button" tone="strong" :active="checked">{{ label }}</Badge>
+        <Badge as="button" :active="checked">{{ label }}</Badge>
     </RadioGroupItem>
     <label
         v-else
         :for="controlId"
-        class="flex items-center justify-between gap-3 rounded-sm py-1.5 text-compact text-text-strong"
+        class="flex items-center justify-between gap-3 rounded-control py-1.5 text-compact text-text-heading"
         :class="[
             disabled ? 'cursor-default opacity-50' : 'cursor-pointer hover:bg-surface-hover',
             nested ? 'pr-4 pl-11' : 'pr-2 pl-4',
@@ -76,7 +76,7 @@
         </span>
         <span
             v-if="trailing"
-            class="shrink-0 text-caption whitespace-nowrap text-text-strong tabular-nums"
+            class="shrink-0 text-caption whitespace-nowrap text-text-heading tabular-nums"
         >
             {{ trailing }}
         </span>

@@ -13,60 +13,55 @@
             'search-tag-chip--unsupported': isUnsupported,
         }"
         data-search-tag
+        data-local-keyboard
         data-search-tag-kind="attachment"
         data-attachment-tag
         data-no-i18n="true"
         translate="no"
         :data-attachment-id="node.attrs.attachmentId"
         :data-attachment-file="!isImage ? '' : undefined"
-        :title="tooltipText"
         contenteditable="false"
+        :aria-description="tooltipText ?? fileName"
     >
-        <span
-            v-if="!isImage"
-            class="inline-flex max-w-full min-w-0 items-baseline gap-1 align-baseline text-text-info"
-        >
-            <AppIcon
-                name="document-text"
-                class="h-4 w-4 shrink-0 translate-y-0.5 self-center"
-                aria-hidden="true"
-            />
-            <span class="min-w-0 break-words">{{ fileName }}</span>
-        </span>
-        <span v-else class="search-tag-content">
-            <img
-                v-if="node.attrs.preview"
-                :src="node.attrs.preview"
-                :alt="fileName"
-                class="attachment-tag-preview"
-                data-no-i18n="true"
-                translate="no"
-            />
-            <button
-                class="search-tag-close search-tag-close--attachment"
-                data-tag-close
-                type="button"
-                contenteditable="false"
-                @mousedown.prevent.stop="deleteNode"
-            >
-                ×
-            </button>
-        </span>
+        <AttachmentCard
+            inline
+            :name="fileName"
+            :tooltip="tooltipText"
+            :preview="isImage ? node.attrs.preview : undefined"
+            @mousedown.prevent.stop
+            @preview="showPreview"
+        />
     </NodeViewWrapper>
 </template>
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import type { NodeViewProps } from '@tiptap/core';
     import { NodeViewWrapper } from '@tiptap/vue-3';
     import { computed } from 'vue';
 
+    import AttachmentCard from '@/components/ui/attachment/AttachmentCard.vue';
+    import { useImagePreview } from '@/components/ui/image-preview/useImagePreview';
     import { t } from '@/i18n';
 
     import { hasRangeSelectedDecoration } from '../utils';
 
-    const props = defineProps<Pick<NodeViewProps, 'node' | 'deleteNode' | 'decorations'>>();
+    const props = defineProps<Pick<NodeViewProps, 'node' | 'decorations'>>();
 
+    const preview = useImagePreview();
+    function showPreview(event: MouseEvent) {
+        const trigger = event.currentTarget as HTMLElement;
+        void preview.open(
+            [
+                {
+                    src: props.node.attrs.preview,
+                    name: fileName.value,
+                    element: trigger.querySelector('img') ?? undefined,
+                },
+            ],
+            0,
+            trigger
+        );
+    }
     const fileName = computed(() => props.node.attrs.fileName || 'file');
     const isImage = computed(() => props.node.attrs.fileType === 'image');
 
@@ -84,7 +79,7 @@
             props.node.attrs.supportStatus === 'unsupported-file'
     );
 
-    /** 悬停提示：置灰时显示不支持原因，正常时显示文件名。 */
+    /** 悬停提示说明当前模型不支持的附件类型。 */
     const tooltipText = computed(() => {
         if (props.node.attrs.supportStatus === 'unsupported-image') {
             return `${fileName.value}${t('conversation.attachment.unsupportedImageSuffix')}`;
@@ -92,54 +87,26 @@
         if (props.node.attrs.supportStatus === 'unsupported-file') {
             return `${fileName.value}${t('conversation.attachment.unsupportedFileSuffix')}`;
         }
-        return fileName.value;
+        return undefined;
     });
 </script>
 
 <style scoped>
-    .search-tag-chip--image {
-        background-color: var(--color-surface-hover);
-        padding: 0 var(--spacing);
-        color: var(--color-text-secondary);
-        margin-left: 0;
-        margin-right: 0;
-        box-shadow: inset 0 0 0 1px var(--color-border);
-    }
-
     .search-tag-chip--unsupported {
         opacity: 0.5;
         filter: grayscale(1);
     }
-
-    .search-tag-chip--image .search-tag-content {
-        gap: var(--spacing);
-    }
-
-    .attachment-tag-preview {
-        display: inline-block;
-        width: calc(var(--spacing) * 4);
-        height: calc(var(--spacing) * 4);
-        flex-shrink: 0;
-        margin-right: var(--spacing);
-        border-radius: var(--radius-xs);
-        object-fit: cover;
-        pointer-events: none;
-    }
-
-    .search-tag-close--attachment {
-        color: var(--color-text-tertiary);
-    }
-
-    .search-tag-close--attachment:hover {
-        background-color: var(--color-surface-active);
-    }
-
-    .search-tag-chip--attachment.search-tag-range-selected {
-        box-shadow: inset 0 0 0 1px var(--color-selection-outline);
-    }
-
+    .search-tag-chip--attachment.search-tag-range-selected,
     .search-tag-chip--attachment.ProseMirror-selectednode {
+        border-radius: var(--radius-card);
+        background: var(--color-selection-bg);
+    }
+    .search-tag-chip--attachment:is(.search-tag-range-selected, .ProseMirror-selectednode)
+        :deep([data-attachment-card]) {
         background-color: var(--color-selection-bg);
-        box-shadow: inset 0 0 0 1px var(--color-selection-outline);
+    }
+    .search-tag-chip--attachment:is(.search-tag-range-selected, .ProseMirror-selectednode)
+        :deep(img) {
+        filter: brightness(var(--brightness-focus-image));
     }
 </style>

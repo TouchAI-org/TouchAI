@@ -51,6 +51,15 @@ function installFrameClockFallback() {
 
 installFrameClockFallback();
 
+// jsdom has no layout observer. Geometry tests install their own, driven by measured fixtures.
+if (typeof window !== 'undefined' && typeof window.ResizeObserver === 'undefined') {
+    window.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
+}
+
 beforeEach(async () => {
     installTauriMocks();
     mockTauriCommand('built_in_tools_available_shells', ['powershell']);

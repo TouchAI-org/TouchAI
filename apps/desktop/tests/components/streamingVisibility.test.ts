@@ -12,7 +12,6 @@ import AssistantMessage from '@/views/SearchView/components/ConversationPanel/co
 import BuiltInBashToolCallItem from '@/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue';
 import ReasoningBlock from '@/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue';
 
-vi.mock('@/stores/askUser', () => ({ useAskUserStore: () => ({ current: null }) }));
 vi.mock('@/components/MarkdownContent.vue', () => ({
     default: { props: ['content'], template: '<div>{{ content }}</div>' },
 }));
@@ -22,7 +21,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s', (kind) => {
+describe.each(['turn', 'reasoning', 'bash'] as const)('user views streaming %s', (kind) => {
     it('user hiding the native window stops display timers even if WebView stays visible', async () => {
         vi.useFakeTimers();
         vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
@@ -32,7 +31,7 @@ describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s',
                 setup() {
                     policy = provideMotionPreferences(ref('standard'), ref(false));
                     return () => {
-                        if (kind === 'tips') {
+                        if (kind === 'turn') {
                             return h(AssistantMessage, {
                                 message: {
                                     id: 'streaming',
@@ -75,7 +74,7 @@ describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s',
         );
         await vi.advanceTimersByTimeAsync(50);
         const elapsed = wrapper.get(
-            kind === 'tips'
+            kind === 'turn'
                 ? '[data-run-label]'
                 : kind === 'reasoning'
                   ? '.reasoning-duration'
@@ -90,13 +89,12 @@ describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s',
         policy.setWindowVisible(true);
         await nextTick();
         for (const seconds of [30, 31]) {
-            if (kind === 'tips') {
+            if (kind === 'turn') {
                 expect(elapsed.text()).toBe(
                     t('assistant.run.working', {
                         duration: t('assistant.run.seconds', { seconds }),
                     })
                 );
-                expect(wrapper.find('.loading-tip').exists()).toBe(false);
             } else {
                 expect(elapsed.text()).toContain(`${seconds}s`);
             }

@@ -112,11 +112,18 @@ async function waitForTooltip() {
     );
 }
 
+function focusFromKeyboard(element: HTMLElement) {
+    document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    );
+    element.focus();
+}
+
 describe('given the native conversation captures keyboard input before inline controls', () => {
     it('user dismisses focused privacy information then the tooltip closes without leaving the conversation', async () => {
         const { wrapper } = mountConversation();
         const trigger = wrapper.get('[data-testid="privacy-protected-text"]');
-        (trigger.element as HTMLElement).focus();
+        focusFromKeyboard(trigger.element as HTMLElement);
         await waitForTooltip();
 
         await trigger.trigger('keydown', { key: 'Escape' });
@@ -131,7 +138,7 @@ describe('given the native conversation captures keyboard input before inline co
         async (key) => {
             const { wrapper, sent } = mountConversation('Keep this unsent draft');
             const trigger = wrapper.get('[data-testid="privacy-protected-text"]');
-            (trigger.element as HTMLElement).focus();
+            focusFromKeyboard(trigger.element as HTMLElement);
             await waitForTooltip();
 
             await trigger.trigger('keydown', { key });

@@ -97,9 +97,9 @@ describe('given a saved MCP server in settings', () => {
     });
 
     it.each([
-        ['connected', '.bg-green-500'],
-        ['connecting', '.bg-yellow-500'],
-        ['error', '.bg-red-500'],
+        ['connected', '.bg-status-success'],
+        ['connecting', '.bg-status-warning'],
+        ['error', '.bg-status-danger'],
     ] as const)(
         'user receives the %s connection state and sees the matching indicator',
         async (status, color) => {
@@ -112,7 +112,7 @@ describe('given a saved MCP server in settings', () => {
     it('user opens an unknown server and sees a disconnected indicator', () => {
         expect(
             mountCard({ server: server({ id: 99 }) })
-                .find('.bg-gray-400')
+                .find('.bg-text-tertiary')
                 .exists()
         ).toBe(true);
     });

@@ -10,7 +10,7 @@
         variants: {
             tone: {
                 default: 'text-message-foreground',
-                strong: 'text-text-strong',
+                strong: 'text-text-heading',
             },
         },
         defaultVariants: { tone: 'default' },

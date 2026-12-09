@@ -15,20 +15,15 @@ async function send(prompt, answer) {
     await visible(answer);
     await terminal();
 }
-async function choose(label) {
+async function selectAnswer(label) {
     let selected;
-    const armedAt = Date.now() + 500;
     await browser.waitUntil(
         async () => {
             const options = await $$('[data-testid="ask-user-panel"] [role="radio"]');
             for (const option of options) {
                 if ((await option.isDisplayed()) && (await option.getText()).includes(label)) {
                     selected = option;
-                    // The approval panel deliberately ignores activation during its 450ms arm delay.
-                    return (
-                        Date.now() >= armedAt &&
-                        (await option.getAttribute('aria-disabled')) !== 'true'
-                    );
+                    return (await option.getAttribute('aria-disabled')) !== 'true';
                 }
             }
             return false;
@@ -36,7 +31,9 @@ async function choose(label) {
         { timeoutMsg: `The user cannot choose ${label} in the question panel` }
     );
     await selected.click();
-    await $('[data-testid="ask-user-panel"]').waitForExist({ reverse: true });
+    await browser.waitUntil(async () => (await selected.getAttribute('aria-checked')) === 'true', {
+        timeoutMsg: `The question did not select ${label}`,
+    });
 }
 async function lastPromptCalls(prompt) {
     return getAgentFixture().provider.callsFor(prompt);
@@ -149,7 +146,17 @@ describe('user runs the production agent in the native application', () => {
         await submitPrompt('E2E ask a question');
         await visible('Choose an E2E color');
         assert.equal((await lastPromptCalls('E2E ask a question')).length, 1);
-        await choose('Teal');
+        await selectAnswer('Teal');
+        assert.equal(
+            (await lastPromptCalls('E2E ask a question')).length,
+            1,
+            'Selecting an answer must wait for the user to finish'
+        );
+        const panel = await $('[data-testid="ask-user-panel"]');
+        const finish = await panel.$('[data-slot="ask-user-continue"]');
+        await finish.waitForEnabled();
+        await finish.click();
+        await panel.waitForExist({ reverse: true });
         await visible('E2E question answered');
         await terminal();
         assert(
@@ -183,10 +190,14 @@ describe('user runs the production agent in the native application', () => {
                 answer: `E2E ${name} answer`,
             });
             await submitPrompt(prompt);
-            await $('[data-testid="ask-user-panel"]').waitForDisplayed();
+            const panel = await $('[data-testid="ask-user-panel"]');
+            await panel.waitForDisplayed();
             assert.equal(readSetting(), previous, 'The setting changed before user approval');
             assert.equal((await lastPromptCalls(prompt)).length, 1);
-            await choose(approved ? '\u6279\u51c6' : '\u62d2\u7edd');
+            const decision = await panel.$(`[data-action="${approved ? 'approve' : 'reject'}"]`);
+            await decision.waitForEnabled();
+            await decision.click();
+            await panel.waitForExist({ reverse: true });
             await visible(`E2E ${name} answer`);
             await terminal();
             assert.equal(readSetting(), approved ? String(requested) : previous);
@@ -213,6 +224,8 @@ describe('user runs the production agent in the native application', () => {
         await visible('E2E cancellable partial');
         await focusMain();
         await browser.keys(['Escape']);
+        await $('[role="log"][aria-busy="true"]').waitForExist();
+        await browser.keys(['Escape']);
         await terminal('cancelled');
         // A subsequent turn that outlives the late chunks gives them time to arrive, without a sleep.
         await fixture.provider.respond('E2E after cancellation', {
@@ -232,10 +245,16 @@ describe('user runs the production agent in the native application', () => {
             )[0].count,
             0
         );
-        assert.equal(
-            fixture.query("SELECT COUNT(*) AS count FROM session_turns WHERE status='cancelled'")[0]
-                .count,
-            1
+        assert.deepEqual(
+            fixture
+                .query(
+                    `SELECT turn.status FROM session_turns AS turn
+                     JOIN message_parts AS part ON part.message_id = turn.prompt_message_id
+                     WHERE part.type = 'text' AND part.content = ?`,
+                    'E2E cancel request'
+                )
+                .map((turn) => turn.status),
+            ['cancelled']
         );
     });
     it('user given saved history when restarting and reopening the conversation retains its answer and next-turn context', async () => {
@@ -313,5 +332,65 @@ describe('user runs the production agent in the native application', () => {
             assert.equal(requests[0].path, `/v1/${name.toLowerCase()}/chat/completions`);
             assert.equal(requests[0].model, `e2e-${name.toLowerCase()}`);
         }
+    });
+
+    it('user sending from the compact launcher and then following up keeps the window and the first turn in place', async () => {
+        await resetSearchSurface();
+        const { provider } = getAgentFixture();
+        const turns = [
+            ['E2E opening question', 'Opening answer'],
+            ['E2E follow-up question', 'Follow-up answer'],
+        ];
+        for (const [prompt, answer] of turns) {
+            await provider.respond(prompt, { answer, timing: { ttftMs: 600 } });
+        }
+        await browser.execute(() => {
+            const card = document.querySelector('[data-testid="search-view-card"]');
+            const editor = card.querySelector('.ProseMirror');
+            let firstQuestion, firstAnswer, initialOffset, frame;
+            const result = { waiting: false, followingUp: false, missing: false, shift: 0 };
+            function sample() {
+                const log = card.querySelector('[role="log"]');
+                result.missing ||= !card.isConnected || !editor.isConnected;
+                if (log) {
+                    const questions = log.querySelectorAll('[data-message-role="user"]');
+                    firstQuestion ??= questions[0];
+                    firstAnswer ??= log.querySelector('[data-message-role="assistant"]');
+                    result.missing ||= !firstQuestion?.isConnected || !firstAnswer?.isConnected;
+                    const viewport = log.closest('section');
+                    if (firstQuestion?.isConnected) {
+                        // Native window growth and intentional scrolling may move the viewport.
+                        // The first bubble's position within its content should stay put.
+                        const offset =
+                            firstQuestion.getBoundingClientRect().top -
+                            viewport.getBoundingClientRect().top +
+                            viewport.scrollTop;
+                        initialOffset ??= offset;
+                        result.shift = Math.max(result.shift, Math.abs(offset - initialOffset));
+                    }
+                    if (log.getAttribute('aria-busy') === 'true') {
+                        if (questions.length === 1) result.waiting = true;
+                        if (questions.length === 2) result.followingUp = true;
+                    }
+                } else if (firstQuestion) result.missing = true;
+                frame = requestAnimationFrame(sample);
+            }
+            sample();
+            window.finishSendFrameCheck = () => {
+                cancelAnimationFrame(frame);
+                delete window.finishSendFrameCheck;
+                return result;
+            };
+        });
+        let frames;
+        try {
+            for (const [prompt, answer] of turns) await send(prompt, answer);
+        } finally {
+            frames = await browser.execute(() => window.finishSendFrameCheck?.());
+        }
+        assert.ok(frames, 'The document was replaced while sending');
+        assert.ok(frames.waiting && frames.followingUp, 'Both pending turns must be sampled');
+        assert.equal(frames.missing, false, 'The composer or existing messages disappeared');
+        assert.ok(frames.shift <= 1, `The first question moved ${frames.shift} CSS pixels`);
     });
 });

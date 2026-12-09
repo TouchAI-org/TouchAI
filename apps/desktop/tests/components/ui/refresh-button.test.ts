@@ -39,6 +39,20 @@ describe('given a refresh control with an ongoing operation', () => {
         view.unmount();
     });
 
+    it('user gets no redundant hover label for a standard refresh icon unless a hint adds information', async () => {
+        const view = mount(RefreshButton, {
+            props: { label: 'Refresh', loading: false },
+        });
+        expect(view.get('button').attributes('title')).toBeUndefined();
+        expect(view.get('button').attributes('aria-description')).toBeUndefined();
+
+        await view.setProps({ hint: 'Model information updated 5 minutes ago' });
+        expect(view.get('button').attributes('aria-description')).toBe(
+            'Model information updated 5 minutes ago'
+        );
+        view.unmount();
+    });
+
     it('user sees clockwise settling at completion and keeps the current angle when refreshing again', async () => {
         document.documentElement.style.setProperty('--motion-spinner-cycle', '800ms');
         document.documentElement.style.setProperty('--duration-quick-base', '150ms');

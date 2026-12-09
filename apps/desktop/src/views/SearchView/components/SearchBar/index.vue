@@ -6,35 +6,52 @@
     <div
         ref="searchBarContainerRef"
         data-testid="search-bar"
-        class="search-bar-container relative flex min-h-14 w-full shrink-0 gap-2 p-3"
-        :class="isMultiLine ? 'items-start' : 'items-center'"
+        :data-conversation="conversation || undefined"
+        class="search-bar-container relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
+        :class="[
+            conversation ? 'border-t border-hairline bg-conversation-composer' : '',
+            isMultiLine ? 'items-start' : 'items-center',
+        ]"
         @mousedown="handleContainerMouseDown"
     >
         <div
             :ref="assignLogoContainerRef"
-            class="logo-container flex shrink-0 cursor-pointer items-center justify-center"
-            data-tauri-drag-region="false"
-            @mouseenter="handleModelDropdownPrefetchRequest"
-            @mousedown.stop.prevent="handleModelDropdownToggleRequest"
+            class="logo-container flex shrink-0"
+            :class="{ 'pt-0.5': isMultiLine }"
         >
-            <ModelLogo
-                v-if="selectedModel || activeModel"
-                :model-id="selectedModel?.model_id || activeModel?.model_id || ''"
-                :name="selectedModel?.name || activeModel?.name || 'model'"
-                class="border-2 border-model-logo-border transition-colors hover:border-model-logo-border-hover"
-            />
-            <img v-else :src="searchLogo" alt="TouchAI" class="h-8 w-8 select-none" />
+            <LogoButton
+                :plain="!displayedModel"
+                :aria-label="t('settings.general.searchActions.modelToggle')"
+                data-tauri-drag-region="false"
+                @mouseenter="handleModelDropdownPrefetchRequest"
+                @focus="handleModelDropdownPrefetchRequest"
+                @mousedown.stop.prevent
+                @click.stop="handleModelDropdownToggleRequest"
+            >
+                <ModelLogo
+                    v-if="displayedModel"
+                    :model-id="displayedModel.model_id"
+                    :name="displayedModel.name"
+                    size="md"
+                    bordered
+                />
+                <img
+                    v-else
+                    :src="searchLogo"
+                    alt="TouchAI"
+                    class="size-8 rounded-full select-none"
+                />
+            </LogoButton>
         </div>
 
         <div
             ref="editorHostRef"
             data-testid="search-editor-host"
-            class="search-bar-editor-host custom-scrollbar-thin flex min-h-0 flex-1 cursor-default self-stretch overflow-y-auto"
+            class="search-bar-editor-host flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto"
             :class="[
                 disabled ? 'pointer-events-none opacity-60' : '',
                 isMultiLine ? 'items-start' : 'items-center',
             ]"
-            :style="{ maxHeight: 'calc(1.5em * 7 + 8px)' }"
             @click="onEditorClick"
             @mousedown.capture="handleEditorSelectionMouseDown"
         >
@@ -61,6 +78,8 @@
     import type { Index } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
     import type { SelectedSkill, SkillMetadata } from '@/app/api/skills/catalog';
+    import { LogoButton } from '@/components/ui/button';
+    import { t } from '@/i18n';
 
     import { type ModelCapabilities, useSearchInput } from './composables/useSearchLogic';
     import type { SkillPickerState } from './composables/useSkillAutocomplete';
@@ -77,7 +96,9 @@
     });
 
     interface Props {
+        conversation?: boolean;
         disabled?: boolean;
+        stopRequestConfirmationActive?: boolean;
         queryText?: string;
         attachments?: Index[];
         modelOverride?: SearchModelOverride;
@@ -91,6 +112,7 @@
 
     const props = withDefaults(defineProps<Props>(), {
         disabled: false,
+        stopRequestConfirmationActive: false,
         autoSelectFirst: false,
         showEmptyResults: false,
         queryText: '',
@@ -146,6 +168,15 @@
         completeFile,
         moveFileSelection,
         filePickerContext,
+        placeholder: computed(() =>
+            t(
+                props.stopRequestConfirmationActive
+                    ? 'search.stopRequestConfirmation'
+                    : props.conversation
+                      ? 'search.conversationPlaceholder'
+                      : 'search.placeholder'
+            )
+        ),
         emitQueryText: (value) => emit('update:queryText', value),
         emitModelChange: (capabilities) => emit('modelChange', capabilities),
         emitModelOverrideChange: (value) => emit('modelOverrideChange', value),
@@ -188,6 +219,7 @@
         destroyEditor,
         onEditorClick,
     } = searchInput;
+    const displayedModel = computed(() => selectedModel.value ?? activeModel.value);
     const logoContainerRef = searchInput.logoContainerRef;
     const skillListId = `skill-picker-${useId()}`;
     const skillAutocompleteCandidates = skillAutocomplete.candidates;

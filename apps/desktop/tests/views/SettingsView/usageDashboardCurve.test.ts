@@ -2,7 +2,7 @@
 import type { UsageLiveTurn, UsageSummary, UsageTrendPoint } from '@database/queries/usageStats';
 import { emit } from '@tauri-apps/api/event';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +68,7 @@ function progressEvent(
 
 function mountDashboard(overrides: Record<string, unknown> = {}) {
     return mount(UsageDashboard, {
+        attachTo: document.body,
         props: {
             summary,
             trend,
@@ -80,6 +81,8 @@ function mountDashboard(overrides: Record<string, unknown> = {}) {
         global: { stubs: { AppIcon: true } },
     });
 }
+
+enableAutoUnmount(afterEach);
 
 beforeEach(() => {
     setLocale('zh-CN');
@@ -122,7 +125,7 @@ describe('user watches the usage curve', () => {
         svg.element.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, bubbles: true }));
         await flushPromises();
 
-        const tooltip = wrapper.get('[data-testid="usage-curve-tooltip"]');
+        const tooltip = new DOMWrapper(document.body).get('[data-testid="usage-curve-tooltip"]');
         expect(tooltip.text()).toContain('tok/s');
         wrapper.unmount();
     });
@@ -133,10 +136,12 @@ describe('user watches the usage curve', () => {
         const svg = wrapper.get('[data-testid="settings-usage-dashboard"] svg');
 
         await svg.trigger('keydown', { key: 'ArrowLeft' });
-        expect(wrapper.find('[data-testid="usage-curve-tooltip"]').exists()).toBe(true);
+        await flushPromises();
+        expect(document.querySelector('[data-testid="usage-curve-tooltip"]')).not.toBeNull();
 
         await svg.trigger('keydown', { key: 'Escape' });
-        expect(wrapper.find('[data-testid="usage-curve-tooltip"]').exists()).toBe(false);
+        await flushPromises();
+        expect(document.querySelector('[data-testid="usage-curve-tooltip"]')).toBeNull();
         wrapper.unmount();
     });
 

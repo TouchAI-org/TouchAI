@@ -125,13 +125,13 @@
 
 <template>
     <div class="space-y-4">
-        <h2 class="text-reading font-medium text-neutral-950">
+        <h2 class="text-reading font-medium text-text-heading">
             {{ t('settings.ai.providerConfigTitle') }}
         </h2>
 
-        <div class="settings-row-group divide-y divide-neutral-200/70">
+        <div class="settings-row-group divide-y divide-border">
             <div class="px-5 py-4" data-settings-search-target="provider-endpoint">
-                <label class="block text-sm font-normal text-neutral-700">
+                <label class="block text-sm font-normal text-text-primary">
                     {{ t('settings.ai.apiEndpointRequired') }}
                 </label>
                 <Input
@@ -144,17 +144,17 @@
                 />
                 <p
                     v-if="shouldShowGenerationApiPreview"
-                    class="mt-2 text-xs break-all text-neutral-400"
+                    class="mt-2 text-xs break-all text-text-tertiary"
                 >
                     {{ t('settings.ai.providerBaseUrlPreview') }}
-                    <span class="font-mono text-neutral-500">
+                    <span class="font-mono text-text-tertiary">
                         {{ generationApiPreview }}
                     </span>
                 </p>
             </div>
 
             <div class="px-5 py-4" data-settings-search-target="provider-api-key">
-                <label class="block text-sm font-normal text-neutral-700">API Key</label>
+                <label class="block text-sm font-normal text-text-primary">API Key</label>
                 <PasswordInput v-model="form.api_key" placeholder="sk-..." @input="handleInput" />
             </div>
         </div>

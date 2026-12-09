@@ -34,6 +34,11 @@
             description: string;
         }> => [
             {
+                value: 'auto',
+                label: t('settings.general.outputScroll.auto'),
+                description: t('settings.general.outputScroll.autoDescription'),
+            },
+            {
                 value: 'follow_output',
                 label: t('settings.general.outputScroll.follow'),
                 description: t('settings.general.outputScroll.followDescription'),
@@ -211,14 +216,9 @@
             </header>
 
             <section class="space-y-4">
-                <div>
-                    <h2 class="settings-section-title">
-                        {{ t('settings.general.startupAndWindow') }}
-                    </h2>
-                    <p class="settings-section-description">
-                        {{ t('settings.general.startupAndWindowDescription') }}
-                    </p>
-                </div>
+                <h2 class="settings-section-title">
+                    {{ t('settings.general.startupAndWindow') }}
+                </h2>
 
                 <div
                     data-testid="settings-general-card-launch"
@@ -314,11 +314,15 @@
                         label-as="label"
                         label-class="block"
                         :label="t('settings.general.outputScrollBehavior')"
-                        :label-attrs="{ 'data-testid': 'settings-general-row-label' }"
+                        :label-attrs="{
+                            'data-testid': 'settings-general-row-label',
+                            for: 'output-scroll',
+                        }"
                         control-class="ml-auto w-[180px]"
                         :control-attrs="{ 'data-testid': 'settings-general-control' }"
                     >
                         <CustomSelect
+                            id="output-scroll"
                             v-model="settings.outputScrollBehavior"
                             :options="outputScrollBehaviorOptions"
                             @update:model-value="saveOutputScrollBehavior"
@@ -328,12 +332,7 @@
             </section>
 
             <section class="space-y-4">
-                <div>
-                    <h2 class="settings-section-title">{{ t('settings.general.language') }}</h2>
-                    <p class="settings-section-description">
-                        {{ t('settings.general.languageDescription') }}
-                    </p>
-                </div>
+                <h2 class="settings-section-title">{{ t('settings.general.language') }}</h2>
 
                 <div data-testid="settings-language-section" class="settings-row-group">
                     <SettingsRow

@@ -1,17 +1,35 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`user sees a badge > user sees a capability chip > user sees the enabled capability chip in blue 1`] = `
+exports[`user sees a badge > user given an input selection when viewing its tag then sees the shared filled compact presentation 1`] = `
 [
-  "bg-blue-50",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
+  "bg-surface-active",
+  "font-normal",
+  "font-serif",
+  "gap-1.5",
+  "h-8",
+  "inline-flex",
+  "items-center",
+  "leading-normal",
+  "max-w-full",
+  "min-w-0",
+  "pl-2.5",
+  "pr-1.5",
+  "rounded-control",
+  "text-base",
+  "text-text-primary",
+  "whitespace-nowrap",
+]
+`;
+
+exports[`user sees a badge > user sees a capability chip > user sees the enabled capability chip in its own tone 1`] = `
+[
+  "bg-badge-blue",
   "font-medium",
-  "hover:bg-blue-100",
+  "hover:bg-badge-blue-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-blue-600",
+  "rounded-xs",
+  "text-badge-blue-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -19,16 +37,13 @@ exports[`user sees a badge > user sees a capability chip > user sees the enabled
 
 exports[`user sees a badge > user sees a capability chip > user tone=blue 开启态稳定性 1`] = `
 [
-  "bg-blue-50",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
+  "bg-badge-blue",
   "font-medium",
-  "hover:bg-blue-100",
+  "hover:bg-badge-blue-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-blue-600",
+  "rounded-xs",
+  "text-badge-blue-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -36,16 +51,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=blue 开启
 
 exports[`user sees a badge > user sees a capability chip > user tone=green 开启态稳定性 1`] = `
 [
-  "bg-green-50",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
+  "bg-badge-green",
   "font-medium",
-  "hover:bg-green-100",
+  "hover:bg-badge-green-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-green-600",
+  "rounded-xs",
+  "text-badge-green-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -53,16 +65,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=green 开�
 
 exports[`user sees a badge > user sees a capability chip > user tone=indigo 开启态稳定性 1`] = `
 [
-  "bg-indigo-50",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
+  "bg-badge-indigo",
   "font-medium",
-  "hover:bg-indigo-100",
+  "hover:bg-badge-indigo-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-indigo-600",
+  "rounded-xs",
+  "text-badge-indigo-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -70,16 +79,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=indigo 开�
 
 exports[`user sees a badge > user sees a capability chip > user tone=orange 开启态稳定性 1`] = `
 [
-  "bg-orange-50",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
+  "bg-badge-orange",
   "font-medium",
-  "hover:bg-orange-100",
+  "hover:bg-badge-orange-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-orange-600",
+  "rounded-xs",
+  "text-badge-orange-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -87,16 +93,13 @@ exports[`user sees a badge > user sees a capability chip > user tone=orange 开�
 
 exports[`user sees a badge > user sees a capability chip > user tone=purple 开启态稳定性 1`] = `
 [
-  "bg-purple-50",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
+  "bg-badge-purple",
   "font-medium",
-  "hover:bg-purple-100",
+  "hover:bg-badge-purple-hover",
   "px-1.5",
   "py-0.5",
-  "rounded",
-  "text-purple-600",
+  "rounded-xs",
+  "text-badge-purple-foreground",
   "text-xs",
   "transition-colors",
 ]
@@ -104,19 +107,20 @@ exports[`user sees a badge > user sees a capability chip > user tone=purple 开�
 
 exports[`user sees a badge > user sees a display tag > user tone=blue 尺寸 sm 稳定性 1`] = `
 [
-  "bg-blue-50",
+  "bg-badge-blue",
   "break-words",
   "font-medium",
   "inline-flex",
   "items-center",
-  "leading-tight",
-  "max-w-[5.75rem]",
+  "leading-normal",
+  "max-w-23",
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
+  "shadow-badge",
   "text-2xs",
-  "text-blue-600",
+  "text-badge-blue-foreground",
   "text-center",
   "whitespace-normal",
 ]
@@ -124,100 +128,105 @@ exports[`user sees a badge > user sees a display tag > user tone=blue 尺寸 sm 
 
 exports[`user sees a badge > user sees a display tag > user tone=gray 尺寸 sm 稳定性 1`] = `
 [
-  "bg-gray-100",
+  "bg-surface-neutral-soft",
   "break-words",
   "font-medium",
   "inline-flex",
   "items-center",
-  "leading-tight",
-  "max-w-[5.75rem]",
+  "leading-normal",
+  "max-w-23",
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
+  "shadow-badge",
   "text-2xs",
   "text-center",
-  "text-gray-500",
+  "text-text-secondary",
   "whitespace-normal",
 ]
 `;
 
 exports[`user sees a badge > user sees a display tag > user tone=green 尺寸 sm 稳定性 1`] = `
 [
-  "bg-green-50",
+  "bg-badge-green",
   "break-words",
   "font-medium",
   "inline-flex",
   "items-center",
-  "leading-tight",
-  "max-w-[5.75rem]",
+  "leading-normal",
+  "max-w-23",
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
+  "shadow-badge",
   "text-2xs",
+  "text-badge-green-foreground",
   "text-center",
-  "text-green-600",
   "whitespace-normal",
 ]
 `;
 
 exports[`user sees a badge > user sees a display tag > user tone=indigo 尺寸 sm 稳定性 1`] = `
 [
-  "bg-indigo-50",
+  "bg-badge-indigo",
   "break-words",
   "font-medium",
   "inline-flex",
   "items-center",
-  "leading-tight",
-  "max-w-[5.75rem]",
+  "leading-normal",
+  "max-w-23",
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
+  "shadow-badge",
   "text-2xs",
+  "text-badge-indigo-foreground",
   "text-center",
-  "text-indigo-600",
   "whitespace-normal",
 ]
 `;
 
 exports[`user sees a badge > user sees a display tag > user tone=orange 尺寸 sm 稳定性 1`] = `
 [
-  "bg-orange-50",
+  "bg-badge-orange",
   "break-words",
   "font-medium",
   "inline-flex",
   "items-center",
-  "leading-tight",
-  "max-w-[5.75rem]",
+  "leading-normal",
+  "max-w-23",
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
+  "shadow-badge",
   "text-2xs",
+  "text-badge-orange-foreground",
   "text-center",
-  "text-orange-600",
   "whitespace-normal",
 ]
 `;
 
 exports[`user sees a badge > user sees a display tag > user tone=purple 尺寸 sm 稳定性 1`] = `
 [
-  "bg-purple-50",
+  "bg-badge-purple",
   "break-words",
   "font-medium",
   "inline-flex",
   "items-center",
-  "leading-tight",
-  "max-w-[5.75rem]",
+  "leading-normal",
+  "max-w-23",
   "min-w-0",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
+  "shadow-badge",
   "text-2xs",
+  "text-badge-purple-foreground",
   "text-center",
-  "text-purple-600",
   "whitespace-normal",
 ]
 `;
@@ -227,50 +236,17 @@ exports[`user sees a badge > user sees a source label with the shared provider p
   "bg-badge-surface",
   "border",
   "border-badge-border",
+  "font-serif",
   "inline-flex",
   "items-center",
-  "leading-none",
+  "leading-normal",
   "min-w-max",
   "px-1",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shadow-sm",
   "text-3xs",
   "text-badge-foreground",
   "whitespace-nowrap",
-]
-`;
-
-exports[`user sees a badge > user sees a strong selection badge with black text when active is false 1`] = `
-[
-  "bg-surface-sunken",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
-  "font-medium",
-  "hover:bg-surface-hover",
-  "px-1.5",
-  "py-0.5",
-  "rounded",
-  "text-text-strong",
-  "text-xs",
-  "transition-colors",
-]
-`;
-
-exports[`user sees a badge > user sees a strong selection badge with black text when active is true 1`] = `
-[
-  "bg-surface-active",
-  "focus-visible:decoration-text-secondary",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
-  "font-medium",
-  "hover:bg-surface-hover",
-  "px-1.5",
-  "py-0.5",
-  "rounded",
-  "text-text-strong",
-  "text-xs",
-  "transition-colors",
 ]
 `;

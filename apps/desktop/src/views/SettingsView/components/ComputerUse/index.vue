@@ -570,7 +570,7 @@
                                             :src="option.iconSrc"
                                             alt=""
                                             aria-hidden="true"
-                                            class="h-4 w-4 shrink-0 rounded-sm object-contain"
+                                            class="h-4 w-4 shrink-0 rounded-xs object-contain"
                                         />
                                         <span class="min-w-0 flex-1 truncate" translate="no">
                                             {{
@@ -589,8 +589,7 @@
                                         "
                                         data-testid="computer-use-install"
                                         variant="ghost-neutral"
-                                        :aria-label="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} (${option.label})`"
-                                        :title="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} (${option.label})`"
+                                        :aria-label="`${t(busy ? 'common.loading' : 'settings.computerUse.action.prepare')} · ${option.label}`"
                                         :aria-busy="busyDriver === option.value"
                                         :disabled="
                                             driverDisabled || updatingDriver === option.value
@@ -610,8 +609,7 @@
                                         v-if="statuses[option.value]?.installed"
                                         data-testid="computer-use-check-update"
                                         variant="ghost-neutral"
-                                        :aria-label="`${t('settings.computerUse.action.checkUpdate')} (${option.label})`"
-                                        :title="`${t('settings.computerUse.action.checkUpdate')} (${option.label})`"
+                                        :aria-label="`${t('settings.computerUse.action.checkUpdate')} · ${option.label}`"
                                         :aria-busy="updatingDriver === option.value"
                                         :disabled="
                                             driverDisabled || updatingDriver === option.value
@@ -631,8 +629,7 @@
                                         v-if="statuses[option.value]?.installed"
                                         data-testid="computer-use-remove"
                                         variant="ghost-neutral"
-                                        :aria-label="`${t('settings.computerUse.action.remove')} (${option.label})`"
-                                        :title="`${t('settings.computerUse.action.remove')} (${option.label})`"
+                                        :aria-label="`${t('settings.computerUse.action.remove')} · ${option.label}`"
                                         :disabled="
                                             driverDisabled || updatingDriver === option.value
                                         "
@@ -659,7 +656,6 @@
                                     :class="driverDirectory ? 'pr-10' : undefined"
                                     :model-value="driverDirectory"
                                     :placeholder="t('settings.computerUse.driverDirectory.default')"
-                                    :title="driverDirectory"
                                     :disabled="driverDisabled"
                                     readonly
                                 />
@@ -671,7 +667,6 @@
                                     :aria-label="
                                         t('settings.computerUse.action.resetDriverDirectory')
                                     "
-                                    :title="t('settings.computerUse.action.resetDriverDirectory')"
                                     :disabled="driverDisabled"
                                     @click="resetDriverDirectory"
                                 >
@@ -683,7 +678,6 @@
                                 variant="ghost-neutral"
                                 class="shrink-0"
                                 :aria-label="t('settings.computerUse.action.pickDriverDirectory')"
-                                :title="t('settings.computerUse.action.pickDriverDirectory')"
                                 :disabled="driverDisabled"
                                 @click="pickDriverDirectory"
                             >
@@ -752,7 +746,6 @@
                                 variant="filled"
                                 class="min-w-0 flex-1"
                                 :model-value="recordingDirectory"
-                                :title="recordingDirectory"
                                 :disabled="preferencesDisabled || pickingRecordingDirectory"
                                 readonly
                             />
@@ -763,7 +756,6 @@
                                 :aria-label="
                                     t('settings.computerUse.action.pickRecordingDirectory')
                                 "
-                                :title="t('settings.computerUse.action.pickRecordingDirectory')"
                                 :disabled="preferencesDisabled || pickingRecordingDirectory"
                                 @click="pickRecordingDirectory"
                             >
