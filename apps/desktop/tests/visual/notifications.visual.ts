@@ -49,13 +49,18 @@ test('user given stacked notifications when hovering then can read each message 
     await expect(page.locator('[data-sonner-toast][data-expanded="true"]')).toHaveCount(2);
     await page.clock.runFor(4000);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(2);
-    const bounds = await page.locator('[data-sonner-toast]').evaluateAll((items) =>
-        items.map((element) => {
-            const rect = element.getBoundingClientRect();
-            return { top: rect.top, bottom: rect.bottom };
+    // The mocked clock advances dismissal timers, not CSS transitions.
+    await expect
+        .poll(async () => {
+            const bounds = await page.locator('[data-sonner-toast]').evaluateAll((items) =>
+                items.map((element) => {
+                    const rect = element.getBoundingClientRect();
+                    return { top: rect.top, bottom: rect.bottom };
+                })
+            );
+            return bounds[1]!.top - bounds[0]!.bottom;
         })
-    );
-    expect(bounds[1]!.top).toBeGreaterThanOrEqual(bounds[0]!.bottom);
+        .toBeGreaterThanOrEqual(0);
     await page.mouse.move(0, 500);
     await page.clock.runFor(4000);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
