@@ -198,8 +198,11 @@ async fn user_runs_bundled_rg_with_full_cli_options_through_each_installed_unix_
             .await
             .unwrap();
         assert_eq!(result.shell, shell.as_str());
-        assert!(result.stdout.contains("ripgrep 16.0.0"));
-        assert!(result.success, "{}", result.stderr);
+        assert!(result.success, "{shell:?}: {result:?}");
+        assert!(
+            result.stdout.contains("ripgrep 16.0.0"),
+            "{shell:?}: {result:?}"
+        );
         assert_eq!(
             result
                 .stdout
