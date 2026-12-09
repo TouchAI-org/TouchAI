@@ -356,7 +356,10 @@ describe('user manages independently saved history in Settings with main running
         assert.equal(await $('[data-testid="storage-range-activity-trigger"]').isExisting(), false);
         await activityBranch.click();
         await (await waitForTestIdDisplayed('storage-range-activity-trigger')).click();
+        const rangePopover = await waitForTestIdDisplayed('storage-range-activity-content');
         await (await waitForTestIdDisplayed('storage-range-activity-30')).click();
+        // The calendar also has role="dialog" until its closing animation unmounts it.
+        await rangePopover.waitForExist({ reverse: true });
         await (await waitForTestIdDisplayed('storage-cleanup-confirm')).waitForEnabled();
         await (await waitForTestIdDisplayed('storage-items-search')).waitForDisplayed();
         await browser.waitUntil(
