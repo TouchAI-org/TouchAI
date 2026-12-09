@@ -1323,6 +1323,18 @@ mod tests {
     }
 
     #[test]
+    fn user_can_prepare_privacy_inference_before_a_local_model_is_available() {
+        let environment = ort::init()
+            .build()
+            .expect("privacy inference environment should initialize");
+        let builder = super::Session::builder(&environment)
+            .expect("privacy inference session options should initialize")
+            .with_intra_threads(1)
+            .expect("privacy inference thread settings should apply");
+        drop(builder);
+    }
+
+    #[test]
     fn user_scans_many_short_fragments_then_padding_does_not_consume_the_content_budget() {
         let mut encoding = tokenizers::Encoding::from_tokens(
             vec![tokenizers::Token::new(1, "sample".to_string(), (0, 6))],
