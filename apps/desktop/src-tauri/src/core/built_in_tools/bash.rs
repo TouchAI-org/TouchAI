@@ -575,7 +575,7 @@ impl ManagedProcess {
         #[cfg(windows)]
         {
             // Assign the job before the script can spawn descendants.
-            command.wrap(CreationFlags(CREATE_NO_WINDOW | CREATE_SUSPENDED));
+            command.wrap(CreationFlags((CREATE_NO_WINDOW | CREATE_SUSPENDED).0));
             command.wrap(JobObject);
         }
         #[cfg(unix)]
@@ -768,7 +768,7 @@ mod tests {
         command.args(["/d", "/c", "exit 27"]).kill_on_drop(true);
         let mut command = CommandWrap::from(command);
         command
-            .wrap(CreationFlags(CREATE_NO_WINDOW | CREATE_SUSPENDED))
+            .wrap(CreationFlags((CREATE_NO_WINDOW | CREATE_SUSPENDED).0))
             .wrap(JobObject);
         let child = command.spawn().expect("suspended shell in a job");
         let handle = unsafe {
@@ -815,7 +815,7 @@ mod tests {
             .kill_on_drop(true);
         let mut command = CommandWrap::from(command);
         command
-            .wrap(CreationFlags(CREATE_NO_WINDOW | CREATE_SUSPENDED))
+            .wrap(CreationFlags((CREATE_NO_WINDOW | CREATE_SUSPENDED).0))
             .wrap(JobObject);
         let child = command.spawn().expect("suspended shell in a job");
         let pid = child.id().expect("child PID");
