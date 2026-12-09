@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user identifies files by their suffix > user given a changed attachment name when rendering again then sees the new file type 1`] = `
+[
+  "shrink-0",
+  "size-4",
+]
+`;

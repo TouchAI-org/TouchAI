@@ -73,8 +73,8 @@ export const SEARCH_CONVERSATION_NOT_VISIBLE_MESSAGE =
     'the submitted prompt conversation is clipped inside the compact preview frame';
 export const SEARCH_USER_MESSAGE_REQUIRED_MESSAGE =
     'the submitted prompt conversation did not show the user message';
-export const SEARCH_REQUEST_STATUS_REQUIRED_MESSAGE =
-    'the submitted prompt did not show the running or error state';
+export const SEARCH_ASSISTANT_REQUIRED_MESSAGE =
+    'the submitted prompt did not show an assistant turn';
 
 /**
  * Floating top-level windows reserve transparent room for their CSS shadow.
@@ -129,7 +129,7 @@ export function searchWindowFrame(stage, options = {}) {
 /**
  * Reads the search surface from the renderer. The conversation host is the
  * stable contract: it exists while a conversation renders, even when preview
- * mode has clipped it to the compact bar. The user message and request status
+ * mode has clipped it to the compact bar. The user and assistant messages
  * are reported separately so a recording states what it actually saw.
  */
 export function searchContentState(document) {
@@ -140,8 +140,8 @@ export function searchContentState(document) {
     const userMessages = Array.from(
         conversation?.querySelectorAll?.("[data-message-role='user']") ?? []
     );
-    const requestStatus = Array.from(
-        conversation?.querySelectorAll?.('[data-request-status]') ?? []
+    const assistantMessages = Array.from(
+        conversation?.querySelectorAll?.("[data-message-role='assistant']") ?? []
     );
     const rootRect = root?.getBoundingClientRect?.() ?? { width: 0, height: 0 };
     const contentHeight = Math.max(root?.scrollHeight ?? 0, rootRect.height ?? 0);
@@ -184,7 +184,7 @@ export function searchContentState(document) {
     };
     const conversationVisible = conversationPresent && messageNodes.some(isVisible);
     const userMessageVisible = userMessages.some(isVisible);
-    const requestStatusVisible = requestStatus.some(isVisible);
+    const assistantMessageVisible = assistantMessages.some(isVisible);
     const expanded = conversationPresent || isVisible(panel) || contentHeight > 120;
 
     return {
@@ -195,7 +195,7 @@ export function searchContentState(document) {
         userMessageVisible,
         messageCount: messageNodes.length,
         userMessageCount: userMessages.length,
-        requestStatusVisible,
+        assistantMessageVisible,
     };
 }
 
@@ -242,16 +242,16 @@ export function conversationCheck(content) {
         };
     }
 
-    if (!content?.requestStatusVisible) {
+    if (!content?.assistantMessageVisible) {
         return {
             status: 'fail',
-            message: SEARCH_REQUEST_STATUS_REQUIRED_MESSAGE,
-            detail: `${content?.messageCount ?? 0} message(s), request status not visible`,
+            message: SEARCH_ASSISTANT_REQUIRED_MESSAGE,
+            detail: `${content?.messageCount ?? 0} message(s), no visible assistant turn`,
         };
     }
 
     return {
         status: 'pass',
-        detail: `${content.userMessageCount ?? 0} user message(s), request status visible`,
+        detail: `${content.userMessageCount ?? 0} user message(s), assistant turn visible`,
     };
 }

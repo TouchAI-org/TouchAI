@@ -84,18 +84,6 @@
     /** Both rankings arrived. */
     const rankingsReady = ref(false);
 
-    /**
-     * Row count shared by both rankings.
-     *
-     * Takes the taller side, capped at four rows: two single-row sides stay
-     * single-row instead of padding three empty skeletons, while a seven-row
-     * side against a two-row side caps at four and pads the shorter one so the
-     * pair lines up, with the excess scrolling inside.
-     */
-    const rankingRows = computed(() =>
-        Math.min(Math.max(modelRanking.value.length, sessionRanking.value.length), 4)
-    );
-
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     let unlistenTaskStatus: (() => void) | null = null;
     let loadVersion = 0;
@@ -263,7 +251,7 @@
                 </div>
             </header>
 
-            <div v-if="loadError" class="settings-card text-red-700">
+            <div v-if="loadError" class="settings-card text-status-danger">
                 {{ t('settings.usage.loadFailed') }}
             </div>
 
@@ -295,28 +283,23 @@
 
                 <UsageToolStats :stats="toolStats" :loading="!toolsReady" />
 
-                <!-- 两个排行并排；高度取「两侧较多行数」与四行中的较大值，空缺处用骨架补齐 -->
-                <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                    <UsageRanking
-                        :title="t('settings.usage.ranking.modelTitle')"
-                        :items="modelRanking"
-                        :metric="modelRankMetric"
-                        :loading="!rankingsReady"
-                        :height-rows="rankingRows"
-                        :selected-id="modelId"
-                        @update:metric="modelRankMetric = $event"
-                        @select="modelId = $event"
-                    />
-                    <UsageRanking
-                        :title="t('settings.usage.ranking.sessionTitle')"
-                        :items="sessionRanking"
-                        :metric="sessionRankMetric"
-                        supports-duration
-                        :loading="!rankingsReady"
-                        :height-rows="rankingRows"
-                        @update:metric="sessionRankMetric = $event"
-                    />
-                </div>
+                <UsageRanking
+                    :title="t('settings.usage.ranking.modelTitle')"
+                    :items="modelRanking"
+                    :metric="modelRankMetric"
+                    :loading="!rankingsReady"
+                    :selected-id="modelId"
+                    @update:metric="modelRankMetric = $event"
+                    @select="modelId = $event"
+                />
+                <UsageRanking
+                    :title="t('settings.usage.ranking.sessionTitle')"
+                    :items="sessionRanking"
+                    :metric="sessionRankMetric"
+                    supports-duration
+                    :loading="!rankingsReady"
+                    @update:metric="sessionRankMetric = $event"
+                />
 
                 <!-- 热力图固定展示近一年，不再跟随筛选区间，只影响深浅 -->
                 <UsageHeatmap :days="heatmap" />

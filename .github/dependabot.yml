@@ -2,7 +2,7 @@ version: 2
 # Dependabot policy:
 # 1. Version updates: monthly (noise control)
 # 2. Security updates: repo-level Dependabot security updates (not gated by schedule)
-# 3. Groups: patch+minor together; majors separate so one break cannot block the batch
+# 3. Groups: keep Rust compatibility boundaries separate; routine batches exclude majors
 # 4. CI / merge queue remain the merge gate
 updates:
     # Frontend monorepo (root workspace).
@@ -30,18 +30,55 @@ updates:
       schedule:
           interval: 'monthly'
       open-pull-requests-limit: 10
+      ignore:
+          # #936: this release drops input needed for privacy scan overflow windows.
+          - dependency-name: 'tokenizers'
+            versions: ['0.23.2']
+          # #942: current WebView2 COM interfaces still use the 0.62 type family.
+          - dependency-name: 'windows'
+            versions: ['0.101.0']
+          - dependency-name: 'windows-core'
+            versions: ['0.101.0']
       groups:
-          rust-dependencies:
+          rust-desktop-shell:
+              patterns:
+                  - 'tauri*'
+                  - 'notify-rust'
+                  - 'objc2*'
+                  - 'block2'
+                  - 'dispatch2'
+          rust-privacy-inference:
+              patterns:
+                  - 'ort*'
+                  - 'tokenizers'
+          rust-clipboard-parsers:
+              patterns:
+                  - 'html5gum'
+                  - 'cssparser'
+          rust-windows-integration:
+              patterns:
+                  - 'windows*'
+                  - 'webview2-com*'
+                  - 'process-wrap'
+                  - 'winreg'
+          rust-mcp-network:
+              patterns:
+                  - 'rmcp*'
+                  - 'reqwest'
+                  - 'tokio*'
+                  - 'futures*'
+          rust-persistence:
+              patterns:
+                  - 'sqlx*'
+                  - 'serde*'
+          rust-maintenance:
               patterns:
                   - '*'
+              exclude-patterns:
+                  - 'libloading'
               update-types:
                   - 'minor'
                   - 'patch'
-          rust-major-dependencies:
-              patterns:
-                  - '*'
-              update-types:
-                  - 'major'
 
     # Workflow actions. One group keeps multi-path pins aligned
     # (e.g. codeql-action/init + codeql-action/analyze).

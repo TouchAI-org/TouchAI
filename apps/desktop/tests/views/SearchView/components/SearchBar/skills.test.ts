@@ -178,7 +178,9 @@ describe.each(['$', '/'])('given the main input starts a skill query with %s', (
                 ['app-example', appLabel],
                 ['widget', builtInLabel],
             ]) {
-                expect(wrapper.get(`[role="option"][title="${name}"]`).text()).toContain(label);
+                expect(wrapper.get(`[role="option"][aria-description="${name}"]`).text()).toContain(
+                    label
+                );
             }
         }
     );
@@ -335,10 +337,10 @@ describe.each(['$', '/'])('given the main input starts a skill query with %s', (
             await flushPromises();
             const option = wrapper.get('[role="option"]');
             expect(wrapper.findAll('[role="option"]')).toHaveLength(1);
-            expect(option.attributes('title')).toBe('skill-creator');
+            expect(option.attributes('aria-description')).toBe('skill-creator');
             expect(
                 option
-                    .findAll('.text-search-match')
+                    .findAll('.text-highlight-foreground')
                     .map((part) => part.text())
                     .join('')
             ).toBe('skillc');
@@ -360,7 +362,7 @@ describe.each(['$', '/'])('given the main input starts a skill query with %s', (
         await flushPromises();
         const editor = wrapper.get('.ProseMirror');
         const nameAt = (index: number) =>
-            wrapper.findAll('[role="option"]')[index]!.attributes('title')!;
+            wrapper.findAll('[role="option"]')[index]!.attributes('aria-description')!;
         await editor.trigger('keydown', { key: 'ArrowDown' });
         expect(wrapper.get('[data-inline-completion]').attributes('data-inline-completion')).toBe(
             nameAt(0).slice(3)

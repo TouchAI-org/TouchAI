@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
@@ -7,6 +7,8 @@ import { setLocale } from '@/i18n';
 import type { AskUserQuestion } from '@/modules/tools';
 import { useAskUserStore } from '@/stores/askUser';
 import AskUserPanel from '@/views/SearchView/components/AskUser/AskUserPanel.vue';
+
+enableAutoUnmount(afterEach);
 
 function createApprovalPayload(callId: string, overrides: Record<string, unknown> = {}) {
     return {
@@ -70,15 +72,90 @@ describe('when a tool needs the user to approve a command', () => {
         const store = useAskUserStore();
         store.enqueueApproval(createApprovalPayload('call-1'), vi.fn());
 
-        const wrapper = mount(AskUserPanel);
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
 
         expect(wrapper.text()).toContain('Run shell command');
         expect(wrapper.text()).toContain('rm -rf build');
         expect(wrapper.text()).toContain('Run');
         expect(wrapper.text()).toContain('Cancel');
+        expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+        expect(wrapper.findAll('button').map((button) => button.text())).toEqual([
+            'Cancel Esc',
+            'Run',
+        ]);
 
         wrapper.unmount();
+    });
+
+    it('user given a pending approval when time passes and the panel reopens then sees elapsed waiting time without approving', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(createApprovalPayload('waiting'), resolve);
+
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 0s');
+        vi.advanceTimersByTime(65_000);
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 1m 5s');
+        expect(resolve).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+        vi.advanceTimersByTime(10_000);
+        const reopened = mount(AskUserPanel);
+        await settle();
+        expect(reopened.get('[role="timer"]').text()).toBe('Waiting 1m 15s');
+        expect(store.hasPending).toBe(true);
+        expect(resolve).not.toHaveBeenCalled();
+        reopened.unmount();
+    });
+
+    it('user given sequential approvals when cancelling the first then sees the next request own waiting duration', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const first = vi.fn();
+        const second = vi.fn();
+        store.enqueueApproval(createApprovalPayload('first-wait'), first);
+        const wrapper = mount(AskUserPanel);
+        await settle();
+        vi.advanceTimersByTime(30_000);
+        store.enqueueApproval(createApprovalPayload('second-wait'), second);
+        vi.advanceTimersByTime(5000);
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 35s');
+
+        await wrapper.get('button[data-action="reject"]').trigger('click');
+        await settle();
+        expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 5s');
+        expect(first).toHaveBeenCalledWith(false);
+        expect(second).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('user given a hidden approval when returning then sees the complete waiting time immediately', async () => {
+        vi.useFakeTimers();
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(createApprovalPayload('hidden-wait'), resolve);
+        const wrapper = mount(AskUserPanel);
+        try {
+            await settle();
+            visibility.mockReturnValue('hidden');
+            document.dispatchEvent(new Event('visibilitychange'));
+            await settle();
+            vi.advanceTimersByTime(90_000);
+            visibility.mockReturnValue('visible');
+            document.dispatchEvent(new Event('visibilitychange'));
+            await settle();
+            expect(wrapper.get('[role="timer"]').text()).toBe('Waiting 1m 30s');
+            expect(resolve).not.toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+            visibility.mockRestore();
+        }
     });
 
     it('user cannot approve the command during the arming delay, only afterwards', async () => {
@@ -94,7 +171,7 @@ describe('when a tool needs the user to approve a command', () => {
         await settle();
 
         // A stray click in the first moments must not run the command.
-        await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('button[data-action="approve"]').trigger('click');
         await settle();
         expect(resolve).not.toHaveBeenCalled();
         expect(store.hasPending).toBe(true);
@@ -102,9 +179,150 @@ describe('when a tool needs the user to approve a command', () => {
         vi.advanceTimersByTime(450);
         await settle();
 
-        await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('button[data-action="approve"]').trigger('click');
         await settle();
         expect(resolve).toHaveBeenCalledWith(true);
+
+        wrapper.unmount();
+    });
+
+    it.each(['true', 'false'])(
+        'user given an approval with composer empty=%s when pressing Enter then approves after the arming delay without moving focus',
+        async (empty) => {
+            vi.useFakeTimers();
+            const store = useAskUserStore();
+            const resolve = vi.fn();
+            const composer = document.createElement('div');
+            composer.setAttribute('contenteditable', 'true');
+            composer.dataset.composerEmpty = empty;
+            composer.tabIndex = 0;
+            document.body.appendChild(composer);
+            composer.focus();
+            store.enqueueApproval(
+                createApprovalPayload('focused-approval', { keyboardApproveDelayMs: 450 }),
+                resolve
+            );
+
+            const wrapper = mount(AskUserPanel, { attachTo: document.body });
+            await settle();
+            expect(wrapper.find('[role="alertdialog"]').exists()).toBe(true);
+            expect(document.activeElement).toBe(composer);
+
+            const earlyEnter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            composer.dispatchEvent(earlyEnter);
+            expect(resolve).not.toHaveBeenCalled();
+            expect(earlyEnter.defaultPrevented).toBe(true);
+
+            vi.advanceTimersByTime(450);
+            await settle();
+            composer.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+            );
+            expect(resolve).toHaveBeenCalledWith(true);
+
+            wrapper.unmount();
+        }
+    );
+
+    it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }, { shiftKey: true }])(
+        'user given an armed approval when composer Enter carries %j then keeps the request pending until a plain press',
+        async (modifiers) => {
+            const store = useAskUserStore();
+            const resolve = vi.fn();
+            const composer = document.createElement('div');
+            composer.setAttribute('contenteditable', 'true');
+            composer.dataset.composerEmpty = 'false';
+            composer.tabIndex = 0;
+            document.body.append(composer);
+            composer.focus();
+            store.enqueueApproval(
+                createApprovalPayload('composition-approval', { keyboardApproveDelayMs: 0 }),
+                resolve
+            );
+            const wrapper = mount(AskUserPanel, { attachTo: document.body });
+            try {
+                await settle();
+                composer.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Enter',
+                        bubbles: true,
+                        cancelable: true,
+                        ...modifiers,
+                    })
+                );
+                expect(resolve).not.toHaveBeenCalled();
+                expect(store.hasPending).toBe(true);
+                expect(document.activeElement).toBe(composer);
+                composer.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+                );
+                expect(resolve).toHaveBeenCalledWith(true);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it.each(['input', 'textarea', 'div'])(
+        'user given an unrelated %s editor when pressing Enter then edits locally without approving a command',
+        async (tag) => {
+            const store = useAskUserStore();
+            const resolve = vi.fn();
+            const editor = document.createElement(tag);
+            if (tag === 'div') editor.setAttribute('contenteditable', 'true');
+            editor.tabIndex = 0;
+            document.body.append(editor);
+            editor.focus();
+            store.enqueueApproval(
+                createApprovalPayload('unrelated-editor', { keyboardApproveDelayMs: 0 }),
+                resolve
+            );
+            const wrapper = mount(AskUserPanel, { attachTo: document.body });
+            try {
+                await settle();
+                const event = new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                editor.dispatchEvent(event);
+                expect(event.defaultPrevented).toBe(false);
+                expect(resolve).not.toHaveBeenCalled();
+                expect(document.activeElement).toBe(editor);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it('user presses Enter on an unrelated focused control then the approval leaves its native activation untouched', async () => {
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        const button = document.createElement('button');
+        document.body.appendChild(button);
+        button.focus();
+        store.enqueueApproval(
+            createApprovalPayload('outside-control', { keyboardApproveDelayMs: 0 }),
+            resolve
+        );
+
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+
+        const event = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        button.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(resolve).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(button);
 
         wrapper.unmount();
     });
@@ -120,7 +338,7 @@ describe('when a tool needs the user to approve a command', () => {
         const wrapper = mount(AskUserPanel);
         await settle();
 
-        await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('button[data-action="approve"]').trigger('click');
         await settle();
 
         expect(resolve).toHaveBeenCalledWith(true);
@@ -140,7 +358,7 @@ describe('when a tool needs the user to approve a command', () => {
         const wrapper = mount(AskUserPanel);
         await settle();
 
-        await wrapper.findAll('[data-proximity-index]')[1]!.trigger('click');
+        await wrapper.get('button[data-action="reject"]').trigger('click');
         await settle();
 
         expect(resolve).toHaveBeenCalledWith(false);
@@ -156,14 +374,59 @@ describe('when a tool needs the user to approve a command', () => {
             resolve
         );
 
-        const wrapper = mount(AskUserPanel);
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
         await settle();
 
-        await wrapper.get('.ask-user-questions-root').trigger('keydown', { key: 'Escape' });
+        await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Escape' });
         await settle();
 
         expect(resolve).toHaveBeenCalledWith(false);
 
+        wrapper.unmount();
+    });
+
+    it('user given a new approval when pressing Enter before arming then waits and can approve after the delay', async () => {
+        vi.useFakeTimers();
+        const store = useAskUserStore();
+        const resolve = vi.fn();
+        store.enqueueApproval(
+            createApprovalPayload('keyboard', { keyboardApproveDelayMs: 450 }),
+            resolve
+        );
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+        const dialog = wrapper.get('[role="alertdialog"]');
+        await dialog.trigger('keydown', { key: 'Enter' });
+        expect(resolve).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(450);
+        await settle();
+        await dialog.trigger('keydown', { key: 'Enter', repeat: true });
+        expect(resolve).not.toHaveBeenCalled();
+        await dialog.trigger('keydown', { key: 'Enter' });
+        expect(resolve).toHaveBeenCalledWith(true);
+        wrapper.unmount();
+    });
+
+    it('user given two approvals when holding Enter after the first then does not approve the next command', async () => {
+        const store = useAskUserStore();
+        const first = vi.fn();
+        const second = vi.fn();
+        store.enqueueApproval(createApprovalPayload('first', { keyboardApproveDelayMs: 0 }), first);
+        store.enqueueApproval(
+            createApprovalPayload('second', { keyboardApproveDelayMs: 0 }),
+            second
+        );
+        const wrapper = mount(AskUserPanel, { attachTo: document.body });
+        await settle();
+        await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Enter' });
+        await settle();
+        await wrapper
+            .get('[role="alertdialog"]')
+            .trigger('keydown', { key: 'Enter', repeat: true });
+        expect(first).toHaveBeenCalledWith(true);
+        expect(second).not.toHaveBeenCalled();
+        await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Escape' });
+        expect(second).toHaveBeenCalledWith(false);
         wrapper.unmount();
     });
 });
@@ -264,6 +527,7 @@ describe('when the assistant asks the user to choose between options', () => {
         await settle();
 
         await wrapper.findAll('[data-proximity-index]')[1]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
         await settle();
 
         expect(resolve).toHaveBeenCalledWith([
@@ -278,7 +542,7 @@ describe('when the assistant asks the user to choose between options', () => {
         wrapper.unmount();
     });
 
-    it('user gets a cancelled question reported as no answer', async () => {
+    it('user given a final question when pressing Escape then reports that question as skipped', async () => {
         const store = useAskUserStore();
         const resolve = vi.fn();
         store.enqueueQuestion([question], resolve);
@@ -289,7 +553,9 @@ describe('when the assistant asks the user to choose between options', () => {
         await wrapper.get('.ask-user-questions-root').trigger('keydown', { key: 'Escape' });
         await settle();
 
-        expect(resolve).toHaveBeenCalledWith(null);
+        expect(resolve).toHaveBeenCalledWith([
+            { questionIndex: 0, selectedLabels: [], skipped: true },
+        ]);
 
         wrapper.unmount();
     });
@@ -325,8 +591,9 @@ describe('when the user is asked several questions in a row', () => {
 
         expect(wrapper.text()).toContain('1 / 2');
 
-        // Answer the first question; the panel moves on to the second one.
+        // Confirm the first answer before moving to the next question.
         await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
         await settle();
 
         expect(wrapper.text()).toContain('Should the deploy be announced?');

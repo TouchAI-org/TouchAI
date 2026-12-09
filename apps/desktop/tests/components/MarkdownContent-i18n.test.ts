@@ -1,7 +1,8 @@
+import MarkdownContent from '@components/MarkdownContent.vue';
 import { deferred, installProductAnalytics } from '@tests/utils/productAnalytics';
 import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import MarkdownRender, { type ParsedNode } from 'markstream-vue';
+import MarkdownRender from 'markstream-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -54,23 +55,29 @@ describe('user reads a markdown answer', () => {
     });
 
     it('user preserves the original code typography and the File/Diff theme order', async () => {
-        const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
         const wrapper = mount(MarkdownContent, {
             props: { content: '```javascript\nconst value = 1;\n```', final: true },
         });
         const renderer = wrapper.findComponent(MarkdownRender);
 
         expect(renderer.props('themes')).toEqual(['one-dark-pro', 'one-light']);
-        expect(renderer.props('codeBlockMonacoOptions')).toMatchObject({
+        expect(renderer.props('codeBlockOptions')).toMatchObject({
             fontSize: 14,
             lineHeight: 19,
             fontFamily: "Consolas, 'Courier New', monospace",
-            glyphMargin: false,
-            autoScrollInitial: false,
+            overflow: 'scroll',
         });
         // Trusted application CSS is passed through the supported Shadow DOM hook.
-        expect(renderer.props('codeBlockMonacoOptions')!.unsafeCSS).toContain('pre[data-file]');
+        expect(renderer.props('codeBlockOptions')!.unsafeCSS).toContain('pre[data-file]');
     }, 15_000);
+
+    it.each(['default', 'reasoning'] as const)('user can select text in %s markdown', (variant) => {
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Selectable prose', variant },
+        });
+
+        expect(wrapper.classes()).toContain('select-text');
+    });
 
     it.each(['default', 'reasoning'] as const)(
         'user disables soft wrapping for streaming and finalized code/diff blocks in %s messages',
@@ -82,17 +89,13 @@ describe('user reads a markdown answer', () => {
             });
             const renderer = wrapper.findComponent(MarkdownRender);
 
-            expect(renderer.props('codeBlockMonacoOptions')).toMatchObject({
-                wordWrap: 'off',
-                diffWordWrap: 'off',
-                autoScrollInitial: true,
+            expect(renderer.props('codeBlockOptions')).toMatchObject({
+                overflow: 'scroll',
             });
 
             await wrapper.setProps({ content: content + '\n```', final: true });
-            expect(renderer.props('codeBlockMonacoOptions')).toMatchObject({
-                wordWrap: 'off',
-                diffWordWrap: 'off',
-                autoScrollInitial: false,
+            expect(renderer.props('codeBlockOptions')).toMatchObject({
+                overflow: 'scroll',
             });
             wrapper.unmount();
         }
@@ -104,16 +107,16 @@ describe('user reads a markdown answer', () => {
             props: { content: '```javascript\nconst value = 1;\n```', final: true },
         });
         const renderer = wrapper.findComponent(MarkdownRender);
-        const styles = renderer.props('codeBlockMonacoOptions')!.unsafeCSS;
+        const styles = renderer.props('codeBlockOptions')!.unsafeCSS;
 
-        expect(styles).toContain('[data-code]::-webkit-scrollbar-thumb');
+        expect(styles).toContain('*::-webkit-scrollbar-thumb');
         expect(styles).toContain('var(--color-scrollbar-thumb)');
         expect(styles).toContain('var(--color-scrollbar-thumb-hover)');
-        expect(styles).toContain('[data-code]::-webkit-scrollbar-button');
+        expect(styles).toContain('*::-webkit-scrollbar-button');
         expect(styles).toContain('display: none');
     });
 
-    it('user bypasses self-root viewport deferral without disabling batched rendering', async () => {
+    it('user bypasses self-root viewport deferral while streaming content incrementally', async () => {
         const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
         const wrapper = mount(MarkdownContent, {
             props: { content: '```javascript\n' + 'x'.repeat(900) + '\n```', final: true },
@@ -121,7 +124,7 @@ describe('user reads a markdown answer', () => {
         const renderer = wrapper.findComponent(MarkdownRender);
 
         expect(renderer.props('viewportPriority')).toBe(false);
-        expect(renderer.props('batchRendering')).toBe(true);
+        expect(renderer.props('batchRendering')).toBe(false);
         expect(renderer.props('maxLiveNodes')).toBe(0);
         await wrapper.setProps({ variant: 'reasoning' });
         expect(wrapper.findComponent(MarkdownRender).props('maxLiveNodes')).toBe(320);
@@ -177,6 +180,25 @@ describe('user reads a markdown answer', () => {
         expect(wrapper.find('button[aria-label="复制"]').exists()).toBe(false);
     });
 
+    it.each(['', 'text', 'plaintext'])(
+        'user sees a localized plain text label when the fence uses %j',
+        async (language) => {
+            const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
+            const wrapper = mount(MarkdownContent, {
+                props: { content: `\`\`\`${language}\nhello\n\`\`\`` },
+            });
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('纯文本');
+
+            setLocale('en-US');
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('Plain text');
+        },
+        15_000
+    );
+
     it('user reads shell variables literally while formulas and inline code retain their meaning', async () => {
         const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
         const wrapper = mount(MarkdownContent, {
@@ -191,8 +213,10 @@ describe('user reads a markdown answer', () => {
         expect(wrapper.text()).toContain('${USERPROFILE}\\Desktop');
         expect(wrapper.text()).toContain('${env:APPDATA}');
         expect(wrapper.get('code').text()).toBe('echo $HOME');
-        const nodes = wrapper.findComponent(MarkdownRender).props('nodes') as ParsedNode[];
-        expect(JSON.stringify(nodes)).toContain('math_inline');
+        expect(wrapper.findComponent(MarkdownRender).props('content')).toContain(
+            String.raw`\$HOME/project`
+        );
+        expect(wrapper.findComponent(MarkdownRender).props('content')).toContain('$x$');
     });
 
     it('user sees a hard line break between adjacent lines in an answer', async () => {
@@ -229,19 +253,15 @@ describe('user reads a markdown answer', () => {
     it.each([
         ['streaming', false],
         ['restored from history', true],
-    ] as const)(
-        'user sees code with matching initial scrolling when the answer is %s',
-        async (_state, final) => {
-            const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
-            const wrapper = mount(MarkdownContent, {
-                props: { content: '```ts\nconsole.log(1)\n```', final },
-            });
-            expect(
-                wrapper.findComponent(MarkdownRender).props('codeBlockMonacoOptions')!
-                    .autoScrollInitial
-            ).toBe(!final);
-        }
-    );
+    ] as const)('user sees stable code options when the answer is %s', async (_state, final) => {
+        const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '```ts\nconsole.log(1)\n```', final },
+        });
+        expect(wrapper.findComponent(MarkdownRender).props('codeBlockOptions')).toMatchObject({
+            overflow: 'scroll',
+        });
+    });
 
     it('user marks rendered markdown as not eligible for global DOM localization', async () => {
         const { default: MarkdownContent } = await import('@components/MarkdownContent.vue');
@@ -256,7 +276,7 @@ describe('user reads a markdown answer', () => {
         expect(wrapper.attributes('translate')).toBe('no');
     });
 
-    it('user uses keyed localized notifications for inline code copy', async () => {
+    it('user gets inline code copied without a system notification', async () => {
         setLocale('en-US');
         const telemetry = installProductAnalytics();
         const write = deferred<void>();
@@ -276,7 +296,7 @@ describe('user reads a markdown answer', () => {
         expect(telemetry.events).toEqual([]);
         write.resolve();
         await flushPromises();
-        expect(notifyMock).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+        expect(notifyMock).not.toHaveBeenCalled();
         expect(telemetry.events[0]?.attributes).toMatchObject({
             action: 'copy_code',
             result: 'success',

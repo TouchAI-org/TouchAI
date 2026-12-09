@@ -3,6 +3,10 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
+    import RefreshButton from '@components/ui/button/RefreshButton.vue';
+    import { SearchField } from '@components/ui/search-field';
+    import { useItemMotion } from '@composables/useContentMotion';
+    import { computed, ref } from 'vue';
 
     import type { Provider } from '@/app/api/models/administration';
     import { t } from '@/i18n';
@@ -12,8 +16,11 @@
 
     interface Props {
         providers: Provider[];
+        addedProviderId?: number | null;
         selectedProviderId: number | null;
         defaultModelProviderIds: Set<number>;
+        updatingMetadata?: boolean;
+        metadataUpdatedText?: string;
     }
 
     interface Emits {
@@ -22,10 +29,28 @@
         (e: 'add-custom'): void;
         (e: 'validation-error', message: string): void;
         (e: 'context-menu', providerId: number, event: MouseEvent): void;
+        (e: 'refresh-metadata'): void;
     }
 
-    defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), {
+        addedProviderId: null,
+        updatingMetadata: false,
+        metadataUpdatedText: '',
+    });
     const emit = defineEmits<Emits>();
+    const vItemMotion = useItemMotion();
+    const query = ref('');
+    defineExpose({
+        clearSearch: () => {
+            query.value = '';
+        },
+    });
+    const filteredProviders = computed(() => {
+        const search = query.value.trim().toLocaleLowerCase();
+        return props.providers.filter((provider) =>
+            provider.name.toLocaleLowerCase().includes(search)
+        );
+    });
 
     const {
         handleResizeKeyDown,
@@ -44,10 +69,36 @@
         data-settings-secondary-panel="true"
         data-testid="settings-ai-services-panel"
     >
-        <div class="settings-scrollbar flex-1 space-y-2 overflow-y-auto p-4 pt-5">
+        <div class="settings-scroll-gutter flex shrink-0 items-center gap-2 px-4 pt-5 pb-3">
+            <SearchField
+                v-model="query"
+                class="h-9 min-w-0 flex-1"
+                variant="filled"
+                :placeholder="t('settings.ai.searchProviders')"
+                :aria-label="t('settings.ai.searchProviders')"
+            />
+            <RefreshButton
+                data-settings-search-target="model-database"
+                :label="
+                    t(updatingMetadata ? 'settings.ai.refreshing' : 'settings.ai.refreshModelInfo')
+                "
+                :hint="metadataUpdatedText"
+                :loading="updatingMetadata"
+                @click="emit('refresh-metadata')"
+            />
+        </div>
+
+        <div class="settings-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
+            <p
+                v-if="providers.length && !filteredProviders.length"
+                class="px-2 py-8 text-center text-sm text-text-secondary"
+            >
+                {{ t('settings.ai.noMatchingProviders') }}
+            </p>
             <ProviderCard
-                v-for="provider in providers"
+                v-for="provider in filteredProviders"
                 :key="provider.id"
+                v-item-motion="provider.id === addedProviderId ? provider.id : null"
                 :provider="provider"
                 :is-selected="provider.id === selectedProviderId"
                 :has-default-model="defaultModelProviderIds.has(provider.id)"
@@ -73,13 +124,13 @@
         <div
             data-testid="settings-ai-services-panel-resizer"
             role="separator"
+            :aria-label="t('settings.ai.resizeProviderList')"
             aria-orientation="vertical"
             :aria-valuemin="panelMinWidth"
             :aria-valuemax="panelMaxWidth"
             :aria-valuenow="panelWidth"
             tabindex="0"
             class="settings-side-panel-resizer"
-            :title="t('settings.ai.resizeProviderList')"
             @keydown="handleResizeKeyDown"
             @pointerdown="handleResizePointerDown"
         />

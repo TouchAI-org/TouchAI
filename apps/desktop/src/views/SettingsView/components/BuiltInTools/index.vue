@@ -4,7 +4,7 @@
     import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
     import LoadingState from '@components/LoadingState.vue';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
+    import MotionContent from '@components/MotionContent.vue';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -58,7 +58,6 @@
         return baseTabs.value;
     });
     const tabContentRef = ref<HTMLElement | null>(null);
-    useScrollbarStabilizer(tabContentRef);
     const { scrollFadeStyle } = useScrollFade(tabContentRef);
 
     /**
@@ -227,7 +226,7 @@
 <template>
     <AlertMessage ref="alertMessage" />
 
-    <div class="flex h-full bg-white">
+    <div class="flex h-full bg-settings-surface">
         <div
             class="settings-side-panel"
             :style="panelStyle"
@@ -245,13 +244,13 @@
             <div
                 data-testid="settings-built-in-tools-panel-resizer"
                 role="separator"
+                :aria-label="t('settings.builtInTools.resizeList')"
                 aria-orientation="vertical"
                 :aria-valuemin="panelMinWidth"
                 :aria-valuemax="panelMaxWidth"
                 :aria-valuenow="panelWidth"
                 tabindex="0"
                 class="settings-side-panel-resizer"
-                :title="t('settings.builtInTools.resizeList')"
                 @keydown="handleResizeKeyDown"
                 @pointerdown="handleResizePointerDown"
             />
@@ -274,16 +273,18 @@
 
                 <div
                     ref="tabContentRef"
-                    class="settings-scrollbar settings-scroll-fade min-h-0 flex-1 overflow-y-auto bg-white"
+                    class="settings-scrollbar settings-scroll-fade min-h-0 flex-1 overflow-y-auto bg-settings-surface"
                     :style="scrollFadeStyle"
                 >
-                    <BuiltInToolConfig
-                        v-if="activeTab === 'config'"
-                        :tool="selectedTool"
-                        :saving="saving"
-                        @save="handleSave"
-                    />
-                    <BuiltInToolLogViewer v-else :tool="selectedTool" />
+                    <MotionContent :content-key="`${selectedTool.id}:${activeTab}`">
+                        <BuiltInToolConfig
+                            v-if="activeTab === 'config'"
+                            :tool="selectedTool"
+                            :saving="saving"
+                            @save="handleSave"
+                        />
+                        <BuiltInToolLogViewer v-else :tool="selectedTool" />
+                    </MotionContent>
                 </div>
             </template>
         </div>

@@ -89,7 +89,7 @@ describe('user copies a rendered code block', () => {
             }),
         ]);
         expect(telemetry.released).toEqual(['operation-1']);
-        expect(sendNotification).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+        expect(sendNotification).not.toHaveBeenCalled();
     });
 
     it('user sees a copy failure when the native clipboard rejects the write', async () => {
@@ -123,7 +123,7 @@ describe('user copies a rendered code block', () => {
             }
             expect(telemetry.events[0]?.attributes.result).toBe('success');
             expect(telemetry.released).toEqual(['operation-1']);
-            expect(sendNotification).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+            expect(sendNotification).not.toHaveBeenCalled();
         }
     );
 
@@ -132,8 +132,10 @@ describe('user copies a rendered code block', () => {
         const wrapper = await renderCode();
         const collapse = wrapper.get('button[aria-pressed]');
         expect(collapse.attributes('aria-pressed')).toBe('false');
+        expect(wrapper.get('.code-block-container').isVisible()).toBe(true);
         await collapse.trigger('click');
         expect(collapse.attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('.code-block-container').isVisible()).toBe(false);
 
         await wrapper.get('button[aria-label="Copy"]').trigger('click');
         await flushPromises();
@@ -142,6 +144,28 @@ describe('user copies a rendered code block', () => {
         expect(wrapper.findAll('[role="status"]').map((status) => status.text())).toContain(
             'Copied'
         );
+    });
+
+    it('user can expand a long code preview and still copy every original line', async () => {
+        const writeText = nativeClipboard();
+        const code = Array.from({ length: 120 }, (_, index) => `line ${index}`).join('\n') + '\n';
+        const wrapper = mount(MarkdownContent, {
+            props: { content: `\`\`\`text\n${code}\`\`\``, final: true },
+            attachTo: document.body,
+        });
+        wrappers.push(wrapper);
+        await vi.dynamicImportSettled();
+        await flushPromises();
+        const expand = wrapper.get('button[aria-expanded]');
+        expect(expand.text()).toBe('Show more');
+        expect(expand.attributes('aria-expanded')).toBe('false');
+        await expand.trigger('click');
+        expect(expand.attributes('aria-expanded')).toBe('true');
+        await wrapper.get('button[aria-label="Copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText).toHaveBeenCalledWith({ text: code });
+        await expand.trigger('click');
+        expect(expand.attributes('aria-expanded')).toBe('false');
     });
 
     it.each(['disabled at copy start', 'revoked while the write is pending'] as const)(
@@ -161,7 +185,7 @@ describe('user copies a rendered code block', () => {
 
             expect(telemetry.events).toEqual([]);
             expect(telemetry.released).toEqual(['operation-1']);
-            expect(sendNotification).toHaveBeenCalledWith({ title: 'TouchAI', body: 'Copied' });
+            expect(sendNotification).not.toHaveBeenCalled();
         }
     );
 });

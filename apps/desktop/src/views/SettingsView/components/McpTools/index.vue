@@ -3,9 +3,9 @@
 <script setup lang="ts">
     import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
+    import MotionContent from '@components/MotionContent.vue';
     import { Button } from '@components/ui/button';
     import { useContextMenu } from '@composables/useContextMenu.ts';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -41,7 +41,6 @@
     const activeTab = ref<'config' | 'tools' | 'logs'>('config');
     const serverListRef = ref<InstanceType<typeof McpServerList> | null>(null);
     const tabContentRef = ref<HTMLElement | null>(null);
-    useScrollbarStabilizer(tabContentRef);
     const { scrollFadeStyle } = useScrollFade(tabContentRef);
     const togglingServers = ref<Set<number>>(new Set());
     const activeCleanups = new Set<() => void>();
@@ -376,7 +375,7 @@
 <template>
     <AlertMessage ref="alertMessage" />
 
-    <div class="flex h-full bg-white">
+    <div class="flex h-full bg-settings-surface">
         <!-- 左侧面板：服务器列表 -->
         <!-- 保留列表实例，让空状态按钮复用现有的新建流程。 -->
         <div
@@ -405,13 +404,13 @@
             <div
                 data-testid="settings-mcp-tools-panel-resizer"
                 role="separator"
+                :aria-label="t('settings.mcp.resizeServerList')"
                 aria-orientation="vertical"
                 :aria-valuemin="panelMinWidth"
                 :aria-valuemax="panelMaxWidth"
                 :aria-valuenow="panelWidth"
                 tabindex="0"
                 class="settings-side-panel-resizer"
-                :title="t('settings.mcp.resizeServerList')"
                 @keydown="handleResizeKeyDown"
                 @pointerdown="handleResizePointerDown"
             />
@@ -451,16 +450,18 @@
                     class="settings-scrollbar settings-scroll-fade flex-1 overflow-y-auto"
                     :style="scrollFadeStyle"
                 >
-                    <McpServerConfig
-                        v-if="activeTab === 'config'"
-                        :server="selectedServer"
-                        @updated="handleServerUpdated"
-                        @deleted="handleServerDeleted"
-                        @cancelled="handleServerCancelled"
-                        @show-alert="handleShowAlert"
-                    />
-                    <McpToolList v-if="activeTab === 'tools'" :server="selectedServer" />
-                    <McpToolLogViewer v-if="activeTab === 'logs'" :server="selectedServer" />
+                    <MotionContent :content-key="`${selectedServer.id}:${activeTab}`">
+                        <McpServerConfig
+                            v-if="activeTab === 'config'"
+                            :server="selectedServer"
+                            @updated="handleServerUpdated"
+                            @deleted="handleServerDeleted"
+                            @cancelled="handleServerCancelled"
+                            @show-alert="handleShowAlert"
+                        />
+                        <McpToolList v-if="activeTab === 'tools'" :server="selectedServer" />
+                        <McpToolLogViewer v-if="activeTab === 'logs'" :server="selectedServer" />
+                    </MotionContent>
                 </div>
             </template>
         </div>

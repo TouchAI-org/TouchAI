@@ -252,6 +252,8 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         sessionHistory,
         pendingUserMessages,
         sendRequest,
+        modelSetupMessageId,
+        retryModelSetup,
         cancel,
         clearSession,
         openSession: openStoredSession,
@@ -714,5 +716,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         endPendingMessageEdit,
         reorderPendingUserMessages,
         handleRegenerateMessage,
+        modelSetupMessageId,
+        retryModelSetup,
     };
 }

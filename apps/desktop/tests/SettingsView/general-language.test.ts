@@ -34,29 +34,33 @@ describe('user captures a shortcut in general settings', () => {
 
         expect(wrapper.text()).toContain('General');
         expect(wrapper.text()).toContain('Startup and window');
-        expect(wrapper.text()).toContain(
+        expect(wrapper.text()).not.toContain(
             'Control startup behavior and the default search window size'
         );
         expect(wrapper.text()).toContain('Start on boot');
         expect(wrapper.text()).toContain('Start minimized');
         expect(wrapper.text()).toContain('Window size');
         expect(wrapper.text()).toContain('Conversation experience');
-        expect(wrapper.text()).toContain('Output scroll behavior');
-        expect(wrapper.text()).toContain('Follow output');
-        const options = await openSettingsSelect(
-            wrapper.get('[data-settings-search-target="output-scroll"] [role="combobox"]')
+        expect(wrapper.text()).toContain('Conversation scrolling');
+        const scrollSelect = wrapper.get(
+            '[data-settings-search-target="output-scroll"] [role="combobox"]'
+        );
+        expect(scrollSelect.text()).toBe('Auto');
+        const options = await openSettingsSelect(scrollSelect);
+        expect(options[0]?.text()).toContain(
+            'Follow the work, then return to the prompt as the answer begins'
         );
         expect(options.map((option) => option.text()).join(' ')).toContain(
             'Automatically scroll to the latest content while output streams'
         );
         expect(wrapper.text()).toContain('Language');
-        expect(wrapper.text()).toContain('Controls the display language used by TouchAI');
+        expect(wrapper.text()).not.toContain('Controls the display language used by TouchAI');
         expect(wrapper.text()).toContain('Interface language');
         expect(wrapper.text()).not.toContain('Activation shortcut');
         expect(wrapper.text()).not.toContain('Set the global shortcut used to open TouchAI.');
         expect(wrapper.text()).not.toContain('Toggle window maximize');
         expect(wrapper.text()).not.toContain('Toggle the search window maximized state.');
         expect(wrapper.text()).not.toContain('常规设置');
-        expect(wrapper.text()).not.toContain('输出时滚动策略');
+        expect(wrapper.text()).not.toContain('滚动体验');
     });
 });

@@ -3,6 +3,8 @@
 //! Webview 运行时默认配置。
 
 #[cfg(target_os = "windows")]
+use std::{collections::HashSet, sync::Mutex};
+#[cfg(target_os = "windows")]
 use tauri::Emitter;
 #[cfg(target_os = "windows")]
 use tauri::Manager;
@@ -180,10 +182,40 @@ fn is_system_menu_accelerator_command(key_event_kind: i32, virtual_key: u32) -> 
 }
 
 #[cfg(target_os = "windows")]
-fn should_dispatch_search_accelerator(key_event_kind: i32, was_key_down: bool) -> bool {
-    !was_key_down
-        && (key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN.0
-            || key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN.0)
+#[derive(Default)]
+struct SearchAcceleratorPresses {
+    handled_key_downs: HashSet<u32>,
+}
+
+#[cfg(target_os = "windows")]
+impl SearchAcceleratorPresses {
+    fn should_dispatch(
+        &mut self,
+        key_event_kind: i32,
+        was_key_down: bool,
+        virtual_key: u32,
+    ) -> bool {
+        let is_key_down = key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN.0
+            || key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN.0;
+        let is_key_up = key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP.0
+            || key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_UP.0;
+
+        if is_key_down {
+            if was_key_down {
+                return false;
+            }
+            self.handled_key_downs.insert(virtual_key);
+            return true;
+        }
+
+        if is_key_up {
+            // WebView2 occasionally omits the matching down event. A release
+            // without a recorded down stays available as the delivery fallback.
+            return !self.handled_key_downs.remove(&virtual_key);
+        }
+
+        false
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -199,6 +231,7 @@ fn register_system_menu_accelerator_handler<R: Runtime>(
 ) -> Result<(), String> {
     let app_handle = window.app_handle().clone();
     let search_surface_command_window = (window.label() == "main").then(|| window.clone());
+    let search_accelerator_presses = Mutex::new(SearchAcceleratorPresses::default());
     let mut token = 0i64;
     let handler = AcceleratorKeyPressedEventHandler::create(Box::new(
         move |_controller: Option<ICoreWebView2Controller>,
@@ -214,9 +247,11 @@ fn register_system_menu_accelerator_handler<R: Runtime>(
                 let mut virtual_key = 0u32;
                 args.VirtualKey(&mut virtual_key)?;
 
-                if key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP
-                    || key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_UP
-                {
+                let is_key_down = key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                    || key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
+                let is_key_up = key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP
+                    || key_event_kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_UP;
+                if !is_key_down && !is_key_up {
                     return Ok(());
                 }
 
@@ -251,9 +286,20 @@ fn register_system_menu_accelerator_handler<R: Runtime>(
                     let _ = args.SetHandled(true);
                     let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
                     args.PhysicalKeyStatus(&mut status)?;
-                    if should_dispatch_search_accelerator(key_event_kind.0, status.WasKeyDown.as_bool()) {
+                    let should_dispatch = search_accelerator_presses
+                        .lock()
+                        .map(|mut presses| {
+                            presses.should_dispatch(
+                                key_event_kind.0,
+                                status.WasKeyDown.as_bool(),
+                                virtual_key,
+                            )
+                        })
+                        .unwrap_or(false);
+                    if should_dispatch {
                         if let Some(search_surface_command_window) = &search_surface_command_window {
-                            let _ = search_surface_command_window.emit("search-surface-command", command);
+                            let _ =
+                                search_surface_command_window.emit("search-surface-command", command);
                         }
                     }
                     return Ok(());
@@ -417,18 +463,24 @@ pub(crate) fn apply_webview_runtime_defaults<R: Runtime>(
 
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
-    use super::should_dispatch_search_accelerator;
+    use super::SearchAcceleratorPresses;
 
     #[test]
-    fn user_triggers_one_command_per_key_press_without_repeat_or_release_toggles() {
-        for kind in [0, 2] {
-            assert!(should_dispatch_search_accelerator(kind, false));
-            assert!(!should_dispatch_search_accelerator(kind, true));
-        }
-        for kind in [1, 3] {
-            assert!(!should_dispatch_search_accelerator(kind, false));
-            assert!(!should_dispatch_search_accelerator(kind, true));
-        }
+    fn user_triggers_one_f11_command_for_a_press_repeat_and_release() {
+        let mut presses = SearchAcceleratorPresses::default();
+        const F11: u32 = 0x7A;
+
+        assert!(presses.should_dispatch(0, false, F11));
+        assert!(!presses.should_dispatch(0, true, F11));
+        assert!(!presses.should_dispatch(1, false, F11));
+    }
+
+    #[test]
+    fn user_still_triggers_f11_when_windows_reports_only_the_release() {
+        let mut presses = SearchAcceleratorPresses::default();
+        const F11: u32 = 0x7A;
+
+        assert!(presses.should_dispatch(1, false, F11));
     }
 }
 

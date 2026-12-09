@@ -295,8 +295,8 @@ pub fn setup_app(app: &mut tauri::App) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        // Only packaged installs should register the Windows notification identity.
-        // The native helper checks for install markers and skips local dev/release runs.
+        // Installs and explicitly isolated handtests have separate notification identities.
+        // Local development and automated runs must not replace either shortcut.
         let app_id = app.config().identifier.clone();
         if let Err(error) =
             crate::core::window::status_reminder::ensure_windows_start_menu_shortcut(&app_id)

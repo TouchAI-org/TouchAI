@@ -7,6 +7,39 @@ import type {
 } from '../contracts/history';
 import type { AiTextPhase } from '../contracts/presentation';
 
+const RUN_PART_TYPES = new Set([
+    'reasoning',
+    'tool_call',
+    'approval',
+    'context_compaction',
+    'user_message',
+]);
+const RUN_ACTIVITY_PART_TYPES = new Set(['reasoning', 'tool_call', 'user_message']);
+
+export interface AssistantRunSplit<T> {
+    run: T[];
+    tail: T[];
+}
+
+/** The conversation and notifications share the boundary after the last work part. */
+export function splitAssistantRun<T extends { type: string }>(
+    parts: readonly T[]
+): AssistantRunSplit<T> {
+    let lastRunIndex = -1;
+    for (let index = parts.length - 1; index >= 0; index -= 1) {
+        if (RUN_PART_TYPES.has(parts[index]!.type)) {
+            lastRunIndex = index;
+            break;
+        }
+    }
+    return { run: parts.slice(0, lastRunIndex + 1), tail: parts.slice(lastRunIndex + 1) };
+}
+
+/** Fold reasoning, tools and in-turn steering; keep plain text and compaction as-is. */
+export function hasRunActivity(parts: readonly { type: string }[]): boolean {
+    return parts.some((part) => RUN_ACTIVITY_PART_TYPES.has(part.type));
+}
+
 /**
  * 创建带唯一 ID 的文本消息片段。
  */

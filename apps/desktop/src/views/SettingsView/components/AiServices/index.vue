@@ -5,11 +5,10 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import LoadingState from '@components/LoadingState.vue';
-    import SettingsRow from '@components/SettingsRow.vue';
+    import MotionContent from '@components/MotionContent.vue';
     import { Button } from '@components/ui/button';
     import { useAlert } from '@composables/useAlert.ts';
     import { useContextMenu } from '@composables/useContextMenu.ts';
-    import { useScrollbarStabilizer } from '@composables/useScrollbarStabilizer';
     import { useScrollFade } from '@composables/useScrollFade';
     import {
         computed,
@@ -42,12 +41,14 @@
     import { useModelDiscoveryApi } from '@/app/api/models/discovery';
     import { useModelMetadataApi } from '@/app/api/models/metadata';
     import { AppEvent, eventService } from '@/app/api/settings/events';
+    import type { ModelSetupRequest } from '@/app/api/windows/contracts';
     import { locale, t } from '@/i18n';
     import { formatDateTime } from '@/i18n/format';
 
     defineOptions({
         name: 'SettingsAiServicesSection',
     });
+    const props = defineProps<{ modelSetupRequest?: ModelSetupRequest | null }>();
 
     import BadgedLogo from './components/BadgedLogo.vue';
     import ModelList from './components/ModelList.vue';
@@ -87,7 +88,7 @@
 
     const contentScrollRef = ref<HTMLElement | null>(null);
     const modelListRef = ref<InstanceType<typeof ModelList> | null>(null);
-    useScrollbarStabilizer(contentScrollRef);
+    const providerListRef = ref<InstanceType<typeof ProviderList> | null>(null);
     const { scrollFadeStyle } = useScrollFade(contentScrollRef);
 
     const providerMenuItems = [
@@ -114,6 +115,8 @@
     );
 
     const providers = ref<Provider[]>([]);
+    const addedProviderId = ref<number | null>(null);
+    const addedModelId = ref<number | null>(null);
     const modelsCache = ref<Map<number, ModelWithProvider[]>>(new Map()); // 缓存每个服务商的模型
     const selectedProviderId = ref<number | null>(null);
     const defaultModelId = ref<number | null>(null);
@@ -132,6 +135,48 @@
     const refreshingProviderId = ref<number | null>(null);
     const instanceId = crypto.randomUUID();
     let unlistenAiModelsUpdated: (() => void) | null = null;
+    let guidedRequestId: number | null = null;
+
+    watch(
+        [() => props.modelSetupRequest, loading],
+        async ([request, busy], _previous, onCleanup) => {
+            if (!request || busy || error.value || request.id === guidedRequestId) return;
+            let cancelled = false;
+            onCleanup(() => {
+                cancelled = true;
+            });
+            providerListRef.value?.clearSearch();
+            if (request.target !== 'default-model') return;
+            try {
+                const models = await findModelsWithProvider();
+                if (cancelled || lifetime.signal.aborted) return;
+                const configured = providers.value.filter((provider) =>
+                    models.some((model) => model.provider_id === provider.id)
+                );
+                const provider =
+                    configured.find((provider) => provider.enabled === 1) ?? configured[0];
+                if (!provider) return;
+                setCachedModels(
+                    provider.id,
+                    models.filter((model) => model.provider_id === provider.id)
+                );
+                await selectProvider(provider.id);
+                await nextTick();
+                if (
+                    cancelled ||
+                    lifetime.signal.aborted ||
+                    selectedProviderId.value !== provider.id
+                )
+                    return;
+                guidedRequestId = request.id;
+                modelListRef.value?.guideFirstModel(request.id);
+            } catch (error) {
+                log.error('[AiServicesView] Failed to locate default model action:', error);
+                alert.error(t('settings.ai.loadModelsFailed'));
+            }
+        },
+        { flush: 'post' }
+    );
 
     interface RefreshModelsNotificationOptions {
         success?: boolean;
@@ -519,7 +564,10 @@
                       },
                       create
                   ));
+            addedProviderId.value = createdProvider.id;
             providers.value = [...providers.value, createdProvider];
+            await nextTick();
+            addedProviderId.value = null;
             selectedProviderId.value = createdProvider.id;
             showAddDialog.value = false;
             await refreshSelectedProviderModelsAfterConfigChange();
@@ -583,6 +631,7 @@
     const handleCreateModel = async (data: NewModel) => {
         try {
             const createdModel = await createModel(data);
+            addedModelId.value = createdModel.id;
             const provider = providers.value.find((item) => item.id === createdModel.provider_id);
             if (provider) {
                 const providerModels = modelsCache.value.get(createdModel.provider_id) || [];
@@ -593,6 +642,8 @@
             } else if (selectedProviderId.value) {
                 await loadModelsForProvider(selectedProviderId.value, true);
             }
+            await nextTick();
+            addedModelId.value = null;
             await broadcastModelsUpdated();
             alert.success(t('settings.ai.createSucceeded'));
         } catch (err) {
@@ -874,16 +925,21 @@
 </script>
 
 <template>
-    <div class="flex h-full bg-white">
+    <div class="flex h-full bg-surface-raised">
         <ProviderList
+            ref="providerListRef"
             :providers="providers"
+            :added-provider-id="addedProviderId"
             :selected-provider-id="selectedProviderId"
             :default-model-provider-ids="defaultModelProviderIds"
+            :updating-metadata="updatingMetadata"
+            :metadata-updated-text="metadataUpdatedText"
             @select="selectProvider"
             @toggle-enabled="toggleProviderEnabled"
             @add-custom="handleAddCustomProvider"
             @validation-error="handleValidationError"
             @context-menu="handleProviderContextMenu"
+            @refresh-metadata="refreshMetadata(true)"
         />
 
         <div
@@ -894,8 +950,8 @@
             <LoadingState v-if="loading" variant="brand" fill="min" />
 
             <div v-else-if="error" class="flex h-full items-center justify-center">
-                <div class="settings-card text-neutral-600">
-                    <p class="font-medium text-neutral-950">{{ t('settings.ai.loadFailed') }}</p>
+                <div class="settings-card text-text-secondary">
+                    <p class="font-medium text-text-heading">{{ t('settings.ai.loadFailed') }}</p>
                     <p class="mt-1 text-sm">{{ error }}</p>
                     <Button variant="strong" class="mt-4" @click="() => loadProviders()">
                         {{ t('common.retry') }}
@@ -932,7 +988,7 @@
                                     <span
                                         v-if="selectedProvider.is_builtin !== 1"
                                         data-testid="settings-provider-driver-badge"
-                                        class="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600 ring-1 ring-neutral-200"
+                                        class="rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary ring-1 ring-border"
                                     >
                                         {{ selectedProviderDriverLabel }}
                                     </span>
@@ -943,9 +999,9 @@
                         <div class="flex items-center gap-3">
                             <Button
                                 v-if="!selectedProvider.is_builtin"
+                                :aria-label="t('settings.ai.editProvider.title')"
                                 variant="ghost-neutral"
                                 data-testid="settings-provider-edit-button"
-                                :title="t('settings.ai.editProvider.title')"
                                 @click="handleEditProvider"
                             >
                                 <AppIcon name="edit" class="h-5 w-5" />
@@ -953,48 +1009,34 @@
                         </div>
                     </div>
 
-                    <ProviderConfig
-                        v-if="selectedProvider"
-                        :key="selectedProvider.id"
-                        :provider="selectedProvider"
-                        data-settings-search-target="provider-config"
-                        @update="handleUpdateProvider"
-                    />
+                    <MotionContent :content-key="selectedProviderId">
+                        <div class="space-y-8">
+                            <ProviderConfig
+                                v-if="selectedProvider"
+                                :key="selectedProvider.id"
+                                :provider="selectedProvider"
+                                data-settings-search-target="provider-config"
+                                @update="handleUpdateProvider"
+                            />
 
-                    <ModelList
-                        v-if="selectedProvider"
-                        ref="modelListRef"
-                        :provider-id="selectedProvider.id"
-                        :models="selectedProviderModels"
-                        :default-model-id="defaultModelId"
-                        :provider="selectedProvider"
-                        data-settings-search-target="models"
-                        :refreshing="refreshing"
-                        @create="handleCreateModel"
-                        @update="handleUpdateModel"
-                        @delete="handleDeleteModel"
-                        @set-default="handleSetDefaultModel"
-                        @refresh="handleRefreshModels"
-                    />
-
-                    <section class="space-y-4" data-settings-search-target="model-database">
-                        <h2 class="settings-section-title">
-                            {{ t('settings.dataManagement.modelDatabase') }}
-                        </h2>
-                        <SettingsRow
-                            control-width="auto"
-                            :label="t('settings.dataManagement.modelDatabaseDescription')"
-                            :description="metadataUpdatedText"
-                        >
-                            <Button
-                                variant="outline-neutral"
-                                :disabled="updatingMetadata"
-                                @click="refreshMetadata(true)"
-                            >
-                                {{ t('common.update') }}
-                            </Button>
-                        </SettingsRow>
-                    </section>
+                            <ModelList
+                                v-if="selectedProvider"
+                                ref="modelListRef"
+                                :provider-id="selectedProvider.id"
+                                :models="selectedProviderModels"
+                                :added-model-id="addedModelId"
+                                :default-model-id="defaultModelId"
+                                :provider="selectedProvider"
+                                data-settings-search-target="models"
+                                :refreshing="refreshing"
+                                @create="handleCreateModel"
+                                @update="handleUpdateModel"
+                                @delete="handleDeleteModel"
+                                @set-default="handleSetDefaultModel"
+                                @refresh="handleRefreshModels"
+                            />
+                        </div>
+                    </MotionContent>
                 </div>
             </div>
         </div>

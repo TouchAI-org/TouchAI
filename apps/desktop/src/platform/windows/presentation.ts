@@ -1,8 +1,28 @@
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window';
+import {
+    availableMonitors,
+    currentMonitor,
+    getCurrentWindow,
+    type Monitor,
+    monitorFromPoint,
+} from '@tauri-apps/api/window';
 import { exit } from '@tauri-apps/plugin-process';
 
 import { native } from '@/platform/native';
+
+function distanceToMonitor(point: { x: number; y: number }, monitor: Monitor) {
+    const dx = Math.max(
+        monitor.position.x - point.x,
+        0,
+        point.x - monitor.position.x - monitor.size.width
+    );
+    const dy = Math.max(
+        monitor.position.y - point.y,
+        0,
+        point.y - monitor.position.y - monitor.size.height
+    );
+    return dx * dx + dy * dy;
+}
 
 /** The SDK handles stay in platform; callers receive declared commands and value events only. */
 export function createNativeWindowPresentation() {
@@ -34,9 +54,26 @@ export function createNativeWindowPresentation() {
                 const { width, height } = await current.innerSize();
                 return { width, height };
             },
-            scaleFactor: () => current.scaleFactor(),
-            currentMonitor: async () => {
-                const monitor = await currentMonitor();
+            // DOM measurements use CSS pixels, including monitor-compensating WebView zoom.
+            scaleFactor: async () => window.devicePixelRatio,
+            currentMonitor: async (physicalPoint?: { x: number; y: number }) => {
+                let pointedMonitor = physicalPoint
+                    ? await monitorFromPoint(physicalPoint.x, physicalPoint.y)
+                    : null;
+                // Tauri returns null outside a display; match the native host's nearest-monitor rule.
+                if (physicalPoint && !pointedMonitor) {
+                    const monitors = await availableMonitors();
+                    pointedMonitor = monitors.reduce<Monitor | null>(
+                        (nearest, candidate) =>
+                            !nearest ||
+                            distanceToMonitor(physicalPoint, candidate) <
+                                distanceToMonitor(physicalPoint, nearest)
+                                ? candidate
+                                : nearest,
+                        null
+                    );
+                }
+                const monitor = pointedMonitor ?? (await currentMonitor());
                 return monitor
                     ? {
                           position: { ...monitor.position },
@@ -53,17 +90,35 @@ export function createNativeWindowPresentation() {
                 current.onMoved(({ payload }) =>
                     listener({ payload: { x: payload.x, y: payload.y } })
                 ),
-            onScaleChanged: (listener: (event: { payload: { scaleFactor: number } }) => void) =>
-                current.onScaleChanged(({ payload }) =>
-                    listener({ payload: { scaleFactor: payload.scaleFactor } })
-                ),
+            onScaleChanged: async (
+                listener: (event: { payload: { scaleFactor: number } }) => void
+            ) => {
+                let previous = window.devicePixelRatio;
+                const changed = () => {
+                    const scaleFactor = window.devicePixelRatio;
+                    if (scaleFactor === previous) return;
+                    previous = scaleFactor;
+                    listener({ payload: { scaleFactor } });
+                };
+                const stopNative = await current.onScaleChanged(changed);
+                // A stationary HWND emits no native DPI event when its WebView zoom changes.
+                window.addEventListener('resize', changed);
+                return () => {
+                    stopNative();
+                    window.removeEventListener('resize', changed);
+                };
+            },
             ...native.window,
             registerGlobalShortcut: (shortcut: string) =>
                 native.shortcut.registerGlobalShortcut(shortcut),
             setSearchSurfaceShortcuts: (entries: { actionId: string; shortcut: string }[]) =>
                 native.shortcut.setSearchSurfaceShortcuts(entries),
         },
-        settings: { getShortcutStatus: () => native.shortcut.getShortcutStatus() },
+        settings: {
+            getShortcutStatus: () => native.shortcut.getShortcutStatus(),
+            startResizeDragging: (direction: Parameters<typeof current.startResizeDragging>[0]) =>
+                current.startResizeDragging(direction),
+        },
         tray: {
             showSearch: () => native.window.showSearchWindow(),
             openSettings: () => native.window.openSettingsWindow(),
