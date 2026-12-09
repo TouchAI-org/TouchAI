@@ -108,6 +108,8 @@ describe('user recovers the original question through model setup in the native 
         await action('添加模型');
         settings = await switchToWindowContaining('/settings');
         await waitForTestIdDisplayed('settings-provider-header');
+        // Settings has its own font loader; settle it before recording the guide's geometry.
+        await useProductFont();
         const provider = fixture.query("SELECT id FROM providers WHERE name='E2E Alpha'")[0];
         const model = await requestModelAdministration({
             operation: 'model-create',
