@@ -45,7 +45,7 @@
         "@ai-sdk/otel": "1.0.191",
         "@ai-sdk/provider-utils": "5.0.88",
         "@ai-sdk/typesafe-ai": "3.0.47",
-        "@ai-sdk/xai": "^3.0.139",
+        "@ai-sdk/xai": "^5.0.57",
         "ai": "7.1.0",
         "any-signal": "4.2.0",
         "vercel-minimax-ai-provider": "^0.0.2",
@@ -55,7 +55,7 @@
     "devDependencies": {
         "@types/node": "^25.9.12",
         "emulate": "0.15.0",
-        "typescript": "~6.0.3",
-        "vitest": "^4.1.12"
+        "typescript": "~7.0.2",
+        "vitest": "^5.1.2"
     }
 }
