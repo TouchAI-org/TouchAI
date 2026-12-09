@@ -76,6 +76,7 @@ export function assembleWindowPresentation() {
                   hideSearchWindow: command(s.hideSearchWindow),
                   reconcileSearchWindowBlur: command(s.reconcileSearchWindowBlur),
                   openSettingsWindow: command(s.openSettingsWindow),
+                  openAttachmentFiles: command(s.openAttachmentFiles),
                   getSearchWindowRendererEpoch: command(s.getSearchWindowRendererEpoch),
                   markSearchWindowReady: command(s.markSearchWindowReady),
                   setSearchSurfaceHideOnAppBlur: command(s.setSearchSurfaceHideOnAppBlur),

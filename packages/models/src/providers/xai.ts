@@ -4,7 +4,11 @@ import { createXai, type XaiLanguageModelChatOptions } from '@ai-sdk/xai';
 
 import { toModelInfo } from '../catalog/modelList';
 import type { ProviderReasoningInput } from '../contracts/model';
-import { deriveReasoningLevelMap, type ReasoningProtocol, type SelectableReasoningLevel } from '../contracts/reasoning';
+import {
+    deriveReasoningLevelMap,
+    type ReasoningProtocol,
+    type SelectableReasoningLevel,
+} from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import { AiSdkProviderBase } from './base';
 
@@ -78,5 +82,4 @@ export class XaiProviderAdapter extends AiSdkProviderBase {
             return typeof effort === 'string' && xaiReasoningEfforts.has(effort);
         });
     }
-
 }

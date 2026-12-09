@@ -8,7 +8,10 @@ import type { ProviderReasoningInput } from '../contracts/model';
 import type { ReasoningProtocol, SelectableReasoningLevel } from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import type { ReasoningEncodingHints } from '../encoding/reasoning';
-import { filterAnthropicReasoningLevels, getAnthropicReasoningHints } from '../encoding/reasoning/anthropicModels';
+import {
+    filterAnthropicReasoningLevels,
+    getAnthropicReasoningHints,
+} from '../encoding/reasoning/anthropicModels';
 import { AiSdkProviderBase } from './base';
 
 const anthropicStyleModelsSchema = z.object({
@@ -102,5 +105,4 @@ export class AnthropicProviderAdapter extends AiSdkProviderBase {
     ): SelectableReasoningLevel[] {
         return filterAnthropicReasoningLevels(levels, options);
     }
-
 }

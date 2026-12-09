@@ -16,7 +16,9 @@ export interface ModelReasoningApi {
     read(): Promise<Record<number, SelectableReasoningLevel[]>>;
 }
 
-export const modelReasoningKey: InjectionKey<ModelReasoningApi> = Symbol('touchai.models.reasoning');
+export const modelReasoningKey: InjectionKey<ModelReasoningApi> = Symbol(
+    'touchai.models.reasoning'
+);
 
 export function useModelReasoning(): ModelReasoningApi {
     const api = inject(modelReasoningKey);

@@ -130,6 +130,9 @@ export function assembleMainTools(input: {
         administration: createBuiltinAdministration(),
         mcpAdministration: createMcpAdministration(),
         mcpCatalog: createMcpCatalog(),
+        async hasEnabledTools() {
+            return (await builtins.hasEnabledTools()) || (await mcp.prepareTools()).length > 0;
+        },
         synchronize: builtins.synchronize,
         prewarmBash: bash.prewarmBashToolRuntime,
         async dispose() {

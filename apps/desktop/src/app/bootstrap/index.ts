@@ -11,7 +11,12 @@ import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { modelAdministrationApiKey } from '@/app/api/models/administration';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { type ModelMetadataApi, modelMetadataApiKey } from '@/app/api/models/metadata';
-import { modelOperationsKey, modelPurposeSettingsKey } from '@/app/api/models/operations';
+import {
+    modelOperationsKey,
+    modelPurposeAvailabilityKey,
+    modelPurposeSettingsKey,
+} from '@/app/api/models/operations';
+import { modelReasoningKey } from '@/app/api/models/selection';
 import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
@@ -353,4 +358,3 @@ export async function initializeApp() {
     // 内部已有节流，重开窗口不会重复汇总。
     scheduleUsageMaintenance(pinia);
 }
-import { modelReasoningKey } from '@/app/api/models/selection';

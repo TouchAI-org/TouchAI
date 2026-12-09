@@ -4,26 +4,26 @@
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import ModelLogo from '@components/ModelLogo.vue';
-    import { useSearchWindowApi } from '@/app/api/windows/presentation';
-    import { log } from '@/app/api/diagnostics';
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
         DropdownMenuTrigger,
     } from '@components/ui/dropdown-menu';
-    import { FocusScope } from 'reka-ui';
-    import { computed, nextTick, ref, useId, watch } from 'vue';
-
-    import { Button } from '@/components/ui/button';
-    import { Input } from '@/components/ui/input';
-    import { getLocale, type MessageKey, t } from '@/i18n';
     import {
         clampReasoningLevel,
         DEFAULT_REASONING_LEVEL,
         SELECTABLE_REASONING_LEVELS,
         type SelectableReasoningLevel,
     } from '@touchai/models/contracts';
+    import { FocusScope } from 'reka-ui';
+    import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+
+    import { log } from '@/app/api/diagnostics';
+    import { useSearchWindowApi } from '@/app/api/windows/presentation';
+    import { Button } from '@/components/ui/button';
+    import { Input } from '@/components/ui/input';
+    import { getLocale, type MessageKey, t } from '@/i18n';
     import {
         formatShortcutForDisplay,
         matchShortcut,
@@ -59,8 +59,11 @@
     const sortKey = ref<ModelDropdownSortKey | null>(null);
     const sortAscending = ref(true);
     const highlightedIndex = ref(0);
+    const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const selecting = ref(false);
     const selectionError = ref(false);
+    let disposed = false;
+    let pointerPosition: { x: number; y: number } | null = null;
     const sortOptions: Array<{ key: ModelDropdownSortKey; labelKey: MessageKey }> = [
         { key: 'name', labelKey: 'popup.modelDropdown.sort.name' },
         { key: 'vendor', labelKey: 'popup.modelDropdown.sort.vendor' },
@@ -94,6 +97,14 @@
         Math.max(0, reasoningLevels.value.indexOf(selectedLevel.value ?? 'off'))
     );
     const hasFilter = computed(() => Boolean(localSearchQuery.value.trim()));
+
+    function handlePointerMove(event: PointerEvent, index: number) {
+        if (event.pointerType === 'touch') return;
+        if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
+        pointerPosition = { x: event.clientX, y: event.clientY };
+        navigationMode.value = 'pointer';
+        highlightedIndex.value = index;
+    }
 
     function isCurrent(model: ModelDropdownItem) {
         return (
@@ -183,13 +194,11 @@
 
     function setSortKey(key: ModelDropdownSortKey) {
         sortKey.value = key;
-        highlightedIndex.value = 0;
     }
 
     function toggleSortDirection() {
         if (!sortKey.value) return;
         sortAscending.value = !sortAscending.value;
-        highlightedIndex.value = 0;
     }
 
     async function scrollToProvider(providerId: number | null) {
@@ -207,7 +216,7 @@
 
     async function scrollToHighlighted(moveFocus = false) {
         await nextTick();
-        if (!highlightedModel.value) return;
+        if (disposed || !highlightedModel.value) return;
         const row = pickerRef.value?.querySelector<HTMLElement>(
             `[data-model-id="${highlightedModel.value.id}"]`
         );
@@ -241,6 +250,7 @@
             .reasoningLevel as SelectableReasoningLevel | undefined;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
+            navigationMode.value = 'keyboard';
             const delta = event.key === 'ArrowDown' ? 1 : -1;
             if (depth) {
                 const index = reasoningLevels.value.indexOf(depth);
@@ -288,8 +298,28 @@
             if (value !== undefined) localSearchQuery.value = value;
         }
     );
-    watch(() => models.value.map((model) => model.id).join(','), resetHighlight, {
-        immediate: true,
+    watch(
+        [localSearchQuery, sortKey, sortAscending, models],
+        (
+            [query, sort, ascending, nextModels],
+            [previousQuery, previousSort, previousAscending, previousModels]
+        ) => {
+            if (
+                query !== previousQuery ||
+                sort !== previousSort ||
+                ascending !== previousAscending
+            ) {
+                highlightedIndex.value = 0;
+                return;
+            }
+            const highlightedId = previousModels[highlightedIndex.value]?.id;
+            const nextIndex = nextModels.findIndex((model) => model.id === highlightedId);
+            highlightedIndex.value = nextIndex >= 0 ? nextIndex : 0;
+        }
+    );
+    resetHighlight();
+    onBeforeUnmount(() => {
+        disposed = true;
     });
     defineExpose({ handleOverlayShown, handleKeyDown });
 </script>
@@ -299,6 +329,7 @@
         <div
             ref="pickerRef"
             data-model-dropdown-popover="true"
+            :data-navigation-mode="navigationMode"
             data-search-controls="true"
             role="dialog"
             :aria-label="t('search.toolbar.selectModel')"
@@ -348,7 +379,7 @@
                             v-for="option in sortOptions"
                             :key="option.key"
                             :data-sort-field="option.key"
-                            class="rounded-sm px-2 py-1.5"
+                            class="px-2 py-1.5"
                             @select="setSortKey(option.key)"
                         >
                             <AppIcon
@@ -362,7 +393,7 @@
                         <DropdownMenuItem
                             data-sort-direction="true"
                             :disabled="sortKey === null"
-                            class="rounded-sm px-2 py-1.5"
+                            class="px-2 py-1.5"
                             @select="toggleSortDirection"
                         >
                             <AppIcon
@@ -426,13 +457,14 @@
                     variant="picker"
                     size="sm"
                     role="option"
+                    class="model-dropdown-row"
                     :data-model-id="model.id"
                     :data-highlighted="index === highlightedIndex"
                     :aria-selected="isCurrent(model)"
                     :tabindex="index === highlightedIndex ? 0 : -1"
                     :title="`${model.name} · ${model.providerName}`"
                     :disabled="selecting"
-                    @mouseenter="highlightedIndex = index"
+                    @pointermove="handlePointerMove($event, index)"
                     @focus="highlightedIndex = index"
                     @click="handleSelect(model)"
                 >
@@ -467,7 +499,7 @@
                     </span>
                     <kbd
                         v-if="shortcutFor(index)"
-                        class="shrink-0 rounded-sm bg-surface-sunken px-1 text-2xs font-normal text-muted-foreground"
+                        class="shrink-0 rounded-xs bg-surface-sunken px-1 text-2xs font-normal text-muted-foreground"
                     >
                         {{ formatShortcutForDisplay(shortcutFor(index)) }}
                     </kbd>
@@ -507,13 +539,13 @@
                 </div>
                 <div
                     v-if="reasoningLevels.length"
-                    class="relative rounded-lg border border-border-subtle bg-surface-sunken p-1"
+                    class="relative rounded-card border border-border-subtle bg-surface-sunken p-1"
                     role="radiogroup"
                     :aria-label="t('popup.modelDropdown.reasoning')"
                 >
                     <span
                         aria-hidden="true"
-                        class="pointer-events-none absolute top-1 bottom-1 left-1 rounded-md bg-surface-floating shadow-sm transition-transform duration-(--duration-quick) ease-(--ease-smooth-out)"
+                        class="pointer-events-none absolute top-1 bottom-1 left-1 rounded-control bg-surface-floating shadow-sm transition-transform duration-(--duration-quick) ease-(--ease-smooth-out)"
                         :style="{
                             width: `calc((100% - 0.5rem) / ${reasoningLevels.length})`,
                             transform: `translateX(${selectedLevelIndex * 100}%)`,

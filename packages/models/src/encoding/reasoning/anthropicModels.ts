@@ -1,10 +1,7 @@
 import type { AnthropicLanguageModelOptions } from '@ai-sdk/anthropic';
 
-import {
-    deriveReasoningLevelMap,
-    type SelectableReasoningLevel,
-} from '../../contracts/reasoning';
 import type { ProviderReasoningInput } from '../../contracts/model';
+import { deriveReasoningLevelMap, type SelectableReasoningLevel } from '../../contracts/reasoning';
 import type { ReasoningEncodingHints } from './types';
 
 const anthropicReasoningEfforts = ['low', 'medium', 'high', 'xhigh', 'max'] satisfies NonNullable<

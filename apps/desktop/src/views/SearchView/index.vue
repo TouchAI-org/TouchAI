@@ -70,8 +70,8 @@
     const searchWindow = useSearchWindowApi();
     const clipboardService = useClipboardDraftApi();
     import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+
     import { useModelReasoning } from '@/app/api/models/selection';
-    import { openAttachmentFiles } from '@/app/api/attachments/presentation';
     const modelReasoning = useModelReasoning();
     import {
         createInputHistorySnapshot,
@@ -721,7 +721,7 @@
         pickAttachments,
     } = useSearchAttachmentPicker({
         draftVersion,
-        openFiles: openAttachmentFiles,
+        openFiles: searchWindow.openAttachmentFiles,
         createAttachment: createAttachmentFromClipboardPath,
         insertAttachment: (attachment) => {
             attachments.value.push(attachment);
@@ -1093,8 +1093,7 @@
     }
 
     async function handleAddAttachment() {
-        if (isWaitingForCompletion.value || pendingToolApproval.value || attachmentBusy.value)
-            return;
+        if (pendingToolApproval.value || attachmentBusy.value) return;
         const intentEpoch = beginOverlayIntent();
         const version = draftVersion.value;
         const canRestoreFocus = () =>
@@ -1103,7 +1102,6 @@
             !surfaceHiding.value &&
             !searchViewListenersDisposed &&
             !askUserStore.current &&
-            !isWaitingForCompletion.value &&
             !pendingToolApproval.value &&
             activeOverlay.value === 'none';
         await hideAllOverlaysForIntent(intentEpoch, false);
