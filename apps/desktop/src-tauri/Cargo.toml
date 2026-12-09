@@ -124,7 +124,7 @@ codegen-units = 1
 
 [target.'cfg(windows)'.dependencies]
 process-wrap = { version = "10.0.1", default-features = false, features = ["creation-flags", "job-object", "tokio1"] }
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Data_Xml_Dom",
     "Foundation",
     "UI_Notifications",
@@ -151,8 +151,8 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 webview2-com = "0.39.1"
-windows-core = "0.62"
-winreg = "0.55"
+windows-core = "0.101"
+winreg = "0.56"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
