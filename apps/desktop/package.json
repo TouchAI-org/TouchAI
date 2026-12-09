@@ -67,7 +67,7 @@
         "ajv": "8.20.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
-        "dompurify": "3.4.17",
+        "dompurify": "3.5.0",
         "drizzle-orm": "^0.45.3",
         "image-size": "2.0.4",
         "katex": "0.18.11",
