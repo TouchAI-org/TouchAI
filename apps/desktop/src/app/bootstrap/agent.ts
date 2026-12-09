@@ -297,12 +297,15 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
     return Object.freeze({
         privacy: privacy.api,
         operations,
-        modelReasoning: main ? Object.freeze<ModelReasoningApi>({
-            async read() {
-                await ready;
-                return requireOwner().modelReasoning.read();
-            },
-        }) : undefined,
+        modelReasoning: main
+            ? Object.freeze<ModelReasoningApi>({
+                  async read() {
+                      await ready;
+                      await capabilities.whenReady('built-in-tools');
+                      return requireOwner().modelReasoning.read();
+                  },
+              })
+            : undefined,
         purposeAvailability: preferences.purposeAvailability,
         api,
         startup: startupNotices ? Object.freeze({ consume: startupNotices.consume }) : undefined,

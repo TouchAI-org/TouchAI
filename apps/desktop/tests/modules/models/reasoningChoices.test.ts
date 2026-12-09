@@ -1,8 +1,10 @@
-﻿import { describe, expect, it, vi } from 'vitest';
-
-import type { AiProvider, AiProviderConfig, AiRequestOptions, ModelsHost } from '@touchai/models/contracts';
+﻿import type {
+    AiProvider,
+    AiProviderConfig,
+    AiRequestOptions,
+    ModelsHost,
+} from '@touchai/models/contracts';
 import { normalizeReasoningOptions } from '@touchai/models/contracts';
-import snapshot from '@/modules/models/metadata/snapshot.json';
 import { AnthropicProviderAdapter } from '@touchai/models/providers/anthropic';
 import { AnthropicCompatibleProviderAdapter } from '@touchai/models/providers/anthropic-compatible';
 import { DeepSeekProviderAdapter } from '@touchai/models/providers/deepseek';
@@ -12,6 +14,9 @@ import { OpenAIProviderAdapter } from '@touchai/models/providers/openai';
 import { OpenAICompatibleProviderAdapter } from '@touchai/models/providers/openai-compatible';
 import { XaiProviderAdapter } from '@touchai/models/providers/xai';
 import { ZhipuProviderAdapter } from '@touchai/models/providers/zhipu';
+import { describe, expect, it, vi } from 'vitest';
+
+import snapshot from '@/modules/models/metadata/snapshot.json';
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
 const host: ModelsHost = {
@@ -720,7 +725,9 @@ describe('given a model picker using the provider reasoning contract', () => {
     });
 
     it('user sees the same supported depths as the official model request when metadata is missing', () => {
-        const provider = createProvider(OpenAIProviderAdapter, { apiEndpoint: 'https://api.openai.com/v1' });
+        const provider = createProvider(OpenAIProviderAdapter, {
+            apiEndpoint: 'https://api.openai.com/v1',
+        });
         expect(provider.getReasoningLevels({ model: 'gpt-6', supportsReasoning: true })).toEqual([
             'low',
             'medium',

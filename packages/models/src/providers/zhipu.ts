@@ -94,5 +94,4 @@ export class ZhipuProviderAdapter extends AiSdkProviderBase {
             },
         };
     }
-
 }

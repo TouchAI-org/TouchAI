@@ -261,11 +261,13 @@ export function assembleDesktopMainAgent(input: {
         operations,
         modelReasoning: Object.freeze<ModelReasoningApi>({
             async read() {
-                const [models, snapshot] = await Promise.all([
+                lifetime.signal.throwIfAborted();
+                const [models, hasTools] = await Promise.all([
                     listModelOptions(),
-                    tools.tools.snapshot({ signal: lifetime.signal }),
+                    tools.hasEnabledTools(),
                 ]);
-                return connections.getReasoningLevels(models, snapshot.declarations.length > 0);
+                lifetime.signal.throwIfAborted();
+                return connections.getReasoningLevels(models, hasTools);
             },
         }),
         discoverModels: connections.discoverModels,

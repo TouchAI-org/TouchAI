@@ -53,8 +53,8 @@
     const searchWindow = useSearchWindowApi();
     const clipboardService = useClipboardDraftApi();
     import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+
     import { useModelReasoning } from '@/app/api/models/selection';
-    import { openAttachmentFiles } from '@/app/api/attachments/presentation';
     const modelReasoning = useModelReasoning();
     import {
         createInputHistorySnapshot,
@@ -658,7 +658,7 @@
         pickAttachments,
     } = useSearchAttachmentPicker({
         draftVersion,
-        openFiles: openAttachmentFiles,
+        openFiles: searchWindow.openAttachmentFiles,
         createAttachment: createAttachmentFromClipboardPath,
         insertAttachment: (attachment) => {
             attachments.value.push(attachment);
@@ -880,8 +880,7 @@
     }
 
     async function handleAddAttachment() {
-        if (isWaitingForCompletion.value || pendingToolApproval.value || attachmentBusy.value)
-            return;
+        if (pendingToolApproval.value || attachmentBusy.value) return;
         const intentEpoch = beginOverlayIntent();
         const version = draftVersion.value;
         const canRestoreFocus = () =>
@@ -890,7 +889,6 @@
             !surfaceHiding.value &&
             !searchViewListenersDisposed &&
             !askUserStore.current &&
-            !isWaitingForCompletion.value &&
             !pendingToolApproval.value &&
             activeOverlay.value === 'none';
         await hideAllOverlaysForIntent(intentEpoch, false);
@@ -3506,7 +3504,11 @@
                                     data-testid="conversation-panel-host"
                                     class="relative isolate min-h-0 w-full flex-1 overflow-hidden"
                                 >
-                                    <div data-tooltip-conversation-boundary aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-12 bottom-0" />
+                                    <div
+                                        data-tooltip-conversation-boundary
+                                        aria-hidden="true"
+                                        class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                                    />
                                     <ConversationPanel
                                         ref="conversationPanel"
                                         :messages="sessionHistory"
@@ -3517,7 +3519,11 @@
                                         :error="error"
                                         :is-pinned="isPinned"
                                         :is-maximized="isMaximized"
-                                        :auto-collapse-content-height="conversationStartedCompact ? autoCollapseContentHeight : undefined"
+                                        :auto-collapse-content-height="
+                                            conversationStartedCompact
+                                                ? autoCollapseContentHeight
+                                                : undefined
+                                        "
                                         :history-open="sessionHistoryOverlayOpen"
                                         :start-dragging="startSearchPanelDragging"
                                         @pin-change="handlePinChange"
@@ -3566,7 +3572,9 @@
                                     <SearchBar
                                         ref="searchBar"
                                         :conversation="sessionHistory.length > 0"
-                                        :stop-request-confirmation-active="requestStopConfirmationActive"
+                                        :stop-request-confirmation-active="
+                                            requestStopConfirmationActive
+                                        "
                                         :query-text="queryText"
                                         :attachments="attachments"
                                         :complete-file="completeFile"
@@ -3731,20 +3739,20 @@
                                                     @content-resize="scheduleContentMeasurement()"
                                                 />
                                             </div>
-                                    </template>
-                                </SearchBar>
-                                <div
-                                    v-if="
-                                        searchViewContentReady &&
-                                        askUserStore.current &&
-                                        sessionHistory.length > 0
-                                    "
-                                    ref="askUserArea"
-                                    class="composer-overlay"
-                                    :style="{ maxHeight: `${askUserMaxHeight}px` }"
-                                >
-                                    <AskUserPanel floating :max-height="askUserMaxHeight" />
-                                </div>
+                                        </template>
+                                    </SearchBar>
+                                    <div
+                                        v-if="
+                                            searchViewContentReady &&
+                                            askUserStore.current &&
+                                            sessionHistory.length > 0
+                                        "
+                                        ref="askUserArea"
+                                        class="composer-overlay"
+                                        :style="{ maxHeight: `${askUserMaxHeight}px` }"
+                                    >
+                                        <AskUserPanel floating :max-height="askUserMaxHeight" />
+                                    </div>
                                 </div>
                             </div>
                             <SearchPanelResizeHandles

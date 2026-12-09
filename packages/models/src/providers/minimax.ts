@@ -67,5 +67,4 @@ export class MiniMaxProviderAdapter extends AiSdkProviderBase {
         // createMinimax().chat() uses the Anthropic transport and ignores reasoningEffort.
         return [];
     }
-
 }

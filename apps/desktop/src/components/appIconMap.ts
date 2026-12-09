@@ -73,7 +73,6 @@ import IconX from '~icons/lucide/x';
 import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
 
 export const appIconMap = {
-    check: IconCheck,
     paperclip: IconPaperclip,
     'arrow-down': IconArrowDown,
     'arrow-big-up': IconArrowBigUp,

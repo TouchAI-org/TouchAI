@@ -10,56 +10,56 @@
         class="search-bar-container relative flex w-full shrink-0 flex-col"
     >
         <div
-        data-testid="search-input-row"
-        class="search-bar-input relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
-        :class="[
-            conversation ? 'border-t border-hairline bg-conversation-composer' : '',
-            isMultiLine ? 'items-start' : 'items-center',
-        ]"
-        @mousedown="handleContainerMouseDown"
-    >
-        <div
-            :ref="assignLogoContainerRef"
-            class="logo-container flex shrink-0"
-            :class="{ 'pt-0.5': isMultiLine }"
-        >
-            <LogoButton
-                :plain="!displayedModel"
-                :aria-label="t('settings.general.searchActions.modelToggle')"
-                data-tauri-drag-region="false"
-                @mouseenter="handleModelDropdownPrefetchRequest"
-                @focus="handleModelDropdownPrefetchRequest"
-                @mousedown.stop.prevent
-                @click.stop="handleModelDropdownToggleRequest"
-            >
-                <ModelLogo
-                    v-if="displayedModel"
-                    :model-id="displayedModel.model_id"
-                    :name="displayedModel.name"
-                    size="md"
-                    bordered
-                />
-                <img
-                    v-else
-                    :src="searchLogo"
-                    alt="TouchAI"
-                    class="size-8 rounded-full select-none"
-                />
-            </LogoButton>
-        </div>
-
-        <div
-            ref="editorHostRef"
-            data-testid="search-editor-host"
-            class="search-bar-editor-host flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto"
+            data-testid="search-input-row"
+            class="search-bar-input relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
             :class="[
-                disabled ? 'pointer-events-none opacity-60' : '',
+                conversation ? 'border-t border-hairline bg-conversation-composer' : '',
                 isMultiLine ? 'items-start' : 'items-center',
             ]"
-            @click="onEditorClick"
-            @mousedown.capture="handleEditorSelectionMouseDown"
+            @mousedown="handleContainerMouseDown"
         >
-            <!--
+            <div
+                :ref="assignLogoContainerRef"
+                class="logo-container flex shrink-0"
+                :class="{ 'pt-0.5': isMultiLine }"
+            >
+                <LogoButton
+                    :plain="!displayedModel"
+                    :aria-label="t('settings.general.searchActions.modelToggle')"
+                    data-tauri-drag-region="false"
+                    @mouseenter="handleModelDropdownPrefetchRequest"
+                    @focus="handleModelDropdownPrefetchRequest"
+                    @mousedown.stop.prevent
+                    @click.stop="handleModelDropdownToggleRequest"
+                >
+                    <ModelLogo
+                        v-if="displayedModel"
+                        :model-id="displayedModel.model_id"
+                        :name="displayedModel.name"
+                        size="md"
+                        bordered
+                    />
+                    <img
+                        v-else
+                        :src="searchLogo"
+                        alt="TouchAI"
+                        class="size-8 rounded-full select-none"
+                    />
+                </LogoButton>
+            </div>
+
+            <div
+                ref="editorHostRef"
+                data-testid="search-editor-host"
+                class="search-bar-editor-host flex min-h-8 min-w-0 flex-1 cursor-text self-stretch overflow-y-auto"
+                :class="[
+                    disabled ? 'pointer-events-none opacity-60' : '',
+                    isMultiLine ? 'items-start' : 'items-center',
+                ]"
+                @click="onEditorClick"
+                @mousedown.capture="handleEditorSelectionMouseDown"
+            >
+                <!--
               Keep the mounted Tiptap wrapper stretchable in the flex host.
               Without this, an empty line can collapse to ~0px and the caret becomes invisible
               until the user types a real character.

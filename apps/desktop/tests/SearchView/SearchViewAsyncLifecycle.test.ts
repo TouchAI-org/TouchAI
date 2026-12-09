@@ -11,11 +11,11 @@ import {
     type SessionMessage,
 } from '@/app/api/agent/history';
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
+import type { Index } from '@/app/api/attachments/presentation';
+import { modelReasoningKey } from '@/app/api/models/selection';
 import type { AskUserQuestion } from '@/app/api/tools/decisions';
 import { mainToolsStartupApiKey } from '@/app/api/tools/startup';
-import { modelReasoningKey } from '@/app/api/models/selection';
 import { createClipboardDrafts } from '@/modules/attachments';
-import type { Index } from '@/app/api/attachments/presentation';
 import type { SkillPickerState } from '@/views/SearchView/components/SearchBar/composables/useSkillAutocomplete';
 import SearchView from '@/views/SearchView/index.vue';
 import type { SearchSurfacePreparationControllerOptions } from '@/views/SearchView/searchSurfacePreparation';
@@ -167,8 +167,6 @@ vi.mock('@/app/api/search/events', () => ({
 vi.mock('@/app/api/windows/notifications', () => ({
     notify: vi.fn().mockResolvedValue(undefined),
 }));
-
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: attachmentState.openFiles }));
 
 vi.mock('@tauri-apps/api/window', () => ({
     getCurrentWindow: () => currentWindowMock,
@@ -523,6 +521,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        mockTauriCommand('plugin:dialog|open', () => attachmentState.openFiles());
         clipboardState.consumeShortcutAutoPastePayload.mockResolvedValue(null);
         mockTauriCommand('consume_shortcut_auto_paste_payload', (payload) =>
             clipboardState.consumeShortcutAutoPastePayload(

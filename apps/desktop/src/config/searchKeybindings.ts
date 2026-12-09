@@ -38,6 +38,7 @@ type SearchKeybindingName =
     | 'priorityMessage'
     | 'history'
     | 'focusInput'
+    | 'toolbarToggle'
     | 'newSession'
     | 'reopenLastClosedSession'
     | 'modelToggle'

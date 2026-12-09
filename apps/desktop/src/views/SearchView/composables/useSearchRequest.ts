@@ -3,10 +3,10 @@
  * 收口请求提交、排队与会话续发逻辑，让输入层与页面层保持解耦。
  */
 import { useAgent } from '@composables/agent';
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 import { useStateMachine } from 'reka-ui';
 import { computed, onUnmounted, type Ref, ref } from 'vue';
 
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 import {
     createInputHistorySnapshot,
     type InputHistorySnapshot,

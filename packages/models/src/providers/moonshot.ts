@@ -4,7 +4,11 @@ import { createMoonshotAI, type MoonshotAILanguageModelOptions } from '@ai-sdk/m
 
 import { toModelInfo } from '../catalog/modelList';
 import type { ProviderReasoningInput } from '../contracts/model';
-import { deriveReasoningLevelMap, type ReasoningProtocol, type SelectableReasoningLevel } from '../contracts/reasoning';
+import {
+    deriveReasoningLevelMap,
+    type ReasoningProtocol,
+    type SelectableReasoningLevel,
+} from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import type { ReasoningEncodingHints } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
@@ -90,5 +94,4 @@ export class MoonshotProviderAdapter extends AiSdkProviderBase {
             return moonshotReasoningEfforts.has(map[level] ?? level);
         });
     }
-
 }

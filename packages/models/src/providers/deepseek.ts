@@ -4,7 +4,12 @@ import { createDeepSeek, type DeepSeekLanguageModelOptions } from '@ai-sdk/deeps
 
 import { toModelInfo } from '../catalog/modelList';
 import type { ProviderReasoningInput } from '../contracts/model';
-import { deriveReasoningLevelMap, type ReasoningLevelMap, type ReasoningProtocol, type SelectableReasoningLevel } from '../contracts/reasoning';
+import {
+    deriveReasoningLevelMap,
+    type ReasoningLevelMap,
+    type ReasoningProtocol,
+    type SelectableReasoningLevel,
+} from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import { DEEPSEEK_REASONING_LEVEL_MAP } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
@@ -79,5 +84,4 @@ export class DeepSeekProviderAdapter extends AiSdkProviderBase {
             return deepseekReasoningEfforts.has(effort);
         });
     }
-
 }

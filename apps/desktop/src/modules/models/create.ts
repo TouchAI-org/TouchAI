@@ -1,11 +1,17 @@
-import type { AiProvider, AiRequestOptions, ModelInfo, SelectableReasoningLevel } from '@touchai/models/contracts';
+import type {
+    AiProvider,
+    AiRequestOptions,
+    ModelInfo,
+    ProviderReasoningInput,
+    SelectableReasoningLevel,
+} from '@touchai/models/contracts';
 import { parseReasoningOptions } from '@touchai/models/contracts';
 
 import { awaitAbortable } from '@/utils/abort';
 
 import type { ConfiguredModelConnection, ConnectionProfile, ModelsModuleHost } from './contracts';
-import { ModelConfigurationError } from './errors';
 import type { ModelOption } from './display';
+import { ModelConfigurationError } from './errors';
 
 function sameConnection(left: ConnectionProfile, right: ConnectionProfile): boolean {
     return (
@@ -134,23 +140,28 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                 group.push(model);
                 grouped.set(model.provider_id, group);
             }
-            await Promise.all([...grouped].map(async ([providerId, entries]) => {
-                const profile = await host.readConnectionState(providerId);
-                if (!profile?.enabled) return;
-                const connection = createConnection(profile);
-                try {
-                    for (const model of entries) {
-                        levels[model.id] = connection.provider.getReasoningLevels?.({
-                            model: model.model_id,
-                            supportsReasoning: model.reasoning === 1,
-                            reasoningOptions: parseReasoningOptions(model.reasoning_options),
-                            hasTools: model.tool_call === 1 && hasTools,
-                        }) ?? [];
+            await Promise.all(
+                [...grouped].map(async ([providerId, entries]) => {
+                    const profile = await host.readConnectionState(providerId);
+                    if (!profile?.enabled) return;
+                    const connection = createConnection(profile);
+                    try {
+                        for (const model of entries) {
+                            levels[model.id] =
+                                connection.provider.getReasoningLevels?.({
+                                    model: model.model_id,
+                                    supportsReasoning: model.reasoning === 1,
+                                    reasoningOptions: parseReasoningOptions(
+                                        model.reasoning_options
+                                    ),
+                                    hasTools: model.tool_call === 1 && hasTools,
+                                }) ?? [];
+                        }
+                    } finally {
+                        connection.dispose();
                     }
-                } finally {
-                    connection.dispose();
-                }
-            }));
+                })
+            );
             return levels;
         },
         async discoverModels(
@@ -236,7 +247,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                     requireLive();
                     return provider.getApiTargets();
                 },
-                getReasoningLevels(options) {
+                getReasoningLevels(options: ProviderReasoningInput) {
                     requireLive();
                     return provider.getReasoningLevels?.(options) ?? [];
                 },

@@ -227,7 +227,7 @@
     justify-content: center;
     padding: 0;
     border: 0;
-    border-radius: 9999px;
+    border-radius: var(--radius-full);
     background: transparent;
     /* A seam detail, not a control: keep it just barely above the surface and
      * lift it one border step on hover. */

@@ -133,6 +133,7 @@ describe('given models from two providers and different reasoning capabilities',
         await openSortMenu(wrapper);
         await clickSortItem(wrapper, '[data-sort-field="name"]');
         expect(optionNames()).toEqual(['Claude Sonnet', 'GPT-6', 'Plain model']);
+        expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('20');
 
         await openSortMenu(wrapper);
         await clickSortItem(wrapper, '[data-sort-field="provider"]');
@@ -141,6 +142,7 @@ describe('given models from two providers and different reasoning capabilities',
         await openSortMenu(wrapper);
         await clickSortItem(wrapper, '[data-sort-direction="true"]');
         expect(optionNames()).toEqual(['GPT-6', 'Plain model', 'Claude Sonnet']);
+        expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('10');
     });
 
     it('user chooses a visible model with its displayed numeric shortcut', async () => {
@@ -155,7 +157,10 @@ describe('given models from two providers and different reasoning capabilities',
 
     it('user sees only supported depths and commits the highlighted model with a chosen depth', async () => {
         const { wrapper, onModelSelect } = renderPicker();
-        await wrapper.findAll('[role="option"]')[1]!.trigger('mouseenter');
+        await wrapper.findAll('[role="option"]')[1]!.trigger('pointermove', {
+            clientX: 50,
+            clientY: 100,
+        });
         expect(wrapper.findAll('[data-reasoning-level]').map((row) => row.text())).toEqual([
             'Low',
             expect.stringContaining('High'),
@@ -171,7 +176,10 @@ describe('given models from two providers and different reasoning capabilities',
         expect(wrapper.get('[data-reasoning-level="high"]').attributes('aria-checked')).toBe(
             'true'
         );
-        await wrapper.findAll('[role="option"]')[2]!.trigger('mouseenter');
+        await wrapper.findAll('[role="option"]')[2]!.trigger('pointermove', {
+            clientX: 50,
+            clientY: 150,
+        });
         expect(wrapper.findAll('[data-reasoning-level]')).toHaveLength(0);
         expect(wrapper.text()).toContain('Reasoning unavailable');
     });

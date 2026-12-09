@@ -1,3 +1,5 @@
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+
 import type { SessionTaskStatus } from '@/app/api/agent/contracts';
 import type { InputHistorySnapshot } from '@/app/api/agent/history';
 import type { SessionListItem } from '@/app/api/agent/sessions';
@@ -8,7 +10,6 @@ import type { SearchActivationContext } from '@/app/api/search/queries';
 import type { SelectedSkill } from '@/app/api/skills/catalog';
 
 import type { SearchModelOverride } from './components/SearchBar/types';
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 
 export type {
     SearchCursorContext,

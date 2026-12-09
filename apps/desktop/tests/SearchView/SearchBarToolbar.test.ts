@@ -157,7 +157,7 @@ describe('given the main input shows extension controls', () => {
         const createSearchInput = useSearchInputMock.getMockImplementation()!;
         useSearchInputMock.mockImplementationOnce(() => ({
             ...createSearchInput(),
-            handleContainerMouseDown: dragging.handleContainerMouseDown,
+            handleContainerMouseDown: vi.fn(dragging.handleContainerMouseDown),
         }));
         const wrapper = mountSearchBar({ toolbarOpen: true });
         await wrapper.get('[data-testid="search-input-row"]').trigger('mousedown', {

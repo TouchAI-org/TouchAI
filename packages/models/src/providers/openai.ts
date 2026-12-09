@@ -1,6 +1,10 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { createOpenAI, openaiModelCapabilities, type OpenAIChatLanguageModelOptions } from '@ai-sdk/openai';
+import {
+    createOpenAI,
+    type OpenAIChatLanguageModelOptions,
+    openaiModelCapabilities,
+} from '@ai-sdk/openai';
 
 import { toModelInfo } from '../catalog/modelList';
 import type { ProviderReasoningInput } from '../contracts/model';
