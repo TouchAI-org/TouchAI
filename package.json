@@ -60,7 +60,7 @@
         "globals": "^17.15.0",
         "husky": "^9.1.7",
         "lint-staged": "^17.6.3",
-        "prettier": "3.10.2",
+        "prettier": "3.8.5",
         "prettier-plugin-astro": "^0.14.1",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "semver": "^7.8.6",
@@ -91,8 +91,7 @@
             "glob": "14.0.2",
             "minimatch": "11.0.4",
             "@esbuild-kit/core-utils>esbuild": "0.25.12",
-            "unifont>undici": "8.12.3",
-            "@ai-sdk/provider-utils@^4": "4.0.57"
+            "unifont>undici": "8.12.3"
         }
     },
     "lint-staged": {
