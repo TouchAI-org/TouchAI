@@ -1,4 +1,5 @@
 export { createModelAdministration } from './administration.io';
+export { listModelOptions } from './catalog.io';
 export { readConnectionState } from './connections.io';
 export type * from './contracts';
 export type { ModelsModule } from './create';

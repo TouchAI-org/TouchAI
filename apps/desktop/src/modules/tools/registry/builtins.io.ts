@@ -125,6 +125,9 @@ export function createBuiltinRegistrations(input: BuiltInToolGroup) {
     }));
     return Object.freeze({
         registrations,
+        async hasEnabledTools() {
+            return (await findEnabledBuiltInTools()).some((row) => ids.has(row.tool_id));
+        },
         async synchronize() {
             const stored = new Set((await findAllBuiltInTools()).map((row) => row.tool_id));
             for (const tool of descriptors)

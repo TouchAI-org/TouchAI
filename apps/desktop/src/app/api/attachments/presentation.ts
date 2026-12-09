@@ -15,7 +15,6 @@ export {
     readOriginalImage,
 } from '@/modules/attachments/public';
 export { convertFileSrc as attachmentPreviewUrl } from '@/platform/files';
-export { openAttachmentFiles } from '@/platform/native/dialog';
 
 export function getAttachmentSupportMessage(attachment: AttachmentIndex): string | null {
     if (attachment.supportStatus === 'unsupported-image') return tt('该模型不支持图片');

@@ -1,5 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 import { computed, onUnmounted, ref } from 'vue';
 
 import type {
@@ -18,7 +19,6 @@ import { AppEvent, eventService } from '@/app/api/agent/events';
 import { log } from '@/app/api/diagnostics';
 import { notify } from '@/app/api/windows/notifications';
 import { t } from '@/i18n';
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
 
 import { useAgentState } from './useAgentState';
 

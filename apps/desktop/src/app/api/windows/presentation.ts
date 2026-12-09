@@ -60,6 +60,7 @@ export interface SearchWindowApi extends WindowChromeApi {
     hideSearchWindow(): Promise<void>;
     reconcileSearchWindowBlur(): Promise<void>;
     openSettingsWindow(target?: ModelSettingsTarget): Promise<void>;
+    openAttachmentFiles(): Promise<string[] | null>;
     getSearchWindowRendererEpoch(): Promise<number>;
     markSearchWindowReady(rendererEpoch: number): Promise<SearchSurfacePreparation | null>;
     setSearchSurfaceHideOnAppBlur(value: boolean): Promise<void>;

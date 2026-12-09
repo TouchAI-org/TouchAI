@@ -1,8 +1,8 @@
 import { onUnmounted, type Ref, ref, watch } from 'vue';
 
-import { t } from '@/i18n';
 import type { Index } from '@/app/api/attachments/presentation';
 import { log } from '@/app/api/diagnostics';
+import { t } from '@/i18n';
 import { isImagePath } from '@/utils/path';
 
 interface AttachmentPickerOptions {
