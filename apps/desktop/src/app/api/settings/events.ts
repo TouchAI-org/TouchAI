@@ -8,6 +8,7 @@ export const eventService = createWindowEvents<
         AppEventMap,
         | AppEvent.SETTINGS_WINDOW_OPENED
         | AppEvent.SETTINGS_SHOW_UPDATES
+        | AppEvent.SETTINGS_SHOW_MODELS
         | AppEvent.SHORTCUT_CAPTURE_SYSTEM_KEY
         | AppEvent.AI_MODELS_UPDATED
     >
@@ -15,6 +16,7 @@ export const eventService = createWindowEvents<
     subscribe: [
         AppEvent.SETTINGS_WINDOW_OPENED,
         AppEvent.SETTINGS_SHOW_UPDATES,
+        AppEvent.SETTINGS_SHOW_MODELS,
         AppEvent.SHORTCUT_CAPTURE_SYSTEM_KEY,
         AppEvent.AI_MODELS_UPDATED,
     ],

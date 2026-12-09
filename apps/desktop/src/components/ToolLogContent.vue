@@ -1,9 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
-    import { Button } from '@components/ui/button';
-    import { Tooltip, TooltipTrigger } from '@components/ui/tooltip';
+    import { CopyButton } from '@components/ui/copy-button';
     import { computed, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -55,11 +53,13 @@
         Boolean(props.error && !formattedOutput.value.includes(props.error))
     );
 
-    async function copyText(value: string) {
+    async function copyText(value: string): Promise<boolean> {
         try {
             await writeClipboardText(value);
+            return true;
         } catch (error) {
             log.error('[ToolLogContent] Failed to copy log content:', error);
+            return false;
         }
     }
 </script>
@@ -70,13 +70,13 @@
             <div class="mb-2 flex flex-wrap items-center gap-2">
                 <span
                     data-testid="tool-log-input-label"
-                    class="text-xs font-medium text-neutral-900"
+                    class="text-xs font-medium text-text-heading"
                 >
                     {{ t('toolLog.input') }}
                 </span>
                 <span
                     v-if="shell"
-                    class="text-caption text-neutral-500"
+                    class="text-caption text-text-tertiary"
                     data-no-i18n="true"
                     translate="no"
                 >
@@ -86,30 +86,24 @@
                     <button
                         v-if="bashInput"
                         type="button"
-                        class="rounded-md px-2 py-1 text-caption text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                        class="rounded-control px-2 py-1 text-caption text-text-tertiary hover:bg-surface-hover hover:text-text-heading"
                         :aria-pressed="showRawInput"
                         @click="showRawInput = !showRawInput"
                     >
                         {{ showRawInput ? t('toolLog.showCommand') : t('toolLog.rawJson') }}
                     </button>
-                    <Tooltip :text="t('toolLog.copyInput')">
-                        <TooltipTrigger as-child>
-                            <Button
-                                variant="ghost-neutral"
-                                class="h-7 w-7 rounded-md"
-                                :aria-label="t('toolLog.copyInput')"
-                                @click="copyText(formattedInput)"
-                            >
-                                <AppIcon name="copy" class="h-4 w-4" />
-                            </Button>
-                        </TooltipTrigger>
-                    </Tooltip>
+                    <CopyButton
+                        appearance="log"
+                        :copy="() => copyText(formattedInput)"
+                        :copy-label="t('toolLog.copyInput')"
+                        :copied-label="t('common.copied')"
+                    />
                 </div>
             </div>
-            <div v-if="workingDirectory" class="mb-2 text-caption leading-5 text-neutral-500">
+            <div v-if="workingDirectory" class="mb-2 text-caption leading-5 text-text-tertiary">
                 {{ t('toolLog.workingDirectory') }}
                 <code
-                    class="font-mono break-all text-neutral-700"
+                    class="font-mono break-all text-text-primary select-text"
                     data-testid="tool-log-working-directory"
                     data-no-i18n="true"
                     translate="no"
@@ -121,60 +115,60 @@
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
-                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] bg-neutral-100/80 px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-neutral-800 select-text"
+                class="max-h-64 overflow-auto rounded-control bg-surface-sunken px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-text-heading select-text"
                 >{{ formattedInput }}</pre
             >
         </section>
 
         <section
             v-if="output"
-            class="border-t border-neutral-200/70 px-5 py-4"
+            class="border-t border-border px-5 py-4"
             data-testid="tool-log-output-section"
         >
             <div class="mb-2 flex flex-wrap items-center gap-2">
                 <span
                     data-testid="tool-log-output-label"
-                    class="text-xs font-medium text-neutral-900"
+                    class="text-xs font-medium text-text-heading"
                 >
                     {{ isError ? t('toolLog.error') : t('toolLog.result') }}
                 </span>
-                <span v-if="exitCode" class="text-caption text-neutral-500">
+                <span v-if="exitCode" class="text-caption text-text-tertiary">
                     {{ t('toolLog.exitCode') }} {{ exitCode }}
                 </span>
-                <Tooltip :text="t('toolLog.copyOutput')">
-                    <TooltipTrigger as-child>
-                        <Button
-                            variant="ghost-neutral"
-                            class="ml-auto h-7 w-7 rounded-md"
-                            :aria-label="t('toolLog.copyOutput')"
-                            @click="copyText(formattedOutput)"
-                        >
-                            <AppIcon name="copy" class="h-4 w-4" />
-                        </Button>
-                    </TooltipTrigger>
-                </Tooltip>
+                <CopyButton
+                    appearance="log"
+                    button-class="ml-auto"
+                    :copy="() => copyText(formattedOutput)"
+                    :copy-label="t('toolLog.copyOutput')"
+                    :copied-label="t('common.copied')"
+                />
             </div>
             <pre
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
                 :class="[
-                    'custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap select-text',
-                    isError ? 'bg-red-50 text-red-700' : 'bg-neutral-100/80 text-neutral-800',
+                    'max-h-64 overflow-auto rounded-control px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap select-text',
+                    isError
+                        ? 'bg-status-danger-surface text-status-danger'
+                        : 'bg-surface-sunken text-text-heading',
                 ]"
                 >{{ formattedOutput }}</pre
             >
         </section>
 
-        <section v-if="showSeparateError" class="border-t border-neutral-200/70 px-5 py-4">
-            <div data-testid="tool-log-error-label" class="mb-2 text-xs font-medium text-red-700">
+        <section v-if="showSeparateError" class="border-t border-border px-5 py-4">
+            <div
+                data-testid="tool-log-error-label"
+                class="mb-2 text-xs font-medium text-status-danger"
+            >
                 {{ t('toolLog.error') }}
             </div>
             <pre
                 data-testid="tool-log-code-block"
                 data-no-i18n="true"
                 translate="no"
-                class="custom-scrollbar-thin max-h-64 overflow-auto rounded-[7px] bg-red-50 px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-red-700 select-text"
+                class="max-h-64 overflow-auto rounded-control bg-status-danger-surface px-3.5 py-3 font-mono text-xs leading-6 break-all whitespace-pre-wrap text-status-danger select-text"
                 >{{ error }}</pre
             >
         </section>

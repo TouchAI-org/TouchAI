@@ -41,6 +41,7 @@ export enum AppEvent {
     WINDOW_RESIZE = 'window:resize',
     SETTINGS_WINDOW_OPENED = 'settings-window-opened',
     SETTINGS_SHOW_UPDATES = 'settings-show-updates',
+    SETTINGS_SHOW_MODELS = 'settings-show-models',
 
     // 资源事件
     FONT_READY = 'font:ready',
@@ -187,15 +188,6 @@ export interface SessionTaskStatusChangedEvent {
     reminder: SessionStatusReminderPayload | null;
 }
 
-/** 吞吐采样点：速度用于大号数字，累计 token 用于拼曲线 */
-export interface UsageThroughputSample {
-    /** 相对曲线开始的时间偏移 */
-    atMs: number;
-    tokensPerSecond: number;
-    /** 至今累计的输出 token；曲线靠它接在历史后面 */
-    totalTokens: number;
-}
-
 /**
  * 一个正在响应（或刚刚结束）的任务。
  *
@@ -242,6 +234,7 @@ export interface AppEventMap {
     [AppEvent.WINDOW_RESIZE]: WindowResizeEvent;
     [AppEvent.SETTINGS_WINDOW_OPENED]: null;
     [AppEvent.SETTINGS_SHOW_UPDATES]: null;
+    [AppEvent.SETTINGS_SHOW_MODELS]: import('./contracts').ModelSettingsTarget;
 
     // 资源事件
     [AppEvent.FONT_READY]: FontReadyEvent;
@@ -258,5 +251,3 @@ export interface AppEventMap {
     // 快捷键捕获事件
     [AppEvent.SHORTCUT_CAPTURE_SYSTEM_KEY]: ShortcutCaptureSystemKeyEvent;
 }
-
-export type AppEventName = keyof AppEventMap;

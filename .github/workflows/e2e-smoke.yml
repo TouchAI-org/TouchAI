@@ -197,6 +197,7 @@ jobs:
             TOUCHAI_CARGO_TARGET_DIR: apps/desktop/src-tauri/target/e2e
             TOUCHAI_E2E_CARGO_PROFILE: ci-check
             TOUCHAI_DISABLE_ANALYTICS: '1'
+            HAS_BOT_APP_CREDENTIALS: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_APP_PRIVATE_KEY != '' }}
             # WebView2 150+ on GHA Windows needs explicit remote debugging for tauri-driver.
             WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222 --enable-features=msEdgeDevToolsWdpRemoteDebugging --disable-gpu --no-sandbox --disable-dev-shm-usage
         steps:
@@ -213,7 +214,7 @@ jobs:
               uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
             - name: Rust cache
-              uses: swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+              uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
               with:
                   workspaces: apps/desktop/src-tauri -> target/e2e
                   save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -374,7 +375,10 @@ jobs:
                   !cancelled() &&
                   !inputs.update_visual_baselines &&
                   github.event_name == 'pull_request' &&
-                  github.event.pull_request.head.repo.full_name == github.repository
+                  github.event.pull_request.head.repo.full_name == github.repository &&
+                  github.actor != 'dependabot[bot]' &&
+                  github.event.pull_request.user.login != 'dependabot[bot]' &&
+                  env.HAS_BOT_APP_CREDENTIALS == 'true'
               uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
               with:
                   app-id: ${{ secrets.BOT_APP_ID }}

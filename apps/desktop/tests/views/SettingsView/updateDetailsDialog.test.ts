@@ -173,6 +173,49 @@ it.each([
     }
 );
 
+it('user sees the planned delta transfer size in the version label', async () => {
+    setLocale('zh-CN');
+    const wrapper = await mountDialog(null, false);
+
+    await wrapper.setProps({
+        packageSizeBytes: 19_900_023,
+        downloadKind: 'delta',
+    });
+
+    const label = dialog().get('[data-testid="settings-update-dialog-version"]').text();
+    expect(label).toContain('增量 19.9 MB');
+    expect(label).not.toContain('安装包');
+});
+
+it('user sees the full transfer size when no delta is available', async () => {
+    setLocale('zh-CN');
+    const wrapper = await mountDialog(null, false);
+
+    await wrapper.setProps({
+        packageSizeBytes: 30_780_835,
+        downloadKind: 'full',
+    });
+
+    const label = dialog().get('[data-testid="settings-update-dialog-version"]').text();
+    expect(label).toContain('全量 30.8 MB');
+    expect(label).not.toContain('安装包');
+});
+
+it('user sees a space rather than a middle dot before the transfer size', async () => {
+    setLocale('zh-CN');
+    const wrapper = await mountDialog(null, false);
+
+    await wrapper.setProps({
+        publishedAt: '2026-11-29T00:00:00.000Z',
+        packageSizeBytes: 30_780_835,
+        downloadKind: 'full',
+    });
+
+    const label = dialog().get('[data-testid="settings-update-dialog-version"]').text();
+    expect(label).toContain('） 全量 30.8 MB');
+    expect(label).not.toContain('·');
+});
+
 beforePresentation(async () => {
     (await createTestWindowPresentation('settings')).install();
 });

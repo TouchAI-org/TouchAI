@@ -124,6 +124,10 @@ vi.mock('@/views/SearchView/components/SearchBar/utils/tiptap', () => ({
     DEFAULT_PLACEHOLDER_KEY: 'search.placeholder',
     createSearchEditorExtensions: createSearchEditorExtensionsMock,
     findSearchTagChip: vi.fn(() => null),
+    focusEditor: (editor: MockEditorInstance, position?: 'end') => {
+        if (position) editor.commands.focus(position);
+        else editor.view.dom.focus();
+    },
     getEditorJSON: vi.fn((editor: { __json: Record<string, unknown> }) => editor.__json),
     getEditorText: getEditorTextMock,
     handleEditorClick: vi.fn(),
@@ -158,7 +162,7 @@ import { useSearchInput } from '@/views/SearchView/components/SearchBar/composab
 interface MockEditorInstance {
     __text: string;
     __json: Record<string, unknown>;
-    commands: { focus: ReturnType<typeof vi.fn> };
+    commands: { focus: ReturnType<typeof vi.fn<(position?: 'end') => void>> };
     options: Record<string, unknown>;
     state: {
         selection: { empty: boolean; from: number; to: number; $anchor: { pos: number } };

@@ -6,6 +6,7 @@ import { toModelInfo } from '../catalog/modelList';
 import type { ReasoningProtocol } from '../contracts/reasoning';
 import { z } from '../encoding/json';
 import { AiSdkProviderBase } from './base';
+import { withEmbeddingIndexes } from './operations';
 
 const openAiCompatibleModelsSchema = z.object({
     data: z.array(
@@ -41,6 +42,13 @@ export class OpenAICompatibleProviderAdapter extends AiSdkProviderBase {
 
     protected createLanguageModel(modelId: string) {
         return this.sdkProvider.chatModel(modelId);
+    }
+
+    protected override getOperationModels() {
+        return {
+            embedding: (id: string) => withEmbeddingIndexes(this.sdkProvider.embeddingModel(id)),
+            image: (id: string) => this.sdkProvider.imageModel(id),
+        };
     }
 
     protected getDiscoveryHeaders(): Record<string, string> {

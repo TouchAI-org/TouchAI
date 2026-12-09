@@ -5,6 +5,8 @@ export const REDACTED = '[redacted]';
 const REDACTED_EMAIL = '[redacted-email]';
 const MAX_ATTRIBUTE_LENGTH = 1024;
 const TRUNCATION_MARKER = '…';
+const utf8Encoder = new TextEncoder();
+const TRUNCATION_MARKER_BYTES = utf8Encoder.encode(TRUNCATION_MARKER).length;
 /**
  * scheme 和邮箱的本地部分都写成有界量词。
  *
@@ -122,24 +124,14 @@ export function redactUrl(value: string): string {
 
 /** 按 UTF-8 字节截断，并预留标记本身的空间。 */
 function truncateBytes(value: string, maxBytes: number): string {
-    const encoded = new TextEncoder().encode(value);
-    if (encoded.length <= maxBytes) {
-        return value;
-    }
+    if (value.length * 3 <= maxBytes) return value;
 
-    const budget = maxBytes - new TextEncoder().encode(TRUNCATION_MARKER).length;
-    let used = 0;
-    let end = 0;
-    for (const character of value) {
-        const size = new TextEncoder().encode(character).length;
-        if (used + size > budget) {
-            break;
-        }
-        used += size;
-        end += character.length;
-    }
-
-    return `${value.slice(0, end)}${TRUNCATION_MARKER}`;
+    // encodeInto spends only the requested byte budget and never splits a surrogate pair.
+    const bytes = new Uint8Array(maxBytes);
+    if (utf8Encoder.encodeInto(value, bytes).read === value.length) return value;
+    const budget = Math.max(0, maxBytes - TRUNCATION_MARKER_BYTES);
+    const { read } = utf8Encoder.encodeInto(value, bytes.subarray(0, budget));
+    return `${value.slice(0, read)}${TRUNCATION_MARKER}`;
 }
 
 /** 自由文本里的 URL、邮箱、令牌、凭据赋值和主目录路径都脱敏。 */
@@ -203,18 +195,17 @@ function sanitizeAuditValue(value: unknown, depth = 0): unknown {
 }
 
 function utf8Length(value: string): number {
-    return new TextEncoder().encode(value).byteLength;
+    return utf8Encoder.encode(value).byteLength;
 }
 
 /** Serialize audit content with key-aware redaction and a hard 64KB ceiling. */
 export function serializeAuditPayload(payload: unknown): string {
     if (typeof payload === 'string') {
-        const originalBytes = utf8Length(payload);
         const redacted = redactText(payload, MAX_REDACTION_INPUT_BYTES);
-        const encoded = new TextEncoder().encode(redacted);
+        const encoded = utf8Encoder.encode(redacted);
         if (encoded.length <= MAX_AUDIT_PAYLOAD_BYTES) return redacted;
 
-        const marker = `\n[truncated original_bytes=${originalBytes}]`;
+        const marker = `\n[truncated original_bytes=${utf8Length(payload)}]`;
         // 多留 2 字节：截断点落在多字节字符中间时 TextDecoder 会补一个 U+FFFD。
         const preview = new TextDecoder().decode(
             encoded.slice(0, MAX_AUDIT_PAYLOAD_BYTES - utf8Length(marker) - 2)

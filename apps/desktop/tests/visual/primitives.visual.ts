@@ -37,14 +37,21 @@ const FIXED_NOW = new Date('2026-10-26T12:00:00Z');
  */
 const PORTALLED_STORIES = new Set([
     'primitives-dialog--open',
+    'primitives-dialogstatus--progress',
+    'primitives-dialogstatus--completed',
+    'primitives-dialogstatus--error',
+    'primitives-dialogstatus--confirmation',
     'primitives-tooltip--open',
     'primitives-popover--open',
     'primitives-select--open',
     'primitives-dropdownmenu--open',
+    'settings-scope-dialog-body--open',
 ]);
 
 test.describe('user reviews component primitives', () => {
     test('user sees every primitive story rendered consistently', async ({ page, request }) => {
+        test.setTimeout(120_000);
+
         const index = await request.get('/index.json');
         expect(index.ok(), 'Storybook index.json must be reachable').toBe(true);
 
@@ -61,30 +68,71 @@ test.describe('user reviews component primitives', () => {
         );
 
         expect(stories.length, 'no stories were discovered').toBeGreaterThan(0);
+        test.setTimeout(stories.length * 15_000);
 
         for (const story of stories) {
-            await page.setViewportSize(DEFAULT_VIEWPORT);
-            // Before `goto`, so the story's first render already sees the pinned clock.
-            await page.clock.setFixedTime(FIXED_NOW);
-            await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
+            await test.step(
+                story.id,
+                async () => {
+                    await page.setViewportSize(DEFAULT_VIEWPORT);
+                    // Before `goto`, so the story's first render already sees the pinned clock.
+                    await page.clock.setFixedTime(FIXED_NOW);
+                    await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
 
-            // Storybook renders the story asynchronously; comparing before this
-            // selector appears captures a blank page.
-            await page.waitForSelector('#storybook-root > *', { state: 'attached' });
-            await page.waitForFunction(() => document.fonts.status === 'loaded');
-            // Portalled content is positioned in a layout pass after mount, so a
-            // screenshot immediately after `fonts.status` can catch it mid-place.
-            await page.waitForTimeout(300);
+                    // Storybook renders the story asynchronously; comparing before this
+                    // selector appears captures a blank page.
+                    await page.waitForSelector('#storybook-root > *', { state: 'attached' });
+                    await page.waitForFunction(() => document.fonts.status === 'loaded');
+                    // Images can change a full-story screenshot's height after first paint.
+                    await page.evaluate(async () => {
+                        await Promise.all(
+                            Array.from(document.images, (image) => {
+                                // ProseMirror uses a source-less IMG for caret placement after atoms.
+                                if (
+                                    image.matches('.ProseMirror-separator:not([src]):not([srcset])')
+                                ) {
+                                    return;
+                                }
+                                image.loading = 'eager';
+                                return image.decode();
+                            })
+                        );
+                    });
 
-            const target = PORTALLED_STORIES.has(story.id)
-                ? page.locator('body')
-                : page.locator('#storybook-root');
+                    const target = PORTALLED_STORIES.has(story.id)
+                        ? page.locator('body')
+                        : page.locator('#storybook-root');
 
-            // Soft, so one moved baseline does not abort the loop and hide every later
-            // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
-            // request with two regressions reported only the first — the second went
-            // unmentioned until the first was fixed.
-            await expect.soft(target).toHaveScreenshot(`${story.id}.png`);
+                    // Code enhancement finishes asynchronously after the story mounts.
+                    // Keep the viewport fixed while waiting: resizing changes native gutters
+                    // and the conversation's scroll position before the baseline capture.
+                    await expect(
+                        page.locator(
+                            '[data-markstream-code-block]:visible:not([data-markstream-enhanced="true"])'
+                        )
+                    ).toHaveCount(0);
+                    await target.scrollIntoViewIfNeeded();
+                    // The enhanced marker precedes nextTick and two layout animation frames.
+                    // Flush those after capture scrolling, before its crop is measured.
+                    await page.evaluate(
+                        () =>
+                            new Promise<void>((resolve) =>
+                                requestAnimationFrame(() =>
+                                    requestAnimationFrame(() =>
+                                        requestAnimationFrame(() => resolve())
+                                    )
+                                )
+                            )
+                    );
+
+                    // Soft, so one moved baseline does not abort the loop and hide every later
+                    // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
+                    // request with two regressions reported only the first — the second went
+                    // unmentioned until the first was fixed.
+                    await expect.soft(target).toHaveScreenshot(`${story.id}.png`);
+                },
+                { timeout: 15_000 }
+            );
         }
     });
 });

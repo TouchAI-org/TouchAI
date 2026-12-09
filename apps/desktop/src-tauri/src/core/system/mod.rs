@@ -16,3 +16,7 @@ pub mod shortcut;
 mod embedded_rtk {
     include!(concat!(env!("OUT_DIR"), "/rtk-binary.rs"));
 }
+
+mod embedded_rg {
+    include!(concat!(env!("OUT_DIR"), "/rg-binary.rs"));
+}

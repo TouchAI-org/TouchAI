@@ -354,8 +354,7 @@ export function createDrizzleDb(): DrizzleDb {
         /**
          * 写事务默认走 `BEGIN IMMEDIATE`。
          *
-         * 应用里的事务几乎都是「先读后写」：`createToolPart` 先取 `max(sort_order)` 再插入，
-         * `updateToolPart` / `mergeMessagePartData` / `syncOutputParts` 先 SELECT 再 UPDATE。
+         * 有些写事务要先读取当前状态，例如 `syncOutputParts` 读出旧片段再同步。
          * WAL 下 `BEGIN DEFERRED` 会让第一条 SELECT 先拿到读快照，写的时候才尝试升级；
          * 若此时别的连接已经提交过写入，升级立刻失败并返回 SQLITE_BUSY（code 5），
          * 且 `busy_timeout` 对「读快照升级冲突」无效——不重试，直接报 `database is locked`。
@@ -415,20 +414,4 @@ export function createDrizzleDb(): DrizzleDb {
     }) as DrizzleDb['transaction'];
 
     return db;
-}
-
-/**
- * 原始 SQL 查询，仅用于调试或少量特殊读写。
- */
-export async function rawQuery<T = Record<string, unknown>>(
-    sql: string,
-    params: SqlValue[] = []
-): Promise<T[]> {
-    const response = await native.database.query({
-        sql,
-        params,
-        method: 'all',
-    });
-
-    return response.rows as T[];
 }

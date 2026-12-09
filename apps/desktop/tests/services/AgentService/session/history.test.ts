@@ -1450,6 +1450,219 @@ describe('user reopens a conversation where the model thought before answering',
         expect(history[1]?.parts[0]).toMatchObject({ startedAt, endedAt: updatedAt });
     });
 
+    it('user sees the whole turn time kept after reopening, including the final answer', async () => {
+        const history = await build(
+            [
+                userRow(1, 'work it out'),
+                createMessageRow({
+                    id: 2,
+                    role: 'assistant',
+                    parts: [
+                        reasoningPart(1, 0, 'thinking', {
+                            startedAt: parseDbDateTimestamp(BASE_TIME),
+                            endedAt: parseDbDateTimestamp(BASE_TIME) + 2_000,
+                        }),
+                        textPart(2, 1, 'done'),
+                    ],
+                }),
+            ],
+            [
+                {
+                    id: 1,
+                    session_id: 1,
+                    task_id: 'task-1',
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 1,
+                    response_message_id: 2,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 21_000,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history[1]?.runDurationMs).toBe(21_000);
+    });
+
+    it.each([6, null])(
+        'user reopens one reply containing both priority deliveries when its response link is %s',
+        async (responseMessageId) => {
+            const startedAt = parseDbDateTimestamp(BASE_TIME);
+            const at = (offset: number) => new Date(startedAt + offset).toISOString();
+            const history = await build(
+                [
+                    { ...userRow(1, 'Start'), created_at: BASE_TIME },
+                    createMessageRow({
+                        id: 2,
+                        role: 'assistant',
+                        created_at: at(2_000),
+                        parts: [
+                            reasoningPart(1, 0, 'First', {
+                                startedAt: startedAt + 2_000,
+                                endedAt: startedAt + 3_000,
+                            }),
+                        ],
+                    }),
+                    { ...userRow(3, 'First priority'), created_at: at(5_000) },
+                    { ...assistantRow(4, 'Second segment'), created_at: at(7_000) },
+                    { ...userRow(5, 'Second priority'), created_at: at(11_000) },
+                    { ...assistantRow(6, 'Final answer'), created_at: at(13_000) },
+                    { ...userRow(7, 'Another turn'), created_at: at(60_000) },
+                    { ...assistantRow(8, 'Unrelated answer'), created_at: at(62_000) },
+                ],
+                [
+                    {
+                        id: 1,
+                        prompt_snapshot_json: '{}',
+                        prompt_message_id: 1,
+                        response_message_id: responseMessageId,
+                        status: 'completed',
+                        error_message: null,
+                        duration_ms: 21_000,
+                        created_at: BASE_TIME,
+                        updated_at: at(21_000),
+                    } as SessionTurnHistoryRow,
+                ]
+            );
+
+            const assistants = history.filter((message) => message.role === 'assistant');
+            expect(assistants.map((message) => message.runDurationMs)).toEqual([21_000, undefined]);
+            expect(assistants.map((message) => message.runStartedAt)).toEqual([
+                startedAt,
+                undefined,
+            ]);
+            expect(assistants[0]?.parts).toMatchObject([
+                { type: 'reasoning', content: 'First' },
+                { type: 'user_message', content: 'First priority' },
+                { type: 'text', content: 'Second segment' },
+                { type: 'user_message', content: 'Second priority' },
+                { type: 'text', content: 'Final answer' },
+            ]);
+            expect(
+                history
+                    .filter((message) => message.role === 'user')
+                    .map((message) => message.content)
+            ).toEqual(['Start', 'Another turn']);
+        }
+    );
+
+    it.each([null, 0])(
+        'user restores the recorded or fallback whole-turn time when history has duration %s',
+        async (durationMs) => {
+            const history = await build(
+                [userRow(1, 'Start'), assistantRow(2, 'Answer')],
+                [
+                    {
+                        id: 1,
+                        prompt_snapshot_json: '{}',
+                        prompt_message_id: 1,
+                        response_message_id: 2,
+                        status: 'completed',
+                        error_message: null,
+                        duration_ms: durationMs,
+                        created_at: BASE_TIME,
+                        updated_at: '2026-05-22T10:00:21.000Z',
+                    } as SessionTurnHistoryRow,
+                ]
+            );
+
+            expect(history[1]?.runDurationMs).toBe(durationMs ?? 21_000);
+        }
+    );
+
+    it('user reopens separate turns when the next prompt shares the previous turn timestamp', async () => {
+        const history = await build(
+            [
+                userRow(1, 'First prompt'),
+                assistantRow(2, 'First answer'),
+                userRow(3, 'Next prompt'),
+                assistantRow(4, 'Next answer'),
+            ],
+            [
+                {
+                    id: 1,
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 1,
+                    response_message_id: 2,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 1000,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                },
+                {
+                    id: 2,
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 3,
+                    response_message_id: 4,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 2000,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                },
+            ] as SessionTurnHistoryRow[]
+        );
+        expect(history.map((message) => message.role)).toEqual([
+            'user',
+            'assistant',
+            'user',
+            'assistant',
+        ]);
+        expect(history[1]?.runDurationMs).toBe(1000);
+        expect(history[3]?.runDurationMs).toBe(2000);
+    });
+
+    it('user sees one cancelled reply with the delivered priority and whole-turn time when no further output arrives', async () => {
+        const history = await build(
+            [
+                { ...userRow(1, 'Start'), created_at: BASE_TIME },
+                { ...assistantRow(2, 'Earlier work'), created_at: '2026-05-22T10:00:02.000Z' },
+                { ...userRow(3, 'Priority'), created_at: '2026-05-22T10:00:05.000Z' },
+                { ...userRow(4, 'Next turn'), created_at: '2026-05-22T10:01:00.000Z' },
+                { ...assistantRow(5, 'Other answer'), created_at: '2026-05-22T10:01:02.000Z' },
+            ],
+            [
+                {
+                    id: 1,
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 1,
+                    response_message_id: null,
+                    status: 'cancelled',
+                    error_message: null,
+                    duration_ms: 21_000,
+                    created_at: BASE_TIME,
+                    updated_at: '2026-05-22T10:00:21.000Z',
+                } as SessionTurnHistoryRow,
+                {
+                    id: 2,
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 4,
+                    response_message_id: 5,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 3_000,
+                    created_at: '2026-05-22T10:01:00.000Z',
+                    updated_at: '2026-05-22T10:01:03.000Z',
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history.find((message) => message.content === 'Earlier work')?.runDurationMs).toBe(
+            21_000
+        );
+        expect(history[1]?.parts).toMatchObject([
+            { type: 'text', content: 'Earlier work' },
+            { type: 'user_message', content: 'Priority' },
+        ]);
+        expect(history[1]?.statusText).toContain('请求已取消');
+        expect(history.find((message) => message.content === 'Other answer')?.runDurationMs).toBe(
+            3_000
+        );
+    });
+
     it('user sees no timing on a thinking block that never started', async () => {
         const history = await build([
             userRow(1, 'work it out'),

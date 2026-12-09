@@ -10,19 +10,29 @@ import IconBoxes from '~icons/lucide/boxes';
 import IconBriefcase from '~icons/lucide/briefcase';
 import IconBug from '~icons/lucide/bug';
 import IconChartColumn from '~icons/lucide/chart-column';
+import IconCheck from '~icons/lucide/check';
 import IconChevronDown from '~icons/lucide/chevron-down';
 import IconChevronRight from '~icons/lucide/chevron-right';
 import IconChevronUp from '~icons/lucide/chevron-up';
 import IconCheckCircle from '~icons/lucide/circle-check';
 import IconXCircle from '~icons/lucide/circle-x';
 import IconCopy from '~icons/lucide/copy';
+import IconEnter from '~icons/lucide/corner-down-left';
 import IconData from '~icons/lucide/database';
 import IconDownload from '~icons/lucide/download';
 import IconLinkExternal from '~icons/lucide/external-link';
 import IconShow from '~icons/lucide/eye';
 import IconHide from '~icons/lucide/eye-off';
 import IconFile from '~icons/lucide/file';
+import IconFileArchive from '~icons/lucide/file-archive';
+import IconFileAudio from '~icons/lucide/file-audio';
+import IconFileCode from '~icons/lucide/file-code';
+import IconFileImage from '~icons/lucide/file-image';
+import IconFileJson from '~icons/lucide/file-json';
+import IconFileSpreadsheet from '~icons/lucide/file-spreadsheet';
 import IconFileBlank from '~icons/lucide/file-text';
+import IconFileType from '~icons/lucide/file-type';
+import IconFileVideo from '~icons/lucide/file-video-camera';
 import IconFolderOpen from '~icons/lucide/folder-open';
 import IconGithub from '~icons/lucide/github';
 import IconGlobe from '~icons/lucide/globe';
@@ -35,7 +45,7 @@ import IconLeaf from '~icons/lucide/leaf';
 import IconLoader from '~icons/lucide/loader-circle';
 import IconMaximize from '~icons/lucide/maximize';
 import IconMenu from '~icons/lucide/menu';
-import IconChatHistory from '~icons/lucide/message-circle-more';
+import IconChatHistory from '~icons/lucide/messages-square';
 import IconWindowRestore from '~icons/lucide/minimize';
 import IconCompress from '~icons/lucide/minimize-2';
 import IconMinus from '~icons/lucide/minus';
@@ -44,11 +54,13 @@ import IconEdit from '~icons/lucide/pencil';
 import IconPin from '~icons/lucide/pin';
 import IconPlay from '~icons/lucide/play';
 import IconPlus from '~icons/lucide/plus';
+import IconPresentation from '~icons/lucide/presentation';
 import IconRefresh from '~icons/lucide/refresh-cw';
 import IconSearch from '~icons/lucide/search';
 import IconCog from '~icons/lucide/settings';
 import IconShieldCheck from '~icons/lucide/shield-check';
 import IconStop from '~icons/lucide/square';
+import IconNewSession from '~icons/lucide/square-pen';
 import IconTerminal from '~icons/lucide/terminal';
 import IconTrash from '~icons/lucide/trash-2';
 import IconError from '~icons/lucide/triangle-alert';
@@ -56,12 +68,15 @@ import IconUndo from '~icons/lucide/undo';
 import IconWrench from '~icons/lucide/wrench';
 import IconX from '~icons/lucide/x';
 
+import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
+
 export const appIconMap = {
     'arrow-down': IconArrowDown,
     'arrow-big-up': IconArrowBigUp,
     'arrow-left': IconArrowLeft,
     'arrow-right': IconArrowRight,
     'check-circle': IconCheckCircle,
+    check: IconCheck,
     chart: IconChartColumn,
     'chevron-down': IconChevronDown,
     'chevron-right': IconChevronRight,
@@ -75,10 +90,19 @@ export const appIconMap = {
     'document-text': IconFileBlank,
     download: IconDownload,
     edit: IconEdit,
+    enter: IconEnter,
     'exclamation-triangle': IconError,
     eye: IconShow,
     'eye-off': IconHide,
     file: IconFile,
+    'file-archive': IconFileArchive,
+    'file-audio': IconFileAudio,
+    'file-code': IconFileCode,
+    'file-image': IconFileImage,
+    'file-json': IconFileJson,
+    'file-spreadsheet': IconFileSpreadsheet,
+    'file-type': IconFileType,
+    'file-video': IconFileVideo,
     folder: IconFolderOpen,
     'folder-open': IconFolderOpen,
     'maximize-square': IconStop,
@@ -89,6 +113,7 @@ export const appIconMap = {
     inbox: IconInbox,
     'list-ul': IconMenu,
     'chat-history': IconChatHistory,
+    'message-circle-question': IconMessageCircleQuestion,
     maximize: IconMaximize,
     restore: IconWindowRestore,
     'information-circle': IconInfoCircle,
@@ -100,9 +125,11 @@ export const appIconMap = {
     'external-link': IconLinkExternal,
     mcp: IconBlocks,
     minimize: IconMinus,
+    'new-session': IconNewSession,
     pin: IconPin,
     play: IconPlay,
     plus: IconPlus,
+    presentation: IconPresentation,
     refresh: IconRefresh,
     search: IconSearch,
     'shield-check': IconShieldCheck,

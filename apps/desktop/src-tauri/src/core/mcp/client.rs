@@ -14,6 +14,7 @@ use rmcp::{
         streamable_http_client::StreamableHttpClientTransportConfig, ConfigureCommandExt,
         StreamableHttpClientTransport, TokioChildProcess,
     },
+    Peer, RoleClient,
 };
 use std::collections::HashMap;
 use std::process::Stdio;
@@ -30,7 +31,7 @@ struct StderrCollector {
 use tokio::{
     io::AsyncReadExt,
     process::ChildStderr,
-    sync::{Mutex, RwLock},
+    sync::{oneshot, Mutex, RwLock},
     task::JoinHandle,
     time::{timeout, Duration},
 };
@@ -38,7 +39,9 @@ use tokio::{
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-type McpService = RunningService<rmcp::RoleClient, ()>;
+type McpService = RunningService<RoleClient, ()>;
+pub(super) const TOOL_CANCELLED: &str = "Tool execution cancelled";
+const CANCEL_NOTIFICATION_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// 支持多种传输方式的 MCP 客户端封装。
 pub struct McpClient {
@@ -350,8 +353,8 @@ impl McpClient {
             self.server_id, self.server_name
         );
 
-        let mut service = self.service.write().await;
-        if let Some(svc) = service.take() {
+        let service = self.service.write().await.take();
+        if let Some(svc) = service {
             if let Err(e) = svc.cancel().await {
                 warn!(
                     "Failed to gracefully cancel MCP service {}: {}",
@@ -365,15 +368,19 @@ impl McpClient {
         Ok(())
     }
 
+    async fn peer_snapshot(&self) -> Result<Peer<RoleClient>, String> {
+        self.service
+            .read()
+            .await
+            .as_ref()
+            .map(|service| service.peer().clone())
+            .ok_or_else(|| "Service not connected".to_string())
+    }
+
     /// 列出服务器的可用工具。
     pub async fn list_tools(&self) -> Result<Vec<McpToolDefinition>, String> {
-        let service = self.service.read().await;
-        let service = service
-            .as_ref()
-            .ok_or_else(|| "Service not connected".to_string())?;
-
-        // 调用 service 的 list_tools
-        match service.peer().list_tools(Default::default()).await {
+        let peer = self.peer_snapshot().await?;
+        match peer.list_tools(Default::default()).await {
             Ok(response) => {
                 let tools: Vec<McpToolDefinition> = response
                     .tools
@@ -403,30 +410,27 @@ impl McpClient {
     }
 
     /// 调用服务器上的工具。
-    ///
-    /// 传入 `timeout_ms` 时，超时由 rmcp 的请求级超时负责：到点会向服务器发送
-    /// `notifications/cancelled` 并返回超时错误，避免本地已判定超时、远端却仍在
-    /// 执行造成副作用重复。
     pub async fn call_tool(
         &self,
         tool_name: String,
         arguments: serde_json::Value,
         timeout_ms: Option<u64>,
+        mut cancellation: oneshot::Receiver<()>,
     ) -> Result<McpToolCallResponse, String> {
-        let service = self.service.read().await;
-        let service = service
-            .as_ref()
-            .ok_or_else(|| "Service not connected".to_string())?;
-
-        // 将参数转换为 JsonObject
-        let params = if let Some(args_obj) = arguments.as_object().cloned() {
-            CallToolRequestParams::new(tool_name).with_arguments(args_obj)
-        } else {
-            CallToolRequestParams::new(tool_name)
+        let peer = tokio::select! {
+            biased;
+            _ = &mut cancellation => return Err(TOOL_CANCELLED.to_string()),
+            peer = self.peer_snapshot() => peer?,
         };
 
-        // 调用工具
-        match Self::dispatch_call(service, params, timeout_ms).await {
+        let params = match arguments {
+            serde_json::Value::Object(args) => {
+                CallToolRequestParams::new(tool_name).with_arguments(args)
+            }
+            _ => CallToolRequestParams::new(tool_name),
+        };
+
+        match Self::dispatch_call(&peer, params, timeout_ms, cancellation).await {
             Ok(response) => {
                 // 转换内容
                 let content: Vec<ToolContent> = response
@@ -481,47 +485,64 @@ impl McpClient {
                     is_error,
                 })
             }
-            Err(e) => {
-                // dispatch_call 已把错误格式化成可读信息，这里只负责记录并透传。
-                error!("{}", e);
-                Err(e)
-            }
+            Err(e) => Err(e),
         }
     }
 
-    /// 按是否给出超时选择调用路径。
-    ///
-    /// 有超时时走 rmcp 的请求级超时（到点会向服务器发送取消通知）；否则沿用默认的
-    /// `call_tool`。两条路径都只发送单轮 `tools/call` 请求，与改动前一致。
     async fn dispatch_call(
-        service: &McpService,
+        peer: &Peer<RoleClient>,
         params: CallToolRequestParams,
         timeout_ms: Option<u64>,
+        mut cancellation: oneshot::Receiver<()>,
     ) -> Result<CallToolResult, String> {
-        match timeout_ms.filter(|ms| *ms > 0) {
-            Some(ms) => {
-                let request = ClientRequest::CallToolRequest(CallToolRequest::new(params));
-                let options = PeerRequestOptions::with_timeout(Duration::from_millis(ms));
-                let response = service
-                    .peer()
-                    .send_request_with_option(request, options)
-                    .await
-                    .map_err(Self::format_call_error)?
-                    .await_response()
-                    .await
-                    .map_err(Self::format_call_error)?;
-
-                match response {
-                    ServerResult::CallToolResult(result) => Ok(result),
-                    other => Err(format!("Unexpected MCP tool response: {:?}", other)),
-                }
+        let duration = timeout_ms.filter(|ms| *ms > 0).map(Duration::from_millis);
+        let deadline = async {
+            match duration {
+                Some(duration) => tokio::time::sleep(duration).await,
+                None => std::future::pending::<()>().await,
             }
-            None => service
-                .peer()
-                .call_tool(params)
-                .await
-                .map_err(Self::format_call_error),
+        };
+        tokio::pin!(deadline);
+        let timeout_error = || ServiceError::Timeout {
+            timeout: duration.unwrap_or_default(),
+        };
+        let request = ClientRequest::CallToolRequest(CallToolRequest::new(params));
+        let mut handle = tokio::select! {
+            biased;
+            _ = &mut cancellation => return Err(TOOL_CANCELLED.to_string()),
+            _ = &mut deadline => return Err(Self::format_call_error(timeout_error())),
+            handle = peer.send_cancellable_request(request, PeerRequestOptions::no_options()) => {
+                handle.map_err(Self::format_call_error)?
+            }
+        };
+
+        // A plain tools/call has no subscription or progress watcher. Borrow the
+        // receiver so the handle remains available to send the protocol cancel.
+        let (reason, result) = tokio::select! {
+            biased;
+            response = &mut handle.rx => {
+                let response = response.unwrap_or(Err(ServiceError::TransportClosed))
+                    .map_err(Self::format_call_error)?;
+                return match response {
+                    ServerResult::CallToolResult(result) => Ok(result),
+                    _ => Err("Unexpected MCP tool response".to_string()),
+                };
+            }
+            _ = &mut cancellation => ("request cancelled", TOOL_CANCELLED.to_string()),
+            _ = &mut deadline => ("request timeout", Self::format_call_error(timeout_error())),
+        };
+        // A blocked transport must not make the local timeout or cancel unbounded.
+        if !matches!(
+            timeout(
+                CANCEL_NOTIFICATION_TIMEOUT,
+                handle.cancel(Some(reason.to_string()))
+            )
+            .await,
+            Ok(Ok(()))
+        ) {
+            debug!("MCP tool cancellation notification did not complete");
         }
+        Err(result)
     }
 
     /// 统一把 rmcp 调用错误格式化成可读信息；超时给出稳定文案，便于前端识别。
@@ -587,6 +608,149 @@ impl McpClient {
     async fn clear_error(&self) {
         let mut current_error = self.error.lock().await;
         *current_error = None;
+    }
+}
+
+#[cfg(test)]
+mod transport_tests {
+    use super::*;
+    use rmcp::{model::CallToolResponse, service::RequestContext, RoleServer, ServerHandler};
+    use tokio::sync::Notify;
+
+    #[derive(Default, Clone)]
+    struct WaitingTool {
+        started: Arc<Notify>,
+        cancelled: Arc<Notify>,
+    }
+
+    impl ServerHandler for WaitingTool {
+        async fn call_tool(
+            &self,
+            request: CallToolRequestParams,
+            context: RequestContext<RoleServer>,
+        ) -> Result<CallToolResponse, rmcp::ErrorData> {
+            if request.name == "echo_fixture" {
+                return Ok(
+                    CallToolResult::success(vec![rmcp::model::ContentBlock::text(
+                        "fixture result",
+                    )])
+                    .into(),
+                );
+            }
+            self.started.notify_one();
+            context.ct.cancelled().await;
+            self.cancelled.notify_one();
+            Ok(CallToolResult::success(vec![]).into())
+        }
+    }
+
+    async fn connected_fixture() -> (
+        McpClient,
+        WaitingTool,
+        RunningService<RoleServer, WaitingTool>,
+    ) {
+        let server = WaitingTool::default();
+        let (client_transport, server_transport) = tokio::io::duplex(4096);
+        let (service, remote) = timeout(Duration::from_secs(3), async {
+            tokio::join!(
+                ().serve(client_transport),
+                server.clone().serve(server_transport)
+            )
+        })
+        .await
+        .expect("MCP handshake");
+        let client = McpClient::new(7, "local fixture".into());
+        client
+            .store_service_and_set_connected(service.map_err(|e| e.to_string()), "fixture")
+            .await
+            .expect("MCP client");
+        (client, server, remote.expect("MCP server"))
+    }
+
+    #[tokio::test]
+    async fn user_disconnects_without_waiting_for_an_in_flight_tool_result() {
+        let (client, server, _remote) = connected_fixture().await;
+        let (_cancel, signal) = oneshot::channel();
+        let operation = client.call_tool(
+            "wait_for_fixture".into(),
+            serde_json::json!({}),
+            None,
+            signal,
+        );
+        let close = async {
+            server.started.notified().await;
+            client.disconnect().await.expect("disconnect");
+        };
+        let (result, ()) = timeout(Duration::from_secs(3), async {
+            tokio::join!(operation, close)
+        })
+        .await
+        .expect("disconnect must not wait for the tool result");
+        assert!(result.is_err());
+        assert_eq!(client.get_status().await, ServerStatus::Disconnected);
+        let (_cancel, signal) = oneshot::channel();
+        let error = client
+            .call_tool("echo_fixture".into(), serde_json::json!({}), None, signal)
+            .await
+            .expect_err("disconnected tools cannot start");
+        assert_eq!(error, "Service not connected");
+    }
+
+    #[tokio::test]
+    async fn user_stops_a_running_tool_and_the_connected_peer_receives_the_cancellation() {
+        let (client, server, _remote) = connected_fixture().await;
+        let (cancel, signal) = oneshot::channel();
+        let operation = client.call_tool(
+            "wait_for_fixture".into(),
+            serde_json::json!({}),
+            None,
+            signal,
+        );
+        let stop = async {
+            server.started.notified().await;
+            cancel.send(()).expect("active tool");
+            server.cancelled.notified().await;
+        };
+        let (result, ()) = timeout(Duration::from_secs(3), async {
+            tokio::join!(operation, stop)
+        })
+        .await
+        .expect("connected peer receives notifications/cancelled");
+        assert_eq!(result.expect_err("cancelled"), TOOL_CANCELLED);
+
+        let (_cancel, signal) = oneshot::channel();
+        let next = timeout(
+            Duration::from_secs(3),
+            client.call_tool("echo_fixture".into(), serde_json::json!({}), None, signal),
+        )
+        .await
+        .expect("connection still serves")
+        .expect("normal tool result");
+        assert!(next.success);
+        assert!(
+            matches!(next.content.as_slice(), [ToolContent::Text { text }] if text == "fixture result")
+        );
+    }
+
+    #[tokio::test]
+    async fn user_sees_the_configured_deadline_and_the_peer_receives_the_timeout_cancellation() {
+        let (client, server, _remote) = connected_fixture().await;
+        let (_cancel, signal) = oneshot::channel();
+        let operation = client.call_tool(
+            "wait_for_fixture".into(),
+            serde_json::json!({}),
+            Some(250),
+            signal,
+        );
+        let (result, ()) = timeout(Duration::from_secs(3), async {
+            tokio::join!(operation, server.cancelled.notified())
+        })
+        .await
+        .expect("connected peer receives the timeout cancellation");
+        assert_eq!(
+            result.expect_err("timed out"),
+            "Tool execution timed out (250ms)"
+        );
     }
 }
 

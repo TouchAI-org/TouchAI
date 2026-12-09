@@ -22,13 +22,18 @@ import {
 } from '../tags/attachment';
 import { getModelTag, insertModelTag, MODEL_TAG_NODE, removeModelTag } from '../tags/model';
 import { getSkillTags, insertSkillTag } from '../tags/skill';
-import type { FilePickerContext, SearchModelOverride } from '../types';
+import {
+    createEmptyModelOverride,
+    type FilePickerContext,
+    type SearchModelOverride,
+} from '../types';
 import { handleAutocompleteKeyDown } from '../utils/autocomplete';
 import { InlineCompletion, setInlineCompletion } from '../utils/inlineCompletion';
 import {
     createSearchEditorExtensions,
     DEFAULT_PLACEHOLDER_KEY,
     findSearchTagChip,
+    focusEditor,
     getEditorJSON,
     getEditorText,
     handleEditorClick,
@@ -57,6 +62,7 @@ interface UseSearchInputOptions {
     completeFile?: Ref<((index?: number) => Index | null) | undefined>;
     moveFileSelection?: Ref<((direction: 'up' | 'down' | 'left' | 'right') => boolean) | undefined>;
     filePickerContext?: Readonly<Ref<FilePickerContext | null>>;
+    placeholder?: Readonly<Ref<string>>;
     emitQueryText: (query: string) => void;
     emitModelChange: (capabilities: ModelCapabilities) => void;
     emitModelOverrideChange: (modelOverride: SearchModelOverride) => void;
@@ -78,13 +84,6 @@ const DEFAULT_DEPS: UseSearchInputDeps = {
     createDragging: useDragging,
     recordFileReference: recordAcceptedFileReference,
 };
-
-function createEmptyModelOverride(): SearchModelOverride {
-    return {
-        modelId: null,
-        providerId: null,
-    };
-}
 
 /**
  * 搜索输入编排层。
@@ -351,7 +350,7 @@ export function useSearchInput(
      */
     function initEditor() {
         const extensions = createSearchEditorExtensions({
-            placeholder: () => t(DEFAULT_PLACEHOLDER_KEY),
+            placeholder: () => options.placeholder?.value ?? t(DEFAULT_PLACEHOLDER_KEY),
             onTagRemoved: (tagName, id) => {
                 if (controlledTagSyncDepth > 0) {
                     return;
@@ -371,15 +370,24 @@ export function useSearchInput(
             onFocus: ({ editor: focusedEditor }) =>
                 refreshAutocomplete(focusedEditor as Editor, true),
             editorProps: {
-                attributes: {
+                attributes: ({ doc }) => ({
                     class: 'tiptap',
-                },
+                    'data-composer-empty': String(
+                        doc.childCount === 1 && doc.firstChild?.content.size === 0
+                    ),
+                }),
                 handleKeyDown: (_view, event) => handleEditorKeyDown(event),
                 handleDOMEvents: {
                     compositionend() {
                         queueMicrotask(() => {
                             const ed = editor.value;
-                            if (ed && !ed.isDestroyed) refreshAutocomplete(ed);
+                            if (!ed || ed.isDestroyed || ed.view.composing) return;
+                            // The native edit wins over controlled echoes received while composing.
+                            searchQuery.value = getEditorText(ed);
+                            onInput();
+                            syncControlledModelOverrideToEditor();
+                            syncControlledAttachmentsToEditor();
+                            refreshAutocomplete(ed);
                         });
                         return false;
                     },
@@ -441,10 +449,9 @@ export function useSearchInput(
         cachedLineHeight = 0;
     }
 
-    function refreshPlaceholderLocale(ed: Editor, nextLocale: string) {
-        ed.view.dispatch(ed.state.tr.setMeta('search-placeholder-locale', nextLocale));
-
-        const placeholderText = t(DEFAULT_PLACEHOLDER_KEY);
+    function refreshPlaceholder(ed: Editor) {
+        const placeholderText = options.placeholder?.value ?? t(DEFAULT_PLACEHOLDER_KEY);
+        ed.view.dispatch(ed.state.tr.setMeta('search-placeholder', placeholderText));
         ed.view.dom.querySelectorAll<HTMLElement>('[data-placeholder]').forEach((element) => {
             element.setAttribute('data-placeholder', placeholderText);
         });
@@ -508,6 +515,7 @@ export function useSearchInput(
      * @returns void
      */
     function syncControlledQueryToEditor(nextQuery: string) {
+        if (editor.value?.view.composing) return;
         searchQuery.value = nextQuery;
 
         const ed = editor.value;
@@ -546,14 +554,14 @@ export function useSearchInput(
     });
 
     watch(
-        locale,
-        (nextLocale) => {
+        [locale, () => options.placeholder?.value],
+        () => {
             const ed = editor.value;
             if (!ed) {
                 return;
             }
 
-            refreshPlaceholderLocale(ed, nextLocale);
+            refreshPlaceholder(ed);
         },
         { flush: 'post' }
     );
@@ -592,7 +600,7 @@ export function useSearchInput(
      */
     function syncControlledModelOverrideToEditor() {
         const ed = editor.value;
-        if (!ed) {
+        if (!ed || ed.view.composing) {
             return;
         }
 
@@ -703,7 +711,7 @@ export function useSearchInput(
 
     function syncControlledAttachmentsToEditor() {
         const ed = editor.value;
-        if (!ed) {
+        if (!ed || ed.view.composing) {
             return;
         }
 
@@ -788,7 +796,7 @@ export function useSearchInput(
 
         const restoredText = getEditorText(ed);
         searchQuery.value = restoredText;
-        ed.commands.focus('end');
+        focusEditor(ed, 'end');
         syncEditorDerivedState(ed);
         scrollCursorIntoView();
         refreshAutocomplete(ed);
@@ -895,7 +903,7 @@ export function useSearchInput(
 
         // The surface lifecycle owns focus. Tiptap's command defers it to RAF,
         // which can steal focus from an overlay opened before that frame runs.
-        ed.view.focus();
+        focusEditor(ed);
     }
 
     /**
@@ -939,7 +947,7 @@ export function useSearchInput(
         // Only the outer host is blank here; clicks inside ProseMirror already
         // carry the browser's caret or range and must not reset it to the end.
         if (isBlankEditorAreaTarget(target) && !ed.view.dom.contains(target)) {
-            ed.commands.focus('end');
+            focusEditor(ed, 'end');
             return;
         }
 
@@ -976,7 +984,7 @@ export function useSearchInput(
         }
 
         if (offsetNode === target && offset >= target.childNodes.length) {
-            ed.commands.focus('end');
+            focusEditor(ed, 'end');
         }
     }
 

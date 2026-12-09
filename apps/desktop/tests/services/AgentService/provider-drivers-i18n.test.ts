@@ -88,6 +88,14 @@ describe('user picks a provider driver in their own language', () => {
         );
     });
 
+    it('user cannot select an operation-only connection in the chat driver picker', () => {
+        expect(getProviderDriverDefinitions().map(({ driver }) => driver)).not.toContain(
+            'typesafe'
+        );
+        expect(isProviderDriver('typesafe')).toBe(false);
+        expect(() => parseProviderDriver('typesafe')).toThrow('Unknown provider driver: typesafe');
+    });
+
     it('user sees every registered driver produce a working adapter with stable ids', () => {
         for (const definition of getProviderDriverDefinitions()) {
             const provider = createProviderFromRegistry(definition.driver, {

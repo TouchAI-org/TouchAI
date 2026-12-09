@@ -29,7 +29,7 @@ export interface PromptBreakdownJson {
 }
 
 /** CJK 字符判定：中日韩统一表意文字 + 日文假名 + 韩文音节 */
-function isCjk(codePoint: number): boolean {
+export function isCjk(codePoint: number): boolean {
     return (
         (codePoint >= 0x4e00 && codePoint <= 0x9fff) ||
         (codePoint >= 0x3040 && codePoint <= 0x30ff) ||

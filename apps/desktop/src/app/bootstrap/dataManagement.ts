@@ -3,13 +3,16 @@ import { z } from 'zod';
 import type {
     DataManagementApi,
     DataManagementHost,
+    ImportMode,
 } from '@/app/workflows/data-management/contracts';
 import {
     DataManagementError,
     dataManagementErrorCodes,
 } from '@/app/workflows/data-management/contracts';
+import { STORAGE_PARTS } from '@/contracts/storage';
 import { t } from '@/i18n';
 import { open, save } from '@/platform/files/dialogs';
+import { dataOperations } from '@/platform/native/dataOperations';
 import { emitWindowEvent, listenWindowEvent } from '@/platform/windows/events';
 import { relaunch } from '@/platform/windows/process';
 import { awaitAbortable, combineAbortSignals } from '@/utils/abort';
@@ -18,17 +21,127 @@ const REQUEST = 'data-management:request';
 const REPLY = 'data-management:reply';
 const TIMEOUT = 60_000;
 const path = z.string().min(1).max(32_768);
+const category = z.enum([
+    'attachments',
+    'clipboard',
+    'thumbnails',
+    'temporary',
+    'recordings',
+    'logs',
+    'database',
+    'assets',
+    'browser',
+]);
+const range = z.union([z.literal(7), z.literal(30), z.literal(90)]);
+const part = z.enum(STORAGE_PARTS);
+const ageRanges = z
+    .array(z.enum(['last_7_days', 'days_7_to_30', 'days_30_to_90', 'older_than_90']))
+    .min(1)
+    .max(4);
+const itemIds = z.array(z.string().min(1).max(80)).min(1).max(100_000);
+const selectionSchema = z.strictObject({
+    unused: z.boolean(),
+    categories: z.array(category).max(9),
+    unusedScopes: z.partialRecord(category, z.array(part).max(STORAGE_PARTS.length)).optional(),
+    olderThanDays: z.partialRecord(category, range).optional(),
+    parts: z.partialRecord(category, z.array(part).min(1).max(STORAGE_PARTS.length)).optional(),
+    ageRanges: z.partialRecord(category, ageRanges).optional(),
+    partAgeRanges: z.partialRecord(part, ageRanges).optional(),
+    items: z.partialRecord(part, itemIds).optional(),
+    excludedItems: z.partialRecord(part, itemIds).optional(),
+    itemPeriods: z
+        .partialRecord(
+            part,
+            z
+                .array(
+                    z.strictObject({
+                        start: z.number().int().nonnegative().max(8_640_000_000_000),
+                        end: z.number().int().nonnegative().max(8_640_000_000_000).nullable(),
+                    })
+                )
+                .min(1)
+                .max(120)
+        )
+        .optional(),
+    history: z.enum(['sessions', 'messages', 'turns']).optional(),
+    logScope: z.enum(['activity', 'crashes']).optional(),
+});
+const bytes = z.number().nonnegative();
+const cleanupSchema = z.strictObject({
+    removedFiles: z.number().int().nonnegative(),
+    releasedBytes: bytes,
+    pendingBytes: bytes,
+    failedFiles: z.number().int().nonnegative(),
+    failures: z.array(z.strictObject({ path: z.string(), code: z.string() })),
+    summary: z.strictObject({
+        categories: z.array(
+            z.strictObject({
+                id: category,
+                bytes,
+                reclaimableBytes: bytes,
+                fileCount: z.number().int().nonnegative(),
+                unusedFileCount: z.number().int().nonnegative().optional(),
+                olderThanDays: z.partialRecord(z.enum(['7', '30', '90']), bytes).optional(),
+                parts: z
+                    .array(
+                        z.strictObject({
+                            id: part,
+                            parent: part.optional(),
+                            bytes,
+                            reclaimableBytes: bytes,
+                            fileCount: z.number().int().nonnegative(),
+                            unusedFileCount: z.number().int().nonnegative().optional(),
+                            olderThanDays: z
+                                .partialRecord(z.enum(['7', '30', '90']), bytes)
+                                .optional(),
+                        })
+                    )
+                    .optional(),
+            })
+        ),
+        totalBytes: bytes,
+        reclaimableBytes: bytes,
+        databaseFreeBytes: bytes,
+        warnings: z.array(z.string()),
+        busy: z.boolean(),
+    }),
+    restartRequired: z.boolean().optional(),
+});
+const modeSchema = z.union([
+    z.enum(['full', 'chat_only', 'settings_only']),
+    z.strictObject({
+        selected: z
+            .strictObject({
+                preferences: z.boolean(),
+                models: z.boolean(),
+                tools: z.boolean(),
+                mcp: z.boolean(),
+                browser: z.boolean(),
+                webSearch: z.boolean(),
+                computerUse: z.boolean(),
+                conversations: z.boolean(),
+                searchHistory: z.boolean(),
+            })
+            .refine((selection) => Object.values(selection).some(Boolean)),
+    }),
+]);
 const commandSchema = z.discriminatedUnion('operation', [
+    z.strictObject({ operation: z.literal('cleanup'), selection: selectionSchema }),
     z.strictObject({ operation: z.literal('stats') }),
     z.strictObject({
         operation: z.literal('clear'),
         category: z.enum(['sessions', 'messages', 'sessionTurns']),
     }),
-    z.strictObject({ operation: z.literal('export'), targetPath: path }),
+    z.strictObject({ operation: z.literal('scope'), sourcePath: path }),
+    z.strictObject({
+        operation: z.literal('export'),
+        targetPath: path,
+        mode: modeSchema.default('full'),
+    }),
     z.strictObject({
         operation: z.literal('import'),
         sourcePath: path,
-        mode: z.enum(['full', 'chat_only']),
+        mode: modeSchema,
     }),
 ]);
 type Command = z.infer<typeof commandSchema>;
@@ -43,8 +156,9 @@ const statsSchema = z.strictObject({
     messages: z.number().int().nonnegative(),
     sessionTurns: z.number().int().nonnegative(),
 });
+const resultSchema = z.union([statsSchema, modeSchema, cleanupSchema, z.null()]);
 const replySchema = z.discriminatedUnion('ok', [
-    z.strictObject({ requestId: z.uuid(), ok: z.literal(true), result: statsSchema.nullable() }),
+    z.strictObject({ requestId: z.uuid(), ok: z.literal(true), result: resultSchema }),
     z.strictObject({
         requestId: z.uuid(),
         ok: z.literal(false),
@@ -52,6 +166,31 @@ const replySchema = z.discriminatedUnion('ok', [
     }),
 ]);
 type Reply = z.infer<typeof replySchema>;
+
+function archiveFilters(mode: ImportMode) {
+    const filters = [
+        {
+            name: t(
+                mode === 'full'
+                    ? 'database.backup.dialog.fullFilterName'
+                    : 'database.backup.dialog.archiveFilterName'
+            ),
+            extensions: ['zip'],
+        },
+    ];
+    if (mode === 'full')
+        filters.push({ name: t('database.backup.dialog.filterName'), extensions: ['db'] });
+    return filters;
+}
+
+function chooseImportFile() {
+    return open({
+        filters: archiveFilters('full'),
+        title: t('database.backup.dialog.importTitle'),
+        multiple: false,
+        directory: false,
+    });
+}
 
 /** Directed settings commands; an unknown effect is never automatically retried. */
 export function createDataManagementWindow(input: {
@@ -66,7 +205,7 @@ export function createDataManagementWindow(input: {
     const pending = new Map<string, (reply: Reply) => void>();
     const served = new Map<
         string,
-        { command: string; completion: Promise<Reply>; expiresAt: number }
+        { command: string; completion: Promise<Reply>; expiresAt: number; settled: boolean }
     >();
     const unavailable = () => new DataManagementError('DATA_MANAGEMENT_UNAVAILABLE');
     const unconfirmed = () => new DataManagementError('DATA_MANAGEMENT_UNCONFIRMED');
@@ -82,7 +221,7 @@ export function createDataManagementWindow(input: {
             /* Passive diagnostics. */
         }
     };
-    async function run(command: Command, expiresAt: number) {
+    async function run(command: Command, expiresAt: number, operationId: string) {
         if (disposed || !input.owner || running >= 16) throw unavailable();
         const deadline = new AbortController();
         const timer = setTimeout(
@@ -95,11 +234,20 @@ export function createDataManagementWindow(input: {
             return await awaitAbortable(async () => {
                 const owner = await input.owner!(combined.signal);
                 combined.signal.throwIfAborted();
+                clearTimeout(timer);
+                if (command.operation === 'cleanup')
+                    return cleanupSchema.parse(
+                        await owner.cleanupSelected(command.selection, operationId)
+                    );
                 if (command.operation === 'stats') return statsSchema.parse(await owner.stats());
+                if (command.operation === 'scope')
+                    return modeSchema.parse(
+                        await owner.backupScope(command.sourcePath, operationId)
+                    );
                 if (command.operation === 'clear') await owner.clear(command.category);
                 else if (command.operation === 'export')
-                    await owner.exportBackup(command.targetPath);
-                else await owner.importBackup(command.sourcePath, command.mode);
+                    await owner.exportBackup(command.targetPath, command.mode, operationId);
+                else await owner.importBackup(command.sourcePath, command.mode, operationId);
                 return null;
             }, combined.signal);
         } catch (error) {
@@ -117,7 +265,8 @@ export function createDataManagementWindow(input: {
         const request = parsed.data;
         const now = Date.now();
         if (request.createdAt > now || now - request.createdAt >= TIMEOUT) return;
-        for (const [id, entry] of served) if (entry.expiresAt <= now) served.delete(id);
+        for (const [id, entry] of served)
+            if (entry.settled && entry.expiresAt <= now) served.delete(id);
         const command = JSON.stringify(request.command);
         let entry = served.get(request.requestId);
         if (entry && entry.command !== command) return;
@@ -132,8 +281,13 @@ export function createDataManagementWindow(input: {
             }
             entry = {
                 command,
+                settled: false,
                 expiresAt: request.createdAt + TIMEOUT,
-                completion: run(request.command, request.createdAt + TIMEOUT).then(
+                completion: run(
+                    request.command,
+                    request.createdAt + TIMEOUT,
+                    request.requestId
+                ).then(
                     (result): Reply => ({ requestId: request.requestId, ok: true, result }),
                     (error: DataManagementError) => failed(request.requestId, error)
                 ),
@@ -141,6 +295,8 @@ export function createDataManagementWindow(input: {
             served.set(request.requestId, entry);
         }
         const reply = await entry.completion;
+        entry.settled = true;
+        entry.expiresAt = Date.now() + TIMEOUT;
         if (!disposed) await emitWindowEvent('settings', REPLY, reply).catch(warn);
     }
     const supported = input.label === 'main' || input.label === 'settings';
@@ -166,14 +322,62 @@ export function createDataManagementWindow(input: {
         if (!commandSchema.safeParse(command).success || pending.size >= 16) throw unavailable();
         const requestId = crypto.randomUUID();
         const createdAt = Date.now();
-        return new Promise<z.infer<typeof statsSchema> | null>((resolve, reject) => {
+        return new Promise<z.infer<typeof resultSchema>>((resolve, reject) => {
+            let timer: ReturnType<typeof setTimeout>;
             const finish = (reply: Reply) => {
                 if (!pending.delete(requestId)) return;
                 clearTimeout(timer);
                 if (reply.ok) resolve(reply.result);
                 else reject(new DataManagementError(reply.code));
             };
-            const timer = setTimeout(() => finish(failed(requestId, unconfirmed())), TIMEOUT);
+            const reconcile = async () => {
+                if (!pending.has(requestId)) return;
+                try {
+                    const status = await dataOperations.status();
+                    if (!pending.has(requestId)) return;
+                    if (!status || status.id !== requestId) {
+                        finish(failed(requestId, unconfirmed()));
+                    } else if (status.state === 'running' || status.state === 'cancelling') {
+                        timer = setTimeout(() => void reconcile(), 1000);
+                    } else if (
+                        ['succeeded', 'partial', 'restart_required'].includes(status.state)
+                    ) {
+                        if (status.error === 'DATABASE_BACKUP_COMMITTED')
+                            finish(
+                                failed(
+                                    requestId,
+                                    new DataManagementError('DATABASE_BACKUP_COMMITTED')
+                                )
+                            );
+                        else
+                            finish({
+                                requestId,
+                                ok: true,
+                                result: resultSchema.parse(status.result),
+                            });
+                    } else {
+                        const code =
+                            status.state === 'cancelled'
+                                ? 'storage_operation_cancelled'
+                                : status.state === 'interrupted'
+                                  ? 'storage_operation_interrupted'
+                                  : status.error;
+                        finish(
+                            failed(
+                                requestId,
+                                new DataManagementError(
+                                    dataManagementErrorCodes.find(
+                                        (candidate) => candidate === code
+                                    ) ?? 'DATA_MANAGEMENT_UNCONFIRMED'
+                                )
+                            )
+                        );
+                    }
+                } catch {
+                    finish(failed(requestId, unconfirmed()));
+                }
+            };
+            timer = setTimeout(() => void reconcile(), TIMEOUT);
             pending.set(requestId, finish);
             void ready
                 .then(async () => {
@@ -189,37 +393,52 @@ export function createDataManagementWindow(input: {
         });
     }
     const api = Object.freeze<DataManagementApi>({
+        cleanupSelected: async (selection) =>
+            cleanupSchema.parse(await request({ operation: 'cleanup', selection })),
         stats: async () => statsSchema.parse(await request({ operation: 'stats' })),
         async clear(category) {
             await request({ operation: 'clear', category });
         },
-        async exportDatabase(onProgress) {
+        async exportDatabase(onProgress, mode = 'full') {
             requireSettings();
+            if (!modeSchema.safeParse(mode).success) throw unavailable();
+            const prefix =
+                typeof mode === 'object'
+                    ? 'selected'
+                    : { full: 'backup', chat_only: 'data', settings_only: 'settings' }[mode];
             const targetPath = await save({
-                defaultPath: `touchai-backup-${Math.floor(Date.now() / 1000)}.db`,
-                filters: [{ name: t('database.backup.dialog.filterName'), extensions: ['db'] }],
+                defaultPath: `touchai-${prefix}-${Math.floor(Date.now() / 1000)}.zip`,
+                filters: archiveFilters(mode),
                 title: t('database.backup.dialog.exportTitle'),
             });
             requireSettings();
             if (!targetPath) throw new DataManagementError('DATABASE_BACKUP_CANCELLED');
-            onProgress?.(t('database.backup.exporting'), 30);
-            await request({ operation: 'export', targetPath });
+            onProgress?.(t('database.backup.exporting'));
+            if (mode !== 'full' && !targetPath.toLowerCase().endsWith('.zip'))
+                throw new DataManagementError('DATABASE_BACKUP_ARCHIVE_REQUIRED');
+            await request({ operation: 'export', targetPath, mode });
             if (!disposed) onProgress?.(t('database.backup.exportComplete'), 100);
             return targetPath;
         },
-        async importDatabase(mode, onProgress) {
+        async selectImport() {
             requireSettings();
-            if (mode !== 'full' && mode !== 'chat_only') throw unavailable();
-            const sourcePath = await open({
-                filters: [{ name: t('database.backup.dialog.filterName'), extensions: ['db'] }],
-                title: t('database.backup.dialog.importTitle'),
-                multiple: false,
-                directory: false,
-            });
+            const sourcePath = await chooseImportFile();
+            requireSettings();
+            if (!sourcePath) return null;
+            if (typeof sourcePath !== 'string') throw unavailable();
+            const scope = sourcePath.toLowerCase().endsWith('.db')
+                ? 'full'
+                : modeSchema.parse(await request({ operation: 'scope', sourcePath }));
+            return { path: sourcePath, scope };
+        },
+        async importDatabase(mode, onProgress, selectedPath) {
+            requireSettings();
+            if (!modeSchema.safeParse(mode).success) throw unavailable();
+            const sourcePath = selectedPath ?? (await chooseImportFile());
             requireSettings();
             if (!sourcePath) return false;
             if (typeof sourcePath !== 'string') throw unavailable();
-            onProgress?.(t('database.backup.importing'), 30);
+            onProgress?.(t('database.backup.importing'));
             await request({ operation: 'import', sourcePath, mode });
             if (!disposed) onProgress?.(t('database.backup.importComplete'), 100);
             return true;

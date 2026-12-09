@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import type { ShallowRef } from 'vue';
 
 import {
+    focusEditor,
     isBlankEditorAreaTarget,
     isSearchTagDomTarget,
     resolveMouseEventTarget,
@@ -148,7 +149,9 @@ export function useDragging(options: UseDraggingOptions) {
             return;
         }
 
-        trackBlankAreaGesture(event, () => editor.value?.commands.focus('end'));
+        trackBlankAreaGesture(event, () => {
+            if (editor.value) focusEditor(editor.value, 'end');
+        });
     }
 
     /**
@@ -177,7 +180,7 @@ export function useDragging(options: UseDraggingOptions) {
             return false;
         }
 
-        trackBlankAreaGesture(event, () => ed.commands.focus('end'));
+        trackBlankAreaGesture(event, () => focusEditor(ed, 'end'));
         return true;
     }
 

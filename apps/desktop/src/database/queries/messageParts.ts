@@ -1,10 +1,10 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import { type DatabaseExecutor, db } from '../index';
-import { messageParts, messages } from '../schema';
+import { attachments, messageParts, messages } from '../schema';
 import type { MessagePartCreateData, MessagePartEntity } from '../types';
 
 /** Derive plain text only at consumers that need it; parts remain the source of truth. */
@@ -107,6 +107,15 @@ export const createMessageParts = async (
     await database.insert(messageParts).values(parts).run();
 };
 
+/** Use inside an INSERT so SQLite chooses the position under the same write lock. */
+export function nextMessagePartSortOrder(messageId: number) {
+    return sql<number>`(
+        SELECT coalesce(max(${messageParts.sort_order}), -1) + 1
+        FROM ${messageParts}
+        WHERE ${messageParts.message_id} = ${messageId}
+    )`;
+}
+
 /**
  * 在消息末尾追加一条片段，sort_order 由当前最大序号推导。
  *
@@ -117,20 +126,12 @@ export const appendMessagePart = async (
     part: Omit<MessagePartCreateData, 'message_id' | 'sort_order'>,
     database: DatabaseExecutor = db
 ): Promise<MessagePartEntity> => {
-    if (database === db) return db.transaction((tx) => appendMessagePart(messageId, part, tx));
-    const maximum = await database
-        .select({
-            value: sql<number>`coalesce(max(${messageParts.sort_order}), -1)`.as('value'),
-        })
-        .from(messageParts)
-        .where(eq(messageParts.message_id, messageId))
-        .get();
     const inserted = await database
         .insert(messageParts)
         .values({
             ...part,
             message_id: messageId,
-            sort_order: (maximum?.value ?? -1) + 1,
+            sort_order: nextMessagePartSortOrder(messageId),
         })
         .returning()
         .get();
@@ -142,36 +143,35 @@ export const appendMessagePart = async (
     return inserted;
 };
 
-/**
- * 合并片段 data 的 JSON 字段；调用方负责事务边界。
- */
-export const mergeMessagePartData = async (
-    partId: number,
-    patch: Record<string, unknown>,
-    database: DatabaseExecutor = db
-): Promise<MessagePartEntity | undefined> => {
-    if (database === db) return db.transaction((tx) => mergeMessagePartData(partId, patch, tx));
-    const part = await database
-        .select()
-        .from(messageParts)
-        .where(eq(messageParts.id, partId))
-        .get();
-    if (!part) {
-        return undefined;
-    }
-
-    const data = JSON.stringify({
-        ...(JSON.parse(part.data) as Record<string, unknown>),
-        ...patch,
-    });
-    await database
+/** Update the canonical output without reading or rewriting the audit fields in JS. */
+export function setToolCallPartOutput(
+    target: { partId: number; messageId: number | null; callId?: string | null; output: string },
+    database: DatabaseExecutor
+) {
+    return database
         .update(messageParts)
-        .set({ data, updated_at: sql`datetime('now')` })
-        .where(eq(messageParts.id, partId))
-        .run();
-
-    return { ...part, data };
-};
+        .set({
+            data: sql`json_set(${messageParts.data}, '$.output', ${target.output})`,
+            updated_at: sql`datetime('now')`,
+        })
+        .where(
+            and(
+                eq(messageParts.id, target.partId),
+                eq(messageParts.type, 'tool_call'),
+                target.messageId === null
+                    ? undefined
+                    : eq(messageParts.message_id, target.messageId),
+                target.callId ? eq(messageParts.tool_call_id, target.callId) : undefined,
+                sql`json_type(${messageParts.data}) = 'object'`
+            )
+        )
+        .returning({
+            message_id: messageParts.message_id,
+            tool_call_id: messageParts.tool_call_id,
+            tool_kind: messageParts.tool_kind,
+        })
+        .get();
+}
 
 /**
  * 正文仅存于 parts；摘要等 SQL 读路径按原始顺序派生，不再保存第二份全文。
@@ -193,23 +193,28 @@ export function messageText(messageId: AnySQLiteColumn) {
     ), '')`;
 }
 
-/** Update only changed output parts; caller owns the transaction. Tool/file parts are untouched. */
+/** Update only changed output parts; caller owns the transaction. Tool results retain their own attachment associations. */
 export async function syncOutputParts(
     messageId: number,
     drafts: MessagePartCreateData[],
     database: DatabaseExecutor = db
 ): Promise<void> {
     if (database === db) return db.transaction((tx) => syncOutputParts(messageId, drafts, tx));
-    const existing = await database
-        .select()
-        .from(messageParts)
-        .where(
+    const ownedOutput = and(
+        eq(messageParts.message_id, messageId),
+        or(
+            inArray(messageParts.type, ['text', 'reasoning']),
             and(
-                eq(messageParts.message_id, messageId),
-                inArray(messageParts.type, ['text', 'reasoning'])
+                eq(messageParts.type, 'attachment'),
+                sql`json_extract(${messageParts.data}, '$.toolCallId') IS NULL`,
+                // A legacy attachment also has no tool call. Only original-image occurrences
+                // published by the host belong to the replaceable assistant output.
+                sql`json_extract(${messageParts.data}, '$.originPath') GLOB 'image-????????-????-????-????-????????????.*'`,
+                sql`EXISTS (SELECT 1 FROM ${attachments} WHERE ${attachments.id} = ${messageParts.attachment_id} AND ${attachments.type} = 'image')`
             )
         )
-        .all();
+    );
+    const existing = await database.select().from(messageParts).where(ownedOutput).all();
     const byOrder = new Map(existing.map((part) => [part.sort_order, part]));
     for (const draft of drafts) {
         const previous = byOrder.get(draft.sort_order);
@@ -243,8 +248,7 @@ export async function syncOutputParts(
         .delete(messageParts)
         .where(
             and(
-                eq(messageParts.message_id, messageId),
-                inArray(messageParts.type, ['text', 'reasoning']),
+                ownedOutput,
                 ...(orders.length ? [notInArray(messageParts.sort_order, orders)] : [])
             )
         )

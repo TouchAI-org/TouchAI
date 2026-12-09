@@ -66,7 +66,7 @@
             :disabled="disabled"
             :aria-label="showPassword ? t('common.password.hide') : t('common.password.show')"
             :aria-pressed="showPassword"
-            class="absolute top-1/2 right-2 h-7 w-7 -translate-y-1/2 rounded-md p-0 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+            class="absolute top-1/2 right-2 h-7 w-7 -translate-y-1/2 rounded-control p-0 text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary disabled:cursor-not-allowed disabled:opacity-50"
             @click="togglePasswordVisibility"
         >
             <AppIcon :name="visibilityIcon" class="h-5 w-5" />

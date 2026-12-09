@@ -6,11 +6,13 @@ import vue from '@vitejs/plugin-vue';
 import Icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vitest/config';
 
+import { widgetScrollbarsPlugin } from './scripts/widget-scrollbars-plugin.ts';
+
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
     root: __dirname,
-    plugins: [vue(), tailwindcss(), Icons()],
+    plugins: [vue(), tailwindcss(), Icons(), widgetScrollbarsPlugin()],
     test: {
         environment: 'jsdom',
         // This stylesheet is passed as text into the code renderer's Shadow DOM.

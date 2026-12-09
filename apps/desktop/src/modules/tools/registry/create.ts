@@ -9,7 +9,11 @@ import type {
     ToolSnapshot,
     ToolsOptions,
 } from '../contracts';
-import { bindExecution, bindUnavailableExecution } from '../execution/pipeline';
+import {
+    bindExecution,
+    bindUnavailableExecution,
+    createToolValidatorCache,
+} from '../execution/pipeline';
 
 function validateRegistration(registration: ToolRegistration, names: Set<string>): void {
     if (names.has(registration.name)) throw new Error(`Duplicate tool name: ${registration.name}`);
@@ -29,11 +33,15 @@ function validateRegistration(registration: ToolRegistration, names: Set<string>
     }
 }
 
+function captureRegistration(registration: ToolRegistration): ToolRegistration {
+    return Object.freeze({ ...registration, prepare: registration.prepare.bind(registration) });
+}
+
 export function createTools(input: ToolsOptions) {
     const names = new Set<string>();
     const registrations = input.registrations.map((registration) => {
         validateRegistration(registration, names);
-        return Object.freeze({ ...registration, prepare: registration.prepare.bind(registration) });
+        return captureRegistration(registration);
     });
     const options: ToolsOptions = {
         registrations,
@@ -42,6 +50,7 @@ export function createTools(input: ToolsOptions) {
     };
     const prepareMcpTools = input.mcp?.prepareTools.bind(input.mcp);
     const lifetime = new AbortController();
+    const validators = createToolValidatorCache();
     return Object.freeze({
         async snapshot(
             selection: {
@@ -57,40 +66,59 @@ export function createTools(input: ToolsOptions) {
             const { signal } = combined;
             try {
                 signal.throwIfAborted();
-                const catalog =
-                    selection.enabled === false || !prepareMcpTools
-                        ? []
-                        : await awaitAbortable(prepareMcpTools, signal);
-                signal.throwIfAborted();
-                const snapshotNames = new Set(names);
-                const dynamic = catalog.map((registration) => {
-                    if (registration.source !== 'mcp')
-                        throw new Error('MCP catalog cannot register builtins');
-                    validateRegistration(registration, snapshotNames);
-                    return Object.freeze({
-                        ...registration,
-                        prepare: registration.prepare.bind(registration),
-                    });
-                });
                 const excluded = new Set(selection.excludedNames);
                 const executionOptions: ToolsOptions = {
                     ...options,
                     beginAudit: selection.beginAudit?.bind(selection) ?? options.beginAudit,
                 };
                 const bindings = new Map<string, ReturnType<typeof bindExecution>>();
-                for (const registration of [...registrations, ...dynamic]) {
-                    signal.throwIfAborted();
-                    if (selection.enabled === false || excluded.has(registration.name)) continue;
-                    const prepared = await awaitAbortable(
-                        () => registration.prepare(selection.preparation),
+                if (selection.enabled !== false) {
+                    const batch = {};
+                    const prepare = (items: readonly ToolRegistration[]) =>
+                        Promise.all(
+                            items
+                                .filter((item) => !excluded.has(item.name))
+                                .map(
+                                    async (item) =>
+                                        [
+                                            item,
+                                            await item.prepare(selection.preparation, batch),
+                                        ] as const
+                                )
+                        );
+                    const [local, remote] = await awaitAbortable(
+                        () =>
+                            Promise.all([
+                                prepare(registrations),
+                                (async () => {
+                                    const catalog = (await prepareMcpTools?.()) ?? [];
+                                    signal.throwIfAborted();
+                                    const snapshotNames = new Set(names);
+                                    const captured = catalog.map((item) => {
+                                        if (item.source !== 'mcp')
+                                            throw new Error('MCP catalog cannot register builtins');
+                                        validateRegistration(item, snapshotNames);
+                                        return captureRegistration(item);
+                                    });
+                                    return prepare(captured);
+                                })(),
+                            ]),
                         signal
                     );
                     signal.throwIfAborted();
-                    if (prepared)
-                        bindings.set(
-                            registration.name,
-                            bindExecution(registration, prepared, executionOptions, lifetime.signal)
-                        );
+                    for (const [registration, prepared] of [...local, ...remote]) {
+                        if (prepared)
+                            bindings.set(
+                                registration.name,
+                                bindExecution(
+                                    registration,
+                                    prepared,
+                                    executionOptions,
+                                    lifetime.signal,
+                                    validators
+                                )
+                            );
+                    }
                 }
                 if (lifetime.signal.aborted) throw new Error('Tools module disposed');
                 const unavailable = bindUnavailableExecution(executionOptions, lifetime.signal);
@@ -109,6 +137,7 @@ export function createTools(input: ToolsOptions) {
         },
         dispose() {
             lifetime.abort();
+            validators.clear();
         },
     });
 }

@@ -1,10 +1,12 @@
 import { createWebSearchToolsFixture, saveWebSearchSettings } from '@tests/utils/webSearchTools';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { execute: executeWebSearchTool } = createWebSearchToolsFixture();
+import { parseSearchSettingsConfig } from '@/modules/tools/builtin/web-search/configuration';
 import type { WebSearchRequest } from '@/modules/tools/builtin/web-search/helper';
 import {
     buildDeepSeekQuery,
     buildDeepSeekToolsUrl,
+    createDeepSeekSearchAdapter,
     createRequestScheduler,
     DEEPSEEK_QUERY_MAX_CHARS,
     deepSeekRetryDelayMs,
@@ -21,6 +23,8 @@ const { tauriFetchMock } = vi.hoisted(() => ({
 }));
 
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: tauriFetchMock }));
+
+afterEach(() => vi.useRealTimers());
 
 function createExecutionContext(): Parameters<typeof executeWebSearchTool>[2] {
     return {
@@ -218,6 +222,290 @@ describe('user sees documented endpoint forms accepted', () => {
 });
 
 describe('user sees throttled and retried searches', () => {
+    it.each(['', 'https://api.deepseek.com', 'https://api.deepseek.com/v1'])(
+        'user starts three official searches within 40 ms at a conservative rate while responses are pending (%s)',
+        async (endpoint) => {
+            vi.useFakeTimers();
+            vi.setSystemTime(0);
+            const adapter = createDeepSeekSearchAdapter();
+            const starts: number[] = [];
+            const release: Array<() => void> = [];
+            const settings = parseSearchSettingsConfig(
+                deepseekSettings({ apiKey: 'fixture-key', endpoint })
+            );
+            const pending = ['first', 'second', 'third'].map((query) =>
+                adapter.search({
+                    request: baseRequest({ query }),
+                    settings,
+                    signal: new AbortController().signal,
+                    fetchText: vi.fn(),
+                    fetchJson: async () => {
+                        starts.push(Date.now());
+                        return new Promise((resolve) => {
+                            release.push(() =>
+                                resolve({
+                                    results: [
+                                        { title: query, url: `https://example.com/${query}` },
+                                    ],
+                                })
+                            );
+                        });
+                    },
+                })
+            );
+            try {
+                await vi.advanceTimersByTimeAsync(19);
+                expect([...starts]).toEqual([0]);
+                await vi.advanceTimersByTimeAsync(1);
+                expect([...starts]).toEqual([0, 20]);
+                await vi.advanceTimersByTimeAsync(20);
+                expect([...starts]).toEqual([0, 20, 40]);
+            } finally {
+                await vi.runAllTimersAsync();
+                for (const complete of release) complete();
+                const results = await Promise.all(pending);
+                expect(results.map((result) => result[0]?.title)).toEqual([
+                    'first',
+                    'second',
+                    'third',
+                ]);
+            }
+        }
+    );
+
+    it.each(['https://relay.example.com/v1', 'https://api.deepseek.com.relay.example/v1'])(
+        'user keeps conservative search spacing when a relay has an unknown allowance (%s)',
+        async (endpoint) => {
+            vi.useFakeTimers();
+            vi.setSystemTime(0);
+            const adapter = createDeepSeekSearchAdapter();
+            const starts: number[] = [];
+            const settings = parseSearchSettingsConfig(
+                deepseekSettings({ apiKey: 'fixture-key', endpoint })
+            );
+            const pending = ['first', 'second', 'third'].map((query) =>
+                adapter.search({
+                    request: baseRequest({ query }),
+                    settings,
+                    signal: new AbortController().signal,
+                    fetchText: vi.fn(),
+                    fetchJson: async () => {
+                        starts.push(Date.now());
+                        return { results: [{ title: query, url: `https://example.com/${query}` }] };
+                    },
+                })
+            );
+            try {
+                await vi.advanceTimersByTimeAsync(249);
+                expect(starts).toEqual([0]);
+                await vi.advanceTimersByTimeAsync(250);
+                expect(starts).toEqual([0, 250]);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(starts).toEqual([0, 250, 500]);
+            } finally {
+                await vi.runAllTimersAsync();
+                const results = await Promise.all(pending);
+                expect(results.map((result) => result[0]?.title)).toEqual([
+                    'first',
+                    'second',
+                    'third',
+                ]);
+            }
+        }
+    );
+
+    it('user retries an official search only after the next dispatch slot when the server requests an immediate retry', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const adapter = createDeepSeekSearchAdapter();
+        const starts: number[] = [];
+        const pending = adapter.search({
+            request: baseRequest(),
+            settings: parseSearchSettingsConfig(deepseekSettings({ apiKey: 'fixture-key' })),
+            signal: new AbortController().signal,
+            fetchText: vi.fn(),
+            fetchJson: async () => {
+                starts.push(Date.now());
+                if (starts.length === 1)
+                    throw new WebSearchHttpError(429, 'Too Many Requests', { retryAfterMs: 0 });
+                return { results: [{ title: 'Recovered', url: 'https://example.com/recovered' }] };
+            },
+        });
+        try {
+            await vi.advanceTimersByTimeAsync(19);
+            expect([...starts]).toEqual([0]);
+            await vi.advanceTimersByTimeAsync(1);
+            expect([...starts]).toEqual([0, 20]);
+        } finally {
+            await vi.runAllTimersAsync();
+            expect((await pending)[0]?.title).toBe('Recovered');
+        }
+    });
+
+    it('user cancels a queued official search and later searches still receive their own results', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const adapter = createDeepSeekSearchAdapter();
+        const sent: string[] = [];
+        const starts: number[] = [];
+        const controller = new AbortController();
+        const settings = parseSearchSettingsConfig(deepseekSettings({ apiKey: 'fixture-key' }));
+        const search = (query: string, signal = new AbortController().signal) =>
+            adapter.search({
+                request: baseRequest({ query }),
+                settings,
+                signal,
+                fetchText: vi.fn(),
+                fetchJson: async () => {
+                    sent.push(query);
+                    starts.push(Date.now());
+                    return { results: [{ title: query, url: `https://example.com/${query}` }] };
+                },
+            });
+        const first = search('first');
+        const reason = new Error('cancel queued search');
+        const cancelled = search('cancelled', controller.signal).catch((error: unknown) => error);
+        const last = search('last');
+        try {
+            await vi.advanceTimersByTimeAsync(0);
+            controller.abort(reason);
+            await expect(cancelled).resolves.toBe(reason);
+            await vi.advanceTimersByTimeAsync(20);
+            expect([...sent]).toEqual(['first', 'last']);
+            expect([...starts]).toEqual([0, 20]);
+        } finally {
+            await vi.runAllTimersAsync();
+            expect((await first)[0]?.title).toBe('first');
+            expect((await last)[0]?.title).toBe('last');
+        }
+    });
+
+    it('user starts queued searches with the minimum interval preserved when unrelated host work delays dispatch', async () => {
+        let now = 0;
+        const starts: number[] = [];
+        const scheduler = createRequestScheduler({
+            minIntervalMs: 250,
+            now: () => now,
+            sleep: async (ms) => {
+                now += ms;
+            },
+        });
+        const first = scheduler.run(async () => {
+            starts.push(now);
+            return 'first';
+        });
+        queueMicrotask(() => {
+            now = 1000;
+        });
+        const second = scheduler.run(async () => {
+            starts.push(now);
+            return 'second';
+        });
+
+        await expect(Promise.all([first, second])).resolves.toEqual(['first', 'second']);
+        expect(starts).toHaveLength(2);
+        expect(starts[1]! - starts[0]!).toBeGreaterThanOrEqual(250);
+    });
+
+    it('user receives a later search after the start interval while an earlier response is pending', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const scheduler = createRequestScheduler({ minIntervalMs: 250 });
+        const starts: number[] = [];
+        let release!: (value: string) => void;
+        const first = scheduler.run(() => {
+            starts.push(Date.now());
+            return new Promise<string>((resolve) => {
+                release = resolve;
+            });
+        });
+        let nextResult: string | undefined;
+        const second = scheduler
+            .run(async () => {
+                starts.push(Date.now());
+                return 'second';
+            })
+            .then((value) => {
+                nextResult = value;
+            });
+        try {
+            await vi.advanceTimersByTimeAsync(249);
+            expect(starts).toEqual([0]);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(starts).toEqual([0, 250]);
+            expect(nextResult).toBe('second');
+        } finally {
+            release('first');
+            await vi.runAllTimersAsync();
+            expect(await first).toBe('first');
+            await second;
+        }
+    });
+
+    it('user cancels a queued search without waiting for an earlier response or sending it later', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        const scheduler = createRequestScheduler({ minIntervalMs: 250 });
+        let release!: () => void;
+        const first = scheduler.run(
+            () =>
+                new Promise<void>((resolve) => {
+                    release = resolve;
+                })
+        );
+        const controller = new AbortController();
+        let sent = false;
+        let cancelled: unknown;
+        const queued = scheduler
+            .run(async () => {
+                sent = true;
+            }, controller.signal)
+            .catch((error: unknown) => {
+                cancelled = error;
+            });
+        try {
+            await vi.advanceTimersByTimeAsync(0);
+            controller.abort(new Error('stop queued search'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(cancelled).toEqual(new Error('stop queued search'));
+            const next = scheduler.run(async () => 'available');
+            await vi.advanceTimersByTimeAsync(250);
+            expect(await next).toBe('available');
+        } finally {
+            release();
+            await vi.runAllTimersAsync();
+            await Promise.all([first, queued]);
+            expect(sent).toBe(false);
+        }
+    });
+
+    it('user cancels retry backoff immediately and no retry is sent', async () => {
+        vi.useFakeTimers();
+        const controller = new AbortController();
+        let attempts = 0;
+        let cancelled: unknown;
+        const pending = runWithDeepSeekRetry(
+            async () => {
+                attempts += 1;
+                throw new WebSearchHttpError(429, 'Too Many Requests', { retryAfterMs: 5000 });
+            },
+            { signal: controller.signal }
+        ).catch((error: unknown) => {
+            cancelled = error;
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        controller.abort(new Error('stop retry'));
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            expect(cancelled).toEqual(new Error('stop retry'));
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            await vi.runAllTimersAsync();
+            await pending;
+            expect(attempts).toBe(1);
+        }
+    });
+
     it('user sees queued requests spaced by the configured interval', async () => {
         let now = 0;
         const sleeps: number[] = [];

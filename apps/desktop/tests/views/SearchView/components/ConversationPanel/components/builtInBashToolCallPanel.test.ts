@@ -68,6 +68,50 @@ async function expandPanel(wrapper: ReturnType<typeof mountItem>) {
 
 afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+});
+
+describe('user reviews a bash call in the conversation log', () => {
+    it('user sees the action, command summary and duration before opening the output', async () => {
+        const wrapper = mountItem({ durationMs: 2_000 });
+        await nextTick();
+
+        const summary = wrapper.get('.tool-call-log-button');
+        expect(summary.text()).toContain('已执行');
+        expect(summary.text()).toContain('Write-Output "stream-1"');
+        expect(summary.text()).toContain('(2s)');
+        expect(summary.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.find('[data-slot="card"]').exists()).toBe(false);
+        expect(wrapper.find('.tool-call-bash-output').exists()).toBe(false);
+
+        await summary.trigger('click');
+
+        expect(summary.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('.tool-call-bash-shell-text').text()).toBe('powershell');
+        expect(statusText(wrapper)).toBe('成功');
+        expect(output(wrapper).text()).toBe('done');
+        wrapper.unmount();
+    });
+
+    it('user sees the running action and command summary while live output is open', async () => {
+        const wrapper = mountItem(
+            { status: 'executing', result: createBashResult('partial line') },
+            { verbText: '正在执行' }
+        );
+        await nextTick();
+
+        const summary = wrapper.get('.tool-call-log-button');
+        expect(summary.text()).toContain('正在执行');
+        expect(summary.text()).toContain('Write-Output "stream-1"');
+        expect(summary.attributes('aria-expanded')).toBe('true');
+        expect(output(wrapper).text()).toBe('partial line');
+
+        await summary.trigger('click');
+
+        expect(summary.attributes('aria-expanded')).toBe('false');
+        expect(summary.text()).toContain('正在执行');
+        wrapper.unmount();
+    });
 });
 
 describe('user reads the status of a bash command', () => {
@@ -372,6 +416,27 @@ describe('user reads the command itself', () => {
         expect(toggle.attributes('aria-expanded')).toBe('false');
     });
 
+    it('user keeps the summary and command expanded while selecting their text', async () => {
+        const wrapper = mountItem();
+        await nextTick();
+        await expandPanel(wrapper);
+        const summary = wrapper.get('.tool-call-log-button');
+        const toggle = wrapper.get('.tool-call-bash-command-toggle');
+        await toggle.trigger('click');
+
+        const selectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue({
+            isCollapsed: false,
+            containsNode: () => true,
+        } as unknown as Selection);
+
+        await summary.trigger('click');
+        await toggle.trigger('click');
+
+        expect(summary.attributes('aria-expanded')).toBe('true');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        selectionSpy.mockRestore();
+    });
+
     it('user gets the command folded away when they collapse the whole panel', async () => {
         const wrapper = mountItem();
         await nextTick();
@@ -398,31 +463,6 @@ describe('user reads the command itself', () => {
 });
 
 describe('user reads the panel header', () => {
-    it('user sees the shell the command ran in', async () => {
-        const wrapper = mountItem({ result: createBashResult('done', { shell: 'bash' }) });
-        await nextTick();
-        await expandPanel(wrapper);
-
-        expect(wrapper.get('.tool-call-bash-shell-text').text()).toBe('bash');
-    });
-
-    it('user sees a shell name kept out of translation', async () => {
-        const wrapper = mountItem({ result: createBashResult('done', { shell: 'bash' }) });
-        await nextTick();
-        await expandPanel(wrapper);
-
-        expect(wrapper.get('.tool-call-bash-shell-text').attributes('translate')).toBe('no');
-    });
-
-    it('user gets PowerShell assumed when the result never named a shell', async () => {
-        const wrapper = mountItem({ result: 'no header at all' });
-        await nextTick();
-        await expandPanel(wrapper);
-
-        expect(wrapper.get('.tool-call-bash-shell-text').text()).toBe('PowerShell');
-        expect(wrapper.get('.tool-call-bash-shell-text').attributes('translate')).toBeUndefined();
-    });
-
     it('user sees a marker when the output was compressed', async () => {
         const wrapper = mountItem({
             result: createBashResult('done', { compressed: true }),

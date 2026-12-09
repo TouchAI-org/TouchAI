@@ -37,6 +37,7 @@ function createUserMessage(id: string, overrides: Partial<SessionMessage> = {}):
 function createControllerStub() {
     return {
         focusConversation: vi.fn(),
+        scrollConversationToLatest: vi.fn(() => false),
         focusSearchInput: vi.fn().mockResolvedValue(undefined),
         loadActiveModel: vi.fn().mockResolvedValue(undefined),
         prefetchModelDropdownData: vi.fn().mockResolvedValue(undefined),
@@ -144,6 +145,52 @@ describe('when the user filters the model list', () => {
 });
 
 describe('extractSessionInputHistoryEntries', () => {
+    it('user recalls delivered steering in send order with its skills and attachments', () => {
+        const steerInput = createInputHistorySnapshot({
+            text: 'Check this file',
+            attachments: [
+                {
+                    id: 'file',
+                    type: 'file',
+                    path: '/file.txt',
+                    originPath: '/file.txt',
+                    name: 'file.txt',
+                },
+            ],
+            skills: [{ name: 'docs', path: '/skills/docs' }],
+        });
+        const entries = extractSessionInputHistoryEntries([
+            createUserMessage('prompt', { content: 'Start' }),
+            {
+                id: 'reply',
+                role: 'assistant',
+                content: 'Done',
+                timestamp: 1,
+                parts: [
+                    { id: 'text', type: 'text', content: 'Working' },
+                    {
+                        id: 'steer',
+                        type: 'user_message',
+                        content: 'Check this file',
+                        timestamp: 2,
+                        inputSnapshot: steerInput,
+                    },
+                    {
+                        id: 'hidden',
+                        type: 'user_message',
+                        content: 'Private input',
+                        timestamp: 3,
+                        inputSnapshot: createInputHistorySnapshot({
+                            text: 'Private input',
+                            excludeFromHistory: true,
+                        }),
+                    },
+                ],
+            },
+        ]);
+        expect(entries).toEqual([createInputHistorySnapshot({ text: 'Start' }), steerInput]);
+    });
+
     it('returns only user prompts that still have visible input history content', () => {
         const entries = extractSessionInputHistoryEntries([
             createUserMessage('1', {

@@ -10,13 +10,14 @@ import {
 } from '@database/queries';
 import type { AttachmentEntity } from '@database/types';
 
-import { convertFileSrc, copyFile, exists, join, mkdir, stat, writeFile } from '@/platform/files';
+import { convertFileSrc, exists, join, mkdir, stat } from '@/platform/files';
 import {
     fullName as getFileName,
     icon as getFileIcon,
     size as getFileSize,
 } from '@/platform/files';
 import { native } from '@/platform/native';
+import { withStorageActivity } from '@/platform/native/storageActivity';
 
 import { bytesToArrayBuffer, readAttachmentBuffer } from './content.io';
 import { normalizeImageBytes } from './image.io';
@@ -67,19 +68,6 @@ async function buildPreview(
         // Icon lookup is platform-specific; a missing preview must not block the attachment.
         return undefined;
     }
-}
-
-async function computeAttachmentHash(path: string): Promise<string> {
-    const response = await fetch(convertFileSrc(path));
-    if (!response.ok) {
-        throw new Error(`Failed to read attachment: ${response.statusText}`);
-    }
-
-    const buffer = await response.arrayBuffer();
-    const digest = await crypto.subtle.digest('SHA-256', buffer);
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
-        ''
-    );
 }
 
 async function computeAttachmentHashFromBytes(bytes: Uint8Array): Promise<string> {
@@ -179,7 +167,7 @@ async function prepareAttachment(
         };
     }
 
-    const [mimeType, size] = await Promise.all([resolveMimeType(type, path), getFileSize(path)]);
+    const mimeType = await resolveMimeType(type, path);
 
     if (type === 'image') {
         const buffer = await readAttachmentBuffer(path);
@@ -187,22 +175,21 @@ async function prepareAttachment(
             bytes: new Uint8Array(buffer),
             mimeType: mimeType ?? 'image/png',
         });
-        const hash = await computeAttachmentHashFromBytes(normalized.bytes);
-        const targetPath = await buildAttachmentStoragePath(type, hash);
-        await writeFile(targetPath, normalized.bytes);
+        const published = await publishBytes(type, normalized.bytes, path);
         return {
-            hash,
+            hash: published.hash,
             name,
             mimeType: normalized.mimeType,
-            size: normalized.bytes.byteLength,
+            size: published.size,
         };
     }
 
-    const hash = await computeAttachmentHash(path);
-    const targetPath = await buildAttachmentStoragePath(type, hash);
-    await copyFile(path, targetPath);
+    const published = await native.storage.publishAttachment(type, path);
+    return { hash: published.hash, name, mimeType: mimeType ?? null, size: published.size };
+}
 
-    return { hash, name, mimeType: mimeType ?? null, size };
+function publishBytes(type: AttachmentIndex['type'], bytes: Uint8Array, aliasSourcePath?: string) {
+    return native.storage.publishAttachmentBytes(type, bytes, aliasSourcePath);
 }
 
 /**
@@ -282,12 +269,8 @@ async function ensureAttachmentRecordFromBytes(
                   mimeType: options.mimeType ?? 'image/png',
               })
             : { bytes: options.data, mimeType: options.mimeType, resized: false };
-    const hash = await computeAttachmentHashFromBytes(prepared.bytes);
-    const targetPath = await buildAttachmentStoragePath(options.type, hash);
-
-    if (!(await exists(targetPath))) {
-        await writeFile(targetPath, prepared.bytes);
-    }
+    const published = await publishBytes(options.type, prepared.bytes);
+    const hash = published.hash;
 
     const existing = await findAttachmentByHash(hash, database);
     if (existing) {
@@ -314,6 +297,29 @@ async function ensureAttachmentRecordFromBytes(
 
         throw error;
     }
+}
+
+export async function createOriginalImageRecord(
+    name: string,
+    mimeType: string,
+    data: Uint8Array,
+    signal: AbortSignal
+) {
+    const { hash, size } = await publishBytes('image', data);
+    signal.throwIfAborted();
+    return ensureAttachmentRecord(
+        'image',
+        name,
+        name,
+        {
+            findByHash: (hash) => findAttachmentByHash(hash),
+            create: (input) => {
+                signal.throwIfAborted();
+                return createAttachmentRecord(input);
+            },
+        },
+        { hash, size, name, mimeType }
+    );
 }
 
 async function toAttachmentIndex(
@@ -397,14 +403,14 @@ export async function createPersistedAttachmentFromData(
     },
     database: DatabaseExecutor = db
 ): Promise<AttachmentIndex> {
-    const persisted = await ensureAttachmentRecordFromBytes(options, database);
-    return toAttachmentIndex(persisted, {
-        // 字节型附件可能命中去重记录，但当前调用方的来源路径/名称
-        // 仍然属于这一次消息语义，不能被旧记录回灌覆盖。
-        originPath: options.originPath,
-        name: options.name,
-        size: persisted.size ?? options.size ?? options.data.byteLength,
-        mimeType: persisted.mime_type ?? options.mimeType ?? undefined,
+    return withStorageActivity(async () => {
+        const persisted = await ensureAttachmentRecordFromBytes(options, database);
+        return toAttachmentIndex(persisted, {
+            originPath: options.originPath,
+            name: options.name,
+            size: persisted.size ?? options.size ?? options.data.byteLength,
+            mimeType: persisted.mime_type ?? options.mimeType ?? undefined,
+        });
     });
 }
 

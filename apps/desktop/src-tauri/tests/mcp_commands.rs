@@ -53,6 +53,7 @@ fn user_gets_an_error_when_calling_a_tool_on_an_unknown_server() {
         &test_app.main_webview,
         "mcp_call_tool",
         json!({
+            "executionId": "037ed0de-6e20-4271-8a0e-5e8fdddff073",
             "serverId": 7,
             "toolName": "search",
             "arguments": {}
@@ -60,6 +61,30 @@ fn user_gets_an_error_when_calling_a_tool_on_an_unknown_server() {
     );
 
     assert_eq!(error.to_string(), "\"Server 7 not found\"");
+}
+
+#[test]
+fn user_stops_a_call_before_native_admission_and_the_tool_does_not_start() {
+    let test_app = build_test_app(TestAppOptions::default()).expect("test app");
+    let execution_id = "037ed0de-6e20-4271-8a0e-5e8fdddff074";
+    let active: bool = invoke_command_ok(
+        &test_app.main_webview,
+        "mcp_cancel_tool",
+        json!({ "executionId": execution_id }),
+    );
+    assert!(!active);
+
+    let error = invoke_command_err(
+        &test_app.main_webview,
+        "mcp_call_tool",
+        json!({
+            "executionId": execution_id,
+            "serverId": 7,
+            "toolName": "search",
+            "arguments": {}
+        }),
+    );
+    assert_eq!(error.to_string(), "\"Tool execution cancelled\"");
 }
 
 #[test]

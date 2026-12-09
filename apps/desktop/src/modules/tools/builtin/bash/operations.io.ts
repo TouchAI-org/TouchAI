@@ -1,6 +1,7 @@
 import { desktopDir } from '@/platform/files';
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 import type { BuiltInBashExecutionResponse } from '@/platform/native';
+import { detectDesktopPlatform } from '@/utils/platform';
 
 import type { ToolMessages } from '../../contracts/host';
 import { parseToolArguments } from '../../execution/schema';
@@ -18,7 +19,9 @@ export function createBashOperations(messages: ToolMessages) {
     let cachedDesktopDirectoryPromise: Promise<string> | null = null;
 
     function normalizeDirectoryPath(path: string): string {
-        return path.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+        return detectDesktopPlatform() === 'windows'
+            ? path.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase()
+            : path.replace(/\/+$/, '') || '/';
     }
 
     function isWithinAllowedDirectory(path: string, allowlist: string[]): boolean {
@@ -31,14 +34,24 @@ export function createBashOperations(messages: ToolMessages) {
             const normalizedAllowed = normalizeDirectoryPath(allowedPath);
             return (
                 normalizedPath === normalizedAllowed ||
-                normalizedPath.startsWith(`${normalizedAllowed}\\`)
+                normalizedPath.startsWith(
+                    detectDesktopPlatform() === 'windows'
+                        ? `${normalizedAllowed}\\`
+                        : normalizedAllowed === '/'
+                          ? '/'
+                          : `${normalizedAllowed}/`
+                )
             );
         });
     }
 
     async function loadDesktopWorkingDirectory(): Promise<string> {
         try {
-            const desktopPath = (await desktopDir()).trim().replace(/[\\/]+$/, '');
+            const path = (await desktopDir()).trim();
+            const desktopPath =
+                detectDesktopPlatform() === 'windows'
+                    ? path.replace(/[\\/]+$/, '')
+                    : path.replace(/\/+$/, '') || (path.startsWith('/') ? '/' : '');
             if (!desktopPath) {
                 throw new Error('Bash tool requires a default working directory.');
             }
@@ -77,9 +90,11 @@ export function createBashOperations(messages: ToolMessages) {
      * @param config 当前 Bash 工具配置。
      * @returns 已校验的命令与工作目录。
      */
-    async function resolveCommandContext(args: Record<string, unknown>, config: BashToolConfig) {
+    async function resolveCommandContext(
+        args: Record<string, unknown>,
+        config: BashToolConfig
+    ): Promise<BashCommandContext> {
         const parsedArgs = parseToolArguments(BASH_TOOL_NAME, bashCommandContextSchema, args);
-        const command = parsedArgs.command;
         const requestedDirectory = parsedArgs.workingDirectory;
         const workingDirectory =
             requestedDirectory || (await resolveDefaultWorkingDirectory(config));
@@ -92,16 +107,25 @@ export function createBashOperations(messages: ToolMessages) {
             );
         }
 
-        return { command, workingDirectory, rawOutput: parsedArgs.rawOutput ?? false };
+        return {
+            command: parsedArgs.command,
+            workingDirectory,
+            rawOutput: parsedArgs.rawOutput ?? false,
+            ...(parsedArgs.shell ? { shell: parsedArgs.shell } : {}),
+        };
     }
 
     function truncateOutput(output: string, maxLength: number): string {
         if (output.length <= maxLength) {
             return output;
         }
-        return `${output.slice(0, maxLength)}\n\n${tt('[正文已截断，共 {count} 个字符]', {
+        let headEnd = Math.floor(maxLength / 2);
+        let tailStart = output.length - (maxLength - headEnd);
+        if ((output.charCodeAt(headEnd) & 0xfc00) === 0xdc00) headEnd--;
+        if ((output.charCodeAt(tailStart) & 0xfc00) === 0xdc00) tailStart++;
+        return `${output.slice(0, headEnd)}\n\n${tt('[正文已截断，共 {count} 个字符]', {
             count: output.length,
-        })}`;
+        })}\n\n${output.slice(tailStart)}`;
     }
 
     function formatBashToolResult(
@@ -129,6 +153,7 @@ export function createBashOperations(messages: ToolMessages) {
         resolveCommandContext,
         prewarmBashToolRuntime,
         formatBashToolResult,
+        truncateOutput,
         parseBashToolResult,
         isEmptyBashOutputText,
     };

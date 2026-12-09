@@ -4,7 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 
 import { createTestAnalyticsWindow } from '../utils/analyticsWindow';
-import { installTauriMocks, resetTauriMocks } from '../utils/tauri';
+import { installTauriMocks, mockTauriCommand, resetTauriMocks } from '../utils/tauri';
 import {
     createTestWindowPresentation,
     disposeTestWindowPresentations,
@@ -51,8 +51,18 @@ function installFrameClockFallback() {
 
 installFrameClockFallback();
 
+// jsdom has no layout observer. Geometry tests install their own, driven by measured fixtures.
+if (typeof window !== 'undefined' && typeof window.ResizeObserver === 'undefined') {
+    window.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
+}
+
 beforeEach(async () => {
     installTauriMocks();
+    mockTauriCommand('built_in_tools_available_shells', ['powershell']);
     (await createTestWindowPresentation()).install();
     Reflect.set(config.global.provide, productAnalyticsApiKey, createTestAnalyticsWindow().product);
 });

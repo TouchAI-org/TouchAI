@@ -16,6 +16,7 @@ pub mod privacy_filter;
 pub mod quick_search;
 pub mod shortcut;
 pub mod skills;
+pub mod storage;
 pub mod updater;
 pub mod window;
 
@@ -26,6 +27,9 @@ pub mod window;
 pub fn invoke_handler<R: tauri::Runtime>(
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
+        storage::data_operation_status,
+        storage::data_operation_cancel,
+        storage::data_operation_acknowledge,
         skills::agent_skills_get_user_root,
         skills::agent_skills_discover_user_files,
         skills::agent_skills_discover_system_files,
@@ -75,7 +79,21 @@ pub fn invoke_handler<R: tauri::Runtime>(
         database::database_tx_commit,
         database::database_tx_rollback,
         database::database_export_backup,
+        database::database_backup_scope,
         database::database_import_backup,
+        storage::storage_scan,
+        storage::storage_list_items,
+        storage::storage_clear_items,
+        storage::storage_get_location,
+        storage::storage_schedule_move,
+        storage::storage_cancel_move,
+        storage::storage_cleanup_selected,
+        storage::storage_clear_history,
+        storage::storage_hold,
+        storage::storage_pin_paths,
+        storage::storage_release,
+        storage::storage_publish_attachment,
+        storage::storage_publish_attachment_bytes,
         analytics::analytics_get_state,
         analytics::analytics_set_enabled,
         analytics::analytics_clear_pending,
@@ -109,12 +127,14 @@ pub fn invoke_handler<R: tauri::Runtime>(
         privacy_filter::privacy_filter_record_details,
         privacy_filter::privacy_filter_clear_records,
         built_in_tools::built_in_tools_execute_bash,
+        built_in_tools::built_in_tools_available_shells,
         built_in_tools::built_in_tools_start_bash,
         built_in_tools::built_in_tools_cancel_bash,
         mcp::mcp_connect_server,
         mcp::mcp_disconnect_server,
         mcp::mcp_list_tools,
         mcp::mcp_call_tool,
+        mcp::mcp_cancel_tool,
         mcp::mcp_get_client_status,
         mcp::mcp_get_all_client_statuses,
         mcp::mcp_disconnect_all,

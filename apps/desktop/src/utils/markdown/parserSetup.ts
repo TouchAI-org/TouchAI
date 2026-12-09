@@ -9,7 +9,13 @@
  */
 
 import { full as markdownItEmoji } from 'markdown-it-emoji';
-import { enableKatex, enableMermaid, getMarkdown, type MarkdownIt } from 'markstream-vue';
+import {
+    enableKatex,
+    enableMermaid,
+    getMarkdown,
+    type MarkdownIt,
+    registerMarkdownPlugin,
+} from 'markstream-vue';
 
 /** 流式内容用的解析器（增量缓存）。 */
 export const streamingMarkdownParser = getMarkdown('touchai-markdown-stream', {
@@ -42,6 +48,7 @@ export function applyMarkdownBasePlugins(): void {
     }
 
     basePluginsApplied = true;
+    registerMarkdownPlugin(markdownEmojiPlugin);
     streamingMarkdownParser.use(markdownEmojiPlugin);
     finishedMarkdownParser.use(markdownEmojiPlugin);
     enableKatex(() => import('katex'));

@@ -7,11 +7,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 
 import { provideMotionPreferences } from '@/composables/useMotion';
+import { t } from '@/i18n';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 import BuiltInBashToolCallItem from '@/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue';
 import ReasoningBlock from '@/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue';
 
-vi.mock('@/stores/askUser', () => ({ useAskUserStore: () => ({ current: null }) }));
 vi.mock('@/components/MarkdownContent.vue', () => ({
     default: { props: ['content'], template: '<div>{{ content }}</div>' },
 }));
@@ -21,7 +21,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s', (kind) => {
+describe.each(['turn', 'reasoning', 'bash'] as const)('user views streaming %s', (kind) => {
     it('user hiding the native window stops display timers even if WebView stays visible', async () => {
         vi.useFakeTimers();
         vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
@@ -31,7 +31,7 @@ describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s',
                 setup() {
                     policy = provideMotionPreferences(ref('standard'), ref(false));
                     return () => {
-                        if (kind === 'tips') {
+                        if (kind === 'turn') {
                             return h(AssistantMessage, {
                                 message: {
                                     id: 'streaming',
@@ -73,15 +73,33 @@ describe.each(['tips', 'reasoning', 'bash'] as const)('user views streaming %s',
             }
         );
         await vi.advanceTimersByTimeAsync(50);
-        expect(vi.getTimerCount()).toBe(1);
+        const elapsed = wrapper.get(
+            kind === 'turn'
+                ? '[data-run-label]'
+                : kind === 'reasoning'
+                  ? '.reasoning-duration'
+                  : '.tool-call-log-duration'
+        );
+        const beforeHidden = elapsed.text();
         policy.setWindowVisible(false);
         await nextTick();
-        expect(vi.getTimerCount()).toBe(0);
         await vi.advanceTimersByTimeAsync(30_000);
+        expect(elapsed.text()).toBe(beforeHidden);
+        expect(vi.getTimerCount()).toBe(0);
         policy.setWindowVisible(true);
         await nextTick();
-        expect(vi.getTimerCount()).toBe(1);
-        if (kind !== 'tips') expect(wrapper.text()).toContain('30s');
+        for (const seconds of [30, 31]) {
+            if (kind === 'turn') {
+                expect(elapsed.text()).toBe(
+                    t('assistant.run.working', {
+                        duration: t('assistant.run.seconds', { seconds }),
+                    })
+                );
+            } else {
+                expect(elapsed.text()).toContain(`${seconds}s`);
+            }
+            await vi.advanceTimersByTimeAsync(1_000);
+        }
         wrapper.unmount();
         expect(vi.getTimerCount()).toBe(0);
     });

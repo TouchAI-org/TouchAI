@@ -1,9 +1,11 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { and, asc, count, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, lt, notInArray, sql } from 'drizzle-orm';
+
+import { storage } from '@/platform/native/storage';
 
 import { type DatabaseExecutor, db } from '../index';
-import { messages } from '../schema';
+import { attachments, messageParts, messages } from '../schema';
 import type { MessageCreateData, MessageEntity, MessagePartEntity } from '../types';
 import { findAttachmentsByMessageIds, type MessageAttachmentRow } from './attachments';
 import { findMessagePartsByMessageIds } from './messageParts';
@@ -57,16 +59,62 @@ export async function findMessagesBySessionId(
     return hydrateMessageRows(rows, database);
 }
 
-/** Separate range and point reads keep the session/id index usable for long archives. */
+const contextPartSelection = {
+    type: messageParts.type,
+    content: messageParts.content,
+    data: messageParts.data,
+    sort_order: messageParts.sort_order,
+};
+
+interface ContextMessageRow {
+    id: number;
+    role: MessageEntity['role'];
+    parts: Pick<MessagePartEntity, keyof typeof contextPartSelection>[];
+    attachments: MessageAttachmentRow[];
+}
+
+/** Read model context without transferring the usage and checkpoint parts used by history. */
 export async function findContextMessageRows(
     sessionId: number,
-    options: { firstId?: number; beforeId?: number; ids?: number[] },
+    options: { firstId?: number; beforeId?: number; ids?: number[] } = {},
     database: DatabaseExecutor = db
-): Promise<MessageRow[]> {
+): Promise<ContextMessageRow[]> {
     if (options.ids?.length === 0) return [];
     const rows = await database
-        .select()
+        .select({
+            id: messages.id,
+            role: messages.role,
+            part: contextPartSelection,
+            attachment: {
+                id: sql<number>`${attachments.id}`.as('resolved_attachment_id'),
+                type: sql<MessageAttachmentRow['type']>`${attachments.type}`.as(
+                    'resolved_attachment_type'
+                ),
+                hash: attachments.hash,
+                original_name: attachments.original_name,
+                mime_type: attachments.mime_type,
+                size: attachments.size,
+                created_at: attachments.created_at,
+            },
+            originPath: sql<string>`CASE WHEN ${attachments.id} IS NOT NULL
+                THEN json_extract(${messageParts.data}, '$.originPath') END`.as('origin_path'),
+            callId: sql<string | null>`CASE WHEN ${attachments.id} IS NOT NULL
+                THEN json_extract(${messageParts.data}, '$.toolCallId') END`.as('tool_call_id'),
+            toolKind: sql<string | null>`CASE WHEN ${attachments.id} IS NOT NULL
+                THEN json_extract(${messageParts.data}, '$.toolKind') END`.as('tool_kind'),
+        })
         .from(messages)
+        .leftJoin(
+            messageParts,
+            and(
+                eq(messageParts.message_id, messages.id),
+                notInArray(messageParts.type, ['llm_call', 'context_compaction'])
+            )
+        )
+        .leftJoin(
+            attachments,
+            and(eq(attachments.id, messageParts.attachment_id), eq(messageParts.type, 'attachment'))
+        )
         .where(
             and(
                 eq(messages.session_id, sessionId),
@@ -75,9 +123,66 @@ export async function findContextMessageRows(
                 options.ids === undefined ? undefined : inArray(messages.id, options.ids)
             )
         )
-        .orderBy(asc(messages.id))
+        .orderBy(asc(messages.id), asc(messageParts.sort_order), asc(messageParts.id))
         .all();
-    return hydrateMessageRows(rows, database);
+
+    const byId = new Map<number, ContextMessageRow>();
+    for (const { id, role, part, attachment, originPath, callId, toolKind } of rows) {
+        let row = byId.get(id);
+        if (!row) byId.set(id, (row = { id, role, parts: [], attachments: [] }));
+        if (part) {
+            row.parts.push(part);
+            if (attachment) {
+                row.attachments.push({
+                    ...attachment,
+                    message_id: id,
+                    sort_order: part.sort_order,
+                    origin_path: originPath,
+                    tool_call_id: callId,
+                    tool_kind: toolKind,
+                });
+            }
+        }
+    }
+    return [...byId.values()];
+}
+
+/** Read the stored parts and attachment ownership from one SQLite snapshot. */
+export async function findContextMessageRow(
+    sessionId: number,
+    messageId: number,
+    database: DatabaseExecutor = db
+) {
+    const rows = await database
+        .select({
+            id: messages.id,
+            role: messages.role,
+            created_at: messages.created_at,
+            part: contextPartSelection,
+            attachmentId: sql<number | null>`${attachments.id}`.as('resolved_attachment_id'),
+            callId: sql<string | null>`CASE WHEN ${attachments.id} IS NOT NULL
+                THEN json_extract(${messageParts.data}, '$.toolCallId') END`.as(
+                'attachment_call_id'
+            ),
+        })
+        .from(messages)
+        .leftJoin(messageParts, eq(messageParts.message_id, messages.id))
+        .leftJoin(attachments, eq(attachments.id, messageParts.attachment_id))
+        .where(and(eq(messages.id, messageId), eq(messages.session_id, sessionId)))
+        .orderBy(asc(messageParts.sort_order), asc(messageParts.id))
+        .all();
+
+    const first = rows[0];
+    if (!first) return undefined;
+    return {
+        id: first.id,
+        role: first.role,
+        created_at: first.created_at,
+        parts: rows.flatMap(({ part }) => (part ? [part] : [])),
+        attachments: rows.flatMap(({ attachmentId, callId }) =>
+            attachmentId === null ? [] : [{ id: attachmentId, tool_call_id: callId }]
+        ),
+    };
 }
 
 /**
@@ -129,5 +234,5 @@ export const countMessages = async (): Promise<number> => {
  * @returns 无。
  */
 export const deleteAllMessages = async (): Promise<void> => {
-    await db.delete(messages).run();
+    await storage.clearHistory('messages');
 };

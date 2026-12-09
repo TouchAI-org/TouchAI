@@ -184,6 +184,144 @@ describe('user watches a task end', () => {
         expect(snapshot.status).toBe('completed');
     });
 
+    it('user gets the whole run duration frozen when the task completes', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(1_000));
+            const { snapshot, projection } = createProjection();
+            projection.bootstrap([], 'Hello', []);
+            projection.handleChunk({ content: 'Done', done: false } as never);
+
+            vi.setSystemTime(new Date(22_000));
+            projection.markCompleted();
+            expect(assistantMessage(snapshot)?.runDurationMs).toBe(21_000);
+
+            vi.setSystemTime(new Date(30_000));
+            expect(assistantMessage(snapshot)?.runDurationMs).toBe(21_000);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('user keeps the same running reply and timer when a priority message is delivered', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(1_000));
+            const { snapshot, projection } = createProjection();
+            projection.bootstrap([], 'Hello', []);
+            projection.handleChunk({ content: 'Partial answer', done: false } as never);
+            snapshot.pendingUserMessages = [
+                {
+                    id: 'pending-1',
+                    prompt: 'Insert this',
+                    attachments: [],
+                    delivery: 'priority',
+                    createdAt: 2,
+                },
+            ];
+
+            vi.setSystemTime(new Date(6_000));
+            projection.deliverPendingUserMessages([
+                { id: 'pending-1', prompt: 'Insert this', attachments: [] },
+            ]);
+
+            const reply = assistantMessage(snapshot)!;
+            expect(
+                snapshot.sessionHistory.filter((message) => message.role === 'assistant')
+            ).toHaveLength(1);
+            expect(reply).toMatchObject({ isStreaming: true, runStartedAt: 1_000 });
+            expect(reply.runDurationMs).toBeUndefined();
+            expect(reply.parts).toMatchObject([
+                { type: 'text', content: 'Partial answer' },
+                { type: 'user_message', content: 'Insert this' },
+            ]);
+
+            vi.setSystemTime(new Date(10_000));
+            projection.markCompleted();
+            expect(reply.runDurationMs).toBe(9_000);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it.each(['completed', 'failed', 'cancelled'] as const)(
+        'user keeps the original elapsed time when a retried turn ends as %s',
+        (status) => {
+            vi.useFakeTimers();
+            try {
+                vi.setSystemTime(1_000);
+                const { snapshot, projection } = createProjection();
+                projection.bootstrap([], 'Hello', []);
+                vi.setSystemTime(6_000);
+                projection.handleChunk({
+                    content: '',
+                    done: false,
+                    toolEvent: {
+                        type: 'request_retry',
+                        attempt: 1,
+                        maxRetries: 3,
+                        reason: 'network',
+                        retryScope: 'restart',
+                        resumeFromIteration: 0,
+                        discardVisibleOutputSinceCheckpoint: false,
+                        discardToolActivitySinceCheckpoint: false,
+                    },
+                });
+                const retried = snapshot.sessionHistory.at(-1)!;
+                expect(retried.runStartedAt).toBe(1_000);
+                expect(retried.timestamp).toBe(6_000);
+                projection.handleChunk({ content: 'Answer', done: false });
+
+                vi.setSystemTime(22_000);
+                if (status === 'completed') projection.markCompleted();
+                else if (status === 'failed') projection.markFailed('Failed');
+                else projection.markCancelled();
+
+                expect(retried.runDurationMs).toBe(21_000);
+            } finally {
+                vi.useRealTimers();
+            }
+        }
+    );
+
+    it('user sees two delivered priority messages inside one reply with one whole-turn duration', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(1_000);
+            const { snapshot, projection } = createProjection();
+            projection.bootstrap([], 'Hello', []);
+            for (const [id, deliveredAt] of [
+                ['first', 6_000],
+                ['second', 12_000],
+            ] as const) {
+                projection.handleChunk({ content: 'Partial answer', done: false });
+                snapshot.pendingUserMessages = [
+                    { id, prompt: id, attachments: [], delivery: 'priority', createdAt: 2_000 },
+                ];
+                vi.setSystemTime(deliveredAt);
+                projection.deliverPendingUserMessages([{ id, prompt: id, attachments: [] }]);
+            }
+            projection.handleChunk({ content: 'Final answer', done: false });
+            vi.setSystemTime(22_000);
+            projection.markCompleted();
+
+            const assistants = snapshot.sessionHistory.filter(
+                (message) => message.role === 'assistant'
+            );
+            expect(assistants).toHaveLength(1);
+            expect(assistants[0]).toMatchObject({ runStartedAt: 1_000, runDurationMs: 21_000 });
+            expect(assistants[0]?.parts).toMatchObject([
+                { type: 'text', content: 'Partial answer' },
+                { type: 'user_message', content: 'first' },
+                { type: 'text', content: 'Partial answer' },
+                { type: 'user_message', content: 'second' },
+                { type: 'text', content: 'Final answer' },
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('user keeps the partial answer when the task fails midway', () => {
         const { snapshot, projection } = createProjection();
         projection.bootstrap([], 'Hello', []);
@@ -399,13 +537,11 @@ describe('user has a message waiting for delivery', () => {
         ]);
 
         const userMessages = snapshot.sessionHistory.filter((message) => message.role === 'user');
-        expect(userMessages.map((message) => message.id)).toEqual([
-            snapshot.sessionHistory[0]!.id,
-            'pending-1',
+        expect(userMessages).toHaveLength(1);
+        expect(assistantMessage(snapshot)?.parts).toMatchObject([
+            { id: 'pending-1', type: 'user_message', content: 'Insert this' },
         ]);
         expect(snapshot.pendingUserMessages).toEqual([]);
-        // The answer that arrived before the insert is closed, and a fresh streaming
-        // assistant waits for the model output that follows the inserted message.
         const assistants = snapshot.sessionHistory.filter(
             (message) => message.role === 'assistant'
         );
@@ -444,7 +580,11 @@ describe('user has a message waiting for delivery', () => {
             },
         ]);
 
-        const delivered = snapshot.sessionHistory.find((message) => message.id === 'pending-1');
+        const delivered = assistantMessage(snapshot)?.parts.find(
+            (part) => part.type === 'user_message' && part.id === 'pending-1'
+        );
+        expect(delivered?.type).toBe('user_message');
+        if (delivered?.type !== 'user_message') throw new Error('Missing delivered steer');
         expect(delivered?.inputSnapshot?.skills).toEqual([{ name: 'docs', path: '/skills/docs' }]);
     });
 
@@ -466,7 +606,7 @@ describe('user has a message waiting for delivery', () => {
         projection.deliverPendingUserMessages(delivered);
 
         expect(
-            snapshot.sessionHistory.filter((message) => message.id === 'pending-1')
+            assistantMessage(snapshot)?.parts.filter((part) => part.id === 'pending-1')
         ).toHaveLength(1);
     });
 
@@ -520,7 +660,7 @@ describe('user has a message waiting for delivery', () => {
 });
 
 describe('user steers into a running task', () => {
-    it('user gets the steer above the loading row once it is delivered', () => {
+    it('user sees the delivered steer before further output in the same reply', () => {
         const { snapshot, projection } = createProjection();
         projection.bootstrap([], 'Hello', []);
         snapshot.pendingUserMessages = [
@@ -539,14 +679,15 @@ describe('user steers into a running task', () => {
             messages: [{ id: 'steer-1', prompt: 'Steer this way', attachments: [] }],
         } as never);
 
-        const steerIndex = snapshot.sessionHistory.findIndex((entry) => entry.id === 'steer-1');
-        const loadingIndex = snapshot.sessionHistory.findIndex(
-            (entry) => entry.role === 'assistant' && entry.isStreaming
-        );
-
-        expect(steerIndex).toBeGreaterThanOrEqual(0);
-        expect(loadingIndex).toBeGreaterThan(steerIndex);
-        expect(snapshot.sessionHistory[steerIndex]?.pendingDelivery).toBeUndefined();
+        projection.handleChunk({ content: 'Following your direction', done: false });
+        const reply = assistantMessage(snapshot)!;
+        expect(snapshot.sessionHistory).toHaveLength(2);
+        expect(reply.isStreaming).toBe(true);
+        expect(reply.parts).toMatchObject([
+            { id: 'steer-1', type: 'user_message', content: 'Steer this way' },
+            { type: 'text', content: 'Following your direction' },
+        ]);
+        expect(reply.parts[0]).not.toHaveProperty('pendingDelivery');
         expect(snapshot.pendingUserMessages).toEqual([]);
     });
 });

@@ -208,6 +208,14 @@ pub struct AppUpdateInfo {
     pub file_name: String,
     pub notes: Option<String>,
     pub size_bytes: Option<u64>,
+    pub download_kind: AppUpdateDownloadKind,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AppUpdateDownloadKind {
+    Delta,
+    Full,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -681,12 +689,24 @@ fn update_info_from_target(update: &UpdateInfo) -> AppUpdateInfo {
     } else {
         Some(target.NotesMarkdown.clone())
     };
+    let (size_bytes, download_kind) =
+        if update.BaseRelease.is_some() && !update.DeltasToTarget.is_empty() {
+            update
+                .DeltasToTarget
+                .iter()
+                .try_fold(0_u64, |total, delta| total.checked_add(delta.Size))
+                .map(|size| (size, AppUpdateDownloadKind::Delta))
+                .unwrap_or((target.Size, AppUpdateDownloadKind::Full))
+        } else {
+            (target.Size, AppUpdateDownloadKind::Full)
+        };
 
     AppUpdateInfo {
         version: target.Version.clone(),
         file_name: target.FileName.clone(),
         notes,
-        size_bytes: Some(target.Size),
+        size_bytes: Some(size_bytes),
+        download_kind,
     }
 }
 
@@ -1156,6 +1176,78 @@ mod tests {
             MAXIMUM_DELTAS_BEFORE_FULL_FALLBACK
         );
         assert!(!options.AllowVersionDowngrade);
+    }
+
+    fn velopack_asset(kind: &str, file_name: &str, size: u64) -> VelopackAsset {
+        VelopackAsset {
+            Type: kind.to_string(),
+            FileName: file_name.to_string(),
+            Size: size,
+            ..VelopackAsset::default()
+        }
+    }
+
+    #[test]
+    fn user_sees_the_total_delta_transfer_size_when_patches_are_required() {
+        let mut update = UpdateInfo::default();
+        update.TargetFullRelease = velopack_asset(
+            "Full",
+            "TouchAI-beta-1.3.0-beta.5-windows-full.nupkg",
+            30_780_835,
+        );
+        update.BaseRelease = Some(velopack_asset(
+            "Full",
+            "TouchAI-beta-1.3.0-beta.4-windows-full.nupkg",
+            30_209_024,
+        ));
+        update.DeltasToTarget = vec![
+            velopack_asset("Delta", "beta.5-delta-a.nupkg", 2_000_000),
+            velopack_asset("Delta", "beta.5-delta-b.nupkg", 17_900_023),
+        ];
+
+        let info = update_info_from_target(&update);
+
+        assert_eq!(info.size_bytes, Some(19_900_023));
+        assert_eq!(info.download_kind, AppUpdateDownloadKind::Delta);
+    }
+
+    #[test]
+    fn user_sees_the_full_transfer_size_when_no_delta_is_available() {
+        let mut update = UpdateInfo::default();
+        update.TargetFullRelease = velopack_asset(
+            "Full",
+            "TouchAI-beta-1.3.0-beta.5-windows-full.nupkg",
+            30_780_835,
+        );
+
+        let info = update_info_from_target(&update);
+
+        assert_eq!(info.size_bytes, Some(30_780_835));
+        assert_eq!(info.download_kind, AppUpdateDownloadKind::Full);
+    }
+
+    #[test]
+    fn user_sees_the_full_transfer_size_when_delta_sizes_overflow() {
+        let mut update = UpdateInfo::default();
+        update.TargetFullRelease = velopack_asset(
+            "Full",
+            "TouchAI-beta-1.3.0-beta.5-windows-full.nupkg",
+            30_780_835,
+        );
+        update.BaseRelease = Some(velopack_asset(
+            "Full",
+            "TouchAI-beta-1.3.0-beta.4-windows-full.nupkg",
+            30_209_024,
+        ));
+        update.DeltasToTarget = vec![
+            velopack_asset("Delta", "beta.5-delta-a.nupkg", u64::MAX),
+            velopack_asset("Delta", "beta.5-delta-b.nupkg", 1),
+        ];
+
+        let info = update_info_from_target(&update);
+
+        assert_eq!(info.size_bytes, Some(30_780_835));
+        assert_eq!(info.download_kind, AppUpdateDownloadKind::Full);
     }
 
     #[test]

@@ -7,7 +7,6 @@
         data-no-i18n="true"
         translate="no"
         :data-widget-phase="widget.phase"
-        :title="widget.title"
     ></div>
 </template>
 

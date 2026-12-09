@@ -103,7 +103,7 @@ describe('given browser configuration is edited through production main and a se
             value: 'D:/TouchAI/BrowserData',
         });
         expect(panel.get('[data-testid="browser-data-path-input"]').attributes('placeholder')).toBe(
-            'browser-data'
+            'Use default directory'
         );
         expect(select(panel, 'executable').text()).toContain('Google Chrome');
         expect(panel.find('[data-testid="browser-executable-path-input"]').exists()).toBe(false);
@@ -118,9 +118,9 @@ describe('given browser configuration is edited through production main and a se
         expect(panel.text()).toContain('Allowlist domains');
         expect(panel.text()).toContain('Blocklist domains');
         expect(panel.text()).toContain('Advanced');
-        expect(panel.get('[data-testid="browser-fingerprint-profile-row"]').classes()).toContain(
-            'sm:grid-cols-[minmax(0,1fr)_320px]'
-        );
+        expect(
+            panel.get('[data-testid="browser-fingerprint-profile-row"] [role="combobox"]').text()
+        ).toContain('Off');
         await chooseSettingsOption(select(panel, 'mode'), 'Headless mode');
         await settleSave();
         expect(saved().headless).toBe(true);
@@ -135,7 +135,7 @@ describe('given browser configuration is edited through production main and a se
         expect(JSON.stringify(fixture!.client.settings.getSnapshot())).not.toContain(
             'browserSettings'
         );
-    });
+    }, 15_000);
 
     it('user edits separate window dimensions and main retains the existing serialized pair', async () => {
         const panel = await openPanel();
@@ -324,8 +324,11 @@ describe('given browser configuration is edited through production main and a se
         const original = persisted();
         expect(select(panel, 'executable').text()).toContain('Default browser');
         expect(panel.get('[data-testid="browser-data-path-input"]').element).toMatchObject({
-            value: defaultDataPath,
+            value: '',
         });
+        expect(panel.get('[data-testid="browser-data-path-input"]').attributes('placeholder')).toBe(
+            'Use default directory'
+        );
         expect(panel.get('[data-testid="browser-default-homepage-input"]').element).toMatchObject({
             value: 'https://touch-ai.org',
         });

@@ -69,6 +69,7 @@ export function useAgentState(options: UseAgentStateOptions = {}) {
     const hasResponse = computed(() => response.value.length > 0);
 
     let unsubscribeTask: (() => void) | null = null;
+    let taskSubscriptionGeneration = 0;
     let lastObservedModelSwitchCount = 0;
 
     let lastObservedTurnId: number | null = null;
@@ -92,6 +93,12 @@ export function useAgentState(options: UseAgentStateOptions = {}) {
         reasoning.value = '';
         error.value = null;
         lastDeliveredResponse = '';
+    }
+
+    function releaseTaskSubscription() {
+        taskSubscriptionGeneration += 1;
+        unsubscribeTask?.();
+        unsubscribeTask = null;
     }
 
     /**
@@ -156,8 +163,7 @@ export function useAgentState(options: UseAgentStateOptions = {}) {
      * 解除当前任务订阅并清空本地状态。
      */
     function detachTaskView(options: DetachTaskViewOptions = {}) {
-        unsubscribeTask?.();
-        unsubscribeTask = null;
+        releaseTaskSubscription();
         clearObservedTaskState();
         clearTransientBuffers();
 
@@ -173,8 +179,11 @@ export function useAgentState(options: UseAgentStateOptions = {}) {
      * 挂接到指定任务并开始接收快照。
      */
     function attachTaskView(taskId: string, initialSnapshot?: TaskViewSnapshot) {
-        // 页面一次只观察一个任务；切换会话或重新挂载时，先断开旧订阅再挂到新任务。
-        detachTaskView();
+        // Cancel stale task updates without clearing the visible conversation.
+        releaseTaskSubscription();
+        clearObservedTaskState();
+        clearTransientBuffers();
+        const generation = taskSubscriptionGeneration;
 
         if (initialSnapshot) {
             applyTaskSnapshot(initialSnapshot);
@@ -182,10 +191,15 @@ export function useAgentState(options: UseAgentStateOptions = {}) {
 
         try {
             unsubscribeTask = agent.subscribeTask(taskId, (snapshot) => {
+                if (generation !== taskSubscriptionGeneration || snapshot.taskId !== taskId) {
+                    return;
+                }
                 applyTaskSnapshot(snapshot);
             });
         } catch (rawError) {
-            detachTaskView();
+            releaseTaskSubscription();
+            clearObservedTaskState();
+            clearTransientBuffers();
             error.value = rawError instanceof Error ? rawError : new Error(String(rawError));
         }
     }

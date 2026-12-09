@@ -7,10 +7,10 @@ import {
     buildCatalog,
     type CatalogModel as RawModel,
     type ModelCatalog,
+    serializeModelLimit,
 } from '@touchai/models/catalog';
 import { normalizeReasoningOptions, serializeReasoningOptions } from '@touchai/models/contracts';
 
-import { serializeModelLimit } from '@/utils/modelSchemas';
 export type { ModelCatalog } from '@touchai/models/catalog';
 export { buildCatalog } from '@touchai/models/catalog';
 
@@ -53,6 +53,7 @@ function flattenCatalog(catalog: ModelCatalog): NewLlmMetadata[] {
         metadataList.push({
             model_id: modelId,
             name: model.name,
+            model_type: model.type ?? null,
             attachment: model.attachment ? 1 : 0,
             modalities: JSON.stringify(
                 model.modalities ?? {

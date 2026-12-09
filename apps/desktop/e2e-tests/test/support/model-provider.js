@@ -32,13 +32,29 @@ export function toolResultsAfterLatestPrompt(call) {
         .flatMap((message) => message.parts.filter((part) => part.type === 'tool_result'));
 }
 
+async function createReachableModelService() {
+    for (let allocation = 0; ; allocation += 1) {
+        const emulator = await createEmulator({
+            service: 'ai',
+            port: 0,
+            seed: { ai: { strict: true } },
+        });
+        const origin = `http://127.0.0.1:${new URL(emulator.url).port}`;
+        try {
+            const response = await fetch(`${origin}/_ai/calls`);
+            if (!response.ok) throw new Error(`Model fixture startup failed: ${response.status}`);
+            await response.arrayBuffer();
+            return { emulator, origin };
+        } catch (error) {
+            await emulator.close();
+            // The OS can assign a Fetch-forbidden port. Publish only a usable listener.
+            if (error.cause?.message !== 'bad port' || allocation >= 7) throw error;
+        }
+    }
+}
+
 export async function createModelProvider() {
-    const emulator = await createEmulator({
-        service: 'ai',
-        port: 0,
-        seed: { ai: { strict: true } },
-    });
-    const origin = `http://127.0.0.1:${new URL(emulator.url).port}`;
+    const { emulator, origin } = await createReachableModelService();
     const rules = [];
     const errors = [];
     let ruleSequence = 0;

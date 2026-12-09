@@ -1,4 +1,4 @@
-import { createToolPart, updateToolPart } from '@database/queries/toolParts';
+import { createToolPartAudit, saveToolPartAudit } from '@database/queries/toolParts';
 import type { BuiltInToolLogUpdateData } from '@database/types';
 import type { AiToolCall } from '@touchai/models/contracts';
 
@@ -75,7 +75,7 @@ export function createToolAudit(options: ToolAuditOptions) {
             const input = serializeAuditPayload(args);
             let partId: number;
             try {
-                const part = await createToolPart(tool.kind, {
+                partId = await createToolPartAudit(tool.kind, {
                     ...tool.data,
                     tool_call_id: call.id,
                     session_id: sessionId,
@@ -84,8 +84,7 @@ export function createToolAudit(options: ToolAuditOptions) {
                     input,
                     status: 'pending',
                 });
-                if (!Number.isSafeInteger(part.id)) throw new Error('TOOL_AUDIT_TARGET_MISSING');
-                partId = part.id;
+                if (!Number.isSafeInteger(partId)) throw new Error('TOOL_AUDIT_TARGET_MISSING');
             } catch (error) {
                 admissions.delete(admission);
                 throw error;
@@ -122,7 +121,7 @@ export function createToolAudit(options: ToolAuditOptions) {
             };
             const save = async (patch: BuiltInToolLogUpdateData & { requestedName?: string }) => {
                 assertCurrent(scope);
-                if (!(await updateToolPart(tool.kind, partId, patch)))
+                if (!(await saveToolPartAudit(tool.kind, partId, patch)))
                     throw new Error('TOOL_AUDIT_TARGET_MISSING');
                 assertCurrent(scope);
             };
@@ -242,5 +241,3 @@ export function createToolAudit(options: ToolAuditOptions) {
         },
     });
 }
-
-export type TaskToolAudit = ReturnType<typeof createToolAudit>;

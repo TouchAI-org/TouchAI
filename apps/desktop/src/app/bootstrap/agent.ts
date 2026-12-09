@@ -2,12 +2,14 @@ import { AgentError } from '@touchai/agent-core/contracts';
 
 import type { AgentApi, StartSessionTaskOptions } from '@/app/api/agent/contracts';
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
+import type { ModelOperationsApi } from '@/app/api/models/operations';
 import { assembleAnalyticsWindow } from '@/app/composition/analytics';
 import type { DesktopMainAgentHost } from '@/app/composition/main';
 import { assemblePrivacyWindow } from '@/app/composition/privacy';
 import { assembleSettingsWindow } from '@/app/composition/settings';
 import { assembleMainUpdates } from '@/app/composition/updates';
 import { createStartupNotices } from '@/app/workflows/data-management/notices';
+import { createStorageWindow } from '@/app/workflows/storage';
 import { log } from '@/platform/diagnostics';
 import { getNativeWindowLabel } from '@/platform/windows/execution';
 import { awaitAbortable, combineAbortSignals } from '@/utils/abort';
@@ -66,6 +68,8 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
               owner = module.assembleDesktopMainAgent({
                   analytics: analytics.sink,
                   settings: preferences.api,
+                  modelPurposes: preferences.modelPurposes,
+                  toolSettings: preferences.toolSettings!,
                   privacy: privacy.api,
                   beforeStart: async () => {
                       await preferences.api.initialize();
@@ -90,9 +94,9 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
         label,
         signal: lifetime.signal,
         discover: main
-            ? async (providerId, signal) => {
+            ? async (providerId, signal, includeNonLanguage) => {
                   await awaitAbortable(() => ready, signal);
-                  return requireOwner().discoverModels(providerId, signal);
+                  return requireOwner().discoverModels(providerId, signal, includeNonLanguage);
               }
             : undefined,
         warn: (code) => log.warn('[Bootstrap] Model discovery unavailable', { code }),
@@ -274,9 +278,25 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
             return requireOwner().queries.loadSession(sessionId);
         },
     });
+    async function operationsOwner(signal?: AbortSignal) {
+        await awaitAbortable(() => ready, signal);
+        return requireOwner().operations;
+    }
+    const operations = main
+        ? Object.freeze<ModelOperationsApi>({
+              decision: async (input) => (await operationsOwner(input.signal)).decision(input),
+              embedding: async (input) => (await operationsOwner(input.signal)).embedding(input),
+              rerank: async (input) => (await operationsOwner(input.signal)).rerank(input),
+              image: async (input) => (await operationsOwner(input.signal)).image(input),
+              preview: async (asset) => (await operationsOwner()).preview(asset),
+              saveOriginal: async (asset) => (await operationsOwner()).saveOriginal(asset),
+          })
+        : undefined;
     let disposal: Promise<void> | undefined;
     return Object.freeze({
         privacy: privacy.api,
+        operations,
+        purposeAvailability: preferences.purposeAvailability,
         api,
         startup: startupNotices ? Object.freeze({ consume: startupNotices.consume }) : undefined,
         productAnalytics: analytics.product,
@@ -284,8 +304,10 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
         updates: updates.api,
         updatePreferences: updates.preferences,
         models: discovery.api,
+        modelPurposes: label === 'settings' ? preferences.modelPurposes : undefined,
         modelAdministration: label === 'settings' ? modelAdministration.api : undefined,
         dataManagement: label === 'settings' ? dataManagement.api : undefined,
+        storage: createStorageWindow(dataManagement.api),
         metadata: metadata.api,
         mcp: mcp.api,
         mcpAdministration: label === 'settings' ? tools.mcpApi : undefined,

@@ -1,10 +1,13 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import {
+    type BuiltInBashExecutionRequest,
     type BuiltInBashExecutionResponse,
     type BuiltInBashOutputDelta,
+    type BuiltInCommandShell,
     native,
 } from '@/platform/native';
+import { detectDesktopPlatform } from '@/utils/platform';
 import { normalizeOptionalString, truncateText } from '@/utils/text';
 import { clampTimeoutMs, resolveAdaptiveTimeoutCeilingMs } from '@/utils/timeouts';
 
@@ -19,6 +22,7 @@ import type { AiToolDefinition, ToolApprovalRequest } from '../../contracts/even
 import type { ToolMessages } from '../../contracts/host';
 import { parseToolArguments } from '../../execution/schema';
 import {
+    BASH_SHELL_INPUT_SCHEMA,
     BASH_TOOL_DESCRIPTION,
     BASH_TOOL_INPUT_SCHEMA,
     BASH_TOOL_NAME,
@@ -30,14 +34,59 @@ import {
     HIGH_RISK_RULES,
 } from './constants';
 import { createBashOperations } from './operations.io';
+import {
+    bashShellName,
+    type BashShellPreference,
+    resolveBashShellPreference,
+} from './shellPreference';
 
 export function createBashTools(input: {
     messages: ToolMessages;
+    getShellPreference?(): BashShellPreference;
     warn?(message: string, error: unknown): void;
 }): BuiltInToolGroup {
     const { t, tt } = input.messages;
-    const { formatBashToolResult, parseBashToolConfig, resolveCommandContext } =
-        createBashOperations(input.messages);
+    const platform = detectDesktopPlatform();
+    const shellNames = { windows: 'Windows', macos: 'macOS', linux: 'Linux', unknown: 'unknown' };
+    const platformDescription = `Platform: ${shellNames[platform]}. ${
+        platform === 'windows'
+            ? 'Automatic selection prefers Git Bash, then PowerShell 7 (pwsh.exe), then Windows PowerShell 5.1 (powershell.exe). bash means Git Bash.'
+            : platform === 'macos'
+              ? 'Automatic selection prefers Zsh, Bash, sh, then PowerShell 7. Use POSIX paths.'
+              : 'Automatic selection prefers Bash, Zsh, sh, then PowerShell 7. Use POSIX paths.'
+    }`;
+    const isPosixShell = (shell?: BuiltInCommandShell) =>
+        shell === 'bash' || shell === 'zsh' || shell === 'sh';
+    const {
+        formatBashToolResult,
+        parseBashToolConfig,
+        resolveCommandContext: resolveArguments,
+        truncateOutput,
+    } = createBashOperations(input.messages);
+    let shellContextPromise:
+        | Promise<{
+              available: BuiltInCommandShell[];
+              defaultShell: BuiltInCommandShell | undefined;
+          }>
+        | undefined;
+    function resolveShellContext() {
+        if (!shellContextPromise) {
+            const preference = resolveBashShellPreference(
+                input.getShellPreference?.() ?? 'auto',
+                platform
+            );
+            shellContextPromise = native.builtInTools.availableShells().then((available) => ({
+                available,
+                defaultShell: preference === 'auto' ? available[0] : preference,
+            }));
+        }
+        return shellContextPromise;
+    }
+    async function resolveCommandContext(args: Record<string, unknown>, config: BashToolConfig) {
+        const command = await resolveArguments(args, config);
+        if (command.shell) return command;
+        return { ...command, shell: (await resolveShellContext()).defaultShell };
+    }
     function buildBashConversationSemantic(
         args: Record<string, unknown>
     ): BuiltInToolConversationSemantic {
@@ -137,14 +186,7 @@ export function createBashTools(input: {
     }
 
     async function executeCancelableBash(
-        request: {
-            executionId: string;
-            command: string;
-            workingDirectory?: string | null;
-            timeoutMs?: number | null;
-            compactOutput?: boolean;
-            rawOutput?: boolean;
-        },
+        request: BuiltInBashExecutionRequest,
         signal?: AbortSignal,
         onOutputDelta?: (event: BuiltInBashOutputDelta) => void,
         onCancel?: () => void
@@ -196,7 +238,7 @@ export function createBashTools(input: {
     ): BuiltInBashExecutionResponse {
         return {
             command: commandContext.command,
-            shell: 'powershell',
+            shell: commandContext.shell ?? 'auto',
             workingDirectory: commandContext.workingDirectory,
             exitCode: null,
             success: false,
@@ -232,21 +274,32 @@ export function createBashTools(input: {
                 return null;
             }
 
-            const matchedRule =
+            const riskReason = HIGH_RISK_RULES.find((rule) =>
+                rule.pattern.test(commandContext.command)
+            )?.reason;
+            const approvalReason =
                 config.approvalMode === 'always'
-                    ? { reason: '当前配置要求所有 Bash 命令都必须先批准。' }
-                    : HIGH_RISK_RULES.find((rule) => rule.pattern.test(commandContext.command));
+                    ? tt('当前配置要求所有 Bash 命令都必须先批准。')
+                    : isPosixShell(commandContext.shell)
+                      ? platform === 'windows' && commandContext.shell === 'bash'
+                          ? t('builtInTools.bash.gitBashApproval')
+                          : t('builtInTools.bash.shellApproval', {
+                                shell: bashShellName(commandContext.shell!, platform),
+                            })
+                      : riskReason && tt(riskReason);
 
-            if (!matchedRule) {
+            if (!approvalReason) {
                 return null;
             }
 
             return {
                 title: tt('命令执行确认'),
                 description: requestedReason,
-                command: commandContext.command,
+                command: isPosixShell(commandContext.shell)
+                    ? `${bashShellName(commandContext.shell!, platform)}\n${commandContext.command}\n${commandContext.workingDirectory}`
+                    : commandContext.command,
                 riskLabel: '',
-                reason: tt(matchedRule.reason),
+                reason: approvalReason,
                 commandLabel: '',
                 approveLabel: tt('批准'),
                 rejectLabel: tt('拒绝'),
@@ -313,6 +366,8 @@ export function createBashTools(input: {
                     timeoutMs: effectiveTimeout,
                     compactOutput: config.compactOutput,
                     rawOutput: commandContext.rawOutput,
+                    ...(commandContext.shell ? { shell: commandContext.shell } : {}),
+                    allowedWorkingDirectories: config.allowedWorkingDirectories,
                 },
                 context.signal,
                 onOutputDelta,
@@ -321,11 +376,41 @@ export function createBashTools(input: {
         } catch (error) {
             // 失败或取消时不再补发半成品输出，最终状态由调用方统一收尾。
             streamEmitter.cancel();
+            const code = error instanceof Error ? error.message : error;
+            const missingShells: Record<string, BuiltInCommandShell> = {
+                BASH_UNAVAILABLE: 'bash',
+                GIT_BASH_UNAVAILABLE: 'bash',
+                POWERSHELL_7_UNAVAILABLE: 'pwsh',
+                ZSH_UNAVAILABLE: 'zsh',
+                SH_UNAVAILABLE: 'sh',
+                WINDOWS_POWERSHELL_UNAVAILABLE: 'powershell',
+            };
+            const missingShell =
+                typeof code === 'string' &&
+                Object.prototype.hasOwnProperty.call(missingShells, code)
+                    ? missingShells[code]
+                    : undefined;
+            let message: string | undefined;
+            if (missingShell) {
+                message = t('builtInTools.bash.error.shellUnavailable', {
+                    shell: bashShellName(missingShell, platform),
+                });
+            } else if (code === 'SCRIPT_SHELL_UNAVAILABLE') {
+                message = t('builtInTools.bash.error.noShellAvailable');
+            }
+            if (message) {
+                return {
+                    result: message,
+                    errorMessage: message,
+                    isError: true,
+                    status: 'error',
+                    sideEffect: 'none',
+                };
+            }
             throw error;
         }
         streamEmitter.flush();
 
-        const output = response.combinedOutput.trim();
         const result = formatBashToolResult(response, commandContext, config.maxOutputChars);
 
         if (response.timedOut) {
@@ -343,7 +428,7 @@ export function createBashTools(input: {
                 isError: true,
                 status: 'error',
                 errorMessage:
-                    output ||
+                    truncateOutput(response.combinedOutput.trim(), config.maxOutputChars) ||
                     t('builtInTools.bash.error.exitCode', {
                         exitCode: response.exitCode ?? 'none',
                     }),
@@ -363,21 +448,44 @@ export function createBashTools(input: {
     class BashTool extends BuiltInTool<BashToolConfig> {
         readonly id = 'bash' as const;
         readonly displayName = 'Bash';
-        readonly description = BASH_TOOL_DESCRIPTION;
+        readonly description = `${BASH_TOOL_DESCRIPTION} ${platformDescription}`;
         readonly inputSchema = BASH_TOOL_INPUT_SCHEMA;
         readonly defaultConfig = DEFAULT_BASH_TOOL_CONFIG;
 
         /**
          * 用户配置的超时同时是模型可建议区间的上限：模型只能收紧本次执行。
          */
-        override buildToolDefinition(
+        override async buildToolDefinition(
             namespacedName: string,
             config: BashToolConfig
-        ): AiToolDefinition {
+        ): Promise<AiToolDefinition> {
+            const { available, defaultShell: shell } = await resolveShellContext();
+            const name = shell && bashShellName(shell, platform);
+            const syntax =
+                shell === 'sh'
+                    ? 'POSIX sh'
+                    : shell === 'zsh'
+                      ? 'Zsh'
+                      : shell === 'bash'
+                        ? 'Bash'
+                        : 'PowerShell';
+            const defaultDescription = !shell
+                ? 'No supported script interpreter is available.'
+                : available.includes(shell)
+                  ? `Default shell for this turn: ${name} (shell: "${shell}"). Write ${syntax} syntax when omitting shell.`
+                  : `The saved default ${name} is unavailable. Select an available shell explicitly and write its syntax.`;
             return {
                 name: namespacedName,
-                description: this.description,
-                input_schema: this.inputSchema,
+                description: `${this.description} ${defaultDescription}`,
+                input_schema: {
+                    ...this.inputSchema,
+                    properties: {
+                        ...this.inputSchema.properties,
+                        ...(available.length
+                            ? { shell: { ...BASH_SHELL_INPUT_SCHEMA, enum: available } }
+                            : {}),
+                    },
+                },
                 adaptiveTimeoutCeilingMs: resolveAdaptiveTimeoutCeilingMs(config.timeoutMs),
             };
         }

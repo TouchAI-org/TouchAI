@@ -27,6 +27,7 @@ vi.mock('@/platform/native', async (importOriginal) => {
         native: {
             ...original.native,
             builtInTools: {
+                ...original.native.builtInTools,
                 executeBash: async (
                     request: Record<string, unknown>,
                     options: { onOutputDelta?: (delta: Record<string, unknown>) => void }

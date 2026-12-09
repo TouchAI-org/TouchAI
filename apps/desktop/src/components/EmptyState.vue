@@ -31,17 +31,17 @@
         ]"
     >
         <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950"
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-panel bg-surface-sunken text-text-heading"
             aria-hidden="true"
         >
             <AppIcon :name="icon" class="h-5 w-5" />
         </span>
-        <p class="mt-6 max-w-full text-base font-medium break-words text-neutral-950">
+        <p class="mt-6 max-w-full text-base font-medium break-words text-text-heading">
             {{ title }}
         </p>
         <p
             v-if="description || $slots.description"
-            class="mt-3 max-w-md text-sm leading-6 break-words text-neutral-500"
+            class="mt-3 max-w-md text-sm leading-6 break-words text-text-tertiary"
         >
             <slot name="description">{{ description }}</slot>
         </p>

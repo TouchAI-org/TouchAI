@@ -178,7 +178,7 @@ describe('user sees upstream model declarations persisted', () => {
         });
     });
 
-    it('user sees custom rows and other providers left untouched', async () => {
+    it('user retains custom capabilities while refreshed declarations stay ready for restoring defaults', async () => {
         const database = openDatabase();
         routeQueriesTo(database);
         seedGateway(database);
@@ -190,14 +190,18 @@ describe('user sees upstream model declarations persisted', () => {
 
         await persistRefreshedModels({ providerId: 7, models: magpieModels });
 
-        // 用户自定义元数据的行不记声明、不改列，也不会被当成新模型补行。
+        // Source updates do not change the user's effective capabilities.
         const customRow = database
             .prepare('SELECT context_limit, reasoning, upstream_metadata FROM models WHERE id = 10')
             .get() as Record<string, unknown>;
-        expect(customRow).toEqual({
+        expect(customRow).toMatchObject({
             context_limit: 5,
             reasoning: 0,
-            upstream_metadata: null,
+        });
+        expect(JSON.parse(String(customRow.upstream_metadata))).toEqual({
+            context_limit: 200_000,
+            reasoning: 1,
+            reasoning_options: '[{"type":"effort","values":["low","high","ultra"]}]',
         });
         expect(countModels(database, 7)).toBe(2);
 

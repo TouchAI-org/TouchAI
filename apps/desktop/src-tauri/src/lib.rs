@@ -10,7 +10,7 @@ use core::database::DatabaseRuntime;
 use core::mcp::McpClientManager;
 use core::setup;
 use log::{error, warn};
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 
 #[cfg(all(feature = "ui-preview-webdriver", not(debug_assertions)))]
 compile_error!(
@@ -109,7 +109,7 @@ pub fn run() {
     core::system::runtime::apply_webview_browser_arguments_env();
     velopack::VelopackApp::build().run();
 
-    let builder = tauri::Builder::default().plugin(core::system::logging::build_plugin());
+    let builder = tauri::Builder::default();
 
     let builder = if core::system::runtime::should_enable_single_instance() {
         builder.plugin(tauri_plugin_single_instance::init(
@@ -132,7 +132,6 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs_pro::init())
         .plugin(tauri_plugin_process::init())
@@ -153,12 +152,17 @@ pub fn run() {
         .manage(core::browser::BrowserRuntime::new())
         .manage(McpClientManager::new())
         .manage(core::updater::AppUpdaterState::default())
-        .manage(create_privacy_filter_runtime())
         .manage(core::updater::notification::AppUpdateNotificationRuntime::default())
         .on_page_load(|webview, payload| {
             if webview.label() == "main"
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
             {
+                if let Some(storage) = webview
+                    .app_handle()
+                    .try_state::<core::storage::StorageRuntime>()
+                {
+                    tauri::async_runtime::spawn(storage.abort_window("main"));
+                }
                 if let Err(error) =
                     core::window::search::surface::register_renderer_load_on_main_thread(
                         webview.app_handle(),
@@ -276,6 +280,12 @@ pub fn run() {
                         warn!("Failed to clear computer-use feedback on window close: {error}");
                     }
                 }
+                if let Some(storage) = window
+                    .app_handle()
+                    .try_state::<core::storage::StorageRuntime>()
+                {
+                    tauri::async_runtime::spawn(storage.abort_window(&window_label));
+                }
                 if let Some(runtime) = window.app_handle().try_state::<DatabaseRuntime>() {
                     let runtime = runtime.inner().clone();
                     tauri::async_runtime::spawn(async move {
@@ -287,6 +297,18 @@ pub fn run() {
         .invoke_handler(commands::invoke_handler::<tauri::Wry>());
 
     let mut context = tauri::generate_context!();
+    // The panel owns resizing on Windows. Native resize handles would follow the larger host.
+    #[cfg(target_os = "windows")]
+    if let Some(main_window) = context
+        .config_mut()
+        .app
+        .windows
+        .iter_mut()
+        .find(|window| window.label == "main")
+    {
+        main_window.resizable = false;
+    }
+
     if core::system::runtime::is_e2e_test_mode() {
         if let Some(app_root) = core::system::runtime::resolve_app_root_override() {
             context.config_mut().app.app_directories_override =
@@ -301,6 +323,32 @@ pub fn run() {
 
     let app = builder
         .setup(|app| {
+            let location = match tauri::async_runtime::block_on(
+                core::storage::location::DataLocationRuntime::initialize(
+                    core::system::paths::resolve_default_user_data_root_directory()?,
+                ),
+            ) {
+                Ok(location) => location,
+                Err(error) => {
+                    eprintln!("Failed to resolve data location: {error}");
+                    setup::handle_initialization_failure(app, &error);
+                    return Ok(());
+                }
+            };
+            core::system::paths::set_user_data_root(location.current().to_path_buf())?;
+            app.manage(create_privacy_filter_runtime());
+            let operations =
+                core::storage::operation::OperationRuntime::open(location.operation_path())?;
+            location.reconcile_operation(&operations)?;
+            let handle = app.handle().clone();
+            operations.observe(move |status| {
+                if let Err(error) = handle.emit_to("settings", "data-operation:changed", status) {
+                    log::warn!("Could not deliver data operation status: {error}");
+                }
+            })?;
+            app.manage(operations);
+            app.manage(location);
+            app.handle().plugin(core::system::logging::build_plugin())?;
             let version = app.package_info().version.to_string();
             core::observability::panic::install_panic_hook(&version);
             if let Err(err) = setup::setup_app(app) {
@@ -324,9 +372,12 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
-            app_handle
-                .state::<core::privacy_filter::PrivacyFilterRuntime>()
-                .stop_child();
+            if let Some(privacy) =
+                app_handle.try_state::<core::privacy_filter::PrivacyFilterRuntime>()
+            {
+                privacy.stop_child();
+            }
+            app_handle.state::<core::browser::BrowserRuntime>().stop();
             core::computer_use::cua_driver::cancel_all();
             core::computer_use::agent_desktop::cancel_all();
             let result = tauri::async_runtime::block_on(async {
@@ -342,6 +393,21 @@ pub fn run() {
         }
         // 托盘退出和更新重启不经过窗口的关闭回调，在这里补一次刷盘。
         if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+            if app_handle
+                .try_state::<core::storage::operation::OperationRuntime>()
+                .and_then(|operations| operations.status().ok().flatten())
+                .is_some_and(|status| matches!(status.state.as_str(), "running" | "cancelling"))
+            {
+                api.prevent_exit();
+                let handle = app_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) = core::window::settings::build_settings_window(&handle).await
+                    {
+                        log::warn!("Could not show running data operation: {error}");
+                    }
+                });
+                return;
+            }
             // 重启依赖这个退出码，拦下来会把重启变成退出。
             if code == Some(tauri::RESTART_EXIT_CODE) {
                 return;

@@ -10,9 +10,9 @@ import { createBuiltinRegistrations, createTools } from '@/modules/tools';
 
 afterEach(closeTestDatabases);
 
-function descriptor(): BuiltInTool<{ label: string }> {
+function descriptor(id: 'bash' | 'read' = 'bash'): BuiltInTool<{ label: string }> {
     return {
-        id: 'bash',
+        id,
         displayName: 'Bash',
         description: 'fixture',
         inputSchema: { type: 'object', properties: {} },
@@ -54,6 +54,50 @@ function descriptor(): BuiltInTool<{ label: string }> {
 }
 
 describe('given instance-created builtin descriptors and the shipped configuration writer', () => {
+    it('user sees all tools bound to the configuration active at the start of a turn', async () => {
+        const database = openMigratedDatabase();
+        routeQueriesTo(database);
+        let entered!: () => void;
+        let resume!: () => void;
+        const preparing = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        const hold = new Promise<void>((resolve) => {
+            resume = resolve;
+        });
+        const first = descriptor();
+        first.prepareForTurn = async () => {
+            entered();
+            await hold;
+            return first;
+        };
+        const catalog = createBuiltinRegistrations([first, descriptor('read')]);
+        await catalog.synchronize();
+        const tools = createTools({
+            registrations: catalog.registrations,
+            formatError: (code) => code,
+        });
+        try {
+            const pending = tools.snapshot();
+            await preparing;
+            database.exec(
+                `UPDATE built_in_tools SET config_json = '{"label":"changed"}' WHERE tool_id IN ('bash', 'read')`
+            );
+            resume();
+
+            expect((await pending).declarations.map((item) => item.description)).toEqual([
+                'original',
+                'original',
+            ]);
+            expect((await tools.snapshot()).declarations.map((item) => item.description)).toEqual([
+                'changed',
+                'changed',
+            ]);
+        } finally {
+            tools.dispose();
+        }
+    });
+
     it('user keeps declarations, approval and effects paired while later turns see edited configuration', async () => {
         const database = openMigratedDatabase();
         routeQueriesTo(database);

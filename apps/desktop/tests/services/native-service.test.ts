@@ -291,6 +291,12 @@ describe('user works with app windows', () => {
             payload: undefined,
         },
         {
+            name: 'user has no default when opening model settings then requests the default model guide',
+            call: () => windowCommands.openSettingsWindow('default-model'),
+            cmd: 'open_settings_window',
+            payload: { target: 'default-model' },
+        },
+        {
             name: 'user closes the tray menu',
             call: () => windowCommands.closeTrayMenu(),
             cmd: 'close_tray_menu',
@@ -600,7 +606,7 @@ describe('user data is read and written through the database', () => {
             name: 'user exports a database backup',
             call: () => database.exportBackup('D:/backup/touchai.db'),
             cmd: 'database_export_backup',
-            payload: { targetPath: 'D:/backup/touchai.db' },
+            payload: { targetPath: 'D:/backup/touchai.db', mode: 'full' },
         },
         {
             name: 'user imports a database backup',
@@ -674,6 +680,7 @@ describe('user uses MCP tools', () => {
     });
 
     it('user calls an MCP tool with the native argument shape', async () => {
+        const executionId = '037ed0de-6e20-4271-8a0e-5e8fdddff073';
         const response: McpToolCallResponse = {
             success: true,
             content: [{ type: 'text', text: 'ok' }],
@@ -683,12 +690,13 @@ describe('user uses MCP tools', () => {
 
         await expect(
             callAndExpectInvoke(
-                () => mcp.callTool(7, 'read_file', { path: 'README.md' }),
+                () => mcp.callTool(7, 'read_file', { path: 'README.md' }, { executionId }),
                 'mcp_call_tool',
                 {
                     serverId: 7,
                     toolName: 'read_file',
                     arguments: { path: 'README.md' },
+                    executionId,
                 }
             )
         ).resolves.toEqual(response);
@@ -749,9 +757,16 @@ describe('user uses MCP tools', () => {
             return next();
         });
 
-        await expect(mcp.callTool(7, 'read_file', { path: 'README.md' })).rejects.toThrow(
-            backendError
-        );
+        await expect(
+            mcp.callTool(
+                7,
+                'read_file',
+                { path: 'README.md' },
+                {
+                    executionId: '037ed0de-6e20-4271-8a0e-5e8fdddff073',
+                }
+            )
+        ).rejects.toThrow(backendError);
     });
 });
 

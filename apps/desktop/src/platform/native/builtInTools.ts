@@ -1,21 +1,39 @@
 import { Channel } from '@tauri-apps/api/core';
 
+import { log } from '@/platform/diagnostics';
+
 import { invoke } from './invoke';
 import type {
     BuiltInBashEvent,
     BuiltInBashExecutionRequest,
     BuiltInBashExecutionResponse,
     BuiltInBashOutputDelta,
+    BuiltInCommandShell,
 } from './types';
 
 interface ExecuteBashOptions {
     onOutputDelta?: (event: BuiltInBashOutputDelta) => void;
 }
 
-const DEFAULT_BASH_TIMEOUT_MS = 15_000;
-// Backend completion is emitted only after process termination and stdout/stderr draining finish,
-// so the frontend watchdog must tolerate a meaningful cleanup window after the shell timeout.
-const STREAM_TERMINATION_GRACE_MS = 30_000;
+// The native executor clamps finite deadlines to this limit and bounds pipe cleanup.
+const MAX_BASH_TIMEOUT_MS = 120_000;
+const STREAM_TERMINATION_GRACE_MS = 5_000;
+const LIVE_STREAM_HALF_LIMIT = 32 * 1024;
+const TRUNCATED_OUTPUT = '\n...[output truncated]...\n';
+
+function appendLiveOutput(current: string, chunk: string): string {
+    const output = current + chunk;
+    if (output.length <= LIVE_STREAM_HALF_LIMIT * 2) {
+        return output;
+    }
+
+    // Cut only between code points. Chunks are already decoded by the native reader.
+    let headEnd = LIVE_STREAM_HALF_LIMIT;
+    let tailStart = output.length - LIVE_STREAM_HALF_LIMIT + TRUNCATED_OUTPUT.length;
+    if ((output.charCodeAt(headEnd) & 0xfc00) === 0xdc00) headEnd--;
+    if ((output.charCodeAt(tailStart) & 0xfc00) === 0xdc00) tailStart++;
+    return output.slice(0, headEnd) + TRUNCATED_OUTPUT + output.slice(tailStart);
+}
 
 function combineBashOutput(stdout: string, stderr: string): string {
     if (stdout && stderr) {
@@ -37,6 +55,9 @@ function combineBashOutput(stdout: string, stderr: string): string {
  * 原生内置工具桥接层。
  */
 export const builtInTools = {
+    availableShells(): Promise<BuiltInCommandShell[]> {
+        return invoke('built_in_tools_available_shells');
+    },
     async executeBash(
         request: BuiltInBashExecutionRequest,
         options: ExecuteBashOptions = {}
@@ -49,86 +70,63 @@ export const builtInTools = {
 
         let stdout = '';
         let stderr = '';
-        let settled = false;
-        let terminalEventTimeout: ReturnType<typeof setTimeout> | null = null;
-        let resolveResponse: ((response: BuiltInBashExecutionResponse) => void) | null = null;
-        let rejectResponse: ((error: unknown) => void) | null = null;
-        const responsePromise = new Promise<BuiltInBashExecutionResponse>((resolve, reject) => {
-            resolveResponse = resolve;
-            rejectResponse = reject;
-        });
-        const clearTerminalEventTimeout = () => {
-            if (terminalEventTimeout) {
-                clearTimeout(terminalEventTimeout);
-                terminalEventTimeout = null;
-            }
-        };
-        const settleWithError = (error: unknown) => {
-            if (settled) {
-                return;
-            }
+        return new Promise<BuiltInBashExecutionResponse>((resolve, reject) => {
+            let settled = false;
+            let watchdog: ReturnType<typeof setTimeout> | undefined;
+            const finish = () => {
+                if (settled) return false;
+                settled = true;
+                clearTimeout(watchdog);
+                events.onmessage = () => undefined;
+                stdout = '';
+                stderr = '';
+                return true;
+            };
+            const events = new Channel<BuiltInBashEvent>((payload) => {
+                if (!payload || settled || payload.executionId !== request.executionId) return;
 
-            settled = true;
-            clearTerminalEventTimeout();
-            rejectResponse?.(error);
-            resolveResponse = null;
-            rejectResponse = null;
-        };
-        const events = new Channel<BuiltInBashEvent>((payload) => {
-            if (!payload || settled || payload.executionId !== request.executionId) {
-                return;
-            }
+                if (payload.kind === 'chunk') {
+                    if (payload.stream === 'stdout') {
+                        stdout = appendLiveOutput(stdout, payload.chunk);
+                    } else {
+                        stderr = appendLiveOutput(stderr, payload.chunk);
+                    }
 
-            if (payload.kind === 'chunk') {
-                if (payload.stream === 'stdout') {
-                    stdout += payload.chunk;
-                } else {
-                    stderr += payload.chunk;
+                    options.onOutputDelta?.({
+                        executionId: payload.executionId,
+                        stream: payload.stream,
+                        chunk: payload.chunk,
+                        stdout,
+                        stderr,
+                        combinedOutput: combineBashOutput(stdout, stderr),
+                    });
+                    return;
                 }
 
-                options.onOutputDelta?.({
-                    executionId: payload.executionId,
-                    stream: payload.stream,
-                    chunk: payload.chunk,
-                    stdout,
-                    stderr,
-                    combinedOutput: combineBashOutput(stdout, stderr),
-                });
-                return;
-            }
-
-            if (payload.kind === 'completed') {
-                settled = true;
-                clearTerminalEventTimeout();
-                resolveResponse?.(payload.response);
-                resolveResponse = null;
-                rejectResponse = null;
-                return;
-            }
-
-            settleWithError(new Error(payload.error));
-        });
-        terminalEventTimeout = setTimeout(
-            () => {
-                settleWithError(new Error('Bash execution ended without a terminal event'));
-            },
-            (request.timeoutMs ?? DEFAULT_BASH_TIMEOUT_MS) + STREAM_TERMINATION_GRACE_MS
-        );
-
-        try {
-            await invoke('built_in_tools_start_bash', {
-                request,
-                events,
+                finish();
+                if (payload.kind === 'completed') resolve(payload.response);
+                else reject(new Error(payload.error));
             });
-        } catch (error) {
-            settled = true;
-            clearTerminalEventTimeout();
-            resolveResponse = null;
-            rejectResponse = null;
-            throw error;
-        }
-
-        return responsePromise;
+            if (request.timeoutMs !== 0) {
+                const timeout = Math.min(
+                    request.timeoutMs ?? MAX_BASH_TIMEOUT_MS,
+                    MAX_BASH_TIMEOUT_MS
+                );
+                watchdog = setTimeout(() => {
+                    if (!finish()) return;
+                    void builtInTools.cancelBash(request.executionId).catch((error) => {
+                        log.warn(
+                            '[BashTool] Failed to cancel execution after stream timeout',
+                            error
+                        );
+                    });
+                    reject(new Error('Bash execution ended without a terminal event'));
+                }, timeout + STREAM_TERMINATION_GRACE_MS);
+            }
+            void invoke('built_in_tools_start_bash', { request, events }).catch((error) => {
+                if (finish()) reject(error);
+            });
+        });
     },
     cancelBash(executionId: string): Promise<boolean> {
         return invoke('built_in_tools_cancel_bash', { executionId });

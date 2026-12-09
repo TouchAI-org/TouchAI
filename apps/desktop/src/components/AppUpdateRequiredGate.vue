@@ -168,16 +168,19 @@
 <template>
     <div
         v-if="shouldBlock"
-        class="fixed inset-0 z-[9999] flex items-center justify-center bg-gray-950/75 px-4 py-6 backdrop-blur-sm"
+        class="fixed inset-0 z-[9999] flex items-center justify-center bg-overlay px-4 py-6 backdrop-blur-sm"
         data-testid="app-update-required-gate"
         role="dialog"
         aria-modal="true"
         aria-labelledby="app-update-required-title"
     >
-        <section class="w-full max-w-xl rounded-lg bg-white p-6 shadow-xl">
+        <section
+            class="t-modal hairline w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover"
+            data-state="open"
+        >
             <div class="flex items-start gap-4">
                 <div
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-panel bg-status-danger-surface text-status-danger"
                 >
                     <AppIcon name="exclamation-triangle" class="h-6 w-6" />
                 </div>
@@ -185,11 +188,11 @@
                 <div class="min-w-0 flex-1">
                     <h1
                         id="app-update-required-title"
-                        class="font-serif text-xl font-semibold text-gray-950"
+                        class="font-serif text-xl font-semibold text-text-heading"
                     >
                         {{ t('settings.update.required.unsupported') }}
                     </h1>
-                    <p class="mt-2 font-serif text-sm leading-6 text-gray-600">
+                    <p class="mt-2 font-serif text-sm leading-6 text-text-secondary">
                         {{ continueAfterUpdateText }}
                     </p>
                 </div>
@@ -198,37 +201,38 @@
             <div class="mt-5 space-y-3">
                 <div
                     v-if="detailText"
-                    class="rounded-lg border border-red-100 bg-red-50 px-4 py-3 font-serif text-sm text-red-700"
+                    class="rounded-card border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
                 >
                     {{ detailText }}
                 </div>
 
                 <div
                     v-if="isDownloading"
-                    class="h-2 overflow-hidden rounded-full bg-gray-100"
+                    class="h-2 overflow-hidden rounded-full bg-surface-sunken"
                     :aria-label="t('settings.update.downloadProgress')"
                 >
                     <div
-                        class="t-progress h-full rounded-full bg-primary-600"
+                        class="t-progress h-full rounded-full bg-control"
                         :style="{ width: `${updateState.downloadProgress ?? 0}%` }"
                     />
                 </div>
 
                 <div
                     v-if="releaseNotes"
-                    class="max-h-44 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-4"
+                    class="max-h-44 overflow-auto rounded-card border border-border bg-surface-sunken p-4"
                 >
-                    <div class="mb-2 font-serif text-sm font-medium text-gray-900">
+                    <div class="mb-2 font-serif text-sm font-medium text-text-heading">
                         {{ t('settings.update.releaseNotes') }}
                     </div>
-                    <pre class="font-serif text-xs leading-5 whitespace-pre-wrap text-gray-600">{{
-                        releaseNotes
-                    }}</pre>
+                    <pre
+                        class="font-serif text-xs leading-5 whitespace-pre-wrap text-text-secondary"
+                        >{{ releaseNotes }}</pre
+                    >
                 </div>
 
                 <div
                     v-if="errorDetailText"
-                    class="rounded-lg border border-red-100 bg-red-50 px-4 py-3 font-serif text-sm text-red-700"
+                    class="rounded-card border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
                 >
                     {{ errorDetailText }}
                 </div>
@@ -236,7 +240,7 @@
 
             <div class="mt-6 flex flex-wrap justify-end gap-2">
                 <button
-                    class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 font-serif text-sm text-gray-700 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="inline-flex items-center gap-2 rounded-control border border-border bg-surface-raised px-4 py-2 font-serif text-sm text-text-primary transition-colors hover:border-focus hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="isBusy"
                     data-testid="app-update-required-check"
                     @click="checkAgain"
@@ -245,7 +249,7 @@
                     {{ t('settings.update.action.recheck') }}
                 </button>
                 <button
-                    class="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 font-serif text-sm text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="inline-flex items-center gap-2 rounded-control bg-control px-4 py-2 font-serif text-sm text-text-inverse transition-colors hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="isBusy"
                     data-testid="app-update-required-primary"
                     @click="runPrimaryAction"

@@ -14,7 +14,6 @@
         getUsageDashboardSnapshot,
         getUsageFilterOptions,
         getUsageHeatmap,
-        getUsageTrendFromArchive,
         type ToolUsageSummary,
         type UsageBucket,
         type UsageComposition as UsageCompositionData,
@@ -38,6 +37,7 @@
     import UsageRanking from './components/UsageRanking.vue';
     import UsageToolbar from './components/UsageToolbar.vue';
     import UsageToolStats from './components/UsageToolStats.vue';
+    import { mergeUsageTrendSources } from './utils/trendMerge';
     import { resolveUsageRange } from './utils/usageRange';
 
     defineOptions({ name: 'SettingsUsageSection' });
@@ -84,18 +84,6 @@
     /** Both rankings arrived. */
     const rankingsReady = ref(false);
 
-    /**
-     * Row count shared by both rankings.
-     *
-     * Takes the taller side, capped at four rows: two single-row sides stay
-     * single-row instead of padding three empty skeletons, while a seven-row
-     * side against a two-row side caps at four and pads the shorter one so the
-     * pair lines up, with the excess scrolling inside.
-     */
-    const rankingRows = computed(() =>
-        Math.min(Math.max(modelRanking.value.length, sessionRanking.value.length), 4)
-    );
-
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     let unlistenTaskStatus: (() => void) | null = null;
     let loadVersion = 0;
@@ -121,6 +109,7 @@
         loadError.value = false;
         try {
             const current = { ...filter.value, ...resolveUsageRange(preset.value) };
+            const useArchive = preset.value === 'all' && canUseUsageArchive(current);
 
             // Phase one: the above-the-fold snapshot only, so the dashboard
             // renders immediately. The blocks below run their own queries and
@@ -128,23 +117,31 @@
             const dashboard = await getUsageDashboardSnapshot(
                 current,
                 trackedTaskIds.value,
-                dimension.value
+                dimension.value,
+                useArchive
             );
             if (version !== loadVersion || disposed) return;
 
             summary.value = dashboard.summary;
             liveTurns.value = dashboard.liveTurns;
             loadedRange.value = { from: current.from, to: current.to };
-            trend.value = dashboard.trend;
+            const { baselineTrend, archiveTrend } = dashboard;
+            trend.value =
+                dashboard.trend.bucket === 'day' && (baselineTrend || archiveTrend)
+                    ? {
+                          ...dashboard.trend,
+                          points: mergeUsageTrendSources(
+                              dashboard.trend.points,
+                              baselineTrend?.points ?? [],
+                              archiveTrend?.points ?? []
+                          ),
+                      }
+                    : dashboard.trend;
             // The above-the-fold content is ready; each block below can show
             // its own loading state from here on.
             loading.value = false;
 
-            // Phase two: fill the remaining blocks in parallel, including the
-            // archived trend for "all time".
-            const useArchive = preset.value === 'all' && canUseUsageArchive(current);
             const [
-                archiveTrend,
                 nextOptions,
                 nextComposition,
                 nextTools,
@@ -152,7 +149,6 @@
                 nextModelRanking,
                 nextSessionRanking,
             ] = await Promise.all([
-                useArchive ? getUsageTrendFromArchive() : Promise.resolve(null),
                 getUsageFilterOptions(current),
                 getUsageComposition(current),
                 getToolUsageStats(current),
@@ -163,20 +159,6 @@
 
             if (version !== loadVersion || disposed) return;
 
-            // Live queries cover days that still have detail rows; the archive
-            // only fills in days that were already pruned.
-            const nextTrend = dashboard.trend;
-            if (archiveTrend && nextTrend.bucket === 'day') {
-                const rawKeys = new Set(nextTrend.points.map((point) => point.key));
-                trend.value = {
-                    bucket: 'day',
-                    bucketMs: 86_400_000,
-                    points: [
-                        ...archiveTrend.points.filter((point) => !rawKeys.has(point.key)),
-                        ...nextTrend.points,
-                    ].sort((left, right) => left.key.localeCompare(right.key)),
-                };
-            }
             options.value = nextOptions;
             composition.value = nextComposition;
             toolStats.value = nextTools;
@@ -269,7 +251,7 @@
                 </div>
             </header>
 
-            <div v-if="loadError" class="settings-card text-red-700">
+            <div v-if="loadError" class="settings-card text-status-danger">
                 {{ t('settings.usage.loadFailed') }}
             </div>
 
@@ -301,28 +283,23 @@
 
                 <UsageToolStats :stats="toolStats" :loading="!toolsReady" />
 
-                <!-- 两个排行并排；高度取「两侧较多行数」与四行中的较大值，空缺处用骨架补齐 -->
-                <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                    <UsageRanking
-                        :title="t('settings.usage.ranking.modelTitle')"
-                        :items="modelRanking"
-                        :metric="modelRankMetric"
-                        :loading="!rankingsReady"
-                        :height-rows="rankingRows"
-                        :selected-id="modelId"
-                        @update:metric="modelRankMetric = $event"
-                        @select="modelId = $event"
-                    />
-                    <UsageRanking
-                        :title="t('settings.usage.ranking.sessionTitle')"
-                        :items="sessionRanking"
-                        :metric="sessionRankMetric"
-                        supports-duration
-                        :loading="!rankingsReady"
-                        :height-rows="rankingRows"
-                        @update:metric="sessionRankMetric = $event"
-                    />
-                </div>
+                <UsageRanking
+                    :title="t('settings.usage.ranking.modelTitle')"
+                    :items="modelRanking"
+                    :metric="modelRankMetric"
+                    :loading="!rankingsReady"
+                    :selected-id="modelId"
+                    @update:metric="modelRankMetric = $event"
+                    @select="modelId = $event"
+                />
+                <UsageRanking
+                    :title="t('settings.usage.ranking.sessionTitle')"
+                    :items="sessionRanking"
+                    :metric="sessionRankMetric"
+                    supports-duration
+                    :loading="!rankingsReady"
+                    @update:metric="sessionRankMetric = $event"
+                />
 
                 <!-- 热力图固定展示近一年，不再跟随筛选区间，只影响深浅 -->
                 <UsageHeatmap :days="heatmap" />

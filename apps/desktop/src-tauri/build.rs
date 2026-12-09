@@ -35,6 +35,7 @@ struct BundledTarget {
 fn main() {
     generate_database_embedded_assets().expect("failed to generate embedded database assets");
     prepare_bundled("rtk").expect("failed to prepare bundled rtk");
+    prepare_bundled("rg").expect("failed to prepare bundled ripgrep");
 
     #[cfg(target_os = "windows")]
     configure_windows_common_controls_manifest()
@@ -56,7 +57,9 @@ fn main() {
             .compile("everything_sdk");
     }
 
-    tauri_build::build()
+    let attributes = tauri_build::Attributes::new()
+        .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
+    tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }
 
 #[cfg(target_os = "windows")]
@@ -64,13 +67,13 @@ fn configure_windows_common_controls_manifest() -> Result<(), Box<dyn std::error
     let manifest_path = PathBuf::from("windows-common-controls.manifest").canonicalize()?;
     emit_rerun_if_changed(&manifest_path)?;
 
-    // Integration-test executables on Windows do not inherit the app manifest that
-    // the packaged Tauri binary gets. Explicitly requesting Common Controls v6 keeps
-    // GUI-linked test binaries from loading the legacy comctl32 surface and crashing
-    // on symbols such as TaskDialogIndirect during process startup.
-    println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
+    // Library unit tests do not receive rustc-link-arg-tests or the app's resources.
+    // GUI-linked tests need Common Controls v6 to resolve TaskDialogIndirect
+    // before the test harness can start.
+    println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
+    println!("cargo:rustc-link-arg=/MANIFESTUAC:NO");
     println!(
-        "cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}",
+        "cargo:rustc-link-arg=/MANIFESTINPUT:{}",
         manifest_path.display()
     );
 

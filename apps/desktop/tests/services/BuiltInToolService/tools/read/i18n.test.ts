@@ -1,3 +1,4 @@
+import { createReadFileFixture } from '@tests/utils/readFileFixture';
 import { createReadToolsFixture } from '@tests/utils/readTools';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -5,10 +6,9 @@ import { setLocale } from '@/i18n';
 const { buildReadApprovalRequest, buildReadConversationSemantic, executeReadFile } =
     createReadToolsFixture();
 
-const { readDirMock, readTextFileLinesMock, statMock, openMock } = vi.hoisted(() => ({
+const { readDirMock, statMock, openMock } = vi.hoisted(() => ({
     openMock: vi.fn(),
     readDirMock: vi.fn(),
-    readTextFileLinesMock: vi.fn(),
     statMock: vi.fn(),
 }));
 
@@ -23,7 +23,6 @@ vi.mock('@tauri-apps/api/path', () => ({
 vi.mock('@tauri-apps/plugin-fs', () => ({
     open: openMock,
     readDir: readDirMock,
-    readTextFileLines: readTextFileLinesMock,
     stat: statMock,
 }));
 
@@ -35,15 +34,10 @@ vi.mock('tauri-plugin-fs-pro-api', () => ({
 
 describe('user reads file contents and approvals in their own language', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.resetAllMocks();
         setLocale('zh-CN');
         readDirMock.mockResolvedValue([]);
-        readTextFileLinesMock.mockResolvedValue((async function* () {})());
         statMock.mockResolvedValue({ isDirectory: false, size: 0 });
-        openMock.mockResolvedValue({
-            close: vi.fn(),
-            read: vi.fn(async () => 0),
-        });
     });
 
     it('user reads the file read approval request in English', async () => {
@@ -103,28 +97,15 @@ describe('user reads file contents and approvals in their own language', () => {
     it('user reads text pagination and offset errors in English', async () => {
         setLocale('en-US');
         statMock.mockResolvedValue({ isDirectory: false, size: 12 });
-        openMock.mockResolvedValue({
-            close: vi.fn(),
-            read: vi.fn(async () => 0),
-        });
-        readTextFileLinesMock.mockResolvedValueOnce(
-            (async function* () {
-                yield 'first';
-                yield 'second';
-            })()
-        );
+        openMock.mockResolvedValueOnce(createReadFileFixture('first\nsecond'));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\notes.txt', limit: 1 },
             createExecutionContext()
         );
-        expect(result.result).toContain('(Showing lines 1-1 of 2. Use offset=2 to continue.)');
+        expect(result.result).toContain('(Showing lines 1-1. Use offset=2 to continue.)');
 
-        readTextFileLinesMock.mockResolvedValueOnce(
-            (async function* () {
-                yield 'only';
-            })()
-        );
+        openMock.mockResolvedValueOnce(createReadFileFixture('only'));
         await expect(
             executeReadFile({ filePath: 'C:\\tmp\\notes.txt', offset: 3 }, createExecutionContext())
         ).rejects.toThrow('Offset 3 is out of range for this file (1 lines)');
@@ -145,11 +126,6 @@ describe('user reads file contents and approvals in their own language', () => {
             executeReadFile({ filePath: 'C:\\tmp\\archive.bin' }, createExecutionContext())
         ).rejects.toThrow('Cannot read binary file: C:\\tmp\\archive.bin');
 
-        readTextFileLinesMock.mockResolvedValueOnce(
-            (async function* () {
-                yield 'line';
-            })()
-        );
         const aborted = new AbortController();
         aborted.abort();
         await expect(

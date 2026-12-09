@@ -23,13 +23,14 @@
 
     /** Shared palette with the trend chart and the composition rings. */
     const SERIES = [
-        'rgb(63 63 70)',
-        'rgb(14 165 233)',
-        'rgb(16 185 129)',
-        'rgb(245 158 11)',
-        'rgb(139 92 246)',
+        'var(--color-chart-1)',
+        'var(--color-chart-2)',
+        'var(--color-chart-3)',
+        'var(--color-chart-4)',
+        'var(--color-chart-5)',
+        'var(--color-chart-6)',
     ];
-    const OTHER_COLOR = 'rgb(212 212 212)';
+    const OTHER_COLOR = 'var(--color-chart-other)';
 
     /** Strip the prefix for readability; the full name stays in the title. */
     function displayName(name: string): string {
@@ -127,23 +128,23 @@
                 <div
                     v-for="index in 4"
                     :key="index"
-                    class="flex flex-col gap-1 rounded-control bg-neutral-50/80 px-4 py-3"
+                    class="flex flex-col gap-1 rounded-control bg-metric-surface/80 px-4 py-3"
                 >
-                    <div class="h-3 w-14 animate-pulse rounded bg-neutral-200/70" />
-                    <div class="h-5 w-16 animate-pulse rounded bg-neutral-200/70" />
+                    <div class="h-3 w-14 animate-pulse rounded-xs bg-surface-selected" />
+                    <div class="h-5 w-16 animate-pulse rounded-xs bg-surface-selected" />
                 </div>
             </div>
             <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                <div v-for="index in 2" :key="index" class="rounded-[11px] bg-neutral-50/80 p-4">
+                <div v-for="index in 2" :key="index" class="rounded-card bg-metric-surface/80 p-4">
                     <div class="flex items-center gap-6">
                         <div
-                            class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-neutral-200/60"
+                            class="h-40 w-40 shrink-0 animate-pulse rounded-full bg-surface-selected"
                         />
                         <div class="flex-1 space-y-2">
                             <div
                                 v-for="line in 4"
                                 :key="line"
-                                class="h-3 animate-pulse rounded bg-neutral-200/60"
+                                class="h-3 animate-pulse rounded-xs bg-surface-selected"
                             />
                         </div>
                     </div>
@@ -153,42 +154,42 @@
 
         <div
             v-else-if="stats.totalCount === 0"
-            class="rounded-[11px] bg-neutral-50/80 px-5 py-10 text-center"
+            class="rounded-card bg-metric-surface/80 px-5 py-10 text-center"
         >
-            <span class="text-xs text-neutral-400">{{ t('settings.usage.tools.empty') }}</span>
+            <span class="text-xs text-text-tertiary">{{ t('settings.usage.tools.empty') }}</span>
         </div>
 
         <template v-else>
             <!-- 指标：与首屏同样的独立浅底小卡，不套大卡壳 -->
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div class="flex flex-col gap-0.5 rounded-control bg-neutral-50/80 px-4 py-3">
-                    <span class="text-caption text-neutral-500">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                    <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.total') }}
                     </span>
                     <span
-                        class="font-serif text-subtitle leading-tight font-semibold text-neutral-950 tabular-nums"
+                        class="font-serif text-subtitle leading-tight font-semibold text-text-heading tabular-nums"
                     >
                         {{ formatInt(stats.totalCount) }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-neutral-50/80 px-4 py-3">
-                    <span class="text-caption text-neutral-500">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                    <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.distinct') }}
                     </span>
                     <span
-                        class="font-serif text-subtitle leading-tight font-semibold text-neutral-950 tabular-nums"
+                        class="font-serif text-subtitle leading-tight font-semibold text-text-heading tabular-nums"
                     >
                         {{ formatInt(stats.distinctTools) }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-neutral-50/80 px-4 py-3">
-                    <span class="text-caption text-neutral-500">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                    <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.errorRate') }}
                     </span>
                     <span
                         :class="[
                             'font-serif text-subtitle leading-tight font-semibold tabular-nums',
-                            stats.errorCount > 0 ? 'text-red-600' : 'text-neutral-950',
+                            stats.errorCount > 0 ? 'text-status-danger' : 'text-text-heading',
                         ]"
                     >
                         {{
@@ -198,12 +199,12 @@
                         }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-neutral-50/80 px-4 py-3">
-                    <span class="text-caption text-neutral-500">
+                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                    <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.meanDuration') }}
                     </span>
                     <span
-                        class="font-serif text-subtitle leading-tight font-semibold text-neutral-950 tabular-nums"
+                        class="font-serif text-subtitle leading-tight font-semibold text-text-heading tabular-nums"
                     >
                         {{ formatDuration(stats.meanDurationMs) }}
                     </span>
@@ -220,7 +221,7 @@
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.callsTitle') }}
                     </h3>
-                    <div class="rounded-[11px] bg-neutral-50/80 p-4">
+                    <div class="rounded-card bg-metric-surface/80 p-4">
                         <DonutChart
                             :data="callData"
                             :total-label="t('settings.usage.tools.total')"
@@ -235,7 +236,7 @@
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.timeTitle') }}
                     </h3>
-                    <div class="rounded-[11px] bg-neutral-50/80 p-4">
+                    <div class="rounded-card bg-metric-surface/80 p-4">
                         <DonutChart
                             :data="timeData"
                             :total-label="t('settings.usage.tools.timeTotal')"
@@ -247,7 +248,7 @@
                 </section>
             </div>
 
-            <p v-if="hasOther" class="text-caption text-neutral-400">
+            <p v-if="hasOther" class="text-caption text-text-tertiary">
                 {{ t('settings.usage.tools.more', { count: hidden.length }) }}
             </p>
         </template>

@@ -1,0 +1,93 @@
+/* Important layered rules outrank renderer and generated-content skins. */
+@layer touchai-scrollbars {
+    /* One skin for native scrollports, including portals, editable fields and renderer output.
+     * The opacity belongs to each scroll owner, never to its descendants. */
+    * {
+        --touchai-scrollbar-opacity: 0;
+        scrollbar-width: thin !important;
+        scrollbar-color: color-mix(
+                in srgb,
+                var(--color-scrollbar-thumb) calc(var(--touchai-scrollbar-opacity) * 100%),
+                transparent
+            )
+            transparent !important;
+    }
+
+    @supports selector(::-webkit-scrollbar) {
+        * {
+            /* Non-auto standard properties override WebKit's precise geometry. */
+            scrollbar-width: auto !important;
+            scrollbar-color: auto !important;
+        }
+
+        *::-webkit-scrollbar {
+            display: block !important;
+            width: var(--spacing-scrollbar-hit) !important;
+            height: var(--spacing-scrollbar-hit) !important;
+            background: transparent !important;
+        }
+
+        *::-webkit-scrollbar-track {
+            margin: var(--spacing-scrollbar-thumb) !important;
+            background: transparent !important;
+        }
+
+        *::-webkit-scrollbar-thumb {
+            border: var(--spacing-scrollbar-inset) solid transparent !important;
+            border-radius: var(--radius-control) !important;
+            background: color-mix(
+                in srgb,
+                var(--color-scrollbar-thumb) calc(var(--touchai-scrollbar-opacity) * 100%),
+                transparent
+            ) !important;
+            background-clip: padding-box !important;
+        }
+
+        @media (hover: hover) {
+            *::-webkit-scrollbar-thumb:hover,
+            *::-webkit-scrollbar-thumb:active {
+                background-color: color-mix(
+                    in srgb,
+                    var(--color-scrollbar-thumb-hover) calc(var(--touchai-scrollbar-opacity) * 100%),
+                    transparent
+                ) !important;
+            }
+        }
+
+        *::-webkit-scrollbar-button {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
+        *::-webkit-scrollbar-corner {
+            background: transparent !important;
+        }
+    }
+
+    @media (forced-colors: active) {
+        * {
+            scrollbar-color: auto !important;
+        }
+        *::-webkit-scrollbar-thumb,
+        *::-webkit-scrollbar-thumb:hover,
+        *::-webkit-scrollbar-thumb:active {
+            background-color: CanvasText !important;
+        }
+    }
+
+    /* The conversation uses its message rail instead of an outer scrollbar.
+     * Auto-sized widget documents also opt out so their shell reserves no gutter.
+     * Only the marked scrollport opts out; nested code, tables and tool output keep
+     * their own thumbs. */
+    [data-scrollbar='hidden'] {
+        scrollbar-width: none !important;
+        scrollbar-gutter: auto !important;
+    }
+
+    [data-scrollbar='hidden']::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+}

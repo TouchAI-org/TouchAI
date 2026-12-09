@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user sees a list row > user sees an actionable row rendered as a button by default 1`] = `
+[
+  "flex",
+  "focus-visible:bg-row-selected",
+  "focus-visible:underline",
+  "font-serif",
+  "gap-2",
+  "hover:bg-row-hover",
+  "items-start",
+  "min-w-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-left",
+  "transition-colors",
+  "underline-offset-4",
+  "w-full",
+]
+`;
+
+exports[`user sees a list row > user sees state=active keep a stable class list 1`] = `
+[
+  "bg-row-active",
+  "flex",
+  "focus-visible:bg-row-selected",
+  "focus-visible:underline",
+  "font-serif",
+  "gap-2",
+  "items-start",
+  "min-w-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-left",
+  "transition-colors",
+  "underline-offset-4",
+  "w-full",
+]
+`;
+
+exports[`user sees a list row > user sees state=default keep a stable class list 1`] = `
+[
+  "flex",
+  "focus-visible:bg-row-selected",
+  "focus-visible:underline",
+  "font-serif",
+  "gap-2",
+  "hover:bg-row-hover",
+  "items-start",
+  "min-w-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-left",
+  "transition-colors",
+  "underline-offset-4",
+  "w-full",
+]
+`;
+
+exports[`user sees a list row > user sees state=selected keep a stable class list 1`] = `
+[
+  "bg-row-selected",
+  "flex",
+  "focus-visible:bg-row-selected",
+  "focus-visible:underline",
+  "font-serif",
+  "gap-2",
+  "items-start",
+  "min-w-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "text-left",
+  "transition-colors",
+  "underline-offset-4",
+  "w-full",
+]
+`;

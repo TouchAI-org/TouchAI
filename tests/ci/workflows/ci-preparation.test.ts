@@ -309,6 +309,7 @@ describe('user runs desktop E2E from one freshly built application', () => {
             'conversation-scroll.e2e.js',
             'search-smoke.e2e.js',
             'file-reference.e2e.js',
+            'attachment-preview.e2e.js',
             'search-text-layout.e2e.js',
             'settings-smoke.e2e.js',
             'privacy-hover.e2e.js',
@@ -320,7 +321,10 @@ describe('user runs desktop E2E from one freshly built application', () => {
             'queue-recovery.e2e.js',
             'agent-core.e2e.js',
             'agent-tools.e2e.js',
+            'model-setup.e2e.js',
             'data-management.e2e.js',
+            'data-management-integrity.e2e.js',
+            'data-management-interactions.e2e.js',
         ]);
         expect(wdio).toContain('autoSaveBaseline: updateVisualBaselines');
         expect(wdio).toContain('compareOptions');

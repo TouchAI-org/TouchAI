@@ -1,24 +1,25 @@
 <script setup lang="ts">
     import SettingsRow from '@components/SettingsRow.vue';
+    import StatusDialog from '@components/StatusDialog.vue';
     import { Button } from '@components/ui/button';
     import { Switch } from '@components/ui/switch';
-    import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
-    import { computed, onMounted, onUnmounted, ref } from 'vue';
+    import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import {
         type DiagnosticBundlePreview,
         useDiagnosticsAdminApi,
     } from '@/app/api/windows/presentation';
-    import { t } from '@/i18n';
+    import { type MessageKey, t } from '@/i18n';
 
     defineOptions({
         name: 'SettingsDiagnosticsSection',
     });
+    const props = defineProps<{ refreshToken?: number }>();
 
     const diagnostics = useDiagnosticsAdminApi();
-    const alert = useAlert();
+    const feedback = ref<{ message: MessageKey; status: 'success' | 'error' } | null>(null);
     const { confirm } = useConfirm();
     const enabled = ref(false);
     const expiresAtMs = ref(0);
@@ -52,6 +53,11 @@
         }
     }
 
+    watch(
+        () => props.refreshToken,
+        () => void loadStatus()
+    );
+
     async function toggleDiagnosticMode(nextEnabled: boolean) {
         enabled.value = nextEnabled;
         try {
@@ -62,7 +68,8 @@
         } catch (error) {
             enabled.value = !nextEnabled;
             log.error('[Diagnostics] Failed to change diagnostic mode:', error);
-            alert.error(t('settings.diagnostics.modeFailed'));
+            if (!unmounted)
+                feedback.value = { message: 'settings.diagnostics.modeFailed', status: 'error' };
         }
     }
 
@@ -82,21 +89,17 @@
             if (!confirmed) return;
 
             if (!(await diagnostics.exportWithPicker())) return;
-            alert.success(t('settings.diagnostics.exportSuccess'));
+            if (!unmounted)
+                feedback.value = {
+                    message: 'settings.diagnostics.exportSuccess',
+                    status: 'success',
+                };
         } catch (error) {
             log.error('[Diagnostics] Failed to export bundle:', error);
-            alert.error(t('settings.diagnostics.exportFailed'));
+            if (!unmounted)
+                feedback.value = { message: 'settings.diagnostics.exportFailed', status: 'error' };
         } finally {
             exporting.value = false;
-        }
-    }
-
-    async function dismissCrashes() {
-        try {
-            await diagnostics.dismissCrashes();
-            await refreshPreview();
-        } catch (error) {
-            log.error('[Diagnostics] Failed to dismiss crash records:', error);
         }
     }
 
@@ -154,7 +157,7 @@
                 :label="t('settings.diagnostics.exportBundle')"
             >
                 <Button
-                    variant="strong"
+                    variant="outline-neutral"
                     class="ml-auto"
                     data-testid="settings-diagnostics-export"
                     :disabled="exporting"
@@ -178,11 +181,18 @@
                     <span class="text-xs text-text-tertiary">
                         {{ t('settings.diagnostics.crashRecordsCount', { count: crashCount }) }}
                     </span>
-                    <Button variant="outline-neutral" @click="dismissCrashes">
-                        {{ t('settings.diagnostics.dismissCrashes') }}
-                    </Button>
                 </div>
             </SettingsRow>
         </div>
+        <StatusDialog
+            v-if="feedback"
+            :title="t('settings.diagnostics.title')"
+            :message="t(feedback.message)"
+            :status="feedback.status"
+            dismissible
+            :action-label="t('window.close')"
+            @action="feedback = null"
+            @dismiss="feedback = null"
+        />
     </section>
 </template>

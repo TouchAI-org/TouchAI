@@ -41,7 +41,7 @@ describe('user sees an attachment tag', () => {
 
         expect(wrapper.attributes('data-no-i18n')).toBe('true');
         expect(wrapper.attributes('translate')).toBe('no');
-        expect(wrapper.attributes('title')).toBe('设置说明文件.txt');
+        expect(wrapper.attributes('aria-description')).toBe('设置说明文件.txt');
 
         expect(wrapper.text()).toBe('设置说明文件.txt');
     });
@@ -63,6 +63,7 @@ describe('user sees an attachment tag', () => {
         expect(image.attributes('alt')).toBe('关闭按钮截图.png');
         expect(image.attributes('data-no-i18n')).toBe('true');
         expect(image.attributes('translate')).toBe('no');
+        expect(wrapper.find('[data-tag-close]').exists()).toBe(false);
     });
 
     it('user sees unsupported attachment tooltip suffix in English while preserving filename payload', () => {
@@ -80,7 +81,7 @@ describe('user sees an attachment tag', () => {
             },
         });
 
-        expect(wrapper.attributes('title')).toBe(
+        expect(wrapper.attributes('aria-description')).toBe(
             '设置截图.png (current model does not support images)'
         );
     });

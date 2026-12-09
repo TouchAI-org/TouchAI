@@ -22,10 +22,10 @@ export function transportRequest(
     };
 }
 
-function nextChunk(
-    iterator: AsyncIterator<AiStreamChunk>,
+export function awaitWithCancellation<T>(
+    action: () => PromiseLike<T>,
     signal: AbortSignal
-): Promise<IteratorResult<AiStreamChunk>> {
+): Promise<T> {
     throwIfCancelled(signal);
     return new Promise((resolve, reject) => {
         const abort = () => {
@@ -34,7 +34,10 @@ function nextChunk(
         };
         signal.addEventListener('abort', abort, { once: true });
         Promise.resolve()
-            .then(() => iterator.next())
+            .then(() => {
+                throwIfCancelled(signal);
+                return action();
+            })
             .then(resolve, reject)
             .finally(() => signal.removeEventListener('abort', abort));
     });
@@ -47,7 +50,7 @@ export async function* consumeStream(
     const iterator = source[Symbol.asyncIterator]();
     try {
         while (true) {
-            const result = await nextChunk(iterator, signal);
+            const result = await awaitWithCancellation(() => iterator.next(), signal);
             throwIfCancelled(signal);
             if (result.done) return;
             yield result.value;

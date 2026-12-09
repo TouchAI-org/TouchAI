@@ -169,4 +169,50 @@ describe('given an atomic Desktop persistence barrier rejects a storage write', 
         ).toEqual({ count: 0 });
         expect(state(database)?.turnStatus).toBe('streaming');
     });
+
+    it('user keeps unrelated output intact when a tool result has the wrong call record', async () => {
+        const { database, projector, checkpoint } = fixture();
+        await projector.recordTurnStart(checkpoint);
+        const messageId = await projector.persistToolCallMessage([
+            { type: 'text', content: 'assistant output' },
+        ]);
+        const textPartId = Number(
+            database
+                .prepare("SELECT id FROM message_parts WHERE message_id = ? AND type = 'text'")
+                .get(messageId)?.id
+        );
+
+        await expect(
+            projector.persistToolResult({
+                result: 'result for a different part',
+                toolCallId: 'fixture-call',
+                toolCallPartId: textPartId,
+                toolCallMessageId: messageId,
+            })
+        ).rejects.toThrow('TOOL_RESULT_TARGET_MISSING');
+        expect(
+            database.prepare('SELECT content, data FROM message_parts WHERE id = ?').get(textPartId)
+        ).toEqual({ content: 'assistant output', data: '{}' });
+    });
+
+    it('user keeps the previous recovery point when saving a tool checkpoint fails, then can save it', async () => {
+        const { database, projector, checkpoint } = fixture();
+        await projector.recordTurnStart(checkpoint);
+        const savedIteration = () =>
+            database
+                .prepare(
+                    "SELECT json_extract(checkpoint_json, '$.iteration') AS iteration FROM session_turn_attempts"
+                )
+                .get()?.iteration;
+        const afterTool = { ...checkpoint, iteration: 1 };
+
+        database.exec(`CREATE TEMP TRIGGER reject_checkpoint BEFORE UPDATE OF checkpoint_json
+            ON session_turn_attempts BEGIN SELECT RAISE(ABORT, 'fixture checkpoint failure'); END;`);
+        await expect(projector.persistCheckpoint(afterTool)).rejects.toThrow();
+        expect(savedIteration()).toBe(0);
+
+        database.exec('DROP TRIGGER reject_checkpoint');
+        await projector.persistCheckpoint(afterTool);
+        expect(savedIteration()).toBe(1);
+    });
 });

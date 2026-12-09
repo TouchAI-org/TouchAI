@@ -2,13 +2,17 @@ import { createAgent } from '@touchai/agent-core';
 import type { AgentEvent, AgentHost, AgentStartInput } from '@touchai/agent-core/contracts';
 
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
+import type { ModelOperationsApi } from '@/app/api/models/operations';
 import type { PrivacyApi } from '@/app/api/privacy';
+import type { ToolSettingsApi } from '@/app/api/settings/tools';
 import { createAgentAnalytics } from '@/app/workflows/agent/analytics';
+import { createAssistantImageResolver } from '@/app/workflows/agent/assistantMedia';
 import { createAgentHistoryQueries } from '@/app/workflows/agent/history';
 import { createMainAgentWorkflow } from '@/app/workflows/agent/host';
 import { createTaskModelBindings } from '@/app/workflows/agent/modelBindings';
 import { createTaskStatusPublisher } from '@/app/workflows/agent/notifications';
 import { createMainTaskObservations } from '@/app/workflows/agent/observations';
+import { createOperationPrivacy } from '@/app/workflows/agent/operationPrivacy';
 import { tt } from '@/i18n';
 import { createAgentSessions } from '@/modules/agent';
 import type {
@@ -17,12 +21,24 @@ import type {
     StartSessionTaskOptions,
 } from '@/modules/agent/contracts';
 import type { AnalyticsSink } from '@/modules/analytics';
+import {
+    previewOriginalImage,
+    publishOriginalImage,
+    saveOriginalImage,
+} from '@/modules/attachments';
+import {
+    createOperationRunner,
+    type ModelPurposeSettings,
+    readConnectionState,
+} from '@/modules/models';
 import { createModelSelection } from '@/modules/models';
-import { EventTriggerRegistry, TaskScheduler } from '@/modules/scheduler';
 import type { SettingsApi } from '@/modules/settings/public';
 import { readMcpServerNames } from '@/modules/tools';
+import { recordOperationUsage } from '@/modules/usage';
 import { log } from '@/platform/diagnostics';
+import { acquireStorageActivity, retainStoragePaths } from '@/platform/native/storageActivity';
 import { requireMainExecutionHost } from '@/platform/windows/execution';
+import { combineAbortSignals } from '@/utils/abort';
 
 import { assembleDataManagement } from './dataManagement';
 import { assembleModels } from './models';
@@ -106,13 +122,43 @@ export function assembleAgentHost(input: MainAgentAssembly) {
 /** Production assembly. The bootstrap path and every session command use this same host. */
 export function assembleDesktopMainAgent(input: {
     privacy: PrivacyApi;
+    modelPurposes: ModelPurposeSettings;
     analytics: AnalyticsSink;
     beforeStart(): Promise<void>;
     settings: Pick<SettingsApi, 'initialize' | 'readEffectiveValue' | 'mutate'>;
+    toolSettings: Pick<ToolSettingsApi, 'getBashShellPreference'>;
 }) {
     requireMainExecutionHost();
-    const dataManagement = assembleDataManagement();
-    const connections = assembleModels();
+    const connections = assembleModels(undefined, createAssistantImageResolver(input.privacy));
+    const lifetime = new AbortController();
+    const runner = createOperationRunner({
+        models: connections,
+        readConnection: readConnectionState,
+        binding: input.modelPurposes.read,
+        protect: createOperationPrivacy(input.privacy),
+        record: recordOperationUsage,
+        warn: () => log.warn('[Models] Could not record operation usage'),
+    });
+    const operations = Object.freeze<ModelOperationsApi>({
+        decision: runner.decision,
+        embedding: runner.embedding,
+        rerank: runner.rerank,
+        async image(options) {
+            const { signal, dispose } = combineAbortSignals([options.signal, lifetime.signal]);
+            try {
+                const { images, ...result } = await runner.image({ ...options, signal });
+                const originals = [];
+                for (const image of images)
+                    originals.push(await publishOriginalImage(image, signal));
+                signal.throwIfAborted();
+                return { ...result, images: originals };
+            } finally {
+                dispose();
+            }
+        },
+        preview: previewOriginalImage,
+        saveOriginal: saveOriginalImage,
+    });
     const bindings = createTaskModelBindings({ selection: createModelSelection(), connections });
     const settings = Object.freeze({
         initialize: input.settings.initialize.bind(input.settings),
@@ -120,6 +166,7 @@ export function assembleDesktopMainAgent(input: {
         mutate: input.settings.mutate.bind(input.settings),
     });
     const tools = assembleMainTools({
+        getBashShellPreference: input.toolSettings.getBashShellPreference.bind(input.toolSettings),
         models: { resolve: bindings.resolveTarget, isAvailable: bindings.isAvailable },
         settings: {
             async read(key) {
@@ -154,6 +201,7 @@ export function assembleDesktopMainAgent(input: {
         disposeModels: bindings.dispose,
         tools: tools.tools,
         sessions: {
+            storage: { acquire: acquireStorageActivity, retain: retainStoragePaths },
             beforeStart: input.beforeStart,
             loadHistory: async (sessionId) => (await queries.loadSession(sessionId)).history,
             messages: {
@@ -179,15 +227,7 @@ export function assembleDesktopMainAgent(input: {
         releaseActivity: tools.computer.endActivity,
     });
     const assembly = assembleAgentHost(workflow);
-    const events = new EventTriggerRegistry(log.warn);
-    const scheduler = new TaskScheduler({
-        diagnostics: log,
-        listen: events.setupEventTrigger.bind(events),
-        run: async (request) => {
-            const task = await assembly.sessions.startBackgroundTask(request);
-            await task.completion;
-        },
-    });
+    const dataManagement = assembleDataManagement(assembly.sessions);
     return Object.freeze({
         sessions: assembly.sessions,
         queries,
@@ -216,7 +256,7 @@ export function assembleDesktopMainAgent(input: {
             loadRecordingDirectory: tools.computer.loadRecordingDirectory,
             saveRecordingDirectory: tools.computer.saveRecordingDirectory,
         }),
-        scheduler,
+        operations,
         discoverModels: connections.discoverModels,
         modelAdministration: connections.administration,
         metadata: connections.metadata,
@@ -231,9 +271,10 @@ export function assembleDesktopMainAgent(input: {
         prewarmBash: tools.prewarmBash,
         async dispose() {
             // Close configuration admission before waiting for active tasks and native effects.
+            lifetime.abort();
+            runner.dispose();
             void connections.administration.dispose();
             void dataManagement.dispose();
-            scheduler.dispose();
             try {
                 await assembly.dispose();
             } finally {

@@ -8,13 +8,19 @@
  * 本文件只保留核心生命周期、消息管理和跨子关注点的编排逻辑。
  */
 
-import type { PendingToolApproval, SessionMessage, ToolApprovalInfo } from '../contracts/history';
+import type {
+    PendingToolApproval,
+    SessionMessage,
+    TextMessagePart,
+    ToolApprovalInfo,
+} from '../contracts/history';
 import { cloneInputHistorySnapshot, createInputHistorySnapshot } from '../contracts/history';
 import type { ProjectionTaskEvent } from '../contracts/observation';
 import type {
     AgentPresentationChunk,
     AgentPresentationMessages,
     AgentPresentationTools,
+    AiTextPhase,
     PresentedTextAppend,
     ToolApprovalDecisionRequest,
     ToolEvent,
@@ -63,6 +69,11 @@ export class SessionTaskProjection {
     private reasoning = '';
     private activeAssistantMessageId: string | null = null;
     private lastCheckpointPresentation: CheckpointPresentation | null = null;
+    private runStartedAt?: number;
+    private currentTextPhase?: AiTextPhase;
+    private activeTextPartId?: string;
+    private textBlockOpen = false;
+    private readonly runMessageIds = new Set<string>();
 
     private readonly widgets: ProjectionWidgets;
     private readonly userPrompts = new ProjectionUserPrompts();
@@ -89,6 +100,8 @@ export class SessionTaskProjection {
         inputSnapshot?: StartSessionTaskOptions['inputSnapshot'],
         userMessageId?: string
     ): void {
+        this.runStartedAt = Date.now();
+        this.runMessageIds.clear();
         this.snapshot.sessionHistory = cloneValue(history);
         const snapshotAttachments = inputSnapshot?.attachments ?? attachments ?? [];
         const userInputSnapshot = createInputHistorySnapshot({
@@ -124,10 +137,6 @@ export class SessionTaskProjection {
         this.snapshot.modelSwitchCount = switches;
         this.touch();
         this.publish();
-    }
-
-    getPendingToolApproval(): PendingToolApproval | null {
-        return this.decisions.pendingApproval;
     }
 
     /**
@@ -185,10 +194,6 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    getPendingUserQuestionView(): PendingUserQuestionView | null {
-        return this.decisions.pendingQuestion;
-    }
-
     observeApproval(display: PendingToolApproval, payload: ToolApprovalDecisionRequest): void {
         this.decisions.recordApproval(display);
         this.renderApproval(display, payload);
@@ -209,18 +214,6 @@ export class SessionTaskProjection {
 
     clearPendingApprovals(reason = this.messages.tt('请求已取消')): void {
         this.applyInteractionSettlements(this.decisions.clear(), reason);
-        this.syncPendingApprovalState();
-        this.touch();
-        this.publish();
-    }
-
-    /** 把一次交互释放（重试/终态/取消）同步到审批卡片与快照。 */
-    syncInteractionRelease(release: InteractionRelease, reason: string): void {
-        if (release.approvals.length === 0 && release.questionCallIds.length === 0) {
-            return;
-        }
-
-        this.applyInteractionSettlements(release, reason);
         this.syncPendingApprovalState();
         this.touch();
         this.publish();
@@ -251,10 +244,47 @@ export class SessionTaskProjection {
         if (!part.content.trim()) message.parts.pop();
     }
 
+    private closeTextBlock(): void {
+        this.currentTextPhase = undefined;
+        this.activeTextPartId = undefined;
+        this.textBlockOpen = false;
+    }
+
+    private appendText(part: TextMessagePart, content: string): void {
+        const offset = part.content.length;
+        part.content += content;
+        this.onTextAppended?.({ partId: part.id, offset, content });
+    }
+
+    private pushTextPart(message: SessionMessage, content: string): void {
+        const part = createTextPart(content, this.currentTextPhase);
+        this.activeTextPartId = part.id;
+        message.parts.push(part);
+        this.onTextAppended?.({ partId: part.id, offset: 0, content });
+    }
+
     private clearPendingCompaction(message: SessionMessage): void {
         message.parts = message.parts.filter(
             (part) => part.type !== 'context_compaction' || part.state !== 'compacting'
         );
+    }
+
+    private freezeRunDuration(message: SessionMessage, durationMs?: number): void {
+        if (message.runDurationMs !== undefined) {
+            return;
+        }
+        message.runDurationMs = Math.max(
+            0,
+            durationMs ?? Date.now() - (message.runStartedAt ?? message.timestamp)
+        );
+    }
+
+    private settleRunMessages(status: 'completed' | 'failed' | 'cancelled'): void {
+        for (const message of this.snapshot.sessionHistory) {
+            if (this.runMessageIds.has(message.id) && message.runStatus === 'running') {
+                message.runStatus = status;
+            }
+        }
     }
 
     private handleCompaction(
@@ -316,12 +346,24 @@ export class SessionTaskProjection {
         // The retry text describes the wait, not the answer; the next attempt's output replaces it.
         assistantMessage.statusText = undefined;
 
+        if (chunk.asset) {
+            // Split visible text at media without losing the provider's open-block phase.
+            this.activeTextPartId = undefined;
+            this.finishReasoningPart(assistantMessage);
+            assistantMessage.parts.push({
+                id: crypto.randomUUID(),
+                type: 'image',
+                asset: chunk.asset.reference,
+            });
+        }
         if (chunk.reasoningState === 'start') {
+            this.closeTextBlock();
             this.finishReasoningPart(assistantMessage);
             assistantMessage.parts.push(createReasoningPart('', true));
         }
 
         if (chunk.reasoning) {
+            this.closeTextBlock();
             this.reasoning += chunk.reasoning;
             assistantMessage.reasoning = this.reasoning;
             const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
@@ -342,35 +384,61 @@ export class SessionTaskProjection {
             this.finishReasoningPart(assistantMessage);
         }
 
+        if (chunk.textState === 'start') {
+            this.currentTextPhase = chunk.textPhase;
+            this.activeTextPartId = undefined;
+            this.textBlockOpen = true;
+        }
+
         if (chunk.content) {
             this.response += chunk.content;
             assistantMessage.content = this.response;
-            const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
-            if (lastPart && lastPart.type === 'text') {
-                const offset = lastPart.content.length;
-                lastPart.content += chunk.content;
-                this.onTextAppended?.({ partId: lastPart.id, offset, content: chunk.content });
+            if (this.textBlockOpen) {
+                const activePart = assistantMessage.parts.find(
+                    (candidate) => candidate.id === this.activeTextPartId
+                );
+                if (activePart?.type === 'text') {
+                    this.appendText(activePart, chunk.content);
+                } else {
+                    this.pushTextPart(assistantMessage, chunk.content);
+                }
             } else {
-                const part = createTextPart(chunk.content);
-                assistantMessage.parts.push(part);
-                this.onTextAppended?.({ partId: part.id, offset: 0, content: chunk.content });
+                const lastPart = assistantMessage.parts[assistantMessage.parts.length - 1];
+                if (lastPart?.type === 'text') {
+                    this.activeTextPartId = lastPart.id;
+                    if (this.currentTextPhase && !lastPart.phase) {
+                        lastPart.phase = this.currentTextPhase;
+                    }
+                    this.appendText(lastPart, chunk.content);
+                } else {
+                    this.pushTextPart(assistantMessage, chunk.content);
+                }
             }
         }
 
+        if (chunk.textState === 'end') {
+            const part = assistantMessage.parts.find(
+                (candidate) => candidate.id === this.activeTextPartId
+            );
+            if (chunk.textPhase && part?.type === 'text' && !part.phase) {
+                part.phase = chunk.textPhase;
+            }
+            this.closeTextBlock();
+        }
+
         if (chunk.toolEvent) {
+            this.closeTextBlock();
             this.handleToolEvent(assistantMessage, chunk.toolEvent);
+        }
+        if (chunk.done) {
+            this.closeTextBlock();
         }
 
         this.touch();
         this.publish();
     }
 
-    /**
-     * 把已在工具边界投递的插队消息从待发送区转成普通用户消息。
-     *
-     * 当前 assistant 气泡先收口，用户消息插在它和下一段 assistant 输出之间；
-     * 随后的模型增量会进入新的流式气泡。
-     */
+    /** Delivered steering stays inside the current reply, at the tool boundary. */
     deliverPendingUserMessages(messages: DeliveredPendingUserMessage[]): void {
         if (messages.length === 0) {
             return;
@@ -389,15 +457,11 @@ export class SessionTaskProjection {
             (message) => !deliveredIds.has(message.id)
         );
 
-        const assistantMessage = this.getActiveAssistantMessage();
-        if (assistantMessage) {
-            this.clearPendingCompaction(assistantMessage);
-            this.finishReasoningPart(assistantMessage);
-            assistantMessage.isStreaming = false;
-            if (!this.hasVisibleAssistantContent(assistantMessage)) {
-                this.removeSessionMessageById(assistantMessage.id);
-            }
-        }
+        const assistantMessage =
+            this.getActiveAssistantMessage() ?? this.createStreamingAssistantMessage();
+        this.clearPendingCompaction(assistantMessage);
+        this.finishReasoningPart(assistantMessage);
+        this.closeTextBlock();
 
         for (const message of deliveredMessages) {
             const snapshot = createInputHistorySnapshot({
@@ -407,23 +471,19 @@ export class SessionTaskProjection {
                 excludeFromHistory: message.inputSnapshot?.excludeFromHistory,
                 skills: message.inputSnapshot?.skills,
             });
-            this.snapshot.sessionHistory.push({
+            assistantMessage.parts.push({
+                type: 'user_message',
                 id: message.id,
                 sourceMessageId: message.sourceMessageId,
-                role: 'user',
                 content: message.prompt,
                 attachments: message.attachments.length
                     ? cloneValue(message.attachments)
                     : undefined,
                 inputSnapshot: cloneInputHistorySnapshot(snapshot) ?? undefined,
-                parts: [],
-                timestamp: Date.now(),
+                timestamp: message.timestamp ?? Date.now(),
             });
         }
 
-        this.response = '';
-        this.reasoning = '';
-        this.createStreamingAssistantMessage();
         this.touch();
         this.publish();
     }
@@ -451,22 +511,24 @@ export class SessionTaskProjection {
         this.publish();
     }
 
-    markCompleted(): void {
+    markCompleted(durationMs?: number): void {
         const assistantMessage = this.getActiveAssistantMessage();
         if (assistantMessage) {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
             assistantMessage.isStreaming = false;
             assistantMessage.statusText = undefined;
+            this.freezeRunDuration(assistantMessage, durationMs);
         }
 
         this.snapshot.status = 'completed';
+        this.settleRunMessages('completed');
         this.syncPendingApprovalState();
         this.touch();
         this.publish();
     }
 
-    markFailed(errorMessage: string, displayMessage = errorMessage): void {
+    markFailed(errorMessage: string, displayMessage = errorMessage, durationMs?: number): void {
         const statusText = this.messages.tt('请求失败: {error}', { error: displayMessage });
         let shouldCreateStandaloneStatus = true;
         const assistantMessage = this.getActiveAssistantMessage();
@@ -477,6 +539,7 @@ export class SessionTaskProjection {
             if (shouldKeepAssistantMessage) {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, statusText);
+                this.freezeRunDuration(assistantMessage, durationMs);
                 shouldCreateStandaloneStatus = false;
             } else {
                 this.removeSessionMessageById(assistantMessage.id);
@@ -491,13 +554,14 @@ export class SessionTaskProjection {
             );
         }
         this.snapshot.status = 'failed';
+        this.settleRunMessages('failed');
         this.snapshot.error = displayMessage;
         this.syncPendingApprovalState();
         this.touch();
         this.publish();
     }
 
-    markCancelled(): void {
+    markCancelled(durationMs?: number): void {
         const cancellationText = this.messages.tt('请求已取消');
         this.markActiveToolCallsCancelled(cancellationText);
 
@@ -512,6 +576,7 @@ export class SessionTaskProjection {
             } else {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, cancellationText);
+                this.freezeRunDuration(assistantMessage, durationMs);
                 shouldCreateStandaloneStatus = false;
             }
         }
@@ -525,6 +590,7 @@ export class SessionTaskProjection {
         }
 
         this.snapshot.status = 'cancelled';
+        this.settleRunMessages('cancelled');
         this.syncPendingApprovalState();
         this.touch();
         this.publish();
@@ -569,19 +635,19 @@ export class SessionTaskProjection {
         if (event.type === 'task_completed') {
             this.snapshot.turnId = event.turnId;
             this.snapshot.currentModel = event.model;
-            this.markCompleted();
+            this.markCompleted(event.durationMs);
             return;
         }
 
         if (event.type === 'task_failed') {
             this.snapshot.turnId = event.turnId;
-            this.markFailed(event.error, this.messages.errorText(event.error));
+            this.markFailed(event.error, this.messages.errorText(event.error), event.durationMs);
             return;
         }
 
         if (event.type === 'task_cancelled') {
             this.snapshot.turnId = event.turnId;
-            this.markCancelled();
+            this.markCancelled(event.durationMs);
         }
     }
 
@@ -605,10 +671,13 @@ export class SessionTaskProjection {
             content: '',
             parts: [],
             timestamp: Date.now(),
+            runStartedAt: this.runStartedAt,
+            runStatus: 'running',
             isStreaming: true,
         };
 
         this.snapshot.sessionHistory.push(message);
+        this.runMessageIds.add(message.id);
         this.activeAssistantMessageId = message.id;
         return message;
     }
@@ -659,7 +728,9 @@ export class SessionTaskProjection {
         );
 
         return message.parts.some((part) => {
+            if (part.type === 'image') return true;
             if (part.type === 'context_compaction') return part.state === 'compacted';
+            if (part.type === 'user_message') return true;
             if (part.type === 'text' || part.type === 'reasoning') {
                 return !!part.content.trim();
             }
@@ -865,6 +936,8 @@ export class SessionTaskProjection {
         const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
         if (shouldKeepAssistantMessage) {
             assistantMessage.isStreaming = false;
+            assistantMessage.runStatus = 'interrupted';
+            this.freezeRunDuration(assistantMessage);
         } else {
             this.removeSessionMessageById(assistantMessage.id);
         }

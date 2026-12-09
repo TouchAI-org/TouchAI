@@ -20,6 +20,7 @@ export interface AgentPendingDelivery {
     releasePriority(messageIds: readonly string[]): void;
     isClaimCurrent(messageId: string): boolean;
     hasImmediate(): boolean;
+    subscribe?(changed: () => void): () => void;
     flush(): Promise<void>;
     delivered(messages: DeliveredPendingUserMessage[]): void;
     rejected(messageIds: string[]): void;
@@ -49,10 +50,15 @@ export interface AgentSessionExecution {
 
 export interface AgentSessionHost {
     execution: AgentSessionExecution;
+    storage?: {
+        acquire(): Promise<() => Promise<void>>;
+        retain(paths: string[]): Promise<(() => Promise<void>) | null>;
+    };
     pendingMessages?: PendingMessageStore;
     beforeStart(): Promise<void>;
     loadHistory(sessionId: number): Promise<SessionMessage[]>;
     modelSummary(taskId: string, key: string): TaskModelSummary | null;
+    runDurationMs?(taskId: string): number | undefined;
     subscribePresentation(
         taskId: string,
         listener: (chunk: AgentPresentationChunk, attemptToken: string) => void

@@ -9,11 +9,23 @@ import {
 } from '@/modules/tools/builtin/bash/constants';
 import type { BuiltInBashExecutionResponse } from '@/platform/native';
 
-const {
-    tool: bashTool,
-    execute: executeBashTool,
-    approval: createBashApprovalRequest,
-} = createBashToolsFixture();
+let bashTool: ReturnType<typeof createBashToolsFixture>['tool'];
+let executeBashTool: ReturnType<typeof createBashToolsFixture>['execute'];
+let createBashApprovalRequest: ReturnType<typeof createBashToolsFixture>['approval'];
+let parseBashToolConfig: ReturnType<
+    typeof createBashToolsFixture
+>['operations']['parseBashToolConfig'];
+
+beforeEach(() => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows');
+    ({
+        tool: bashTool,
+        execute: executeBashTool,
+        approval: createBashApprovalRequest,
+        operations: { parseBashToolConfig },
+    } = createBashToolsFixture());
+});
 
 vi.mock('@tauri-apps/api/path', () => ({
     desktopDir: vi.fn().mockResolvedValue('C:\\Users\\test\\Desktop'),
@@ -54,6 +66,96 @@ describe('user runs a shell command from the assistant', () => {
         mockBashExecute();
     });
 
+    it('user approves the selected interpreter and receives the Git Bash result', async () => {
+        const args = { command: `printf '%s\\n' 'shell marker'`, shell: 'bash' };
+        const config = {
+            ...DEFAULT_BASH_TOOL_CONFIG,
+            defaultWorkingDirectory: 'D:/project',
+            allowedWorkingDirectories: ['D:/project'],
+        };
+
+        await expect(createBashApprovalRequest(args, config)).resolves.toMatchObject({
+            command: `Git Bash\n${args.command}\nD:/project`,
+        });
+        await expect(
+            createBashApprovalRequest(args, { ...config, approvalMode: 'never' })
+        ).resolves.toBeNull();
+        mockTauriCommand('built_in_tools_execute_bash', (payload: unknown) => {
+            const { request } = payload as { request: Record<string, unknown> };
+            expect(request).toMatchObject({
+                shell: 'bash',
+                command: args.command,
+                workingDirectory: 'D:/project',
+                allowedWorkingDirectories: ['D:/project'],
+            });
+            return { ...MOCK_RESPONSE, shell: 'bash', combinedOutput: 'shell marker' };
+        });
+
+        const result = await executeBashTool(args, config, fakeContext({ approvalGranted: true }));
+
+        expect(result.result).toContain('Shell: bash');
+        expect(result.result).toContain('shell marker');
+    });
+
+    it('user keeps PowerShell approval rules when they explicitly select PowerShell', async () => {
+        const args = { command: 'Write-Output alpha', shell: 'powershell' };
+        const config = { ...DEFAULT_BASH_TOOL_CONFIG, defaultWorkingDirectory: 'D:/project' };
+        await expect(createBashApprovalRequest(args, config)).resolves.toBeNull();
+        await executeBashTool(args, config, fakeContext());
+
+        expect(getLastTauriInvokeCall('built_in_tools_execute_bash')?.payload).toMatchObject({
+            request: { shell: 'powershell', command: args.command },
+        });
+    });
+
+    it('user approves an rg command with full CLI arguments and receives its shell output', async () => {
+        const config = {
+            ...DEFAULT_BASH_TOOL_CONFIG,
+            approvalMode: 'always' as const,
+            defaultWorkingDirectory: 'D:/project',
+            allowedWorkingDirectories: ['D:/project'],
+        };
+        const args = {
+            command: "rg -n -A 3 -g '*.txt' -F -- '-flag; 中字' .",
+            shell: 'bash',
+            reason: 'Find configuration text',
+        };
+        const approval = await createBashApprovalRequest(args, config);
+        expect(approval).toMatchObject({
+            description: args.reason,
+            command: expect.stringContaining(args.command),
+        });
+        expect(approval?.command).toContain('D:/project');
+        expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(0);
+        mockTauriCommand('built_in_tools_execute_bash', {
+            ...MOCK_RESPONSE,
+            shell: 'bash',
+            combinedOutput: 'notes.txt:3:-flag; 中字',
+        });
+
+        const result = await executeBashTool(args, config, fakeContext({ approvalGranted: true }));
+
+        expect(result).toMatchObject({
+            isError: false,
+            result: expect.stringContaining('notes.txt:3:'),
+        });
+        expect(getLastTauriInvokeCall('built_in_tools_execute_bash')?.payload).toMatchObject({
+            request: {
+                command: args.command,
+                shell: 'bash',
+                allowedWorkingDirectories: ['D:/project'],
+                workingDirectory: 'D:/project',
+            },
+        });
+    });
+
+    it('user gets an rg command rejected outside the configured directories before any native execution', async () => {
+        const config = { ...DEFAULT_BASH_TOOL_CONFIG, allowedWorkingDirectories: ['D:/project'] };
+        const args = { command: 'rg -- text .', workingDirectory: 'D:/other' };
+        await expect(executeBashTool(args, config, fakeContext())).rejects.toThrow(/D:\/other/);
+        expect(getTauriInvokeCalls('built_in_tools_execute_bash')).toHaveLength(0);
+    });
+
     it('user sees raw output on when requested', async () => {
         const config = { ...DEFAULT_BASH_TOOL_CONFIG, defaultWorkingDirectory: 'D:/project' };
         await executeBashTool({ command: 'git status', rawOutput: true }, config, fakeContext());
@@ -84,11 +186,10 @@ describe('user runs a shell command from the assistant', () => {
         });
     });
 
-    it('user sees the output compaction choice passed to the shell', async () => {
+    it('user runs a command with compression when no preference is saved', async () => {
         const config = {
-            ...DEFAULT_BASH_TOOL_CONFIG,
+            ...parseBashToolConfig(null),
             defaultWorkingDirectory: 'D:/project',
-            compactOutput: true,
         };
         await executeBashTool({ command: 'dir' }, config, fakeContext());
 
@@ -100,9 +201,8 @@ describe('user runs a shell command from the assistant', () => {
 
     it('user sees output compaction off when the config disables it', async () => {
         const config = {
-            ...DEFAULT_BASH_TOOL_CONFIG,
+            ...parseBashToolConfig('{"compactOutput":false}'),
             defaultWorkingDirectory: 'D:/project',
-            compactOutput: false,
         };
         await executeBashTool({ command: 'dir' }, config, fakeContext());
 
@@ -263,11 +363,10 @@ describe('user runs a shell command from the assistant', () => {
         });
     });
 
-    it('user sees the full request shape with both output options', async () => {
+    it('user can request raw output when compression is enabled by default', async () => {
         const config = {
-            ...DEFAULT_BASH_TOOL_CONFIG,
+            ...parseBashToolConfig(null),
             defaultWorkingDirectory: 'D:/project',
-            compactOutput: true,
             timeoutMs: 20000,
         };
         await executeBashTool(
@@ -281,7 +380,9 @@ describe('user runs a shell command from the assistant', () => {
             request: {
                 executionId: expect.any(String),
                 command: 'git diff',
+                shell: 'powershell',
                 workingDirectory: 'D:/other',
+                allowedWorkingDirectories: [],
                 timeoutMs: 20000,
                 compactOutput: true,
                 rawOutput: true,

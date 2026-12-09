@@ -7,6 +7,9 @@ use std::sync::{Condvar, Mutex};
 use std::thread::{self, ThreadId};
 use tauri::{Runtime, WebviewWindow};
 
+#[cfg(target_os = "windows")]
+mod windows_input;
+
 const DEFAULT_CORNER_RADIUS: f64 = 12.0;
 const MAX_REGION_COUNT: usize = 2;
 
@@ -21,6 +24,9 @@ pub struct SearchWindowRegion {
     pub height: f64,
     #[serde(default = "default_corner_radius")]
     pub corner_radius: f64,
+    /// The shadow is painted by SetWindowRgn but must not receive pointer input.
+    #[serde(default)]
+    pub input_inset: f64,
 }
 
 #[derive(Default)]
@@ -195,9 +201,12 @@ fn validate_regions(regions: &[SearchWindowRegion]) -> Result<(), String> {
             || !region.width.is_finite()
             || !region.height.is_finite()
             || !region.corner_radius.is_finite()
+            || !region.input_inset.is_finite()
             || region.width <= 0.0
             || region.height <= 0.0
             || region.corner_radius < 0.0
+            || region.input_inset < 0.0
+            || region.input_inset * 2.0 >= region.width.min(region.height)
             || !region
                 .x
                 .checked_add(region.width)
@@ -257,6 +266,17 @@ fn logical_rect_to_physical(
     ))
 }
 
+fn interactive_region(region: &SearchWindowRegion) -> SearchWindowRegion {
+    SearchWindowRegion {
+        x: region.x + region.input_inset,
+        y: region.y + region.input_inset,
+        width: region.width - region.input_inset * 2.0,
+        height: region.height - region.input_inset * 2.0,
+        corner_radius: (region.corner_radius - region.input_inset).max(0.0),
+        input_inset: 0.0,
+    }
+}
+
 fn translate_client_rect_to_window(
     rect: PhysicalRect,
     client_screen_origin: (i32, i32),
@@ -286,9 +306,8 @@ fn apply_window_regions_impl<R: Runtime>(
     regions: &[SearchWindowRegion],
     expected_label: &str,
 ) -> Result<(), String> {
-    use raw_window_handle::HasWindowHandle;
     use windows::Win32::{
-        Foundation::{HWND, POINT, RECT},
+        Foundation::{POINT, RECT},
         Graphics::Gdi::{
             ClientToScreen, CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject,
             SetWindowRgn, HGDIOBJ, RGN_ERROR, RGN_OR,
@@ -303,16 +322,8 @@ fn apply_window_regions_impl<R: Runtime>(
         ));
     }
 
-    let window_handle = window
-        .window_handle()
-        .map_err(|error| format!("Failed to get search window handle: {error}"))?;
-    let hwnd = match window_handle.as_ref() {
-        raw_window_handle::RawWindowHandle::Win32(handle) => HWND(handle.hwnd.get() as _),
-        _ => return Err("Search window does not have a Win32 handle".to_string()),
-    };
-    let scale_factor = window
-        .scale_factor()
-        .map_err(|error| format!("Failed to read search window scale factor: {error}"))?;
+    let hwnd = super::window_hwnd(window)?;
+    let scale_factor = super::search_host::search_renderer_scale_factor(window)?;
 
     unsafe {
         let mut client_rect = RECT::default();
@@ -378,6 +389,15 @@ fn apply_window_regions_impl<R: Runtime>(
             let _ = DeleteObject(HGDIOBJ(union_region.0));
             return Err(format!("Failed to apply search window region: {error}"));
         }
+
+        windows_input::update(
+            window,
+            hwnd,
+            regions,
+            scale_factor,
+            (client_origin.x, client_origin.y),
+            (window_rect.left, window_rect.top),
+        )?;
     }
 
     Ok(())
@@ -410,7 +430,46 @@ mod tests {
             width: 100.5,
             height: 50.25,
             corner_radius: 12.0,
+            input_inset: 0.0,
         }
+    }
+
+    #[test]
+    fn user_given_a_shadow_at_mixed_dpi_when_receiving_input_then_only_the_surface_is_interactive()
+    {
+        let paint = SearchWindowRegion {
+            x: -96.0,
+            y: 4.0,
+            width: 942.0,
+            height: 252.0,
+            corner_radius: 104.0,
+            input_inset: 96.0,
+        };
+        let input = super::interactive_region(&paint);
+        assert_eq!(
+            logical_rect_to_physical(&input, 1.5),
+            Some((0, 150, 1125, 240, 24))
+        );
+        assert_eq!(
+            logical_rect_to_physical(&paint, 1.5),
+            Some((-144, 6, 1269, 384, 312))
+        );
+    }
+
+    #[test]
+    fn user_given_an_invalid_input_inset_when_reporting_geometry_then_keeps_the_previous_region() {
+        let runtime = SearchRegionRuntime::new();
+        let first = vec![region(1.0)];
+        runtime.update(1, first.clone()).unwrap();
+        for inset in [-1.0, f64::NAN, f64::INFINITY, 30.0] {
+            let mut invalid = region(2.0);
+            invalid.input_inset = inset;
+            assert!(runtime.update(2, vec![invalid]).is_err());
+            assert_eq!(runtime.snapshot(), first);
+        }
+        let legacy: SearchWindowRegion =
+            serde_json::from_str(r#"{"x":0,"y":0,"width":750,"height":60}"#).unwrap();
+        assert_eq!(legacy.input_inset, 0.0);
     }
 
     #[test]

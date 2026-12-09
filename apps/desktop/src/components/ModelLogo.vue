@@ -42,11 +42,13 @@
         modelId: string;
         name?: string;
         size?: 'xs' | 'sm' | 'md' | 'lg';
+        bordered?: boolean;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         name: '',
         size: 'md',
+        bordered: false,
     });
 
     const sizeClass = computed(() => {
@@ -105,7 +107,7 @@
         v-if="logoSrc"
         :src="logoSrc"
         :alt="name || modelId"
-        :class="[sizeClass, 'rounded-full object-cover']"
+        :class="[sizeClass, 'rounded-full object-cover', { hairline: bordered }]"
         data-no-i18n="true"
         translate="no"
     />
@@ -114,7 +116,8 @@
         :class="[
             sizeClass,
             fallbackTextClass,
-            'flex items-center justify-center rounded-full bg-gray-100 font-semibold text-gray-500',
+            'flex items-center justify-center rounded-full bg-surface-sunken font-semibold text-text-tertiary',
+            { hairline: bordered },
         ]"
         data-no-i18n="true"
         translate="no"

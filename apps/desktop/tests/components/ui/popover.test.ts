@@ -52,11 +52,10 @@ describe('user opens a popover', () => {
         for (const expected of [
             'z-50',
             'overflow-hidden',
-            'rounded-lg',
-            'border',
-            'border-stone-200/90',
-            'bg-white',
-            'shadow-lg',
+            'rounded-panel',
+            'hairline',
+            'bg-popover',
+            'shadow-popover',
         ]) {
             expect(classes, `缺少 ${expected}；实际: ${classes.join(' ')}`).toContain(expected);
         }

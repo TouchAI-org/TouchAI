@@ -35,6 +35,246 @@ const approval = {
 };
 
 describe('given asynchronous approvals, cancellation and durable tool observations', () => {
+    it('user gets the same tool order even when independent preparations finish out of order', async () => {
+        const first = deferred<void>();
+        const catalog = deferred<void>();
+        const secondStarted = deferred<void>();
+        const prepared = (name: string): PreparedTool => ({
+            declaration: { ...declaration, name },
+            authorize: async () => true,
+            execute: async () => ({ result: name, isError: false }),
+        });
+        const tools = createTools({
+            registrations: [
+                {
+                    name: 'builtin__first',
+                    source: 'builtin',
+                    prepare: async () => {
+                        await first.promise;
+                        return prepared('builtin__first');
+                    },
+                },
+                {
+                    name: 'builtin__second',
+                    source: 'builtin',
+                    prepare: async () => {
+                        secondStarted.resolve();
+                        return prepared('builtin__second');
+                    },
+                },
+            ],
+            mcp: {
+                async prepareTools() {
+                    await catalog.promise;
+                    return [
+                        {
+                            name: 'mcp__2__search',
+                            source: 'mcp',
+                            prepare: async () => prepared('mcp__2__search'),
+                        },
+                    ];
+                },
+            },
+            formatError: (code) => code,
+        });
+        try {
+            const snapshot = tools.snapshot();
+            const madeProgress = await Promise.race([
+                secondStarted.promise.then(() => true),
+                new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 0)),
+            ]);
+            catalog.resolve();
+            first.resolve();
+            expect((await snapshot).declarations.map((item) => item.name)).toEqual([
+                'builtin__first',
+                'builtin__second',
+                'mcp__2__search',
+            ]);
+            expect(madeProgress).toBe(true);
+        } finally {
+            tools.dispose();
+        }
+    });
+
+    it('user cancels tool preparation and can prepare the next turn', async () => {
+        const controller = new AbortController();
+        const started = deferred<void>();
+        const pending = deferred<PreparedTool>();
+        const ready = {
+            declaration,
+            authorize: async () => true,
+            execute: async () => ({ result: 'ready', isError: false }),
+        };
+        let blocked = true;
+        const tools = createTools({
+            registrations: [
+                {
+                    ...registration(ready),
+                    async prepare() {
+                        if (!blocked) return ready;
+                        started.resolve();
+                        return pending.promise;
+                    },
+                },
+            ],
+            formatError: (code) => code,
+        });
+        try {
+            const cancelled = expect(
+                tools.snapshot({ signal: controller.signal })
+            ).rejects.toMatchObject({ name: 'AbortError' });
+            await started.promise;
+            controller.abort();
+            await cancelled;
+            blocked = false;
+            pending.resolve(ready);
+            expect((await tools.snapshot()).declarations).toEqual([declaration]);
+        } finally {
+            tools.dispose();
+        }
+    });
+
+    it('user gets validation for each tool schema as it was when its turn started', async () => {
+        let valueType: 'string' | 'number' = 'string';
+        const tools = createTools({
+            registrations: [
+                {
+                    name: 'builtin__schema',
+                    source: 'builtin',
+                    async prepare() {
+                        return {
+                            declaration: {
+                                name: 'builtin__schema',
+                                description: 'validate the argument',
+                                input_schema: {
+                                    $id: 'https://fixture.invalid/tool-input',
+                                    type: 'object',
+                                    properties: { value: { type: valueType } },
+                                    required: ['value'],
+                                },
+                            },
+                            authorize: async () => true,
+                            execute: async () => ({ result: 'valid', isError: false }),
+                        };
+                    },
+                },
+            ],
+            formatError: (code) => code,
+        });
+        try {
+            const original = await tools.snapshot();
+            const unchanged = await tools.snapshot();
+            valueType = 'number';
+            const edited = await tools.snapshot();
+            const input = {
+                id: 'schema-check',
+                name: 'builtin__schema',
+                arguments: '{"value":"text"}',
+            };
+            await expect(original.execute(input, { iteration: 0 })).resolves.toMatchObject({
+                result: 'valid',
+            });
+            await expect(unchanged.execute(input, { iteration: 0 })).resolves.toMatchObject({
+                result: 'valid',
+            });
+            await expect(edited.execute(input, { iteration: 0 })).resolves.toMatchObject({
+                result: 'invalid_arguments',
+            });
+        } finally {
+            tools.dispose();
+        }
+    });
+
+    it('user receives a malformed tool declaration rejected and can prepare a corrected declaration afterwards', async () => {
+        let required = ['value', 'value'];
+        const tools = createTools({
+            registrations: [
+                {
+                    name: 'builtin__schema',
+                    source: 'builtin',
+                    async prepare() {
+                        return {
+                            declaration: {
+                                name: 'builtin__schema',
+                                description: 'validate the argument',
+                                input_schema: {
+                                    type: 'object',
+                                    properties: { value: { type: 'string' } },
+                                    required,
+                                },
+                            },
+                            authorize: async () => true,
+                            execute: async () => ({ result: 'valid', isError: false }),
+                        };
+                    },
+                },
+            ],
+            formatError: (code) => code,
+        });
+        try {
+            await expect(tools.snapshot()).rejects.toThrow('schema is invalid');
+            required = ['value'];
+            const corrected = await tools.snapshot();
+            await expect(
+                corrected.execute(
+                    { id: 'corrected', name: 'builtin__schema', arguments: '{"value":"text"}' },
+                    { iteration: 0 }
+                )
+            ).resolves.toMatchObject({ result: 'valid', isError: false });
+        } finally {
+            tools.dispose();
+        }
+    });
+
+    it.each(['http://json-schema.org/schema#', 'http://json-schema.org/draft-07/schema#'])(
+        'user provides a schema-valued argument using %s then valid values are accepted and malformed values rejected',
+        async ($schema) => {
+            const tools = createTools({
+                registrations: [
+                    registration({
+                        declaration: {
+                            ...declaration,
+                            input_schema: {
+                                $schema,
+                                type: 'object',
+                                properties: {
+                                    value: { $ref: 'http://json-schema.org/draft-07/schema#' },
+                                },
+                                required: ['value'],
+                            },
+                        },
+                        authorize: async () => true,
+                        execute: async () => ({ result: 'valid', isError: false }),
+                    }),
+                ],
+                formatError: (code) => code,
+            });
+            try {
+                for (let turn = 0; turn < 2; turn++) {
+                    const snapshot = await tools.snapshot();
+                    await expect(
+                        snapshot.execute(
+                            { ...call, arguments: '{"value":{"type":"number"}}' },
+                            { iteration: turn }
+                        )
+                    ).resolves.toMatchObject({ result: 'valid', isError: false });
+                    await expect(
+                        snapshot.execute(
+                            { ...call, arguments: '{"value":{"type":"unknown-type"}}' },
+                            { iteration: turn }
+                        )
+                    ).resolves.toMatchObject({
+                        result: 'invalid_arguments',
+                        isError: true,
+                        sideEffect: 'none',
+                    });
+                }
+            } finally {
+                tools.dispose();
+            }
+        }
+    );
+
     it('user cannot start a revoked effect after approving an earlier declaration', async () => {
         let allowed = true;
         const decision = deferred<boolean>();

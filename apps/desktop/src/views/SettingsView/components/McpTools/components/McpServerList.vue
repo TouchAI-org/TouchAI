@@ -124,16 +124,20 @@
 <template>
     <div class="settings-scrollbar flex-1 space-y-2 overflow-y-auto p-4">
         <div v-if="loading" class="space-y-2">
-            <div v-for="i in 3" :key="i" class="h-20 animate-pulse rounded-lg bg-neutral-100" />
+            <div
+                v-for="i in 3"
+                :key="i"
+                class="h-20 animate-pulse rounded-card bg-surface-sunken"
+            />
         </div>
 
         <div v-else class="space-y-2">
             <!-- 新服务器编辑卡片 -->
-            <div v-if="newServer" class="settings-item-selected rounded-lg border p-4">
-                <p class="text-reading font-normal text-neutral-950">
+            <div v-if="newServer" class="settings-item-selected rounded-card border p-4">
+                <p class="text-reading font-normal text-text-heading">
                     {{ t('settings.mcp.servers.new') }}
                 </p>
-                <p class="mt-1 text-xs text-neutral-500">
+                <p class="mt-1 text-xs text-text-tertiary">
                     {{ t('settings.mcp.servers.fillConfigOnRight') }}
                 </p>
             </div>

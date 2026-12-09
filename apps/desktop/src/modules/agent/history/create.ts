@@ -2,9 +2,16 @@ import { parseDbDateTimestamp } from '@/utils/date';
 import { normalizeString } from '@/utils/text';
 import { z } from '@/utils/zod';
 
+import { storedAssistantAssets } from '../contracts/assistantAsset';
 import { readContextSummary } from '../contracts/context';
 import { readStoredText as getMessageText } from '../contracts/contextRead';
-import type { SelectedSkill, SessionMessage, ToolCallInfo, WidgetInfo } from '../contracts/history';
+import type {
+    SelectedSkill,
+    SessionMessage,
+    ToolCallInfo,
+    UserMessageData,
+    WidgetInfo,
+} from '../contracts/history';
 import { createInputHistorySnapshot } from '../contracts/history';
 import type {
     HistoryAttempt as SessionTurnAttemptHistoryRow,
@@ -24,6 +31,8 @@ import type {
     WidgetPayload as ShowWidgetPayload,
 } from '../contracts/presentation';
 import type { PromptInputSnapshot, PromptSnapshot } from '../contracts/prompt';
+import { isCancellationStatusText } from '../projection/helpers';
+import { syncBuiltInToolCallPresentation as syncToolCallPresentation } from '../projection/toolCalls';
 import { createPromptInputSnapshot } from '../prompt/serialization';
 import { createReasoningPart, createTextPart, createToolCallPart, selectToolCalls } from './parts';
 import {
@@ -67,12 +76,15 @@ export function createSessionHistory(host: SessionHistoryHost) {
         retryText: host.messages.retryText.bind(host.messages),
     });
     const tt = messages.tt;
-    const resolveBuiltInToolConversationSemantic = host.tools.resolveSemantic.bind(host.tools);
-    const buildBuiltInToolConversationPresentation = host.tools.presentation.bind(host.tools);
+    const presentationTools = {
+        resolveSemantic: host.tools.resolveSemantic.bind(host.tools),
+        presentation: host.tools.presentation.bind(host.tools),
+    };
     const SHOW_WIDGET_TOOL_NAME = host.tools.widgetToolName;
     const log = { error: host.diagnostics.error.bind(host.diagnostics) };
     type PersistedHistoryEntry = Omit<MessageRow, 'attachments'> & {
         attachments?: Awaited<ReturnType<typeof hydratePersistedAttachments>>;
+        images: ReturnType<typeof storedAssistantAssets>;
         toolCalls?: ToolCallInfo[];
     };
 
@@ -175,28 +187,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
     }
 
     function syncBuiltInToolCallPresentation(toolCall: ToolCallInfo): void {
-        if (toolCall.source !== 'builtin') {
-            delete toolCall.builtinConversationSemantic;
-            delete toolCall.builtinPresentation;
-            return;
-        }
-
-        if (!toolCall.builtinConversationSemantic) {
-            toolCall.builtinConversationSemantic =
-                resolveBuiltInToolConversationSemantic(
-                    toolCall.namespacedName || toolCall.name,
-                    toolCall.arguments ?? {}
-                ) ?? undefined;
-        }
-        toolCall.builtinPresentation =
-            buildBuiltInToolConversationPresentation(
-                toolCall.namespacedName || toolCall.name,
-                toolCall.arguments ?? {},
-                toolCall.status,
-                {
-                    semantic: toolCall.builtinConversationSemantic,
-                }
-            ) ?? undefined;
+        syncToolCallPresentation(toolCall, presentationTools);
     }
 
     function getPromptSnapshotInputSkills(promptSnapshot?: PromptSnapshot): SelectedSkill[] {
@@ -213,18 +204,6 @@ export function createSessionHistory(host: SessionHistoryHost) {
         }));
     }
 
-    function isCancellationStatusText(text?: string | null): boolean {
-        const normalized = normalizeString(text)?.toLowerCase() ?? '';
-        if (!normalized) {
-            return false;
-        }
-
-        return (
-            normalized.includes('取消') ||
-            normalized.includes('cancelled by user') ||
-            normalized.includes('request cancelled')
-        );
-    }
     function assertUnreachablePersistedToolStatus(value: never): never {
         throw new Error(`Unexpected persisted tool status: ${String(value)}`);
     }
@@ -323,6 +302,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             rows.map(async (row): Promise<PersistedHistoryEntry> => {
                 const entry: PersistedHistoryEntry = {
                     ...row,
+                    images: storedAssistantAssets(row.role === 'user' ? [] : row.attachments),
                     attachments:
                         row.role === 'user'
                             ? await hydratePersistedAttachments(row.attachments)
@@ -382,24 +362,23 @@ export function createSessionHistory(host: SessionHistoryHost) {
         );
     }
 
-    /**
-     * 将持久化层拆开的 agent loop 组装为 UI 中的一条 assistant 对话消息。
-     *
-     * 规则：
-     * - `user` 行始终单独保留；
-     * - 同一个 `user` 之后直到下一个 `user` 之前的非 user 行，合并成一个 assistant message；
-     * - `tool_call` 行里的文本、推理和工具调用都按原始顺序放回 parts；
-     * - 工具结果直接来自 tool_call 片段自身的 data.output，不再有独立结果行。
-     *
-     * @param entries 已聚合的持久化历史记录。
-     * @returns UI 可直接消费的对话历史。
-     */
-    function appendAssistantOutput(message: SessionMessage, parts: MessagePartEntity[]): void {
+    /** Restore output in stored order; tool results stay with their calls. */
+    function appendAssistantOutput(
+        message: SessionMessage,
+        parts: MessagePartEntity[],
+        images: PersistedHistoryEntry['images']
+    ): void {
         for (const part of parts) {
             if (part.type === 'text') {
                 if (!part.content) continue;
                 message.parts.push(createTextPart(part.content));
                 message.content += part.content;
+            } else if (part.type === 'attachment' && images.has(part.sort_order)) {
+                message.parts.push({
+                    type: 'image',
+                    id: `image-${part.id}`,
+                    asset: images.get(part.sort_order)!,
+                });
             } else if (part.type === 'reasoning') {
                 appendReasoningPart(message, part);
                 message.reasoning = `${message.reasoning ?? ''}${part.content}`;
@@ -460,12 +439,16 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
     function convertEntriesToSessionHistory(
         entries: PersistedHistoryEntry[],
-        inputSnapshotsByMessageId: Map<number, PromptInputSnapshot>
+        inputSnapshotsByMessageId: Map<number, PromptInputSnapshot>,
+        turns: SessionTurnHistoryRow[]
     ): SessionHistoryBuildResult {
         const history: SessionMessage[] = [];
         const historyIndexByPersistedMessageId = new Map<number, number>();
         let activeAssistantMessage: SessionMessage | null = null;
-        let activeAssistantEntryIds: number[] = [];
+        const activeAssistantEntryIds = new Set<number>();
+        const turnsByPromptId = new Map(turns.map((turn) => [turn.prompt_message_id, turn]));
+        const entryIndexes = new Map(entries.map((entry, index) => [entry.id, index]));
+        let activeTurn: SessionTurnHistoryRow | undefined;
         const widgetsByCallId = new Map<string, WidgetTarget>();
         const widgetsByWidgetId = new Map<string, WidgetTarget>();
         const widgetLookups: WidgetTargetLookups = {
@@ -502,7 +485,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 historyIndexByPersistedMessageId.set(entryId, historyIndex);
             }
             activeAssistantMessage = null;
-            activeAssistantEntryIds = [];
+            activeAssistantEntryIds.clear();
         };
 
         const ensureAssistantMessage = (entry: PersistedHistoryEntry): SessionMessage => {
@@ -516,9 +499,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 };
             }
 
-            if (!activeAssistantEntryIds.includes(entry.id)) {
-                activeAssistantEntryIds.push(entry.id);
-            }
+            activeAssistantEntryIds.add(entry.id);
 
             return activeAssistantMessage;
         };
@@ -613,15 +594,14 @@ export function createSessionHistory(host: SessionHistoryHost) {
             );
         };
 
-        for (const entry of entries) {
+        for (const [entryIndex, entry] of entries.entries()) {
             if (entry.role === 'user') {
-                flushAssistantMessage();
+                const promptTurn = turnsByPromptId.get(entry.id);
                 const inputSnapshot = inputSnapshotsByMessageId.get(entry.id);
-                const historyIndex = history.length;
                 const content = getMessageText(entry.parts);
-                history.push({
+                const user: UserMessageData = {
                     id: `user-${entry.id}`,
-                    role: 'user',
+                    sourceMessageId: entry.id,
                     content,
                     attachments: entry.attachments?.length ? entry.attachments : undefined,
                     inputSnapshot: createInputHistorySnapshot({
@@ -631,20 +611,45 @@ export function createSessionHistory(host: SessionHistoryHost) {
                         editorDoc: inputSnapshot?.editorDoc,
                         excludeFromHistory: inputSnapshot?.excludeFromHistory,
                     }),
-                    parts: [],
                     timestamp: parseDbDateTimestamp(entry.created_at),
-                });
-                historyIndexByPersistedMessageId.set(entry.id, historyIndex);
+                };
+                // A new prompt is authoritative even when two turns share a timestamp.
+                // Without a turn record, retain the legacy standalone-user boundary.
+                const responseIndex = activeTurn?.response_message_id
+                    ? entryIndexes.get(activeTurn.response_message_id)
+                    : undefined;
+                const isSteer =
+                    !promptTurn &&
+                    activeTurn &&
+                    (entryIndex <= (responseIndex ?? -1) ||
+                        user.timestamp <=
+                            Math.max(
+                                parseDbDateTimestamp(activeTurn.created_at) +
+                                    turnDurationMs(activeTurn),
+                                parseDbDateTimestamp(activeTurn.updated_at)
+                            ));
+                if (isSteer) {
+                    ensureAssistantMessage(entry).parts.push({ ...user, type: 'user_message' });
+                } else {
+                    flushAssistantMessage();
+                    activeTurn = promptTurn;
+                    historyIndexByPersistedMessageId.set(entry.id, history.length);
+                    history.push({ ...user, role: 'user', parts: [] });
+                }
                 continue;
             }
 
             const assistantMessage = ensureAssistantMessage(entry);
 
             if (entry.role === 'assistant') {
-                appendAssistantOutput(assistantMessage, entry.parts);
+                appendAssistantOutput(assistantMessage, entry.parts, entry.images);
             } else if (entry.role === 'tool_call') {
                 // 只渲染工具调用之前的正文；尾部的 text 是工具结果，不应当成正文。
-                appendAssistantOutput(assistantMessage, splitToolCallRowParts(entry.parts).prose);
+                appendAssistantOutput(
+                    assistantMessage,
+                    splitToolCallRowParts(entry.parts).prose,
+                    entry.images
+                );
             }
 
             if (entry.role === 'tool_call' && entry.toolCalls?.length) {
@@ -803,6 +808,52 @@ export function createSessionHistory(host: SessionHistoryHost) {
         }
 
         return null;
+    }
+
+    /**
+     * Restore the authoritative whole-turn duration, including final answer streaming.
+     * Older rows without duration_ms fall back to the turn timestamps.
+     */
+    function turnDurationMs(turn: SessionTurnHistoryRow): number {
+        const duration = turn.duration_ms;
+        return typeof duration === 'number' && Number.isFinite(duration) && duration >= 0
+            ? duration
+            : Math.max(
+                  0,
+                  parseDbDateTimestamp(turn.updated_at) - parseDbDateTimestamp(turn.created_at)
+              );
+    }
+
+    function attachTurnRunState(
+        buildResult: SessionHistoryBuildResult,
+        turns: SessionTurnHistoryRow[]
+    ): void {
+        for (const turn of turns) {
+            const startedAt = parseDbDateTimestamp(turn.created_at);
+            const durationMs = turnDurationMs(turn);
+            const promptIndex = resolvePromptAnchorIndex(
+                turn,
+                buildResult.historyIndexByPersistedMessageId
+            );
+            const responseIndex =
+                turn.response_message_id === null
+                    ? undefined
+                    : buildResult.historyIndexByPersistedMessageId.get(turn.response_message_id);
+            const responseMessageIndex =
+                buildResult.history[responseIndex ?? -1]?.role === 'assistant'
+                    ? responseIndex
+                    : undefined;
+            const messageIndex =
+                responseMessageIndex ?? (promptIndex === null ? undefined : promptIndex + 1);
+            const message = buildResult.history[messageIndex ?? -1];
+            if (message?.role !== 'assistant') continue;
+            message.runStartedAt = startedAt;
+            message.runStatus =
+                turn.status === 'pending' || turn.status === 'streaming'
+                    ? 'interrupted'
+                    : turn.status;
+            message.runDurationMs = durationMs;
+        }
     }
 
     function resolveFailedRequestAnchorIndex(
@@ -1054,12 +1105,12 @@ export function createSessionHistory(host: SessionHistoryHost) {
 
         const buildResult = convertEntriesToSessionHistory(
             await buildPersistedEntries(messages, resolveServerName),
-            inputSnapshotsByMessageId
+            inputSnapshotsByMessageId,
+            turns
         );
+        attachTurnRunState(buildResult, turns);
         return injectDerivedRequestStatuses(buildResult, turns, attempts);
     }
 
     return Object.freeze({ build: buildSessionHistory });
 }
-
-export type SessionHistory = ReturnType<typeof createSessionHistory>;

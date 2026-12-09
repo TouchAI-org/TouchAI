@@ -1,17 +1,23 @@
+import { findMessagesBySessionId } from '@database/queries/messages';
+import { findSessionTurnAttemptsBySessionId } from '@database/queries/sessionTurnAttempts';
+import { findSessionTurnsBySessionId } from '@database/queries/sessionTurns';
 import {
     closeTestDatabases,
     openMigratedDatabase,
     routeQueriesTo,
 } from '@tests/database/sqliteHarness';
+import { createAgentProjection } from '@tests/utils/agentProjection';
 import { deferred } from '@tests/utils/productAnalytics';
+import { buildSessionHistory } from '@tests/utils/sessionHistory';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createAgentMessageAdapter } from '@/adapters/agent/messages';
 import { createPendingMessageDelivery } from '@/app/workflows/agent/pending';
 import type { PersistenceCheckpoint } from '@/modules/agent';
 import { PersistenceProjector } from '@/modules/agent';
-import type { PendingUserMessage } from '@/modules/agent/contracts';
+import type { PendingUserMessage, TaskViewSnapshot } from '@/modules/agent/contracts';
 import type { PersistenceProjectorHost } from '@/modules/agent/contracts/persistence';
+import { toDbTimestamp } from '@/utils/date';
 
 afterEach(closeTestDatabases);
 
@@ -298,4 +304,161 @@ describe('user changes pending delivery before its transaction starts', () => {
             );
         }
     );
+});
+
+describe('given a priority message waits between insertion and delivery', () => {
+    it.each([1, 2])(
+        'user delivers %i priority messages after a storage delay then sees one continuous run with the same duration after reopening',
+        async (messageCount) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            try {
+                const startedAt = Date.parse('2026-12-03T00:00:00Z');
+                vi.setSystemTime(startedAt);
+                let delayCommit = false;
+                const { database, projector, checkpoint } = fixture(
+                    {},
+                    {
+                        beforeCommit() {
+                            if (delayCommit) vi.setSystemTime(startedAt + 11_000);
+                        },
+                    }
+                );
+                database.function('datetime', { varargs: true }, () => toDbTimestamp());
+                const snapshot: TaskViewSnapshot = {
+                    taskId: 'fixture-task',
+                    sessionId: 1,
+                    turnId: null,
+                    status: 'running',
+                    executionMode: 'foreground',
+                    sessionHistory: [],
+                    pendingUserMessages: [],
+                    pendingToolApproval: null,
+                    pendingApprovals: [],
+                    pendingUserQuestion: null,
+                    error: null,
+                    currentModel: null,
+                    startedAt,
+                    updatedAt: startedAt,
+                    modelSwitchCount: 0,
+                };
+                const projection = createAgentProjection(snapshot, () => {});
+                projection.bootstrap([], 'authorized request', []);
+                await projector.recordTurnStart(checkpoint);
+                vi.setSystemTime(startedAt + 1_000);
+                projection.handleChunk({ content: 'Partial answer', done: false });
+                await projector.persistAssistantMessage([
+                    { type: 'text', content: 'Partial answer' },
+                ]);
+                snapshot.pendingUserMessages = Array.from({ length: messageCount }, (_, index) => ({
+                    id: `pending-${index}`,
+                    prompt: `Priority ${index}`,
+                    attachments: [],
+                    delivery: 'priority',
+                    createdAt: startedAt + 2_000,
+                }));
+                const pending = [...snapshot.pendingUserMessages];
+                const delivery = createPendingMessageDelivery({
+                    projector,
+                    adapter: createAgentMessageAdapter(),
+                    capabilities: { supportsFiles: true, supportsImages: true },
+                    diagnostics: { error: vi.fn() },
+                    queue: {
+                        claimPriority: () => pending,
+                        releasePriority: () => {},
+                        isClaimCurrent: () => true,
+                        hasImmediate: () => true,
+                        flush: async () => {},
+                        delivered: (messages) => projection.deliverPendingUserMessages(messages),
+                        rejected: (ids) => projection.rejectPendingUserMessages(ids),
+                    },
+                });
+                vi.setSystemTime(startedAt + 6_000);
+                delayCommit = true;
+                await delivery.deliver({
+                    taskId: 'fixture-task',
+                    attemptToken: 'attempt',
+                    attemptGeneration: 1,
+                    iteration: 0,
+                    signal: new AbortController().signal,
+                });
+                delayCommit = false;
+                const running = snapshot.sessionHistory.filter(
+                    (message) => message.role === 'assistant'
+                );
+                expect(running).toHaveLength(1);
+                expect(running[0]).toMatchObject({
+                    isStreaming: true,
+                    runStartedAt: startedAt,
+                });
+                expect(running[0]?.runDurationMs).toBeUndefined();
+                const delivered = running[0]!.parts.filter((part) => part.type === 'user_message');
+                expect(delivered.map((part) => part.content)).toEqual(
+                    pending.map((message) => message.prompt)
+                );
+                expect(delivered.map((part) => part.timestamp)).toEqual(
+                    Array(messageCount).fill(startedAt + 6_000)
+                );
+
+                vi.setSystemTime(startedAt + 22_000);
+                projection.handleChunk({ content: 'Final answer', done: false });
+                await projector.markCompleted({
+                    outputParts: [{ type: 'text', content: 'Final answer' }],
+                    durationMs: 22_000,
+                });
+                projection.markCompleted();
+                const restored = await buildSessionHistory({
+                    messages: await findMessagesBySessionId(1),
+                    turns: await findSessionTurnsBySessionId(1),
+                    attempts: await findSessionTurnAttemptsBySessionId(1),
+                    resolveServerName: () => '',
+                });
+                const elapsed = (history: TaskViewSnapshot['sessionHistory']) =>
+                    history
+                        .filter((message) => message.role === 'assistant')
+                        .map((message) => message.runDurationMs);
+                expect(elapsed(snapshot.sessionHistory)).toEqual([22_000]);
+                expect(elapsed(restored)).toEqual(elapsed(snapshot.sessionHistory));
+                expect(
+                    restored.flatMap((message) =>
+                        message.parts
+                            .filter((part) => part.type === 'user_message')
+                            .map(({ content, timestamp }) => ({ content, timestamp }))
+                    )
+                ).toEqual(delivered.map(({ content, timestamp }) => ({ content, timestamp })));
+            } finally {
+                vi.useRealTimers();
+            }
+        }
+    );
+});
+
+describe('progress snapshots share the historical attachment representation', () => {
+    it('user completes a mixed reply after a progress write and reads one original between the text parts', async () => {
+        const { database, projector, checkpoint } = fixture();
+        await projector.recordTurnStart(checkpoint);
+        database.exec(
+            "INSERT INTO attachments(id,hash,type,original_name,origin_path,mime_type,size) VALUES(33,'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','image','image-548a49cf-e722-4617-b2ba-ae720d35726f.png','image-548a49cf-e722-4617-b2ba-ae720d35726f.png','image/png',3)"
+        );
+        const parts = [
+            { type: 'text' as const, content: 'before' },
+            {
+                type: 'attachment' as const,
+                attachmentId: 33,
+                originPath: 'image-548a49cf-e722-4617-b2ba-ae720d35726f.png',
+            },
+        ];
+        await projector.persistOutputProgress(parts, { attemptGeneration: 1, step: 1 });
+        await projector.persistAssistantMessage([...parts, { type: 'text', content: 'after' }]);
+        expect(
+            database
+                .prepare(
+                    "SELECT p.type,p.content,p.attachment_id FROM message_parts p JOIN messages m ON m.id=p.message_id WHERE m.role='assistant' ORDER BY p.sort_order"
+                )
+                .all()
+        ).toEqual([
+            { type: 'text', content: 'before', attachment_id: null },
+            { type: 'attachment', content: '', attachment_id: 33 },
+            { type: 'text', content: 'after', attachment_id: null },
+        ]);
+    });
 });

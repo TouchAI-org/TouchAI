@@ -21,6 +21,7 @@ const { outerPosition, scaleFactor, currentMonitor } = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/window', () => ({
     getCurrentWindow: () => ({ label: 'main', outerPosition, scaleFactor }),
     currentMonitor,
+    monitorFromPoint: currentMonitor,
 }));
 
 function pointer(type: string, screenX: number, screenY: number, clientX = screenX, pointerId = 7) {
@@ -37,7 +38,7 @@ function pointer(type: string, screenX: number, screenY: number, clientX = scree
     return event as unknown as PointerEvent;
 }
 
-function createHarness(panelRect = new DOMRect(48, 64, 750, 290)) {
+function createHarness(panelRect = new DOMRect(96, 64, 750, 290)) {
     const panel = document.createElement('div');
     panel.getBoundingClientRect = () => panelRect;
     const previewResize = vi.fn(async (): Promise<unknown> => undefined);
@@ -77,7 +78,8 @@ function createHarness(panelRect = new DOMRect(48, 64, 750, 290)) {
 describe('given a bounded search window', () => {
     beforeEach(() => {
         outerPosition.mockResolvedValue({ x: 200, y: 180 });
-        scaleFactor.mockResolvedValue(1.5);
+        scaleFactor.mockResolvedValue(1);
+        vi.stubGlobal('devicePixelRatio', 1.5);
         currentMonitor.mockResolvedValue({
             workArea: { position: { x: 0, y: 40 }, size: { width: 2560, height: 1400 } },
         });
@@ -92,10 +94,10 @@ describe('given a bounded search window', () => {
         { hostY: 200, direction: 'n' as const, delta: -400, expectedTop: 296, expectedBottom: 885 },
         { hostY: -200, direction: 's' as const, delta: 600, expectedTop: 195, expectedBottom: 832 },
     ])(
-        'keeps the opposite edge fixed when resizing a host at $hostY',
+        'user keeps the opposite edge fixed when resizing a host at $hostY',
         async ({ hostY, direction, delta, expectedTop, expectedBottom }) => {
             outerPosition.mockResolvedValue({ x: 200, y: hostY });
-            scaleFactor.mockResolvedValue(1);
+            vi.stubGlobal('devicePixelRatio', 1);
             vi.stubGlobal('innerHeight', 1080);
             currentMonitor.mockResolvedValue({
                 workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } },
@@ -126,7 +128,7 @@ describe('given a bounded search window', () => {
         'user can resize horizontally with only %s pixels visible',
         async (visibleHeight) => {
             outerPosition.mockResolvedValue({ x: 200, y: 1080 - visibleHeight });
-            scaleFactor.mockResolvedValue(1);
+            vi.stubGlobal('devicePixelRatio', 1);
             currentMonitor.mockResolvedValue({
                 workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } },
             });
@@ -178,14 +180,14 @@ describe('given a bounded search window', () => {
         expect(harness.onResizeEnd).toHaveBeenCalledTimes(1);
     });
 
-    it('user keeps the west edge under the pointer when moving the window changes client coordinates', async () => {
+    it('user keeps the west edge under the pointer when screen coordinates change across displays', async () => {
         const harness = createHarness();
         const finished = harness.resizing.startResizing('w', pointer('pointerdown', 300, 350, 48));
         await flushPromises();
         window.dispatchEvent(pointer('pointermove', 200, 350, -52));
         await flushPromises();
-        window.dispatchEvent(pointer('pointermove', 200, 350, 48));
-        window.dispatchEvent(pointer('pointerup', 200, 350, 48));
+        window.dispatchEvent(pointer('pointermove', 240, 350, -52));
+        window.dispatchEvent(pointer('pointerup', 240, 350, -52));
         await finished;
 
         expect(harness.previewResize).toHaveBeenLastCalledWith(

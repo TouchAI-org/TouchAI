@@ -1,8 +1,9 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { createOpenAI } from '@ai-sdk/openai';
+import { createOpenAI, openaiModelCapabilities } from '@ai-sdk/openai';
 
 import { toModelInfo } from '../catalog/modelList';
+import type { ModelDecisionRequest, ModelOperationCapabilities } from '../contracts/operations';
 import type {
     ReasoningLevelMap,
     ReasoningProtocol,
@@ -11,6 +12,7 @@ import type {
 import { z } from '../encoding/json';
 import { getOpenAiReasoningLevelMap, isOpenAiGpt6SolOrLuna } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
+import { withEmbeddingIndexes } from './operations';
 
 const openAiStyleModelsSchema = z.object({
     data: z.array(
@@ -46,6 +48,15 @@ export class OpenAIProviderAdapter extends AiSdkProviderBase {
         return this.sdkProvider.chat(modelId);
     }
 
+    protected override getOperationModels() {
+        return {
+            decision: (request: ModelDecisionRequest) =>
+                this.sdkProvider.decisionModel(request.model),
+            embedding: (id: string) => withEmbeddingIndexes(this.sdkProvider.embeddingModel(id)),
+            image: (id: string) => this.sdkProvider.imageModel(id),
+        };
+    }
+
     protected getDiscoveryHeaders(): Record<string, string> {
         return {
             ...(this.apiKey
@@ -59,7 +70,33 @@ export class OpenAIProviderAdapter extends AiSdkProviderBase {
 
     protected parseModelList(payload: unknown) {
         const parsed = openAiStyleModelsSchema.parse(payload);
-        return parsed.data.map((model) => toModelInfo(model, { id: model.id }));
+        return parsed.data.map((model) => {
+            const info = toModelInfo(model, { id: model.id });
+            // Official catalog declarations do not establish support on a custom gateway.
+            const catalog =
+                this.getApiTargets().sdkBaseUrl === 'https://api.openai.com/v1'
+                    ? openaiModelCapabilities(model.id)
+                    : undefined;
+            if (!catalog) return info;
+            const { endpoints } = catalog;
+            const language =
+                this.getEffectiveFormat() === 'openai-responses'
+                    ? endpoints.responses
+                    : endpoints.chat;
+            const operations: ModelOperationCapabilities = {};
+            if (language) operations.language = {};
+            if (endpoints.embedding) operations.embedding = {};
+            if (endpoints.image) operations.image = {};
+            if (endpoints.decision) {
+                const { questionTypes } = endpoints.decision.capabilities;
+                operations.decision = {
+                    questionTypes: (['boolean', 'choice', 'score', 'box'] as const).filter(
+                        (type) => questionTypes[type] === true
+                    ),
+                };
+            }
+            return { ...info, capabilities: { ...info.capabilities, operations } };
+        });
     }
 
     protected override getReasoningProtocol(): ReasoningProtocol {

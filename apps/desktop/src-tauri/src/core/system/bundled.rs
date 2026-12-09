@@ -102,6 +102,46 @@ pub fn get_bundled_rtk_directory() -> Option<&'static PathBuf> {
         .as_ref()
 }
 
+pub async fn resolve_bundled_rtk_directory() -> Option<&'static PathBuf> {
+    if let Some(directory) = RTK_DIR.get() {
+        return directory.as_ref();
+    }
+
+    match tokio::task::spawn_blocking(get_bundled_rtk_directory).await {
+        Ok(directory) => directory,
+        Err(error) => {
+            log::warn!("Failed to prepare bundled RTK: {error}");
+            None
+        }
+    }
+}
+
+pub async fn resolve_bundled_rg_directory() -> Option<&'static PathBuf> {
+    static RG_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    if let Some(directory) = RG_DIR.get() {
+        return directory.as_ref();
+    }
+    match tokio::task::spawn_blocking(|| {
+        RG_DIR
+            .get_or_init(|| {
+                resolve(
+                    super::embedded_rg::BUNDLED_RG_FILENAME,
+                    super::embedded_rg::BUNDLED_RG_SHA256,
+                    super::embedded_rg::BUNDLED_RG_BYTES,
+                )
+            })
+            .as_ref()
+    })
+    .await
+    {
+        Ok(directory) => directory,
+        Err(error) => {
+            log::warn!("Failed to prepare bundled ripgrep: {error}");
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

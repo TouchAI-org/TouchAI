@@ -1,3 +1,4 @@
+export { storedAssistantAssets } from './contracts/assistantAsset';
 export * from './contracts/context';
 export * from './contracts/contextRead';
 export * from './contracts/history';

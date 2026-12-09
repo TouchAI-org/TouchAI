@@ -53,11 +53,17 @@ export default defineConfig({
         baseURL: 'http://127.0.0.1:6006',
         trace: 'retain-on-failure',
         deviceScaleFactor: 1,
+        launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
     },
     projects: [
         {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1, headless: true },
+        },
+        {
+            name: 'webkit',
+            testMatch: '**/dialog-layout.visual.ts',
+            use: { ...devices['Desktop Safari'], deviceScaleFactor: 1, headless: true },
         },
     ],
     webServer: {

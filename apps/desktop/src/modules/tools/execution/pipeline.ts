@@ -6,6 +6,7 @@ import { z } from '@/utils/zod';
 import type {
     PreparedTool,
     ToolAudit,
+    ToolDeclaration,
     ToolFailureCode,
     ToolInvocationScope,
     ToolOutcome,
@@ -15,6 +16,45 @@ import type {
 import { prepareDeclaration } from '../registry/snapshot';
 
 const toolArgumentsSchema = z.record(z.string(), z.unknown());
+const VALIDATOR_CACHE_SIZE = 64;
+const MAX_CACHED_SCHEMA_CHARS = 32 * 1024;
+const VALIDATOR_OPTIONS = { strict: false, allErrors: true, validateFormats: false };
+
+function compileValidator(schema: ToolDeclaration['input_schema'], schemaValidation: Ajv) {
+    schemaValidation.validateSchema(schema, true);
+    // Reuse the format checker; keep each tool's references and argument errors isolated.
+    const validation = new Ajv({ ...VALIDATOR_OPTIONS, validateSchema: false });
+    const validator = validation.compile(schema);
+    return {
+        validate: (args: Record<string, unknown>) => validator(args),
+        validationDetails: () => validation.errorsText(validator.errors, { separator: '\n' }),
+    };
+}
+
+export function createToolValidatorCache() {
+    let schemaValidation: Ajv | undefined;
+    const entries = new Map<string, ReturnType<typeof compileValidator>>();
+    return {
+        get(schema: ToolDeclaration['input_schema']) {
+            schemaValidation ??= new Ajv(VALIDATOR_OPTIONS);
+            const key = JSON.stringify(schema);
+            if (key.length > MAX_CACHED_SCHEMA_CHARS)
+                return compileValidator(schema, schemaValidation);
+            const validator = entries.get(key) ?? compileValidator(schema, schemaValidation);
+            entries.delete(key);
+            entries.set(key, validator);
+            if (entries.size > VALIDATOR_CACHE_SIZE) {
+                const oldest = entries.keys().next();
+                if (!oldest.done) entries.delete(oldest.value);
+            }
+            return validator;
+        },
+        clear() {
+            entries.clear();
+            schemaValidation = undefined;
+        },
+    };
+}
 
 export class ToolExecutionError extends Error {
     constructor(
@@ -212,22 +252,20 @@ export function bindExecution(
     registration: ToolRegistration,
     input: PreparedTool,
     options: ToolsOptions,
-    lifetime: AbortSignal
+    lifetime: AbortSignal,
+    validators: ReturnType<typeof createToolValidatorCache>
 ) {
     const prepared = prepareDeclaration(input.declaration);
     if (prepared.declaration.name !== registration.name)
         throw new Error('Tool declaration binding mismatch');
-    // Validators are snapshot-scoped: edited schemas cannot change an in-flight binding.
-    const validation = new Ajv({ strict: false, allErrors: true, validateFormats: false });
-    const validator = validation.compile(prepared.businessSchema);
+    const validator = validators.get(prepared.businessSchema);
     return {
         declaration: prepared.declaration,
         execute: executePipeline(options, lifetime, {
             registration,
             prepared,
-            validate: (args) => validator(args),
+            ...validator,
             authorize: input.authorize.bind(input),
-            validationDetails: () => validation.errorsText(validator.errors, { separator: '\n' }),
             approval: input.approval?.bind(input),
             describe: input.describe?.bind(input),
             approvalRejected: input.approvalRejected?.bind(input),

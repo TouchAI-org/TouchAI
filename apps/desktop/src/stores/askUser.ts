@@ -9,8 +9,6 @@ import type {
     ToolApprovalDecisionRequest,
 } from '@/app/api/tools/decisions';
 
-export type AskUserKind = 'approval' | 'confirm' | 'question';
-
 export interface AskUserConfirmOptions {
     title?: string;
     message: string;

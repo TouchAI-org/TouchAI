@@ -3,6 +3,12 @@ export type { BashApprovalMode, BashToolConfig } from './builtin/bash/constants'
 export { DEFAULT_BASH_TOOL_CONFIG } from './builtin/bash/constants';
 export type { ParsedBashToolResult } from './builtin/bash/presentation';
 export { isEmptyBashOutputText, parseBashToolResult } from './builtin/bash/presentation';
+export type { BashShellPreference } from './builtin/bash/shellPreference';
+export {
+    BASH_SHELL_SETTING_KEY,
+    parseBashShellPreference,
+    serializeBashShellPreference,
+} from './builtin/bash/shellPreference';
 export type { BrowserAutomationMode, BrowserAutomationToolConfig } from './builtin/browser/config';
 export {
     DEFAULT_BROWSER_AUTOMATION_TOOL_CONFIG,

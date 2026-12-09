@@ -18,7 +18,7 @@ import type { StorybookConfig } from '@storybook/vue3-vite';
 import productFontPlugin from './product-font-plugin.js';
 
 const config: StorybookConfig = {
-    stories: ['../src/**/*.stories.@(ts|js)'],
+    stories: ['../src/**/*.stories.@(ts|js)', '../tests/visual/fixtures/**/*.stories.ts'],
     addons: [],
     framework: {
         name: '@storybook/vue3-vite',
@@ -29,6 +29,12 @@ const config: StorybookConfig = {
     async viteFinal(viteConfig) {
         viteConfig.resolve ??= {};
         viteConfig.resolve.alias = {
+            '@/app/api/models/selection': fileURLToPath(
+                new URL('./model-selection.ts', import.meta.url)
+            ),
+            '@/app/api/skills/catalog': fileURLToPath(
+                new URL('./skill-catalog.ts', import.meta.url)
+            ),
             ...viteConfig.resolve.alias,
             '@': fileURLToPath(new URL('../src', import.meta.url)),
             '@components': fileURLToPath(new URL('../src/components', import.meta.url)),
@@ -41,6 +47,17 @@ const config: StorybookConfig = {
         };
         viteConfig.plugins ??= [];
         viteConfig.plugins.push(productFontPlugin());
+
+        // Visual fixtures load product components after the iframe has mounted. Prebundle
+        // those dependencies so Vite does not reload the page and destroy the callback.
+        viteConfig.optimizeDeps ??= {};
+        viteConfig.optimizeDeps.include = [
+            ...(viteConfig.optimizeDeps.include ?? []),
+            'dompurify',
+            'markdown-it-emoji',
+            'markstream-vue',
+            'stream-diffs/pierre',
+        ];
 
         return viteConfig;
     },

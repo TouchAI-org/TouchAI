@@ -35,33 +35,39 @@ describe('user navigates the settings sections', () => {
             },
         });
 
-        expect(wrapper.get('[data-testid="settings-nav-general"]').attributes('title')).toBe(
-            'General'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-shortcuts"]').attributes('title')).toBe(
-            'Shortcuts'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-ai-services"]').attributes('title')).toBe(
-            'Providers and models'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-built-in-tools"]').attributes('title')).toBe(
-            'Built-in tools'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-search"]').attributes('title')).toBe(
-            'Search'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-browser"]').attributes('title')).toBe(
-            'Browser Control'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-mcp-tools"]').attributes('title')).toBe(
-            'MCP tools'
-        );
-        expect(wrapper.get('[data-testid="settings-nav-privacy-filter"]').attributes('title')).toBe(
-            'Privacy protection'
-        );
         expect(
-            wrapper.get('[data-testid="settings-nav-data-management"]').attributes('title')
-        ).toBe('Data & privacy');
+            wrapper.get('[data-testid="settings-nav-general"]').attributes('aria-description')
+        ).toBe('General');
+        expect(
+            wrapper.get('[data-testid="settings-nav-shortcuts"]').attributes('aria-description')
+        ).toBe('Shortcuts');
+        expect(
+            wrapper.get('[data-testid="settings-nav-ai-services"]').attributes('aria-description')
+        ).toBe('Providers and models');
+        expect(
+            wrapper
+                .get('[data-testid="settings-nav-built-in-tools"]')
+                .attributes('aria-description')
+        ).toBe('Built-in tools');
+        expect(
+            wrapper.get('[data-testid="settings-nav-search"]').attributes('aria-description')
+        ).toBe('Search');
+        expect(
+            wrapper.get('[data-testid="settings-nav-browser"]').attributes('aria-description')
+        ).toBe('Browser Control');
+        expect(
+            wrapper.get('[data-testid="settings-nav-mcp-tools"]').attributes('aria-description')
+        ).toBe('MCP tools');
+        expect(
+            wrapper
+                .get('[data-testid="settings-nav-privacy-filter"]')
+                .attributes('aria-description')
+        ).toBe('Privacy protection');
+        expect(
+            wrapper
+                .get('[data-testid="settings-nav-data-management"]')
+                .attributes('aria-description')
+        ).toBe('Data & storage');
         expect(wrapper.find('[data-testid="settings-nav-about"]').exists()).toBe(false);
     });
 
@@ -81,7 +87,7 @@ describe('user navigates the settings sections', () => {
             'Skills',
             'MCP tools',
             'Privacy protection',
-            'Data & privacy',
+            'Data & storage',
         ]);
         expect(getSettingsNavigationItem('mcp-tools')?.description).toBe(
             'External MCP servers and tool call logs'

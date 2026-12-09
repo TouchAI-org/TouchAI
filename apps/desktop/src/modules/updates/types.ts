@@ -1,11 +1,15 @@
 import type { AppUpdateChannel } from '@/config/appUpdate';
 export type { AppUpdateChannel } from '@/config/appUpdate';
 
+export type AppUpdateDownloadKind = 'delta' | 'full';
+
 export interface AppUpdateInfo {
     version: string;
     fileName: string;
     notes: string | null;
+    /** Planned bytes Velopack transfers before applying local patches. */
     sizeBytes: number | null;
+    downloadKind?: AppUpdateDownloadKind | null;
 }
 
 export interface AppUpdateInstallAnalytics {

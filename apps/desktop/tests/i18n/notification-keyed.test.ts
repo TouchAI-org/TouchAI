@@ -19,7 +19,6 @@ const REQUIRED_KEYS = [
     'common.copy',
     'common.copied',
     'common.copyFailed',
-    'notification.copy.copiedToClipboard',
     'notification.pinToggleFailed.title',
     'notification.pinToggleFailed.body',
     'notification.openSessionFailed.title',

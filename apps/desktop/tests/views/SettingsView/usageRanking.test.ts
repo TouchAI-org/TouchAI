@@ -77,6 +77,16 @@ describe('user reviews a usage ranking', () => {
         expect(wrapper.emitted('select')).toEqual([[2]]);
     });
 
+    it('user can still read removed-model usage but cannot select a deleted configuration as a filter', async () => {
+        const wrapper = mountRanking({ items: [item({ id: null, name: 'Removed model' })] });
+        const row = wrapper.get<HTMLButtonElement>('[data-testid="settings-usage-ranking-row"]');
+        expect(row.text()).toContain('Removed model');
+        expect(row.element.disabled).toBe(true);
+        expect(row.attributes('aria-pressed')).toBe('false');
+        await row.trigger('click');
+        expect(wrapper.emitted('select')).toBeUndefined();
+    });
+
     it('user clears the filter by clicking the selected row again', async () => {
         const wrapper = mountRanking({ selectedId: 2 });
 
@@ -110,12 +120,12 @@ describe('user reviews a usage ranking', () => {
         expect(wrapper.text()).toContain('≥');
     });
 
-    it('user sees placeholder rows so both rankings keep the same height', () => {
-        const wrapper = mountRanking({ heightRows: 4 });
+    it('user sees only populated rows when a ranking has fewer than four entries', () => {
+        const wrapper = mountRanking();
 
         expect(wrapper.findAll('[data-testid="settings-usage-ranking-row"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-testid="settings-usage-ranking-placeholder"]')).toHaveLength(
-            2
+            0
         );
     });
 
@@ -132,7 +142,7 @@ describe('user reviews a usage ranking', () => {
         expect(wrapper.html()).toContain('animate-pulse');
     });
 
-    it('user sees the session subtitle and last-active time together', () => {
+    it('user gets session context without a redundant tooltip on the visible ranking row', () => {
         const wrapper = mountRanking({
             title: '会话排行',
             supportsDuration: true,
@@ -148,7 +158,9 @@ describe('user reviews a usage ranking', () => {
         });
 
         const row = wrapper.get('[data-testid="settings-usage-ranking-row"]');
-        expect(row.attributes('title')).toContain('gpt-5');
+        expect(row.attributes('aria-description')).toContain('gpt-5');
+        expect(row.attributes('title')).toBeUndefined();
+        expect(row.attributes('data-tooltip-state')).toBeUndefined();
         expect(row.text()).toContain('90.0s');
     });
 });

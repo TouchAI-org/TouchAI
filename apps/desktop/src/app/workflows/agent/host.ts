@@ -39,6 +39,7 @@ import { createPublicWidgetStream, createToolAudit, createWidgetDrafts } from '@
 import { awaitAbortable } from '@/utils/abort';
 import { collapseWhitespace, truncateText } from '@/utils/text';
 
+import { assistantProviderOptions, publishAssistantImage } from './assistantMedia';
 import { findUnsupportedSessionAttachmentTypes } from './historyTransport';
 import type { TaskModelLease } from './modelBindings';
 import {
@@ -80,7 +81,10 @@ export interface MainAgentWorkflowOptions {
     };
     disposeModels(): void;
     tools: Pick<ToolsModule, 'snapshot'>;
-    sessions: Omit<AgentSessionHost, 'execution' | 'modelSummary' | 'subscribePresentation'>;
+    sessions: Omit<
+        AgentSessionHost,
+        'execution' | 'modelSummary' | 'runDurationMs' | 'subscribePresentation'
+    >;
     diagnostics: {
         warn(message: string, error: unknown): void;
         error(message: string, error: unknown): void;
@@ -130,6 +134,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
     const createObservations = input.createObservations.bind(input);
     const releaseActivity = input.releaseActivity.bind(input);
     const sessions = Object.freeze({
+        storage: input.sessions.storage,
         pendingMessages: input.sessions.pendingMessages ?? createPendingMessagePersistence(),
         beforeStart: input.sessions.beforeStart.bind(input.sessions),
         loadHistory: input.sessions.loadHistory.bind(input.sessions),
@@ -363,6 +368,8 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                 id: configured.summary.modelDbId,
                                 provider_id: configured.summary.providerId,
                                 model_id: configured.summary.modelId,
+                                name: configured.summary.modelName,
+                                provider_name: configured.summary.providerName,
                             },
                             sessionId: options.sessionId ?? null,
                             taskId: scope.taskId,
@@ -548,6 +555,27 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                       diagnostics,
                   })
                 : undefined,
+            media: {
+                async publish(media, scope) {
+                    const check = async () => {
+                        scope.signal.throwIfAborted();
+                        if (
+                            !record.persistence.isCurrentScope(scope) ||
+                            !(await lease.connection.isCurrent?.())
+                        )
+                            throw new Error('PROVIDER_BINDING_REVOKED');
+                    };
+                    await check();
+                    const asset = await publishAssistantImage(
+                        media,
+                        configured.connection,
+                        configured.summary.modelId,
+                        scope.signal
+                    );
+                    await check();
+                    return asset;
+                },
+            },
             release: lease.release,
             async *stream(request: AiRequestOptions, scope: AgentScope) {
                 scope.signal.throwIfAborted();
@@ -572,6 +600,12 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                               },
                           })
                         : undefined,
+                    restoreAssistantImage: (asset) =>
+                        assistantProviderOptions(
+                            asset,
+                            configured.connection,
+                            configured.summary.modelId
+                        ),
                     connection: lease.connection,
                     messages: record.messages,
                     languageContext: record.snapshot.modelLanguageContext,
@@ -697,6 +731,12 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     );
             },
             modelSummary: (taskId: string, key: string) => bindings.describe(taskId, key),
+            runDurationMs(taskId: string) {
+                const turn = resources.get(taskId)?.projector.getTurn();
+                return turn && turn.status !== 'streaming'
+                    ? (turn.duration_ms ?? undefined)
+                    : undefined;
+            },
             subscribePresentation(taskId: string, listener: PresentationListener) {
                 if (disposed) throw new Error('AGENT_DISPOSED');
                 let listeners = presentation.get(taskId);

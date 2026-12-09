@@ -1,47 +1,101 @@
 {
-    "rtk": {
-        "name": "rtk",
-        "version": "0.40.0",
+    "rg": {
+        "name": "ripgrep",
+        "version": "16.0.0",
         "targets": {
             "x86_64-pc-windows-msvc": {
-                "size": 3884282,
-                "digest": "7fc90190f76f55dc170898d0ac755e89f405fc2d1d89f717ad8600640ab0f1ed",
-                "binary_digest": "3f8786f4bc120a10dd83728d4e481e74460fede13e811c9d8849098a48d0b33e",
+                "size": 1782487,
+                "digest": "f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931",
+                "binary_digest": "a140ac0ec5346e6aa59e13bdb09f001237632bafcede54c13b885e08efcecf64",
                 "format": "zip",
-                "archivePath": "rtk.exe",
-                "url": "https://github.com/rtk-ai/rtk/releases/download/v0.40.0/rtk-x86_64-pc-windows-msvc.zip"
+                "archivePath": "ripgrep-16.0.0-x86_64-pc-windows-msvc/rg.exe",
+                "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-pc-windows-msvc.zip"
+            },
+            "aarch64-pc-windows-msvc": {
+                "size": 1672586,
+                "digest": "3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a",
+                "binary_digest": "ce4647f65e8b7470eff4915df928d4a1760b5f6ed0a35e24d3b1e28b5db61eb9",
+                "format": "zip",
+                "archivePath": "ripgrep-16.0.0-aarch64-pc-windows-msvc/rg.exe",
+                "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-pc-windows-msvc.zip"
             },
             "x86_64-apple-darwin": {
-                "size": 4100840,
-                "digest": "8eac502fb812056973da2a8c2f0c00e1427ba5f71bd14c01520bc540630cb98a",
-                "binary_digest": "3032a506bd446cdc5afd4c2e944c5d259faf2935d1685964c96398c0b2c0fca0",
+                "size": 1855282,
+                "digest": "aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa",
+                "binary_digest": "dabb6baa856f1c84690d87485618f536d13412fab097057390cce46988832cb4",
                 "format": "tar.gz",
-                "archivePath": "rtk",
-                "url": "https://github.com/rtk-ai/rtk/releases/download/v0.40.0/rtk-x86_64-apple-darwin.tar.gz"
+                "archivePath": "ripgrep-16.0.0-x86_64-apple-darwin/rg",
+                "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz"
             },
             "aarch64-apple-darwin": {
-                "size": 3726714,
-                "digest": "60c2c325b4edf0367cfa9716ac2e2c888abcd065eff45d01510da6561ab82e3c",
-                "binary_digest": "aa84021875b75e72ccf73adea524e3cba0b10e9e5097359b6dadf74e6500f3eb",
+                "size": 1750703,
+                "digest": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+                "binary_digest": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
                 "format": "tar.gz",
-                "archivePath": "rtk",
-                "url": "https://github.com/rtk-ai/rtk/releases/download/v0.40.0/rtk-aarch64-apple-darwin.tar.gz"
+                "archivePath": "ripgrep-16.0.0-aarch64-apple-darwin/rg",
+                "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz"
             },
             "x86_64-unknown-linux-gnu": {
-                "size": 4413667,
-                "digest": "a75d210a445874106bc16da2b4efba01d36d297afa33ec134728f2d5f42ef5af",
-                "binary_digest": "b04ea330c46265634f214f14934acb89e7cabb2b1562c74d9a68f497aa41ad23",
+                "size": 2230229,
+                "digest": "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+                "binary_digest": "a60f4ad2206cb0234c077d9789231fd8a0f9895ff2e2dbbb3d2c944dc14b2613",
                 "format": "tar.gz",
-                "archivePath": "rtk",
-                "url": "https://github.com/rtk-ai/rtk/releases/download/v0.40.0/rtk-x86_64-unknown-linux-musl.tar.gz"
+                "archivePath": "ripgrep-16.0.0-x86_64-unknown-linux-musl/rg",
+                "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz"
             },
             "aarch64-unknown-linux-gnu": {
-                "size": 4052353,
-                "digest": "1d0087ad62a182c0833c2251ac678b5e05356418d91aa57305ac51a126c9b102",
-                "binary_digest": "43b0d54259fb2ba2537bd6ad9bf5ed3c01db497674ac19b5b865a05b34b7b861",
+                "size": 1988157,
+                "digest": "374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110",
+                "binary_digest": "f2d163ba909715818890c754b4faef6cff0d67025b503577a4700f8177b8dc12",
+                "format": "tar.gz",
+                "archivePath": "ripgrep-16.0.0-aarch64-unknown-linux-musl/rg",
+                "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz"
+            }
+        }
+    },
+    "rtk": {
+        "name": "rtk",
+        "version": "1.2.1",
+        "targets": {
+            "x86_64-pc-windows-msvc": {
+                "size": 5895765,
+                "digest": "43124168ec0733b50f7e9e1f1b994ced9b0693b9e92281428f64990c308bf1c8",
+                "binary_digest": "114d4548964528494ad5f9cda2f203677292fd34006c6a0fb3ac5458bee3f7c1",
+                "format": "zip",
+                "archivePath": "rtk.exe",
+                "url": "https://github.com/rtk-ai/rtk/releases/download/v1.2.1/rtk-oss-x86_64-pc-windows-msvc.zip"
+            },
+            "x86_64-apple-darwin": {
+                "size": 5603452,
+                "digest": "5e39ee8c4613c798f8d62868d4851bacca5aefcc134301052841e458ed71c797",
+                "binary_digest": "30d3fb89c6d3ac3d2970a2c1861ebfa7fdde275191ed92b8775206a912be7298",
                 "format": "tar.gz",
                 "archivePath": "rtk",
-                "url": "https://github.com/rtk-ai/rtk/releases/download/v0.40.0/rtk-aarch64-unknown-linux-gnu.tar.gz"
+                "url": "https://github.com/rtk-ai/rtk/releases/download/v1.2.1/rtk-oss-x86_64-apple-darwin.tar.gz"
+            },
+            "aarch64-apple-darwin": {
+                "size": 5186608,
+                "digest": "5a37e5e8e016b559597024900e7b21cff7a0015aa189ac6ac80d461cbb4be65b",
+                "binary_digest": "10729cf9bbb2d8654a512b9da0cd83c8d282a52f3166da19ea907dc48a8e917e",
+                "format": "tar.gz",
+                "archivePath": "rtk",
+                "url": "https://github.com/rtk-ai/rtk/releases/download/v1.2.1/rtk-oss-aarch64-apple-darwin.tar.gz"
+            },
+            "x86_64-unknown-linux-gnu": {
+                "size": 6138460,
+                "digest": "44aa460c4827d206d11405c652832c9f7082edccfbc3a9f15a69a851e8a9e8b4",
+                "binary_digest": "e2950ef652b7e5af115b4573d19ca329a6ee2af758ccaa1de67d5d308694ada0",
+                "format": "tar.gz",
+                "archivePath": "rtk",
+                "url": "https://github.com/rtk-ai/rtk/releases/download/v1.2.1/rtk-oss-x86_64-unknown-linux-musl.tar.gz"
+            },
+            "aarch64-unknown-linux-gnu": {
+                "size": 5440000,
+                "digest": "fc585049fd24e0a603afdedb3a7a1beb3f64032d6c7ccbd5b50e73ab92e610a9",
+                "binary_digest": "685ff7a35a5d16d9ebc02818c0a460ed3bba6ced0412fe4a2793e92dbff4bf64",
+                "format": "tar.gz",
+                "archivePath": "rtk",
+                "url": "https://github.com/rtk-ai/rtk/releases/download/v1.2.1/rtk-oss-aarch64-unknown-linux-gnu.tar.gz"
             }
         }
     },

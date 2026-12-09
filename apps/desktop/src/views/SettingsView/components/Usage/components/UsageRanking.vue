@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Tooltip } from '@components/ui/tooltip';
     import { computed } from 'vue';
 
     import type { UsageRankItem, UsageRankMetric } from '@/app/api/usage/queries';
@@ -18,8 +19,6 @@
         /** Whether to show an icon. Kept for older call sites. */
         showIcon?: boolean;
         loading?: boolean;
-        /** Row count shared by both sides; defaults to four. */
-        heightRows?: number;
         /** Currently selected item id, used to highlight the active filter. */
         selectedId?: number | null;
     }
@@ -28,7 +27,6 @@
         supportsDuration: false,
         showIcon: false,
         loading: false,
-        heightRows: undefined,
         selectedId: null,
     });
 
@@ -42,7 +40,8 @@
      * Clicking the selected row again clears the filter, so returning to the
      * unfiltered view does not require hunting for a reset control.
      */
-    function pick(id: number): void {
+    function pick(id: number | null): void {
+        if (id === null) return;
         emit('select', props.selectedId === id ? null : id);
     }
 
@@ -51,25 +50,8 @@
     /** Height of one row. */
     const ROW_HEIGHT = 44;
 
-    /** Row count dictated by the parent, so both sides match. */
-    const targetRows = computed(() => Math.max(1, props.heightRows ?? 4));
-
-    /** Rows actually rendered; any excess scrolls inside the box. */
-    const contentRows = computed(() => Math.min(props.items.length, targetRows.value));
-
-    /**
-     * Number of skeleton rows needed to fill the box.
-     *
-     * Both sides must be the same height, so the shorter one pads with
-     * skeletons that mirror the real row layout instead of leaving a gap, which
-     * would read as "still loading".
-     */
-    const placeholderRows = computed(() =>
-        props.items.length === 0 ? 0 : targetRows.value - contentRows.value
-    );
-
-    /** Container height. */
-    const boxHeight = computed(() => `${targetRows.value * ROW_HEIGHT}px`);
+    /** Each ranking fits its entries; additional rows scroll after the fourth. */
+    const boxHeight = computed(() => `${Math.min(props.items.length, 4) * ROW_HEIGHT}px`);
 
     /** Bars are relative to the leader, not to the total; the latter hides rank 5. */
     const peak = computed(() => Math.max(1, ...props.items.map((item) => valueOf(item))));
@@ -115,10 +97,7 @@
 </script>
 
 <template>
-    <section
-        class="flex h-full min-h-0 flex-col gap-3"
-        :data-testid="`settings-usage-ranking-${metric}`"
-    >
+    <section class="flex min-h-0 flex-col gap-3" :data-testid="`settings-usage-ranking-${metric}`">
         <div class="flex items-center justify-between gap-3">
             <h2 class="settings-section-title">{{ title }}</h2>
 
@@ -130,8 +109,8 @@
                     :class="[
                         'rounded-control px-2.5 py-1 text-caption transition-colors',
                         metric === option.value
-                            ? 'bg-surface-selected text-neutral-950'
-                            : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
+                            ? 'bg-surface-selected text-text-heading'
+                            : 'bg-transparent text-text-secondary hover:bg-surface-hover',
                     ]"
                     :aria-pressed="metric === option.value"
                     @click="emit('update:metric', option.value)"
@@ -141,80 +120,73 @@
             </div>
         </div>
 
-        <div class="flex min-h-0 flex-1 flex-col rounded-[11px] bg-neutral-50/80 p-4">
+        <div class="flex min-h-0 flex-1 flex-col rounded-card bg-metric-surface/80 p-4">
             <!-- 骨架写在组件内部：和真实内容同一份布局，不会因外部改动而漂移 -->
             <div v-if="loading && items.length === 0" class="space-y-2.5">
                 <div v-for="row in 5" :key="row" class="space-y-1">
                     <div class="flex items-baseline gap-2">
-                        <div class="h-3 flex-1 animate-pulse rounded bg-neutral-200/60" />
-                        <div class="h-3 w-10 animate-pulse rounded bg-neutral-200/50" />
+                        <div class="h-3 flex-1 animate-pulse rounded-xs bg-surface-selected" />
+                        <div class="h-3 w-10 animate-pulse rounded-xs bg-surface-selected" />
                     </div>
-                    <div class="h-[5px] animate-pulse rounded-full bg-neutral-200/60" />
+                    <div class="h-[5px] animate-pulse rounded-full bg-surface-selected" />
                 </div>
             </div>
 
             <div v-else-if="items.length === 0" class="py-8 text-center">
-                <span class="text-xs text-neutral-400">{{ t('settings.usage.group.empty') }}</span>
+                <span class="text-xs text-text-tertiary">
+                    {{ t('settings.usage.group.empty') }}
+                </span>
             </div>
 
-            <!--
-                高度固定为 4 行，不足 4 行用骨架补齐，这样并排的两侧永远等高。
-                滚动条不可见但可滚动：`no-scrollbar` 只隐藏滚动条，不禁止滚动。
-            -->
             <div
                 v-else
-                :class="['no-scrollbar overflow-y-auto', loading ? 'opacity-60' : '']"
+                :class="[
+                    'settings-scrollbar settings-scrollbar-start-aligned overflow-y-auto',
+                    loading ? 'opacity-60' : '',
+                ]"
                 :style="{ height: boxHeight }"
             >
                 <button
                     v-for="item in items"
-                    :key="item.id"
+                    :key="`${item.id ?? 'removed'}:${item.name}`"
                     type="button"
+                    :disabled="item.id === null"
                     data-testid="settings-usage-ranking-row"
-                    class="flex w-full items-center gap-2.5 rounded-action px-2 text-left transition-colors"
+                    class="flex w-full items-center gap-2.5 rounded-control px-2 text-left transition-colors"
                     :class="
-                        selectedId === item.id
-                            ? 'bg-neutral-900/[0.06]'
-                            : 'hover:bg-neutral-900/[0.04]'
+                        item.id !== null && selectedId === item.id
+                            ? 'bg-surface-active'
+                            : 'hover:bg-surface-active'
                     "
                     :style="{ height: `${ROW_HEIGHT}px` }"
-                    :title="[item.name, subtitleOf(item)].filter(Boolean).join('\n')"
-                    :aria-pressed="selectedId === item.id"
+                    :aria-pressed="item.id !== null && selectedId === item.id"
+                    :aria-description="subtitleOf(item) || undefined"
                     @click="pick(item.id)"
                 >
-                    <span class="w-[42%] min-w-0 shrink-0 truncate text-[12.5px] text-neutral-900">
-                        {{ item.name }}
-                    </span>
+                    <Tooltip as-child :text="item.name" when-truncated>
+                        <span
+                            class="w-[42%] min-w-0 shrink-0 truncate text-[12.5px] text-text-heading"
+                            data-ranking-name
+                        >
+                            {{ item.name }}
+                        </span>
+                    </Tooltip>
 
                     <div
-                        class="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-200/70"
+                        class="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-surface-selected"
                     >
                         <div
-                            class="h-full rounded-full bg-neutral-800/70"
+                            class="h-full rounded-full bg-control"
                             :style="{ width: barWidth(item) }"
                         />
                     </div>
 
                     <span
-                        class="w-14 shrink-0 text-right text-[12px] text-neutral-600 tabular-nums"
+                        class="w-14 shrink-0 text-right text-[12px] text-text-secondary tabular-nums"
                     >
                         {{ valueText(item) }}
                     </span>
                 </button>
-
-                <!-- 补齐到 4 行：与真实行同高同结构，但不带数字，避免被误读 -->
-                <div
-                    v-for="row in placeholderRows"
-                    :key="`placeholder-${row}`"
-                    class="flex items-center gap-2.5"
-                    :style="{ height: `${ROW_HEIGHT}px` }"
-                    aria-hidden="true"
-                    data-testid="settings-usage-ranking-placeholder"
-                >
-                    <div class="h-3 w-[42%] shrink-0 rounded bg-neutral-200/40" />
-                    <div class="h-[5px] min-w-0 flex-1 rounded-full bg-neutral-200/40" />
-                    <div class="h-3 w-10 shrink-0 rounded bg-neutral-200/40" />
-                </div>
             </div>
         </div>
     </section>

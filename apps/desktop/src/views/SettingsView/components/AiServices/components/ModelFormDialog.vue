@@ -13,8 +13,8 @@
     import { computed, ref, watch } from 'vue';
 
     import type { Model, ModelPatch, NewModel } from '@/app/api/models/administration';
+    import { parseModelModalities, supportsImageModality } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
-    import { parseModelModalities, supportsImageModality } from '@/utils/modelSchemas';
 
     import { CAPABILITY_CHIPS } from './capabilityChips';
 
@@ -118,8 +118,8 @@
 
     const titleClass = computed(() =>
         props.mode === 'create'
-            ? 'mb-5 text-base font-bold text-neutral-950'
-            : 'mb-5 text-reading font-medium text-neutral-950'
+            ? 'mb-5 text-base font-bold text-text-heading'
+            : 'mb-5 text-reading font-medium text-text-heading'
     );
 
     const submitLabel = computed(() =>
@@ -212,23 +212,23 @@
 
         <div class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-neutral-700">
+                <label class="block text-sm font-medium text-text-primary">
                     {{ t('settings.ai.modelNameRequired') }}
                 </label>
                 <Input v-model="form.name" class="mt-1.5" placeholder="GPT-4o" />
-                <p class="mt-1 text-xs text-neutral-400">{{ t('settings.ai.modelNameHelp') }}</p>
+                <p class="mt-1 text-xs text-text-tertiary">{{ t('settings.ai.modelNameHelp') }}</p>
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-neutral-700">
+                <label class="block text-sm font-medium text-text-primary">
                     {{ t('settings.ai.modelIdRequired') }}
                 </label>
                 <Input v-model="form.model_id" class="mt-1.5" placeholder="gpt-4o" />
-                <p class="mt-1 text-xs text-neutral-400">{{ t('settings.ai.modelIdHelp') }}</p>
+                <p class="mt-1 text-xs text-text-tertiary">{{ t('settings.ai.modelIdHelp') }}</p>
             </div>
 
             <div>
-                <label class="mb-2 block text-sm font-medium text-neutral-700">
+                <label class="mb-2 block text-sm font-medium text-text-primary">
                     {{ t('settings.ai.modelCapabilities') }}
                 </label>
                 <div class="flex flex-wrap gap-2">
@@ -248,17 +248,10 @@
         </div>
 
         <div class="mt-6 flex gap-3">
-            <Button
-                class="flex-1 rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600"
-                @click="handleSave"
-            >
+            <Button class="flex-1" @click="handleSave">
                 {{ submitLabel }}
             </Button>
-            <Button
-                variant="outline"
-                class="flex-1 rounded-lg border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 transition-colors hover:border-neutral-300"
-                @click="emit('cancel')"
-            >
+            <Button variant="outline" class="flex-1" @click="emit('cancel')">
                 {{ t('common.cancel') }}
             </Button>
         </div>

@@ -287,7 +287,7 @@
             </h2>
         </div>
 
-        <div class="settings-row-group divide-y divide-neutral-200/70">
+        <div class="settings-row-group divide-y divide-border">
             <SettingsRow
                 data-settings-search-target="update-channel"
                 control-width="180"
@@ -329,13 +329,13 @@
                 <template #description>
                     <div
                         v-if="statusDescription"
-                        class="mt-0.5 text-[12px] leading-5 text-neutral-500"
+                        class="mt-0.5 text-[12px] leading-5 text-text-tertiary"
                     >
                         {{ statusDescription }}
                     </div>
                     <div
                         v-if="updateState.status === 'failed' && updateState.error"
-                        class="mt-0.5 text-[12px] leading-5 text-red-600"
+                        class="mt-0.5 text-[12px] leading-5 text-status-danger"
                     >
                         {{ updateState.error }}
                     </div>
@@ -382,6 +382,7 @@
             :package-size-bytes="
                 hasUpdateDetails ? (visibleUpdate?.sizeBytes ?? directDownload?.sizeBytes) : null
             "
+            :download-kind="hasUpdateDetails ? (visibleUpdate?.downloadKind ?? null) : null"
             :action-text="primaryDetailsActionText"
             :busy="isBusy"
             :download-progress="isDownloading ? (updateState.downloadProgress ?? 0) : null"

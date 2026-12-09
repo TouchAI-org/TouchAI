@@ -372,7 +372,7 @@ async function searchContent(session) {
         userMessageVisible: Boolean(state?.userMessageVisible),
         messageCount: Number(state?.messageCount ?? 0),
         userMessageCount: Number(state?.userMessageCount ?? 0),
-        requestStatusVisible: Boolean(state?.requestStatusVisible),
+        assistantMessageVisible: Boolean(state?.assistantMessageVisible),
     };
 }
 
@@ -459,7 +459,7 @@ async function waitForSearchState(session, done, timeoutMs = 8000) {
 
 /**
  * Waits for the conversation host, not its content, because the compact frame
- * clips the message and request-status nodes until the frame is expanded.
+ * clips the conversation's user and assistant messages until the frame is expanded.
  */
 async function waitForConversationPresence(session, timeoutMs = 8000) {
     const state = await waitForSearchState(

@@ -6,12 +6,10 @@ import { MetaKey } from '@/database/schema';
 import { t } from '@/i18n';
 import { log } from '@/platform/diagnostics';
 
-import type { ImportMode } from './contracts';
-
 interface ImportSuccessStartupPayload {
     type: 'import-success';
     version: 1;
-    importMode: ImportMode;
+    importMode: 'chat_only' | 'settings_only' | 'full' | 'selected';
 }
 
 interface StartupTask {
@@ -26,7 +24,12 @@ function parseImportSuccessStartupPayload(value: string): ImportSuccessStartupPa
             return null;
         }
 
-        if (payload.importMode !== 'chat_only' && payload.importMode !== 'full') {
+        if (
+            payload.importMode !== 'settings_only' &&
+            payload.importMode !== 'chat_only' &&
+            payload.importMode !== 'full' &&
+            payload.importMode !== 'selected'
+        ) {
             return null;
         }
 
@@ -40,7 +43,11 @@ function parseImportSuccessStartupPayload(value: string): ImportSuccessStartupPa
     }
 }
 
-function getImportModeNotificationText(importMode: ImportMode): string {
+function getImportModeNotificationText(
+    importMode: ImportSuccessStartupPayload['importMode']
+): string {
+    if (importMode === 'selected') return t('startup.import.mode.selected');
+    if (importMode === 'settings_only') return t('startup.import.mode.settingsOnly');
     return importMode === 'chat_only'
         ? t('startup.import.mode.chatOnly')
         : t('startup.import.mode.full');

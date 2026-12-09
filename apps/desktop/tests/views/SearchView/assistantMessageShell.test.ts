@@ -8,22 +8,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SessionMessage, ToolCallInfo, WidgetInfo } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
+import { useAskUserStore } from '@/stores/askUser';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
 /*
  * The existing AssistantMessage test covers reasoning blocks. This file covers the
- * rest of the message shell: the request-state line, the status line, the copy and
- * regenerate actions, the streaming indicator, and the parts that must not be shown
+ * rest of the message shell: request outcomes, the copy and regenerate actions,
+ * the working turn, and the parts that must not be shown
  * twice (a tool call backed by a widget, an approval with no matching record).
  */
 
 const clipboardWriteTextMock = vi.hoisted(() => vi.fn());
 const notifyMock = vi.hoisted(() => vi.fn());
-const askUserStoreMock = vi.hoisted(() => ({ current: null as unknown }));
-
-vi.mock('@/stores/askUser', () => ({
-    useAskUserStore: () => askUserStoreMock,
-}));
 vi.mock('@/app/api/windows/notifications', () => ({ notify: notifyMock }));
 vi.mock('@/components/MarkdownContent.vue', () => ({
     default: {
@@ -76,6 +72,10 @@ function render(message: Partial<SessionMessage>) {
                     template:
                         '<button :data-icon="icon" :aria-label="ariaLabel" @click="handler" />',
                 },
+                UiCopyButton: {
+                    props: ['copy', 'copyLabel', 'copiedLabel'],
+                    template: '<button data-icon="copy" :aria-label="copyLabel" @click="copy" />',
+                },
             },
         },
     });
@@ -93,7 +93,6 @@ beforeEach(() => {
     );
     vi.clearAllMocks();
     setLocale('zh-CN');
-    askUserStoreMock.current = null;
     clipboardWriteTextMock.mockResolvedValue(undefined);
 });
 
@@ -126,33 +125,24 @@ describe('user reads why a request did not finish', () => {
         expect(wrapper.text()).toContain('Retrying');
     });
 
-    it('user sees the retry state in the pending answer row instead of the typing dots', () => {
+    it('user waiting for a retry sees the attempt in the work header until the answer resumes', async () => {
         const wrapper = render({
             content: '',
             isStreaming: true,
             statusText: 'Retrying (2/5)',
         });
 
-        const requestStatus = wrapper.get('[data-request-status]');
-        expect(requestStatus.text()).toBe('Retrying (2/5)');
-        expect(requestStatus.findAll('.dot')).toHaveLength(0);
+        expect(wrapper.get('[data-run-trigger]').text()).toBe('Retrying (2/5)');
         expect(wrapper.text().split('Retrying (2/5)')).toHaveLength(2);
-    });
-
-    it('user sees the typing dots again once the retry starts answering', () => {
-        const wrapper = render({ content: 'Recovered text', isStreaming: true });
-
-        expect(wrapper.get('[data-request-status]').findAll('.dot')).toHaveLength(3);
-    });
-
-    it('user sees no rotating hint while the retry state owns the pending row', async () => {
-        vi.useFakeTimers();
-        const wrapper = render({ isStreaming: true, statusText: 'Retrying (1/5)' });
-
-        await vi.advanceTimersByTimeAsync(25_000);
-
-        expect(wrapper.find('.loading-tip').exists()).toBe(false);
-        expect(wrapper.get('[data-request-status]').text()).toBe('Retrying (1/5)');
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                statusText: undefined,
+                parts: [{ id: 'reply', type: 'text', content: 'Recovered text' }],
+            },
+        });
+        expect(wrapper.text()).not.toContain('Retrying');
+        expect(wrapper.get('.markdown').text()).toBe('Recovered text');
     });
 
     it('user gets no copy or regenerate action for a failed request', () => {
@@ -187,17 +177,14 @@ describe('user acts on a finished answer', () => {
         expect(actionButton(wrapper, 'refresh')).toBeUndefined();
     });
 
-    it('user gets the whole answer copied and told it worked', async () => {
+    it('user gets the whole answer copied without a system notification', async () => {
         const wrapper = render({ isStreaming: false, content: 'The full answer' });
 
         await actionButton(wrapper, 'copy')!.trigger('click');
         await flushPromises();
 
         expect(clipboardWriteTextMock).toHaveBeenCalledWith('The full answer');
-        expect(notifyMock.mock.calls[0]?.[0]).toMatchObject({
-            title: 'TouchAI',
-            body: '已复制到剪贴板',
-        });
+        expect(notifyMock).not.toHaveBeenCalled();
     });
 
     it('user is told the copy failed when the clipboard rejects', async () => {
@@ -210,7 +197,6 @@ describe('user acts on a finished answer', () => {
 
         const body = notifyMock.mock.calls[0]?.[0]?.body as string;
         expect(body).toBe('复制失败');
-        expect(body).not.toBe('已复制到剪贴板');
         consoleError.mockRestore();
     });
 
@@ -224,49 +210,225 @@ describe('user acts on a finished answer', () => {
 });
 
 describe('user waits for a streaming answer', () => {
-    it('user sees the typing indicator while the answer streams', () => {
+    it('user following a running command sees its own tool item without a second progress line', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [
+                {
+                    id: 'tool',
+                    type: 'tool_call',
+                    toolCall: {
+                        ...toolCall('call-1', 'builtin__bash'),
+                        status: 'executing',
+                        arguments: { command: 'echo hello' },
+                    },
+                },
+            ],
+        });
+        expect(wrapper.findAll('.tool-call')).toHaveLength(1);
+        expect(wrapper.text()).toBe(wrapper.get('[data-run-process]').text());
+    });
+    it('user waiting for the first part sees loading until the first answer arrives', async () => {
         const wrapper = render({ isStreaming: true });
-
-        expect(wrapper.findAll('[data-request-status] .dot')).toHaveLength(3);
+        expect(wrapper.get('[data-run-process]').attributes('aria-busy')).toBe('true');
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [{ id: 'reply', type: 'text', content: 'First answer' }],
+            },
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        expect(wrapper.get('.markdown').text()).toBe('First answer');
     });
 
-    it('user sees no typing indicator once the answer finishes', () => {
-        const wrapper = render({ isStreaming: false });
-
-        expect(wrapper.find('[data-request-status] .dot').exists()).toBe(false);
+    it('user receiving an empty text chunk still sees loading until content becomes visible', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [{ id: 'empty', type: 'text', content: ' ' }],
+        });
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
     });
 
-    it('user sees no typing indicator while a question panel owns the turn', () => {
-        askUserStoreMock.current = { question: 'Anything else?' };
+    it.each(['', ' \n'])(
+        'user keeps loading after thinking starts with %j until the first visible character arrives',
+        async (content) => {
+            const wrapper = render({ isStreaming: true });
+            const reason = { id: 'reason', type: 'reasoning' as const, content, isStreaming: true };
+            await wrapper.setProps({ message: { ...wrapper.props('message'), parts: [reason] } });
 
-        const wrapper = render({ isStreaming: true });
+            expect(wrapper.get('[data-slot="loading-dots"]').attributes('aria-label')).toBe(
+                '等待模型响应'
+            );
+            expect(wrapper.find('.reasoning-section').exists()).toBe(false);
 
-        expect(wrapper.find('[data-request-status] .dot').exists()).toBe(false);
+            await wrapper.setProps({
+                message: {
+                    ...wrapper.props('message'),
+                    parts: [{ ...reason, content: 'First thought' }],
+                },
+            });
+            expect(wrapper.find('[data-slot="loading-dots"]').exists()).toBe(false);
+            expect(wrapper.find('.reasoning-section').exists()).toBe(true);
+        }
+    );
+
+    it.each<SessionMessage['parts']>([
+        [
+            {
+                id: 'reason',
+                type: 'reasoning',
+                content: 'Thinking through the question',
+                isStreaming: true,
+            },
+        ],
+        [
+            {
+                id: 'tool',
+                type: 'tool_call',
+                toolCall: { ...toolCall('call-1', 'builtin__bash'), status: 'executing' },
+            },
+        ],
+        [{ id: 'compact', type: 'context_compaction', state: 'compacting' }],
+    ])(
+        'user given visible running activity sees its own progress instead of duplicate loading (%#)',
+        async (...parts) => {
+            const wrapper = render({ isStreaming: true });
+            expect(wrapper.find('[role="status"]').exists()).toBe(true);
+            await wrapper.setProps({ message: { ...wrapper.props('message'), parts } });
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        }
+    );
+
+    it('user given completed work sees loading during the wait and loses it when new text arrives', async () => {
+        const wrapper = render({
+            isStreaming: true,
+            runStatus: 'running',
+            parts: [
+                { id: 'tool', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') },
+                { id: 'commentary', type: 'text', content: 'Checking the results' },
+                { id: 'thought', type: 'reasoning', content: 'Checked', isStreaming: true },
+            ],
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+
+        const finishedParts: SessionMessage['parts'] = [
+            ...wrapper.props('message').parts.slice(0, 2),
+            { id: 'thought', type: 'reasoning', content: 'Checked', isStreaming: false },
+        ];
+        await wrapper.setProps({ message: { ...wrapper.props('message'), parts: finishedParts } });
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [...finishedParts, { id: 'answer', type: 'text', content: 'The result' }],
+            },
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        expect(wrapper.findAll('.markdown').at(-1)?.text()).toBe('The result');
     });
 
-    it('user sees a rotating hint after a long wait, then it repeats', async () => {
+    it.each<SessionMessage['parts']>([
+        [{ id: 'tool', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],
+        [{ id: 'compact', type: 'context_compaction', state: 'compacted' }],
+        [
+            {
+                id: 'hidden-tool',
+                type: 'tool_call',
+                toolCall: { ...toolCall('call-2', 'builtin__show_widget'), status: 'executing' },
+            },
+        ],
+    ])(
+        'user given no visible running activity sees loading while the turn continues (%#)',
+        (...parts) => {
+            const wrapper = render({ isStreaming: true, parts });
+            expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('等待模型响应');
+        }
+    );
+
+    it('user given streaming text sees loading after a pause, below the text, until output resumes', async () => {
         vi.useFakeTimers();
         const wrapper = render({ isStreaming: true });
+        for (const content of ['First', 'First second', 'First second third']) {
+            await wrapper.setProps({
+                message: {
+                    ...wrapper.props('message'),
+                    parts: [{ id: 'answer', type: 'text', content }],
+                },
+            });
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+            await vi.advanceTimersByTimeAsync(500);
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        }
+        await vi.advanceTimersByTimeAsync(501);
+        const loading = wrapper.get('[role="status"]');
+        expect(loading.element.previousElementSibling?.textContent).toBe('First second third');
 
-        expect(wrapper.find('.loading-tip').exists()).toBe(false);
-
-        await vi.advanceTimersByTimeAsync(20_000);
-        const firstTip = wrapper.get('.loading-tip').text();
-        expect(firstTip.length).toBeGreaterThan(0);
-
-        await vi.advanceTimersByTimeAsync(5_000);
-        expect(wrapper.get('.loading-tip').text()).not.toBe(firstTip);
+        await wrapper.setProps({
+            message: {
+                ...wrapper.props('message'),
+                parts: [{ id: 'answer', type: 'text', content: 'First second third fourth' }],
+            },
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        expect(wrapper.get('.markdown').text()).toBe('First second third fourth');
     });
 
-    it('user stops seeing the hint when the answer arrives', async () => {
-        vi.useFakeTimers();
+    it('user asked for input sees the question without a model loading indicator', async () => {
         const wrapper = render({ isStreaming: true });
-        await vi.advanceTimersByTimeAsync(20_000);
-        expect(wrapper.find('.loading-tip').exists()).toBe(true);
+        const askUser = useAskUserStore();
+        askUser.enqueueConfirm({ message: 'Continue?' }, () => {});
+        await flushPromises();
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        askUser.cancelCurrentConfirm();
+        await flushPromises();
+        expect(wrapper.find('[role="status"]').exists()).toBe(true);
+    });
 
-        await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
+    it('user awaiting tool approval sees no model loading indicator', () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [
+                {
+                    id: 'tool',
+                    type: 'tool_call',
+                    toolCall: {
+                        ...toolCall('call-1', 'builtin__bash'),
+                        status: 'awaiting_approval',
+                    },
+                },
+            ],
+        });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    });
 
-        expect(wrapper.find('.loading-tip').exists()).toBe(false);
+    it.each(['completed', 'failed', 'cancelled', 'interrupted'] as const)(
+        'user given paused text sees loading stay gone after the turn becomes %s',
+        async (runStatus) => {
+            vi.useFakeTimers();
+            const wrapper = render({
+                isStreaming: true,
+                parts: [{ id: 'answer', type: 'text', content: 'Partial answer' }],
+            });
+            await wrapper.setProps({
+                message: { ...wrapper.props('message'), isStreaming: false, runStatus },
+            });
+            await vi.advanceTimersByTimeAsync(2_000);
+            expect(wrapper.find('[role="status"]').exists()).toBe(false);
+        }
+    );
+
+    it.each([
+        { isCancelled: true },
+        { isError: true },
+        { isStreaming: false },
+        { statusText: 'Retrying (2/5)' },
+    ])('user whose request stops or enters retry sees no initial loading (%#)', async (state) => {
+        const wrapper = render({ isStreaming: true });
+        expect(wrapper.find('[role="status"]').exists()).toBe(true);
+        await wrapper.setProps({ message: { ...wrapper.props('message'), ...state } });
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
     });
 });
 
@@ -296,11 +458,14 @@ function widget(callId: string): WidgetInfo {
 }
 
 describe('user sees an answer whose parts are backed by richer records', () => {
-    it('user sees a tool call inside the answer', () => {
+    it('user sees the tool call when reopening a completed process', async () => {
         const wrapper = render({
+            runStatus: 'completed',
             parts: [{ id: 'p1', type: 'tool_call', toolCall: toolCall('call-1', 'builtin__bash') }],
         });
 
+        expect(wrapper.find('.tool-call').exists()).toBe(false);
+        await wrapper.get('[data-run-trigger]').trigger('click');
         expect(wrapper.get('.tool-call').attributes('data-name')).toBe('builtin__bash');
     });
 

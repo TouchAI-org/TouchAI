@@ -32,7 +32,7 @@ describe('computer use conversation activity', () => {
         const wrapper = mountCall({ action: 'click' });
         const line = wrapper.get('.tool-call-log-line');
         expect(line.find('.tool-call-log-icon svg').exists()).toBe(true);
-        expect(line.get('.tool-call-log-content').text()).toBe('正在点击');
+        expect(line.get('.tool-call-log-verb').text()).toBe('正在点击');
         expect(line.get('.tool-call-log-duration').text()).toBe('(340ms)');
         expect(wrapper.find('button').exists()).toBe(false);
     });
@@ -67,7 +67,7 @@ describe('computer use conversation activity', () => {
         ['rejected', '已拒绝：点击'],
         ['cancelled', '已取消：点击'],
     ] as const)('user given %s when reading a click then sees %s', (status, label) => {
-        expect(mountCall({ action: 'click' }, status).get('.tool-call-log-content').text()).toBe(
+        expect(mountCall({ action: 'click' }, status).get('.tool-call-log-verb').text()).toBe(
             label
         );
     });
@@ -76,9 +76,9 @@ describe('computer use conversation activity', () => {
         'user given an English %s activity when reading its title then sees the action without a result suffix',
         (status) => {
             setLocale('en-US');
-            expect(
-                mountCall({ action: 'click' }, status).get('.tool-call-log-content').text()
-            ).toBe('Click');
+            expect(mountCall({ action: 'click' }, status).get('.tool-call-log-verb').text()).toBe(
+                'Click'
+            );
         }
     );
 

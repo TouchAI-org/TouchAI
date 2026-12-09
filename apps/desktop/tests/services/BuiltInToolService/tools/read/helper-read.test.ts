@@ -1,3 +1,4 @@
+import { createReadFileFixture } from '@tests/utils/readFileFixture';
 import { createReadToolsFixture } from '@tests/utils/readTools';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,10 +15,9 @@ const { buildReadApprovalRequest, buildReadConversationSemantic, executeReadFile
  * inside the helper — path handling, pagination, binary sniffing, formatting — runs for real.
  */
 
-const { readDirMock, readTextFileLinesMock, statMock, openMock } = vi.hoisted(() => ({
+const { readDirMock, statMock, openMock } = vi.hoisted(() => ({
     openMock: vi.fn(),
     readDirMock: vi.fn(),
-    readTextFileLinesMock: vi.fn(),
     statMock: vi.fn(),
 }));
 
@@ -32,7 +32,6 @@ vi.mock('@tauri-apps/api/path', () => ({
 vi.mock('@tauri-apps/plugin-fs', () => ({
     open: openMock,
     readDir: readDirMock,
-    readTextFileLines: readTextFileLinesMock,
     stat: statMock,
 }));
 
@@ -52,37 +51,23 @@ function createExecutionContext(
     };
 }
 
-/** A file handle whose bytes look like text. */
-function textFileHandle(): unknown {
-    return {
-        close: vi.fn(async () => undefined),
-        read: vi.fn(async (buffer: Uint8Array) => {
-            buffer[0] = 65;
-            return 1;
-        }),
-    };
-}
-
-function linesOf(...lines: string[]): AsyncGenerator<string> {
-    return (async function* () {
-        for (const line of lines) {
-            yield line;
-        }
-    })();
+function textFile(contents: string, perRead?: number) {
+    const handle = createReadFileFixture(contents, perRead);
+    statMock.mockResolvedValueOnce({ isDirectory: false, size: handle.size });
+    if (handle.size > 0) openMock.mockResolvedValueOnce(handle);
+    return handle;
 }
 
 beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     setLocale('en-US');
     readDirMock.mockResolvedValue([]);
-    readTextFileLinesMock.mockResolvedValue(linesOf());
     statMock.mockResolvedValue({ isDirectory: false, size: 12 });
-    openMock.mockResolvedValue(textFileHandle());
 });
 
 describe('user asks the assistant to read a text file', () => {
     it('user gets the file lines numbered so the model can cite them', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('first line', 'second line'));
+        textFile(['first line', 'second line'].join('\n'));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\notes.txt' },
@@ -97,7 +82,7 @@ describe('user asks the assistant to read a text file', () => {
     });
 
     it('user gets the page they asked for when they give an offset and a limit', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('one', 'two', 'three', 'four', 'five'));
+        textFile(['one', 'two', 'three', 'four', 'five'].join('\n'));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\notes.txt', offset: 2, limit: 2 },
@@ -108,11 +93,26 @@ describe('user asks the assistant to read a text file', () => {
         expect(result.result).toContain('3: three');
         expect(result.result).not.toContain('1: one');
         expect(result.result).not.toContain('4: four');
-        expect(result.result).toContain('(Showing lines 2-3 of 5. Use offset=4 to continue.)');
+        expect(result.result).toContain('(Showing lines 2-3. Use offset=4 to continue.)');
+    });
+
+    it('user gets the first ten lines of a large file without reading its remainder', async () => {
+        const file = textFile('line of text\n'.repeat(100_000));
+
+        const result = await executeReadFile(
+            { filePath: 'C:\\tmp\\huge.txt', limit: 10 },
+            createExecutionContext()
+        );
+
+        expect(result.result).toContain('10: line of text');
+        expect(result.result).toContain('Use offset=11 to continue.');
+        expect(result.result).not.toContain('100000');
+        expect(file.bytesRead).toBeLessThanOrEqual(64 * 1024);
+        expect(file.closed).toBe(true);
     });
 
     it('user is told the offset is out of range when they ask past the end', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('only'));
+        textFile('only');
 
         await expect(
             executeReadFile({ filePath: 'C:\\tmp\\notes.txt', offset: 9 }, createExecutionContext())
@@ -120,7 +120,7 @@ describe('user asks the assistant to read a text file', () => {
     });
 
     it('user gets an empty file reported as an empty read rather than an error', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf());
+        textFile('');
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\empty.txt' },
@@ -132,7 +132,7 @@ describe('user asks the assistant to read a text file', () => {
     });
 
     it('user gets a very long line shortened with a note so the answer stays readable', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('x'.repeat(2500)));
+        textFile('x'.repeat(2500));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\long.txt' },
@@ -144,14 +144,66 @@ describe('user asks the assistant to read a text file', () => {
         expect(result.result).not.toContain('x'.repeat(2001));
     });
 
+    it('user keeps Unicode and blank lines across blocks and sees the exact count at EOF', async () => {
+        const file = textFile('\ufeff中🙂\r\n\r\ntail', 1);
+        const result = await executeReadFile(
+            { filePath: 'C:\\tmp\\unicode.txt', limit: 3 },
+            createExecutionContext()
+        );
+
+        expect(result.result).toContain('1: 中🙂\n2: \n3: tail');
+        expect(result.result).toContain('(End of file - total 3 lines)');
+        expect(file.closed).toBe(true);
+    });
+
     it('user gets the read stopped when they cancel the assistant', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('line'));
         const aborted = new AbortController();
         aborted.abort();
 
         await expect(
             executeReadFile({ filePath: 'C:\\tmp\\notes.txt' }, createExecutionContext(aborted))
         ).rejects.toThrow('Request cancelled');
+    });
+
+    it('user stops reading and releases the file when cancellation arrives during a read', async () => {
+        const controller = new AbortController();
+        const file = createReadFileFixture('first\nsecond\nthird\n', 6);
+        statMock.mockResolvedValueOnce({ isDirectory: false, size: file.size });
+        openMock.mockResolvedValueOnce({
+            close: file.close,
+            read: async (buffer: Uint8Array) => {
+                const read = await file.read(buffer);
+                controller.abort();
+                return read;
+            },
+        });
+
+        await expect(
+            executeReadFile({ filePath: 'C:\\tmp\\notes.txt' }, createExecutionContext(controller))
+        ).rejects.toThrow('Request cancelled');
+        expect(file.closed).toBe(true);
+        expect(file.bytesRead).toBeLessThan(file.size);
+    });
+
+    it('user can open the file again after an I/O error is reported and its handle closes', async () => {
+        const file = createReadFileFixture('content');
+        openMock.mockResolvedValueOnce({
+            close: file.close,
+            read: async () => {
+                throw new Error('disk offline');
+            },
+        });
+        await expect(
+            executeReadFile({ filePath: 'C:\\tmp\\notes.txt' }, createExecutionContext())
+        ).rejects.toThrow('disk offline');
+        expect(file.closed).toBe(true);
+
+        textFile('content');
+        const result = await executeReadFile(
+            { filePath: 'C:\\tmp\\notes.txt' },
+            createExecutionContext()
+        );
+        expect(result.result).toContain('1: content');
     });
 
     it('user is told the file is binary instead of getting garbage text', async () => {
@@ -186,17 +238,7 @@ describe('user asks the assistant to read a text file', () => {
     });
 
     it('user gets a file of ordinary tabs and newlines read as text', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('column\tvalue'));
-        openMock.mockResolvedValueOnce({
-            close: vi.fn(async () => undefined),
-            read: vi.fn(async (buffer: Uint8Array) => {
-                // Tab, newline and carriage return are printable whitespace, not binary.
-                buffer[0] = 9;
-                buffer[1] = 10;
-                buffer[2] = 13;
-                return 3;
-            }),
-        });
+        textFile('column\tvalue\r\n');
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\table.txt' },
@@ -208,7 +250,6 @@ describe('user asks the assistant to read a text file', () => {
 
     it('user gets an empty file treated as text without sniffing its bytes', async () => {
         statMock.mockResolvedValueOnce({ isDirectory: false, size: 0 });
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf());
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\empty.txt' },
@@ -225,21 +266,18 @@ describe('user asks the assistant to read a text file', () => {
             close: vi.fn(async () => undefined),
             read: vi.fn(async () => 0),
         });
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('content'));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\odd.txt' },
             createExecutionContext()
         );
 
-        expect(result.result).toContain('content');
+        expect(result.result).toContain('(End of file - total 0 lines)');
     });
 
     it('user gets a file cut off when one page would exceed the output budget', async () => {
         // 30 lines of 2000 characters is well past the 50 KB page budget.
-        readTextFileLinesMock.mockResolvedValueOnce(
-            linesOf(...Array.from({ length: 30 }, () => 'y'.repeat(2000)))
-        );
+        textFile(Array.from({ length: 30 }, () => 'y'.repeat(2000)).join('\n'));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\huge.txt', limit: 30 },
@@ -312,7 +350,7 @@ describe('user asks the assistant to read a text file', () => {
     });
 
     it('user gets a relative path resolved against their desktop', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('desktop file'));
+        textFile('desktop file');
 
         const result = await executeReadFile({ filePath: 'notes.txt' }, createExecutionContext());
 
@@ -321,7 +359,7 @@ describe('user asks the assistant to read a text file', () => {
     });
 
     it('user gets the file read with the default page size when they give no limit', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('one', 'two'));
+        textFile(['one', 'two'].join('\n'));
 
         const result = await executeReadFile(
             { filePath: 'C:\\tmp\\notes.txt' },
@@ -449,7 +487,7 @@ describe('user asks the assistant to read a picture or a pdf', () => {
     });
 
     it('user gets a text file with a dot in its folder name read as text', async () => {
-        readTextFileLinesMock.mockResolvedValueOnce(linesOf('body'));
+        textFile('body');
 
         const result = await executeReadFile(
             { filePath: 'C:\\my.folder\\notes' },

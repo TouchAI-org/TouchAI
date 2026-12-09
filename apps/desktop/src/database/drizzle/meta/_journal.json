@@ -50,6 +50,20 @@
       "when": 1794745758480,
       "tag": "0006_blue_solo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795173856751,
+      "tag": "0007_preserve_turn_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796554523839,
+      "tag": "0008_long_martin_li",
+      "breakpoints": true
     }
   ]
 }

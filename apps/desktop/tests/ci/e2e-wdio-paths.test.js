@@ -104,6 +104,15 @@ describe('user starts desktop tests with a built application', () => {
             path.resolve('D:\\target\\e2e', 'ci-check', APP_PRODUCT_CONFIG.packaging.mainExe)
         );
     });
+
+    it('user measuring release latency builds and launches the release application', () => {
+        const env = { TOUCHAI_E2E_CARGO_PROFILE: 'release' };
+
+        expect(resolveTauriBuildArgs(env)).toEqual(['tauri', 'build', '--no-bundle']);
+        expect(resolveE2eAppBinaryPath('D:\\target\\e2e', 'win32', env)).toBe(
+            path.resolve('D:\\target\\e2e', 'release', APP_PRODUCT_CONFIG.packaging.mainExe)
+        );
+    });
 });
 
 describe('user runs desktop regressions with isolated data', () => {
@@ -149,6 +158,17 @@ describe('user runs desktop regressions with isolated data', () => {
 });
 
 describe('user runs isolated desktop tests beside their installed application', () => {
+    it('user selects a separate fixture shortcut when the usual test shortcut is already occupied', async () => {
+        const { registered, store } = await createNativeBoundary();
+        registered.add(testShortcut);
+        const selected = 'Ctrl+Alt+Shift+F11';
+
+        await useIsolatedGlobalShortcut(appRoot, selected);
+
+        expect(store.globalShortcut).toBe(selected);
+        expect(registered).toEqual(new Set([selected]));
+    });
+
     it('user given the default shortcut is occupied when preparing tests then gets a separate shortcut without changing other settings', async () => {
         const { database, registered, store, owner, initialSettings } =
             await createNativeBoundary();

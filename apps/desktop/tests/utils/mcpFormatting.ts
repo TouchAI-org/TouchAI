@@ -1,12 +1,15 @@
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 import { createPersistedAttachmentFromData } from '@/modules/attachments';
 import { createMcpFormatting } from '@/modules/tools';
 
+import { installAttachmentStorage } from './attachmentStorage';
 import { toolMessages } from './toolMessages';
 
 const filesystem = vi.hoisted(() => ({ files: new Map<string, Uint8Array>() }));
 export const mcpResultFiles = filesystem.files;
+
+beforeEach(() => installAttachmentStorage(filesystem.files));
 
 vi.mock('@tauri-apps/api/path', async (original) => ({
     ...(await original<typeof import('@tauri-apps/api/path')>()),

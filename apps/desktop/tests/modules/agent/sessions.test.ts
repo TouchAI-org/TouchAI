@@ -33,6 +33,8 @@ function fixture(
         decisions?: 'approval' | 'question';
         saveFails?: boolean;
         subscriptionFails?: boolean;
+        storage?: AgentSessionHost['storage'];
+        beforeStart?: AgentSessionHost['beforeStart'];
     } = {}
 ) {
     const persisted: string[] = [];
@@ -141,7 +143,8 @@ function fixture(
             cancel: core.cancel,
             reply: core.reply,
         },
-        beforeStart: async () => {},
+        storage: options.storage,
+        beforeStart: options.beforeStart ?? (async () => {}),
         loadHistory: async () => [
             {
                 id: 'past',
@@ -198,6 +201,120 @@ function nextView(
 }
 
 describe('given a Desktop session facade observes the real Core task owner', () => {
+    it('user given an active answer when clearing storage then keeps the answer intact and can clean after it finishes', async () => {
+        const { sessions, saveBarrier } = fixture();
+        const started = await sessions.startTask({ prompt: 'request' });
+        let cleared = false;
+        const clear = async () => {
+            cleared = true;
+        };
+        await expect(sessions.withStorageMaintenance(clear)).rejects.toThrow('storage_busy');
+        expect(cleared).toBe(false);
+        saveBarrier.resolve();
+        await started.completion;
+        await sessions.withStorageMaintenance(clear);
+        expect(cleared).toBe(true);
+    });
+
+    it('user cannot clean storage during task writes and retains input files until the completed view is released', async () => {
+        let active = 0;
+        const pins = new Set<string>();
+        const { sessions, saveBarrier } = fixture({
+            storage: {
+                async acquire() {
+                    active++;
+                    return async () => {
+                        active--;
+                    };
+                },
+                async retain(paths) {
+                    paths.forEach((path) => pins.add(path));
+                    return async () => {
+                        pins.clear();
+                    };
+                },
+            },
+        });
+        const started = await sessions.startTask({
+            prompt: 'request',
+            attachments: [
+                {
+                    id: 'image',
+                    type: 'image',
+                    name: 'photo.png',
+                    path: '/cache/photo.png',
+                    originPath: '/external/photo.png',
+                },
+            ],
+        });
+        await nextView(sessions, started.taskId, (view) =>
+            view.sessionHistory.some((message) => message.content === 'saved answer')
+        );
+        const protectedDuringWrite = active;
+        saveBarrier.resolve();
+        await started.completion;
+        expect(protectedDuringWrite).toBe(1);
+        expect(active).toBe(0);
+        expect([...pins]).toEqual(['/cache/photo.png', '/external/photo.png']);
+        await sessions.dispose();
+        expect(pins.size).toBe(0);
+    });
+
+    it('user cancels startup and storage becomes available without starting a task', async () => {
+        const barrier = deferred<void>();
+        const entered = deferred<void>();
+        let active = 0;
+        const { sessions, issued } = fixture({
+            beforeStart: async () => {
+                entered.resolve();
+                await barrier.promise;
+            },
+            storage: {
+                async acquire() {
+                    active++;
+                    return async () => {
+                        active--;
+                    };
+                },
+                async retain() {
+                    return null;
+                },
+            },
+        });
+        const controller = new AbortController();
+        const starting = sessions.startTask({ prompt: 'request', signal: controller.signal });
+        await entered.promise;
+        const protectedDuringStart = active;
+        controller.abort();
+        await expect(starting).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' });
+        barrier.resolve();
+        expect(protectedDuringStart).toBe(1);
+        expect(active).toBe(0);
+        expect(issued).toEqual([]);
+    });
+
+    it('user keeps input protected when path retention fails until the completed task is disposed', async () => {
+        let active = 0;
+        const { sessions, saveBarrier } = fixture({
+            storage: {
+                async acquire() {
+                    active++;
+                    return async () => {
+                        active--;
+                    };
+                },
+                async retain() {
+                    throw new Error('retention unavailable');
+                },
+            },
+        });
+        const started = await sessions.startTask({ prompt: 'request' });
+        saveBarrier.resolve();
+        await started.completion;
+        expect(active).toBe(1);
+        await sessions.dispose();
+        expect(active).toBe(0);
+    });
     it('user can detach and reattach a view while completion waits for committed history and exposes no private keys', async () => {
         const { sessions, core, persisted, saveBarrier } = fixture();
         const started = await sessions.startForegroundTask({ sessionId: 1, prompt: 'request' });

@@ -6,7 +6,7 @@ import { previewCardVariants, previewTextVariants } from '@/components/ui/previe
 describe('given the existing conversation previews share their appearance', () => {
     it('user reads a scrolling preview then its existing compact card appearance stays unchanged', () => {
         expect(previewCardVariants({ variant: 'scroll' })).toMatchInlineSnapshot(
-            '"rounded-lg border border-border-subtle bg-background-primary p-3 font-serif shadow-lg"'
+            '"rounded-card border border-border-subtle bg-background-primary p-3 font-serif shadow-lg"'
         );
     });
 

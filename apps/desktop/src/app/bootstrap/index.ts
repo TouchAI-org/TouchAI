@@ -1,5 +1,4 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3.
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
@@ -12,11 +11,17 @@ import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { modelAdministrationApiKey } from '@/app/api/models/administration';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { type ModelMetadataApi, modelMetadataApiKey } from '@/app/api/models/metadata';
+import {
+    modelOperationsKey,
+    modelPurposeAvailabilityKey,
+    modelPurposeSettingsKey,
+} from '@/app/api/models/operations';
 import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
 import { dataManagementApiKey } from '@/app/api/settings/dataManagement';
 import { settingsApiKey } from '@/app/api/settings/preferences';
+import { storageApiKey } from '@/app/api/settings/storage';
 import { toolSettingsApiKey } from '@/app/api/settings/tools';
 import { toolsAdministrationApiKey } from '@/app/api/tools/administration';
 import { computerAdministrationApiKey } from '@/app/api/tools/computer';
@@ -38,9 +43,11 @@ import { initializeSearchWindow } from '@/app/bootstrap/search';
 import { installI18n } from '@/i18n';
 import { log } from '@/platform/diagnostics';
 import { initObservability } from '@/platform/diagnostics';
+import { getNativeWindowLabel } from '@/platform/windows/execution';
 import { initializeFontLoader } from '@/platform/windows/font';
 import router from '@/router';
 import { useSettingsStore } from '@/stores/settings';
+import { closestAnchor, selectionIntersectsElement } from '@/utils/externalLinks';
 
 import { initializeWindowPresentation } from './windowPresentation';
 
@@ -53,14 +60,6 @@ const AUXILIARY_ROUTE_PREFIXES = ['#/tray-menu', '#/computer-use-glow'];
 
 /** 定时检查远端目录的间隔；是否真正请求由刷新入口按上次检查时间决定。 */
 const MODEL_METADATA_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
-function getCurrentWindowLabel(): string | null {
-    try {
-        return getCurrentWindow().label;
-    } catch {
-        return null;
-    }
-}
 
 function isAuxiliaryWindowLabel(label: string | null): boolean {
     if (!label) {
@@ -75,13 +74,12 @@ function isAuxiliaryRoute(): boolean {
 }
 
 function shouldUseLightweightBootstrap(): boolean {
-    return isAuxiliaryWindowLabel(getCurrentWindowLabel()) || isAuxiliaryRoute();
+    return isAuxiliaryWindowLabel(getNativeWindowLabel()) || isAuxiliaryRoute();
 }
 
 function isSettingsWindow(): boolean {
     return (
-        getCurrentWindowLabel() === 'settings' ||
-        /^#\/settings(?:[/?]|$)/.test(window.location.hash)
+        getNativeWindowLabel() === 'settings' || /^#\/settings(?:[/?]|$)/.test(window.location.hash)
     );
 }
 
@@ -108,10 +106,15 @@ function isInternalLink(url: string): boolean {
 }
 
 function setupLinkInterceptor(): void {
-    const handleLinkClick = (event: MouseEvent): void => {
-        const target = event.target as HTMLElement;
-        const anchor = target.closest('a');
+    const handleLinkMouseDown = (event: MouseEvent): void => {
+        const anchor = closestAnchor(event.target);
+        if (anchor && selectionIntersectsElement(anchor)) {
+            event.preventDefault();
+        }
+    };
 
+    const handleLinkClick = (event: MouseEvent): void => {
+        const anchor = closestAnchor(event.target);
         if (!anchor) {
             return;
         }
@@ -131,7 +134,12 @@ function setupLinkInterceptor(): void {
 
         event.preventDefault();
         event.stopPropagation();
-        void openUrl(href);
+        if (selectionIntersectsElement(anchor)) {
+            return;
+        }
+        void openUrl(href).catch((error: unknown) => {
+            log.error('[Bootstrap] Failed to open external link:', error);
+        });
     };
 
     const originalOpen = window.open;
@@ -139,22 +147,26 @@ function setupLinkInterceptor(): void {
         const urlString = url?.toString() || '';
 
         if (!isInternalLink(urlString)) {
-            void openUrl(urlString);
+            void openUrl(urlString).catch((error: unknown) => {
+                log.error('[Bootstrap] Failed to open external link:', error);
+            });
             return null;
         }
 
         return originalOpen.call(window, url, target, features);
     };
 
+    document.addEventListener('mousedown', handleLinkMouseDown, true);
     document.addEventListener('click', handleLinkClick, true);
 }
 
 /** Optional startup work does not delay paint; its lifetime ends with main. */
 function scheduleModelMetadataRefresh(
     api: ModelMetadataApi,
-    initialized: Promise<unknown>
+    initialized: Promise<boolean>
 ): () => void {
     const lifetime = new AbortController();
+    let timer: number | undefined;
     const runRefresh = () => {
         if (lifetime.signal.aborted) return;
         void api.refresh({ signal: lifetime.signal }).catch((error) => {
@@ -162,9 +174,15 @@ function scheduleModelMetadataRefresh(
                 log.warn('[Bootstrap] Failed to refresh model metadata:', error);
         });
     };
+    const start = () => {
+        if (lifetime.signal.aborted) return;
+        runRefresh();
+        timer = window.setInterval(runRefresh, MODEL_METADATA_REFRESH_INTERVAL_MS);
+    };
     // A failed optional seed is already reported by the startup capability.
-    void initialized.then(runRefresh, runRefresh);
-    const timer = window.setInterval(runRefresh, MODEL_METADATA_REFRESH_INTERVAL_MS);
+    void initialized.then((enabled) => {
+        if (enabled) start();
+    }, start);
     return () => {
         lifetime.abort();
         window.clearInterval(timer);
@@ -234,10 +252,14 @@ export async function initializeApp() {
     if (presentation.glow) app.provide(glowWindowApiKey, presentation.glow);
     if (presentation.diagnostics) app.provide(diagnosticsAdminApiKey, presentation.diagnostics);
     const agentWindow = initializeAgentWindow();
-    const searchWindow = initializeSearchWindow(getCurrentWindowLabel());
+    const searchWindow = initializeSearchWindow(getNativeWindowLabel());
     if (searchWindow.api) app.provide(searchApiKey, searchWindow.api);
     if (searchWindow.clipboard) app.provide(clipboardDraftApiKey, searchWindow.clipboard);
     app.provide(agentApiKey, agentWindow.api);
+    if (agentWindow.modelPurposes) app.provide(modelPurposeSettingsKey, agentWindow.modelPurposes);
+    if (agentWindow.purposeAvailability)
+        app.provide(modelPurposeAvailabilityKey, agentWindow.purposeAvailability);
+    if (agentWindow.operations) app.provide(modelOperationsKey, agentWindow.operations);
     app.provide(privacyApiKey, agentWindow.privacy);
     if (agentWindow.startup) app.provide(startupNoticesApiKey, agentWindow.startup);
     app.provide(updatesApiKey, agentWindow.updates);
@@ -247,7 +269,7 @@ export async function initializeApp() {
     if (agentWindow.analyticsPreferences)
         app.provide(analyticsPreferencesApiKey, agentWindow.analyticsPreferences);
     app.provide(settingsApiKey, agentWindow.settings);
-    if (getCurrentWindowLabel() === 'settings' && agentWindow.toolSettings) {
+    if (getNativeWindowLabel() === 'settings' && agentWindow.toolSettings) {
         app.provide(modelAdministrationApiKey, agentWindow.modelAdministration!);
         app.provide(dataManagementApiKey, agentWindow.dataManagement!);
         app.provide(toolSettingsApiKey, agentWindow.toolSettings);
@@ -255,10 +277,11 @@ export async function initializeApp() {
         app.provide(computerAdministrationApiKey, agentWindow.computer);
         app.provide(mcpAdministrationApiKey, agentWindow.mcpAdministration!);
     }
-    if (getCurrentWindowLabel() === 'main') {
+    if (getNativeWindowLabel() === 'main') {
         app.provide(mainToolsStartupApiKey, { autoConnectMcp: agentWindow.autoConnectMcp });
     }
-    if (getCurrentWindowLabel() === 'main' || getCurrentWindowLabel() === 'settings') {
+    if (getNativeWindowLabel() === 'main' || getNativeWindowLabel() === 'settings') {
+        app.provide(storageApiKey, agentWindow.storage);
         app.provide(modelDiscoveryApiKey, agentWindow.models);
         app.provide(modelMetadataApiKey, agentWindow.metadata);
         app.provide(mcpApiKey, agentWindow.mcp);
@@ -278,7 +301,7 @@ export async function initializeApp() {
 
     if (shouldUseLightweightBootstrap()) {
         if (
-            getCurrentWindowLabel() === 'computer-use-glow' ||
+            getNativeWindowLabel() === 'computer-use-glow' ||
             window.location.hash.startsWith('#/computer-use-glow')
         ) {
             void initializeFontLoader();
@@ -314,17 +337,17 @@ export async function initializeApp() {
         );
     }
 
-    if (!settingsWindow && getCurrentWindowLabel() === 'main') {
+    if (!settingsWindow && getNativeWindowLabel() === 'main') {
         // 后台能力：工具补种、Bash 预热、元数据同步。
         // 启动阶段不 await；首帧后的请求由能力就绪门按需等待。
-        const metadataInitialization = isE2eTestMode().then((testMode) =>
-            testMode ? undefined : agentWindow.initializeModelMetadata()
-        );
+        const metadataInitialization = isE2eTestMode().then(async (testMode) => {
+            if (testMode) return false;
+            await agentWindow.initializeModelMetadata();
+            return true;
+        });
         agentWindow.capabilities.register('model-metadata', metadataInitialization);
 
-        if (getCurrentWindowLabel() === 'main') {
-            agentWindow.startAutomaticUpdateChecks();
-        }
+        agentWindow.startAutomaticUpdateChecks();
         stopMetadataRefresh = scheduleModelMetadataRefresh(
             agentWindow.metadata,
             metadataInitialization

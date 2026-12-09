@@ -14,7 +14,7 @@
  * tests/styles/ 而不是 tests/ci/。tests/ci/ 下的设计系统测试都是守卫脚本的
  * 自测（drift 预算、token 契约、ESLint 规则），与这个文件无关。
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +30,14 @@ const readAppFile = (relativePath: string) =>
 
 const primitiveCss = readStyle('tokens/primitive.css');
 const semanticCss = readStyle('tokens/semantic.css');
+
+function readProductSourceFiles(directory = resolve(testDirectory, '../../src')): string[] {
+    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        const path = resolve(directory, entry.name);
+        if (entry.isDirectory()) return readProductSourceFiles(path);
+        return /\.(?:vue|ts|css)$/.test(entry.name) ? [readFileSync(path, 'utf8')] : [];
+    });
+}
 
 /** Reads a custom property declaration from a stylesheet body. */
 function tokenValue(source: string, token: string): string | undefined {
@@ -112,13 +120,14 @@ describe('primitive tokens', () => {
         }
     });
 
-    it('keeps the radius values the existing call sites depend on', () => {
-        // 62 call sites use rounded-lg; changing this value moves all of them.
-        expect(tokenValue(primitiveCss, '--radius-lg')).toBe('0.75rem');
-        expect(tokenValue(primitiveCss, '--radius-md')).toBe('0.625rem');
-        expect(tokenValue(primitiveCss, '--radius-sm')).toBe('0.5rem');
+    it('user sees one component radius ladder from micro details through the window shell', () => {
+        expect(tokenValue(primitiveCss, '--radius-micro')).toBe('0.125rem');
+        expect(tokenValue(primitiveCss, '--radius-xs')).toBe('0.25rem');
         expect(tokenValue(primitiveCss, '--radius-control')).toBe('0.625rem');
-        expect(tokenValue(primitiveCss, '--radius-action')).toBe('0.5625rem');
+        expect(tokenValue(primitiveCss, '--radius-card')).toBe('0.75rem');
+        expect(tokenValue(primitiveCss, '--radius-panel')).toBe('1rem');
+        expect(tokenValue(primitiveCss, '--radius-shell')).toBe('1.25rem');
+        expect(tokenValue(primitiveCss, '--radius-action')).toBeUndefined();
     });
 
     it('user gets a native CJK fallback when the product font is unavailable', () => {
@@ -200,10 +209,12 @@ describe('semantic tokens', () => {
         );
 
         expect(resolved('--color-text-inverse')).toBe('#fff');
-        expect(resolved('--color-border-strong')).toBe('rgba(74, 64, 57, 0.28)');
+        expect(resolved('--color-border-strong')).toBe(
+            'color-mix(in srgb, var(--color-ink-800) 28%, transparent)'
+        );
     });
 
-    it('resolves every surface role to the exact colour it replaced', () => {
+    it('user given white and tea surfaces when interacting then sees one shared neutral ladder', () => {
         /*
          * The roles now point at the primitive neutral ladder rather than carrying
          * literals. Asserting the declared string would only prove the indirection
@@ -212,15 +223,21 @@ describe('semantic tokens', () => {
          */
         const resolved = resolveToken(primitiveCss, semanticCss);
 
-        expect(resolved('--color-surface-sunken')).toBe('#f0f0ef');
-        expect(resolved('--color-surface-hover')).toBe('#f1f1ef');
-        expect(resolved('--color-surface-hover-soft')).toBe('#eeeeec');
-        expect(resolved('--color-surface-active')).toBe('#ececea');
-        expect(resolved('--color-surface-active-strong')).toBe('#e2e2df');
-        expect(resolved('--color-surface-selected')).toBe('#e9e9e7');
-        expect(resolved('--color-canvas')).toBe('#f7f7f6');
-        expect(resolved('--color-canvas-sunken')).toBe('#f4f4f2');
-        expect(resolved('--color-surface-raised')).toBe('#f8f8f8');
+        expect(resolved('--color-surface-sunken')).toBe('#f3f2ee');
+        expect(resolved('--color-surface-hover')).toBe('#efeee9');
+        expect(resolved('--color-surface-hover-soft')).toBe('#f7f7f4');
+        expect(resolved('--color-surface-active')).toBe('#efeee9');
+        expect(resolved('--color-surface-active-strong')).toBe('#e5e4df');
+        expect(resolved('--color-surface-selected')).toBe('#eae9e4');
+        expect(resolved('--color-canvas')).toBe('#fbfbfa');
+        expect(resolved('--color-canvas-sunken')).toBe('#f3f2ee');
+        expect(resolved('--color-surface-raised')).toBe('#fbfbfa');
+        expect(resolved('--color-card')).toBe('#fbfbfa');
+        expect(resolved('--color-popover')).toBe('#fbfbfa');
+        expect(resolved('--color-conversation-composer')).toBe('#f7f6f2');
+        expect(resolved('--color-search-surface')).toBe('#f7f6f2');
+        expect(resolved('--color-message-bubble')).toBe('#eae9e4');
+        expect(resolved('--color-search-footer')).toBe('#eaeae7');
     });
 
     it('routes every surface role through a primitive instead of a literal', () => {
@@ -251,18 +268,31 @@ describe('semantic tokens', () => {
         expect(tokenValue(semanticCss, '--color-active')).toBeDefined();
     });
 
-    it('keeps the canvas and text colours the app already rendered', () => {
-        expect(tokenValue(semanticCss, '--color-background')).toBe('#fbfbf6');
-        expect(tokenValue(semanticCss, '--color-foreground')).toBe('#4a4039');
-        expect(tokenValue(semanticCss, '--color-text-primary')).toBe('#4a4039');
+    it('user given a warm white conversation when reading prose and tools then sees the shared warm charcoal palette', () => {
+        const resolved = resolveToken(primitiveCss, semanticCss);
+
+        expect(resolved('--color-background')).toBe('#fbfbfa');
+        for (const role of [
+            '--color-foreground',
+            '--color-text-primary',
+            '--color-markdown-body',
+            '--color-card-foreground',
+            '--color-code-foreground',
+            '--color-message-foreground',
+            '--color-search-text',
+        ]) {
+            expect(resolved(role)).toBe('#30302e');
+        }
+        expect(resolved('--color-markdown-heading')).toBe('#21201c');
+        expect(resolved('--color-search-control')).toBe('#63635e');
+        expect(resolved('--color-text-tertiary')).toBe('#6b6a65');
     });
 
-    it('points role colours at primitives instead of repeating literals', () => {
-        // These three are the only semantic colours allowed to alias a ramp.
-        expect(tokenValue(semanticCss, '--color-primary')).toBe('var(--color-primary-700)');
-        expect(tokenValue(semanticCss, '--color-secondary')).toBe('var(--color-primary-100)');
-        expect(tokenValue(semanticCss, '--color-accent')).toBe('var(--color-primary-100)');
-        expect(tokenValue(semanticCss, '--color-ring')).toBe('var(--color-primary-300)');
+    it('user given controls and highlights when rendered then sees ink actions and neutral states', () => {
+        expect(tokenValue(semanticCss, '--color-primary')).toBe('var(--color-ink-700)');
+        expect(tokenValue(semanticCss, '--color-secondary')).toBe('var(--color-ui-50)');
+        expect(tokenValue(semanticCss, '--color-accent')).toBe('var(--color-ui-200)');
+        expect(tokenValue(semanticCss, '--color-ring')).toBe('var(--color-ui-800)');
     });
 });
 
@@ -349,58 +379,55 @@ describe('desktop window shell', () => {
     it('user gets a drop shadow with transparent room around a floating window', () => {
         expect(tokenValue(primitiveCss, '--spacing-window-gutter')).toBe('24px');
         expect(tailwindCss).toMatch(
-            /\.window-frame\s*\{\s*padding:\s*var\(--spacing-window-gutter\);/s
+            /\.window-frame\s*\{[^}]*--window-frame-gutter:\s*var\(--spacing-window-gutter\);[^}]*padding:\s*var\(--window-frame-gutter\);/s
         );
         expect(tailwindCss).toMatch(
             /\.window-shell-floating\s*\{[^}]*box-shadow:\s*var\(--shadow-window-ambient\);/s
         );
         expect(tailwindCss).toMatch(
-            /:root\[data-window-maximized='true'\]\s+\.window-frame\s*\{\s*@apply p-0;/s
+            /:root\[data-window-maximized='true'\]\s+\.window-frame\s*\{\s*--window-frame-gutter:\s*0px;/s
         );
         expect(tailwindCss).toMatch(
             /:root\[data-window-maximized='true'\]\s+\.window-shell-floating,\s*:root\[data-window-maximized='true'\]\s+\.window-shell-floating::after\s*\{\s*box-shadow:\s*none;/s
         );
     });
 
-    it('user sees a subtle translucent gray ring when a floating window paints', () => {
+    it('user given a floating window when its edge paints then sees a restrained warm ring and shadow', () => {
         const resolve = resolveToken(primitiveCss, semanticCss);
-        const shadow = [
-            '--shadow-window-ring',
-            '--shadow-window-halo',
-            '--shadow-window-mid',
-            '--shadow-window-far',
-        ]
+        const shadow = ['--shadow-window-ring', '--shadow-window-contact', '--shadow-window-far']
             .map((token) => resolve(token))
             .join(', ');
 
-        // One translucent gray stroke, a 2px contact, and an
-        // 8px/16px ambient layer.
+        // Keep the shadow inside the existing 24px transparent gutter.
         expect(shadow).toContain('inset 0 0 0 1px');
-        expect(resolve('--color-window-border')).toBe('rgb(117 117 117 / 0.3)');
+        expect(resolve('--color-window-border')).toBe('rgb(33 32 28 / 0.07)');
         expect(tokenValue(primitiveCss, '--shadow-window-ring')).toBe(
             'inset 0 0 0 1px var(--color-window-stroke)'
         );
         expect(tokenValue(semanticCss, '--shadow-window-stroke')).toBe('var(--shadow-window-ring)');
         expect(tokenValue(semanticCss, '--shadow-window-ambient')).toBe(
-            'var(--shadow-window-halo), var(--shadow-window-mid), var(--shadow-window-far)'
+            'var(--shadow-window-contact), var(--shadow-window-far)'
         );
-        expect(shadow).toContain('0 1px 2px');
-        expect(shadow).toContain('0 4px 8px -1px');
-        expect(shadow).toContain('0 8px 16px');
-        expect(shadow).toContain('rgb(15 23 42 / 0.12)');
+        expect(shadow).toContain('0 2px 4px -1px');
+        expect(shadow).toContain('0 8px 20px -4px');
+        expect(shadow).toContain('rgb(33 32 28 / 0.14)');
+        expect(resolve('--radius-window')).toBe('1.25rem');
     });
 
-    it('user gets neutral search borders with the shared ambient shadow', () => {
-        const searchShadow = tailwindCss.match(/--search-surface-shadow:\s*([^;]+);/s)?.[1] ?? '';
+    it('user gets the window stroke on the search edge with the shared ambient shadow', () => {
         expect(
             resolveToken(tailwindCss, semanticCss, primitiveCss)('--search-surface-border')
-        ).toBe('rgb(117 117 117 / 0.3)');
+        ).toBe('rgb(33 32 28 / 0.07)');
+        expect(tokenValue(tailwindCss, '--search-surface-border-width')).toBe('1px');
+        expect(tailwindCss).toMatch(
+            /\.search-surface-elevated\s*\{[^}]*box-shadow:\s*var\(--shadow-window-ambient\);/s
+        );
+    });
 
-        expect(searchShadow).toContain('var(--shadow-window-halo)');
-        expect(searchShadow).toContain('var(--shadow-window-mid)');
-        expect(searchShadow).toContain('var(--shadow-window-far)');
-        expect(searchShadow).not.toContain('--shadow-window-ring');
-        expect(searchShadow).not.toContain('var(--shadow-window)');
+    it('user opening a panel above the input sees four diffuse neutral shadow layers', () => {
+        const shadow = tokenValue(semanticCss, '--shadow-composer-panel');
+        expect(shadow?.match(/var\(--color-ink-800\)/g)).toHaveLength(4);
+        expect(shadow).toContain('0 -18px 56px -20px');
     });
 
     it('user gets the same native window token on the tray menu', () => {
@@ -410,6 +437,50 @@ describe('desktop window shell', () => {
         expect(trayView).toContain('border-window-border');
         expect(trayView).toContain('rounded-t-window');
         expect(trayView).toContain('rounded-b-window');
+    });
+
+    it('user sees nested radii derived from the parent instead of an unrelated step', () => {
+        const segmentedControl = readAppFile(
+            'src/components/ui/segmented-control/SegmentedControl.vue'
+        );
+        const searchProviderCard = readAppFile(
+            'src/views/SettingsView/components/Search/SearchProviderCard.vue'
+        );
+
+        expect(segmentedControl).toContain(
+            'border-radius: calc(var(--radius-control) - var(--spacing) / 2 - 1px);'
+        );
+        expect(searchProviderCard).toContain("'--search-provider-logo-radius': editing");
+        expect(searchProviderCard).toContain(
+            "'--search-provider-logo-inset': editing ? '2px' : '8px'"
+        );
+        expect(searchProviderCard).toContain(
+            'var(--search-provider-logo-radius) - var(--search-provider-logo-inset)'
+        );
+        expect(searchProviderCard).toContain('[data-search-provider-logo-image]');
+    });
+
+    it('user sees product radii come from the semantic ladder rather than arbitrary aliases', () => {
+        const violations: string[] = [];
+
+        for (const source of readProductSourceFiles()) {
+            for (const match of source.matchAll(
+                /rounded-(?:action|sm|md|lg|xl|2xl|3xl|\[[^\]]+\])/g
+            )) {
+                violations.push(match[0]);
+            }
+
+            for (const match of source.matchAll(/border-radius\s*:\s*([^;]+);/g)) {
+                const value = match[1]?.trim() ?? '';
+                if (
+                    !/^(?:var\(|max\(|calc\(|inherit$|0(?:px)?(?: !important)?$|50%$)/.test(value)
+                ) {
+                    violations.push(`border-radius: ${value}`);
+                }
+            }
+        }
+
+        expect(violations).toEqual([]);
     });
 
     it('user gets the shared font stack without a generic family in the middle', () => {

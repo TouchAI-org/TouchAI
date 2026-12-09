@@ -11,6 +11,7 @@
         onBeforeUnmount,
         onMounted,
         onUnmounted,
+        provide,
         reactive,
         ref,
         toRef,
@@ -37,6 +38,7 @@
     import { useMainToolsStartupApi } from '@/app/api/tools/startup';
     import { notify } from '@/app/api/windows/notifications';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
+    import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
     import {
         SEARCH_SURFACE_EASING,
@@ -139,7 +141,8 @@
     });
 
     const viewReady = ref(false);
-    const { duration, setWindowVisible } = useMotion();
+    const { duration, reducedMotion, setWindowVisible, windowVisible } = useMotion();
+    const surfaceArrival = ref<'prepared' | 'shown'>();
     const surfaceAnimationDuration = computed(() => duration(SEARCH_SURFACE_MOTION.durationMs));
     const searchBar = ref<SearchBarHandle>();
     const draft = reactive<SearchDraftState>({
@@ -286,13 +289,28 @@
     let quickSearchRevealEpoch = 0;
     let quickSearchHandoffClosePromise: Promise<void> | null = null;
     let sessionExpansion: AbortController | null = null;
+    let compactSubmitExpansion: AbortController | null = null;
+    const conversationStartedCompact = ref(false);
     const conversationPanel = ref<ConversationPanelHandle>();
     const conversationContainer = ref<HTMLElement | null>(null);
     const pageContainer = ref<HTMLElement | null>(null);
     const inputArea = ref<HTMLElement | null>(null);
+    const askUserArea = ref<HTMLElement | null>(null);
     const pickerContainer = ref<HTMLElement | null>(null);
     const pageContent = ref<HTMLElement | null>(null);
     const searchViewCard = ref<HTMLElement | null>(null);
+    const imagePreviewOpen = ref(false);
+    provide(imagePreviewBoundaryKey, {
+        element: searchViewCard,
+        prepare: async () => {
+            imagePreviewOpen.value = true;
+            await nextTick();
+            await prepareImagePreview();
+        },
+        release: () => {
+            imagePreviewOpen.value = false;
+        },
+    });
     const overlayRegionElement = ref<HTMLElement | null>(null);
     const overlayRequiredViewportHeight = ref<number | null>(null);
     const overlayPositionReady = ref(false);
@@ -331,9 +349,7 @@
             const { regions } = resolveSearchWindowRegionGeometry(
                 surface.getBoundingClientRect(),
                 overlayRegionElement.value?.getBoundingClientRect() ?? null,
-                isLogicalPanelResizing.value || effectiveWindowMaximized.value
-                    ? { width: window.innerWidth, height: window.innerHeight }
-                    : null
+                nativeRegionViewport.value
             );
             if (regions.length === 0) return null;
 
@@ -385,8 +401,7 @@
         setWindowPinned,
         toggleWindowPin,
     } = useSearchWindowPin({
-        shouldHideOnAppBlur: (pinned) =>
-            !pinned && !isDragging.value && !effectiveWindowMaximized.value,
+        shouldHideOnAppBlur: (pinned) => !pinned && !isDragging.value,
     });
     type E2eAskUserRequest =
         | { kind: 'confirm'; options: AskUserConfirmOptions }
@@ -582,6 +597,9 @@
         syncAttachmentSupport,
     } = useSearchAttachments({
         attachments,
+        hasRetainedAttachments: () =>
+            inputHistoryBrowseState.value.activeBrowseSnapshot !== null &&
+            (inputHistoryBrowseState.value.draftBeforeBrowse?.attachments.length ?? 0) > 0,
     });
 
     const { clearDraft, importClipboardPayload } = useSearchDraftController({
@@ -640,6 +658,8 @@
         endPendingMessageEdit: releasePendingMessageEdit,
         reorderPendingUserMessages,
         handleRegenerateMessage: handleRegenerateMessageRequest,
+        modelSetupMessageId,
+        retryModelSetup,
     } = useSearchRequestFlow({
         modelOverride,
         clearDraft: requestDraftClear,
@@ -772,6 +792,21 @@
         finishPendingMessageEdit(false);
     });
 
+    // Only a first message from this compact submission opts in. Opening history also
+    // expands the surface, but must retain the usual disclosure behavior.
+    watch(
+        [() => sessionHistory.value.length > 0, currentSessionId],
+        ([open, session], [wasOpen, previousSession]) => {
+            // The first turn receives its database session ID after the conversation mounts.
+            if (open && wasOpen && (previousSession === null || previousSession === session))
+                return;
+            conversationStartedCompact.value = Boolean(
+                open && compactSubmitExpansion && compactSubmitExpansion === sessionExpansion
+            );
+            compactSubmitExpansion = null;
+        }
+    );
+
     onBeforeUnmount(() => {
         finishPendingMessageEdit(false);
     });
@@ -788,23 +823,30 @@
         effectiveWindowMaximized,
         settledWindowMaximized,
         fillConversationAvailableHeight,
+        autoCollapseContentHeight,
         skillPickerMaxHeight,
         filePickerMaxHeight,
+        askUserMaxHeight,
         monitorHost: usesMonitorHost,
+        compactWorkAreaMidpoint,
         panelBounds,
         overlayMaxViewportHeight,
         overlayMinViewportTop,
         overlayMinViewportLeft,
         overlayMaxViewportRight,
+        nativeRegionViewport,
         panelStyle,
         cardStyle,
         isSessionExpandAnimating,
         isCardGrowing,
         allowLogicalPanelHeightResize,
+        minimumLogicalPanelSize,
         toggleMaximize: toggleMaximizeBase,
         syncWindowState: syncSearchWindowState,
+        retainConversationHeight,
         remeasureTargetHeight,
         measureTargetHeight,
+        prepareImagePreview,
         scheduleMeasurement: scheduleContentMeasurement,
         playSessionExpandAnimation,
         collapseSessionToIdle,
@@ -815,8 +857,11 @@
         cancelLogicalPanelResize,
         prepareForNativeDrag,
         finishNativeDrag,
-        isLogicalPanelResizing,
+        beginPanelDrag,
+        movePanelDrag,
+        endPanelDrag,
     } = useSearchWindowResize({
+        imagePreviewOpen,
         askUserOpen: computed(() => Boolean(askUserStore.current)),
         target: pageContent,
         inputArea,
@@ -828,9 +873,11 @@
         // keeps the committed host geometry stable so its radius and shadow
         // do not move while the session content is revealed.
         card: searchViewCard,
+        frame: pageContainer,
         overlayRequiredViewportHeight,
         intrinsicHeightMeasurementPending: quickSearchRevealPending,
         sessionCount: computed(() => sessionHistory.value.length),
+        sessionId: currentSessionId,
         quickSearchOpen,
         skillAutocompleteOpen,
         defaultSize: searchWindowDefaultSize,
@@ -899,6 +946,9 @@
         monitorHost: usesMonitorHost,
         prepareForNativeDrag,
         finishNativeDrag,
+        beginPanelDrag,
+        movePanelDrag,
+        endPanelDrag,
     });
 
     function handleSearchPanelDragStart() {
@@ -921,10 +971,7 @@
         panelBounds,
         enabled: logicalPanelResizeEnabled,
         allowHeightOverride: allowLogicalPanelHeightResize,
-        minimumSize: computed(() => ({
-            width: searchWindowDefaultSize.value.width,
-            height: searchWindowDefaultSize.value.height,
-        })),
+        minimumSize: minimumLogicalPanelSize,
         beginResize: beginLogicalPanelResize,
         previewResize: previewLogicalPanelResize,
         commitResize: commitLogicalPanelResize,
@@ -1229,7 +1276,6 @@
         isDragging,
         isPinned,
         pinnedForPolicy,
-        isMaximized: effectiveWindowMaximized,
         searchKeybindings,
         isSurfaceTransitioning: isSessionExpandAnimating,
         interactionContext: searchInteractionContext,
@@ -1242,7 +1288,14 @@
         onSurfaceVisibilityChange: (visible) => {
             setWindowVisible(visible);
             surfaceHiding.value = !visible;
-            if (visible) handleHostViewportChange();
+            if (!visible) {
+                surfaceArrival.value = undefined;
+                return;
+            }
+            if (surfaceArrival.value === 'prepared') {
+                surfaceArrival.value = reducedMotion.value ? undefined : 'shown';
+            }
+            handleHostViewportChange();
         },
         onSurfaceHidden: clearSurfaceUiAfterHidden,
         handleSearchSurfaceCommand: (payload) => {
@@ -1276,7 +1329,12 @@
             };
         },
         settle: settleSearchSurfaceViewport,
-        beforeMeasure: (isCurrent) => clearIdleSessionOnEntry(isCurrent, false),
+        beforeMeasure: async (isCurrent) => {
+            await clearIdleSessionOnEntry(isCurrent, false);
+            if (!isCurrent() || windowVisible.value) return;
+            surfaceArrival.value =
+                reducedMotion.value || effectiveWindowMaximized.value ? undefined : 'prepared';
+        },
         flush: (preparation) =>
             searchWindowRegionReporter.flushPrepared('surface-preparation', preparation),
         requestHostRefresh: async () => {
@@ -1285,6 +1343,7 @@
         onShown: handleSearchSurfaceShown,
         onHidden: handleSearchSurfaceHidden,
         onError: (error) => {
+            surfaceArrival.value = undefined;
             const surface = pageContainer.value?.getBoundingClientRect();
             const card = searchViewCard.value?.getBoundingClientRect();
             log.error('[SearchView] Failed to commit search surface preparation:', error, {
@@ -1402,6 +1461,7 @@
 
     function measurePageContentHeight(content: HTMLElement) {
         if (!conversationPanel.value || !conversationContainer.value) {
+            const approvalHeight = askUserArea.value?.scrollHeight ?? 0;
             const picker = skillAutocompleteOpen.value
                 ? skillPickerPanel.value
                 : quickSearchOpen.value
@@ -1410,7 +1470,11 @@
             const editor = inputArea.value?.firstElementChild;
             if (picker && editor) {
                 // Measure requested results independently of the animated viewport.
-                return editor.getBoundingClientRect().height + picker.getContentHeight();
+                return (
+                    editor.getBoundingClientRect().height +
+                    picker.getContentHeight() +
+                    approvalHeight
+                );
             }
             return Math.max(content.scrollHeight, content.getBoundingClientRect().height);
         }
@@ -1531,6 +1595,7 @@
         const quickSearchWasOpen = quickSearchOpen.value;
         const shouldExpand = sessionHistory.value.length === 0 && !effectiveWindowMaximized.value;
         const expansion = shouldExpand || quickSearchWasOpen ? beginSessionExpansion() : null;
+        if (shouldExpand) compactSubmitExpansion = expansion;
 
         if (quickSearchWasOpen) {
             quickSearchHandoffLifecycle.dispatch('begin');
@@ -1636,6 +1701,7 @@
     });
 
     const searchKeyboard = useSearchKeyboard({
+        imagePreviewOpen,
         cancelActivePanelInteraction: () => {
             const resizeCancelled = cancelSearchPanelResizing();
             const dragCancelled = cancelSearchPanelDragging();
@@ -1687,6 +1753,7 @@
         clearDraft: () => clearDraft({ preserveModelTag: true }),
     });
     routeSearchSurfaceCommand = searchKeyboard.routeSearchSurfaceCommand;
+    const requestStopConfirmationActive = searchKeyboard.requestStopConfirmationActive;
 
     function handleQueryTextChange(value: string) {
         queryText.value = value;
@@ -2281,13 +2348,45 @@
     }
 
     async function handleModelSelect(modelDbId: number) {
+        const resumeMessageId = pendingModelSetupSelection;
+        pendingModelSetupSelection = null;
         const intentEpoch = beginOverlayIntent();
         const selectedModel = await controller.selectModelFromDropdown(modelDbId);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         modelOverride.value = selectedModel;
         await closeModelDropdownForIntent(intentEpoch, true);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
+        if (
+            resumeMessageId &&
+            resumeMessageId === modelSetupMessageId.value &&
+            selectedModel.modelId &&
+            selectedModel.providerId !== null
+        ) {
+            await retryModelSetup({
+                modelId: selectedModel.modelId,
+                providerId: selectedModel.providerId,
+            });
+        }
     }
+
+    let pendingModelSetupSelection: string | null = null;
+    async function handleChooseSetupModel() {
+        const messageId = modelSetupMessageId.value;
+        if (!messageId || isLoading.value) return;
+        pendingModelSetupSelection = messageId;
+        await handleToggleModelDropdownRequest();
+        if (activeOverlay.value !== 'model-dropdown' || messageId !== modelSetupMessageId.value) {
+            pendingModelSetupSelection = null;
+        }
+    }
+    watch(
+        activeOverlay,
+        (overlay, previous) => {
+            if (previous === 'model-dropdown' && overlay !== 'model-dropdown')
+                pendingModelSetupSelection = null;
+        },
+        { flush: 'sync' }
+    );
 
     function handleModelSearchQueryChange(value: string) {
         modelDropdownQuery.value = value;
@@ -2308,7 +2407,6 @@
     }
 
     async function collapseBeforeClearing(isCurrent = () => !searchViewListenersDisposed) {
-        if (effectiveWindowMaximized.value) return true;
         try {
             const collapsed = await collapseSessionToIdle();
             if (!isCurrent()) return false;
@@ -2864,17 +2962,6 @@
         window.open(normalizedUrl, '_blank');
     }
 
-    async function focusSearchKeyboardHost() {
-        await nextTick();
-
-        if (sessionHistory.value.length > 0) {
-            conversationPanel.value?.focus();
-            return;
-        }
-
-        pageContainer.value?.focus({ preventScroll: true });
-    }
-
     async function initialize(): Promise<boolean> {
         await initializeSearchViewForFirstPaint({
             initializeSettings: () => settingsStore.initialize(),
@@ -2978,18 +3065,6 @@
         { flush: 'post' }
     );
 
-    watch(
-        [isLoading, pendingToolApproval],
-        ([loading, approval]) => {
-            if (!viewReady.value || (!loading && !approval)) {
-                return;
-            }
-
-            void focusSearchKeyboardHost();
-        },
-        { flush: 'post' }
-    );
-
     // Bridge: sync pendingToolApproval from projection into askUser store
     watch(
         pendingToolApproval,
@@ -3005,7 +3080,7 @@
                 }
                 lastBridgedApproval = identity;
                 controller.closeQuickSearch();
-                void hideAllOverlays().catch((error) => {
+                void hideAllOverlays(false).catch((error) => {
                     log.error('[SearchView] failed to hide overlays before approval prompt', error);
                 });
                 askUserStore.enqueueApproval(
@@ -3172,6 +3247,7 @@
             ref="pageContainer"
             tabindex="-1"
             data-testid="search-view"
+            data-search-input-surface
             :style="panelStyle"
             :class="[
                 'relative flex min-h-0 w-full flex-col items-center focus:outline-none',
@@ -3190,11 +3266,12 @@
                     <div
                         ref="searchViewCard"
                         data-testid="search-view-card"
+                        data-tooltip-boundary="window"
+                        :data-surface-arrival="surfaceArrival"
                         :style="cardStyle"
                         :class="[
-                            'search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0',
+                            't-window-arrival search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
                             isCardGrowing ? 'search-view-surface-card--revealing' : '',
-                            isCardGrowing ? 'backdrop-blur-none' : 'backdrop-blur-xl',
                             !settledWindowMaximized ? 'search-surface-elevated' : '',
                             // The card always equals the host interior. A conversation
                             // keeps its editor on the bottom edge and reveals itself
@@ -3228,17 +3305,28 @@
                                 v-if="searchViewContentReady && sessionHistory.length > 0"
                                 ref="conversationContainer"
                                 data-testid="conversation-panel-host"
-                                class="isolate min-h-0 w-full flex-1 overflow-hidden"
+                                class="relative isolate min-h-0 w-full flex-1 overflow-hidden"
                             >
+                                <div
+                                    data-tooltip-conversation-boundary
+                                    aria-hidden="true"
+                                    class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                                />
                                 <ConversationPanel
                                     ref="conversationPanel"
                                     :messages="sessionHistory"
+                                    :model-setup-message-id="modelSetupMessageId"
                                     :pending-messages="pendingUserMessages"
                                     :editing-pending-message-id="editingPendingMessageId"
                                     :is-loading="isLoading"
                                     :error="error"
                                     :is-pinned="isPinned"
                                     :is-maximized="isMaximized"
+                                    :auto-collapse-content-height="
+                                        conversationStartedCompact
+                                            ? autoCollapseContentHeight
+                                            : undefined
+                                    "
                                     :history-open="sessionHistoryOverlayOpen"
                                     :start-dragging="startSearchPanelDragging"
                                     @pin-change="handlePinChange"
@@ -3249,9 +3337,12 @@
                                     @drag-start="handleSearchPanelDragStart"
                                     @drag-end="handleSearchPanelDragEnd"
                                     @regenerate-message="handleRegenerateMessage"
+                                    @retry-model-setup="retryModelSetup()"
+                                    @choose-setup-model="handleChooseSetupModel"
                                     @pending-action="handlePendingMessageAction"
                                     @reorder-pending-messages="handlePendingMessagesReorder"
                                     @content-resize="handleConversationContentResize"
+                                    @automatic-reading-start="retainConversationHeight"
                                     @latest-content-visibility-change="
                                         handleLatestContentVisibilityChange
                                     "
@@ -3260,19 +3351,18 @@
                             <div
                                 v-if="
                                     searchViewContentReady &&
-                                    sessionHistory.length > 0 &&
-                                    !askUserStore.current
+                                    askUserStore.current &&
+                                    sessionHistory.length === 0
                                 "
-                                class="w-full border-t-[0.5px] border-gray-300/80"
-                            ></div>
+                                ref="askUserArea"
+                                class="composer-overlay"
+                                data-in-flow
+                                :style="{ maxHeight: `${askUserMaxHeight}px` }"
+                            >
+                                <AskUserPanel floating :max-height="askUserMaxHeight" />
+                            </div>
                             <div
-                                v-if="searchViewContentReady && askUserStore.current"
-                                aria-hidden="true"
-                                class="ask-user-divider relative z-10 w-full"
-                            ></div>
-                            <AskUserPanel v-if="searchViewContentReady && askUserStore.current" />
-                            <div
-                                v-if="viewReady && !askUserStore.current"
+                                v-if="viewReady"
                                 ref="inputArea"
                                 class="relative flex w-full flex-col"
                                 :class="
@@ -3283,7 +3373,10 @@
                             >
                                 <SearchBar
                                     ref="searchBar"
-                                    :disabled="Boolean(pendingToolApproval)"
+                                    :conversation="sessionHistory.length > 0"
+                                    :stop-request-confirmation-active="
+                                        requestStopConfirmationActive
+                                    "
                                     :query-text="queryText"
                                     :attachments="attachments"
                                     :complete-file="completeFile"
@@ -3327,7 +3420,7 @@
                                             ref="pickerContainer"
                                             :class="
                                                 floatingPicker
-                                                    ? 'absolute bottom-full left-1/2 z-20 w-4/5 -translate-x-1/2 bg-transparent'
+                                                    ? 'composer-overlay'
                                                     : 'flex min-h-0 flex-1 flex-col justify-end'
                                             "
                                         >
@@ -3429,6 +3522,18 @@
                                         </div>
                                     </template>
                                 </SearchBar>
+                                <div
+                                    v-if="
+                                        searchViewContentReady &&
+                                        askUserStore.current &&
+                                        sessionHistory.length > 0
+                                    "
+                                    ref="askUserArea"
+                                    class="composer-overlay"
+                                    :style="{ maxHeight: `${askUserMaxHeight}px` }"
+                                >
+                                    <AskUserPanel floating :max-height="askUserMaxHeight" />
+                                </div>
                             </div>
                         </div>
                         <SearchPanelResizeHandles
@@ -3441,21 +3546,23 @@
         </div>
         <SearchOverlayHost
             ref="overlayHost"
-            :open="activeOverlay !== 'none'"
+            :open="viewReady && activeOverlay !== 'none'"
             :reveal="overlayPositionReady"
             :close-immediately="closeOverlayImmediately"
             :anchor="overlayAnchorElement"
-            :position-anchor="overlayPositionAnchorElement"
+            :position-anchor="
+                compactWorkAreaMidpoint !== undefined
+                    ? searchViewCard
+                    : overlayPositionAnchorElement
+            "
             :layout-target="pageContainer"
             preferred-side="bottom"
             :allow-flip="false"
             :max-viewport-height="overlayMaxViewportHeight"
+            :compact-work-area-midpoint="compactWorkAreaMidpoint"
             :min-viewport-top="overlayMinViewportTop"
             :min-viewport-left="overlayMinViewportLeft"
             :max-viewport-right="overlayMaxViewportRight"
-            :align="
-                renderedOverlay === 'session-history' && sessionHistory.length > 0 ? 'end' : 'start'
-            "
             :gap="overlayPositionGap"
             :left-align-element="
                 renderedOverlay === 'model-dropdown' || overlayFloatsOverResults

@@ -27,3 +27,22 @@ pub use search::{
     show_search_window_from_shortcut_on_main_thread, show_search_window_on_main_thread,
 };
 pub use settings::build_settings_window;
+
+/// 获取 Tauri WebviewWindow 对应的 Win32 HWND。
+#[cfg(target_os = "windows")]
+pub(crate) fn window_hwnd<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
+) -> Result<windows::Win32::Foundation::HWND, String> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    let handle = window
+        .window_handle()
+        .map_err(|error| format!("Failed to get window handle: {error}"))?;
+
+    match handle.as_ref() {
+        RawWindowHandle::Win32(handle) => {
+            Ok(windows::Win32::Foundation::HWND(handle.hwnd.get() as _))
+        }
+        _ => Err("Not a Win32 window".to_string()),
+    }
+}

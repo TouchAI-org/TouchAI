@@ -2,8 +2,9 @@
 
 //! MCP 客户端管理器 - 管理多个 MCP 客户端连接。
 
-use super::client::McpClient;
+use super::client::{McpClient, TOOL_CANCELLED};
 use super::types::*;
+use crate::core::execution_cancellation::ExecutionCancellationRegistry;
 use log::{error, info, warn};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,6 +13,7 @@ use tokio::sync::RwLock;
 /// 管理多个 MCP 客户端连接。
 pub struct McpClientManager {
     clients: Arc<RwLock<HashMap<i64, Arc<McpClient>>>>,
+    requests: ExecutionCancellationRegistry,
 }
 
 impl McpClientManager {
@@ -19,6 +21,7 @@ impl McpClientManager {
     pub fn new() -> Self {
         Self {
             clients: Arc::new(RwLock::new(HashMap::new())),
+            requests: ExecutionCancellationRegistry::new(),
         }
     }
 
@@ -94,7 +97,12 @@ impl McpClientManager {
         // 从映射中移除
         {
             let mut clients = self.clients.write().await;
-            clients.remove(&server_id);
+            if clients
+                .get(&server_id)
+                .is_some_and(|current| Arc::ptr_eq(current, &client))
+            {
+                clients.remove(&server_id);
+            }
         }
 
         Ok(())
@@ -119,17 +127,27 @@ impl McpClientManager {
     }
 
     /// 调用服务器上的工具。
-    ///
-    /// `timeout_ms` 透传给客户端，由 rmcp 的请求级超时负责在到点时取消远端调用。
     pub async fn call_tool(
         &self,
         server_id: i64,
         tool_name: String,
         arguments: serde_json::Value,
         timeout_ms: Option<u64>,
+        execution_id: String,
     ) -> Result<McpToolCallResponse, String> {
-        let client = self.client_snapshot(server_id).await?;
-        client.call_tool(tool_name, arguments, timeout_ms).await
+        let (mut cancellation, _registration) = self.requests.register_owned(execution_id);
+        let client = tokio::select! {
+            biased;
+            _ = &mut cancellation => return Err(TOOL_CANCELLED.to_string()),
+            client = self.client_snapshot(server_id) => client?,
+        };
+        client
+            .call_tool(tool_name, arguments, timeout_ms, cancellation)
+            .await
+    }
+
+    pub fn cancel_tool(&self, execution_id: &str) -> bool {
+        self.requests.cancel(execution_id)
     }
 
     /// 获取服务器状态。
@@ -153,7 +171,7 @@ impl McpClientManager {
     }
 
     /// 获取所有已连接的服务器。
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub async fn get_all_servers(&self) -> Vec<i64> {
         let clients = self.clients.read().await;
         clients.keys().copied().collect()
@@ -280,7 +298,13 @@ mod tests {
         let manager = McpClientManager::new();
 
         let error = manager
-            .call_tool(7, "search".to_string(), serde_json::json!({}), None)
+            .call_tool(
+                7,
+                "search".to_string(),
+                serde_json::json!({}),
+                None,
+                "missing".into(),
+            )
             .await
             .expect_err("an unknown server must not accept a tool call");
 
@@ -297,6 +321,24 @@ mod tests {
             .expect_err("an unknown server must not be disconnected");
 
         assert_eq!(error, "Server 9 not found");
+    }
+
+    #[tokio::test]
+    async fn user_cancels_before_admission_and_an_arriving_request_does_not_reach_the_server() {
+        let manager = McpClientManager::new();
+        assert!(!manager.cancel_tool("arriving"));
+
+        let error = manager
+            .call_tool(
+                7,
+                "search".into(),
+                serde_json::json!({}),
+                None,
+                "arriving".into(),
+            )
+            .await
+            .expect_err("the call was already cancelled");
+        assert_eq!(error, TOOL_CANCELLED);
     }
 
     #[tokio::test]
@@ -373,6 +415,34 @@ mod tests {
         manager.clients.write().await.insert(
             server_id,
             Arc::new(McpClient::new(server_id, "demo".into())),
+        );
+    }
+
+    #[tokio::test]
+    async fn user_can_query_a_replacement_after_the_old_disconnect_finishes() {
+        let manager = McpClientManager::new();
+        insert_client(&manager, 7).await;
+        let old = manager.client_snapshot(7).await.expect("old server");
+        let status = old.lock_status_for_test().await;
+
+        let disconnect = manager.disconnect_server(7);
+        tokio::pin!(disconnect);
+        tokio::select! {
+            biased;
+            outcome = &mut disconnect => panic!("disconnect should be waiting: {outcome:?}"),
+            _ = std::future::ready(()) => {}
+        }
+        insert_client(&manager, 7).await;
+        drop(status);
+        disconnect.await.expect("old disconnect finishes");
+
+        assert_eq!(
+            manager
+                .get_server_status(7)
+                .await
+                .expect("replacement server")
+                .server_id,
+            7
         );
     }
 

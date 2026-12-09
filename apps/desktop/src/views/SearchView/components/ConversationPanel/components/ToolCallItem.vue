@@ -4,6 +4,7 @@
     <BuiltInBashToolCallItem
         v-if="builtinCardComponent"
         :tool-call="toolCall"
+        :live="live"
         :verb-text="builtinVerbText"
         :summary-text="builtinSummaryText"
         :duration-text="builtinDurationText"
@@ -21,141 +22,101 @@
     </div>
     <div v-else :class="rootClass" @mousedown="handleMouseDown">
         <template v-if="isBuiltinTool">
-            <div class="tool-call-log-line">
-                <span
-                    v-if="isBrowserBuiltinTool || isComputerUseBuiltinTool"
-                    class="tool-call-log-icon"
-                >
-                    <AppIcon
-                        :name="isComputerUseBuiltinTool ? 'cursor' : 'globe'"
-                        class="h-3.5 w-3.5"
-                    />
-                </span>
-                <span v-if="isComputerUseBuiltinTool" class="tool-call-log-content">
-                    {{ ` ${builtinVerbText}` }}
-                </span>
-                <span v-else-if="!isBrowserBuiltinTool" class="tool-call-log-verb">
-                    {{ builtinVerbText }}
-                </span>
-                <span
-                    v-if="activatedSkillName"
-                    data-slot="tool-call-activated-skill"
-                    class="tool-call-log-content ml-1 inline-flex max-w-full items-baseline gap-1 align-baseline text-sm"
-                >
-                    <AppIcon
-                        name="skill"
-                        class="h-3.5 w-3.5 shrink-0 self-center"
-                        aria-hidden="true"
-                    />
-                    <span class="min-w-0 break-words" data-no-i18n="true" translate="no">
-                        {{ activatedSkillName }}
+            <ToolActivityHeader
+                :active="isExecuting"
+                :verb="isBrowserBuiltinTool ? undefined : builtinVerbText"
+                :summary="builtinSummaryText"
+                :duration="builtinDurationText"
+                :summary-is-payload="isBuiltinSummaryPayload"
+                :icon="
+                    isComputerUseBuiltinTool ? 'cursor' : isBrowserBuiltinTool ? 'globe' : undefined
+                "
+            >
+                <template v-if="activatedSkillName" #summary>
+                    <span
+                        data-slot="tool-call-activated-skill"
+                        class="inline-flex max-w-full items-baseline gap-1 align-baseline text-sm"
+                    >
+                        <AppIcon
+                            name="skill"
+                            class="h-3.5 w-3.5 shrink-0 self-center"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 break-words" data-no-i18n="true" translate="no">
+                            {{ activatedSkillName }}
+                        </span>
                     </span>
-                </span>
-                <span
-                    v-else-if="builtinSummaryText"
-                    class="tool-call-log-content"
-                    :data-no-i18n="isBuiltinSummaryPayload ? 'true' : undefined"
-                    :translate="isBuiltinSummaryPayload ? 'no' : undefined"
-                >
-                    {{ ` ${builtinSummaryText}` }}
-                </span>
-                <span
-                    v-if="builtinDurationText"
-                    class="tool-call-log-duration"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ ` (${builtinDurationText})` }}
-                </span>
-            </div>
+                </template>
+            </ToolActivityHeader>
         </template>
 
         <template v-else>
-            <button
-                type="button"
-                class="tool-call-toggle"
-                :aria-expanded="isExpanded"
-                @click="toggleExpanded"
+            <ToolPanel
+                title=""
+                icon="wrench"
+                :expanded="isExpanded"
+                :status-text="statusText"
+                :tone="statusTone"
+                :duration="toolCall.durationMs ? `${toolCall.durationMs}ms` : ''"
+                toggle-class="tool-call-toggle"
+                flush
+                @update:expanded="isExpanded = $event"
             >
-                <div class="tool-call-main">
-                    <AppIcon name="wrench" class="tool-call-icon" />
-                    <div class="tool-call-text">
-                        <div class="tool-call-title-row">
-                            <span
-                                class="tool-call-label"
-                                :data-no-i18n="isToolDisplayNamePayload ? 'true' : undefined"
-                                :translate="isToolDisplayNamePayload ? 'no' : undefined"
-                                v-text="toolDisplayName"
-                            ></span>
-                            <span
-                                v-if="toolBadgeLabel"
-                                class="tool-call-server"
-                                :data-no-i18n="isToolBadgePayload ? 'true' : undefined"
-                                :translate="isToolBadgePayload ? 'no' : undefined"
-                            >
-                                {{ toolBadgeLabel }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-                <div class="tool-call-meta">
-                    <span :class="['tool-call-status', cardStatusClass]">
-                        <span v-if="statusType === 'running'" class="tool-call-pulse"></span>
-                        {{ statusText }}
-                    </span>
-                    <span
-                        v-if="toolCall.durationMs"
-                        class="tool-call-duration"
-                        data-no-i18n="true"
-                        translate="no"
+                <template #title>
+                    <ActivityLabel
+                        :active="isExecuting"
+                        :data-no-i18n="isToolDisplayNamePayload ? 'true' : undefined"
+                        :translate="isToolDisplayNamePayload ? 'no' : undefined"
                     >
-                        {{ toolCall.durationMs }}ms
-                    </span>
-                    <AppIcon
-                        name="chevron-right"
-                        :class="
-                            isExpanded
-                                ? 'tool-call-arrow tool-call-arrow--expanded'
-                                : 'tool-call-arrow'
-                        "
-                    />
-                </div>
-            </button>
-
-            <MotionCollapse :open="isExpanded" lazy>
-                <div class="tool-call-detail">
-                    <div class="tool-call-section">
-                        <h4 class="tool-call-section-title">
-                            {{ t('conversation.toolCall.section.arguments') }}
-                        </h4>
-                        <pre
-                            class="tool-call-block custom-scrollbar-thin"
+                        {{ toolDisplayName }}
+                    </ActivityLabel>
+                </template>
+                <template #meta>
+                    <StatusPill
+                        v-if="toolBadgeLabel"
+                        tone="neutral"
+                        appearance="text"
+                        class="tool-call-server shrink-0"
+                        :data-no-i18n="isToolBadgePayload ? 'true' : undefined"
+                        :translate="isToolBadgePayload ? 'no' : undefined"
+                    >
+                        {{ toolBadgeLabel }}
+                    </StatusPill>
+                </template>
+                <template #body>
+                    <CodeBlock variant="flush">
+                        <CodeSurface
+                            variant="plain"
+                            scrollable
+                            :text="argumentsText"
+                            class="tool-call-terminal-args"
                             data-no-i18n="true"
                             translate="no"
-                            v-text="argumentsText"
-                        ></pre>
-                    </div>
-
-                    <div class="tool-call-section">
-                        <h4 class="tool-call-section-title">
-                            {{ t('conversation.toolCall.section.result') }}
-                        </h4>
-                        <pre
-                            class="tool-call-block custom-scrollbar-thin"
-                            :data-no-i18n="isResultPayload ? 'true' : undefined"
-                            :translate="isResultPayload ? 'no' : undefined"
-                            v-text="resultText"
-                        ></pre>
-                    </div>
-                </div>
-            </MotionCollapse>
+                        />
+                        <CodeSurface
+                            v-if="isResultPayload"
+                            variant="plain"
+                            scrollable
+                            class="tool-call-terminal-output"
+                            data-no-i18n="true"
+                            translate="no"
+                            :text="resultText"
+                        />
+                        <p v-else class="tool-call-terminal-status">{{ resultText }}</p>
+                    </CodeBlock>
+                </template>
+            </ToolPanel>
         </template>
     </div>
 </template>
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import MotionCollapse from '@components/MotionCollapse.vue';
+    import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
+    import { CodeBlock } from '@components/ui/code-block';
+    import { CodeSurface } from '@components/ui/code-surface';
+    import { StatusPill } from '@components/ui/status-pill';
+    import { ToolPanel } from '@components/ui/tool-panel';
     import type { Component } from 'vue';
     import { computed, ref } from 'vue';
 
@@ -166,6 +127,7 @@
     import { formatSearchSummary } from '@/views/SearchView/components/WebSearch/summary';
 
     import BuiltInBashToolCallItem from './BuiltInBashToolCallItem.vue';
+    import ToolActivityHeader from './ToolActivityHeader.vue';
     import WebSearchSourcesCard from './WebSearchSourcesCard.vue';
 
     const BUILTIN_ROOT_CLASS =
@@ -177,9 +139,11 @@
 
     interface Props {
         toolCall: ToolCallInfo;
+        live?: boolean;
     }
 
-    const props = defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), { live: true });
+    const isExecuting = computed(() => props.live && props.toolCall.status === 'executing');
 
     const isExpanded = ref(false);
     const isBuiltinTool = computed(() => {
@@ -231,8 +195,7 @@
 
         const payload = webSearchPayload.value;
         const sources = payload?.sources ?? [];
-        const searching =
-            props.toolCall.status === 'executing' || props.toolCall.status === 'awaiting_approval';
+        const searching = isExecuting.value;
 
         if (sources.length === 0 && !searching) {
             return null;
@@ -332,11 +295,26 @@
             return 'completed';
         }
     );
+    /**
+     * Outcome to the shared status tone. Rejected is a warning rather than an
+     * error: the tool did nothing, which is the point of the recorded card.
+     */
+    const statusTone = computed<'running' | 'success' | 'warning' | 'danger' | 'neutral'>(() => {
+        switch (statusType.value) {
+            case 'running':
+                return 'running';
+            case 'completed':
+                return 'success';
+            case 'rejected':
+                return 'warning';
+            case 'cancelled':
+                return 'neutral';
+            default:
+                return 'danger';
+        }
+    });
     const statusText = computed(() => {
         return getToolStatusText(props.toolCall.status, statusType.value);
-    });
-    const cardStatusClass = computed(() => {
-        return getStatusClassName('tool-call-status--', statusType.value);
     });
     const fallbackBuiltinVerbText = computed(() => {
         if (props.toolCall.status === 'awaiting_approval') {
@@ -464,29 +442,6 @@
         return t('common.done');
     }
 
-    function getStatusClassName(
-        prefix: string,
-        statusTypeValue: 'running' | 'error' | 'completed' | 'rejected' | 'cancelled'
-    ): string {
-        if (statusTypeValue === 'running') {
-            return `${prefix}running`;
-        }
-
-        if (statusTypeValue === 'error') {
-            return `${prefix}error`;
-        }
-
-        if (statusTypeValue === 'rejected') {
-            return `${prefix}rejected`;
-        }
-
-        if (statusTypeValue === 'cancelled') {
-            return `${prefix}cancelled`;
-        }
-
-        return `${prefix}completed`;
-    }
-
     function formatDurationLabel(durationMs?: number): string | null {
         if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 0) {
             return null;
@@ -510,10 +465,6 @@
         return `${minutes}m ${seconds}s`;
     }
 
-    function toggleExpanded() {
-        isExpanded.value = !isExpanded.value;
-    }
-
     function handleMouseDown(event: MouseEvent) {
         if (isBuiltinTool.value && !builtinCardComponent.value) {
             event.preventDefault();
@@ -532,313 +483,28 @@
         -ms-user-select: none;
     }
 
-    .tool-call-toggle {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.78rem 0.8rem;
-        border-radius: 0.75rem;
-        border: 1px solid rgba(219, 213, 207, 0.95);
-        background: rgba(255, 255, 255, 0.96);
-        box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
-        text-align: left;
-        cursor: pointer;
-        transition:
-            border-color var(--duration-quick) var(--ease-smooth-out),
-            box-shadow var(--duration-quick) var(--ease-smooth-out),
-            background-color var(--duration-quick) var(--ease-smooth-out);
+    .tool-call-terminal-args {
+        max-height: 10rem;
+        color: var(--color-code-foreground);
     }
 
-    .tool-call-toggle:hover {
-        color: rgb(31, 41, 55);
-        border-color: rgba(219, 213, 207, 0.95);
-        background: rgba(251, 251, 246, 0.95);
-        box-shadow: 0 3px 10px rgba(107, 95, 84, 0.14);
-    }
-
-    .tool-call-main {
-        min-width: 0;
-        flex: 1 1 auto;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 12px;
-    }
-
-    .tool-call-log-line {
-        display: block;
-        min-width: 0;
-        margin: 0;
-        overflow: hidden;
-        color: rgb(107, 114, 128);
-        cursor: default;
-        font-family: inherit;
-        font-size: inherit;
-        font-weight: inherit;
-        line-height: inherit;
-        letter-spacing: inherit;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        transition: color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .tool-call-log-wrapper:hover .tool-call-log-line {
-        color: rgb(31, 41, 55);
-    }
-
-    .tool-call-log-verb {
-        color: inherit;
-        font-size: 0.9em;
-    }
-
-    .tool-call-log-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        color: inherit;
-        vertical-align: -0.15em;
-    }
-
-    .tool-call-log-content,
-    .tool-call-log-duration {
-        color: rgb(156, 163, 175);
-        font-size: 0.9em;
-        transition: color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .tool-call-log-wrapper
-        :is(.tool-call-log-verb, .tool-call-log-content, .tool-call-log-duration) {
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-    }
-
-    .tool-call-log-wrapper:hover .tool-call-log-content,
-    .tool-call-log-wrapper:hover .tool-call-log-duration {
-        color: rgb(75, 85, 99);
-    }
-
-    .tool-call-icon {
-        width: 1em;
-        height: 1em;
-        color: var(--color-primary-600);
-        flex-shrink: 0;
-    }
-
-    .tool-call-text {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-
-    .tool-call-title-row {
-        min-width: 0;
-        width: 100%;
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-    }
-
-    .tool-call-label {
-        display: block;
-        min-width: 0;
-        flex: 1 1 auto;
-        max-width: none;
-        white-space: normal;
-        overflow: visible;
-        text-overflow: clip;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-        font-family: var(--font-serif), serif;
-        font-size: 1em;
-        line-height: 1.35;
-        font-weight: 600;
-        color: rgb(31, 41, 55);
-        user-select: none;
-    }
-
-    .tool-call-server {
-        flex-shrink: 0;
-        padding: 0.05rem 0.35rem;
-        border-radius: 999px;
-        background: var(--color-primary-100);
-        color: var(--color-primary-600);
-        font-size: 10px;
-        line-height: 1.3;
-    }
-
-    .tool-call-meta {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        flex-shrink: 0;
-    }
-
-    .tool-call-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.1rem 0.45rem;
-        border-radius: 999px;
-        font-size: 11px;
-        line-height: 1.25;
-        font-weight: 500;
-        border: 1px solid transparent;
-    }
-
-    .tool-call-status--running {
-        background: rgba(239, 246, 255, 0.95);
-        color: var(--color-info-700);
-        border-color: rgba(147, 197, 253, 0.65);
-    }
-
-    .tool-call-pulse {
-        display: inline-block;
-        width: 0.375rem;
-        height: 0.375rem;
-        border-radius: 999px;
-        background: var(--color-info-600);
-        animation: tc-pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
-    }
-
-    .tool-call-status--error {
-        background: rgba(254, 242, 242, 0.95);
-        color: var(--color-error-700);
-        border-color: rgba(252, 165, 165, 0.7);
-    }
-
-    .tool-call-status--completed {
-        background: var(--color-primary-50);
-        color: var(--color-primary-600);
-        border-color: rgba(219, 213, 207, 0.95);
-    }
-
-    .tool-call-status--rejected {
-        background: rgba(255, 247, 237, 0.95);
-        color: rgb(154, 52, 18);
-        border-color: rgba(251, 191, 36, 0.55);
-    }
-
-    .tool-call-status--cancelled {
-        background: rgba(243, 244, 246, 0.95);
-        color: rgb(107, 114, 128);
-        border-color: rgba(209, 213, 219, 0.85);
-    }
-
-    .tool-call-duration {
-        font-size: 11px;
-        line-height: 1.25;
-        color: rgb(107, 114, 128);
-    }
-
-    .tool-call-arrow {
-        width: 0.875rem;
-        height: 0.875rem;
-        flex-shrink: 0;
-        color: rgb(156, 163, 175);
-        transition:
-            transform var(--duration-quick) var(--ease-smooth-out),
-            color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .tool-call-toggle:hover .tool-call-arrow {
-        color: rgb(75, 85, 99);
-    }
-
-    .tool-call-arrow--expanded {
-        transform: rotate(90deg);
-    }
-
-    .tool-call-detail {
+    .tool-call-terminal-output {
         margin-top: 0.45rem;
-        display: flex;
-        align-items: stretch;
-        gap: 0.65rem;
-    }
-
-    .tool-call-section {
-        flex: 1 1 0;
-        border: 1px solid rgba(219, 213, 207, 0.95);
-        border-radius: 0.65rem;
-        background: var(--color-primary-50);
-        padding: 0.65rem 0.75rem;
-        min-width: 0;
-    }
-
-    .tool-call-section-title {
-        margin: 0;
-        font-family: var(--font-serif), serif;
-        font-size: 13px;
-        line-height: 1.3;
-        font-weight: 600;
-        color: var(--color-primary-700);
-    }
-
-    .tool-call-block {
-        margin: 0.55rem 0 0;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        font-family: var(--font-mono);
-        font-size: 12px;
-        line-height: 1.6;
-        color: var(--color-primary-700);
-        white-space: pre-wrap;
-        word-break: break-word;
         max-height: 16rem;
-        overflow: auto;
-        scrollbar-width: thin;
-        scrollbar-color: var(--color-scrollbar-thumb) transparent;
+        color: var(--color-text-secondary);
     }
 
-    .tool-call-block::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-
-    .tool-call-block::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    .tool-call-block::-webkit-scrollbar-thumb {
-        background: var(--color-scrollbar-thumb);
-        border-radius: 3px;
-    }
-
-    .tool-call-block::-webkit-scrollbar-thumb:hover {
-        background: var(--color-scrollbar-thumb-hover);
-    }
-
-    .tool-call-block::-webkit-scrollbar-button {
-        display: none;
-        width: 0;
-        height: 0;
+    /* A state, not a payload: keep it in the interface font, not the mono block. */
+    .tool-call-terminal-status {
+        margin: 0.45rem 0 0;
+        color: var(--color-text-tertiary);
+        font-size: 12px;
+        line-height: 1.5;
     }
 
     @media (max-width: 640px) {
-        .tool-call-detail {
-            flex-direction: column;
-        }
-
         .tool-call-toggle {
             align-items: flex-start;
-        }
-    }
-
-    @keyframes tc-pulse {
-        0%,
-        100% {
-            opacity: 0.4;
-        }
-        50% {
-            opacity: 1;
         }
     }
 </style>

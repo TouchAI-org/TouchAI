@@ -394,6 +394,11 @@ describe('user runs a long command and watches its output', () => {
         };
 
         mockTauriCommand('built_in_tools_start_bash', async () => true);
+        let cancelledExecutionId: unknown;
+        mockTauriCommand('built_in_tools_cancel_bash', async (payload: unknown) => {
+            cancelledExecutionId = (payload as { executionId: string }).executionId;
+            return true;
+        });
 
         const responsePromise = executeBashWithStreaming(request, {
             onOutputDelta: () => undefined,
@@ -402,9 +407,88 @@ describe('user runs a long command and watches its output', () => {
             'Bash execution ended without a terminal event'
         );
 
-        await vi.advanceTimersByTimeAsync(30_026);
+        await vi.runAllTimersAsync();
 
         await rejectionExpectation;
+        expect(cancelledExecutionId).toBe(request.executionId);
+    });
+
+    it('user receives completion after 30 seconds when execution has no timeout', async () => {
+        vi.useFakeTimers();
+        const request: BuiltInBashExecutionRequest = {
+            executionId: 'exec-unlimited',
+            command: 'Write-Output "done"',
+            timeoutMs: 0,
+        };
+        const finalResponse: BuiltInBashExecutionResponse = {
+            command: request.command,
+            shell: 'powershell',
+            workingDirectory: null,
+            exitCode: 0,
+            success: true,
+            timedOut: false,
+            cancelled: false,
+            durationMs: 31_000,
+            stdout: 'done',
+            stderr: '',
+            combinedOutput: 'done',
+        };
+        mockTauriCommand('built_in_tools_start_bash', async (payload: unknown) => {
+            const stream = resolveSerializedStreamChannel(payload);
+            setTimeout(() => {
+                emitTauriChannelMessage(stream, {
+                    kind: 'completed',
+                    executionId: request.executionId,
+                    response: finalResponse,
+                });
+            }, 31_000);
+            return true;
+        });
+
+        const completion = expect(
+            executeBashWithStreaming(request, { onOutputDelta: () => undefined })
+        ).resolves.toEqual(finalResponse);
+        await vi.advanceTimersByTimeAsync(31_000);
+        await completion;
+    });
+
+    it('user sees a bounded live preview with the beginning and latest Unicode output', async () => {
+        const request: BuiltInBashExecutionRequest = {
+            executionId: 'exec-verbose',
+            command: 'Write-Output "many lines"',
+        };
+        mockTauriCommand('built_in_tools_start_bash', async (payload: unknown) => {
+            const stream = resolveSerializedStreamChannel(payload);
+            const chunks = ['HEAD', ...Array<string>(128).fill('中🙂'.repeat(2048)), '🙂TAIL'];
+            chunks.forEach((chunk, index) => {
+                emitTauriChannelMessage(
+                    stream,
+                    { kind: 'chunk', executionId: request.executionId, stream: 'stdout', chunk },
+                    index
+                );
+            });
+            emitTauriChannelMessage(
+                stream,
+                { kind: 'failed', executionId: request.executionId, error: 'Command ended' },
+                chunks.length
+            );
+            return true;
+        });
+
+        let lastOutput = '';
+        await expect(
+            executeBashWithStreaming(request, {
+                onOutputDelta: (event) => {
+                    lastOutput = event.stdout;
+                },
+            })
+        ).rejects.toThrow('Command ended');
+
+        expect(lastOutput.length).toBeLessThan(128 * 1024);
+        expect(lastOutput.startsWith('HEAD')).toBe(true);
+        expect(lastOutput.endsWith('🙂TAIL')).toBe(true);
+        expect(lastOutput).toMatch(/output truncated/i);
+        expect(lastOutput).not.toMatch(/[\uD800-\uDFFF]/u);
     });
 
     it('user sees a terminal event accepted after the shell timeout but within the cleanup grace', async () => {

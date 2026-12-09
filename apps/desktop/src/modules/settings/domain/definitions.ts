@@ -1,6 +1,7 @@
 import type { AppUpdateChannel } from '@/config/appUpdate';
 import type { AppLocale } from '@/config/locales';
 import type { AnimationSpeed } from '@/config/motion';
+import type { OutputScrollBehavior } from '@/config/outputScrolling';
 import {
     createDefaultSearchKeybindings,
     normalizeSearchKeybindings,
@@ -15,7 +16,7 @@ import {
     type GeneralScalarSettingKey,
 } from './general';
 
-export type OutputScrollBehavior = 'follow_output' | 'stay_position' | 'jump_to_top';
+export type { OutputScrollBehavior } from '@/config/outputScrolling';
 export type GeneralSettingKey = GeneralScalarSettingKey | 'search_keybindings';
 export type GeneralSettingValue = string | number | boolean | SearchKeybindings | null;
 
@@ -341,28 +342,6 @@ export function getGeneralSettingEventValue(
 ): GeneralSettingValue {
     const definition = requireGeneralSettingDefinition(key);
     return definition.eventValue(definition.read(source));
-}
-
-export function parseGeneralSettingUpdateValue(
-    key: GeneralSettingKey,
-    value: GeneralSettingValue
-): GeneralSettingFieldValue {
-    return requireGeneralSettingDefinition(key).parseUpdate(value);
-}
-
-export function applyParsedGeneralSettingValue(
-    target: GeneralSettingsData,
-    key: GeneralSettingKey,
-    value: GeneralSettingFieldValue
-): void {
-    requireGeneralSettingDefinition(key).apply(target, value);
-}
-
-export function serializeParsedGeneralSettingValue(
-    key: GeneralSettingKey,
-    value: GeneralSettingFieldValue
-): string {
-    return requireGeneralSettingDefinition(key).serializeValue(value);
 }
 
 function requireGeneralSettingDefinition(key: GeneralSettingKey): GeneralSettingDefinition {

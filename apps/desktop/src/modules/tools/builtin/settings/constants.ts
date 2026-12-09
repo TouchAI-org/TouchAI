@@ -1,6 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import { SUPPORTED_LOCALES } from '@/config/locales';
+import { OUTPUT_SCROLL_BEHAVIORS } from '@/config/outputScrolling';
 import { SearchWindowSizePreset as SearchWindowSizePresets } from '@/config/searchWindow';
 
 import type { AiToolDefinition } from '../../contracts/events';
@@ -15,25 +16,14 @@ export const SUPPORTED_SETTING_KEYS = [
     'search_window_size_preset',
     'language',
 ] as const;
-export const OUTPUT_SCROLL_BEHAVIORS = ['follow_output', 'stay_position', 'jump_to_top'] as const;
 export const SEARCH_WINDOW_SIZE_PRESETS = Object.keys(SearchWindowSizePresets) as [
     'small',
     'normal',
     'large',
 ];
-export const TOOL_KEY_TO_STORE_KEY = {
-    global_shortcut: 'globalShortcut',
-    start_on_boot: 'startOnBoot',
-    start_minimized: 'startMinimized',
-    output_scroll_behavior: 'outputScrollBehavior',
-    search_window_size_preset: 'searchWindowSizePreset',
-    language: 'language',
-} as const;
 
-export type SettingToolAction = (typeof SETTING_TOOL_ACTIONS)[number];
 export type SupportedSettingKey = (typeof SUPPORTED_SETTING_KEYS)[number];
 export type SupportedSettingValue = string | number | boolean;
-export type StoreSettingKey = (typeof TOOL_KEY_TO_STORE_KEY)[SupportedSettingKey];
 
 export interface SettingToolItem {
     key: SupportedSettingKey;
@@ -87,8 +77,8 @@ export const SETTING_DEFINITIONS: Record<SupportedSettingKey, SettingDefinition>
     },
     output_scroll_behavior: {
         key: 'output_scroll_behavior',
-        label: '输出滚动策略',
-        description: '控制对话输出流式更新时的滚动行为。',
+        label: '滚动体验',
+        description: '设置工作过程和回复的滚动方式。',
         type: 'enum',
         allowedValues: OUTPUT_SCROLL_BEHAVIORS,
         examples: [...OUTPUT_SCROLL_BEHAVIORS],

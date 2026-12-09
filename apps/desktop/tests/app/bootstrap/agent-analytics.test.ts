@@ -6,6 +6,8 @@ import {
     responseFromDeltas,
     streamingResponse,
     toolResponse,
+    waitForTaskView,
+    waitForVisibleRetry,
 } from '@tests/utils/agentWindow';
 import { emitTauriChannelMessage, getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -302,14 +304,26 @@ describe('given typed analytics observes the real production main task', () => {
         const started = await fixture.window.api.startTask({
             prompt: 'retry the partial response',
         });
-        await vi.advanceTimersByTimeAsync(0);
         channel.delta({ role: 'assistant', content: 'discarded partial answer' });
-        await vi.advanceTimersByTimeAsync(0);
+        vi.setTimerTickMode('nextTimerAsync');
+        try {
+            await waitForTaskView(
+                fixture.window.api,
+                started,
+                (snapshot) =>
+                    snapshot.sessionHistory.find((message) =>
+                        message.content.includes('discarded partial answer')
+                    ),
+                'the partial answer'
+            );
+        } finally {
+            vi.setTimerTickMode('manual');
+        }
         channel.fail(new Error('network connection lost'));
-        await vi.waitFor(() =>
-            expect(fixture.window.api.getTaskSnapshot(started.taskId)?.status).toBe('completed')
-        );
+        await waitForVisibleRetry(fixture.window.api, started);
+        await vi.advanceTimersByTimeAsync(1000);
         expect((await started.completion).response).toBe('recovered answer');
+        expect(fixture.window.api.getTaskSnapshot(started.taskId)?.status).toBe('completed');
         expect((await terminal()).attributes).toMatchObject({
             result: 'success',
             retry_count: 1,
@@ -332,15 +346,11 @@ describe('given typed analytics observes the real production main task', () => {
             WHERE tool_id = 'upgrade_model';`);
         vi.useFakeTimers();
         vi.spyOn(Math, 'random').mockReturnValue(0);
-        const upgradedResponse = Promise.withResolvers<Response>();
-        network.respondToGeneration = async () => {
-            if (network.requests.length === 1)
-                return toolResponse([
-                    { id: 'upgrade-call', name: 'builtin__upgrade_model', arguments: '{}' },
-                ]);
-            if (network.requests.length === 2) return upgradedResponse.promise;
-            return response('answer after the upgraded request retries');
-        };
+        network.replies.push(
+            toolResponse([{ id: 'upgrade-call', name: 'builtin__upgrade_model', arguments: '{}' }]),
+            Response.json({ error: { message: 'HTTP 503' } }, { status: 503 }),
+            response('answer after the upgraded request retries')
+        );
         const started = await fixture.window.api.startTask({ prompt: 'upgrade and continue' });
         await vi.waitFor(() =>
             expect(
@@ -355,18 +365,13 @@ describe('given typed analytics observes the real production main task', () => {
                 decision.decisionId
             )
         ).toBe(true);
-        // A late HTTP failure schedules backoff after this clock advance has finished.
-        await vi.advanceTimersByTimeAsync(2000);
-        upgradedResponse.resolve(
-            Response.json({ error: { message: 'HTTP 503' } }, { status: 503 })
-        );
-        await vi.waitFor(() =>
-            expect(fixture.window.api.getTaskSnapshot(started.taskId)?.status).toBe('completed')
-        );
+        await waitForVisibleRetry(fixture.window.api, started);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(await started.completion).toMatchObject({
             response: 'answer after the upgraded request retries',
             model: { modelId: 'upgraded-fixture' },
         });
+        expect(fixture.window.api.getTaskSnapshot(started.taskId)?.status).toBe('completed');
         expect(network.requests.map((request) => request.model)).toEqual([
             'fixture-model',
             'upgraded-fixture',
@@ -664,15 +669,7 @@ describe('given typed analytics observes the real production main task', () => {
         const cancelled = expect(started.completion).rejects.toMatchObject({
             code: 'REQUEST_CANCELLED',
         });
-        await vi.waitFor(
-            () =>
-                expect(
-                    fixture.window.api
-                        .getTaskSnapshot(started.taskId)
-                        ?.sessionHistory.some((message) => Boolean(message.statusText))
-                ).toBe(true),
-            { timeout: 400, interval: 10 }
-        );
+        await waitForVisibleRetry(fixture.window.api, started);
         fixture.window.api.cancelTask(started.taskId);
         await cancelled;
         expect((await terminal()).attributes).toMatchObject({

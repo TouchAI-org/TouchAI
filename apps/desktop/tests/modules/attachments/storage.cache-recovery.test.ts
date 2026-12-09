@@ -1,6 +1,7 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
-import { existsSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import {
     copyFile as copyFileOnDisk,
     mkdir as createDirectory,
@@ -11,7 +12,7 @@ import {
     writeFile as writeFileOnDisk,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join as joinPath } from 'node:path';
+import { basename, dirname, join as joinPath, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
@@ -20,7 +21,7 @@ import {
     routeQueriesTo,
 } from '@tests/database/sqliteHarness';
 import { mockTauriCommand } from '@tests/utils/tauri';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readAttachmentBuffer } from '@/modules/attachments/content.io';
 import { createAttachment, ensurePersistedAttachmentIndex } from '@/modules/attachments/storage.io';
@@ -93,18 +94,57 @@ function attachmentRowCount(): number {
 
 let database: ReturnType<typeof openMigratedDatabase>;
 
-beforeEach(async () => {
-    workspace = joinPath(
-        tmpdir(),
-        `touchai-attachments-${Date.now()}-${Math.random().toString(16).slice(2)}`
-    );
+beforeAll(() => {
+    workspace = mkdtempSync(joinPath(tmpdir(), 'touchai-attachments-'));
     cacheRoot = joinPath(workspace, 'cache');
     sourceRoot = joinPath(workspace, 'source');
+});
+
+beforeEach(async () => {
     await createDirectory(cacheRoot, { recursive: true });
     await createDirectory(sourceRoot, { recursive: true });
     database = openMigratedDatabase();
     routeQueriesTo(database);
     mockTauriCommand('get_app_directory_path', cacheRoot);
+    mockTauriCommand('storage_hold', 'cache-recovery-activity');
+    mockTauriCommand('storage_release', undefined);
+    mockTauriCommand('storage_publish_attachment_bytes', async (payload) => {
+        const { attachmentType, data } = (
+            payload as { input: { attachmentType: string; data: string } }
+        ).input;
+        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        const path = joinPath(
+            cacheRoot,
+            'attachments',
+            attachmentType === 'image' ? 'images' : 'files',
+            hash.slice(0, 3),
+            hash
+        );
+        await createDirectory(dirname(path), { recursive: true });
+        if (!existsSync(path)) await writeFileOnDisk(path, bytes, { flag: 'wx' });
+        return { hash, path, size: bytes.byteLength };
+    });
+    mockTauriCommand('storage_publish_attachment', async (payload: unknown) => {
+        const { attachmentType, sourcePath, expectedHash } = payload as {
+            attachmentType: 'image' | 'file';
+            sourcePath: string;
+            expectedHash?: string;
+        };
+        const bytes = await readFileOnDisk(sourcePath);
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        if (expectedHash && hash !== expectedHash) throw new Error('storage_corrupt_attachment');
+        const path = [
+            cacheRoot,
+            'attachments',
+            attachmentType === 'image' ? 'images' : 'files',
+            hash.slice(0, 3),
+            hash,
+        ].join('/');
+        await createDirectory(dirname(path), { recursive: true });
+        if (!existsSync(path)) await writeFileOnDisk(path, bytes, { flag: 'wx' });
+        return { hash, path, size: bytes.byteLength };
+    });
     vi.stubGlobal('fetch', vi.fn(fetchFromDisk));
 });
 
@@ -134,7 +174,10 @@ describe('user resends a message after the attachment cache was cleaned', () => 
     it('user gets a cleaned image copy restored as well', async () => {
         const sourcePath = await writeSourceFile('photo.png', new Uint8Array([9, 8, 7]));
         const { draft } = await attachAndPersist('image', sourcePath);
-        expect(draft.path).toContain('/cache/attachments/images/');
+        expect(relative(cacheRoot, draft.path).split(/[\\/]/).slice(0, 2)).toEqual([
+            'attachments',
+            'images',
+        ]);
         rmSync(draft.path);
 
         await ensurePersistedAttachmentIndex(draft);

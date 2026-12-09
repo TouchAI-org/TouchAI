@@ -87,21 +87,25 @@ export async function listTools(serverId: number): Promise<McpToolDefinition[]> 
 /**
  * 调用 MCP 工具
  *
- * `timeoutMs` 会透传到 Rust 侧，由 rmcp 的请求级超时在到点时取消远端调用，
- * 避免本地已判定超时、远端仍在执行。
+ * The execution ID correlates this invocation with a best-effort native cancel.
  */
 export async function callTool(
     serverId: number,
     toolName: string,
     args: Record<string, unknown>,
-    timeoutMs?: number
+    { executionId, timeoutMs }: { executionId: string; timeoutMs?: number }
 ): Promise<McpToolCallResponse> {
     return invoke('mcp_call_tool', {
         serverId,
         toolName,
         arguments: args,
+        executionId,
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
     });
+}
+
+export async function cancelTool(executionId: string): Promise<boolean> {
+    return invoke('mcp_cancel_tool', { executionId });
 }
 
 /**

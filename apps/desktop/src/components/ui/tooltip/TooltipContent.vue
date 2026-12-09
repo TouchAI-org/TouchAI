@@ -6,8 +6,10 @@
         inheritAttrs: false,
     });
 
-    import { previewCardVariants } from '@components/ui/preview-card';
+    import './style.css';
+
     import {
+        injectTooltipRootContext,
         TooltipContent,
         type TooltipContentEmits,
         type TooltipContentProps,
@@ -15,59 +17,46 @@
         useForwardPropsEmits,
     } from 'reka-ui';
     import type { HTMLAttributes } from 'vue';
-    import { computed, useAttrs } from 'vue';
+    import { computed } from 'vue';
 
     import { cn } from '@/lib/utils';
 
+    import { tooltipPositioning, tooltipPresentation, tooltipSurfaceClass } from './presentation';
+
     interface Props extends TooltipContentProps {
-        variant?: 'default' | 'preview' | 'preview-compact' | 'privacy';
         class?: HTMLAttributes['class'];
     }
 
     const props = withDefaults(defineProps<Props>(), {
-        sideOffset: 6,
-        variant: 'default',
+        ...tooltipPositioning,
         class: '',
     });
 
     const emits = defineEmits<TooltipContentEmits>();
+    const root = injectTooltipRootContext();
+    const presentation = computed(() =>
+        tooltipPresentation(root.trigger.value, props.collisionBoundary, props.hideWhenDetached)
+    );
 
     const delegatedProps = computed(() => {
         const delegated = { ...props };
         Reflect.deleteProperty(delegated, 'class');
-        Reflect.deleteProperty(delegated, 'variant');
         return delegated;
     });
 
     const forwarded = useForwardPropsEmits(delegatedProps, emits);
-    const attrs = useAttrs();
 </script>
 
 <template>
     <TooltipPortal>
         <TooltipContent
-            v-bind="{ ...attrs, ...forwarded }"
-            :class="
-                cn(
-                    props.variant === 'preview'
-                        ? cn(
-                              'z-50 max-w-72 font-serif text-xs leading-5 text-text-primary',
-                              previewCardVariants({ variant: 'reference' })
-                          )
-                        : props.variant === 'privacy'
-                          ? cn(
-                                'z-50 w-max max-w-tooltip-available font-serif text-xs leading-5 text-text-primary',
-                                previewCardVariants({ variant: 'reference-compact' })
-                            )
-                          : props.variant === 'preview-compact'
-                            ? cn(
-                                  'z-50 max-w-72 text-xs leading-5 text-text-primary',
-                                  previewCardVariants({ variant: 'reference-compact' })
-                              )
-                            : 'z-50 max-w-xs rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs leading-5 text-neutral-700 shadow-md',
-                    props.class
-                )
-            "
+            v-bind="{ ...$attrs, ...forwarded }"
+            :collision-boundary="presentation.collisionBoundary"
+            :hide-when-detached="presentation.hideWhenDetached"
+            data-slot="tooltip-content"
+            data-no-i18n="true"
+            prioritize-position
+            :class="cn(tooltipSurfaceClass, props.class)"
         >
             <slot />
         </TooltipContent>

@@ -34,7 +34,11 @@ export function createPendingQueues(input: {
 }) {
     const sessions = new Map<number, PendingQueue>();
     const tasks = new Map<string, PendingQueue>();
+    const restoring = new Set<Promise<PendingUserMessage[]>>();
+    const observers = new WeakMap<PendingQueue, Set<() => void>>();
     let disposed = false;
+    let paused = false;
+    let maintaining = false;
     const prune = (queue: PendingQueue) => {
         if (
             !queue.latest &&
@@ -48,6 +52,13 @@ export function createPendingQueues(input: {
     };
     const publish = (queue: PendingQueue) => {
         prune(queue);
+        for (const changed of [...(observers.get(queue) ?? [])]) {
+            try {
+                changed();
+            } catch (error) {
+                input.report(error);
+            }
+        }
         const snapshot = queue.latest && input.snapshot(queue.latest);
         if (!snapshot) return;
         snapshot.pendingUserMessages = cloneTaskValue(queue.messages);
@@ -93,7 +104,8 @@ export function createPendingQueues(input: {
         publish(queue);
     };
     async function resume(queue: PendingQueue) {
-        if (disposed || queue.active || queue.starting || queue.sessionId === null) return;
+        if (disposed || paused || queue.active || queue.starting || queue.sessionId === null)
+            return;
         queue.resumeRequested = false;
         const next =
             queue.messages.find((message) => message.delivery === 'priority' && !message.editing) ??
@@ -139,7 +151,7 @@ export function createPendingQueues(input: {
         }
     }
     const editable = (queue: PendingQueue | undefined, id: string) =>
-        queue && !queue.claimed.has(id)
+        !paused && queue && !queue.claimed.has(id)
             ? queue.messages.find((message) => message.id === id && message.delivery === 'queue')
             : undefined;
     const enqueue = (
@@ -147,7 +159,7 @@ export function createPendingQueues(input: {
         value: PendingUserMessageInput,
         delivery: PendingUserMessageDelivery
     ) => {
-        if (!queue || disposed || queue.messages.length >= 20) return null;
+        if (!queue || disposed || paused || queue.messages.length >= 20) return null;
         const message: PendingUserMessage = {
             ...cloneTaskValue(value),
             id: crypto.randomUUID(),
@@ -192,7 +204,12 @@ export function createPendingQueues(input: {
         return true;
     };
     const remove = (queue: PendingQueue | undefined, id: string) => {
-        if (!queue || queue.claimed.has(id) || !queue.messages.some((message) => message.id === id))
+        if (
+            !queue ||
+            paused ||
+            queue.claimed.has(id) ||
+            !queue.messages.some((message) => message.id === id)
+        )
             return false;
         queue.messages = queue.messages.filter((message) => message.id !== id);
         persist(queue, (store, sessionId) => store.remove(sessionId, id));
@@ -210,7 +227,7 @@ export function createPendingQueues(input: {
         return true;
     };
     const reorder = (queue: PendingQueue | undefined, ids: readonly string[]) => {
-        if (!queue) return false;
+        if (!queue || paused) return false;
         const queued = queue.messages.filter((message) => message.delivery === 'queue');
         const byId = new Map(queued.map((message) => [message.id, message]));
         if (
@@ -233,7 +250,7 @@ export function createPendingQueues(input: {
         return true;
     };
     const clear = (queue: PendingQueue | undefined) => {
-        if (!queue || (!queue.messages.length && !queue.starting)) return false;
+        if (!queue || paused || (!queue.messages.length && !queue.starting)) return false;
         queue.starting?.controller.abort();
         queue.starting = undefined;
         queue.messages = [];
@@ -261,7 +278,75 @@ export function createPendingQueues(input: {
         return update(queue, messageId, value);
     };
     return {
+        async maintain<T>(
+            operation: () => Promise<T>,
+            canResume: (result: T) => boolean = () => true
+        ): Promise<T> {
+            if (
+                disposed ||
+                maintaining ||
+                [...sessions.values(), ...tasks.values()].some(
+                    (queue) => queue.active || queue.starting
+                )
+            )
+                throw new Error('storage_busy');
+            maintaining = true;
+            paused = true;
+            let reload = true;
+            let admitted = false;
+            try {
+                await Promise.all(restoring);
+                for (const sessionId of sessions.keys()) await input.store?.flush(sessionId);
+                admitted = true;
+                const result = await operation();
+                reload = canResume(result);
+                return result;
+            } finally {
+                try {
+                    if (admitted && !disposed) {
+                        const unreconciled = new Set(sessions.values());
+                        try {
+                            for (const [sessionId, queue] of sessions) {
+                                const saved = reload
+                                    ? ((await input.store?.load(sessionId)) ?? [])
+                                    : [];
+                                const previous = new Map(
+                                    queue.messages.map((message) => [message.id, message])
+                                );
+                                queue.messages = saved.map((message) => {
+                                    const current = previous.get(message.id);
+                                    return current
+                                        ? {
+                                              ...message,
+                                              delivery: current.delivery,
+                                              immediate: current.immediate,
+                                              editing: current.editing,
+                                          }
+                                        : message;
+                                });
+                                queue.claimed.clear();
+                                queue.resumeRequested = false;
+                                publish(queue);
+                                unreconciled.delete(queue);
+                            }
+                        } finally {
+                            for (const queue of unreconciled) {
+                                queue.messages = [];
+                                queue.claimed.clear();
+                                queue.resumeRequested = false;
+                                if (queue.sessionId !== null) sessions.delete(queue.sessionId);
+                                publish(queue);
+                            }
+                        }
+                    }
+                } finally {
+                    paused = admitted && !reload;
+                    maintaining = false;
+                }
+            }
+        },
         begin(options: StartSessionTaskOptions, inherited?: PendingQueue): PendingQueue {
+            if (paused) throw new Error('storage_busy');
             if (inherited) return inherited;
             const existing =
                 options.sessionId === undefined ? undefined : sessions.get(options.sessionId);
@@ -335,6 +420,15 @@ export function createPendingQueues(input: {
         },
         delivery(queue: PendingQueue): AgentPendingDelivery {
             return {
+                subscribe(changed) {
+                    if (disposed) return () => {};
+                    let listeners = observers.get(queue);
+                    if (!listeners) observers.set(queue, (listeners = new Set()));
+                    listeners.add(changed);
+                    return () => {
+                        listeners.delete(changed);
+                    };
+                },
                 claimPriority() {
                     if (!queue.active || disposed) return [];
                     const messages = queue.messages.filter(
@@ -444,7 +538,7 @@ export function createPendingQueues(input: {
                 providerId: number | null
             ) {
                 const queue = tasks.get(id);
-                if (!queue?.messages.length) return false;
+                if (paused || !queue?.messages.length) return false;
                 queue.messages = queue.messages.map((message) =>
                     queue.claimed.has(message.id)
                         ? message
@@ -461,18 +555,22 @@ export function createPendingQueues(input: {
                 return true;
             },
             async restoreSessionQueue(id: number) {
-                if (disposed) return [];
+                if (disposed || paused) return [];
                 const existing = sessions.get(id);
                 if (existing) return cloneTaskValue(existing.messages);
+                const pending = input.store?.load(id) ?? Promise.resolve([]);
+                restoring.add(pending);
                 try {
-                    const restored = (await input.store?.load(id)) ?? [];
-                    if (disposed) return [];
+                    const restored = await pending;
+                    if (disposed || paused) return [];
                     const queue = sessions.get(id) ?? state(id, restored);
                     if (restored.length) sessions.set(id, queue);
                     return cloneTaskValue(queue.messages);
                 } catch (error) {
                     input.report(error);
                     return [];
+                } finally {
+                    restoring.delete(pending);
                 }
             },
             resumeSessionQueue(id: number) {
@@ -488,8 +586,10 @@ export function createPendingQueues(input: {
         },
         dispose() {
             disposed = true;
-            for (const queue of new Set([...tasks.values(), ...sessions.values()]))
+            for (const queue of new Set([...tasks.values(), ...sessions.values()])) {
                 queue.starting?.controller.abort();
+                observers.delete(queue);
+            }
             tasks.clear();
             sessions.clear();
         },

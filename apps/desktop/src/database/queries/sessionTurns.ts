@@ -2,6 +2,8 @@
 
 import { asc, count, desc, eq, sql } from 'drizzle-orm';
 
+import { storage } from '@/platform/native/storage';
+
 import { type DatabaseExecutor, db } from '../index';
 import { models, providers, sessionTurns } from '../schema';
 import type {
@@ -15,6 +17,9 @@ import { type ModelWithProvider, modelWithProviderSelection } from './models';
 export interface SessionTurnHistoryRow {
     id: number;
     session_id: number | null;
+    model_id: number | null;
+    model_name: string | null;
+    provider_name: string | null;
     task_id: string;
     execution_mode: SessionTurnEntity['execution_mode'];
     prompt_snapshot_json: string;
@@ -22,6 +27,7 @@ export interface SessionTurnHistoryRow {
     response_message_id: number | null;
     status: SessionTurnEntity['status'];
     error_message: string | null;
+    duration_ms?: number | null;
     created_at: string;
     updated_at: string;
 }
@@ -33,7 +39,26 @@ export const createSessionTurn = async (
     turnDraft: SessionTurnCreateData,
     database: DatabaseExecutor = db
 ): Promise<SessionTurnEntity> => {
-    const createdTurn = await database.insert(sessionTurns).values(turnDraft).returning().get();
+    // Resolve the association and names in the same INSERT. Configuration may
+    // disappear after a caller captured its model object, but the call still exists.
+    const modelId = turnDraft.model_id;
+    const createdTurn = await database
+        .insert(sessionTurns)
+        .values({
+            ...turnDraft,
+            model_id:
+                modelId === null
+                    ? null
+                    : sql`(SELECT ${models.id} FROM ${models} WHERE ${models.id} = ${modelId})`,
+            model_name:
+                turnDraft.model_name ??
+                sql`(SELECT ${models.name} FROM ${models} WHERE ${models.id} = ${modelId})`,
+            provider_name:
+                turnDraft.provider_name ??
+                sql`(SELECT ${providers.name} FROM ${models} JOIN ${providers} ON ${providers.id} = ${models.provider_id} WHERE ${models.id} = ${modelId})`,
+        })
+        .returning()
+        .get();
 
     if (!createdTurn || createdTurn.id === undefined) {
         throw new Error('Failed to create session turn');
@@ -48,13 +73,19 @@ export const createSessionTurn = async (
 export const updateSessionTurn = async ({
     id,
     turnPatch,
+    usagePatch,
     database = db,
 }: {
     id: number;
     turnPatch: SessionTurnUpdateData;
+    usagePatch?: SessionTurnUsagePatch;
     database?: DatabaseExecutor;
 }): Promise<void> => {
-    await database.update(sessionTurns).set(turnPatch).where(eq(sessionTurns.id, id)).run();
+    await database
+        .update(sessionTurns)
+        .set({ ...turnPatch, ...usagePatch })
+        .where(eq(sessionTurns.id, id))
+        .run();
 };
 
 export const appendSessionTurnInputSnapshot = async ({
@@ -119,14 +150,14 @@ export const findLatestModelBySessionId = async ({
     const result = await db
         .select(modelWithProviderSelection)
         .from(sessionTurns)
-        .innerJoin(models, eq(models.id, sessionTurns.model_id))
-        .innerJoin(providers, eq(providers.id, models.provider_id))
+        .leftJoin(models, eq(models.id, sessionTurns.model_id))
+        .leftJoin(providers, eq(providers.id, models.provider_id))
         .where(eq(sessionTurns.session_id, sessionId))
         .orderBy(desc(sessionTurns.created_at), desc(sessionTurns.id))
         .limit(1)
         .get();
 
-    if (!result || result.id === undefined) {
+    if (!result || result.id === null || result.id === undefined) {
         return null;
     }
 
@@ -143,6 +174,9 @@ export const findSessionTurnsBySessionId = async (
         .select({
             id: sessionTurns.id,
             session_id: sessionTurns.session_id,
+            model_id: sessionTurns.model_id,
+            model_name: sessionTurns.model_name,
+            provider_name: sessionTurns.provider_name,
             task_id: sessionTurns.task_id,
             execution_mode: sessionTurns.execution_mode,
             prompt_snapshot_json: sessionTurns.prompt_snapshot_json,
@@ -150,6 +184,7 @@ export const findSessionTurnsBySessionId = async (
             response_message_id: sessionTurns.response_message_id,
             status: sessionTurns.status,
             error_message: sessionTurns.error_message,
+            duration_ms: sessionTurns.duration_ms,
             created_at: sessionTurns.created_at,
             updated_at: sessionTurns.updated_at,
         })
@@ -171,5 +206,5 @@ export const countSessionTurns = async (): Promise<number> => {
  * 删除所有会话轮次。
  */
 export const deleteAllSessionTurns = async (): Promise<void> => {
-    await db.delete(sessionTurns).run();
+    await storage.clearHistory('turns');
 };

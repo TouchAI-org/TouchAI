@@ -90,7 +90,8 @@ export interface ToolRegistration {
     name: string;
     source: ToolSource;
     controlIntent?: ToolControlIntent;
-    prepare(scope?: ToolPreparationScope): Promise<PreparedTool | null>;
+    /** All registrations prepared for one snapshot receive the same batch key. */
+    prepare(scope?: ToolPreparationScope, batch?: object): Promise<PreparedTool | null>;
 }
 
 export interface ToolSnapshot {

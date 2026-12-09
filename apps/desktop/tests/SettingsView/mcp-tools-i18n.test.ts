@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createMcpToolLog } from '@/database/queries/mcpToolLogs';
 import { setLocale } from '@/i18n';
-import { createDomLocalizer } from '@/i18n/domLocalizer';
 import McpServerConfig from '@/views/SettingsView/components/McpTools/components/McpServerConfig.vue';
 import McpToolList from '@/views/SettingsView/components/McpTools/components/McpToolList.vue';
 import McpToolLogViewer from '@/views/SettingsView/components/McpTools/components/McpToolLogViewer.vue';
@@ -141,7 +140,7 @@ describe('given MCP settings in English with long server content', () => {
         });
 
         await flushMountedPromises();
-        await wrapper.get('button.w-full').trigger('click');
+        await wrapper.get('button.w-full[aria-expanded]').trigger('click');
 
         expect(wrapper.text()).toContain('All');
         expect(wrapper.text()).toContain('Enabled');
@@ -183,10 +182,7 @@ describe('given MCP settings in English with long server content', () => {
         });
 
         await flushMountedPromises();
-        await wrapper.get('button.w-full').trigger('click');
-
-        const localizer = createDomLocalizer(document.body);
-        localizer.translateNow();
+        await wrapper.get('button.w-full[aria-expanded]').trigger('click');
 
         expect(wrapper.text()).toContain('All');
         expect(wrapper.text()).toContain('Input');
@@ -230,22 +226,10 @@ describe('given MCP settings in English with long server content', () => {
 
         await flushMountedPromises();
 
-        const localizer = createDomLocalizer(document.body);
-        localizer.translateNow();
-
         expect(wrapper.text()).toContain('All');
         expect(wrapper.text()).toContain('Success');
-        expect(wrapper.text()).toContain('Pending');
         expect(wrapper.find('input[placeholder="Search logs..."]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="mcp-tool-log-toolbar"]').classes()).toContain(
-            'flex-wrap'
-        );
-        expect(wrapper.get('[data-testid="mcp-tool-log-filters"]').classes()).toContain(
-            'flex-wrap'
-        );
-        expect(wrapper.get('[data-testid="mcp-tool-log-search"]').classes()).toEqual(
-            expect.arrayContaining(['min-w-[16rem]', 'flex-1'])
-        );
+        expect(wrapper.get('[role="combobox"]').attributes('aria-label')).toBe('Filter log status');
         expect(wrapper.get('[data-testid="tool-log-header"]').classes()).toContain('flex-wrap');
         expect(wrapper.get('[data-testid="tool-log-name"]').text()).toBe('工具');
         expect(wrapper.get('[data-testid="tool-log-name"]').attributes('data-no-i18n')).toBe(
@@ -266,7 +250,7 @@ describe('given MCP settings in English with long server content', () => {
             });
         expect(detailReads()).toHaveLength(0);
 
-        await wrapper.get('button.w-full').trigger('click');
+        await wrapper.get('[data-testid="tool-log-header"]').trigger('click');
         await flushMountedPromises();
 
         expect(detailReads()).toHaveLength(1);

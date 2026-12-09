@@ -25,6 +25,7 @@
         providerDriverDefinitions,
     } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
+    import { providerLogos } from '@/views/SettingsView/utils/providerLogos';
 
     /*
      * 新增与编辑服务商的表单原本是两个文件，名称 / 类型 / 基址预览三段
@@ -57,17 +58,6 @@
     }>();
 
     const alert = useAlert();
-
-    const rawProviderLogos = import.meta.glob<{ default: string }>('@assets/logos/providers/*', {
-        eager: true,
-    });
-    const providerLogos: Record<string, string> = {};
-    for (const [path, mod] of Object.entries(rawProviderLogos)) {
-        const fileName = path.split('/').pop();
-        if (fileName && mod.default) {
-            providerLogos[fileName] = mod.default;
-        }
-    }
 
     const driverOptions = providerDriverDefinitions.map((definition) => ({
         label: definition.label,
@@ -176,8 +166,8 @@
 
     const titleClass = computed(() =>
         props.mode === 'create'
-            ? 'mb-5 text-base font-bold text-neutral-950'
-            : 'mb-5 text-reading font-medium text-neutral-950'
+            ? 'mb-5 text-base font-bold text-text-heading'
+            : 'mb-5 text-reading font-medium text-text-heading'
     );
 
     const submitLabel = computed(() =>
@@ -221,7 +211,7 @@
 
         <div class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-neutral-700">
+                <label class="block text-sm font-medium text-text-primary">
                     {{ t('settings.ai.providerNameRequired') }}
                 </label>
                 <Input
@@ -232,7 +222,7 @@
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-neutral-700">
+                <label class="block text-sm font-medium text-text-primary">
                     {{ t('settings.ai.providerTypeRequired') }}
                 </label>
                 <CustomSelect
@@ -244,7 +234,7 @@
             </div>
 
             <div v-if="mode === 'create'">
-                <label class="block text-sm font-medium text-neutral-700">
+                <label class="block text-sm font-medium text-text-primary">
                     {{ t('settings.ai.apiEndpointRequired') }}
                 </label>
                 <Input
@@ -254,7 +244,7 @@
                 />
                 <p
                     v-if="shouldShowGenerationApiPreview"
-                    class="mt-1 text-xs break-all text-neutral-400"
+                    class="mt-1 text-xs break-all text-text-tertiary"
                 >
                     {{ t('settings.ai.providerBaseUrlPreview') }}
                     <span class="font-mono">
@@ -265,7 +255,7 @@
 
             <p
                 v-else-if="shouldShowGenerationApiPreview"
-                class="mt-1 text-xs break-all text-neutral-400"
+                class="mt-1 text-xs break-all text-text-tertiary"
             >
                 {{ t('settings.ai.providerBaseUrlPreview') }}
                 <span class="font-mono">
@@ -274,7 +264,7 @@
             </p>
 
             <div v-if="mode === 'create'">
-                <label class="block text-sm font-medium text-neutral-700">API Key</label>
+                <label class="block text-sm font-medium text-text-primary">API Key</label>
                 <PasswordInput v-model="form.api_key" placeholder="sk-..." />
             </div>
 
@@ -285,26 +275,19 @@
                     type="checkbox"
                     :true-value="1"
                     :false-value="0"
-                    class="h-4 w-4 rounded border-neutral-300 text-neutral-950"
+                    class="h-4 w-4 rounded-xs border-border text-text-heading"
                 />
-                <label for="enabled" class="ml-2 text-sm text-neutral-600">
+                <label for="enabled" class="ml-2 text-sm text-text-secondary">
                     {{ t('settings.ai.enableAfterCreate') }}
                 </label>
             </div>
         </div>
 
         <div class="mt-6 flex gap-3">
-            <Button
-                class="flex-1 rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600"
-                @click="handleSave"
-            >
+            <Button class="flex-1" @click="handleSave">
                 {{ submitLabel }}
             </Button>
-            <Button
-                variant="outline"
-                class="flex-1 rounded-lg border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 transition-colors hover:border-neutral-300"
-                @click="emit('cancel')"
-            >
+            <Button variant="outline" class="flex-1" @click="emit('cancel')">
                 {{ t('common.cancel') }}
             </Button>
         </div>

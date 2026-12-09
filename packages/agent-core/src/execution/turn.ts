@@ -22,12 +22,14 @@ import type { AgentPersistence } from '../contracts/host';
 import type { AgentToolOutcome, AgentToolResult, AgentToolScope } from '../contracts/tool';
 import { assemblePrompt } from '../prompt/assembly';
 import { TaskDecisions } from '../task/decisions';
+import { replayParts } from './media';
 import { classifyFailure, MAX_REQUEST_RETRIES, throwIfCancelled, waitForRetry } from './retry';
 import type { ExecutionCursor, ModelStep } from './step';
 import { callsUsage, consumeStep } from './step';
 
 const MAX_MODEL_SWITCHES = 4;
 const MAX_SKILL_ACTIVATIONS = 16;
+const MAX_STEERING_INTERRUPTS = 5;
 
 function freezeTurn(input: AgentPreparedTurn): AgentPreparedTurn {
     return Object.freeze({
@@ -39,12 +41,16 @@ function freezeTurn(input: AgentPreparedTurn): AgentPreparedTurn {
             execute: input.tools.execute.bind(input.tools),
         }),
         stream: input.stream.bind(input),
+        media: input.media
+            ? Object.freeze({ publish: input.media.publish.bind(input.media) })
+            : undefined,
         release: input.release.bind(input),
         recovery: input.recovery ? snapshotCheckpoint(input.recovery) : undefined,
         promptFragments: input.promptFragments ? snapshotValue(input.promptFragments) : undefined,
         pendingMessages: input.pendingMessages
             ? Object.freeze({
                   hasImmediate: input.pendingMessages.hasImmediate.bind(input.pendingMessages),
+                  subscribe: input.pendingMessages.subscribe?.bind(input.pendingMessages),
                   deliver: input.pendingMessages.deliver.bind(input.pendingMessages),
               })
             : undefined,
@@ -88,6 +94,7 @@ export class TurnExecution {
     private active: AgentPreparedTurn | null = null;
     private readonly allCalls: AgentResult['calls'] = [];
     private skillActivationAttempts = 0;
+    private steeringInterrupts = 0;
     private turnKey: string | null = null;
 
     constructor(
@@ -172,6 +179,7 @@ export class TurnExecution {
                     toolArgumentErrors: 0,
                     hasVisibleOutput: false,
                     hasToolActivity: false,
+                    hasMediaOutput: false,
                 };
                 this.decisions.begin(scope.attemptToken);
                 this.emit({
@@ -203,8 +211,10 @@ export class TurnExecution {
                                     taskId: this.taskId,
                                     checkpoint: snapshotCheckpoint(checkpoint),
                                 });
-                            }
+                            },
+                            this.steeringInterrupts < MAX_STEERING_INTERRUPTS
                         );
+                        if (step.interrupted) this.steeringInterrupts++;
                         if (!step.calls.length && !step.steered) break;
                         if (step.steered) {
                             if (!persistence.assistant) throw new AgentError('PERSISTENCE_FAILED');
@@ -214,13 +224,7 @@ export class TurnExecution {
                                 );
                                 cursor.messages.push({
                                     role: 'assistant',
-                                    content: step.parts.map((part) => ({
-                                        type: part.type,
-                                        text: part.content,
-                                        ...(part.providerOptions
-                                            ? { providerOptions: part.providerOptions }
-                                            : {}),
-                                    })),
+                                    content: replayParts(step.parts),
                                     ...(origin ? { origin } : {}),
                                 });
                             }
@@ -240,13 +244,18 @@ export class TurnExecution {
                         checkpoint = candidate;
                         cursor.hasVisibleOutput = false;
                         cursor.hasToolActivity = false;
+                        cursor.hasMediaOutput = false;
                         this.emit({
                             type: 'checkpoint_committed',
                             taskId: this.taskId,
                             checkpoint: snapshotCheckpoint(checkpoint),
                         });
                     }
-                    if (!cursor.response.trim() && !cursor.reasoning.trim())
+                    if (
+                        !cursor.response.trim() &&
+                        !cursor.reasoning.trim() &&
+                        !cursor.outputParts.some((part) => part.type === 'media')
+                    )
                         throw new AgentError('EMPTY_RESPONSE', true);
                 } catch (error) {
                     failure = classifyFailure(error, this.signal);
@@ -269,11 +278,19 @@ export class TurnExecution {
                         turnKey: this.turnKey,
                         response: cursor.response,
                         reasoning: cursor.reasoning,
+                        ...(cursor.outputParts.some((part) => part.type === 'media')
+                            ? { outputParts: snapshotParts(cursor.outputParts) }
+                            : {}),
                         usage: callsUsage(this.allCalls),
                         calls: [...this.allCalls],
                     };
                 }
-                if (failure.retryable && attempt < MAX_REQUEST_RETRIES && !this.signal.aborted) {
+                if (
+                    failure.retryable &&
+                    !cursor.hasMediaOutput &&
+                    attempt < MAX_REQUEST_RETRIES &&
+                    !this.signal.aborted
+                ) {
                     const nextScope = this.scope(
                         attempt + 2,
                         crypto.randomUUID(),
@@ -308,6 +325,7 @@ export class TurnExecution {
                         toolArgumentErrors: 0,
                         hasVisibleOutput: false,
                         hasToolActivity: false,
+                        hasMediaOutput: false,
                     };
                     await waitForRetry(attempt + 1, this.signal);
                     continue;
@@ -398,11 +416,7 @@ export class TurnExecution {
         }
         cursor.messages.push({
             role: 'assistant',
-            content: step.parts.map((part) => ({
-                type: part.type,
-                text: part.content,
-                ...(part.providerOptions ? { providerOptions: part.providerOptions } : {}),
-            })),
+            content: replayParts(step.parts),
             tool_calls: step.calls,
         });
         const messageKey = await barrier(() =>
