@@ -368,11 +368,30 @@ pub fn should_enable_single_instance() -> bool {
 }
 
 pub fn resolve_app_root_override() -> Option<PathBuf> {
-    std::env::var(TOUCHAI_APP_ROOT_ENV)
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
+    app_root_from_arguments(std::env::args_os()).or_else(|| {
+        std::env::var(TOUCHAI_APP_ROOT_ENV)
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    })
+}
+
+fn app_root_from_arguments(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Option<PathBuf> {
+    let mut arguments = arguments.into_iter().skip(1);
+    while let Some(argument) = arguments.next() {
+        if argument == "--touchai-app-root" {
+            // A Start Menu shortcut cannot carry the launcher's environment.
+            // Its explicit absolute root keeps a cold handtest launch isolated too.
+            return arguments
+                .next()
+                .map(PathBuf::from)
+                .filter(|root| root.is_absolute());
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -391,6 +410,35 @@ mod tests {
     use std::sync::Mutex;
 
     static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn user_keeps_the_isolated_data_root_when_starting_from_a_shortcut() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let root = dir.path().join("用户's TouchAI");
+        assert_eq!(
+            super::app_root_from_arguments([
+                "TouchAI.exe".into(),
+                "--touchai-app-root".into(),
+                root.clone().into_os_string(),
+            ]),
+            Some(root)
+        );
+    }
+
+    #[test]
+    fn user_keeps_normal_startup_when_no_absolute_shortcut_root_is_given() {
+        for arguments in [
+            vec!["TouchAI.exe"],
+            vec!["TouchAI.exe", "--touchai-app-root"],
+            vec!["TouchAI.exe", "--touchai-app-root", "relative/data"],
+            vec!["TouchAI.exe", "--touchai-app-root", ""],
+        ] {
+            assert_eq!(
+                super::app_root_from_arguments(arguments.into_iter().map(Into::into)),
+                None
+            );
+        }
+    }
 
     #[test]
     fn user_does_not_wait_for_a_startup_dialog_when_e2e_mode_is_enabled() {

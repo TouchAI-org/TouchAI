@@ -38,6 +38,8 @@ export interface SearchOverlayPositionOptions {
     allowFlip?: boolean;
     /** Hard native work-area limit, independent of the host's current compact size. */
     maxViewportHeight?: number;
+    /** Unpadded work-area midpoint for a compact picker, in host CSS pixels. */
+    compactWorkAreaMidpoint?: number;
     minViewportTop?: number;
     minViewportLeft?: number;
     maxViewportRight?: number;
@@ -47,6 +49,7 @@ export interface SearchOverlayPositionOptions {
 export interface SearchOverlayPosition {
     left: number;
     top: number;
+    bottom?: number;
     side: SearchOverlaySide;
     requiredViewportHeight: number | null;
     maxHeight?: number;
@@ -89,18 +92,26 @@ export function calculateSearchOverlayPosition(
     const viewportHeight = options.maxViewportHeight ?? options.viewport.height;
     const anchorBottom = options.overlayOnAnchor ? options.anchor.top : options.anchor.bottom;
     const spaceBelow = viewportHeight - viewportPadding - anchorBottom - gap;
-    const preferredSpace = preferredSide === 'bottom' ? spaceBelow : spaceAbove;
-    const oppositeSpace = preferredSide === 'bottom' ? spaceAbove : spaceBelow;
     const hardLimit = options.maxViewportHeight !== undefined;
-    const allowFlip = !options.overlayOnAnchor && (hardLimit || (options.allowFlip ?? true));
-    const side =
-        allowFlip &&
-        preferredSpace < options.overlay.height &&
-        (oppositeSpace >= options.overlay.height || (hardLimit && oppositeSpace > preferredSpace))
-            ? preferredSide === 'bottom'
+    let side = preferredSide;
+    if (hardLimit && !options.overlayOnAnchor && options.compactWorkAreaMidpoint !== undefined) {
+        // A bar straddling the display midpoint opens down, regardless of list height or shadow.
+        side =
+            spaceAbove > 0 &&
+            (options.anchor.top > options.compactWorkAreaMidpoint || spaceBelow <= 0)
                 ? 'top'
-                : 'bottom'
-            : preferredSide;
+                : 'bottom';
+    } else if (!options.overlayOnAnchor && (hardLimit || (options.allowFlip ?? true))) {
+        const preferredSpace = preferredSide === 'bottom' ? spaceBelow : spaceAbove;
+        const oppositeSpace = preferredSide === 'bottom' ? spaceAbove : spaceBelow;
+        if (
+            preferredSpace < options.overlay.height &&
+            (oppositeSpace >= options.overlay.height ||
+                (hardLimit && oppositeSpace > preferredSpace))
+        ) {
+            side = preferredSide === 'bottom' ? 'top' : 'bottom';
+        }
+    }
     const maxHeight = hardLimit
         ? Math.max(
               0,
@@ -124,6 +135,11 @@ export function calculateSearchOverlayPosition(
     const maximumTop = viewportHeight - viewportPadding - overlayHeight;
     const requiredViewportHeight =
         side === 'bottom' ? naturalTop + overlayHeight + viewportPadding : null;
+    // Content-bounded hosts grow after measurement. Keep the natural anchor during that resize.
+    const top =
+        !hardLimit && side === 'bottom'
+            ? Math.max(naturalTop, minimumTop)
+            : clamp(naturalTop, minimumTop, maximumTop);
 
     return {
         left: clamp(
@@ -131,14 +147,9 @@ export function calculateSearchOverlayPosition(
             minimumLeft,
             maximumLeft
         ),
-        // A bounded host is resized to `requiredViewportHeight` after this
-        // measurement. Keep the overlay at its natural anchor position while
-        // that resize is in flight; clamping it to the temporary compact
-        // viewport makes the overlay visibly jump down from the top edge.
-        top:
-            !hardLimit && side === 'bottom' && requiredViewportHeight !== null
-                ? Math.max(naturalTop, minimumTop)
-                : clamp(naturalTop, minimumTop, maximumTop),
+        top,
+        // An upward picker grows away from the bar, including the frame before ResizeObserver runs.
+        ...(side === 'top' ? { bottom: options.viewport.height - top - overlayHeight } : {}),
         side,
         requiredViewportHeight,
         ...(maxHeight === undefined ? {} : { maxHeight }),

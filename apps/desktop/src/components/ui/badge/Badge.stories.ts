@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
+import ModelCapabilityTags from '@/components/ModelCapabilityTags.vue';
+
 import Badge from './Badge.vue';
 
 /**
  * Every badge variant, size and tone, including the inactive state.
  *
- * The tone palette is hard-coded per colour rather than derived from a ramp, so a
- * palette change elsewhere in the design system does not reach it. Rendering all
- * seven tones side by side is what makes that visible.
+ * Capability tags use the same semantic palette in model pickers and settings.
  */
 const meta = {
     title: 'Primitives/Badge',
@@ -21,8 +21,8 @@ export const Selection: Story = {
     render: () => ({
         components: { Badge },
         template: `<div class="flex items-center gap-2 p-4">
-            <Badge as="button" tone="strong" :active="true">全部时间</Badge>
-            <Badge as="button" tone="strong" :active="false">30天前</Badge>
+            <Badge as="button" tone="neutral" :active="true">全部时间</Badge>
+            <Badge as="button" tone="neutral" :active="false">30天前</Badge>
         </div>`,
     }),
 };
@@ -64,6 +64,44 @@ export const TonesAndSizes: Story = {
                         <Badge variant="tag" size="md" tone="green">active</Badge>
                     </div>
                 </div>
+            </div>
+        `,
+    }),
+};
+
+export const ModelCapabilities: Story = {
+    render: () => ({
+        components: { ModelCapabilityTags },
+        data: () => ({
+            model: {
+                reasoning: 1,
+                tool_call: 1,
+                modalities: JSON.stringify({ input: ['text', 'image'], output: ['text'] }),
+                attachment: 1,
+                open_weights: 1,
+            },
+        }),
+        template: `
+            <div class="flex flex-col gap-6 bg-search-surface p-6">
+                <div class="flex flex-col gap-3 rounded-card bg-card p-4">
+                    <p class="text-sm text-text-primary">模型设置</p>
+                    <ModelCapabilityTags :model="model" />
+                </div>
+                <div class="flex flex-col gap-3 rounded-control bg-row-selected p-4">
+                    <p class="text-sm text-text-primary">模型选择</p>
+                    <ModelCapabilityTags :model="model" size="sm" />
+                </div>
+            </div>
+        `,
+    }),
+};
+
+export const OptionKeys: Story = {
+    render: () => ({
+        components: { Badge },
+        template: `
+            <div class="flex gap-3 bg-card p-6">
+                <Badge v-for="letter in ['A', 'B', 'C', 'D']" :key="letter" variant="option" :active="letter === 'B'">{{ letter }}</Badge>
             </div>
         `,
     }),

@@ -9,35 +9,28 @@
             type="button"
             class="web-search-sources__trigger"
             :aria-expanded="isOpen"
+            @focus="handleProviderFocus"
+            @blur="providerFocused = false"
             @click="toggle"
         >
-            <span class="tool-call-log-line">
-                <span class="tool-call-log-verb">{{ verbText }}</span>
-                <span
-                    v-if="displaySummary"
-                    class="tool-call-log-content"
-                    :data-no-i18n="isSummaryPayload ? 'true' : undefined"
-                    :translate="isSummaryPayload ? 'no' : undefined"
-                >
-                    {{ ` ${displaySummary}` }}
-                </span>
-                <span
-                    v-if="providerName"
-                    class="web-search-sources__engine"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ providerName }}
-                </span>
-                <span
-                    v-if="durationText"
-                    class="tool-call-log-duration"
-                    data-no-i18n="true"
-                    translate="no"
-                >
-                    {{ ` (${durationText})` }}
-                </span>
-            </span>
+            <ToolActivityHeader
+                :active="searching"
+                :verb="verbText"
+                :summary="displaySummary"
+                :duration="durationText"
+                :summary-is-payload="isSummaryPayload"
+            >
+                <template v-if="providerName" #badge>
+                    <RevealBadge
+                        :label="providerName"
+                        :icon-src="searchProviderLogo(providerName)"
+                        :active="providerFocused"
+                        class="web-search-sources__engine"
+                        data-no-i18n="true"
+                        translate="no"
+                    />
+                </template>
+            </ToolActivityHeader>
         </button>
 
         <MotionCollapse :open="isOpen && (sources.length > 0 || searching)">
@@ -48,6 +41,7 @@
             <div class="web-search-sources__viewport">
                 <ol
                     ref="railRef"
+                    data-scrollbar="hidden"
                     :class="
                         dragging
                             ? 'web-search-sources__rail web-search-sources__rail--dragging'
@@ -94,24 +88,33 @@
                         :key="source.id"
                         class="web-search-sources__cell"
                     >
-                        <a
-                            class="web-search-sources__card"
-                            data-slot="web-search-source"
-                            :href="source.url"
-                            draggable="false"
-                            target="_blank"
-                            rel="noreferrer"
-                            :title="source.title"
+                        <Tooltip
+                            as-child
+                            :text="source.title"
+                            when-truncated=".web-search-sources__card-title"
                         >
-                            <span class="web-search-sources__card-title">{{ source.title }}</span>
-                            <span class="web-search-sources__card-meta">
-                                <SourceFavicon :source="source" :size="16" />
-                                <span class="web-search-sources__card-site">
-                                    {{ siteNameOf(source) }}
+                            <a
+                                class="web-search-sources__card"
+                                data-slot="web-search-source"
+                                :href="source.url"
+                                draggable="false"
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <span class="web-search-sources__card-title">
+                                    {{ source.title }}
                                 </span>
-                                <span class="web-search-sources__card-index">{{ index + 1 }}</span>
-                            </span>
-                        </a>
+                                <span class="web-search-sources__card-meta">
+                                    <SourceFavicon :source="source" :size="16" />
+                                    <span class="web-search-sources__card-site">
+                                        {{ siteNameOf(source) }}
+                                    </span>
+                                    <span class="web-search-sources__card-index">
+                                        {{ index + 1 }}
+                                    </span>
+                                </span>
+                            </a>
+                        </Tooltip>
                     </li>
                 </ol>
 
@@ -135,11 +138,16 @@
 
 <script setup lang="ts">
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { searchProviderLogo } from '@components/searchProviderLogos';
+    import RevealBadge from '@components/ui/reveal-badge/RevealBadge.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { webSearchHostname, type WebSearchSource } from '@/app/api/tools/results';
     import SourceFavicon from '@/views/SearchView/components/WebSearch/SourceFavicon.vue';
     import { formatSearchSummary } from '@/views/SearchView/components/WebSearch/summary';
+
+    import ToolActivityHeader from './ToolActivityHeader.vue';
 
     const FADE_WIDTH = 40;
     const SKELETON_COUNT = 4;
@@ -173,6 +181,11 @@
     });
 
     const isOpen = ref(props.defaultOpen);
+    const providerFocused = ref(false);
+    function handleProviderFocus(event: FocusEvent) {
+        providerFocused.value =
+            event.target instanceof HTMLElement && event.target.matches(':focus-visible');
+    }
     const railRef = ref<HTMLElement | null>(null);
     /** 0 表示已到边，不需要渐隐。 */
     const fadeStart = ref(0);
@@ -329,6 +342,8 @@
         if (!rail || event.pointerType !== 'mouse' || event.button !== 0) {
             return;
         }
+        if (event.clientY - rail.getBoundingClientRect().top >= rail.clientTop + rail.clientHeight)
+            return;
 
         // 手动拖拽优先级高于滚轮缓动
         cancelScrollAnimation();
@@ -423,15 +438,14 @@
      */
     .web-search-sources {
         /*
-         * 卡片底色：比页面背景只深一档，能看出是卡片即可。
-         * （primary-100 太重、primary-50 又几乎融进背景。）
+         * 来源卡片与 Agent 卡片共用同一套内容表面 token，
+         * 这里只保留横向轨道需要的两个派生值。
          */
-        --ws-surface: #f6f4f1;
-        --ws-surface-hover: #ffffff;
-        --ws-muted: var(--color-primary-400, #968b7d);
-        --ws-ink: var(--color-primary-700, #4a4039);
-        --ws-ring: rgba(150, 139, 125, 0.22);
-        /* 图标叠放的底板色必须跟卡片底色一致，否则重叠处会露锗。 */
+        --ws-surface: var(--color-card);
+        --ws-surface-hover: var(--color-card-hover);
+        --ws-muted: var(--color-text-tertiary);
+        --ws-ink: var(--color-text-primary);
+        /* 图标叠放的底板色必须跟卡片底色一致，否则重叠处会露底。 */
         --ws-plate: var(--ws-surface);
 
         width: 100%;
@@ -452,65 +466,10 @@
         text-align: left;
     }
 
-    .web-search-sources__trigger .tool-call-log-line {
-        display: block;
-        min-width: 0;
-        margin: 0;
-        overflow: hidden;
-        color: rgb(107, 114, 128);
-        font-family: inherit;
-        font-size: inherit;
-        font-weight: inherit;
-        line-height: inherit;
-        letter-spacing: inherit;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        transition: color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .web-search-sources:hover .tool-call-log-line {
-        color: rgb(31, 41, 55);
-    }
-
-    .tool-call-log-verb {
-        font-size: 0.9em;
-    }
-
-    .tool-call-log-content,
-    .tool-call-log-duration {
-        color: rgb(156, 163, 175);
-        font-size: 0.9em;
-        transition: color var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    /*
-     * 搜索引擎名独立成标签。
-     * 沿用内置工具日志里 `tool-call-server` 徽标的形状与色值：
-     * 小徽标用比卡片稍强的底色才能读出来，大面板已经调浅。
-     */
+    /* The summary shrinks only after the trailing badge consumes the free space. */
     .web-search-sources__engine {
-        display: inline-block;
-        margin-left: 0.4rem;
-        padding: 0.05rem 0.4rem;
-        border-radius: 999px;
-        background: var(--color-primary-100, #ebe7e3);
-        color: var(--color-primary-500, #6b5f54);
-        font-size: 10px;
-        line-height: 1.4;
-        vertical-align: 0.1em;
-    }
-
-    .web-search-sources:hover .tool-call-log-content,
-    .web-search-sources:hover .tool-call-log-duration {
-        color: rgb(75, 85, 99);
-    }
-
-    .web-search-sources .tool-call-log-verb,
-    .web-search-sources .tool-call-log-content,
-    .web-search-sources .tool-call-log-duration {
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
+        flex: 0 0 auto;
+        align-self: center;
     }
 
     .web-search-sources__viewport {
@@ -526,16 +485,7 @@
         overflow-x: auto;
         overflow-y: hidden;
         list-style: none;
-        /* 隐藏滚动条但保留滚动能力；可滚性由两侧渐隐 + 滚轮/拖拽提示。 */
-        scrollbar-width: none;
-        -ms-overflow-style: none;
         overscroll-behavior-x: contain;
-    }
-
-    .web-search-sources__rail::-webkit-scrollbar {
-        display: none;
-        width: 0;
-        height: 0;
     }
 
     /*
@@ -555,7 +505,7 @@
         left: 0;
         background: linear-gradient(
             to right,
-            var(--ws-fade-bg, rgba(251, 251, 246, 0.98)),
+            var(--ws-fade-bg, var(--color-search-surface)),
             transparent
         );
     }
@@ -564,7 +514,7 @@
         right: 0;
         background: linear-gradient(
             to left,
-            var(--ws-fade-bg, rgba(251, 251, 246, 0.98)),
+            var(--ws-fade-bg, var(--color-search-surface)),
             transparent
         );
     }
@@ -594,33 +544,25 @@
         flex-direction: column;
         justify-content: space-between;
         padding: 10px;
-        border: 0;
-        border-radius: 14px;
+        border: 0.5px solid var(--color-hairline);
+        border-radius: var(--radius-control);
         background: var(--ws-surface);
         color: inherit;
         cursor: pointer;
         text-align: left;
         text-decoration: none;
         outline: none;
-        transition:
-            background-color 200ms ease,
-            box-shadow 200ms ease,
-            translate 200ms ease;
+        transition: background-color var(--duration-quick) var(--ease-smooth-out);
     }
 
     .web-search-sources__cell:hover .web-search-sources__card {
         --ws-plate: var(--ws-surface-hover);
 
-        translate: 0 -2px;
         background: var(--ws-surface-hover);
-        box-shadow:
-            0 0 0 1px var(--ws-ring),
-            0 2px 6px -1px rgba(107, 95, 84, 0.14);
     }
 
     .web-search-sources__card:focus-visible {
-        outline: 2px solid var(--color-primary-300, #b8afa5);
-        outline-offset: 2px;
+        background-color: var(--color-focus-surface);
     }
 
     /* ── 搜索中的骨架占位 ── */
@@ -628,14 +570,10 @@
         position: relative;
         overflow: hidden;
         cursor: default;
-        /* 骨架不参与 hover 抬升/变色，它不是可交互目标。 */
-        translate: 0;
     }
 
     .web-search-sources__cell:hover .web-search-sources__card--skeleton {
-        translate: 0;
         background: var(--ws-surface);
-        box-shadow: none;
     }
 
     .web-search-sources__skeleton-lines {
@@ -648,8 +586,8 @@
     .web-search-sources__skeleton-bar {
         display: block;
         height: 10px;
-        border-radius: 999px;
-        background: rgb(74 64 57 / 7%);
+        border-radius: var(--radius-full);
+        background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
     }
 
     /* 扫光：一条斜向亮带自左向右掠过；每张卡用 animation-delay 铺开相位。 */
@@ -660,7 +598,7 @@
         background: linear-gradient(
             100deg,
             transparent 20%,
-            rgb(255 255 255 / 72%) 50%,
+            color-mix(in srgb, var(--color-surface-floating) 72%, transparent) 50%,
             transparent 80%
         );
         transform: translateX(-100%);
@@ -681,9 +619,9 @@
         display: -webkit-box;
         overflow: hidden;
         color: var(--ws-ink);
-        font-size: 12.5px;
-        font-weight: 600;
-        line-height: 17px;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.4;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
     }
@@ -699,7 +637,7 @@
         flex: 1 1 auto;
         overflow: hidden;
         color: var(--ws-muted);
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 500;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -714,10 +652,6 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .web-search-sources__cell:hover .web-search-sources__card {
-            translate: 0;
-        }
-
         /* 骨架保留静态占位，不做扫光。 */
         .web-search-sources__skeleton-shine {
             animation: none;

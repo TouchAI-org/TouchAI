@@ -1,7 +1,7 @@
 <script setup lang="ts">
-    import { previewCardVariants, previewTextVariants } from '@components/ui/preview-card';
+    import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
-    import { AnimatePresence, motion } from 'motion-v';
+    import { motion } from 'motion-v';
     import {
         computed,
         nextTick,
@@ -30,10 +30,9 @@
     const PREVIEW_DESCRIPTION_LENGTH = 88;
     const END_TOLERANCE = 5;
     const PROGRAMMATIC_SCROLL_SETTLE_MS = 320;
+    const POINTER_SCROLL_INTENT_MS = 250;
     const RAIL_ITEM_SIZE = 14;
     const RAIL_VERTICAL_PADDING = 8;
-    const PREVIEW_MAX_HEIGHT = 112;
-    const PREVIEW_HALF_HEIGHT = PREVIEW_MAX_HEIGHT / 2;
     const RAIL_WAVE_SCALES = [1.5, 1.28, 1.12, 1.02] as const;
     const RAIL_WAVE_STEP_DELAY = 0.012;
 
@@ -47,6 +46,7 @@
         emptyLabel: string;
         busy?: boolean;
         navigation?: 'rail';
+        scrollbar?: 'auto' | 'hidden';
         viewportClass?: string;
         contentClass?: string;
         viewportStyle?: StyleValue;
@@ -62,6 +62,7 @@
         smooth: true,
         busy: false,
         navigation: undefined,
+        scrollbar: 'auto',
         viewportClass: '',
         contentClass: '',
         viewportStyle: undefined,
@@ -79,6 +80,7 @@
 
     const viewport = ref<HTMLElement | null>(null);
     const content = ref<HTMLElement | null>(null);
+    const footer = ref<HTMLElement | null>(null);
     const rail = ref<HTMLElement | null>(null);
     const railHeight = ref(0);
     const overflowing = ref(false);
@@ -159,22 +161,18 @@
         top: `${props.railInsetTop}px`,
     }));
 
-    const previewStyle = computed(() => {
-        if (displayedItemIndex.value < 0) return {};
-        const centerOffset =
-            (displayedItemIndex.value - (displayItems.value.length - 1) / 2) * railItemSize.value;
-        const previewCenter = railHeight.value / 2 + centerOffset;
-        const minimumCenter = Math.min(PREVIEW_HALF_HEIGHT, railHeight.value / 2);
-        const maximumCenter = Math.max(minimumCenter, railHeight.value - PREVIEW_HALF_HEIGHT);
-        const top = railHeight.value
-            ? `${Math.min(Math.max(previewCenter, minimumCenter), maximumCenter)}px`
-            : `calc(50% + ${centerOffset}px)`;
-        return {
-            top,
-            right: 'calc(100% + 0.5rem)',
-            transform: 'translateY(-50%)',
-        };
-    });
+    const previewAnchor = computed(
+        () =>
+            rail.value?.querySelectorAll<HTMLElement>('[data-slot="message-scroller-rail-item"]')[
+                displayedItemIndex.value
+            ]
+    );
+
+    function dismissPreview() {
+        hoveredItemId.value = null;
+        pinnedItemId.value = null;
+        focusedItemId.value = null;
+    }
 
     function railTickDistance(index: number): number {
         if (displayedItemIndex.value < 0) return Number.POSITIVE_INFINITY;
@@ -198,7 +196,7 @@
 
     const viewportClasses = computed(() =>
         cn(
-            'h-full overflow-y-auto overscroll-contain outline-none no-scrollbar',
+            'h-full overflow-y-auto overscroll-contain outline-none',
             props.viewportClass,
             props.navigation === 'rail' ? 'pr-12' : ''
         )
@@ -215,7 +213,10 @@
     let lastEmittedState = '';
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
+    let lastObservedScrollTop: number | null = null;
     let touchStartScrollTop = 0;
+    let touchOwnsNestedScroll = false;
+    let pointerScrollIntentUntil = 0;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -273,10 +274,11 @@
     }
 
     function setFollowing(next: boolean): void {
-        if (!next) measureUpdatesFollowing = false;
-        if (following.value === next) return;
-        following.value = next;
-        emit('followChange', next);
+        const shouldFollow = props.followOutput && next;
+        if (!shouldFollow) measureUpdatesFollowing = false;
+        if (following.value === shouldFollow) return;
+        following.value = shouldFollow;
+        emit('followChange', shouldFollow);
     }
 
     function emitState(state: MessageScrollerState): void {
@@ -365,6 +367,7 @@
     function measure(updateFollowing = false): void {
         const state = readState(updateFollowing);
         measuredState = state;
+        lastObservedScrollTop = state.scrollTop;
         updateActiveItem(state);
         railHeight.value = rail.value?.clientHeight ?? 0;
         emitState(state);
@@ -380,6 +383,7 @@
         const style = getComputedStyle(viewport.value);
         return (
             content.value.getBoundingClientRect().height +
+            (footer.value?.getBoundingClientRect().height ?? 0) +
             (Number.parseFloat(style.paddingTop) || 0) +
             (Number.parseFloat(style.paddingBottom) || 0)
         );
@@ -520,46 +524,103 @@
         const element = viewport.value;
         if (!element) return;
         // Virtualization and content growth also dispatch scroll. Only a position
-        // change within the same layout can revoke following without user input.
+        // change from an explicit gesture can revoke following.
         const layoutChanged =
             measuredState?.scrollHeight !== element.scrollHeight ||
             measuredState?.clientHeight !== element.clientHeight;
-        const positionChanged = measuredState?.scrollTop !== element.scrollTop;
-        const scrolledDown = element.scrollTop > (measuredState?.scrollTop ?? element.scrollTop);
-        // Returning to the live edge reads only the distance to the end, so growth
-        // in the same frame must not swallow it. Revoking still needs the guard
-        // below, because compensation moves the position down without user input.
-        const resuming = !following.value && scrolledDown;
-        if (!programmaticScroll && (resuming || (positionChanged && !layoutChanged))) {
-            if (scrolledDown) {
+        const previousScrollTop = lastObservedScrollTop ?? element.scrollTop;
+        const positionChanged = previousScrollTop !== element.scrollTop;
+        const scrolledDown = element.scrollTop > previousScrollTop;
+        lastObservedScrollTop = element.scrollTop;
+        if (!programmaticScroll) {
+            if (following.value) {
+                // Virtualizers move the position to keep their anchor and collapsing
+                // details resize the transcript. Neither is a user pause.
+                if (positionChanged && !scrolledDown && hasPointerScrollIntent()) {
+                    setFollowing(false);
+                }
+            } else if (scrolledDown) {
+                // Returning to the live edge reads only the distance to the end, so
+                // growth in the same frame must not swallow it.
                 readState(true);
-            } else {
-                setFollowing(false);
+                // A drag that just reached the end must not make the next
+                // virtualizer compensation look like another upward gesture.
+                if (following.value) pointerScrollIntentUntil = 0;
             }
         }
-        scheduleMeasure(false, layoutChanged);
+        const compensating = !programmaticScroll && positionChanged && !hasPointerScrollIntent();
+        const keepFollowing = following.value && (layoutChanged || compensating);
+        if (keepFollowing && !programmaticScroll) scrollToEndIfNeeded('auto');
+        lastObservedScrollTop = element.scrollTop;
+        scheduleMeasure(false, keepFollowing);
+    }
+
+    function hasPointerScrollIntent(): boolean {
+        return Date.now() <= pointerScrollIntentUntil;
+    }
+
+    function handleViewportPointerIntent(event: PointerEvent): void {
+        if (event.buttons === 0) return;
+        pointerScrollIntentUntil = Date.now() + POINTER_SCROLL_INTENT_MS;
+        interruptProgrammaticScroll();
+    }
+
+    function nestedScrollportOwns(target: EventTarget | null, direction: -1 | 0 | 1): boolean {
+        const viewportElement = viewport.value;
+        let element = target instanceof Element ? target : null;
+
+        while (element && element !== viewportElement) {
+            if (element instanceof HTMLElement) {
+                const overflowY = getComputedStyle(element).overflowY;
+                if (/(auto|scroll)/.test(overflowY)) {
+                    const maximum = Math.max(0, element.scrollHeight - element.clientHeight);
+                    const hasRoom =
+                        direction === 0 ||
+                        (direction < 0 && element.scrollTop > 0.5) ||
+                        (direction > 0 && element.scrollTop < maximum - 0.5);
+                    if (maximum > 1 && hasRoom) return true;
+                }
+            }
+            element = element.parentElement;
+        }
+
+        return false;
     }
 
     function handleWheel(event: WheelEvent): void {
+        const direction = event.deltaY < 0 ? -1 : event.deltaY > 0 ? 1 : 0;
+        if (nestedScrollportOwns(event.target, direction)) return;
         interruptProgrammaticScroll();
         if (event.deltaY < 0) setFollowing(false);
         else if (event.deltaY > 0 && readState().atEnd) setFollowing(true);
     }
 
-    function handleTouchStart(): void {
+    function handleTouchStart(event: TouchEvent): void {
+        touchOwnsNestedScroll = nestedScrollportOwns(event.target, 0);
+        if (touchOwnsNestedScroll) return;
         interruptProgrammaticScroll();
         touchStartScrollTop = viewport.value?.scrollTop ?? 0;
     }
 
     function handleTouchMove(): void {
         const element = viewport.value;
-        if (element && element.scrollTop < touchStartScrollTop) {
+        if (!touchOwnsNestedScroll && element && element.scrollTop < touchStartScrollTop) {
             setFollowing(false);
         }
     }
 
     function handleViewportKeyboard(event: KeyboardEvent): void {
         const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+        const direction: -1 | 0 | 1 =
+            event.key === 'ArrowUp' ||
+            event.key === 'PageUp' ||
+            event.key === 'Home' ||
+            (event.key === ' ' && event.shiftKey)
+                ? -1
+                : ['ArrowDown', 'PageDown', 'End', ' '].includes(event.key)
+                  ? 1
+                  : 0;
+        if (nestedScrollportOwns(event.target, direction)) return;
         if (scrollKeys.includes(event.key)) {
             interruptProgrammaticScroll();
         }
@@ -590,6 +651,7 @@
         resizeObserver = new ResizeObserver(handleResize);
         if (content.value) resizeObserver.observe(content.value);
         if (viewport.value) resizeObserver.observe(viewport.value);
+        if (footer.value) resizeObserver.observe(footer.value);
     }
 
     function handlePointerEnter(event: PointerEvent, id: string): void {
@@ -679,6 +741,16 @@
         railHeight.value = element?.clientHeight ?? 0;
     });
 
+    watch(
+        footer,
+        (element, previous) => {
+            if (previous && previous !== element) resizeObserver?.unobserve(previous);
+            if (element) resizeObserver?.observe(element);
+            handleResize();
+        },
+        { flush: 'post' }
+    );
+
     onMounted(async () => {
         setupResizeObserver();
         await nextTick();
@@ -710,13 +782,13 @@
 </script>
 
 <template>
-    <div data-slot="message-scroller" class="relative min-h-0 w-full">
-        <div class="relative flex h-full min-h-0 w-full overflow-hidden">
+    <div data-slot="message-scroller" class="relative flex h-full min-h-0 w-full flex-col">
+        <div class="relative flex min-h-0 w-full flex-1 overflow-hidden">
             <nav
                 v-if="railVisible"
                 ref="rail"
                 :aria-label="navigationLabel"
-                class="absolute inset-y-3 right-4 z-10 grid w-7 content-center py-1"
+                class="absolute inset-y-3 right-1.5 z-10 grid w-4 content-center py-1"
                 :style="railStyle"
                 data-slot="message-scroller-rail"
             >
@@ -724,9 +796,11 @@
                     v-for="(item, index) in displayItems"
                     :key="item.id"
                     type="button"
-                    class="relative flex w-full items-center justify-end outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="relative flex w-full items-center justify-end outline-none hover:text-search-control focus-visible:text-search-control"
                     :class="
-                        visibleItemIds.has(item.id) ? 'text-primary-500' : 'text-scrollbar-thumb'
+                        visibleItemIds.has(item.id)
+                            ? 'text-message-rail-visible'
+                            : 'text-message-rail-tick'
                     "
                     :style="{ height: `${railItemSize}px` }"
                     :aria-label="item.ariaLabel ?? item.label"
@@ -741,7 +815,7 @@
                 >
                     <motion.span
                         aria-hidden="true"
-                        class="block h-0.5 w-3 origin-right bg-current"
+                        class="block h-0.5 w-2.5 origin-right rounded-full bg-current"
                         :animate="{
                             scaleX: railTickScale(index),
                         }"
@@ -751,55 +825,46 @@
                     />
                 </button>
 
-                <div
-                    v-if="displayedItem"
-                    class="pointer-events-none absolute z-20 w-64"
-                    :style="previewStyle"
-                    aria-hidden="true"
-                    data-slot="message-scroller-preview-positioner"
-                >
-                    <AnimatePresence mode="wait" :initial="false">
-                        <motion.div
-                            :key="displayedItem.id"
-                            class="max-h-28 overflow-hidden"
-                            :class="previewCardVariants({ variant: 'scroll' })"
-                            :initial="{ opacity: 0, y: 4 }"
-                            :animate="{ opacity: 1, y: 0 }"
-                            :exit="{
-                                opacity: 0,
-                                y: -2,
-                                transition: reducedMotion ? { duration: 0 } : transitions.quick,
-                            }"
-                            :transition="reducedMotion ? { duration: 0 } : transitions.fast"
-                            data-slot="message-scroller-preview"
-                        >
-                            <p class="truncate" :class="previewTextVariants({ variant: 'title' })">
-                                {{ displayedItem.label }}
-                            </p>
+                <Tooltip :open="Boolean(displayedItem)" @update:open="!$event && dismissPreview()">
+                    <TooltipTrigger
+                        as="span"
+                        :reference="previewAnchor"
+                        class="hidden"
+                        aria-hidden="true"
+                    />
+                    <TooltipContent
+                        v-if="displayedItem"
+                        side="left"
+                        class="pointer-events-none w-64"
+                    >
+                        <div data-slot="message-scroller-preview">
+                            <p class="truncate font-medium">{{ displayedItem.label }}</p>
                             <p
                                 v-if="displayedItem.description"
-                                class="mt-1 line-clamp-3"
-                                :class="previewTextVariants({ variant: 'description' })"
+                                class="mt-1 line-clamp-3 text-text-secondary"
                                 data-slot="message-scroller-preview-description"
                             >
                                 {{ displayedItem.description }}
                             </p>
-                        </motion.div>
-                    </AnimatePresence>
-                </div>
+                        </div>
+                    </TooltipContent>
+                </Tooltip>
             </nav>
 
             <div class="min-h-0 min-w-0 flex-1">
                 <section
                     ref="viewport"
+                    data-slot="message-scroller-viewport"
                     tabindex="0"
                     :aria-label="label"
+                    :data-scrollbar="scrollbar"
                     :class="viewportClasses"
                     :style="[{ overflowAnchor: 'none' }, viewportStyle]"
                     @scroll.passive="handleScroll"
                     @wheel.passive="handleWheel"
                     @touchstart.passive="handleTouchStart"
                     @touchmove.passive="handleTouchMove"
+                    @pointermove.passive="handleViewportPointerIntent"
                     @keydown="handleViewportKeyboard"
                 >
                     <div
@@ -815,6 +880,9 @@
                     </div>
                 </section>
             </div>
+        </div>
+        <div v-if="$slots.footer" ref="footer" class="shrink-0" data-slot="message-scroller-footer">
+            <slot name="footer" />
         </div>
     </div>
 </template>

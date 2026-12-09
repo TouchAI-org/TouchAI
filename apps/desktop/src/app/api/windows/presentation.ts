@@ -4,6 +4,7 @@ import type {
     ComputerUseFeedback,
     DiagnosticBundlePreview,
     DiagnosticModeStatus,
+    ModelSettingsTarget,
     ResizeWindowHeightParams,
     SearchPanelResizeCommit,
     SearchSurfacePreparation,
@@ -19,6 +20,15 @@ import type {
 
 export type * from './contracts';
 export type StopWindowListener = () => void;
+export type SettingsResizeDirection =
+    | 'East'
+    | 'North'
+    | 'NorthEast'
+    | 'NorthWest'
+    | 'South'
+    | 'SouthEast'
+    | 'SouthWest'
+    | 'West';
 
 export interface WindowChromeApi {
     minimize(): Promise<void>;
@@ -39,7 +49,7 @@ export interface SearchWindowApi extends WindowChromeApi {
     outerPosition(): Promise<{ x: number; y: number }>;
     innerSize(): Promise<{ width: number; height: number }>;
     scaleFactor(): Promise<number>;
-    currentMonitor(): Promise<WindowMonitor | null>;
+    currentMonitor(physicalPoint?: { x: number; y: number }): Promise<WindowMonitor | null>;
     onMoved(
         listener: (event: { payload: { x: number; y: number } }) => void
     ): Promise<StopWindowListener>;
@@ -49,7 +59,7 @@ export interface SearchWindowApi extends WindowChromeApi {
     dragSearchWindow(): Promise<void>;
     hideSearchWindow(): Promise<void>;
     reconcileSearchWindowBlur(): Promise<void>;
-    openSettingsWindow(): Promise<void>;
+    openSettingsWindow(target?: ModelSettingsTarget): Promise<void>;
     getSearchWindowRendererEpoch(): Promise<number>;
     markSearchWindowReady(rendererEpoch: number): Promise<SearchSurfacePreparation | null>;
     setSearchSurfaceHideOnAppBlur(value: boolean): Promise<void>;
@@ -76,6 +86,7 @@ export interface SearchWindowApi extends WindowChromeApi {
 }
 export interface SettingsWindowApi extends WindowChromeApi {
     getShortcutStatus(): Promise<[boolean, string | null]>;
+    startResizeDragging(direction: SettingsResizeDirection): Promise<void>;
 }
 export interface TrayWindowApi {
     showSearch(): Promise<void>;

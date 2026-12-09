@@ -61,7 +61,7 @@ describe('user picks an option from a searchable list', () => {
         await wrapper
             .findAll('button')
             .find((button) => button.text().includes('Claude Sonnet'))!
-            .trigger('mousedown');
+            .trigger('click');
         await flushPromises();
 
         expect(wrapper.emitted('update:modelValue')).toEqual([[2]]);
@@ -182,7 +182,7 @@ describe('user picks an option from a searchable list', () => {
         await wrapper
             .findAll('button')
             .find((button) => button.text().includes('Claude Sonnet'))!
-            .trigger('mousedown');
+            .trigger('click');
         await flushPromises();
 
         await openSelect(wrapper);

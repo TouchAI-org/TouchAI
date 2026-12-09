@@ -3,7 +3,7 @@
  * 收口页面交互状态、QuickSearch / overlay 策略与键盘语义解释，
  * 避免页面编排层和输入层同时承载交互规则。
  */
-import { computed, type ComputedRef, reactive, type Ref, watch } from 'vue';
+import { computed, type ComputedRef, onScopeDispose, reactive, type Ref, ref, watch } from 'vue';
 
 import {
     cloneInputHistorySnapshot,
@@ -12,6 +12,7 @@ import {
     type InputHistorySnapshot,
     type PendingToolApproval,
     type SessionMessage,
+    type UserMessageData,
 } from '@/app/api/agent/history';
 import { log } from '@/app/api/diagnostics';
 import type { SearchSurfaceCommandEvent } from '@/app/api/search/events';
@@ -155,6 +156,7 @@ interface CreateSearchKeyboardRouterOptions {
 }
 
 export interface UseSearchKeyboardOptions {
+    imagePreviewOpen?: Readonly<Ref<boolean>>;
     cancelActivePanelInteraction?: () => boolean;
     searchKeybindings?: Readonly<Ref<SearchKeybindings>>;
     viewReady: Ref<boolean>;
@@ -195,9 +197,11 @@ export interface UseSearchKeyboardOptions {
 
 export type SearchKeydownHandler = ((event: KeyboardEvent) => Promise<void>) & {
     routeSearchSurfaceCommand: (payload: SearchSurfaceCommandEvent) => boolean;
+    requestStopConfirmationActive: Readonly<Ref<boolean>>;
 };
 
 const DOUBLE_BACKSPACE_INTERVAL = 300;
+const REQUEST_STOP_CONFIRMATION_MS = 2_000;
 
 export interface SessionInputHistoryBrowseState {
     pointer: number;
@@ -228,24 +232,23 @@ export function extractSessionInputHistoryEntries(
     messages: SessionMessage[]
 ): InputHistorySnapshot[] {
     return messages
-        .map((message) => ({
-            message,
-            snapshot: createInputHistorySnapshot({
+        .flatMap((message): UserMessageData[] =>
+            message.role === 'user'
+                ? [message]
+                : message.parts.filter((part) => part.type === 'user_message')
+        )
+        .map((message) =>
+            createInputHistorySnapshot({
                 text: message.inputSnapshot?.text ?? message.content,
                 attachments: message.inputSnapshot?.attachments ?? message.attachments ?? [],
                 skills: message.inputSnapshot?.skills,
                 editorDoc: message.inputSnapshot?.editorDoc,
                 excludeFromHistory: message.inputSnapshot?.excludeFromHistory,
-            }),
-        }))
-        .filter(({ message, snapshot }) => {
-            return (
-                message.role === 'user' &&
-                snapshot.excludeFromHistory !== true &&
-                hasInputHistorySnapshotContent(snapshot)
-            );
-        })
-        .map(({ snapshot }) => snapshot);
+            })
+        )
+        .filter((snapshot) => {
+            return snapshot.excludeFromHistory !== true && hasInputHistorySnapshotContent(snapshot);
+        });
 }
 
 export function createSessionInputHistoryBrowseState(
@@ -1015,6 +1018,45 @@ export function createSearchKeydownHandler(
     } = options;
 
     let lastBackspaceTime = 0;
+    const requestStopConfirmationActive = ref(false);
+    let requestStopConfirmationTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function clearRequestStopConfirmation() {
+        requestStopConfirmationActive.value = false;
+        if (requestStopConfirmationTimer !== null) {
+            clearTimeout(requestStopConfirmationTimer);
+            requestStopConfirmationTimer = null;
+        }
+    }
+
+    function requestStopWithConfirmation() {
+        if (!isLoading.value) {
+            clearRequestStopConfirmation();
+            return;
+        }
+
+        if (requestStopConfirmationActive.value) {
+            clearRequestStopConfirmation();
+            cancelRequest();
+            return;
+        }
+
+        requestStopConfirmationActive.value = true;
+        requestStopConfirmationTimer = setTimeout(() => {
+            requestStopConfirmationTimer = null;
+            requestStopConfirmationActive.value = false;
+        }, REQUEST_STOP_CONFIRMATION_MS);
+    }
+
+    watch(
+        isLoading,
+        (loading) => {
+            if (!loading) clearRequestStopConfirmation();
+        },
+        { flush: 'sync' }
+    );
+    onScopeDispose(clearRequestStopConfirmation);
+
     const keyboardRouter = createSearchKeyboardRouter({
         cancelActivePanelInteraction,
         getSearchKeybindings: searchKeybindings ? () => searchKeybindings.value : undefined,
@@ -1091,7 +1133,7 @@ export function createSearchKeydownHandler(
             await hideAllOverlays();
         },
         onCancelRequest: () => {
-            cancelRequest();
+            requestStopWithConfirmation();
         },
         onClearModelOverride: () => {
             modelOverride.value = createEmptyModelOverride();
@@ -1120,7 +1162,7 @@ export function createSearchKeydownHandler(
     const askUserStore = useAskUserStore();
 
     function shouldSkipSearchKeyboardRouting() {
-        if (!viewReady.value) {
+        if (!viewReady.value || options.imagePreviewOpen?.value) {
             return true;
         }
 
@@ -1140,9 +1182,12 @@ export function createSearchKeydownHandler(
     }
 
     async function handleKeyDown(event: KeyboardEvent) {
-        if (!viewReady.value) {
+        if (!viewReady.value || options.imagePreviewOpen?.value) {
             return;
         }
+
+        if (event.target instanceof Element && event.target.closest('[data-local-keyboard]'))
+            return;
 
         // AskUserPanel 接管所有键盘——面板自己在 window 上挂了 capture listener
         if (askUserStore.current) {
@@ -1164,7 +1209,67 @@ export function createSearchKeydownHandler(
             return;
         }
 
+        const eventTarget = event.target;
+        const isInlineOverlayInput =
+            (eventTarget instanceof HTMLInputElement ||
+                eventTarget instanceof HTMLTextAreaElement) &&
+            eventTarget.closest('[data-search-overlay-host="true"]') !== null;
+        const overlayOwnsInput =
+            isInlineOverlayInput &&
+            (getActiveOverlaySurface() !== null ||
+                modelDropdownState.value.isOpen ||
+                sessionHistoryOverlayOpen.value);
+
+        // Enter and Space activate focused controls natively. Returning here
+        // preserves that action; picker filters confirm through the overlay router.
+        if (
+            !overlayOwnsInput &&
+            ['Enter', ' '].includes(event.key) &&
+            event.target instanceof Element &&
+            event.target.closest(
+                'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="menuitem"], [role="option"]'
+            )
+        ) {
+            return;
+        }
+
         if (event.isComposing || event.keyCode === 229) return;
+        if (matchShortcut('Mod+Down', event) || matchShortcut('Mod+End', event)) {
+            const editable =
+                eventTarget instanceof Element
+                    ? eventTarget.closest(
+                          'input, textarea, [contenteditable]:not([contenteditable="false"])'
+                      )
+                    : null;
+            const localControl =
+                eventTarget instanceof Element &&
+                eventTarget.closest(
+                    'select, [data-search-overlay-host], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="combobox"]:not([data-composer-empty]), [role="slider"], [role="separator"]'
+                );
+            // Wheel scrolling leaves focus in the composer. An empty draft has
+            // no text navigation to preserve; model-only tags are not a draft.
+            const emptyComposer =
+                editable?.matches('[data-composer-empty]') &&
+                !queryText.value &&
+                !controller.hasInputContent();
+            if (
+                !event.repeat &&
+                !localControl &&
+                (!editable || emptyComposer) &&
+                !pendingToolApproval.value &&
+                !getActiveOverlaySurface() &&
+                !modelDropdownState.value.isOpen &&
+                !sessionHistoryOverlayOpen.value &&
+                !isQuickSearchOpen.value &&
+                !controller.isSkillAutocompleteOpen() &&
+                !controller.isFileAutocompleteOpen?.() &&
+                controller.scrollConversationToLatest()
+            ) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            return;
+        }
         const privacyTrigger =
             event.target instanceof HTMLElement &&
             event.target.closest('[data-privacy-protection="trigger"]') !== null;
@@ -1203,11 +1308,6 @@ export function createSearchKeydownHandler(
             return;
         }
 
-        const eventTarget = event.target;
-        const isInlineOverlayInput =
-            (eventTarget instanceof HTMLInputElement ||
-                eventTarget instanceof HTMLTextAreaElement) &&
-            eventTarget.closest('[data-search-overlay-host="true"]') !== null;
         const handledByRouter = keyboardRouter.route({
             key: event.key,
             code: event.code,
@@ -1267,5 +1367,6 @@ export function createSearchKeydownHandler(
 
     return Object.assign(handleKeyDown, {
         routeSearchSurfaceCommand,
+        requestStopConfirmationActive,
     });
 }

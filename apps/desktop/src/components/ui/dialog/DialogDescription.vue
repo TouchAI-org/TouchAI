@@ -21,7 +21,7 @@
 </script>
 
 <template>
-    <DialogDescription v-bind="forwarded" :class="cn('text-sm text-gray-600', props.class)">
+    <DialogDescription v-bind="forwarded" :class="cn('text-sm text-text-secondary', props.class)">
         <slot />
     </DialogDescription>
 </template>

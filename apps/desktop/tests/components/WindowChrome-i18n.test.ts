@@ -37,6 +37,8 @@ describe('user reads the window chrome', () => {
         const button = wrapper.get('button');
 
         expect(button.attributes('aria-label')).toBe('Show password');
+        expect(button.attributes('title')).toBeUndefined();
+        expect(button.attributes('data-tooltip-state')).toBeUndefined();
 
         await button.trigger('click');
 

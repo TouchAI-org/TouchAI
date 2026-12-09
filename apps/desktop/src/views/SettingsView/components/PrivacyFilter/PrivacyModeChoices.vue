@@ -24,12 +24,13 @@
         <RadioGroupItem
             v-for="option in options"
             :key="option.value"
+            data-focus-managed
             :value="option.value"
             :aria-label="t(`settings.privacyFilter.mode.${option.value}`)"
             :data-testid="`privacy-filter-mode-${option.value}`"
             class="group relative flex w-40 flex-col items-center gap-1.5 rounded-control border border-border bg-surface-floating p-1.5 text-center text-xs leading-5 text-text-secondary transition-colors focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 enabled:cursor-pointer enabled:hover:border-border-strong enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50 aria-checked:bg-metric-card aria-checked:font-bold aria-checked:text-text-primary"
         >
-            <span class="block w-full rounded-sm border border-border bg-surface-floating p-1">
+            <span class="block w-full rounded-xs border border-border bg-surface-floating p-1">
                 <img
                     :src="option.image"
                     alt=""

@@ -1,0 +1,8 @@
+/* Chromium removes horizontal scrollbars during oversized capture. Remove their
+ * height before crop measurement while retaining intentional vertical gutters.
+ * Match the app's layer so this overrides its important scrollbar height rule. */
+@layer touchai-scrollbars {
+    *::-webkit-scrollbar {
+        height: 0 !important;
+    }
+}

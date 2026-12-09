@@ -305,9 +305,13 @@ describe('user submits a message while a task runs', () => {
 
         const snapshot = center.getTaskSnapshot(started.taskId);
         expect(snapshot?.pendingUserMessages).toEqual([]);
-        expect(snapshot?.sessionHistory.filter((entry) => entry.id === message!.id)).toHaveLength(
-            1
-        );
+        expect(
+            snapshot?.sessionHistory.flatMap((entry) =>
+                entry.parts.filter(
+                    (part) => part.type === 'user_message' && part.id === message!.id
+                )
+            )
+        ).toHaveLength(1);
         expect(seen.length).toBeGreaterThan(0);
     });
 

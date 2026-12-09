@@ -89,7 +89,11 @@ async function selection(enabled = 1) {
     return panel();
 }
 function nextDefault(wrapper: ReturnType<typeof mount>) {
-    return wrapper.get(`button[title="${t('settings.ai.setDefaultModel')}"]`);
+    const button = wrapper
+        .findAll('button')
+        .find((candidate) => candidate.text() === t('settings.ai.setDefaultAction'));
+    if (!button) throw new Error(`Missing control: ${t('settings.ai.setDefaultAction')}`);
+    return button;
 }
 function defaultId() {
     return fixture.database.prepare('SELECT id FROM models WHERE is_default = 1').get()?.id;
@@ -117,6 +121,105 @@ async function createProvider(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('given the real AI settings panel connected to production main', () => {
+    it('user has no default when guided from a conversation then sees the first available provider and can set its first listed model as default', async () => {
+        fixture.database.exec(`UPDATE models SET is_default = 0;
+            UPDATE providers SET enabled = 0 WHERE id = 1;
+            INSERT INTO providers (id, name, driver, api_endpoint, api_key, enabled, logo)
+            VALUES (2, 'Available Gateway', 'openai-compatible', 'https://other.invalid/v1', '', 1, 'openai');
+            INSERT INTO models (id, provider_id, name, model_id) VALUES
+            (2, 2, 'Zeta', 'zeta'), (3, 2, 'Alpha', 'alpha');`);
+        const wrapper = await panel();
+        await wrapper.get('[data-testid="settings-ai-services-panel"] input').setValue('Fixture');
+        await wrapper.setProps({ modelSetupRequest: { id: 1, target: 'default-model' } });
+        await flushPromises();
+        expect(wrapper.get('[data-testid="settings-provider-header"]').text()).toContain(
+            'Available Gateway'
+        );
+        expect(
+            wrapper.get('[data-testid="settings-ai-services-panel"] input').element
+        ).toHaveProperty('value', '');
+        const action = nextDefault(wrapper);
+        expect(action.element).toBe(document.activeElement);
+        expect(action.element.closest('.settings-card')?.textContent).toContain('Alpha');
+        expect(defaultId()).toBeUndefined();
+        await action.trigger('click');
+        await flushPromises();
+        expect(defaultId()).toBe(3);
+    });
+
+    it('user has filtered and collapsed models when requesting the guide again then can reach the first model', async () => {
+        fixture.database.exec('UPDATE models SET is_default = 0');
+        const wrapper = await panel();
+        await wrapper.get('.model-group button[aria-expanded]').trigger('click');
+        await wrapper.get('[data-settings-search-target="models"] input').setValue('nothing');
+        await wrapper.setProps({ modelSetupRequest: { id: 1, target: 'default-model' } });
+        await flushPromises();
+        expect(wrapper.get('.model-group button[aria-expanded]').attributes('aria-expanded')).toBe(
+            'true'
+        );
+        expect(nextDefault(wrapper).element).toBe(document.activeElement);
+    });
+
+    it('user given several providers when filtering names then sees matching rows and keeps the current configuration', async () => {
+        fixture.database.exec(
+            `INSERT INTO providers (id, name, driver, api_endpoint, api_key, logo)
+             VALUES (2, 'Other Gateway', 'openai-compatible', 'https://other.invalid/v1', '', 'openai')`
+        );
+        const wrapper = await panel();
+        const sidebar = wrapper.get('[data-testid="settings-ai-services-panel"]');
+        const search = sidebar.get('input');
+        await search.setValue('  GATEway  ');
+        expect(sidebar.findAll('.provider-card')).toHaveLength(1);
+        expect(sidebar.get('.provider-card').text()).toContain('Other Gateway');
+        expect(wrapper.get('[data-testid="settings-provider-header"]').text()).toContain('Fixture');
+        await search.setValue('no such provider');
+        expect(sidebar.findAll('.provider-card')).toHaveLength(0);
+        expect(sidebar.text()).toContain('未找到匹配的服务商');
+        await search.setValue('');
+        expect(sidebar.findAll('.provider-card')).toHaveLength(2);
+    });
+
+    it('user given cached model information when refreshing from the provider toolbar then updates metadata and retains the provider models', async () => {
+        const wrapper = await panel();
+        const sidebar = wrapper.get('[data-testid="settings-ai-services-panel"]');
+        const refresh = sidebar.get('[data-settings-search-target="model-database"]');
+        metadataResponse = deferred<Response>();
+        await refresh.trigger('click');
+        await flushPromises();
+        expect(refresh.attributes('aria-busy')).toBe('true');
+        expect(refresh.element).toHaveProperty('disabled', true);
+        expect(network.discovery.at(-1)?.url).toBe('https://models.dev/api.json');
+        expect(network.discovery.some(({ url }) => url.includes('fixture.invalid'))).toBe(false);
+        expect(defaultBadge(wrapper)).toContain('Fixture');
+        metadataResponse.resolve(new Response(null, { status: 304 }));
+        await flushPromises();
+        expect(refresh.attributes('aria-busy')).toBe('false');
+        expect(refresh.element).toHaveProperty('disabled', false);
+        expect(document.body.textContent).toContain(
+            t('settings.dataManagement.modelDatabaseAlreadyUpToDate')
+        );
+        expect(wrapper.findAll('[data-settings-search-target="model-database"]')).toHaveLength(1);
+        expect(wrapper.find('section[data-settings-search-target="model-database"]').exists()).toBe(
+            false
+        );
+    });
+
+    it('user given an unavailable model catalog when refreshing then sees the failure and can retry without losing models', async () => {
+        const wrapper = await panel();
+        const refresh = wrapper.get('[data-settings-search-target="model-database"]');
+        metadataResponse = deferred<Response>();
+        await refresh.trigger('click');
+        await flushPromises();
+        metadataResponse.resolve(new Response(null, { status: 503 }));
+        await flushPromises();
+        expect(document.body.textContent).toContain(
+            t('settings.dataManagement.updateModelDatabaseFailed')
+        );
+        expect(refresh.element).toHaveProperty('disabled', false);
+        expect(refresh.attributes('aria-busy')).toBe('false');
+        expect(defaultBadge(wrapper)).toContain('Fixture');
+    });
+
     it('user given a builtin provider when opening settings then sees its name without custom edit controls', async () => {
         fixture.database.exec(
             "UPDATE providers SET name = '火山引擎', is_builtin = 1 WHERE id = 1"
@@ -182,7 +285,7 @@ describe('given the real AI settings panel connected to production main', () => 
             { id: 'qianai/plain-model' },
         ];
         await wrapper
-            .get(`button[title="${t('settings.ai.refreshModelsTitle')}"]`)
+            .get(`button[aria-label="${t('settings.ai.refreshModelsTitle')}"]`)
             .trigger('click');
         await flushPromises();
         const saved = fixture.database

@@ -212,6 +212,7 @@ export const config = {
             path.join(__dirname, 'test/specs/conversation-scroll.e2e.js'),
             path.join(__dirname, 'test/specs/search-smoke.e2e.js'),
             path.join(__dirname, 'test/specs/file-reference.e2e.js'),
+            path.join(__dirname, 'test/specs/attachment-preview.e2e.js'),
             path.join(__dirname, 'test/specs/search-text-layout.e2e.js'),
             path.join(__dirname, 'test/specs/settings-smoke.e2e.js'),
             path.join(__dirname, 'test/specs/privacy-hover.e2e.js'),
@@ -224,6 +225,7 @@ export const config = {
         ],
         path.join(__dirname, 'test/specs/agent-core.e2e.js'),
         path.join(__dirname, 'test/specs/agent-tools.e2e.js'),
+        path.join(__dirname, 'test/specs/model-setup.e2e.js'),
         path.join(__dirname, 'test/specs/data-management.e2e.js'),
         path.join(__dirname, 'test/specs/data-management-integrity.e2e.js'),
         path.join(__dirname, 'test/specs/data-management-interactions.e2e.js'),
@@ -336,7 +338,7 @@ export const config = {
         fs.mkdirSync(sessionRuntimePath, { recursive: true });
         if (
             specs.some((spec) =>
-                /(?:agent-core|agent-tools|data-management(?:-integrity|-interactions)?)\.e2e\.js$/.test(
+                /(?:agent-core|agent-tools|model-setup|data-management(?:-integrity|-interactions)?)\.e2e\.js$/.test(
                     spec
                 )
             )

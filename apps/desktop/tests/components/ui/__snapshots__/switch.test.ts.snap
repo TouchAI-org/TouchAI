@@ -2,10 +2,8 @@
 
 exports[`user sees a toggle > user sees the toggle keep its look > user size=lg 开启态 1`] = `
 [
-  "data-[state=checked]:bg-primary-700",
-  "data-[state=unchecked]:bg-neutral-200",
-  "focus-visible:data-[state=checked]:bg-primary-hover",
-  "focus-visible:data-[state=unchecked]:bg-primary/30",
+  "data-[state=checked]:bg-control",
+  "data-[state=unchecked]:bg-control-disabled",
   "h-5",
   "inline-flex",
   "items-center",
@@ -19,10 +17,8 @@ exports[`user sees a toggle > user sees the toggle keep its look > user size=lg 
 exports[`user sees a toggle > user sees the toggle keep its look > user size=md 关闭态 1`] = `
 [
   "cursor-pointer",
-  "data-[state=checked]:bg-primary-700",
-  "data-[state=unchecked]:bg-neutral-200",
-  "focus-visible:data-[state=checked]:bg-primary-hover",
-  "focus-visible:data-[state=unchecked]:bg-primary/30",
+  "data-[state=checked]:bg-control",
+  "data-[state=unchecked]:bg-control-disabled",
   "h-5",
   "inline-flex",
   "items-center",
@@ -37,10 +33,8 @@ exports[`user sees a toggle > user sees the toggle keep its look > user size=md 
 exports[`user sees a toggle > user sees the toggle keep its look > user size=md 开启态 1`] = `
 [
   "cursor-pointer",
-  "data-[state=checked]:bg-primary-700",
-  "data-[state=unchecked]:bg-neutral-200",
-  "focus-visible:data-[state=checked]:bg-primary-hover",
-  "focus-visible:data-[state=unchecked]:bg-primary/30",
+  "data-[state=checked]:bg-control",
+  "data-[state=unchecked]:bg-control-disabled",
   "h-5",
   "inline-flex",
   "items-center",
@@ -54,11 +48,9 @@ exports[`user sees a toggle > user sees the toggle keep its look > user size=md 
 
 exports[`user sees a toggle > user sees the toggle keep its look > user size=sm 关闭态 1`] = `
 [
-  "data-[state=checked]:bg-primary-700",
-  "data-[state=unchecked]:bg-neutral-200",
+  "data-[state=checked]:bg-control",
+  "data-[state=unchecked]:bg-control-disabled",
   "flex-shrink-0",
-  "focus-visible:data-[state=checked]:bg-primary-hover",
-  "focus-visible:data-[state=unchecked]:bg-primary/30",
   "h-5",
   "inline-flex",
   "items-center",
@@ -71,11 +63,9 @@ exports[`user sees a toggle > user sees the toggle keep its look > user size=sm 
 
 exports[`user sees a toggle > user sees the toggle keep its look > user size=sm 开启态 1`] = `
 [
-  "data-[state=checked]:bg-primary-700",
-  "data-[state=unchecked]:bg-neutral-200",
+  "data-[state=checked]:bg-control",
+  "data-[state=unchecked]:bg-control-disabled",
   "flex-shrink-0",
-  "focus-visible:data-[state=checked]:bg-primary-hover",
-  "focus-visible:data-[state=unchecked]:bg-primary/30",
   "h-5",
   "inline-flex",
   "items-center",

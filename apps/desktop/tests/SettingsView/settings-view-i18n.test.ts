@@ -45,10 +45,6 @@ vi.mock('@tauri-apps/api/window', () => ({
     }),
 }));
 
-vi.mock('@composables/useScrollbarStabilizer', () => ({
-    useScrollbarStabilizer: vi.fn(),
-}));
-
 vi.mock('@components/AppIcon.vue', () => ({
     default: {
         name: 'AppIcon',

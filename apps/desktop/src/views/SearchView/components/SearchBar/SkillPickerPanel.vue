@@ -1,6 +1,7 @@
 <template>
     <ResultPanel
         ref="panel"
+        class="t-page"
         data-testid="skill-picker-panel"
         :list-id="picker.listId"
         :list-label="t('skills.title')"
@@ -11,6 +12,7 @@
         "
         :max-height="maxHeight"
         :floating="compact"
+        :joined="compact"
         :viewport-height="panelState ? undefined : viewportHeight"
         :row-height="rowHeight"
         :state="panelState"

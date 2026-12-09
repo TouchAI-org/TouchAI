@@ -145,6 +145,41 @@ describe('user reads which tool ran', () => {
 });
 
 describe('user reads what state the tool call is in', () => {
+    it.each([
+        ['builtin', 'bash'],
+        ['builtin', 'web_search'],
+        ['builtin', 'web_fetch'],
+        ['builtin', 'browser_navigate'],
+        ['builtin', 'computer_use'],
+        ['builtin', 'activate_skill'],
+        ['mcp', 'read_file'],
+    ] as const)(
+        'user watching %s %s sees its label sweep only during execution',
+        async (source, name) => {
+            const call = makeToolCall({ source, name, namespacedName: `${source}__${name}` });
+            const wrapper = mountItem(call);
+            try {
+                for (const status of [
+                    'awaiting_approval',
+                    'executing',
+                    'completed',
+                    'error',
+                    'cancelled',
+                    'rejected',
+                ] as const) {
+                    await wrapper.setProps({ toolCall: { ...call, status } });
+                    const movingLabels = wrapper.findAll('.t-text-shimmer');
+                    expect(movingLabels, status).toHaveLength(status === 'executing' ? 1 : 0);
+                    if (status === 'executing') expect(movingLabels[0]!.text()).not.toBe('');
+                }
+                await wrapper.setProps({ toolCall: { ...call, status: 'executing' }, live: false });
+                expect(wrapper.find('.t-text-shimmer').exists()).toBe(false);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
     it('user sees a running state while the tool is executing', () => {
         const wrapper = mountItem({ status: 'executing' });
 

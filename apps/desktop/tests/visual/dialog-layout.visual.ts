@@ -28,6 +28,7 @@ for (const surface of ['window', 'settings'] as const) {
                 const dialog = page.getByRole(kind === 'status' ? 'dialog' : 'alertdialog');
                 await expect(dialog).toBeVisible();
                 await dialog.evaluate(async (element) => {
+                    await document.fonts.ready;
                     await Promise.all(
                         element.getAnimations().map((animation) => animation.finished)
                     );
@@ -69,6 +70,8 @@ for (const surface of ['window', 'settings'] as const) {
                 const dialog = page.getByRole(kind === 'status' ? 'dialog' : 'alertdialog');
                 await expect(dialog).toBeVisible();
                 await dialog.evaluate(async (element) => {
+                    // Late font metrics can move the action after scrollIntoViewIfNeeded.
+                    await document.fonts.ready;
                     await Promise.all(
                         element.getAnimations().map((animation) => animation.finished)
                     );

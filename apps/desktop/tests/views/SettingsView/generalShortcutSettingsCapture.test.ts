@@ -103,7 +103,12 @@ vi.mock('@components/CustomSelect.vue', () => ({
     },
 }));
 
-enableAutoUnmount(afterEach);
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 
 function field(wrapper: ReturnType<typeof mount>) {
     return wrapper.get('[data-testid="settings-global-shortcut-input"]');
@@ -158,7 +163,6 @@ afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    document.body.innerHTML = '';
 });
 
 describe('user reads the notification when the OS rejects a shortcut', () => {

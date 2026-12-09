@@ -1,130 +1,76 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import * as ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import type { UserConfig } from 'vite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const viteConfigSource = readFileSync(resolve(process.cwd(), 'vite.config.ts'), 'utf8');
-
-const sourceFile = ts.createSourceFile(
-    'vite.config.ts',
-    viteConfigSource,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS
-);
-
-function getPropertyNameText(name: ts.PropertyName) {
-    if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
-        return name.text;
-    }
-
-    return undefined;
-}
-
-function findProperty(objectLiteral: ts.ObjectLiteralExpression, propertyName: string) {
-    return objectLiteral.properties.find(
-        (property): property is ts.PropertyAssignment =>
-            ts.isPropertyAssignment(property) && getPropertyNameText(property.name) === propertyName
+const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+async function readConfig(): Promise<UserConfig> {
+    // Load Vite in Node, where its native build tools run, outside the DOM test realm.
+    return JSON.parse(
+        execFileSync(
+            process.execPath,
+            [
+                '--input-type=module',
+                '-e',
+                `import { loadConfigFromFile } from 'vite';
+                 const { config } = await loadConfigFromFile(
+                     { command: 'serve', mode: 'development' },
+                     'vite.config.ts', process.cwd(), 'silent', undefined, 'runner'
+                 );
+                 console.log(JSON.stringify({ cacheDir: config.cacheDir,
+                     optimizeDeps: config.optimizeDeps, resolve: config.resolve }));`,
+            ],
+            { cwd: desktopRoot, encoding: 'utf8', timeout: 20_000 }
+        )
     );
 }
 
-function getObjectLiteralProperty(objectLiteral: ts.ObjectLiteralExpression, propertyName: string) {
-    const property = findProperty(objectLiteral, propertyName);
+beforeEach(() => {
+    vi.stubEnv('TOUCHAI_VITE_CACHE', '');
+});
+afterEach(() => vi.unstubAllEnvs());
 
-    return property && ts.isObjectLiteralExpression(property.initializer)
-        ? property.initializer
-        : undefined;
-}
-
-function getStringArrayProperty(objectLiteral: ts.ObjectLiteralExpression, propertyName: string) {
-    const property = findProperty(objectLiteral, propertyName);
-
-    if (!property || !ts.isArrayLiteralExpression(property.initializer)) {
-        return undefined;
-    }
-
-    return property.initializer.elements
-        .filter((element): element is ts.StringLiteral => ts.isStringLiteral(element))
-        .map((element) => element.text);
-}
-
-function getPropertyInitializerText(
-    objectLiteral: ts.ObjectLiteralExpression,
-    propertyName: string
-) {
-    const property = findProperty(objectLiteral, propertyName);
-
-    return property?.initializer.getText(sourceFile);
-}
-
-function getViteConfigObject() {
-    for (const statement of sourceFile.statements) {
-        if (!ts.isExportAssignment(statement) || !ts.isCallExpression(statement.expression)) {
-            continue;
-        }
-
-        const [configArgument] = statement.expression.arguments;
-        if (configArgument && ts.isObjectLiteralExpression(configArgument)) {
-            return configArgument;
-        }
-    }
-
-    return undefined;
-}
-
-const viteConfigObject = getViteConfigObject();
-
-if (!viteConfigObject) {
-    throw new Error('Unable to find Vite defineConfig object');
-}
-
-const optimizeDepsInclude = getStringArrayProperty(
-    getObjectLiteralProperty(viteConfigObject, 'optimizeDeps') ??
-        ts.factory.createObjectLiteralExpression(),
-    'include'
-);
-const vueDedupe = getStringArrayProperty(
-    getObjectLiteralProperty(viteConfigObject, 'resolve') ??
-        ts.factory.createObjectLiteralExpression(),
-    'dedupe'
-);
-const cacheDir = getPropertyInitializerText(viteConfigObject, 'cacheDir');
-
-describe('Vite dev dependency cache', () => {
-    it('uses a worktree-local cache directory instead of shared node_modules cache', () => {
-        expect(cacheDir).toBe("resolve(__dirname, '.vite-cache')");
+describe('user runs Vite in an isolated worktree', () => {
+    it('user given no cache override when starting Vite then gets a worktree-local cache', async () => {
+        expect((await readConfig()).cacheDir).toBe(resolve(desktopRoot, '.vite-cache'));
     });
 
-    it('dedupes Vue across junctioned worktrees', () => {
-        expect(vueDedupe).toEqual(['vue']);
+    it('user given an external cache directory when starting Vite then keeps generated files there', async () => {
+        const cache = resolve(tmpdir(), 'touchai-vite-cache-fixture');
+        vi.stubEnv('TOUCHAI_VITE_CACHE', cache);
+        expect((await readConfig()).cacheDir).toBe(cache);
     });
 
-    it('pre-optimizes lazy settings tab dependencies', () => {
-        expect(optimizeDepsInclude).toBeDefined();
+    it('user given junctioned dependencies when starting Vite then gets one Vue instance', async () => {
+        expect((await readConfig()).resolve?.dedupe).toEqual(['vue']);
+    });
 
-        for (const dependency of [
-            '@tauri-apps/api/app',
-            '@tauri-apps/api/core',
-            '@tauri-apps/api/event',
-            '@tauri-apps/api/path',
-            '@tauri-apps/api/webviewWindow',
-            '@tauri-apps/api/window',
-            '@tauri-apps/plugin-dialog',
-            '@tauri-apps/plugin-fs',
-            '@tauri-apps/plugin-http',
-            '@tauri-apps/plugin-notification',
-            '@tauri-apps/plugin-opener',
-            '@tauri-apps/plugin-process',
-            'katex',
-            'mermaid',
-            'pinia',
-            'reka-ui',
-            'vue',
-            'vue-router',
-            'vue-sonner',
-        ]) {
-            expect(optimizeDepsInclude).toContain(dependency);
-        }
+    it('user given lazy settings tabs when opening them then has their dependencies pre-optimized', async () => {
+        expect((await readConfig()).optimizeDeps?.include).toEqual(
+            expect.arrayContaining([
+                '@tauri-apps/api/app',
+                '@tauri-apps/api/core',
+                '@tauri-apps/api/event',
+                '@tauri-apps/api/path',
+                '@tauri-apps/api/webviewWindow',
+                '@tauri-apps/api/window',
+                '@tauri-apps/plugin-dialog',
+                '@tauri-apps/plugin-fs',
+                '@tauri-apps/plugin-http',
+                '@tauri-apps/plugin-notification',
+                '@tauri-apps/plugin-opener',
+                '@tauri-apps/plugin-process',
+                'katex',
+                'mermaid',
+                'pinia',
+                'reka-ui',
+                'vue',
+                'vue-router',
+                'vue-sonner',
+            ])
+        );
     });
 });

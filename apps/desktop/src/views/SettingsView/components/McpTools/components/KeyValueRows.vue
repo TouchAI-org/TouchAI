@@ -6,7 +6,9 @@
     });
 
     import AppIcon from '@components/AppIcon.vue';
+    import MotionList from '@components/MotionList.vue';
     import { Input } from '@components/ui/input';
+    import { toRaw, watch } from 'vue';
 
     /*
      * 可增删的「键 = 值」行编辑器。
@@ -44,6 +46,35 @@
         blur: [];
     }>();
 
+    // Presentation identity follows edits and server echoes; it is never persisted.
+    const identities = new WeakMap<KeyValueRow, number>();
+    let sequence = 0;
+    function rowKey(row: KeyValueRow): number {
+        const raw = toRaw(row);
+        let id = identities.get(raw);
+        if (id === undefined) identities.set(raw, (id = ++sequence));
+        return id;
+    }
+    watch(
+        () => props.rows,
+        (rows, previous = []) => {
+            const unmatched = new Set(previous);
+            for (const row of rows) {
+                const match = previous.find(
+                    (old) =>
+                        unmatched.has(old) &&
+                        (toRaw(old) === toRaw(row) ||
+                            (old.key === row.key && old.value === row.value))
+                );
+                if (match) {
+                    if (!identities.has(toRaw(row))) identities.set(toRaw(row), rowKey(match));
+                    unmatched.delete(match);
+                }
+            }
+        },
+        { flush: 'sync' }
+    );
+
     const add = () => {
         emit('update:rows', [...props.rows, { key: '', value: '' }]);
     };
@@ -62,6 +93,7 @@
             return;
         }
         next[index] = { key, value: row.value };
+        identities.set(next[index]!, rowKey(row));
         emit('update:rows', next);
     };
 
@@ -72,6 +104,7 @@
             return;
         }
         next[index] = { key: row.key, value };
+        identities.set(next[index]!, rowKey(row));
         emit('update:rows', next);
     };
 
@@ -82,15 +115,18 @@
 <template>
     <div>
         <div class="flex items-center justify-between">
-            <label class="block text-sm font-medium text-neutral-700">
+            <label class="block text-sm font-medium text-text-primary">
                 {{ title }}
             </label>
-            <button class="text-neutral-400 transition-colors hover:text-neutral-700" @click="add">
+            <button
+                class="text-text-tertiary transition-colors hover:text-text-primary"
+                @click="add"
+            >
                 <AppIcon name="plus" class="h-5 w-5" />
             </button>
         </div>
-        <div v-if="rows.length > 0" class="mt-2 space-y-2">
-            <div v-for="(row, index) in rows" :key="index" class="flex gap-2">
+        <MotionList v-slot="{ item: row, index }" :items="rows" :item-key="rowKey">
+            <div class="flex gap-2">
                 <Input
                     variant="filled"
                     :model-value="row.key"
@@ -111,12 +147,12 @@
                     @blur="emit('blur')"
                 />
                 <button
-                    class="text-neutral-400 transition-colors hover:text-red-600"
+                    class="text-text-tertiary transition-colors hover:text-status-danger"
                     @click="remove(index)"
                 >
                     <AppIcon name="x" class="h-5 w-5" />
                 </button>
             </div>
-        </div>
+        </MotionList>
     </div>
 </template>

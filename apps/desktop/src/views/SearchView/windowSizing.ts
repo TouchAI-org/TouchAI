@@ -19,6 +19,7 @@ export const SEARCH_WINDOW_TOP_INSET = 96;
 
 export interface SearchWindowHeightPolicyInput {
     askUserOpen?: boolean;
+    imagePreviewOpen?: boolean;
     sessionCount: number;
     quickSearchOpen: boolean;
     skillAutocompleteOpen?: boolean;
@@ -55,6 +56,12 @@ export interface SearchWindowResizeConstraints {
     minWidth: number;
     minHeight: number;
     maxHeight: number | null;
+}
+
+export interface ImagePreviewPanelHeightInput {
+    minimumHeight: number;
+    availableHeight: number;
+    fallbackHeight: number;
 }
 
 export type SearchWindowDefaultSizeApplyAction =
@@ -124,12 +131,13 @@ export function resolveSearchWindowHeightPolicy(
         hasConversationPanel ||
         input.quickSearchOpen ||
         (input.skillAutocompleteOpen ?? false) ||
-        askUserOpen;
+        askUserOpen ||
+        Boolean(input.imagePreviewOpen);
 
     return {
         hasManagedPanel,
         autoResizeEnabled: true,
-        respectManualOverride: hasConversationPanel && !askUserOpen,
+        respectManualOverride: hasConversationPanel && !input.imagePreviewOpen,
         allowHeightOverride: hasConversationPanel || askUserOpen,
     };
 }
@@ -168,6 +176,27 @@ export function resolveSearchWindowMinimumSize(
         minHeight: height,
         maxHeight: input.hasManagedPanel ? null : input.defaultHeight,
     };
+}
+
+/**
+ * Reserve enough panel height for the image viewer without resizing an already
+ * usable conversation to the whole monitor.
+ *
+ * A compact window grows to the preview minimum. An expanded window keeps its
+ * current height, capped by the available viewport when that geometry is known.
+ */
+export function resolveImagePreviewPanelHeight(input: ImagePreviewPanelHeightInput) {
+    const minimumHeight = Math.max(
+        0,
+        Math.ceil(Number.isFinite(input.minimumHeight) ? input.minimumHeight : 60)
+    );
+    const preferredHeight = Math.max(
+        minimumHeight,
+        Math.ceil(Number.isFinite(input.fallbackHeight) ? input.fallbackHeight : minimumHeight)
+    );
+    if (!Number.isFinite(input.availableHeight)) return preferredHeight;
+
+    return Math.min(preferredHeight, Math.max(minimumHeight, Math.floor(input.availableHeight)));
 }
 
 /**

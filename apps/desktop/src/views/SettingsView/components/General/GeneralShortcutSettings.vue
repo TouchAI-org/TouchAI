@@ -2,6 +2,7 @@
     import AlertMessage from '@components/AlertMessage.vue';
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { storeToRefs } from 'pinia';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -273,7 +274,7 @@
     <div data-testid="settings-general-shortcut-section">
         <div
             data-testid="settings-general-card-shortcut"
-            class="settings-row-group divide-y divide-neutral-200/70 overflow-visible"
+            class="settings-row-group divide-y divide-border overflow-visible"
         >
             <div
                 data-settings-search-target="activation-shortcut"
@@ -281,12 +282,9 @@
             >
                 <label
                     data-testid="settings-general-row-label"
-                    class="text-compact leading-6 font-normal text-neutral-900"
+                    class="text-compact leading-6 font-normal text-text-heading"
                 >
-                    <div>{{ t('settings.general.activationShortcut') }}</div>
-                    <div class="text-[12px] leading-5 text-neutral-500">
-                        {{ t('settings.general.activationShortcutDescription') }}
-                    </div>
+                    {{ t('settings.general.activationShortcut') }}
                 </label>
                 <div class="min-w-0 justify-self-end">
                     <div
@@ -331,14 +329,18 @@
                                         />
                                     </template>
                                 </CustomSelect>
-                                <span
+                                <Tooltip
                                     v-if="shortcutRegistrationFailed"
-                                    data-testid="settings-shortcut-occupied-indicator"
-                                    class="absolute top-1/2 right-8 flex h-4 w-4 -translate-y-1/2 items-center justify-center text-red-500"
-                                    :title="t('settings.general.shortcutRegistrationFailed')"
+                                    as-child
+                                    :text="t('settings.general.shortcutRegistrationFailed')"
                                 >
-                                    <AppIcon name="exclamation-triangle" class="h-3.5 w-3.5" />
-                                </span>
+                                    <span
+                                        data-testid="settings-shortcut-occupied-indicator"
+                                        class="absolute top-1/2 right-8 flex h-4 w-4 -translate-y-1/2 items-center justify-center text-status-danger"
+                                    >
+                                        <AppIcon name="exclamation-triangle" class="h-3.5 w-3.5" />
+                                    </span>
+                                </Tooltip>
                             </div>
                         </div>
                     </div>
@@ -347,21 +349,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    .shortcut-capture-input {
-        caret-color: transparent;
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-    }
-
-    .shortcut-capture-input::selection {
-        background: transparent;
-    }
-
-    .shortcut-capture-input::-moz-selection {
-        background: transparent;
-    }
-</style>

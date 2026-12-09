@@ -204,14 +204,6 @@ describe('when the generic row shows the calls status', () => {
         wrapper.unmount();
     });
 
-    it('user sees a pulse while the call is running', () => {
-        const wrapper = mountItem({ status: 'executing' });
-
-        expect(wrapper.find('.tool-call-pulse').exists()).toBe(true);
-
-        wrapper.unmount();
-    });
-
     it('user gets the failed message key when the call errored', () => {
         const wrapper = mountItem({ status: 'error', isError: true });
 

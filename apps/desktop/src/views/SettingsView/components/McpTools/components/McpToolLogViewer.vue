@@ -1,12 +1,11 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
-    import { Input } from '@components/ui/input';
+    import { useItemMotion } from '@composables/useContentMotion';
     import { useListFilter } from '@composables/useListFilter';
-    import { onMounted, ref } from 'vue';
+    import { nextTick, onMounted, ref } from 'vue';
 
     import { log as appLog } from '@/app/api/diagnostics';
     import type { McpToolLogSummary } from '@/app/api/tools/mcpAdministration';
@@ -15,13 +14,15 @@
     import { t } from '@/i18n';
 
     import ToolLogEntry from '../../common/ToolLogEntry.vue';
-    import { getToolLogStatusText } from '../../common/toolLogStatus';
+    import ToolLogFilters from '../../common/ToolLogFilters.vue';
 
     interface Props {
         server: McpServerEntity;
     }
 
     const props = defineProps<Props>();
+    const vItemMotion = useItemMotion();
+    const addedIds = ref(new Set<number>());
     const { findMcpToolLogById, findMcpToolLogSummariesByServerId } = useMcpAdministrationApi();
 
     // 列表只拿摘要；完整 input/output 在展开时按 id 拉取。
@@ -67,7 +68,10 @@
                 limit: PAGE_SIZE,
                 offset: logs.value.length,
             });
+            addedIds.value = new Set(moreLogs.map((log) => log.id));
             logs.value.push(...moreLogs);
+            await nextTick();
+            addedIds.value = new Set();
             hasMore.value = moreLogs.length === PAGE_SIZE;
         } catch (error) {
             appLog.error('Failed to load more logs:', error);
@@ -108,46 +112,14 @@
 <template>
     <div class="settings-page-wide">
         <div>
-            <!-- 筛选和搜索栏 -->
-            <div
-                class="mb-4 flex flex-wrap items-center justify-between gap-4"
-                data-testid="mcp-tool-log-toolbar"
-            >
-                <!-- 筛选标签 -->
-                <div class="flex flex-wrap gap-2" data-testid="mcp-tool-log-filters">
-                    <button
-                        v-for="status in ['all', 'success', 'error', 'timeout', 'pending']"
-                        :key="status"
-                        :class="[
-                            'rounded-control px-3 py-1.5 text-sm transition-colors',
-                            filterStatus === status
-                                ? 'bg-surface-selected text-neutral-950'
-                                : 'bg-transparent text-neutral-600 hover:bg-surface-hover',
-                        ]"
-                        @click="filterStatus = status"
-                    >
-                        {{ status === 'all' ? t('common.all') : getToolLogStatusText(status) }}
-                    </button>
-                </div>
-
-                <!-- 搜索框 -->
-                <div class="relative min-w-[16rem] flex-1" data-testid="mcp-tool-log-search">
-                    <Input
-                        v-model="searchQuery"
-                        variant="filled"
-                        type="text"
-                        :placeholder="t('toolLog.searchPlaceholder')"
-                        class="w-full py-1.5 pr-3 pl-9"
-                    />
-                    <AppIcon
-                        name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
-                    />
-                </div>
-            </div>
+            <ToolLogFilters v-model:status="filterStatus" v-model:query="searchQuery" />
 
             <div v-if="loading" class="space-y-2">
-                <div v-for="i in 5" :key="i" class="h-16 animate-pulse rounded-lg bg-neutral-100" />
+                <div
+                    v-for="i in 5"
+                    :key="i"
+                    class="h-16 animate-pulse rounded-card bg-surface-sunken"
+                />
             </div>
 
             <div v-else-if="filteredLogs.length === 0">
@@ -172,6 +144,7 @@
                 <ToolLogEntry
                     v-for="log in filteredLogs"
                     :key="log.id"
+                    v-item-motion="addedIds.has(log.id) ? log.id : null"
                     :name="log.tool_name"
                     :status="log.status"
                     :created-at="log.created_at"

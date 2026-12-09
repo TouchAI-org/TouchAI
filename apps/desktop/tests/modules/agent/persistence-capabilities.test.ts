@@ -308,7 +308,7 @@ describe('user changes pending delivery before its transaction starts', () => {
 
 describe('given a priority message waits between insertion and delivery', () => {
     it.each([1, 2])(
-        'user delivers %i priority messages after a storage delay then sees the same closed duration after reopening',
+        'user delivers %i priority messages after a storage delay then sees one continuous run with the same duration after reopening',
         async (messageCount) => {
             vi.useFakeTimers({ toFake: ['Date'] });
             try {
@@ -382,11 +382,22 @@ describe('given a priority message waits between insertion and delivery', () => 
                     signal: new AbortController().signal,
                 });
                 delayCommit = false;
-                const closed = snapshot.sessionHistory.find(
-                    (message) => message.role === 'assistant' && !message.isStreaming
-                )!;
-                expect(closed.runDurationMs).toBe(6_000);
-                expect(snapshot.sessionHistory.at(-1)?.runStartedAt).toBe(startedAt);
+                const running = snapshot.sessionHistory.filter(
+                    (message) => message.role === 'assistant'
+                );
+                expect(running).toHaveLength(1);
+                expect(running[0]).toMatchObject({
+                    isStreaming: true,
+                    runStartedAt: startedAt,
+                });
+                expect(running[0]?.runDurationMs).toBeUndefined();
+                const delivered = running[0]!.parts.filter((part) => part.type === 'user_message');
+                expect(delivered.map((part) => part.content)).toEqual(
+                    pending.map((message) => message.prompt)
+                );
+                expect(delivered.map((part) => part.timestamp)).toEqual(
+                    Array(messageCount).fill(startedAt + 6_000)
+                );
 
                 vi.setSystemTime(startedAt + 22_000);
                 projection.handleChunk({ content: 'Final answer', done: false });
@@ -405,13 +416,15 @@ describe('given a priority message waits between insertion and delivery', () => 
                     history
                         .filter((message) => message.role === 'assistant')
                         .map((message) => message.runDurationMs);
-                expect(elapsed(snapshot.sessionHistory)).toEqual([6_000, 22_000]);
+                expect(elapsed(snapshot.sessionHistory)).toEqual([22_000]);
                 expect(elapsed(restored)).toEqual(elapsed(snapshot.sessionHistory));
                 expect(
-                    snapshot.sessionHistory
-                        .filter((message) => message.id.startsWith('pending-'))
-                        .map((message) => message.timestamp)
-                ).toEqual(Array(messageCount).fill(startedAt + 6_000));
+                    restored.flatMap((message) =>
+                        message.parts
+                            .filter((part) => part.type === 'user_message')
+                            .map(({ content, timestamp }) => ({ content, timestamp }))
+                    )
+                ).toEqual(delivered.map(({ content, timestamp }) => ({ content, timestamp })));
             } finally {
                 vi.useRealTimers();
             }

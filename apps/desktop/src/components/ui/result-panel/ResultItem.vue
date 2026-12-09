@@ -1,105 +1,111 @@
 <template>
-    <button
-        type="button"
-        data-slot="result-item"
-        :disabled="disabled"
-        :title="label"
-        class="flex min-w-0 shrink-0 cursor-pointer items-center overflow-hidden rounded-md font-serif outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
-        :class="[
-            layout === 'grid'
-                ? 'h-22 w-full flex-col justify-center p-1'
-                : compact
-                  ? 'h-8 w-full gap-2 px-2'
-                  : 'h-12 w-full gap-3 px-3',
-            highlighted ? 'bg-search-selected' : 'hover:bg-search-hover',
-        ]"
-        @click="emit('click')"
-        @contextmenu.prevent="emit('contextmenu', $event)"
-        @mouseenter="hovered = true"
-        @mouseleave="hovered = false"
-    >
-        <span
-            v-if="showIcon"
-            data-slot="result-item-icon"
-            aria-hidden="true"
-            class="flex shrink-0 items-center justify-center"
-            :class="[compact ? 'h-5 w-5' : 'h-8 w-8', layout === 'grid' ? 'my-1' : '']"
-        >
-            <slot name="leading">
-                <img
-                    v-if="iconSrc"
-                    :src="iconSrc"
-                    :alt="label"
-                    :loading="iconFit === 'cover' ? 'lazy' : 'eager'"
-                    :decoding="iconFit === 'cover' ? 'async' : 'auto'"
-                    class="rounded-md"
-                    :class="[
-                        compact ? 'h-5 w-5' : 'h-8 w-8',
-                        iconFit === 'cover' ? 'object-cover' : 'object-contain',
-                    ]"
-                />
-                <span
-                    v-else
-                    class="rounded-md border border-search-border bg-search-hover"
-                    :class="compact ? 'h-5 w-5' : 'h-8 w-8'"
-                ></span>
-            </slot>
-        </span>
-        <span
-            class="min-w-0"
-            :class="
+    <Tooltip as-child :text="tooltipText" :when-truncated="tooltipTarget">
+        <button
+            ref="triggerElement"
+            type="button"
+            data-slot="result-item"
+            data-focus-managed
+            :disabled="disabled"
+            class="flex min-w-0 shrink-0 cursor-pointer items-center overflow-hidden rounded-control font-serif outline-none focus-visible:bg-focus-surface disabled:pointer-events-none disabled:opacity-50"
+            :class="[
                 layout === 'grid'
-                    ? 'w-full px-0.5'
+                    ? 'h-22 w-full flex-col justify-center p-1'
                     : compact
-                      ? 'flex flex-1 items-center gap-2 overflow-hidden text-left'
-                      : 'flex-1 overflow-hidden text-left'
-            "
-            data-no-i18n="true"
-            translate="no"
+                      ? 'h-8 w-full gap-2 px-2'
+                      : 'h-12 w-full gap-3 px-3',
+                highlighted ? 'bg-row-active' : 'hover:bg-row-hover',
+            ]"
+            @click="emit('click')"
+            @contextmenu.prevent="emit('contextmenu', $event)"
+            @mouseenter="hovered = true"
+            @mouseleave="hovered = false"
         >
             <span
-                data-slot="result-item-label"
-                class="text-search-text"
+                v-if="showIcon"
+                data-slot="result-item-icon"
+                aria-hidden="true"
+                class="flex shrink-0 items-center justify-center"
+                :class="[compact ? 'h-5 w-5' : 'h-8 w-8', layout === 'grid' ? 'my-1' : '']"
+            >
+                <slot name="leading">
+                    <img
+                        v-if="iconSrc"
+                        :src="iconSrc"
+                        :alt="label"
+                        :loading="iconFit === 'cover' ? 'lazy' : 'eager'"
+                        :decoding="iconFit === 'cover' ? 'async' : 'auto'"
+                        class="rounded-control"
+                        :class="[
+                            compact ? 'h-5 w-5' : 'h-8 w-8',
+                            iconFit === 'cover' ? 'object-cover' : 'object-contain',
+                        ]"
+                    />
+                    <span
+                        v-else
+                        class="hairline rounded-control bg-card-sunken"
+                        :class="compact ? 'h-5 w-5' : 'h-8 w-8'"
+                    ></span>
+                </slot>
+            </span>
+            <span
+                class="min-w-0"
                 :class="
                     layout === 'grid'
-                        ? 'line-clamp-2 h-10 text-center text-xs leading-5 break-words'
+                        ? 'w-full px-0.5'
                         : compact
-                          ? 'block max-w-1/2 min-w-0 shrink-0 truncate text-xs leading-5'
-                          : 'block truncate text-sm leading-5'
+                          ? 'flex flex-1 items-center gap-2 overflow-hidden text-left'
+                          : 'flex-1 overflow-hidden text-left'
                 "
-            >
-                <template v-if="segments?.length">
-                    <span
-                        v-for="(segment, index) in segments"
-                        :key="index"
-                        :class="segment.matched ? 'font-semibold text-search-match' : ''"
-                    >
-                        {{ segment.text }}
-                    </span>
-                </template>
-                <template v-else>{{ label }}</template>
-            </span>
-            <span
-                v-if="description && layout === 'list'"
-                class="block min-w-0 overflow-hidden"
-                :class="compact ? 'flex-1' : ''"
+                data-no-i18n="true"
+                translate="no"
             >
                 <span
-                    ref="descriptionElement"
-                    data-slot="result-item-description"
-                    class="block truncate text-xs leading-4 text-search-muted"
+                    data-slot="result-item-label"
+                    class="text-text-primary"
+                    :class="
+                        layout === 'grid'
+                            ? 'line-clamp-2 h-10 text-center text-xs leading-5 break-words'
+                            : compact
+                              ? 'block max-w-1/2 min-w-0 shrink-0 truncate text-xs leading-5'
+                              : 'block truncate text-sm leading-5'
+                    "
                 >
-                    {{ description }}
+                    <template v-if="segments?.length">
+                        <span
+                            v-for="(segment, index) in segments"
+                            :key="index"
+                            :class="
+                                segment.matched ? 'font-semibold text-highlight-foreground' : ''
+                            "
+                        >
+                            {{ segment.text }}
+                        </span>
+                    </template>
+                    <template v-else>{{ label }}</template>
+                </span>
+                <span
+                    v-if="description && layout === 'list'"
+                    class="block min-w-0 overflow-hidden"
+                    :class="compact ? 'flex-1' : ''"
+                >
+                    <span
+                        ref="descriptionElement"
+                        data-slot="result-item-description"
+                        class="block truncate text-xs leading-4 text-text-tertiary"
+                    >
+                        {{ description }}
+                    </span>
                 </span>
             </span>
-        </span>
-        <span v-if="$slots.trailing" class="flex shrink-0 items-center">
-            <slot name="trailing" />
-        </span>
-    </button>
+            <span v-if="$slots.trailing" class="flex shrink-0 items-center">
+                <slot name="trailing" />
+            </span>
+        </button>
+    </Tooltip>
 </template>
 
 <script setup lang="ts">
+    import { Tooltip } from '@components/ui/tooltip';
     import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
     import { motionSeconds, useMotion } from '@/composables/useMotion';
@@ -114,6 +120,7 @@
             iconSrc?: string;
             iconFit?: 'contain' | 'cover';
             description?: string;
+            tooltip?: string;
             segments?: NameSegment[];
             highlighted?: boolean;
             disabled?: boolean;
@@ -122,6 +129,7 @@
         }>(),
         {
             description: '',
+            tooltip: undefined,
             layout: 'list',
             iconSrc: undefined,
             iconFit: 'contain',
@@ -138,7 +146,17 @@
         contextmenu: [event: MouseEvent];
     }>();
 
+    const tooltipText = computed(() => props.tooltip || props.label);
+    const tooltipTarget = computed(() => {
+        if (tooltipText.value === props.label) return '[data-slot="result-item-label"]';
+        if (props.layout === 'list' && tooltipText.value === props.description) {
+            return '[data-slot="result-item-description"]';
+        }
+        return undefined;
+    });
+
     const descriptionElement = ref<HTMLElement | null>(null);
+    const triggerElement = ref<HTMLButtonElement | null>(null);
     const hovered = ref(false);
     const { reducedMotion, duration } = useMotion();
     const revealActive = computed(
@@ -205,4 +223,6 @@
         { flush: 'sync' }
     );
     onBeforeUnmount(stopDescriptionReveal);
+
+    defineExpose({ triggerElement });
 </script>
