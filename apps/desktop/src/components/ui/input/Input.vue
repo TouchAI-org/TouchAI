@@ -15,32 +15,15 @@
 
     import { cn } from '@/lib/utils';
 
-    /*
-     * 两个 variant 对应项目里原有的两套输入框：
-     *
-     *   default  ui/Input 既有样式（白底 + 灰边）
-     *   filled   原 .settings-input（浅灰底 + 透明边 + focus 变白）
-     *
-     * filled 的类名从 .settings-input 逐字搬来。注意原类定义在
-     * @layer components，优先级低于 utilities，所以调用点的
-     * px-4 py-2.5 / py-1.5 能覆盖它。搬进 cva 后两者同层，
-     * 覆盖关系改由 twMerge 决定 —— input-migration.test.ts 锁定了
-     * 实际出现的每种覆盖组合。
-     *
-     * 原类里还有一条独立的 box-shadow: none（配合 @apply 使用），
-     * 这里用 shadow-none 表达；[box-shadow:none] 保证优先级足够，
-     * 与 default variant 的做法保持一致。
-     *
-     * base 里的 t-control 是上游 motion 体系的类（见 styles/motion.css），
-     * 负责过渡时长与缓动，不要用 transition-colors 替代它。
-     */
+    // The primitive owns focus; the global native fallback must not add a second treatment.
+    // t-control owns motion timing, and caller geometry merges through cn().
     const inputVariants = cva(
-        'focus:border-primary-400 t-control flex h-9 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-none [box-shadow:none] focus:shadow-none focus:[box-shadow:none] focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400',
+        't-control flex h-9 w-full appearance-none rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none outline-none [box-shadow:none] placeholder:text-text-tertiary focus-visible:bg-focus-surface focus:shadow-none focus:[box-shadow:none] disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
         {
             variants: {
                 variant: {
                     default: '',
-                    filled: 'focus:border-primary-300 rounded-control border-transparent bg-surface-sunken px-3 py-2 text-compact text-neutral-900 hover:bg-surface-active focus:bg-white',
+                    filled: 'rounded-control border-transparent bg-surface-sunken px-3 py-2 text-compact text-text-primary',
                 },
             },
             defaultVariants: {
@@ -120,6 +103,7 @@
         v-bind="attrs"
         :id="id"
         ref="inputRef"
+        data-focus-managed
         :value="value"
         :type="type"
         :placeholder="placeholder"

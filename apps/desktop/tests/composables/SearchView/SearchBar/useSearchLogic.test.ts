@@ -164,6 +164,10 @@ vi.mock('@/views/SearchView/components/SearchBar/utils/tiptap', () => ({
     DEFAULT_PLACEHOLDER_KEY: 'search.placeholder',
     createSearchEditorExtensions: createSearchEditorExtensionsMock,
     findSearchTagChip: findSearchTagChipMock,
+    focusEditor: (editor: InstanceType<typeof MockEditor>, position?: 'end') => {
+        if (position) editor.commands.focus(position);
+        else editor.view.dom.focus();
+    },
     getEditorJSON: getEditorJSONMock,
     getEditorText: getEditorTextMock,
     handleEditorClick: handleEditorClickMock,
@@ -695,24 +699,17 @@ describe('when the user switches the application language', () => {
                 ? extensionOptions.placeholder
                 : () => extensionOptions?.placeholder ?? '';
 
-        expect(placeholder()).toBe('写下你所想...使用 / 或 $ 搜索技能，@ 搜索文件');
+        expect(placeholder()).toBe('搜索文件，或向 AI 提问…');
 
         const placeholderElement = document.createElement('p');
-        placeholderElement.setAttribute(
-            'data-placeholder',
-            '写下你所想...使用 / 或 $ 搜索技能，@ 搜索文件'
-        );
+        placeholderElement.setAttribute('data-placeholder', '搜索文件，或向 AI 提问…');
         lastEditor().view.dom.appendChild(placeholderElement);
 
         setLocale('en-US');
         await flushAsyncWork();
 
-        expect(placeholder()).toBe(
-            "Write what you're thinking... Use / or $ to search skills, @ to search files"
-        );
-        expect(placeholderElement.getAttribute('data-placeholder')).toBe(
-            "Write what you're thinking... Use / or $ to search skills, @ to search files"
-        );
+        expect(placeholder()).toBe('Search files or ask AI…');
+        expect(placeholderElement.getAttribute('data-placeholder')).toBe('Search files or ask AI…');
 
         unmount();
     });

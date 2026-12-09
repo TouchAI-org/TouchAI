@@ -1,26 +1,44 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <div class="mb-4 flex flex-col items-end">
+    <div
+        class="flex flex-col items-end"
+        @pointerdown="actionsFocused = false"
+        @pointerleave="actionsHovered = false"
+        @focusin="handleFocusIn"
+        @focusout="handleFocusOut"
+        @touchstart.passive="refreshTime"
+    >
         <div
+            v-if="files.length || images.length"
+            class="mb-1 flex w-fit max-w-4/5 flex-col items-end gap-2 font-serif"
+            @pointerenter="handlePointerEnter"
+        >
+            <AttachmentStack v-if="files.length" :items="files" />
+            <AttachmentImages v-if="images.length" :items="images" />
+        </div>
+        <div
+            v-if="inlineParts.length || isQueued"
             :class="[
-                'max-w-[80%] rounded-lg px-4 py-2 break-words',
+                'max-w-4/5 rounded-message-bubble rounded-ee-message-tail px-4 py-2 break-words',
                 isQueued
                     ? 'border border-dashed border-message-muted bg-transparent'
-                    : 'bg-secondary',
+                    : 'bg-message-bubble',
             ]"
+            data-slot="user-message-bubble"
             data-testid="user-message-bubble"
             :data-pending-delivery="message.pendingDelivery"
             :data-editing="isEditing ? 'true' : undefined"
             :data-queue-drag-handle="isQueued ? '' : undefined"
+            @pointerenter="handlePointerEnter"
         >
-            <div class="text-reading leading-[1.6]">
+            <div class="font-serif text-reading leading-relaxed">
                 <!-- 文本内容 -->
                 <div
                     v-if="inlineParts.length"
                     ref="textElement"
                     :class="[
-                        'user-text font-serif whitespace-pre-wrap select-text',
+                        'user-text whitespace-pre-wrap select-text',
                         isQueued && !isEditing ? 'text-message-muted' : 'text-message-foreground',
                         !isExpanded ? 'line-clamp-6' : '',
                     ]"
@@ -39,62 +57,21 @@
                     </template>
                 </div>
 
-                <button
+                <Button
                     v-if="canCollapse"
-                    type="button"
+                    variant="link"
+                    size="sm"
                     data-testid="user-message-expand-toggle"
-                    class="mt-1 flex items-center gap-1 rounded-md text-caption text-text-tertiary transition-colors hover:text-text-primary"
+                    class="ms-auto mt-1 flex px-0 focus-visible:underline"
                     :aria-expanded="isExpanded"
                     @click="isExpanded = !isExpanded"
                 >
-                    <AppIcon
-                        :name="isExpanded ? 'chevron-up' : 'chevron-down'"
-                        class="h-3.5 w-3.5"
-                    />
-                    <span>
-                        {{
-                            isExpanded
-                                ? t('conversation.message.collapse')
-                                : t('conversation.message.expand')
-                        }}
-                    </span>
-                </button>
-
-                <!-- 用户消息的附件 -->
-                <div
-                    v-if="message.attachments && message.attachments.length > 0"
-                    class="mt-2 space-y-2"
-                >
-                    <div v-for="(attachment, index) in message.attachments" :key="index">
-                        <!-- 图片附件 -->
-                        <div v-if="attachment.type === 'image'" class="image-attachment">
-                            <img
-                                :src="attachment.preview"
-                                :alt="attachment.name || t('conversation.attachment.unnamedImage')"
-                                class="block max-h-[200px] max-w-xs rounded-lg border border-message-border object-contain"
-                                decoding="async"
-                                loading="lazy"
-                                data-no-i18n="true"
-                                translate="no"
-                            />
-                        </div>
-
-                        <!-- 文件附件 -->
-                        <div
-                            v-else
-                            class="inline-flex max-w-fit items-center gap-2 rounded border border-message-border bg-message-attachment p-2"
-                        >
-                            <AppIcon name="file" class="h-4 w-4 text-message-muted" />
-                            <span
-                                class="text-sm text-message-detail"
-                                data-no-i18n="true"
-                                translate="no"
-                            >
-                                {{ attachment.name || t('conversation.attachment.unnamedFile') }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                    {{
+                        isExpanded
+                            ? t('conversation.message.collapse')
+                            : t('conversation.message.expandMore')
+                    }}
+                </Button>
             </div>
         </div>
 
@@ -110,7 +87,7 @@
                 <button
                     type="button"
                     data-testid="pending-message-cancel-edit"
-                    class="flex h-7 items-center px-1 transition-colors hover:text-text-primary"
+                    class="flex h-7 items-center px-1 text-message-queue-action transition-colors hover:text-text-primary"
                     @click="emit('cancelEdit', message.id)"
                 >
                     {{ t('conversation.pendingMessage.cancelEdit') }}
@@ -120,10 +97,9 @@
                 <button
                     type="button"
                     data-testid="pending-message-send-now"
-                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-7 w-7 items-center justify-center rounded-control text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.sendNow')"
-                    :title="t('conversation.pendingMessage.sendNow')"
                     @click="emit('sendNow', message.id)"
                 >
                     <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
@@ -131,10 +107,9 @@
                 <button
                     type="button"
                     data-testid="pending-message-edit"
-                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-7 w-7 items-center justify-center rounded-control text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.edit')"
-                    :title="t('conversation.pendingMessage.edit')"
                     @click="emit('edit', message.id)"
                 >
                     <AppIcon name="edit" class="h-3.5 w-3.5" />
@@ -142,10 +117,9 @@
                 <button
                     type="button"
                     data-testid="pending-message-remove"
-                    class="flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-7 w-7 items-center justify-center rounded-control text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.remove')"
-                    :title="t('conversation.pendingMessage.remove')"
                     @click="emit('remove', message.id)"
                 >
                     <AppIcon name="x" class="h-3.5 w-3.5" />
@@ -153,30 +127,63 @@
             </template>
         </div>
 
-        <!-- 复制按钮 - 气泡外部右下角 -->
-        <div v-if="message.content && !isQueued" class="mt-1">
-            <ActionButton
-                icon="copy"
-                :handler="handleCopy"
-                :aria-label="t('assistant.action.copyMessage')"
+        <motion.div
+            v-if="!isQueued && (inlineParts.length || attachmentItems.length)"
+            data-slot="user-message-actions"
+            class="mt-1 flex h-7 items-center gap-1 font-serif text-caption text-message-action"
+            :initial="false"
+            :animate="{ opacity: actionsVisible ? 1 : 0 }"
+            :transition="transitions.quick"
+            @pointerenter="handlePointerEnter"
+        >
+            <Tooltip
+                v-if="dateTime"
+                v-model:open="timeTooltipOpen"
+                as-child
+                :text="fullTime"
+                disable-closing-trigger
+            >
+                <time
+                    :datetime="dateTime"
+                    tabindex="0"
+                    class="cursor-default rounded-control px-1 tabular-nums outline-none focus-visible:text-message-action-hover"
+                    @click="handleTimeClick"
+                >
+                    {{ shortTime }}
+                </time>
+            </Tooltip>
+            <CopyButton
+                v-if="message.content"
+                appearance="message"
+                :copy="handleCopy"
+                :copy-label="t('assistant.action.copyMessage')"
+                :copied-label="t('common.copied')"
+                icon-class="size-3.5"
             />
-        </div>
+        </motion.div>
     </div>
 </template>
 
 <script setup lang="ts">
-    import ActionButton from '@components/ActionButton.vue';
     import AppIcon from '@components/AppIcon.vue';
     import PrivacyAnnotatedText from '@components/PrivacyAnnotatedText.vue';
     import SkillLabel from '@components/SkillLabel.vue';
+    import AttachmentImages from '@components/ui/attachment/AttachmentImages.vue';
+    import AttachmentStack from '@components/ui/attachment/AttachmentStack.vue';
+    import { Button } from '@components/ui/button';
+    import { CopyButton } from '@components/ui/copy-button';
+    import { Tooltip } from '@components/ui/tooltip';
+    import { useMotion } from '@composables/useMotion';
+    import { motion } from 'motion-v';
     import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-    import type { SessionMessage } from '@/app/api/agent/history';
+    import type { UserMessageData } from '@/app/api/agent/history';
     import { log } from '@/app/api/diagnostics';
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
     import { usePrivacyAnnotations } from '@/composables/usePrivacyAnnotations';
     import { t } from '@/i18n';
+    import { formatDateTime, formatMessageTime } from '@/i18n/format';
     import { usePrivacyStore } from '@/stores/privacy';
 
     import { buildUserMessageInlineParts } from './userMessageParts';
@@ -187,7 +194,7 @@
     const COLLAPSIBLE_CHARACTER_THRESHOLD = 600;
 
     interface Props {
-        message: SessionMessage;
+        message: UserMessageData;
         editing?: boolean;
         actionsDisabled?: boolean;
     }
@@ -204,6 +211,66 @@
     const privacyAnnotations = computed(() =>
         settings.privacyFilterSettings.enabled ? reviewedAnnotations.value : []
     );
+
+    const { transitions } = useMotion();
+    const actionsHovered = ref(false);
+    const actionsFocused = ref(false);
+    const timeTooltipOpen = ref(false);
+    const actionsVisible = computed(() => actionsHovered.value || actionsFocused.value);
+    const displayDate = ref(new Date());
+    const shortTime = computed(() => formatMessageTime(props.message.timestamp, displayDate.value));
+    const fullTime = computed(() => formatDateTime(props.message.timestamp));
+    const dateTime = computed(() => {
+        const date = new Date(props.message.timestamp);
+        return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+    });
+
+    function refreshTime() {
+        displayDate.value = new Date();
+    }
+
+    function handlePointerEnter(event: PointerEvent) {
+        refreshTime();
+        if (event.pointerType !== 'touch') actionsHovered.value = true;
+    }
+
+    function handleFocusIn(event: FocusEvent) {
+        refreshTime();
+        actionsFocused.value =
+            event.target instanceof HTMLElement && event.target.matches(':focus-visible');
+    }
+
+    function handleFocusOut(event: FocusEvent) {
+        actionsFocused.value = (event.currentTarget as HTMLElement).contains(
+            event.relatedTarget as Node | null
+        );
+    }
+
+    function handleTimeClick(event: MouseEvent) {
+        if ('pointerType' in event && event.pointerType === 'touch') {
+            timeTooltipOpen.value = true;
+        }
+    }
+
+    const attachmentItems = computed(() =>
+        (props.message.attachments ?? []).map((attachment) => ({
+            ...attachment,
+            name:
+                attachment.name ||
+                t(
+                    attachment.type === 'image'
+                        ? 'conversation.attachment.unnamedImage'
+                        : 'conversation.attachment.unnamedFile'
+                ),
+        }))
+    );
+    const files = computed(() =>
+        attachmentItems.value.filter((item) => item.type === 'file' || !item.preview)
+    );
+    const images = computed(() =>
+        attachmentItems.value.filter((item) => item.type === 'image' && Boolean(item.preview))
+    );
+
     const emit = defineEmits<{
         sendNow: [messageId: string];
         edit: [messageId: string];
@@ -327,18 +394,29 @@
         );
     });
 
-    async function handleCopy() {
+    async function handleCopy(): Promise<boolean> {
         try {
             await writeClipboardText(props.message.content);
-            notify({ title: 'TouchAI', body: t('notification.copy.copiedToClipboard') });
+            return true;
         } catch (error) {
             log.error('[UserMessage] Failed to copy:', error);
             notify({ title: 'TouchAI', body: t('common.copyFailed') });
+            return false;
         }
     }
 </script>
 
 <style scoped>
+    @media (hover: none) {
+        [data-slot='user-message-actions'] {
+            opacity: 1 !important;
+        }
+    }
+
+    .user-text[data-collapsed='true'] {
+        mask-image: linear-gradient(to bottom, currentColor calc(100% - 2lh), transparent);
+    }
+
     .user-text::selection {
         background-color: var(--color-message-selection);
         color: inherit;

@@ -166,6 +166,7 @@
             return;
         }
 
+        resetSearch();
         isOpen.value = true;
         focusSearchInput();
     }
@@ -176,6 +177,9 @@
         }
 
         isOpen.value = false;
+    }
+
+    function resetSearch() {
         searchQuery.value = '';
         itemRefs.value = [];
     }
@@ -190,6 +194,7 @@
     }
 
     function selectOption(option: T) {
+        if (!isOpen.value) return;
         emit('update:modelValue', option.value);
         closeDropdown();
     }
@@ -275,17 +280,6 @@
         }
     });
 
-    watch(
-        () => props.modelValue,
-        () => {
-            if (isOpen.value) {
-                return;
-            }
-
-            searchQuery.value = '';
-        }
-    );
-
     watch(isOpen, (open) => {
         if (open) {
             highlightedIndex.value = Math.max(
@@ -309,12 +303,12 @@
         <button
             type="button"
             :disabled="disabled"
-            class="flex h-10 w-full items-center justify-between rounded-lg border px-3 py-2 text-left font-serif text-sm transition-colors"
+            class="t-dropdown-trigger flex h-10 w-full items-center justify-between rounded-control border px-3 py-2 text-left font-serif text-sm transition-colors"
             :class="{
-                'border-primary-400 bg-white text-gray-900': isOpen && !disabled,
-                'border-gray-200 bg-white text-gray-900 hover:border-gray-300':
+                'border-border bg-surface-selected text-text-heading': isOpen && !disabled,
+                'border-border bg-surface-raised text-text-heading hover:border-border':
                     !isOpen && !disabled,
-                'cursor-not-allowed border-gray-100 bg-gray-50 text-gray-400': disabled,
+                'cursor-not-allowed border-hairline bg-surface-sunken text-text-tertiary': disabled,
             }"
             :aria-expanded="isOpen"
             @click="toggleDropdown"
@@ -337,39 +331,39 @@
             </div>
             <AppIcon
                 name="chevron-down"
-                :class="`ml-3 h-4 w-4 flex-shrink-0 text-gray-400 transition-transform ${
-                    isOpen ? 'rotate-180' : ''
-                }`"
+                class="t-dropdown-chevron ml-3 h-4 w-4 flex-shrink-0 text-text-tertiary"
             />
         </button>
 
         <Transition
-            name="t-panel"
+            name="t-dropdown"
             @before-leave="(element) => element.setAttribute('inert', '')"
             @before-enter="(element) => element.removeAttribute('inert')"
+            @after-leave="!isOpen && resetSearch()"
         >
             <div
                 v-if="isOpen"
-                class="absolute top-full left-0 z-30 mt-2 w-full rounded-xl border border-gray-200 bg-white shadow-lg"
+                class="t-dropdown hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 font-serif shadow-popover"
+                data-side="bottom"
             >
-                <div class="border-b border-gray-100 p-2">
+                <div class="mb-1.5 border-b border-hairline pb-1.5">
                     <div class="relative">
                         <AppIcon
                             name="search"
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400"
+                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-tertiary"
                         />
                         <input
                             ref="searchInputRef"
                             v-model="searchQuery"
                             type="text"
-                            class="h-9 w-full rounded-lg border border-gray-200 bg-white pr-3 pl-9 font-serif text-sm text-gray-900 transition-colors focus:border-primary-400 focus:outline-none"
+                            class="h-9 w-full rounded-control border border-border bg-surface-sunken pr-3 pl-9 font-serif text-sm text-text-heading transition-colors"
                             :placeholder="resolvedSearchPlaceholder"
                             @keydown="handleSearchKeydown"
                         />
                     </div>
                 </div>
 
-                <div class="custom-scrollbar-thin max-h-64 overflow-y-auto p-1">
+                <div class="max-h-64 overflow-y-auto" data-scrollbar="hidden" data-dropdown-list>
                     <button
                         v-for="(option, index) in filteredOptions"
                         :key="`${option.value}:${index}`"
@@ -381,17 +375,18 @@
                             }
                         "
                         type="button"
-                        class="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors"
+                        class="t-dropdown-option flex w-full flex-col rounded-control px-3 py-2 text-left"
                         :aria-selected="option.value === modelValue"
                         :class="[
                             index === highlightedIndex
-                                ? 'bg-primary-50 text-primary-700'
+                                ? 'bg-surface-hover text-text-primary'
                                 : option.value === modelValue
-                                  ? 'bg-primary-50/80 text-primary-700 ring-1 ring-primary-100'
-                                  : 'text-gray-900 hover:bg-gray-50',
+                                  ? 'bg-row-selected text-text-primary'
+                                  : 'text-text-heading hover:bg-surface-hover',
                         ]"
                         @mouseenter="highlightedIndex = index"
-                        @mousedown.prevent="selectOption(option)"
+                        @mousedown.prevent
+                        @click="selectOption(option)"
                     >
                         <slot
                             name="option"
@@ -400,7 +395,7 @@
                             :selected="option.value === modelValue"
                         >
                             <span
-                                class="truncate font-serif text-sm font-medium"
+                                class="truncate text-sm font-medium"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >
@@ -408,7 +403,7 @@
                             </span>
                             <span
                                 v-if="option.description"
-                                class="mt-0.5 truncate text-xs text-gray-500"
+                                class="mt-0.5 line-clamp-3 text-xs text-text-tertiary"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >

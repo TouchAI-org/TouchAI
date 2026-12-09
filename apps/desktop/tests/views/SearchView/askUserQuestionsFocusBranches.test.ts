@@ -1,16 +1,17 @@
-import { mount } from '@vue/test-utils';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import AskUserQuestions from '@/views/SearchView/components/AskUser/AskUserQuestions.vue';
+
+enableAutoUnmount(afterEach);
 
 type AskUserQuestion = InstanceType<typeof AskUserQuestions>['$props']['questions'][number];
 
 /**
  * Second pass over AskUserQuestions: the branches that only appear in specific
  * combinations — blurring the free-text row, changing questions while focus lives
- * outside the list, hovering an already-answered row, and the platform-specific
- * modifier symbol in the footer hint.
+ * outside the list and hovering an already-answered row.
  */
 beforeAll(() => {
     vi.stubGlobal(
@@ -75,7 +76,7 @@ describe('when the free-text row loses focus', () => {
         await nextTick();
 
         // Blurring the other row drops its focused state, so the hint panel goes away.
-        expect(wrapper.find('.ring-border').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="ask-user-input-highlight"]').exists()).toBe(false);
 
         wrapper.unmount();
     });
@@ -89,7 +90,7 @@ describe('when the free-text row loses focus', () => {
         await input.trigger('blur');
         await nextTick();
 
-        expect(wrapper.find('.ring-border').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="ask-user-input-highlight"]').exists()).toBe(false);
 
         wrapper.unmount();
     });
@@ -102,6 +103,7 @@ describe('when the question changes while focus is outside the list', () => {
         // Focus lives on the page body, so advancing must not steal it.
         (document.body as HTMLElement).focus?.();
         await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
         await nextTick();
 
         expect(wrapper.emitted('update:currentIndex')?.[0]?.[0]).toBe(1);
@@ -116,6 +118,7 @@ describe('when the question changes while focus is outside the list', () => {
         await nextTick();
 
         await firstRow.trigger('click');
+        await wrapper.get('[data-slot="ask-user-continue"]').trigger('click');
         await nextTick();
         await nextTick();
 
@@ -126,7 +129,7 @@ describe('when the question changes while focus is outside the list', () => {
 });
 
 describe('when the user hovers an already answered row', () => {
-    it('user sees the hover highlight but not the unselected treatment', async () => {
+    it('user given an answered row when hovering it then keeps the selected badge without a row highlight', async () => {
         const wrapper = mountQuestions([
             {
                 id: 'q1',
@@ -148,51 +151,11 @@ describe('when the user hovers an already answered row', () => {
         await nextTick();
         await nextTick();
 
-        // The answered row stays visually selected; the hover layer is still drawn.
+        // The selected badge remains the state cue; hover does not tint the row.
         const firstRow = wrapper.findAll('[data-proximity-index]')[0]!;
         expect(firstRow.attributes('data-state')).toBe('checked');
-        expect(wrapper.find('.bg-hover').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="ask-user-hover-highlight"]').exists()).toBe(false);
 
-        wrapper.unmount();
-    });
-});
-
-describe('when the app runs on macOS', () => {
-    it('user sees the command symbol in the multi-select hint', async () => {
-        const platformSpy = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
-
-        const wrapper = mountQuestions([
-            {
-                id: 'q1',
-                title: 'Pick any',
-                multiSelect: true,
-                options: [{ id: 'a', title: 'Option A' }],
-                allowOther: false,
-            },
-        ]);
-
-        expect(wrapper.text()).toContain('⌘');
-
-        platformSpy.mockRestore();
-        wrapper.unmount();
-    });
-
-    it('user sees the control symbol on other platforms', async () => {
-        const platformSpy = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
-
-        const wrapper = mountQuestions([
-            {
-                id: 'q1',
-                title: 'Pick any',
-                multiSelect: true,
-                options: [{ id: 'a', title: 'Option A' }],
-                allowOther: false,
-            },
-        ]);
-
-        expect(wrapper.text()).toContain('⌃');
-
-        platformSpy.mockRestore();
         wrapper.unmount();
     });
 });

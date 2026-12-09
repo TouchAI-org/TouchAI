@@ -91,9 +91,9 @@
 
 <template>
     <section class="space-y-3" data-testid="settings-usage-heatmap">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 class="settings-section-title">{{ t('settings.usage.heatmap.title') }}</h2>
-            <span class="text-caption text-neutral-500">
+        <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 class="settings-section-title shrink-0">{{ t('settings.usage.heatmap.title') }}</h2>
+            <span class="ml-auto max-w-full text-right text-caption text-text-tertiary">
                 {{
                     t('settings.usage.heatmap.yearSummary', {
                         days: activeDays,
@@ -103,7 +103,7 @@
             </span>
         </div>
 
-        <div class="rounded-[11px] bg-neutral-50/80 p-4">
+        <div class="rounded-card bg-metric-surface/80 p-4">
             <!-- 热力图固定展示近一年，由筛选只影响深浅 -->
             <ActivityHeatmap
                 :days="activity"

@@ -374,11 +374,22 @@ describe('user clears the search', () => {
 });
 
 describe('user opens the search from a collapsed sidebar', () => {
-    it('user sees a single search button instead of the whole box', () => {
+    it('user given a collapsed sidebar when focusing search then sees an icon with no repeated tooltip', async () => {
         const wrapper = mountSearch({ collapsed: true });
+        try {
+            const button = wrapper.get('button');
+            button.element.focus();
+            await nextTick();
 
-        expect(wrapper.find('[data-testid="settings-search"]').exists()).toBe(false);
-        expect(wrapper.get('button').attributes('aria-label')).toBe('搜索设置项');
+            expect(wrapper.find('[data-testid="settings-search"]').exists()).toBe(false);
+            expect(button.attributes('aria-label')).toBe('搜索设置项');
+            expect(document.activeElement).toBe(button.element);
+            expect(button.attributes('aria-description')).toBeUndefined();
+            expect(button.attributes('aria-describedby')).toBeUndefined();
+            expect(document.querySelector('[role="tooltip"]')).toBeNull();
+        } finally {
+            wrapper.unmount();
+        }
     });
 
     it('user gets the sidebar expanded when they press the search button', async () => {

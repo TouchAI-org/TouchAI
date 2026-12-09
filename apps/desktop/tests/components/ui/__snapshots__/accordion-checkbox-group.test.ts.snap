@@ -5,7 +5,7 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
   [
     "space-y-2",
     "text-compact",
-    "text-text-strong",
+    "text-text-heading",
   ],
   [
     "cursor-pointer",
@@ -19,14 +19,14 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
     "justify-between",
     "outline-none",
     "py-1",
-    "rounded-sm",
+    "rounded-control",
     "settings-section-title",
     "text-left",
-    "text-text-strong",
+    "text-text-heading",
     "w-full",
   ],
   [
-    "settings-row-group",
+    "t-accordion",
   ],
   [
     "cursor-pointer",
@@ -37,7 +37,7 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
     "px-4",
     "py-2",
     "text-compact",
-    "text-text-strong",
+    "text-text-heading",
   ],
 ]
 `;
@@ -47,7 +47,7 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
   [
     "space-y-2",
     "text-compact",
-    "text-text-strong",
+    "text-text-heading",
   ],
   [
     "cursor-pointer",
@@ -61,14 +61,14 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
     "justify-between",
     "outline-none",
     "py-1",
-    "rounded-sm",
+    "rounded-control",
     "settings-section-title",
     "text-left",
-    "text-text-strong",
+    "text-text-heading",
     "w-full",
   ],
   [
-    "settings-row-group",
+    "t-accordion",
   ],
   [
     "cursor-pointer",
@@ -79,7 +79,7 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
     "px-4",
     "py-2",
     "text-compact",
-    "text-text-strong",
+    "text-text-heading",
   ],
 ]
 `;
@@ -89,7 +89,7 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
   [
     "space-y-2",
     "text-compact",
-    "text-text-strong",
+    "text-text-heading",
   ],
   [
     "cursor-pointer",
@@ -103,14 +103,14 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
     "justify-between",
     "outline-none",
     "py-1",
-    "rounded-sm",
+    "rounded-control",
     "settings-section-title",
     "text-left",
-    "text-text-strong",
+    "text-text-heading",
     "w-full",
   ],
   [
-    "settings-row-group",
+    "t-accordion",
   ],
   [
     "cursor-pointer",
@@ -121,7 +121,7 @@ exports[`given a collapsible group of checkbox choices > user sees the selection
     "px-4",
     "py-2",
     "text-compact",
-    "text-text-strong",
+    "text-text-heading",
   ],
 ]
 `;
@@ -131,7 +131,7 @@ exports[`given a selected checkbox option > user sees the checkbox mark the choi
   "flex",
   "items-center",
   "text-compact",
-  "text-text-strong",
+  "text-text-heading",
   "cursor-pointer",
   "hover:bg-surface-hover",
   "gap-3",

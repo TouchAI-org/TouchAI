@@ -74,7 +74,7 @@ describe('given ordinary preferences have public normalization and projection co
         applyPersistedGeneralSettingValue(settings, 'output_scroll_behavior', 'invalid');
         applyPersistedGeneralSettingValue(settings, 'search_window_size_preset', 'invalid');
         applyPersistedGeneralSettingValue(settings, 'app_update_auto_check', 'false');
-        expect(settings.outputScrollBehavior).toBe('follow_output');
+        expect(settings.outputScrollBehavior).toBe('auto');
         expect(settings.searchWindowSizePreset).toBe('normal');
         expect(settings.searchWindowDefaultSize).toMatchObject({ width: 750 });
         expect(settings.appUpdateAutoCheck).toBe(false);

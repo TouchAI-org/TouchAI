@@ -24,6 +24,9 @@ export type ShowWidgetThemeVarName =
     | '--color-border-warning'
     | '--color-scrollbar-thumb'
     | '--color-scrollbar-thumb-hover'
+    | '--color-focus'
+    | '--color-focus-surface'
+    | '--color-focus-tint'
     | '--font-sans'
     | '--font-serif'
     | '--font-mono'
@@ -58,29 +61,32 @@ export const SHOW_WIDGET_MAX_WIDTH_PX = 680;
  * drift into a second, parallel palette.
  */
 export const SHOW_WIDGET_THEME_FALLBACKS: Record<ShowWidgetThemeVarName, string> = {
-    '--color-background-primary': 'rgba(251, 251, 246, 0.98)',
-    '--color-background-secondary': 'rgba(246, 243, 238, 0.98)',
-    '--color-background-tertiary': 'rgba(239, 235, 228, 0.96)',
+    '--color-background-primary': '#fbfbfa',
+    '--color-background-secondary': '#f3f2ee',
+    '--color-background-tertiary': '#efeee9',
     '--color-background-info': '#eff6ff',
     '--color-background-danger': '#fef2f2',
     '--color-background-success': '#f0fdf4',
     '--color-background-warning': '#fffbeb',
-    '--color-text-primary': '#4a4039',
-    '--color-text-secondary': '#6b5f54',
-    '--color-text-tertiary': '#968b7d',
+    '--color-text-primary': '#30302e',
+    '--color-text-secondary': '#63635e',
+    '--color-text-tertiary': '#6b6a65',
     '--color-text-info': '#1e40af',
     '--color-text-danger': '#991b1b',
     '--color-text-success': '#166534',
     '--color-text-warning': '#92400e',
-    '--color-border-primary': 'rgba(95, 94, 90, 0.4)',
-    '--color-border-secondary': 'rgba(95, 94, 90, 0.3)',
-    '--color-border-tertiary': 'rgba(95, 94, 90, 0.15)',
+    '--color-border-primary': '#d6d5ce',
+    '--color-border-secondary': '#e5e4df',
+    '--color-border-tertiary': '#efeee9',
     '--color-border-info': 'rgba(12, 68, 124, 0.35)',
     '--color-border-danger': 'rgba(121, 31, 31, 0.35)',
     '--color-border-success': 'rgba(39, 80, 10, 0.35)',
     '--color-border-warning': 'rgba(99, 56, 6, 0.35)',
-    '--color-scrollbar-thumb': 'rgba(156, 163, 175, 0.25)',
-    '--color-scrollbar-thumb-hover': 'rgba(156, 163, 175, 0.4)',
+    '--color-scrollbar-thumb': 'rgba(99, 99, 94, 0.18)',
+    '--color-scrollbar-thumb-hover': 'rgba(99, 99, 94, 0.38)',
+    '--color-focus': '#6b6a65',
+    '--color-focus-surface': '#eae9e4',
+    '--color-focus-tint': 'color-mix(in srgb, var(--color-text-primary) 8%, transparent)',
     '--font-sans':
         "'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif",
     '--font-serif':

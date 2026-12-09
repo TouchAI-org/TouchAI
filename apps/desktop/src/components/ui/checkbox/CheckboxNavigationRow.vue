@@ -27,7 +27,7 @@
 <template>
     <div
         :data-testid="testId ? `${testId}-row` : undefined"
-        class="flex items-start gap-3 py-2 text-compact text-text-strong"
+        class="flex items-start gap-3 py-2 text-compact text-text-heading"
         :class="[nested ? 'pr-4 pl-11' : 'px-4', disabled ? '' : 'hover:bg-surface-hover']"
     >
         <div class="flex h-6 shrink-0 items-center">
@@ -53,7 +53,7 @@
             </label>
             <button
                 type="button"
-                class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-secondary hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
+                class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control text-text-secondary hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
                 :disabled="disabled"
                 :aria-label="label"
                 :aria-expanded="expanded ? 'true' : 'false'"

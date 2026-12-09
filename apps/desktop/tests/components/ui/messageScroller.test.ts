@@ -1,5 +1,18 @@
-import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import {
+    DOMWrapper,
+    enableAutoUnmount,
+    flushPromises,
+    mount,
+    type VueWrapper,
+} from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+enableAutoUnmount((dispose) =>
+    afterEach(() => {
+        dispose();
+        document.body.innerHTML = '';
+    })
+);
 import { nextTick } from 'vue';
 
 import {
@@ -8,8 +21,6 @@ import {
     type MessageScrollerItem,
     type MessageScrollerState,
 } from '@/components/ui/message-scroller';
-
-enableAutoUnmount(afterEach);
 
 const items: MessageScrollerItem[] = [
     {
@@ -72,6 +83,8 @@ function mountScroller(
         followOutput?: boolean;
         smooth?: boolean;
         scrollerItems?: MessageScrollerItem[];
+        slotHtml?: string;
+        footerHtml?: string;
     } = {}
 ) {
     const scrollerItems = options.scrollerItems ?? items;
@@ -87,9 +100,14 @@ function mountScroller(
             smooth: options.smooth ?? false,
         },
         slots: {
-            default: scrollerItems
-                .map((item) => `<div data-message-scroller-item="${item.id}">${item.label}</div>`)
-                .join(''),
+            default:
+                options.slotHtml ??
+                scrollerItems
+                    .map(
+                        (item) => `<div data-message-scroller-item="${item.id}">${item.label}</div>`
+                    )
+                    .join(''),
+            ...(options.footerHtml ? { footer: options.footerHtml } : {}),
         },
     });
 }
@@ -155,6 +173,18 @@ function pointerEvent(type: string, pointerType: 'mouse' | 'touch', target: HTML
     target.dispatchEvent(event);
 }
 
+function dragScrollbar(target: HTMLElement): void {
+    for (const type of ['pointerdown', 'pointermove']) {
+        target.dispatchEvent(
+            new PointerEvent(type, {
+                bubbles: true,
+                buttons: 1,
+                pointerType: 'mouse',
+            })
+        );
+    }
+}
+
 beforeEach(() => {
     resizeCallbacks = [];
     animationFrames = [];
@@ -167,7 +197,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    document.body.innerHTML = '';
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
@@ -211,11 +240,8 @@ describe('user navigates a long conversation', () => {
         const lines = wrapper.findAll('[data-slot="message-scroller-tick"]');
 
         expect(new Set(lines.map((line) => line.attributes('style') ?? '')).size).toBe(1);
-        expect(lines.every((line) => line.classes().includes('h-0.5'))).toBe(true);
-        expect(lines.every((line) => line.classes().includes('w-3'))).toBe(true);
-        expect(ticks[0]!.classes()).toContain('text-primary-500');
-        expect(ticks[1]!.classes()).toContain('text-primary-500');
-        expect(ticks[2]!.classes()).toContain('text-scrollbar-thumb');
+        expect(ticks[0]!.classes()).toEqual(ticks[1]!.classes());
+        expect(ticks[0]!.classes()).not.toEqual(ticks[2]!.classes());
     });
 
     it('user sees no rail when every message already fits', async () => {
@@ -320,18 +346,16 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        const preview = wrapper.get('[data-slot="message-scroller-preview"]');
+        const preview = new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]');
         expect(preview.text()).toContain('How should the first release work?');
         expect(preview.text()).toContain('Start with the smallest complete workflow.');
-        expect(preview.classes()).toContain('font-serif');
-        expect(preview.classes()).toContain('bg-background-primary');
+        expect(preview.element.closest('[data-slot="tooltip-content"]')).not.toBeNull();
         expect(preview.get('p').classes()).toContain('truncate');
         expect(
-            wrapper.get('[data-slot="message-scroller-preview-description"]').classes()
+            new DOMWrapper(document.body)
+                .get('[data-slot="message-scroller-preview-description"]')
+                .classes()
         ).toContain('line-clamp-3');
-
-        const positioner = wrapper.get('[data-slot="message-scroller-preview-positioner"]');
-        expect(Number.parseFloat((positioner.element as HTMLElement).style.top)).toBe(56);
 
         pointerEvent('pointerleave', 'mouse', firstTick.element as HTMLElement);
         const ticks = wrapper.findAll('[data-slot="message-scroller-rail-item"]');
@@ -340,7 +364,9 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        expect(Number.parseFloat((positioner.element as HTMLElement).style.top)).toBe(244);
+        expect(
+            new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]').text()
+        ).toContain(items[2]!.label);
     });
 
     it('user sees neighbouring ticks rise in a wave when pointing at a tick', async () => {
@@ -392,8 +418,10 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        const preview = wrapper.get('[data-slot="message-scroller-preview"]');
-        const description = wrapper.get('[data-slot="message-scroller-preview-description"]');
+        const preview = new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]');
+        const description = new DOMWrapper(document.body).get(
+            '[data-slot="message-scroller-preview-description"]'
+        );
         expect(preview.get('p').text()).toContain('...');
         expect(description.text()).toContain('...');
     });
@@ -416,11 +444,13 @@ describe('user navigates a long conversation', () => {
         await nextTick();
         await flushPromises();
 
-        const preview = wrapper.get('[data-slot="message-scroller-preview"]');
+        const preview = new DOMWrapper(document.body).get('[data-slot="message-scroller-preview"]');
         expect(preview.get('p').text()).toContain('...');
-        expect(wrapper.get('[data-slot="message-scroller-preview-description"]').text()).toContain(
-            'description'
-        );
+        expect(
+            new DOMWrapper(document.body)
+                .get('[data-slot="message-scroller-preview-description"]')
+                .text()
+        ).toContain('description');
     });
 
     it('user jumps to a message when selecting its tick', async () => {
@@ -529,27 +559,37 @@ describe('user navigates a long conversation', () => {
         const tickElement = tick.element as HTMLElement;
         pointerEvent('pointerenter', 'mouse', tickElement);
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(true);
 
         pointerEvent('pointerleave', 'mouse', tickElement);
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
 
         pointerEvent('pointerdown', 'touch', tickElement);
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(true);
 
         document.body.dispatchEvent(
             new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })
         );
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
 
         pointerEvent('pointerdown', 'touch', tickElement);
         await nextTick();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
 
         Object.defineProperty(tickElement, 'matches', {
             configurable: true,
@@ -557,11 +597,15 @@ describe('user navigates a long conversation', () => {
         });
         tickElement.dispatchEvent(new FocusEvent('focus'));
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(true);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(true);
 
         tickElement.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
         await nextTick();
-        expect(wrapper.find('[data-slot="message-scroller-preview"]').exists()).toBe(false);
+        expect(
+            new DOMWrapper(document.body).find('[data-slot="message-scroller-preview"]').exists()
+        ).toBe(false);
     });
 });
 
@@ -636,6 +680,57 @@ describe('user follows streamed output', () => {
         expect(viewport.scrollTop).toBe(800);
     });
 
+    it('user keeps following through repeated streamed growth', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        for (const scrollHeight of [1_080, 1_160, 1_240, 1_320, 1_400]) {
+            setScrollHeight(viewport, scrollHeight);
+            triggerResize();
+            await settleLayout();
+            expect(viewport.scrollTop).toBe(scrollHeight - 400);
+        }
+
+        expect(scroller.getState().following).toBe(true);
+    });
+
+    it('user sees a pending footer stay outside the streamed reading viewport', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            footerHtml: '<div data-testid="pending-tail">Queued message</div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const content = wrapper.get('[data-slot="message-scroller-content"]')
+            .element as HTMLElement;
+        const footer = wrapper.get('[data-slot="message-scroller-footer"]');
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        stubRect(content, { top: 0, height: 500 });
+        stubRect(footer.element as HTMLElement, { top: 500, height: 0 });
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.contains(footer.element)).toBe(false);
+        const previousEvents = wrapper.emitted('contentResize')?.length ?? 0;
+        stubRect(footer.element as HTMLElement, { top: 500, height: 96 });
+        triggerResize();
+        await settleLayout();
+
+        expect(wrapper.emitted('contentResize')?.slice(previousEvents)).toEqual([[596]]);
+    });
+
     it('user sees a wrapped streamed line pinned before the next paint', async () => {
         const wrapper = mountScroller({ followOutput: true });
         const viewport = viewportOf(wrapper);
@@ -708,6 +803,7 @@ describe('user follows streamed output', () => {
         const scrollTo = stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 100;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
@@ -728,6 +824,7 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 100;
         viewport.dispatchEvent(new Event('scroll'));
         setScrollHeight(viewport, 1_200);
@@ -736,6 +833,56 @@ describe('user follows streamed output', () => {
 
         expect(viewport.scrollTop).toBe(100);
         expect(wrapper.emitted('followChange')).toContainEqual([false]);
+    });
+
+    it('user keeps following when virtualization compensates the position upward without a layout change', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        // A finished detail above collapses while the answer grows by the same
+        // amount, so the virtualizer keeps its anchor by moving the position up.
+        viewport.scrollTop = 480;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+        expect(viewport.scrollTop).toBe(600);
+
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(800);
+    });
+
+    it('user keeps following when a finished detail above the reply collapses', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 1_000,
+            scrollHeight: 1_400,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_200,
+            clientHeight: 400,
+        });
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(800);
     });
 
     it.each([1, 8, 20, 64])(
@@ -748,6 +895,7 @@ describe('user follows streamed output', () => {
             stubScrollTo(viewport);
             await settleLayout();
 
+            dragScrollbar(viewport);
             viewport.scrollTop -= distance;
             viewport.dispatchEvent(new Event('scroll'));
             expect(scroller.getState().following).toBe(false);
@@ -819,6 +967,103 @@ describe('user follows streamed output', () => {
 
         expect(scrollTo).not.toHaveBeenCalled();
         expect(viewport.scrollTop).toBe(590);
+    });
+
+    it('user scrolling a nested output region keeps following new conversation output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            slotHtml: '<div id="nested-output" style="overflow-y:auto"><p>Long output</p></div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const nestedOutput = wrapper.get<HTMLElement>('#nested-output').element;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        Object.defineProperties(nestedOutput, {
+            clientHeight: { configurable: true, value: 100 },
+            scrollHeight: { configurable: true, value: 300 },
+            scrollTop: { configurable: true, value: 100, writable: true },
+        });
+        const scrollTo = stubScrollTo(viewport);
+        await settleLayout();
+        scrollTo.mockClear();
+
+        nestedOutput.dispatchEvent(new WheelEvent('wheel', { deltaY: -20, bubbles: true }));
+        nestedOutput.scrollTop -= 20;
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
+    });
+
+    it('user moving a nested output region with the keyboard keeps following new conversation output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            slotHtml:
+                '<div id="nested-output" style="overflow-y:auto" tabindex="0">Long output</div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const nestedOutput = wrapper.get<HTMLElement>('#nested-output').element;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        Object.defineProperties(nestedOutput, {
+            clientHeight: { configurable: true, value: 100 },
+            scrollHeight: { configurable: true, value: 300 },
+            scrollTop: { configurable: true, value: 100, writable: true },
+        });
+        const scrollTo = stubScrollTo(viewport);
+        await settleLayout();
+        scrollTo.mockClear();
+
+        nestedOutput.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
+        );
+        nestedOutput.scrollTop -= 20;
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
+    });
+
+    it('user moving a nested output region by touch keeps following new conversation output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            slotHtml: '<div id="nested-output" style="overflow-y:auto">Long output</div>',
+        });
+        const viewport = viewportOf(wrapper);
+        const nestedOutput = wrapper.get<HTMLElement>('#nested-output').element;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        Object.defineProperties(nestedOutput, {
+            clientHeight: { configurable: true, value: 100 },
+            scrollHeight: { configurable: true, value: 300 },
+            scrollTop: { configurable: true, value: 100, writable: true },
+        });
+        const scrollTo = stubScrollTo(viewport);
+        await settleLayout();
+        scrollTo.mockClear();
+
+        nestedOutput.dispatchEvent(new Event('touchstart', { bubbles: true }));
+        nestedOutput.scrollTop -= 20;
+        nestedOutput.dispatchEvent(new Event('touchmove', { bubbles: true }));
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
     });
 
     it.each([1, 8])(
@@ -926,6 +1171,7 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 500;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
@@ -969,6 +1215,35 @@ describe('user follows streamed output', () => {
         expect(viewport.scrollTop).toBe(1_000);
     });
 
+    it('user keeps following when measured streamed growth is followed by browser compensation', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        // The layout observer can publish the new height before the browser or
+        // virtualizer dispatches the scroll compensation for that same growth.
+        setScrollHeight(viewport, 1_400);
+        scroller.recalculate();
+        viewport.scrollTop = 660;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+
+        setScrollHeight(viewport, 1_600);
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(1_200);
+    });
+
     it('user resumes following after returning to the live edge', async () => {
         const wrapper = mountScroller({ followOutput: true });
         const viewport = viewportOf(wrapper);
@@ -980,6 +1255,7 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
+        dragScrollbar(viewport);
         viewport.scrollTop = 100;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
@@ -990,6 +1266,37 @@ describe('user follows streamed output', () => {
 
         expect(wrapper.emitted('followChange')).toContainEqual([false]);
         expect(wrapper.emitted('followChange')).toContainEqual([true]);
+    });
+
+    it('user keeps following immediately after a scrollbar drag returns to the live edge', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        dragScrollbar(viewport);
+        viewport.scrollTop = 500;
+        viewport.dispatchEvent(new Event('scroll'));
+        expect(scroller.getState().following).toBe(false);
+
+        viewport.scrollTop = 600;
+        viewport.dispatchEvent(new Event('scroll'));
+        expect(scroller.getState().following).toBe(true);
+
+        // The virtualizer compensates for a detail above collapsing. The drag
+        // gesture that ended at the live edge must not pause follow again.
+        viewport.scrollTop = 480;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+        expect(viewport.scrollTop).toBe(600);
     });
 
     it('user is taken to the latest output when follow mode is enabled', async () => {

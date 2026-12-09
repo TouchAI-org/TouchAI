@@ -2,13 +2,15 @@ import { useTestPrivacyWindow } from '@tests/utils/privacyWindow';
 
 useTestPrivacyWindow();
 
-import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, toRaw } from 'vue';
 
 import type { SessionMessage } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
 import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
+
+enableAutoUnmount(afterEach);
 
 type OutputScrollBehavior = 'follow_output' | 'stay_position' | 'jump_to_top';
 
@@ -334,7 +336,7 @@ describe('user opens a conversation with the new message scroller', () => {
         });
     });
 
-    it('user can return to the latest message after reading older output', async () => {
+    it('user returns to the latest message by clicking after reading older output', async () => {
         const wrapper = mountPanel();
         await flushPromises();
         scrollerMock.isAtEnd.mockReturnValue(false);
@@ -357,9 +359,13 @@ describe('user opens a conversation with the new message scroller', () => {
         });
         await nextTick();
 
-        await wrapper.get('button[aria-label="Scroll to latest message"]').trigger('click');
+        const jump = wrapper.get('button[aria-label="Scroll to latest message"]');
+        expect(jump.attributes('aria-keyshortcuts')).toBe('Control+ArrowDown');
+        expect(jump.text()).toContain('↓');
+        await jump.trigger('click');
 
         expect(scrollerMock.scrollToEnd).toHaveBeenCalledWith('smooth');
         expect(wrapper.emitted('latestContentVisibilityChange')).toContainEqual([false]);
+        wrapper.unmount();
     });
 });

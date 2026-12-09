@@ -1,9 +1,10 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
-    <div data-run-process>
+    <div data-run-process :aria-busy="isStreaming">
         <div
-            class="group/run flex w-full min-w-0 cursor-pointer items-center gap-1 border-b border-border-subtle/50 font-serif text-message-meta leading-relaxed text-message-muted"
+            class="group/run flex w-full min-w-0 cursor-pointer items-center gap-1 border-b font-serif text-message-meta leading-relaxed text-message-muted"
+            :class="!isStreaming && canCollapse ? 'border-border-subtle/50' : 'border-transparent'"
             data-run-row
         >
             <button
@@ -16,7 +17,7 @@
                 @click="toggleExpanded"
             >
                 <span class="min-w-0 truncate" data-run-label data-no-i18n="true" translate="no">
-                    {{ label }}
+                    {{ statusText || label }}
                 </span>
                 <AppIcon
                     v-if="canCollapse"
@@ -41,7 +42,7 @@
             :data-run-answer-streaming="isAnswerStreaming || undefined"
             lazy
         >
-            <div :id="contentId" class="mt-2 grid gap-3" data-run-body>
+            <div :id="contentId" class="mt-2 grid gap-3 empty:mt-0" data-run-body>
                 <slot />
             </div>
         </MotionCollapse>
@@ -59,8 +60,9 @@
 
     const props = defineProps<{
         isStreaming: boolean;
-        isCompleted: boolean;
+        canCollapse: boolean;
         isAnswerStreaming?: boolean;
+        statusText?: string;
         startedAt?: number;
         endedAt?: number;
         /** Whole-turn duration recorded when the turn settled. */
@@ -70,10 +72,7 @@
     }>();
 
     const contentId = useId();
-    const canCollapse = computed(() =>
-        props.isStreaming ? props.isAnswerStreaming === true : props.isCompleted
-    );
-    const isExpanded = ref(!canCollapse.value);
+    const isExpanded = ref(!props.canCollapse);
     const now = useVisibleClock(() => props.isStreaming, 250);
     const finishedAt = ref<number | undefined>(props.endedAt);
 
@@ -133,23 +132,28 @@
     }
 
     function toggleExpanded() {
-        if (!canCollapse.value) {
+        if (!props.canCollapse) {
             return;
         }
         isExpanded.value = !isExpanded.value;
     }
 
-    watch(canCollapse, (collapsible) => {
-        isExpanded.value = !collapsible;
-    });
+    watch(
+        () => props.canCollapse,
+        (collapsible) => {
+            isExpanded.value = !collapsible;
+        }
+    );
 
     watch(
         () => props.isStreaming,
         (streaming, wasStreaming) => {
             if (streaming) {
                 finishedAt.value = undefined;
-            } else if (wasStreaming) {
-                finishedAt.value = Date.now();
+            } else {
+                if (wasStreaming) {
+                    finishedAt.value = Date.now();
+                }
             }
         },
         { immediate: true }

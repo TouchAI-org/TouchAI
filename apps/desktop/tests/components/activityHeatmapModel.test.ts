@@ -101,6 +101,22 @@ describe('user reads the activity heatmap', () => {
         }
     });
 
+    it('user keeps both edge month labels inside the final week', () => {
+        const start = Date.UTC(2025, 11, 7);
+        const days = Array.from({ length: 365 }, (_, index) => ({
+            date: toIso(start + index * 86_400_000),
+            count: 1,
+        }));
+        const model = buildModel(days, 1, undefined, monthName);
+
+        expect(model.months[0]).toMatchObject({ column: 0, align: 'start', label: '12' });
+        expect(model.months.at(-1)).toMatchObject({
+            column: model.weeks - 1,
+            align: 'end',
+            label: '12',
+        });
+    });
+
     it('user handles no data without dividing by zero', () => {
         const model = buildModel([], 1, undefined, monthName);
 

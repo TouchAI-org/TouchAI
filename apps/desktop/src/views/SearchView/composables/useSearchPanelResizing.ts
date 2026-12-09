@@ -42,9 +42,9 @@ export function useSearchPanelResizing(
         if (!options.panel.value || activeResizeCompletion) return;
 
         const startSize = options.beginResize();
-        // Client coordinates move with north/west resizing; screen coordinates do not.
-        const startX = event.screenX;
-        const startY = event.screenY;
+        // The host is stationary. Client deltas stay in one scale across monitors.
+        const startX = event.clientX;
+        const startY = event.clientY;
         const pointerId = event.pointerId;
         const captureTarget =
             event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
@@ -79,12 +79,12 @@ export function useSearchPanelResizing(
         const handlePointerMove = (moveEvent: PointerEvent) => {
             if (moveEvent.pointerId !== pointerId) return;
             moveEvent.preventDefault();
-            pendingPointer = { x: moveEvent.screenX, y: moveEvent.screenY };
+            pendingPointer = { x: moveEvent.clientX, y: moveEvent.clientY };
             wake?.();
         };
         const handlePointerUp = (upEvent: PointerEvent) => {
             if (upEvent.pointerId !== pointerId) return;
-            pendingPointer = { x: upEvent.screenX, y: upEvent.screenY };
+            pendingPointer = { x: upEvent.clientX, y: upEvent.clientY };
             finish('commit');
         };
         const handlePointerCancel = (cancelEvent: PointerEvent) => {
@@ -117,15 +117,18 @@ export function useSearchPanelResizing(
             let rollbackAttempted = false;
             try {
                 const currentWindow = searchWindow;
-                const [origin, scaleFactor, monitor] = await Promise.all([
+                const [origin, scaleFactor] = await Promise.all([
                     currentWindow.outerPosition(),
                     currentWindow.scaleFactor(),
-                    currentWindow.currentMonitor(),
                 ]);
+                const panel = options.panel.value!.getBoundingClientRect();
+                const monitor = await currentWindow.currentMonitor({
+                    x: origin.x + (panel.left + panel.width / 2) * scaleFactor,
+                    y: origin.y + (panel.top + panel.height / 2) * scaleFactor,
+                });
                 if (!monitor || !Number.isFinite(scaleFactor) || scaleFactor <= 0) {
                     throw new Error('Search window display geometry is unavailable');
                 }
-                const panel = options.panel.value!.getBoundingClientRect();
                 physicalOrigin = {
                     x: Math.round(
                         origin.x + (panel.left - SEARCH_WINDOW_VISUAL_OUTSET) * scaleFactor

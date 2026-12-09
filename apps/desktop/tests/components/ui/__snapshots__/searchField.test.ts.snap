@@ -1,0 +1,15 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user searches inside a popover > user sees a search field with the shared card surface 1`] = `
+[
+  "flex",
+  "font-serif",
+  "gap-2",
+  "items-center",
+  "min-w-0",
+  "px-3",
+  "py-2",
+  "rounded-control",
+  "transition-colors",
+]
+`;

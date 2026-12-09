@@ -2,14 +2,9 @@
 
 export type NavigationAlign = 'start' | 'center' | 'end';
 
-/** 一次跳转的期望落点。 */
-export interface NavigationTarget {
-    /** 目标消息 id。 */
-    id: string;
-    align: NavigationAlign;
-    /** 距容器边缘的留白（px）。 */
-    gap: number;
-}
+export type NavigationTarget =
+    | { messageId: string; align: NavigationAlign; gap: number }
+    | { replyKey: string };
 
 /** 允许的落点误差；小于该值不做写入，避免亚像素抖动被放大成持续重排。 */
 export const NAVIGATION_TOLERANCE_PX = 1;

@@ -191,7 +191,7 @@ describe('given an assistant restores a protected value in its reply', () => {
         await append(`${placeholder.slice(10)} 处理订单。`, true);
         const marker = wrapper.get('[data-testid="privacy-protected-text"]');
         expect(marker.text()).toBe(original);
-        expect(marker.classes()).toContain('decoration-subtle');
+        expect(marker.classes()).toContain('decoration-dashed');
         expect(wrapper.get('.touchai-markdown').text()).toBe(
             `已收到，我会联系 ${original} 处理订单。`
         );

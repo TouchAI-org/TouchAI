@@ -1,8 +1,10 @@
-import { mount } from '@vue/test-utils';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import AskUserQuestions from '@/views/SearchView/components/AskUser/AskUserQuestions.vue';
+
+enableAutoUnmount(afterEach);
 
 type AskUserQuestion = InstanceType<typeof AskUserQuestions>['$props']['questions'][number];
 
@@ -69,7 +71,7 @@ describe('when the user hovers over the option rows', () => {
         await nextTick();
 
         // The proximity hover paints a moving highlight behind the row under the pointer.
-        expect(wrapper.find('.bg-hover').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="ask-user-hover-highlight"]').exists()).toBe(true);
 
         wrapper.unmount();
     });
@@ -82,12 +84,12 @@ describe('when the user hovers over the option rows', () => {
         await rows.trigger('mousemove', { clientX: 10, clientY: 10 });
         await nextTick();
         await nextTick();
-        expect(wrapper.find('.bg-hover').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="ask-user-hover-highlight"]').exists()).toBe(true);
 
         await rows.trigger('mouseleave');
         await nextTick();
 
-        expect(wrapper.find('.bg-hover').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="ask-user-hover-highlight"]').exists()).toBe(false);
 
         wrapper.unmount();
     });
@@ -110,7 +112,7 @@ describe('when the free-text row is focused and empty', () => {
         await nextTick();
         await nextTick();
 
-        expect(wrapper.find('[key="other-input"], .ring-border').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="ask-user-input-highlight"]').exists()).toBe(true);
 
         wrapper.unmount();
     });
@@ -199,7 +201,7 @@ describe('when the user clicks the free-text row', () => {
         await nextTick();
 
         // A filled other-row shows an arrow that submits the free-text answer.
-        const arrow = otherRow.find('[role="button"]');
+        const arrow = otherRow.find('button');
         expect(arrow.exists()).toBe(true);
         await arrow.trigger('click');
         await nextTick();
@@ -223,7 +225,7 @@ describe('when the user clicks the free-text row', () => {
         await otherRow.trigger('click');
         await nextTick();
 
-        expect(otherRow.find('[role="button"]').exists()).toBe(false);
+        expect(otherRow.find('button').exists()).toBe(false);
 
         wrapper.unmount();
     });
@@ -453,7 +455,10 @@ describe('when the question cannot be skipped', () => {
             },
         ]);
 
-        expect(wrapper.find('.ask-footer-x').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="ask-user-continue"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.findAll('button').some((button) => /skip|跳过/i.test(button.text()))).toBe(
+            false
+        );
 
         wrapper.unmount();
     });

@@ -173,6 +173,7 @@ describe('user sees the activation shortcut they already use', () => {
         const wrapper = await mountSection();
 
         expect(fieldValue(wrapper)).toBe('Alt+Space');
+        expect(wrapper.text()).not.toContain('全局呼出快捷键');
     });
 
     it('user sees the field follow a shortcut changed elsewhere', async () => {

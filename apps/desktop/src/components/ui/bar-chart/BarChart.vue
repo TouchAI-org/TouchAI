@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
     /**
      * Stacked bar chart.
      *
@@ -60,12 +61,12 @@
     defineOptions({ name: 'BarChart' });
 
     const PALETTE = [
-        'rgb(63 63 70)',
-        'rgb(14 165 233)',
-        'rgb(16 185 129)',
-        'rgb(245 158 11)',
-        'rgb(139 92 246)',
-        'rgb(163 163 163)',
+        'var(--color-chart-1)',
+        'var(--color-chart-2)',
+        'var(--color-chart-3)',
+        'var(--color-chart-4)',
+        'var(--color-chart-5)',
+        'var(--color-chart-6)',
     ];
 
     function colorOf(series: Series, index: number): string {
@@ -231,14 +232,21 @@
         activeIndex.value === null ? null : (props.data[activeIndex.value] ?? null)
     );
 
-    /** Headline value: the hovered column total, or the mean when idle. */
-    const tooltipStyle = computed(() => {
-        if (activeIndex.value === null || props.data.length === 0) return {};
-        const ratio = (activeIndex.value + 0.5) / props.data.length;
-        // Flip to the left near the right edge so the tooltip is not clipped.
-        return ratio > 0.62
-            ? { right: `${(1 - ratio) * 100}%`, marginRight: '8px' }
-            : { left: `${ratio * 100}%`, marginLeft: '8px' };
+    const tooltipAnchor = computed(() => {
+        const index = activeIndex.value;
+        return {
+            contextElement: plotRef.value ?? undefined,
+            getBoundingClientRect: () => {
+                const rect = plotRef.value?.getBoundingClientRect();
+                const ratio = ((index ?? 0) + 0.5) / Math.max(1, props.data.length);
+                return new DOMRect(
+                    (rect?.left ?? 0) + ratio * (rect?.width ?? 0),
+                    rect?.top ?? 0,
+                    0,
+                    0
+                );
+            },
+        };
     });
 
     const labelIndexes = computed(() => fittingLabels(props.data.length, VIEW_WIDTH));
@@ -270,7 +278,7 @@
                     :style="{ backgroundColor: colorOf(line, index) }"
                     aria-hidden="true"
                 />
-                <span class="max-w-40 truncate text-neutral-600">{{ line.label }}</span>
+                <span class="max-w-40 truncate text-text-secondary">{{ line.label }}</span>
             </button>
         </div>
 
@@ -279,13 +287,13 @@
             class="flex items-center justify-center"
             :style="{ height: `${height}px` }"
         >
-            <span class="text-xs text-neutral-400">{{ emptyLabel }}</span>
+            <span class="text-xs text-text-tertiary">{{ emptyLabel }}</span>
         </div>
 
         <div v-else class="relative flex gap-2">
             <!-- 纵轴刻度放在图外，与折线图、构成环一致 -->
             <div
-                class="flex w-9 shrink-0 flex-col justify-between text-right text-3xs text-neutral-400 tabular-nums"
+                class="flex w-9 shrink-0 flex-col justify-between text-right text-3xs text-text-tertiary tabular-nums"
                 :style="{
                     height: `${height}px`,
                     paddingTop: `${PAD.top}px`,
@@ -325,7 +333,7 @@
                             :y1="yOf(tick)"
                             :y2="yOf(tick)"
                             stroke="currentColor"
-                            class="text-neutral-200/60"
+                            class="text-chart-grid"
                             stroke-width="1"
                         />
 
@@ -337,7 +345,7 @@
                             :width="slot"
                             :height="plotHeight"
                             fill="currentColor"
-                            class="text-neutral-900/[0.035]"
+                            class="text-chart-hover"
                             rx="4"
                         />
 
@@ -367,7 +375,7 @@
                                 :y1="yOf(average)"
                                 :y2="yOf(average)"
                                 stroke="currentColor"
-                                class="text-neutral-400"
+                                class="text-text-tertiary"
                                 stroke-width="1"
                                 stroke-dasharray="3 3"
                             />
@@ -375,7 +383,7 @@
                                 :x="VIEW_WIDTH - 2"
                                 :y="yOf(average) - 4"
                                 text-anchor="end"
-                                class="fill-neutral-400"
+                                class="fill-text-tertiary"
                                 font-size="9"
                             >
                                 {{ formatTick(average) }}
@@ -389,7 +397,7 @@
                             :y1="plotHeight"
                             :y2="plotHeight"
                             stroke="currentColor"
-                            class="text-neutral-300"
+                            class="text-text-tertiary"
                             stroke-width="1"
                         />
 
@@ -400,7 +408,7 @@
                             :x="slot * (index + 0.5)"
                             :y="height - PAD.top - 6"
                             text-anchor="middle"
-                            class="fill-neutral-400"
+                            class="fill-text-tertiary"
                             font-size="9"
                         >
                             {{ axisLabelOf(data[index]!) }}
@@ -410,40 +418,54 @@
             </div>
 
             <!-- tooltip：悬停列的明细 -->
-            <div
-                v-if="activeDatum"
-                class="pointer-events-none absolute top-0 z-10 min-w-36 rounded-control border border-neutral-200 bg-white px-3 py-2 text-xs shadow-sm"
-                :style="tooltipStyle"
-                data-testid="bar-chart-tooltip"
-            >
-                <div class="mb-1 text-caption font-medium text-neutral-900">
-                    {{ activeDatum.label }}
-                </div>
-                <div class="space-y-0.5">
-                    <div v-for="line in visible" :key="line.key" class="flex items-center gap-2">
-                        <span
-                            class="h-2 w-2 shrink-0 rounded-full"
-                            :style="{ backgroundColor: colorOf(line, series.indexOf(line)) }"
-                            aria-hidden="true"
-                        />
-                        <span class="min-w-0 flex-1 truncate text-neutral-600">
-                            {{ line.label }}
+            <Tooltip :open="Boolean(activeDatum)" @update:open="!$event && (activeIndex = null)">
+                <TooltipTrigger
+                    as="span"
+                    class="hidden"
+                    aria-hidden="true"
+                    :reference="tooltipAnchor"
+                />
+                <TooltipContent
+                    v-if="activeDatum"
+                    side="top"
+                    class="pointer-events-none"
+                    data-testid="bar-chart-tooltip"
+                >
+                    <div class="mb-1 text-caption font-medium text-text-heading">
+                        {{ activeDatum.label }}
+                    </div>
+                    <div class="space-y-0.5">
+                        <div
+                            v-for="line in visible"
+                            :key="line.key"
+                            class="flex items-center gap-2"
+                        >
+                            <span
+                                class="h-2 w-2 shrink-0 rounded-full"
+                                :style="{ backgroundColor: colorOf(line, series.indexOf(line)) }"
+                                aria-hidden="true"
+                            />
+                            <span class="min-w-0 flex-1 truncate text-text-secondary">
+                                {{ line.label }}
+                            </span>
+                            <span class="shrink-0 text-text-heading tabular-nums">
+                                {{ formatValue(activeDatum.values[line.key] ?? 0) }}
+                            </span>
+                        </div>
+                    </div>
+                    <div
+                        v-if="visible.length > 1"
+                        class="mt-1 flex items-center justify-between gap-2 border-t border-hairline pt-1 text-caption"
+                    >
+                        <span class="text-text-tertiary">
+                            {{ t('settings.usage.chart.total') }}
                         </span>
-                        <span class="shrink-0 text-neutral-900 tabular-nums">
-                            {{ formatValue(activeDatum.values[line.key] ?? 0) }}
+                        <span class="text-text-heading tabular-nums">
+                            {{ formatValue(activeIndex === null ? 0 : (totals[activeIndex] ?? 0)) }}
                         </span>
                     </div>
-                </div>
-                <div
-                    v-if="visible.length > 1"
-                    class="mt-1 flex items-center justify-between gap-2 border-t border-neutral-100 pt-1 text-caption"
-                >
-                    <span class="text-neutral-400">{{ t('settings.usage.chart.total') }}</span>
-                    <span class="text-neutral-900 tabular-nums">
-                        {{ formatValue(activeIndex === null ? 0 : (totals[activeIndex] ?? 0)) }}
-                    </span>
-                </div>
-            </div>
+                </TooltipContent>
+            </Tooltip>
         </div>
     </figure>
 </template>

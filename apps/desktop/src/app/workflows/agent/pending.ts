@@ -180,7 +180,6 @@ export function createPendingMessageDelivery(input: {
                         );
                         message.sourceMessageId = source.id;
                         message.timestamp = persisted.timestamp;
-                        message.precedingRunDurationMs = persisted.precedingRunDurationMs;
                     }
                     settled.add(message.id);
                 }

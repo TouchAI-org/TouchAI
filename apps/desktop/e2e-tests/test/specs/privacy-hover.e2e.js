@@ -176,6 +176,11 @@ async function readTooltipLayout(markerSelector = userMarkerSelector) {
                 focusVisible: marker.matches(':focus-visible'),
             },
             card: card.getBoundingClientRect().toJSON(),
+            toolbar: card.querySelector('.toolbar-fade-overlay').getBoundingClientRect().toJSON(),
+            composer: card
+                .querySelector('[data-testid="search-bar"]')
+                .getBoundingClientRect()
+                .toJSON(),
             viewport: { width: innerWidth, height: innerHeight },
             rowCount: tooltip.firstElementChild.children.length,
         };
@@ -193,7 +198,7 @@ function assertMarkerFrameless({ marker }) {
 }
 
 function assertTooltipFits(layout) {
-    const { tooltip, card } = layout;
+    const { tooltip, card, toolbar, composer } = layout;
     assertMarkerFrameless(layout);
     assertVisible(layout.rowCount === 2, 'The tooltip does not have exactly two compact rows.');
     assertVisible(layout.contentFits, 'The tooltip content overflows its floating surface.');
@@ -212,6 +217,10 @@ function assertTooltipFits(layout) {
     assertVisible(
         layout.underline.thickness > 0 && layout.underline.thickness < 1,
         'The annotation underline is not a hairline.'
+    );
+    assertVisible(
+        tooltip.top >= toolbar.bottom && tooltip.bottom <= composer.top,
+        `The privacy hint covers conversation controls: ${JSON.stringify({ tooltip, toolbar, composer })}`
     );
     assertVisible(
         tooltip.left >= card.left - 1 &&
@@ -239,17 +248,31 @@ async function readFocusOutlines(rootSelector = 'body') {
         );
         const outlines = [];
         async function settle(control) {
-            await Promise.all(control.getAnimations().map((animation) => animation.finished));
+            await Promise.all(
+                control.getAnimations({ subtree: true }).map((animation) => animation.finished)
+            );
+        }
+        function appearance(control) {
+            const style = getComputedStyle(control);
+            const label = control.querySelector('.settings-sidebar-nav-label') ?? control;
+            const thumb = control.querySelector('.t-toggle-thumb');
+            return [
+                style.backgroundColor,
+                style.backgroundImage,
+                style.color,
+                getComputedStyle(label).textDecorationLine,
+                thumb ? getComputedStyle(thumb).backgroundColor : null,
+            ];
         }
         for (const control of controls) {
             control.blur();
             await settle(control);
-            const restingStyle = getComputedStyle(control);
-            const restingColors = [restingStyle.backgroundColor, restingStyle.color];
+            const restingAppearance = appearance(control);
             control.focus({ preventScroll: true });
             if (document.activeElement !== control) continue;
             await settle(control);
             const style = getComputedStyle(control);
+            const focusedAppearance = appearance(control);
             outlines.push({
                 tag: control.tagName,
                 testId: control.getAttribute('data-testid'),
@@ -257,8 +280,11 @@ async function readFocusOutlines(rootSelector = 'body') {
                 outlineStyle: style.outlineStyle,
                 outlineColor: style.outlineColor,
                 focusVisible: control.matches(':focus-visible'),
-                colorsChanged:
-                    restingColors[0] !== style.backgroundColor || restingColors[1] !== style.color,
+                feedbackChanged: focusedAppearance.some(
+                    (value, index) => value !== restingAppearance[index]
+                ),
+                restingAppearance,
+                focusedAppearance,
             });
         }
         if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
@@ -380,6 +406,13 @@ describe('given a real protected request in the desktop conversation', () => {
         } finally {
             if (server) await new Promise((resolve) => server.close(resolve));
         }
+    });
+
+    afterEach(async () => {
+        await waitForE2eBridge();
+        await browser.execute(async () =>
+            window.__TAURI_INTERNALS__.invoke('plugin:window|hide', { label: 'settings' })
+        );
     });
 
     it('user hovers the actual masked value then sees short tags the sent placeholder and status in either language at normal and minimum width', async () => {
@@ -544,9 +577,10 @@ describe('given a real protected request in the desktop conversation', () => {
             'settings-window-minimize',
             'privacy-filter-enabled-toggle',
         ]) {
+            const control = settingsControls.find((item) => item.testId === testId);
             assertVisible(
-                settingsControls.find((control) => control.testId === testId)?.colorsChanged,
-                `Keyboard focus has no visible color feedback on ${testId}.`
+                control?.focusVisible && control.feedbackChanged,
+                `Keyboard focus has no visible feedback on ${testId}: ${JSON.stringify(settingsControls)}.`
             );
         }
         const select = await waitForTestIdDisplayed('privacy-protection-records-range');

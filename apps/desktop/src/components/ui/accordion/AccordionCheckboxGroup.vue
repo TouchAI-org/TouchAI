@@ -30,7 +30,7 @@
         :disabled="disabled"
         :aria-label="label"
         role="group"
-        class="text-compact text-text-strong"
+        class="text-compact text-text-heading"
         :class="appearance === 'row' ? '' : 'space-y-2'"
     >
         <div
@@ -55,7 +55,7 @@
                 <AccordionTrigger
                     :aria-label="label"
                     :data-testid="testId ? `${testId}-expand` : undefined"
-                    class="flex w-full cursor-pointer items-center gap-3 rounded-sm text-left text-text-strong outline-none focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center gap-3 rounded-control text-left text-text-heading outline-none focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
                     :class="
                         appearance === 'row'
                             ? 'justify-start'
@@ -74,20 +74,21 @@
                     </span>
                     <span
                         v-if="trailing"
-                        class="shrink-0 text-caption whitespace-nowrap text-text-strong tabular-nums"
+                        class="shrink-0 text-caption whitespace-nowrap text-text-heading tabular-nums"
                     >
                         {{ trailing }}
                     </span>
                     <AppIcon
-                        :name="open ? 'chevron-down' : 'chevron-right'"
-                        class="size-3.5 shrink-0 text-muted-foreground"
+                        name="chevron-right"
+                        class="t-rotate-indicator size-3.5 shrink-0 text-muted-foreground"
+                        :class="{ 'rotate-90': open }"
                         aria-hidden="true"
                     />
                 </AccordionTrigger>
             </AccordionHeader>
         </div>
-        <AccordionContent :class="appearance === 'row' ? 'pb-3' : 'settings-row-group'">
-            <slot />
+        <AccordionContent class="t-accordion" :inert="!open">
+            <div :class="appearance === 'row' ? 'pb-3' : 'settings-row-group'"><slot /></div>
         </AccordionContent>
     </AccordionItem>
 </template>

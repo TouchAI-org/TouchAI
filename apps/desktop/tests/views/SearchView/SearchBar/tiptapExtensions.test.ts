@@ -112,6 +112,29 @@ function docWithAttachmentTag() {
     };
 }
 
+function docWithImageAttachmentTag() {
+    return {
+        type: 'doc',
+        content: [
+            {
+                type: 'paragraph',
+                content: [
+                    {
+                        type: 'attachmentTag',
+                        attrs: {
+                            attachmentId: 'image-1',
+                            alias: 'A2',
+                            fileName: 'photo.png',
+                            fileType: 'image',
+                            preview: 'data:image/png;base64,abc',
+                        },
+                    },
+                ],
+            },
+        ],
+    };
+}
+
 function chipOf(editor: Editor) {
     return editor.view.dom.querySelector('[data-search-tag]') as HTMLElement;
 }
@@ -338,6 +361,28 @@ describe('when the user presses Backspace next to a chip', () => {
 
         expect(onTagRemoved).not.toHaveBeenCalled();
         expect(editor.state.doc.child(0).childCount).toBe(3);
+    });
+});
+
+describe('when the user works with an image attachment', () => {
+    it('user sees no close control in the editor or serialized HTML', () => {
+        const editor = createEditor(docWithImageAttachmentTag());
+
+        expect(editor.view.dom.querySelector('[data-attachment-tag]')).not.toBeNull();
+        expect(editor.view.dom.querySelector('[data-tag-close]')).toBeNull();
+        expect(editor.getHTML()).toContain('data-attachment-tag');
+        expect(editor.getHTML()).not.toContain('data-tag-close');
+    });
+
+    it('user gets the selected image deleted on Backspace and the removal reported', () => {
+        const onTagRemoved = vi.fn();
+        const editor = createEditor(docWithImageAttachmentTag(), { onTagRemoved });
+        selectNode(editor, 1);
+
+        press(editor, 'Backspace');
+
+        expect(onTagRemoved).toHaveBeenCalledWith('attachmentTag', 'image-1');
+        expect(editor.view.dom.querySelector('[data-attachment-tag]')).toBeNull();
     });
 });
 

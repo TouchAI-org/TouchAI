@@ -1,25 +1,38 @@
 <!--
   AskUserPanel - top-level shell for the unified "ask user" UI.
-  Placed in document flow between ConversationPanel and the input bar.
-  All three kinds (approval / confirm / question) feed through AskUserQuestions
-  so animations, proximity hover, focus, and keyboard routing are shared.
+  The composer anchors this shell over the conversation, like its result pickers.
+  Approvals use explicit actions; questions and confirmations retain their choice flow.
 -->
 
 <template>
     <AnimatePresence>
         <motion.div
-            v-if="current && mappedQuestions.length > 0"
+            v-if="current && (current.kind === 'approval' || mappedQuestions.length > 0)"
             :key="current.id"
             data-testid="ask-user-panel"
-            class="ask-user-panel w-full flex-shrink-0"
+            class="ask-user-panel w-full"
+            :class="floating ? 'overflow-hidden' : 'flex-shrink-0'"
             :initial="{ height: 0, opacity: 0 }"
             :animate="{ height: 'auto', opacity: 1 }"
             :exit="{ height: 0, opacity: 0, transition: transitions.quick }"
             :transition="transitions.fast"
         >
+            <AskUserApproval
+                v-if="current.kind === 'approval'"
+                :key="current.id"
+                :request="current.payload"
+                :request-id="current.id"
+                :created-at="current.createdAt"
+                :armed="approvalArmed"
+                :max-height="maxHeight"
+                @decide="handleApprovalDecision"
+            />
             <AskUserQuestions
-                ref="questionsBodyRef"
+                v-else
                 :questions="mappedQuestions"
+                :submit-on-select="current.kind === 'confirm'"
+                :floating="floating"
+                :max-height="maxHeight"
                 :answers="controlledAnswers"
                 @update:answers="controlledAnswers = $event"
                 @complete="handleComplete"
@@ -35,7 +48,7 @@
 
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
-    import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+    import { computed, onUnmounted, ref, watch } from 'vue';
 
     import type { AskUserAnswer as StoreAnswer } from '@/app/api/tools/decisions';
     import { t } from '@/i18n';
@@ -46,14 +59,24 @@
         useAskUserStore,
     } from '@/stores/askUser';
 
+    import AskUserApproval from './AskUserApproval.vue';
     import type { AskUserAnswer, AskUserQuestion } from './AskUserQuestions.vue';
     import AskUserQuestions from './AskUserQuestions.vue';
     const { transitions } = useMotion();
 
+    interface Props {
+        /** Float above the composer instead of taking a row below the conversation. */
+        floating?: boolean;
+        maxHeight?: number;
+    }
+
+    withDefaults(defineProps<Props>(), {
+        floating: false,
+        maxHeight: undefined,
+    });
+
     const store = useAskUserStore();
     const current = computed(() => store.current);
-
-    const questionsBodyRef = ref<InstanceType<typeof AskUserQuestions> | null>(null);
 
     // Controlled answers — used to inject "selected by arming delay" disabled state for approval.
     const controlledAnswers = ref<Record<string, AskUserAnswer>>({});
@@ -86,30 +109,7 @@
         const req = current.value;
         if (!req) return [];
 
-        if (req.kind === 'approval') {
-            const approval = (req as AskUserApprovalRequest).payload;
-            return [
-                {
-                    id: 'approval',
-                    title: approval.title || t('askUser.approval.fallbackTitle'),
-                    subtitle: approval.description?.trim() || approval.reason?.trim() || undefined,
-                    commandPreview: approval.command,
-                    layout: 'inline',
-                    skippable: false,
-                    options: [
-                        {
-                            id: 'approve',
-                            title: approval.approveLabel || t('askUser.approval.approve'),
-                            disabled: !approvalArmed.value,
-                        },
-                        {
-                            id: 'reject',
-                            title: approval.rejectLabel || t('askUser.approval.reject'),
-                        },
-                    ],
-                },
-            ];
-        }
+        if (req.kind === 'approval') return [];
 
         if (req.kind === 'confirm') {
             const opts = (req as AskUserConfirmRequest).options;
@@ -149,13 +149,7 @@
         const req = current.value;
         if (!req) return;
 
-        if (req.kind === 'approval') {
-            const ans = answers['approval'];
-            const approved = ans?.selectedIds.includes('approve') ?? false;
-            if (approved) store.approveCurrentApproval();
-            else store.rejectCurrentApproval();
-            return;
-        }
+        if (req.kind === 'approval') return;
 
         if (req.kind === 'confirm') {
             const ans = answers['confirm'];
@@ -192,6 +186,12 @@
         // and advances. Final completion is handled in handleComplete.
     }
 
+    function handleApprovalDecision(requestId: string, approved: boolean) {
+        if (current.value?.id !== requestId || (approved && !approvalArmed.value)) return;
+        if (approved) store.approveCurrentApproval();
+        else store.rejectCurrentApproval();
+    }
+
     function handleCancel(): void {
         const req = current.value;
         if (!req) return;
@@ -219,24 +219,9 @@
             } else {
                 approvalArmed.value = true;
             }
-            // Focus first row once mounted.
-            nextTick(() => {
-                nextTick(() => focusFirstRow());
-            });
         },
         { immediate: true }
     );
-
-    function focusFirstRow(): void {
-        const root = (questionsBodyRef.value as { rootRef?: HTMLElement } | null)?.rootRef;
-        if (!root) return;
-        const firstRow = root.querySelector('[data-proximity-index="0"]') as HTMLElement | null;
-        if (firstRow) {
-            firstRow.focus({ preventScroll: true });
-        } else {
-            root.focus({ preventScroll: true });
-        }
-    }
 
     onUnmounted(() => {
         clearArmTimer();

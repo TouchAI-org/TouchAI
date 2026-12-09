@@ -31,7 +31,11 @@ vi.mock('@composables/useAlert', () => ({
 }));
 
 vi.mock('@composables/useMotion', () => ({
-    useMotion: () => ({ reducedMotion: { value: true } }),
+    useMotion: () => ({
+        reducedMotion: { value: true },
+        windowVisible: { value: true },
+        duration: (milliseconds: number) => milliseconds,
+    }),
 }));
 
 vi.mock('@components/AppIcon.vue', () => ({
@@ -169,17 +173,28 @@ beforeEach(() => {
 });
 
 describe('user reads their model list', () => {
-    it('user sees a placeholder instead of the list while it is being refreshed', () => {
+    it('user sees the refresh control busy and animated while its models are loading', () => {
         const wrapper = mountList({ models: [model(1, 'gpt-5')], refreshing: true });
 
-        expect(wrapper.text()).toContain('刷新中');
+        const refresh = wrapper.get('[data-testid="settings-model-refresh"]');
+        expect(refresh.attributes('aria-busy')).toBe('true');
+        expect(refresh.element).toHaveProperty('disabled', true);
     });
 
-    it('user gets a plain refresh label when nothing is running', () => {
+    it('user gets icon-only refresh and add controls with accessible labels', () => {
         const wrapper = mountList({ models: [model(1, 'gpt-5')], refreshing: false });
 
-        expect(wrapper.text()).toContain('刷新');
-        expect(wrapper.text()).not.toContain('刷新中');
+        const refresh = wrapper.get('[data-testid="settings-model-refresh"]');
+        const add = wrapper.get('[data-testid="settings-model-add"]');
+
+        expect(refresh.text()).toBe('');
+        expect(add.text()).toBe('');
+        expect(refresh.attributes('aria-label')).toBe('从服务商刷新模型列表');
+        expect(add.attributes('aria-label')).toBe('添加模型');
+        expect(
+            refresh.findAll('[data-testid="app-icon"]').map((icon) => icon.attributes('data-name'))
+        ).toEqual(['refresh', 'loading']);
+        expect(add.get('[data-testid="app-icon"]').attributes('data-name')).toBe('plus');
     });
 
     it('user is invited to fetch models when the provider has none', () => {

@@ -2,18 +2,20 @@ import { emit } from '@tauri-apps/api/event';
 import { createUpdateClientBoundary } from '@tests/utils/updateClient';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { config } from '@vue/test-utils';
-import { flushPromises, mount, shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount, shallowMount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { h, onMounted, ref } from 'vue';
 
 import { AppEvent } from '@/app/api/settings/events';
 import { updatesApiKey } from '@/app/api/updates';
+import { tooltipBoundary } from '@/components/ui/tooltip/presentation';
 import SettingsWindowView from '@/views/SettingsView/index.vue';
 
 import { useTestPrivacyApi } from '../../utils/privacyApi';
 
 useTestPrivacyApi();
+enableAutoUnmount(afterEach);
 
 /*
  * 标题栏的窗口控制按钮现在包在 ui/Tooltip 里。reka-ui 的 TooltipContent 通过
@@ -45,6 +47,7 @@ const windowApiMock = vi.hoisted(() => ({
         minimize: vi.fn().mockResolvedValue(undefined),
         onResized: vi.fn().mockResolvedValue(() => undefined),
         startDragging: vi.fn().mockResolvedValue(undefined),
+        startResizeDragging: vi.fn().mockResolvedValue(undefined),
         unmaximize: vi.fn().mockResolvedValue(undefined),
     },
 }));
@@ -56,10 +59,6 @@ const sectionMountMocks = vi.hoisted(() => ({
 const updateServiceMock = vi.hoisted(() => ({
     checkNow: vi.fn().mockResolvedValue(true),
     checkAndOpenUpdates: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock('@composables/useScrollbarStabilizer', () => ({
-    useScrollbarStabilizer: vi.fn(),
 }));
 
 vi.mock('@components/AppIcon.vue', () => ({
@@ -109,7 +108,8 @@ vi.mock('@/views/SettingsView/components/AiServices/index.vue', () => ({
     __esModule: true,
     default: {
         name: 'SettingsAiServicesSection',
-        setup() {
+        props: ['modelSetupRequest'],
+        setup(props: { modelSetupRequest?: { target: string; id: number } | null }) {
             const targetVisible = ref(false);
             const modelFilter = ref('');
             onMounted(() => {
@@ -118,18 +118,26 @@ vi.mock('@/views/SettingsView/components/AiServices/index.vue', () => ({
                 };
             });
             return () =>
-                h('section', { 'data-testid': 'ai-services-view-stub' }, [
-                    h('input', {
-                        'data-testid': 'ai-services-model-filter',
-                        value: modelFilter.value,
-                        onInput: (event: Event) => {
-                            modelFilter.value = (event.target as HTMLInputElement).value;
-                        },
-                    }),
-                    targetVisible.value
-                        ? h('div', { 'data-settings-search-target': 'models' })
-                        : null,
-                ]);
+                h(
+                    'section',
+                    {
+                        'data-testid': 'ai-services-view-stub',
+                        'data-target': props.modelSetupRequest?.target,
+                        'data-request': props.modelSetupRequest?.id,
+                    },
+                    [
+                        h('input', {
+                            'data-testid': 'ai-services-model-filter',
+                            value: modelFilter.value,
+                            onInput: (event: Event) => {
+                                modelFilter.value = (event.target as HTMLInputElement).value;
+                            },
+                        }),
+                        targetVisible.value
+                            ? h('div', { 'data-settings-search-target': 'models' })
+                            : null,
+                    ]
+                );
         },
     },
 }));
@@ -231,13 +239,61 @@ describe('user opens the settings window', () => {
         windowApiMock.currentWindow.onResized.mockClear();
         windowApiMock.currentWindow.onResized.mockResolvedValue(() => undefined);
         windowApiMock.currentWindow.startDragging.mockClear();
+        windowApiMock.currentWindow.startResizeDragging.mockClear();
         windowApiMock.currentWindow.unmaximize.mockClear();
     });
 
     afterEach(async () => {
         await updatesBoundary.dispose();
+        delete document.documentElement.dataset.windowSurface;
         Reflect.deleteProperty(config.global.provide, updatesApiKey);
         vi.useRealTimers();
+    });
+
+    it.each(['models', 'default-model'])(
+        'user requests %s when settings is closed then opens the requested models section',
+        async (target) => {
+            const originalUrl = window.location.href;
+            window.history.replaceState(null, '', `#/settings?section=${target}`);
+            const wrapper = mount(SettingsWindowView, {
+                global: { stubs: { NavigationSidebar: navigationSidebarStub } },
+            });
+            try {
+                await flushPromises();
+                expect(
+                    wrapper.get('[data-testid="ai-services-view-stub"]').attributes('data-target')
+                ).toBe(target);
+            } finally {
+                wrapper.unmount();
+                window.history.replaceState(null, '', originalUrl);
+            }
+        }
+    );
+
+    it('user requests a model guide when settings is already open then navigates there and accepts later guidance again', async () => {
+        const wrapper = mount(SettingsWindowView, {
+            global: { stubs: { NavigationSidebar: navigationSidebarStub } },
+        });
+        try {
+            await flushPromises();
+            await emit(AppEvent.SETTINGS_SHOW_MODELS, 'default-model');
+            await flushPromises();
+            const first = wrapper
+                .get('[data-testid="ai-services-view-stub"]')
+                .attributes('data-request');
+            expect(
+                wrapper.get('[data-testid="ai-services-view-stub"]').attributes('data-target')
+            ).toBe('default-model');
+            wrapper.findComponent({ name: 'NavigationSidebar' }).vm.$emit('navigate', 'general');
+            await flushPromises();
+            await emit(AppEvent.SETTINGS_SHOW_MODELS, 'default-model');
+            await flushPromises();
+            expect(
+                wrapper.get('[data-testid="ai-services-view-stub"]').attributes('data-request')
+            ).not.toBe(first);
+        } finally {
+            wrapper.unmount();
+        }
     });
 
     it('user checks for updates each time a settings window mounts', async () => {
@@ -268,6 +324,10 @@ describe('user opens the settings window', () => {
     it('user sees the settings shell immediately without a full-window loading gate', async () => {
         const wrapper = mountSettingsWindow();
 
+        expect(wrapper.get('[data-testid="settings-view"]').attributes('data-window-surface')).toBe(
+            'settings'
+        );
+        expect(document.documentElement.dataset.windowSurface).toBe('settings');
         expect(wrapper.find('[data-testid="settings-loading-screen"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="settings-shell-frame"]').classes()).not.toContain(
             'opacity-0'
@@ -292,6 +352,31 @@ describe('user opens the settings window', () => {
         expect(wrapper.get('[data-testid="settings-content-shell"]').find('button').exists()).toBe(
             false
         );
+        expect(wrapper.get('.settings-scrollbar').attributes('data-scrollbar')).toBe('hidden');
+
+        wrapper.unmount();
+        expect(document.documentElement.dataset.windowSurface).toBeUndefined();
+    });
+
+    it('user given the settings window when inspecting a control in the body or a portal then its hint has room only below the title bar', async () => {
+        const wrapper = mountSettingsWindow();
+        document.body.append(wrapper.element);
+        const portaledTrigger = document.createElement('button');
+        document.body.append(portaledTrigger);
+        try {
+            const titleBar = wrapper.get('[data-testid="settings-window-titlebar"]').element;
+            const content = wrapper.get('[data-testid="settings-content-shell"]').element;
+            for (const trigger of [content, portaledTrigger] as HTMLElement[]) {
+                const boundary = tooltipBoundary(trigger);
+                expect(boundary).toBeDefined();
+                expect(boundary?.contains(content)).toBe(true);
+                expect(boundary?.contains(titleBar)).toBe(false);
+            }
+        } finally {
+            portaledTrigger.remove();
+            wrapper.unmount();
+            wrapper.element.remove();
+        }
     });
 
     it('user keeps working custom window controls above the settings content', async () => {
@@ -334,6 +419,39 @@ describe('user opens the settings window', () => {
         await content.trigger('mousedown', { button: 0, clientX: 400, clientY: 20 });
 
         expect(windowApiMock.currentWindow.startDragging).not.toHaveBeenCalled();
+    });
+
+    it('user resizes the settings window from the visible edges and corners', async () => {
+        const wrapper = mountSettingsWindow();
+
+        await vi.runAllTimersAsync();
+        await flushPromises();
+
+        const directions = [
+            ['north', 'North'],
+            ['north-east', 'NorthEast'],
+            ['east', 'East'],
+            ['south-east', 'SouthEast'],
+            ['south', 'South'],
+            ['south-west', 'SouthWest'],
+            ['west', 'West'],
+            ['north-west', 'NorthWest'],
+        ] as const;
+
+        expect(wrapper.findAll('[data-testid^="settings-resize-handle-"]')).toHaveLength(
+            directions.length
+        );
+
+        for (const [edge, direction] of directions) {
+            wrapper
+                .get(`[data-testid="settings-resize-handle-${edge}"]`)
+                .element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+            await flushPromises();
+
+            expect(windowApiMock.currentWindow.startResizeDragging).toHaveBeenLastCalledWith(
+                direction
+            );
+        }
     });
 
     it('user does not add an artificial delay before showing settings', async () => {
@@ -441,7 +559,7 @@ describe('user opens the settings window', () => {
     it('user returning to a section restores its position after async content resolves', async () => {
         const wrapper = mountSettingsWindow();
         await flushPromises();
-        const viewport = wrapper.get('.t-page').element as HTMLElement;
+        const viewport = wrapper.get('.settings-scrollbar').element as HTMLElement;
         let ready = true;
         Object.defineProperty(viewport, 'scrollHeight', { get: () => (ready ? 1200 : 100) });
         Object.defineProperty(viewport, 'clientHeight', { value: 100 });

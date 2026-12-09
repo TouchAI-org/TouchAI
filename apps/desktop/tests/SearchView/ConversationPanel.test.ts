@@ -16,10 +16,6 @@ vi.mock('@components/AppIcon.vue', () => ({
     default: { props: ['name'], template: '<span />' },
 }));
 
-vi.mock('@composables/useScrollbarStabilizer', () => ({
-    useScrollbarStabilizer: vi.fn(),
-}));
-
 vi.mock('@/stores/settings', async () => {
     const { ref } = await import('vue');
     return {
@@ -88,17 +84,6 @@ import MessageScroller from '@/components/ui/message-scroller/MessageScroller.vu
 import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
 
 describe('ConversationPanel intrinsic session measurement', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                observe() {}
-                disconnect() {}
-            }
-        );
-    });
-
     it('user opens a session with the conversation viewport bounded during measurement', () => {
         const wrapper = mount(ConversationPanel, {
             props: {
@@ -115,18 +100,29 @@ describe('ConversationPanel intrinsic session measurement', () => {
         expect(wrapper.get('[data-slot="message-scroller"] section').classes()).toContain('h-full');
         wrapper.unmount();
     });
+
+    it('user reads a message with hover content while the composer stays outside its collision boundary', () => {
+        const wrapper = mount(ConversationPanel, {
+            props: {
+                startDragging: vi.fn().mockResolvedValue(undefined),
+                messages: [],
+                isLoading: false,
+                error: null,
+                isPinned: false,
+                historyOpen: false,
+            },
+        });
+
+        expect(wrapper.get('[data-slot="reading-frame"]').attributes('data-tooltip-boundary')).toBe(
+            'conversation'
+        );
+        wrapper.unmount();
+    });
 });
 
 describe('ConversationPanel queued message reordering', () => {
-    it('user adds a priority message ahead of an existing queue and jumps to the new message', async () => {
+    it('user adds a priority message ahead of the queue at the end of the scrollable conversation without moving their reading position', async () => {
         scrollSettings.outputScrollBehavior = 'jump_to_top';
-        const bounds = vi
-            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-            .mockImplementation(function (this: HTMLElement) {
-                const messageId = this.getAttribute('data-message-id');
-                const top = messageId === 'priority-1' ? 300 : messageId === 'queue-1' ? 600 : 0;
-                return new DOMRect(0, top, 200, 100);
-            });
         const queueMessage = {
             id: 'queue-1',
             prompt: 'already queued',
@@ -168,6 +164,7 @@ describe('ConversationPanel queued message reordering', () => {
 
         try {
             await flushPromises();
+            expect(viewport.scrollTop).toBe(0);
             await wrapper.setProps({
                 pendingMessages: [
                     queueMessage,
@@ -181,10 +178,14 @@ describe('ConversationPanel queued message reordering', () => {
             });
             await flushPromises();
 
-            expect(viewport.scrollTop).toBe(288);
+            const priority = wrapper.get('[data-message-id="priority-1"]').element;
+            const queued = wrapper.get('[data-message-id="queue-1"]').element;
+            expect(viewport.contains(priority)).toBe(true);
+            expect(viewport.contains(queued)).toBe(true);
+            expect(wrapper.find('[data-slot="message-scroller-footer"]').exists()).toBe(false);
+            expect(viewport.scrollTop).toBe(0);
         } finally {
             wrapper.unmount();
-            bounds.mockRestore();
         }
     });
 

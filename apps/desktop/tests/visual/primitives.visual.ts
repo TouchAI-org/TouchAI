@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { prepareScreenshot } from './fixtures/screenshot-layout';
+
 /**
  * Visual tests for the component primitives.
  *
@@ -45,10 +47,13 @@ const PORTALLED_STORIES = new Set([
     'primitives-popover--open',
     'primitives-select--open',
     'primitives-dropdownmenu--open',
+    'settings-scope-dialog-body--open',
 ]);
 
 test.describe('user reviews component primitives', () => {
     test('user sees every primitive story rendered consistently', async ({ page, request }) => {
+        test.setTimeout(120_000);
+
         const index = await request.get('/index.json');
         expect(index.ok(), 'Storybook index.json must be reachable').toBe(true);
 
@@ -80,19 +85,42 @@ test.describe('user reviews component primitives', () => {
                     // selector appears captures a blank page.
                     await page.waitForSelector('#storybook-root > *', { state: 'attached' });
                     await page.waitForFunction(() => document.fonts.status === 'loaded');
-                    // Portalled content is positioned in a layout pass after mount, so a
-                    // screenshot immediately after `fonts.status` can catch it mid-place.
-                    await page.waitForTimeout(300);
+                    // Images can change a full-story screenshot's height after first paint.
+                    await page.evaluate(async () => {
+                        await Promise.all(
+                            Array.from(document.images, (image) => {
+                                // ProseMirror uses a source-less IMG for caret placement after atoms.
+                                if (
+                                    image.matches('.ProseMirror-separator:not([src]):not([srcset])')
+                                ) {
+                                    return;
+                                }
+                                image.loading = 'eager';
+                                return image.decode();
+                            })
+                        );
+                    });
 
                     const target = PORTALLED_STORIES.has(story.id)
                         ? page.locator('body')
                         : page.locator('#storybook-root');
 
+                    // Code enhancement finishes asynchronously after the story mounts.
+                    // Keep the viewport fixed while waiting: resizing changes native gutters
+                    // and the conversation's scroll position before the baseline capture.
+                    await expect(
+                        page.locator(
+                            '[data-markstream-code-block]:visible:not([data-markstream-enhanced="true"])'
+                        )
+                    ).toHaveCount(0);
+                    const screenshotOptions = await prepareScreenshot(target);
                     // Soft, so one moved baseline does not abort the loop and hide every later
                     // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull
                     // request with two regressions reported only the first — the second went
                     // unmentioned until the first was fixed.
-                    await expect.soft(target).toHaveScreenshot(`${story.id}.png`);
+                    await expect
+                        .soft(target)
+                        .toHaveScreenshot(`${story.id}.png`, screenshotOptions);
                 },
                 { timeout: 15_000 }
             );

@@ -67,7 +67,7 @@ describe('given privacy protection records stored on this device', () => {
         );
         expect(wrapper.text()).toContain('ready@example.test');
         await open.trigger('click');
-        expect(wrapper.text()).not.toContain('ready@example.test');
+        await expect.poll(() => wrapper.text()).not.toContain('ready@example.test');
     });
 
     it('user expands a record among many requests when showing more then twenty more cards append while the same record remains open', async () => {
@@ -160,7 +160,9 @@ describe('given privacy protection records stored on this device', () => {
         });
         await row.get('[data-testid="privacy-protection-record-open"]').trigger('click');
         await flushPromises();
-        expect(row.find('[data-testid="privacy-protection-details"]').exists()).toBe(false);
+        await expect
+            .poll(() => row.find('[data-testid="privacy-protection-details"]').exists())
+            .toBe(false);
         expect(document.body.textContent).not.toContain(original);
     });
 

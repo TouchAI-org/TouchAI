@@ -135,9 +135,14 @@ export function useContextMenu<T = void>(
         active = instance;
         document.body.appendChild(instance.container);
 
+        const origin =
+            event.target instanceof Element
+                ? event.target
+                : document.elementFromPoint?.(event.clientX, event.clientY);
         instance.app = createApp(ContextMenuVue, {
             x: event.clientX,
             y: event.clientY,
+            boundary: origin?.closest('[data-search-input-surface]'),
             items: resolveItems(),
             menuId: instance.id,
             onSelect: (key: string) => {

@@ -53,6 +53,7 @@ export default defineConfig({
         baseURL: 'http://127.0.0.1:6006',
         trace: 'retain-on-failure',
         deviceScaleFactor: 1,
+        launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
     },
     projects: [
         {

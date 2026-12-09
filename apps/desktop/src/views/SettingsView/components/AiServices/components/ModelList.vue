@@ -4,10 +4,11 @@
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
-    import { Input } from '@components/ui/input';
+    import RefreshButton from '@components/ui/button/RefreshButton.vue';
+    import { SearchField } from '@components/ui/search-field';
     import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
-    import { computed, ref } from 'vue';
+    import { computed, onDeactivated, ref, watch } from 'vue';
 
     import type { Model, ModelPatch, NewModel, Provider } from '@/app/api/models/administration';
     import { t, tp } from '@/i18n';
@@ -17,6 +18,7 @@
     interface Props {
         providerId: number;
         models: Model[];
+        addedModelId?: number | null;
         defaultModelId: number | null;
         provider: Provider | undefined;
         refreshing?: boolean;
@@ -148,6 +150,16 @@
     const showEditDialog = ref(false);
     const editingModel = ref<Model | null>(null);
     const searchQuery = ref('');
+    const defaultGuide = ref<{ modelId: number; sequence: number } | null>(null);
+    watch(
+        () => props.providerId,
+        () => {
+            defaultGuide.value = null;
+        }
+    );
+    onDeactivated(() => {
+        defaultGuide.value = null;
+    });
 
     // 计算 placeholder 文本
     const searchPlaceholder = computed(() => {
@@ -189,7 +201,13 @@
         });
     }
 
-    defineExpose({ scrollToDefaultModel });
+    function guideFirstModel(sequence: number) {
+        searchQuery.value = '';
+        const model = modelGroups.value[0]?.models[0];
+        defaultGuide.value = model ? { modelId: model.id, sequence } : null;
+    }
+
+    defineExpose({ scrollToDefaultModel, guideFirstModel });
 
     const startCreate = () => {
         isAddDialogMounted.value = true;
@@ -259,47 +277,38 @@
 <template>
     <div ref="listRootRef" class="scroll-mt-8 space-y-4 [overflow-anchor:none]">
         <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-5">
-                <h2 class="flex-shrink-0 text-reading font-medium text-neutral-950">
+            <div class="flex min-w-0 flex-1 items-center gap-5">
+                <h2 class="flex-shrink-0 text-reading font-medium text-text-heading">
                     {{ t('settings.ai.modelListTitle') }}
                 </h2>
 
-                <div class="relative flex-1">
-                    <AppIcon
-                        name="search"
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
-                    />
-                    <Input
-                        v-model="searchQuery"
-                        variant="filled"
-                        type="text"
-                        :placeholder="searchPlaceholder"
-                        class="w-full py-1.5 pr-3 pl-9"
-                    />
-                </div>
+                <SearchField
+                    v-model="searchQuery"
+                    variant="filled"
+                    :placeholder="searchPlaceholder"
+                    :aria-label="searchPlaceholder"
+                    class="h-9 min-w-0 flex-1"
+                />
             </div>
 
-            <div class="flex flex-shrink-0 gap-2">
-                <button
-                    class="flex-shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors"
-                    :class="{
-                        'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 hover:text-neutral-900':
-                            !refreshing,
-                        'cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-400':
-                            refreshing,
-                    }"
-                    :disabled="refreshing"
-                    :title="t('settings.ai.refreshModelsTitle')"
+            <div class="flex flex-shrink-0 gap-1">
+                <RefreshButton
+                    data-testid="settings-model-refresh"
+                    :label="
+                        refreshing
+                            ? t('settings.ai.refreshing')
+                            : t('settings.ai.refreshModelsTitle')
+                    "
+                    :loading="refreshing"
                     @click="handleRefresh"
+                />
+                <Button
+                    variant="ghost-neutral"
+                    data-testid="settings-model-add"
+                    :aria-label="t('settings.ai.addModelTitle')"
+                    @click="startCreate"
                 >
-                    <span v-if="refreshing" class="inline-flex items-center gap-1.5">
-                        <AppIcon name="refresh" class="h-4 w-4 animate-spin" />
-                        {{ t('settings.ai.refreshing') }}
-                    </span>
-                    <span v-else>{{ t('settings.ai.refresh') }}</span>
-                </button>
-                <Button variant="strong" class="flex-shrink-0 px-3 py-1.5" @click="startCreate">
-                    {{ t('settings.ai.addModelTitle') }}
+                    <AppIcon name="plus" class="h-4 w-4" />
                 </Button>
             </div>
         </div>
@@ -355,7 +364,9 @@
                 v-for="group in modelGroups"
                 :key="`${providerId}:${group.renderKey}`"
                 :group="group"
+                :added-model-id="addedModelId"
                 :default-model-id="defaultModelId"
+                :default-guide="defaultGuide"
                 @update="(id, data) => emit('update', id, data)"
                 @delete="(id) => emit('delete', id)"
                 @delete-group="handleDeleteGroup"

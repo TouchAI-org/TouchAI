@@ -415,7 +415,7 @@ describe('user changes a setting through the single owner', () => {
 
         bus.dropNotices = true;
         await owner.mutate('output_scroll_behavior', 'stay_position');
-        expect(window.getSnapshot().outputScrollBehavior).toBe('follow_output');
+        expect(window.getSnapshot().outputScrollBehavior).toBe('auto');
 
         bus.dropNotices = false;
         bus.focus('win-a');
@@ -710,7 +710,7 @@ describe('user changes a setting through the single owner', () => {
     it('user sees settings re-read from the authoritative database when the owner is focused', async () => {
         const owner = createOwner(createEffects());
         await owner.initialize();
-        expect(owner.getSnapshot().outputScrollBehavior).toBe('follow_output');
+        expect(owner.getSnapshot().outputScrollBehavior).toBe('auto');
 
         storage.values.set('output_scroll_behavior', 'stay_position');
         bus.focus('main');
@@ -733,7 +733,7 @@ describe('user changes a setting through the single owner', () => {
         bus.focus('win-a');
         await flush();
         expect(reopened.getHostEpoch()).not.toBe(firstEpoch);
-        expect(window.getSnapshot().outputScrollBehavior).toBe('follow_output');
+        expect(window.getSnapshot().outputScrollBehavior).toBe('auto');
 
         // Withhold the real request so only the (stale-epoch) injected reply can answer it.
         bus.dropRequests = true;
@@ -762,7 +762,7 @@ describe('user changes a setting through the single owner', () => {
 
         const result = await pending;
         expect(result.status).toBe('unknown');
-        expect(window.getSnapshot().outputScrollBehavior).toBe('follow_output');
+        expect(window.getSnapshot().outputScrollBehavior).toBe('auto');
     });
 
     it('user never gets a database write when the owner is disposed mid-native-effect', async () => {

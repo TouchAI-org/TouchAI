@@ -1,8 +1,10 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 
 import { RadioGroup, RadioOption } from '@/components/ui/radio-group';
+
+enableAutoUnmount(afterEach);
 
 function mountGroup() {
     return mount(
@@ -65,7 +67,7 @@ describe('given a set of mutually exclusive choices', () => {
         expect(view.text()).toContain('Delete all sessions');
         expect(view.text()).toContain('Messages are deleted too');
         const optionLabel = view.findAll('label')[0]!;
-        expect(optionLabel.classes()).toContain('text-text-strong');
+        expect(optionLabel.classes()).toContain('text-text-heading');
         expect(optionLabel.classes().sort()).toMatchSnapshot();
         expect(options[0]!.classes().sort()).toMatchSnapshot();
         view.unmount();
