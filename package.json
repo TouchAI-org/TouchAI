@@ -91,7 +91,9 @@
             "glob": "14.0.2",
             "minimatch": "11.0.4",
             "@esbuild-kit/core-utils>esbuild": "0.25.12",
-            "unifont>undici": "8.12.3"
+            "unifont>undici": "8.12.3",
+            "@ai-sdk/provider-utils@>=4.0.0-beta.10 <4.0.33": "4.0.57",
+            "prosemirror-view@1.44.1": "1.42.6"
         }
     },
     "lint-staged": {
