@@ -31,14 +31,14 @@ updates:
           interval: 'monthly'
       open-pull-requests-limit: 10
       ignore:
-          # #936: this release drops input needed for privacy scan overflow windows.
+          # #936: these releases drop input needed for privacy scan overflow windows.
           - dependency-name: 'tokenizers'
-            versions: ['0.23.2']
+            versions: ['=0.23.1', '=0.23.2']
           # #942: current WebView2 COM interfaces still use the 0.62 type family.
           - dependency-name: 'windows'
-            versions: ['0.101.0']
+            versions: ['=0.101.0']
           - dependency-name: 'windows-core'
-            versions: ['0.101.0']
+            versions: ['=0.100.0', '=0.101.0']
       groups:
           rust-desktop-shell:
               patterns:
