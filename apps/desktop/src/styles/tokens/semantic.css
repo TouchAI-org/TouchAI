@@ -13,48 +13,42 @@
  */
 
 @theme {
-    --color-skill-start: var(--color-logo-blue-start);
-    --color-skill-end: var(--color-logo-blue-end);
-    --color-skill-reference: var(--color-secondary-500);
+    --color-skill-start: var(--color-ui-500);
+    --color-skill-end: var(--color-ui-800);
+    --color-skill-reference: var(--color-text-primary);
     /* ── Canvas ──────────────────────────────────────────────────────────── */
     /*
      * The window background. `background-primary` is the historical name and is
      * kept because the body rule and several call sites already use it.
      */
-    --color-background-primary: rgba(251, 251, 246, 0.98);
-    --color-background: #fbfbf6;
-    --color-foreground: #4a4039;
+    --color-background-primary: var(--color-ui-50);
+    --color-background: var(--color-ui-50);
+    --color-foreground: var(--color-text-primary);
 
     /* ── Surfaces ────────────────────────────────────────────────────────── */
     /*
      * Roles over the interface neutral ladder in primitive.css. Every value here
      * is a var() reference, so retuning the palette is a primitive-layer edit and
      * a future dark theme only has to restate this block.
-     *
-     * The ladder is deliberately kept as nine distinct steps rather than
-     * collapsed: the hover steps differ by 1-3 RGB units and choosing one value is
-     * a visual decision that belongs in its own change, with before/after
-     * screenshots.
      */
-    --color-canvas: var(--color-ui-100);
+    --color-canvas: var(--color-ui-50);
     --color-canvas-sunken: var(--color-ui-200);
     --color-surface-raised: var(--color-ui-50);
-    --color-surface-floating: var(--color-white);
+    --color-surface-elevated: var(--color-ui-0);
+    --color-surface-floating: var(--color-ui-50);
     --color-metric-card: var(--color-ui-50);
-    --color-surface-sunken: var(--color-ui-400);
+    --color-metric-surface: var(--color-ui-100);
+    --color-surface-sunken: var(--color-ui-200);
     --color-surface-hover: var(--color-ui-300);
-    --color-surface-hover-soft: var(--color-ui-500);
-    --color-surface-active: var(--color-ui-600);
-    --color-surface-active-strong: var(--color-ui-800);
-    --color-surface-selected: var(--color-ui-700);
-    --color-settings-surface: var(--color-white);
-    --color-metric-surface: var(--color-neutral-50);
-    --color-privacy-mark: var(--color-annotation-100);
-    --color-metric-detail: var(--color-neutral-400);
-    --color-metric-warning: var(--color-amber-600);
-    --shadow-hover-preview: var(--shadow-preview-soft);
-    --shadow-preview-compact: var(--shadow-preview-outlined);
-    --container-tooltip-available: var(--reka-tooltip-content-available-width);
+    --color-surface-hover-soft: var(--color-ui-100);
+    --color-surface-active: var(--color-ui-300);
+    --color-surface-active-strong: var(--color-ui-500);
+    --color-surface-selected: var(--color-ui-400);
+    --color-surface-neutral-soft: var(--color-ui-gray-50);
+    --color-surface-neutral: var(--color-ui-gray-100);
+    --color-settings-surface: var(--color-ui-50);
+    --color-metric-detail: var(--color-text-tertiary);
+    --color-metric-warning: var(--color-warning-700);
 
     /*
      * `card`, `hover` and `active` were used in templates while no `@theme` entry
@@ -62,127 +56,302 @@
      * hand-wrote the matching classes, which meant they would silently stop
      * working once those components rendered outside `.ask-user-panel`.
      * Declaring them here is what makes the utilities real.
+     *
+     * AskUser keeps its own scoped override for `--card` (`transparent`), so the
+     * value below belongs to the content cards of the main window. Its shim is
+     * the remaining local theme layer to fold in; see design-system.md.
      */
-    --color-card: transparent;
-    --color-hover: rgba(107, 95, 84, 0.06);
-    --color-active: rgba(107, 95, 84, 0.12);
+    --color-card: var(--color-ui-50);
+    --color-hover: var(--color-surface-hover);
+    --color-active: var(--color-surface-selected);
 
-    --color-muted: #f4f4f2;
-    --color-muted-foreground: #737373;
+    --color-muted: var(--color-ui-200);
+    --color-muted-foreground: var(--color-text-tertiary);
 
     /* ── Text ────────────────────────────────────────────────────────────── */
 
-    --color-text-primary: #4a4039;
-    --color-text-strong: var(--color-black);
-    --color-text-neutral: var(--color-neutral-800);
-    --color-text-secondary: #6b5f54;
-    --color-text-tertiary: #968b7d;
-    --color-settings-text: var(--color-neutral-950);
+    --color-text-heading: var(--color-ink-800);
+    --color-text-primary: var(--color-ink-700);
+    --color-text-neutral: var(--color-text-primary);
+    --color-text-secondary: var(--color-ink-600);
+    --color-text-tertiary: var(--color-ink-500);
+    --color-settings-text: var(--color-text-heading);
     --color-text-inverse: var(--color-white);
-    --text-decoration-thickness-subtle: var(--stroke-hairline);
 
     /* ── Borders ─────────────────────────────────────────────────────────── */
 
-    --color-border: #e5e5e5;
-    --color-border-subtle: rgba(74, 64, 57, 0.12);
-    --color-border-strong: rgba(74, 64, 57, 0.28);
-    --color-border-selected: var(--color-logo-blue-start);
+    --color-border: var(--color-ui-500);
+    --color-border-subtle: color-mix(in srgb, var(--color-ink-800) 12%, transparent);
+    --color-border-strong: color-mix(in srgb, var(--color-ink-800) 28%, transparent);
     --color-window-border: var(--color-window-stroke);
-    --color-model-logo-border: var(--color-gray-300);
-    --color-model-logo-border-hover: var(--color-gray-400);
-    --color-ring: var(--color-primary-300);
+    --color-window-rim-top: color-mix(in srgb, var(--color-white) 60%, transparent);
+    --color-window-rim-middle: color-mix(in srgb, var(--color-white) 18%, transparent);
+    --color-window-rim-body: color-mix(in srgb, var(--color-white) 6%, transparent);
+    --color-window-rim-bottom: color-mix(in srgb, var(--color-white) 27%, transparent);
+    --color-model-logo-border: var(--color-border);
+    --color-model-logo-border-hover: var(--color-border-strong);
+    --color-model-logo-surround: var(--color-surface-selected);
+    --color-ring: var(--color-ui-800);
 
-    /*
-     * Focus ring. Deliberately blue rather than a step from the warm ramp: the
-     * surrounding palette is low-chroma warm grey, and a warm ring disappears
-     * against it. This value is the one that was hardcoded before.
-     */
-    --color-focus: #6b97ff;
+    --color-focus: var(--color-ink-500);
+    --color-focus-surface: var(--color-surface-selected);
+    --color-focus-tint: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+    --brightness-focus-image: var(--brightness-dimmed);
 
     /* ── Interactive ─────────────────────────────────────────────────────── */
 
-    --color-primary: var(--color-primary-700);
-    --color-primary-hover: var(--color-primary-600);
-    --color-danger-hover: var(--color-danger-700);
-    --color-secondary: var(--color-primary-100);
-    --color-accent: var(--color-primary-100);
+    --color-primary: var(--color-ink-700);
+    --color-secondary: var(--color-ui-50);
+    --color-accent: var(--color-ui-200);
+    --color-control: var(--color-ink-700);
+    --color-control-hover: var(--color-ink-800);
+    --color-control-foreground: var(--color-ui-50);
+    --color-control-disabled: var(--color-ui-600);
+    --color-control-danger: var(--color-error-600);
+    --color-control-danger-hover: var(--color-error-700);
+    --color-overlay: color-mix(in srgb, var(--color-ink-800) 40%, transparent);
 
     /* ── Markdown ────────────────────────────────────────────────────────── */
 
-    --color-markdown-body: var(--color-gray-600);
-    --color-markdown-heading: var(--color-gray-900);
-    --color-markdown-surface: rgba(253, 251, 253, 0.98);
-    --color-markdown-surface-soft: rgba(251, 249, 245, 0.98);
-    --color-markdown-surface-border: rgba(230, 224, 214, 0.9);
+    --color-markdown-body: var(--color-text-primary);
+    --color-markdown-heading: var(--color-text-heading);
+    --color-markdown-surface: var(--color-card);
+    --color-markdown-surface-soft: var(--color-card-sunken);
+    --color-markdown-surface-border: var(--color-border-subtle);
 
-    /* Conversation roles preserve the original message and action palette. */
-    --color-message-foreground: var(--color-gray-900);
-    --color-message-detail: var(--color-gray-700);
-    --color-message-muted: var(--color-gray-500);
+    /* A deeper tea surface separates messages from the light paper canvas. */
+    --color-message-bubble: var(--color-ui-400);
+    --radius-message-bubble: var(--radius-shell);
+    --radius-message-tail: var(--radius-xs);
+    --color-message-foreground: var(--color-text-primary);
+    --color-message-detail: var(--color-text-secondary);
+    --color-message-muted: var(--color-text-tertiary);
     --text-message-meta: calc(var(--text-reading) * 0.9);
-    --color-message-attachment: var(--color-white);
-    --color-message-border: var(--color-gray-200);
-    --color-message-selection: var(--color-primary-200);
-    --color-message-action: var(--color-gray-400);
-    --color-message-action-hover: var(--color-gray-600);
-    --color-message-action-surface: var(--color-gray-100);
-    --color-conversation-toolbar: var(--color-chrome-gray-400);
-    --color-conversation-toolbar-hover: color-mix(in srgb, var(--color-white) 92%, transparent);
-    --color-conversation-toolbar-hover-text: var(--color-chrome-gray-600);
-    --color-conversation-toolbar-pinned: color-mix(
-        in srgb,
-        var(--color-secondary) 90%,
-        var(--color-white)
-    );
-    --color-conversation-toolbar-pinned-hover: color-mix(
-        in srgb,
-        var(--color-secondary) 95%,
-        var(--color-white)
-    );
-    --color-conversation-toolbar-pinned-text: var(--color-primary-600);
-    --color-conversation-toolbar-pinned-border: color-mix(
-        in srgb,
-        var(--color-primary-200) 78%,
-        transparent
-    );
-    --shadow-conversation-toolbar: var(--shadow-control-soft);
-    --shadow-conversation-toolbar-pinned:
-        inset 0 0 0 1px var(--color-conversation-toolbar-pinned-border), var(--shadow-control-warm);
+    --color-message-attachment: var(--color-popover);
+    --color-image-preview-backdrop: color-mix(in srgb, var(--color-ink-800) 48%, transparent);
+    --color-image-preview-control-hover: color-mix(in srgb, var(--color-ink-800) 14%, transparent);
+    --blur-image-preview: 2px;
+    --color-image-thumbnail-overlay: color-mix(in srgb, var(--color-ink-800) 35%, transparent);
+    --color-message-border: var(--color-border);
+    --color-message-selection: var(--color-selection-bg);
+    --color-message-action: var(--color-text-tertiary);
+    --color-message-action-hover: var(--color-text-primary);
+    --color-message-action-surface: var(--color-surface-hover);
+    --color-message-queue-action: var(--color-gray-500);
+    /*
+     * ── Content surfaces (shadcn vocabulary) ─────────────────────────────
+     *
+     * `card`, `card-sunken`, `popover`, `row-*`, `highlight`, `code-*` and
+     * `status-*` are the names the main window composes from. Before this block
+     * each component spelled its surface out locally: four copies of
+     * `rgba(219, 213, 207, 0.95)`, radii of 0.65/0.72/0.75/1rem for the same
+     * kind of card, and a second cold-grey text scale inside tool cards.
+     *
+     * A component picks a role, never a value. Content and chrome share the
+     * warm charcoal text scale. White canvases and tea message surfaces share
+     * one neutral ladder with their hover and selected states.
+     */
+
+    /* Cards carry content: tool calls, code blocks, approvals, sources. */
+    --color-card-foreground: var(--color-text-primary);
+    --color-card-border: var(--color-hairline);
+    --color-card-hover: var(--color-ui-100);
+    --color-card-muted-foreground: var(--color-text-secondary);
+
+    /* Blocks nested inside a card: arguments, results, commands. */
+    --color-card-sunken: var(--color-ui-300);
+    --color-card-sunken-foreground: var(--color-text-primary);
+
+    /* Elevated panels: session history and the model picker. */
+    --color-popover: var(--color-ui-50);
+    --color-popover-foreground: var(--color-text-primary);
+
+    --color-notification: color-mix(in srgb, var(--color-popover) 80%, transparent);
+    --radius-notification: var(--radius-shell);
+    --blur-notification: calc(var(--spacing) * 4);
+    --container-notification: 32rem;
+
+    --color-tooltip: var(--color-surface-floating);
+    --color-tooltip-foreground: var(--color-text-heading);
+    --color-tooltip-border: var(--color-border-subtle);
+    --shadow-tooltip: var(--shadow-popover);
+    /* Above search overlays and the image viewer, within their native bounds. */
+    --z-tooltip: 11000;
+
+    /* Interactive rows, shared by every list inside a panel. */
+    --color-row-hover: var(--color-hover);
+    --color-row-active: var(--color-surface-active);
+    --color-row-selected: var(--color-active);
+
+    /* Search matches and `<mark>`: one highlight, not two. */
+    --color-highlight: var(--color-ui-300);
+    --color-highlight-foreground: var(--color-text-primary);
+    --color-highlight-border: var(--color-ui-800);
+
+    /* Monospace surfaces, shared by markdown code and tool output. */
+    --color-code-surface: var(--color-card);
+    --color-code-surface-strong: var(--color-card);
+    --color-code-border: color-mix(in srgb, var(--color-ink-800) 4%, transparent);
+    --color-code-foreground: var(--color-text-primary);
+    --color-code-muted-foreground: var(--color-text-secondary);
+    --color-code-hover: var(--color-card-sunken);
+
+    --color-link: var(--color-text-secondary);
+    --color-link-hover: var(--color-text-heading);
+    --color-link-underline: color-mix(in srgb, var(--color-link) 33%, transparent);
+
+    --color-file-icon-gray: var(--color-pierre-gray);
+    --color-file-icon-red: var(--color-pierre-red);
+    --color-file-icon-vermilion: var(--color-pierre-vermilion);
+    --color-file-icon-orange: var(--color-pierre-orange);
+    --color-file-icon-yellow: var(--color-pierre-yellow);
+    --color-file-icon-green: var(--color-pierre-green);
+    --color-file-icon-teal: var(--color-pierre-teal);
+    --color-file-icon-cyan: var(--color-pierre-cyan);
+    --color-file-icon-blue: var(--color-pierre-blue);
+    --color-file-icon-indigo: var(--color-pierre-indigo);
+    --color-file-icon-purple: var(--color-pierre-purple);
+    --color-file-icon-pink: var(--color-pierre-pink);
+    --color-file-icon-mauve: var(--color-pierre-mauve);
+
+    /*
+     * Status: one tone per state, used by pills, dots and inline status text.
+     * Tool cards used to invent their own blue/red/grey (`rgba(239, 246, 255)`,
+     * `rgb(154, 52, 18)`, ...), so "failed" looked different in three places.
+     */
+    --color-status-running: var(--color-info-700);
+    --color-status-running-surface: var(--color-info-50);
+    --color-status-success: var(--color-success-700);
+    --color-status-success-surface: var(--color-success-50);
+    --color-status-warning: var(--color-warning-700);
+    --color-status-warning-surface: var(--color-warning-50);
+    --color-status-danger: var(--color-error-700);
+    --color-status-danger-surface: var(--color-error-50);
+    --color-status-neutral: var(--color-text-secondary);
+    --color-status-neutral-surface: var(--color-card-sunken);
+
+    /* Content stays on the page; only floating controls and panels cast a shadow. */
+    --shadow-card: 0 0 transparent;
+    --shadow-attachment: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
+    --shadow-card-hover: var(--shadow-card);
+    --shadow-popover:
+        0 1px 3px color-mix(in srgb, var(--color-ink-800) 6%, transparent),
+        0 6px 16px -8px color-mix(in srgb, var(--color-ink-800) 18%, transparent);
+    --shadow-composer-panel:
+        0 -1px 3px color-mix(in srgb, var(--color-ink-800) 1.5%, transparent),
+        0 -4px 14px -6px color-mix(in srgb, var(--color-ink-800) 3%, transparent),
+        0 -10px 32px -12px color-mix(in srgb, var(--color-ink-800) 3.5%, transparent),
+        0 -18px 56px -20px color-mix(in srgb, var(--color-ink-800) 4%, transparent);
+    --shadow-floating-control: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
+    --shadow-hover-preview: var(--shadow-preview-soft);
+    --shadow-preview-compact: var(--shadow-preview-outlined);
+
+    /*
+     * Hairline separation. Content surfaces keep a 0.5px warm stroke so a tinted
+     * card on the cream canvas still has an edge, without reading as a boxed
+     * border. It is deliberately a real border, not an inset shadow: children
+     * that paint their own background would cover a shadow-drawn edge.
+     */
+    --color-hairline: color-mix(in srgb, var(--color-ink-800) 8%, transparent);
+    --shadow-hairline: inset 0 0 0 0.5px color-mix(in srgb, var(--color-hairline) 50%, transparent);
 
     /* ── Chrome ──────────────────────────────────────────────────────────── */
 
-    --color-selection-bg: var(--color-primary-100);
-    --color-selection-outline: var(--color-primary-300);
+    --color-selection-bg: var(--color-ui-600);
     /* Shared launcher results, controls, and keyboard hints. */
-    --color-search-surface: var(--color-white);
-    --color-search-floating-surface: color-mix(in srgb, var(--color-background) 95%, transparent);
+    --color-search-surface: var(--color-ui-paper);
+    --color-search-footer: var(--color-surface-neutral);
+    --color-search-floating-surface: color-mix(
+        in srgb,
+        var(--color-search-surface) 95%,
+        transparent
+    );
     --blur-search-floating: 1px;
-    --color-search-hover: var(--color-ui-100);
-    --color-search-selected: var(--color-ui-500);
-    --color-search-text: var(--color-gray-800);
-    --color-search-muted: var(--color-gray-500);
-    --color-search-border: var(--color-gray-200);
-    --color-search-control: var(--color-gray-600);
-    --color-search-loading-border: var(--color-gray-300);
-    --color-search-match: var(--color-primary-600);
-    --color-keycap: var(--color-ui-300);
-    --color-keycap-foreground: var(--color-gray-600);
-    --color-badge-surface: var(--color-white);
-    --color-badge-border: var(--color-neutral-300);
-    --color-badge-foreground: var(--color-neutral-600);
-    --color-scrollbar-thumb: var(--color-chrome-scrollbar);
-    --color-scrollbar-thumb-hover: var(--color-chrome-scrollbar-hover);
-    --color-overlay-fade: rgba(255, 255, 255, 0.95);
+    --color-search-hover: var(--color-row-hover);
+    --color-search-selected: var(--color-row-selected);
+    --color-search-text: var(--color-text-primary);
+    --color-search-caret: var(--color-text-secondary);
+    --color-search-placeholder: var(--color-ink-500);
+    --color-search-muted: var(--color-text-tertiary);
+    --color-search-border: var(--color-hairline);
+    --color-search-control: var(--color-text-secondary);
+    --color-conversation-composer: var(--color-search-surface);
+    --container-composer-overlay: 700px;
+    --color-message-rail-tick: color-mix(in srgb, var(--color-search-control) 22%, transparent);
+    --color-message-rail-visible: color-mix(in srgb, var(--color-search-control) 58%, transparent);
+    --color-search-loading-border: var(--color-border);
+    --color-search-match: var(--color-text-primary);
+    --color-keycap: var(--color-ui-200);
+    --color-keycap-foreground: var(--color-text-secondary);
+    --color-keycap-inverse: color-mix(
+        in srgb,
+        var(--color-text-inverse) 16%,
+        var(--color-text-primary)
+    );
+    --color-shortcut-surface: var(--color-surface-sunken);
+    --color-shortcut-keycap: var(--color-surface-hover);
+    --color-badge-surface: var(--color-ui-200);
+    --color-badge-border: var(--color-border);
+    --color-badge-foreground: var(--color-text-secondary);
+    --color-option-key-selected: var(--color-ink-700);
+    --color-option-key-selected-foreground: var(--color-ui-50);
+    /* Capability tags use unmixed palette colours for a clean tint and readable ink.
+     * A toggle chip that is on wears the same tint and steps one ramp stop darker on
+     * hover, so an enabled chip never becomes a second, darker control fill. */
+    --color-badge-blue: var(--color-blue-50);
+    --color-badge-blue-foreground: var(--color-blue-700);
+    --color-badge-blue-hover: var(--color-blue-100);
+    --color-badge-green: var(--color-green-50);
+    --color-badge-green-foreground: var(--color-green-700);
+    --color-badge-green-hover: var(--color-green-100);
+    --color-badge-purple: var(--color-purple-50);
+    --color-badge-purple-foreground: var(--color-purple-700);
+    --color-badge-purple-hover: var(--color-purple-100);
+    --color-badge-orange: var(--color-orange-50);
+    --color-badge-orange-foreground: var(--color-orange-700);
+    --color-badge-orange-hover: var(--color-orange-100);
+    --color-badge-indigo: var(--color-indigo-50);
+    --color-badge-indigo-foreground: var(--color-indigo-700);
+    --color-badge-indigo-hover: var(--color-indigo-100);
+    --shadow-badge: inset 0 0 0 0.5px color-mix(in srgb, currentColor 6%, transparent);
+    --color-scrollbar-thumb: var(--color-ink-600-a18);
+    --color-scrollbar-thumb-hover: var(--color-ink-600-a38);
+    --container-tooltip-available: var(--reka-tooltip-content-available-width);
+    --spacing-scrollbar-thumb: calc(var(--spacing) * 0.75);
+    --spacing-scrollbar-inset: var(--spacing);
+    --spacing-scrollbar-hit: calc(
+        var(--spacing-scrollbar-thumb) + var(--spacing-scrollbar-inset) * 2
+    );
 
-    --radius-window: var(--radius-sm);
+    --spacing-settings-titlebar: calc(var(--spacing) * 9);
+    --spacing-notification-titlebar-clearance: calc(var(--spacing) * 10);
+    --radius-window: var(--radius-shell);
 
     --shadow-window-stroke: var(--shadow-window-ring);
-    --shadow-window-ambient:
-        var(--shadow-window-halo), var(--shadow-window-mid), var(--shadow-window-far);
+    --shadow-window-ambient: var(--shadow-window-contact), var(--shadow-window-far);
 
     --shadow-window:
-        var(--shadow-window-ring), var(--shadow-window-halo), var(--shadow-window-mid),
-        var(--shadow-window-far);
+        var(--shadow-window-ring), var(--shadow-window-contact), var(--shadow-window-far);
+
+    --color-main-window-border: var(--color-main-window-stroke);
+    --shadow-main-window-stroke: inset 0 0 0 1px var(--color-main-window-border);
+    --shadow-main-window-ambient: var(--shadow-main-window-lift);
+
+    /* Data remains distinguishable; every chart shares the same categorical set. */
+    --color-chart-1: var(--color-ink-700);
+    --color-chart-2: var(--color-data-terracotta);
+    --color-chart-3: var(--color-data-olive);
+    --color-chart-4: var(--color-data-slate);
+    --color-chart-5: var(--color-data-ochre);
+    --color-chart-6: var(--color-data-clay);
+    --color-chart-other: var(--color-ui-800);
+    --color-chart-grid: var(--color-border);
+    --color-chart-hover: var(--color-surface-hover);
+    --color-chart-heat-empty: var(--color-ui-200);
+    --color-chart-heat-low: var(--color-ui-600);
+    --color-chart-heat-medium: var(--color-ui-800);
+    --color-chart-heat-high: var(--color-ink-400);
+    --color-chart-heat-peak: var(--color-ink-700);
 
     /*
      * ── Widget contract ───────────────────────────────────────────────────
@@ -191,20 +360,18 @@
      * fixed set of variables (documented in prompts/skills/widget/SKILL.md).
      * Twenty of them did not exist here, so the runtime
      * papered over the gap with hardcoded fallbacks in runtimeConstants.ts:
-     * a second text colour (#2c2c2a against the app's #4a4039), a different
+     * a separate text palette, a different
      * radius scale (8px where the app uses 10px), and a duplicate mono stack.
      *
-     * Declaring them here makes the contract real and lets the fallbacks shrink
-     * to genuine last resorts. Every value below is the one the fallback already
-     * used, so widgets render identically — they simply now inherit from the
-     * app's palette instead of from a copy of it.
+     * Declaring them here makes the contract real. Keep the last-resort values
+     * in runtimeConstants.ts in sync when a role's palette changes.
      *
      * These are aliases, not a second palette. New code should use the roles
      * above; this block exists for the widget contract's sake.
      */
 
-    --color-background-secondary: rgba(246, 243, 238, 0.98);
-    --color-background-tertiary: rgba(239, 235, 228, 0.96);
+    --color-background-secondary: var(--color-ui-200);
+    --color-background-tertiary: var(--color-ui-300);
     --color-background-info: var(--color-info-50);
     --color-background-danger: var(--color-error-50);
     --color-background-success: var(--color-success-50);
@@ -215,13 +382,13 @@
     --color-text-success: var(--color-success-800);
     --color-text-warning: var(--color-warning-800);
 
-    --color-border-primary: rgba(95, 94, 90, 0.4);
-    --color-border-secondary: rgba(95, 94, 90, 0.3);
-    --color-border-tertiary: rgba(95, 94, 90, 0.15);
-    --color-border-info: rgba(12, 68, 124, 0.35);
-    --color-border-danger: rgba(121, 31, 31, 0.35);
-    --color-border-success: rgba(39, 80, 10, 0.35);
-    --color-border-warning: rgba(99, 56, 6, 0.35);
+    --color-border-primary: var(--color-ui-800);
+    --color-border-secondary: var(--color-ui-500);
+    --color-border-tertiary: var(--color-ui-300);
+    --color-border-info: var(--color-info-900-a35);
+    --color-border-danger: var(--color-error-900-a35);
+    --color-border-success: var(--color-success-900-a35);
+    --color-border-warning: var(--color-warning-900-a35);
 }
 
 /*

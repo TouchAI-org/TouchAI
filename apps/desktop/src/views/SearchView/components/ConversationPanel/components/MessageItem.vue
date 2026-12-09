@@ -15,6 +15,7 @@
         v-else
         :message="message"
         @regenerate="(messageId: string) => emit('regenerate', messageId)"
+        @answer-phase-change="(messageId, reading) => emit('answerPhaseChange', messageId, reading)"
     />
 </template>
 
@@ -34,6 +35,7 @@
 
     const emit = defineEmits<{
         regenerate: [messageId: string];
+        answerPhaseChange: [messageId: string, reading: boolean];
         pendingAction: [action: 'sendNow' | 'edit' | 'remove' | 'cancelEdit', messageId: string];
     }>();
 </script>

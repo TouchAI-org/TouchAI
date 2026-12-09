@@ -128,9 +128,13 @@ describe('given queued messages belong to the injected main agent', () => {
                 .map((message) => message.content);
             expect(users).toEqual(['Initial prompt', 'Correct before output']);
             expect(
-                agent.sessionHistory.value
-                    .filter((message) => message.role === 'user')
-                    .map((message) => message.content)
+                agent.sessionHistory.value.flatMap((message) =>
+                    message.role === 'user'
+                        ? [message.content]
+                        : message.parts
+                              .filter((part) => part.type === 'user_message')
+                              .map((part) => part.content)
+                )
             ).toEqual(['Initial prompt', 'Correct before output']);
         } finally {
             channel.finish();

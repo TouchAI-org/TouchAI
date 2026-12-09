@@ -111,6 +111,7 @@ describe('calculateSearchOverlayPosition', () => {
         ).toEqual({
             left: 100,
             top: 32,
+            bottom: 408,
             side: 'top',
             requiredViewportHeight: null,
         });
@@ -152,6 +153,7 @@ describe('calculateSearchOverlayPosition', () => {
         ).toEqual({
             left: 80,
             top: 252,
+            bottom: 88,
             side: 'top',
             requiredViewportHeight: null,
         });

@@ -41,7 +41,7 @@
         if (props.depth === 2) return 'gap-3 py-2 pr-4 pl-16';
         if (props.depth === 1 || props.nested) return 'gap-3 py-2 pr-4 pl-11';
         if (props.density === 'flush') return 'gap-3 py-2';
-        if (props.density === 'compact') return 'gap-2.5 rounded-action px-2.5 py-2';
+        if (props.density === 'compact') return 'gap-2.5 rounded-control px-2.5 py-2';
         return 'gap-3 px-4 py-2';
     });
 </script>
@@ -49,7 +49,7 @@
 <template>
     <label
         :for="controlId"
-        class="flex items-center text-compact text-text-strong"
+        class="flex items-center text-compact text-text-heading"
         :class="[
             disabled ? 'cursor-default opacity-50' : 'cursor-pointer hover:bg-surface-hover',
             layoutClass,
@@ -82,7 +82,7 @@
         </span>
         <span
             v-if="trailing"
-            class="shrink-0 text-caption whitespace-nowrap text-text-strong tabular-nums"
+            class="shrink-0 text-caption whitespace-nowrap text-text-heading tabular-nums"
         >
             {{ trailing }}
         </span>

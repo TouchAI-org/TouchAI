@@ -200,6 +200,18 @@ describe('user picks an option from a custom dropdown', () => {
         wrapper.unmount();
     });
 
+    it('user sees a dropdown description wrap to at most three lines', async () => {
+        const wrapper = mountSelect();
+
+        await openList(wrapper);
+
+        const description = listOptions(wrapper)[0]!.findAll('span')[1]!;
+        expect(description.classes()).toContain('line-clamp-3');
+        expect(description.classes()).not.toContain('truncate');
+
+        wrapper.unmount();
+    });
+
     it('user sees the option logo next to its name', async () => {
         const wrapper = mountSelect();
 
@@ -217,8 +229,8 @@ describe('user picks an option from a custom dropdown', () => {
 
         await openList(wrapper);
 
-        expect(listOptions(wrapper)[0]!.classes()).toContain('bg-primary-50');
-        expect(listOptions(wrapper)[1]!.classes()).toContain('text-gray-900');
+        expect(listOptions(wrapper)[0]!.classes()).toContain('bg-row-selected');
+        expect(listOptions(wrapper)[1]!.classes()).toContain('text-text-heading');
 
         wrapper.unmount();
     });
@@ -494,14 +506,14 @@ describe('user gets a dropdown wired to their own attributes and test ids', () =
         wrapper.unmount();
     });
 
-    it('user sees the chevron rotate while the list is open', async () => {
+    it('user given a closed dropdown when opening it then receives the expanded trigger state', async () => {
         const wrapper = mountSelect();
 
-        expect(wrapper.html()).not.toContain('rotate-180');
+        expect(triggerOf(wrapper).attributes('aria-expanded')).toBe('false');
 
         await openList(wrapper);
 
-        expect(wrapper.html()).toContain('rotate-180');
+        expect(triggerOf(wrapper).attributes('aria-expanded')).toBe('true');
 
         wrapper.unmount();
     });

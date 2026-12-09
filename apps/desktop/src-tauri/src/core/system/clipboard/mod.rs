@@ -6,6 +6,7 @@ mod html;
 mod image;
 mod payload;
 mod runtime;
+mod write;
 
 pub use payload::ClipboardPayload;
 pub use runtime::ClipboardRuntime;

@@ -68,11 +68,17 @@ describe('user reads the usage dashboard', () => {
         expect(activity.text()).toContain('活跃时长');
         expect(activity.text()).toMatch(/188\s*小时\s*7\s*分/);
         expect(activity.text()).toContain('共 7 天');
-        expect(activity.attributes('title')).toContain('耗时之和');
+        expect(activity.attributes('aria-description')).toContain('耗时之和');
+        expect(activity.attributes('title')).toBeUndefined();
 
         const ttft = wrapper.get('[data-testid="settings-usage-metric-ttft"]');
         expect(ttft.text()).toContain('平均首字');
         expect(ttft.text()).toContain('850ms');
+        expect(ttft.attributes('title')).toBeUndefined();
+        expect(ttft.attributes('data-tooltip-state')).toBeUndefined();
+        const firstText = wrapper.get('[data-testid="settings-usage-metric-ttftP90"]');
+        expect(firstText.attributes('title')).toBeUndefined();
+        expect(firstText.attributes('data-tooltip-state')).toBeUndefined();
         expect(wrapper.find('[data-testid="settings-usage-metric-cacheRead"]').exists()).toBe(
             false
         );

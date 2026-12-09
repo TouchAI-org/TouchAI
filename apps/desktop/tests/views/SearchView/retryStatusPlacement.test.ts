@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionMessage } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
 import type { TaskViewSnapshot } from '@/modules/agent/contracts';
+import ConversationToolbar from '@/views/SearchView/components/ConversationPanel/components/ConversationToolbar.vue';
 import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
 
 const RETRY_TEXT = '重试中...(2/5)';
@@ -150,7 +151,7 @@ describe('user waits through an automatic retry', () => {
         await flushPromises();
 
         const pendingAnswer = wrapper.get(`[data-message-id="${pendingId}"]`);
-        expect(pendingAnswer.get('[data-request-status]').text()).toContain(RETRY_TEXT);
+        expect(pendingAnswer.get('[data-run-trigger]').text()).toContain(RETRY_TEXT);
         expect(pendingAnswer.text()).toContain('Step one');
         expect(wrapper.findAll('[data-message-role="assistant"]')).toHaveLength(1);
     });
@@ -162,7 +163,7 @@ describe('user waits through an automatic retry', () => {
         await flushPromises();
 
         const pendingAnswer = wrapper.get(`[data-message-id="${pendingId}"]`);
-        expect(pendingAnswer.get('[data-request-status]').text()).toContain(RETRY_TEXT);
+        expect(pendingAnswer.get('[data-run-trigger]').text()).toContain(RETRY_TEXT);
         expect(wrapper.text().split(RETRY_TEXT)).toHaveLength(2);
         // The abandoned attempt keeps its own answer row; only the pending one carries the status.
         expect(wrapper.findAll('[data-message-role="assistant"]')).toHaveLength(2);
@@ -175,6 +176,6 @@ describe('user waits through an automatic retry', () => {
         const wrapper = mountPanel(history);
         await flushPromises();
 
-        expect(wrapper.get('[data-slot="conversation-toolbar"]').text()).not.toContain(RETRY_TEXT);
+        expect(wrapper.getComponent(ConversationToolbar).text()).not.toContain(RETRY_TEXT);
     });
 });

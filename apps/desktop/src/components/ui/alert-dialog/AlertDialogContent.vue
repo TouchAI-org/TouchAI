@@ -44,7 +44,7 @@
             :class="
                 cn(
                     inSettingsShell ? 'absolute' : 'fixed',
-                    'pointer-events-auto inset-0 z-50 bg-black/40 backdrop-blur-sm',
+                    'pointer-events-auto inset-0 z-50 bg-overlay backdrop-blur-sm',
                     't-overlay',
                     props.overlayClass
                 )
@@ -63,6 +63,7 @@
                      */
                     inSettingsShell ? 'absolute' : 'fixed',
                     'pointer-events-auto inset-x-0 top-1/2 z-50 mx-auto grid max-h-[calc(100dvh-4rem)] w-full max-w-md -translate-y-1/2 overflow-y-auto',
+                    'hairline rounded-panel bg-popover p-6 text-popover-foreground shadow-popover',
                     't-modal',
                     props.class
                 )

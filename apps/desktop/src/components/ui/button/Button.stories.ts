@@ -45,6 +45,10 @@ export const Variants: Story = {
                     <Button size="icon" aria-label="Icon button">+</Button>
                     <Button size="icon-sm" aria-label="Small icon button">+</Button>
                 </div>
+                <div class="flex max-w-lg items-center justify-end gap-2">
+                    <Button variant="soft" size="pill">Cancel</Button>
+                    <Button variant="primary" size="pill">Allow</Button>
+                </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <Button disabled>Disabled</Button>
                     <Button variant="outline" disabled>Disabled outline</Button>

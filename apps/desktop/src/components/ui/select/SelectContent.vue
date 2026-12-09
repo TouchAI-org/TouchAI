@@ -54,14 +54,16 @@
             v-bind="contentProps"
             :class="
                 cn(
-                    'relative z-50 min-w-[8rem] overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-gray-900 shadow-lg',
+                    'hairline relative z-50 flex max-h-[var(--reka-select-content-available-height)] min-w-32 flex-col overflow-hidden rounded-panel bg-popover p-1.5 font-serif text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )
             "
         >
             <SelectViewport
-                class="max-h-[var(--reka-select-content-available-height)] overflow-y-auto p-0"
+                class="flex min-h-0 flex-col gap-1 [&>*]:shrink-0"
+                data-scrollbar="hidden"
+                data-dropdown-list
             >
                 <slot />
             </SelectViewport>

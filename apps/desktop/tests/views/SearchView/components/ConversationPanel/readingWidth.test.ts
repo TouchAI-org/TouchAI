@@ -57,7 +57,8 @@ describe('user reads a conversation with adjustable margins', () => {
             await pointer(handle.element, 'pointerdown', start);
             await pointer(handle.element, 'pointermove', { ...start, clientX: 500 + delta });
             expect(handle.attributes('aria-valuenow')).toBe('1200');
-            expect(column.text()).toContain('1200 px');
+            expect(handle.attributes('aria-valuetext')).toBe('1200 px');
+            expect(column.text()).not.toContain('1200 px');
             expect(column.emitted('commit')).toBeUndefined();
             await pointer(handle.element, 'pointerup', { ...start, clientX: 500 + delta });
             expect(column.emitted('commit')).toEqual([[1200]]);

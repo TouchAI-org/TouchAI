@@ -291,6 +291,12 @@ describe('user works with app windows', () => {
             payload: undefined,
         },
         {
+            name: 'user has no default when opening model settings then requests the default model guide',
+            call: () => windowCommands.openSettingsWindow('default-model'),
+            cmd: 'open_settings_window',
+            payload: { target: 'default-model' },
+        },
+        {
             name: 'user closes the tray menu',
             call: () => windowCommands.closeTrayMenu(),
             cmd: 'close_tray_menu',

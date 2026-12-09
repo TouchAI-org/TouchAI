@@ -7,6 +7,7 @@
     import ModelLogo from '@components/ModelLogo.vue';
     import SearchableSelect from '@components/SearchableSelect.vue';
     import { Button } from '@components/ui/button';
+    import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
     import type { SortableEvent } from 'vue-draggable-plus';
     import { VueDraggable } from 'vue-draggable-plus';
@@ -52,6 +53,7 @@
     }
 
     const props = defineProps<Props>();
+    const { transitions } = useMotion();
     const emit = defineEmits<Emits>();
 
     const availableModels = ref<ModelOption[]>([]);
@@ -433,13 +435,13 @@
     <div class="space-y-5">
         <div class="space-y-4">
             <div class="flex items-center justify-between gap-4">
-                <h4 class="text-sm font-semibold text-neutral-950">
+                <h4 class="text-sm font-semibold text-text-heading">
                     {{ t('settings.builtInTools.upgradeModel.title') }}
                 </h4>
 
                 <button
                     type="button"
-                    class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="loading || !nextAppendEntry"
                     :aria-label="t('settings.builtInTools.upgradeModel.addModel')"
                     @click="addModel"
@@ -449,7 +451,7 @@
             </div>
 
             <div v-if="chainRows.length === 0" class="mt-4">
-                <p v-if="loading" class="py-4 text-center text-sm text-neutral-500">
+                <p v-if="loading" class="py-4 text-center text-sm text-text-tertiary">
                     {{ t('settings.builtInTools.upgradeModel.loadingModels') }}
                 </p>
                 <EmptyState
@@ -477,7 +479,7 @@
                 class="mt-4 space-y-3"
                 handle=".upgrade-model-drag-handle"
                 draggable=".upgrade-model-chain-card"
-                :animation="180"
+                :animation="transitions.quick.duration * 1000"
                 :disabled="loading || chainRows.length < 2"
                 :force-fallback="true"
                 :fallback-on-body="true"
@@ -493,7 +495,7 @@
                     v-for="row in chainRows"
                     :key="row.uid"
                     :data-row-uid="row.uid"
-                    class="upgrade-model-chain-card rounded-lg border border-neutral-200 bg-neutral-50/70 p-3 transition-colors"
+                    class="upgrade-model-chain-card rounded-card border border-border bg-surface-sunken p-3 transition-colors"
                     :class="
                         draggingRowUid === row.uid
                             ? 'upgrade-model-chain-card--source-dragging'
@@ -503,7 +505,7 @@
                     <div class="flex min-w-0 items-center gap-3">
                         <button
                             type="button"
-                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-400 transition-colors hover:border-neutral-300 hover:text-neutral-700"
+                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
                             :class="
                                 loading || chainRows.length < 2
                                     ? 'cursor-default opacity-50'
@@ -538,13 +540,13 @@
                                             :alt="
                                                 option?.providerName || option?.label || 'provider'
                                             "
-                                            class="h-5 w-5 flex-shrink-0 rounded object-contain"
+                                            class="h-5 w-5 flex-shrink-0 rounded-xs object-contain"
                                             data-no-i18n="true"
                                             translate="no"
                                         />
                                         <div
                                             v-else
-                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-neutral-100 text-2xs font-semibold text-neutral-500"
+                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-2xs font-semibold text-text-tertiary"
                                             data-no-i18n="true"
                                             translate="no"
                                         >
@@ -570,13 +572,13 @@
                                             v-if="resolveProviderLogoPath(option.providerLogo)"
                                             :src="resolveProviderLogoPath(option.providerLogo)"
                                             :alt="option.providerName || option.label"
-                                            class="h-5 w-5 flex-shrink-0 rounded object-contain"
+                                            class="h-5 w-5 flex-shrink-0 rounded-xs object-contain"
                                             data-no-i18n="true"
                                             translate="no"
                                         />
                                         <div
                                             v-else
-                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-neutral-100 text-2xs font-semibold text-neutral-500"
+                                            class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-2xs font-semibold text-text-tertiary"
                                             data-no-i18n="true"
                                             translate="no"
                                         >
@@ -592,7 +594,7 @@
                                             </div>
                                             <div
                                                 v-if="option.description"
-                                                class="mt-0.5 truncate text-xs text-neutral-500"
+                                                class="mt-0.5 truncate text-xs text-text-tertiary"
                                                 data-no-i18n="true"
                                                 translate="no"
                                             >
@@ -675,7 +677,7 @@
                                                 />
                                                 <div
                                                     v-else-if="option.description"
-                                                    class="truncate text-xs text-neutral-500"
+                                                    class="truncate text-xs text-text-tertiary"
                                                     data-no-i18n="true"
                                                     translate="no"
                                                 >
@@ -690,7 +692,7 @@
 
                         <button
                             type="button"
-                            class="flex-shrink-0 text-neutral-400 transition-colors hover:text-red-600"
+                            class="flex-shrink-0 text-text-tertiary transition-colors hover:text-status-danger"
                             :aria-label="t('settings.builtInTools.upgradeModel.removeModel')"
                             @click="removeModel(row.uid)"
                         >
@@ -709,8 +711,8 @@
     }
 
     .upgrade-model-chain-card--source-dragging {
-        background: rgb(245 245 244) !important;
-        border-color: rgb(214 211 209) !important;
+        background: var(--color-surface-active) !important;
+        border-color: var(--color-border) !important;
         box-shadow: none !important;
     }
 
@@ -719,27 +721,27 @@
     }
 
     .upgrade-model-sortable-fallback {
-        background: #fff !important;
-        border-color: rgb(168 162 158) !important;
-        box-shadow: 0 18px 42px rgb(107 95 84 / 14%);
+        background: var(--color-popover) !important;
+        border-color: var(--color-border-strong) !important;
+        box-shadow: var(--shadow-popover);
     }
 
     .upgrade-model-sortable-ghost {
         opacity: 1;
-        background: rgb(245 245 244) !important;
-        border-color: rgb(214 211 209) !important;
+        background: var(--color-surface-active) !important;
+        border-color: var(--color-border) !important;
         box-shadow: none !important;
     }
 
     .upgrade-model-sortable-chosen {
-        background: rgb(245 245 244) !important;
-        border-color: rgb(168 162 158) !important;
-        box-shadow: 0 10px 24px rgb(107 95 84 / 10%);
+        background: var(--color-surface-active) !important;
+        border-color: var(--color-border-strong) !important;
+        box-shadow: var(--shadow-popover);
     }
 
     .upgrade-model-sortable-drag {
-        background: #fff !important;
-        border-color: rgb(168 162 158) !important;
-        box-shadow: 0 18px 42px rgb(107 95 84 / 14%);
+        background: var(--color-popover) !important;
+        border-color: var(--color-border-strong) !important;
+        box-shadow: var(--shadow-popover);
     }
 </style>

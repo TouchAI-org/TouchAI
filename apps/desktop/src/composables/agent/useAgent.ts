@@ -10,6 +10,7 @@ import type {
     PendingUserMessageDelivery,
     PendingUserMessageInput,
     SessionInformation as LoadedSessionInfo,
+    SessionMessage,
 } from '@/app/api/agent';
 import { useAgentApi } from '@/app/api/agent';
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
@@ -45,6 +46,8 @@ function isCancelledError(requestError: Error): boolean {
 export function useAgent(options: UseAiRequestOptions = {}) {
     const agent = useAgentApi();
     const isStartingTask = ref(false);
+    const modelSetupMessageId = ref<string | null>(null);
+    let modelSetupPrompt: SessionMessage | null = null;
 
     const {
         isLoading: isTaskLoading,
@@ -120,6 +123,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         // 页面一旦切会话、清空或卸载，旧请求后续即使完成，
         // 也不应该再驱动当前页面的 onComplete / onError 链路。
         requestId += 1;
+        modelSetupMessageId.value = null;
+        modelSetupPrompt = null;
         abortTaskStartPending();
     }
 
@@ -205,7 +210,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         attachments: Index[] = [],
         inputSnapshot?: InputHistorySnapshot,
         modelId?: string,
-        providerId?: number
+        providerId?: number,
+        userMessageId?: string
     ) {
         if (!prompt.trim() && attachments.length === 0 && !inputSnapshot?.skills?.length) {
             error.value = new Error(t('search.error.promptEmpty'));
@@ -217,6 +223,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         let startedTaskId: string | null = null;
 
         error.value = null;
+        modelSetupMessageId.value = null;
+        modelSetupPrompt = null;
         response.value = '';
         reasoning.value = '';
         markTaskStartPending(currentRequestId, startAbortController);
@@ -224,6 +232,7 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         try {
             const startedTask = await agent.startTask({
                 prompt,
+                userMessageId,
                 sessionId: currentSessionId.value ?? undefined,
                 modelId,
                 providerId,
@@ -268,6 +277,18 @@ export function useAgent(options: UseAiRequestOptions = {}) {
                     ? new Error(requestError.getDisplayMessage())
                     : requestError;
 
+            // Model selection fails before a turn is persisted. Reusing this
+            // presentation ID continues that question without duplicating it.
+            if (requestError instanceof AiError && requestError.is(AiErrorCode.NO_ACTIVE_MODEL)) {
+                const history = sessionHistory.value;
+                const reply = history[history.length - 1];
+                const prompt = [...history].reverse().find((message) => message.role === 'user');
+                if (reply?.isError && prompt && !prompt.sourceMessageId) {
+                    modelSetupMessageId.value = reply.id;
+                    modelSetupPrompt = prompt;
+                }
+            }
+
             const isEmptyResponse =
                 requestError instanceof AiError && requestError.is(AiErrorCode.EMPTY_RESPONSE);
             const displayMessage = AiError.getDisplayMessage(requestError);
@@ -289,6 +310,19 @@ export function useAgent(options: UseAiRequestOptions = {}) {
 
             options.onError?.(requestError);
         }
+    }
+
+    async function retryModelSetup(model?: { modelId: string; providerId: number }) {
+        const prompt = modelSetupPrompt;
+        if (!prompt || isLoading.value || !modelSetupMessageId.value) return;
+        await sendRequest(
+            prompt.content,
+            prompt.attachments,
+            prompt.inputSnapshot,
+            model?.modelId,
+            model?.providerId,
+            prompt.id
+        );
     }
 
     /**
@@ -500,6 +534,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         hasError,
         hasResponse,
         sendRequest,
+        modelSetupMessageId,
+        retryModelSetup,
         reset,
         cancel,
         openSession,

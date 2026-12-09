@@ -42,9 +42,10 @@
         <DropdownMenuContent
             v-bind="forwardedWithAttrs"
             :data-context-menu-id="props.dataContextMenuId"
+            data-dropdown-list
             :class="
                 cn(
-                    'z-50 min-w-[160px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg',
+                    'hairline z-50 min-w-40 rounded-panel bg-popover py-1 text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )

@@ -43,7 +43,7 @@ describe('given an ordinary preference API beside separate tool administration',
                 });
                 expect(
                     await fixture.client.settings.readEffectiveValue('output_scroll_behavior')
-                ).toBe('follow_output');
+                ).toBe('auto');
                 expect(
                     fixture.window.toolSettings!.getSearchSettings().providers.brave.apiKey
                 ).toBe('private-tool-credential');

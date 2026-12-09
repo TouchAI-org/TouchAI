@@ -6,9 +6,10 @@ import { createWidgetSandboxDocument } from '@/components/widgets/sandbox';
 
 const { JSDOM, VirtualConsole } = createRequire(import.meta.url)('jsdom') as typeof import('jsdom');
 const frames: InstanceType<typeof JSDOM>[] = [];
+const scrollbarOpacity = '--touchai-scrollbar-opacity';
 
-function createFrame(motion?: { durationScale: string; reduced: boolean }) {
-    const frame = new JSDOM(createWidgetSandboxDocument('test-scope', '', motion), {
+function createFrame() {
+    const frame = new JSDOM(createWidgetSandboxDocument('test-scope', ''), {
         runScripts: 'dangerously',
         pretendToBeVisual: true,
         virtualConsole: new VirtualConsole(),
@@ -42,60 +43,88 @@ function render(
     );
 }
 
+async function revealScrollbar(frame: InstanceType<typeof JSDOM>, content: HTMLElement) {
+    content.dispatchEvent(new frame.window.Event('scroll'));
+    await vi.waitFor(() => expect(content.style.getPropertyValue(scrollbarOpacity)).not.toBe(''));
+}
+
 afterEach(() => frames.splice(0).forEach((frame) => frame.window.close()));
 
 describe('given a generated widget is updated in its isolated execution frame', () => {
-    it('user keeps scrolling an updated widget and its scrollbar remains visible', () => {
+    it('user gets widget edges aligned without an outer scrollbar gutter', () => {
         const frame = createFrame();
-        render(frame, 'first', []);
-        const content = frame.window.document.getElementById('answer')!;
-        content.dispatchEvent(new frame.window.Event('scroll'));
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(true);
-        render(frame, 'second', []);
-        expect(frame.window.document.getElementById('answer')).toBe(content);
-        content.dispatchEvent(new frame.window.Event('scroll'));
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(true);
+        const html = frame.window.document.documentElement;
+
+        expect(html.getAttribute('data-scrollbar')).toBe('hidden');
     });
 
-    it('user scrollbar survives an update that arrives before the idle delay ends', () => {
+    it('user keeps scrolling an updated widget and its scrollbar remains visible', async () => {
         const frame = createFrame();
         render(frame, 'first', []);
         const content = frame.window.document.getElementById('answer')!;
-        content.dispatchEvent(new frame.window.Event('scroll'));
+        await revealScrollbar(frame, content);
+        render(frame, 'second', []);
+        expect(frame.window.document.getElementById('answer')).toBe(content);
+        await revealScrollbar(frame, content);
+    });
+
+    it('user scrollbar survives an update that arrives before the idle delay ends', async () => {
+        const frame = createFrame();
+        render(frame, 'first', []);
+        const content = frame.window.document.getElementById('answer')!;
+        await revealScrollbar(frame, content);
         render(frame, 'updated', []);
         // No further scroll: the runtime-owned marker must outlive the reconciliation.
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(true);
+        await vi.waitFor(() =>
+            expect(content.style.getPropertyValue(scrollbarOpacity)).not.toBe('')
+        );
         frame.window.dispatchEvent(new frame.window.Event('pagehide'));
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(false);
+        expect(content.style.getPropertyValue(scrollbarOpacity)).toBe('');
     });
 
     it('user gets the application motion policy applied inside the widget', () => {
-        const frame = createFrame({ durationScale: '0.65', reduced: true });
+        const frame = createFrame();
         const html = frame.window.document.documentElement;
+
+        frame.window.dispatchEvent(
+            new frame.window.MessageEvent('message', {
+                source: frame.window as unknown as Window,
+                data: {
+                    type: 'scrollbarPreferences',
+                    scopeId: 'test-scope',
+                    scale: '0.65',
+                    reduced: true,
+                },
+            })
+        );
         expect(html.style.getPropertyValue('--motion-duration-scale')).toBe('0.65');
         expect(html.hasAttribute('data-reduced-motion')).toBe(true);
 
         frame.window.dispatchEvent(
             new frame.window.MessageEvent('message', {
                 source: frame.window as unknown as Window,
-                data: { type: 'motion', scopeId: 'test-scope', durationScale: '1', reduced: false },
+                data: {
+                    type: 'scrollbarPreferences',
+                    scopeId: 'test-scope',
+                    scale: '1',
+                    reduced: false,
+                },
             })
         );
         expect(html.style.getPropertyValue('--motion-duration-scale')).toBe('1');
         expect(html.hasAttribute('data-reduced-motion')).toBe(false);
     });
 
-    it('user scrolling an isolated widget gets the same idle scrollbar behavior as the application', () => {
+    it('user scrolling an isolated widget gets the same idle scrollbar behavior as the application', async () => {
         const frame = createFrame();
         render(frame, 'scrollable', []);
         const content = frame.window.document.getElementById('answer')!;
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(false);
-        content.dispatchEvent(new frame.window.Event('scroll'));
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(true);
+        expect(content.style.getPropertyValue(scrollbarOpacity)).toBe('');
+        await revealScrollbar(frame, content);
         frame.window.dispatchEvent(new frame.window.Event('pagehide'));
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(false);
+        expect(content.style.getPropertyValue(scrollbarOpacity)).toBe('');
         content.dispatchEvent(new frame.window.Event('scroll'));
-        expect(content.hasAttribute('data-scrollbar-scrolling')).toBe(false);
+        expect(content.style.getPropertyValue(scrollbarOpacity)).toBe('');
     });
 
     it('user gets newly initialized behavior when updated scripts reuse lexical names', () => {

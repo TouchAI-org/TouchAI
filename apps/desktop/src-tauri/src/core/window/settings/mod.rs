@@ -19,34 +19,50 @@ pub const SETTINGS_WINDOW_MIN_HEIGHT: f64 =
     SETTINGS_WINDOW_MIN_CONTENT_HEIGHT + SETTINGS_WINDOW_SHADOW_GUTTER * 2.0;
 const SETTINGS_WINDOW_ROUTE: &str = "#/settings";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ModelSettingsTarget {
+    Models,
+    DefaultModel,
+}
+
+fn settings_route(updates: bool, target: Option<ModelSettingsTarget>) -> &'static str {
+    match target {
+        Some(ModelSettingsTarget::Models) => "#/settings?section=models",
+        Some(ModelSettingsTarget::DefaultModel) => "#/settings?section=default-model",
+        None if updates => "#/settings?section=updates",
+        None => SETTINGS_WINDOW_ROUTE,
+    }
+}
+
 pub async fn build_settings_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
-    build_settings_window_at(app, false).await
+    build_settings_window_at(app, false, None).await
 }
 
 pub async fn build_update_settings_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
-    build_settings_window_at(app, true).await
+    build_settings_window_at(app, true, None).await
+}
+
+pub async fn build_model_settings_window<R: Runtime>(
+    app: &AppHandle<R>,
+    target: ModelSettingsTarget,
+) -> Result<(), String> {
+    build_settings_window_at(app, false, Some(target)).await
 }
 
 async fn build_settings_window_at<R: Runtime>(
     app: &AppHandle<R>,
     updates: bool,
+    target: Option<ModelSettingsTarget>,
 ) -> Result<(), String> {
     if app.get_webview_window("settings").is_some() {
-        return show_settings_window(app, updates);
+        return show_settings_window_at(app, updates, target);
     }
 
     let mut builder = WebviewWindowBuilder::new(
         app,
         "settings",
-        WebviewUrl::App(
-            if updates {
-                "#/settings?section=updates"
-            } else {
-                SETTINGS_WINDOW_ROUTE
-            }
-            .parse()
-            .unwrap(),
-        ),
+        WebviewUrl::App(settings_route(updates, target).parse().unwrap()),
     )
     .title("TouchAI - 设置")
     .inner_size(SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT)
@@ -72,12 +88,30 @@ pub(crate) fn show_settings_window<R: Runtime>(
     app: &AppHandle<R>,
     show_updates: bool,
 ) -> Result<(), String> {
+    show_settings_window_at(app, show_updates, None)
+}
+
+pub(crate) fn show_model_settings_window<R: Runtime>(
+    app: &AppHandle<R>,
+    target: ModelSettingsTarget,
+) -> Result<(), String> {
+    show_settings_window_at(app, false, Some(target))
+}
+
+fn show_settings_window_at<R: Runtime>(
+    app: &AppHandle<R>,
+    show_updates: bool,
+    target: Option<ModelSettingsTarget>,
+) -> Result<(), String> {
     let settings_window = app
         .get_webview_window("settings")
         .ok_or_else(|| "Settings window is not available".to_string())?;
     if crate::core::window::webview_recovery::defer_show_if_recovering(
         &settings_window,
-        crate::core::window::webview_recovery::ShowIntent::Settings { show_updates },
+        target.map_or(
+            crate::core::window::webview_recovery::ShowIntent::Settings { show_updates },
+            crate::core::window::webview_recovery::ShowIntent::SettingsModels,
+        ),
     ) {
         return Ok(());
     }
@@ -93,11 +127,37 @@ pub(crate) fn show_settings_window<R: Runtime>(
             .emit("settings-show-updates", ())
             .map_err(|e| e.to_string())?;
     }
+    if let Some(target) = target {
+        settings_window
+            .emit("settings-show-models", target)
+            .map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn user_requests_model_setup_when_settings_is_cold_then_the_route_keeps_the_destination() {
+        use super::{settings_route, ModelSettingsTarget};
+        for (target, section) in [
+            (ModelSettingsTarget::Models, "models"),
+            (ModelSettingsTarget::DefaultModel, "default-model"),
+        ] {
+            assert_eq!(
+                settings_route(false, Some(target)),
+                format!("#/settings?section={section}")
+            );
+            assert_eq!(serde_json::to_value(target).unwrap(), section);
+            assert_eq!(
+                serde_json::from_value::<ModelSettingsTarget>(serde_json::json!(section)).unwrap(),
+                target
+            );
+        }
+        assert_eq!(settings_route(false, None), "#/settings");
+        assert_eq!(settings_route(true, None), "#/settings?section=updates");
+    }
+
     use super::{
         SETTINGS_WINDOW_CONTENT_HEIGHT, SETTINGS_WINDOW_CONTENT_WIDTH, SETTINGS_WINDOW_HEIGHT,
         SETTINGS_WINDOW_MIN_CONTENT_HEIGHT, SETTINGS_WINDOW_MIN_CONTENT_WIDTH,

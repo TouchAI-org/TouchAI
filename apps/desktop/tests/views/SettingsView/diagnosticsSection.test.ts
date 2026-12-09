@@ -130,7 +130,7 @@ describe('user exports and controls diagnostics', () => {
         await flushPromises();
 
         const exportButton = wrapper.get('[data-testid="settings-diagnostics-export"]');
-        expect(exportButton.attributes('data-variant')).toBe('strong');
+        expect(exportButton.attributes('data-variant')).toBe('outline-neutral');
         await exportButton.trigger('click');
         await flushPromises();
 

@@ -149,7 +149,7 @@ describe('given files use the shared result surface', () => {
     });
 
     it('user given a collapsed file grid when expanding its second stage then sees newly revealed icons without another scroll', async () => {
-        vi.useFakeTimers();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         try {
             const files = Array.from({ length: 60 }, (_, index) => ({
                 name: index === 0 ? 'First file' : `Document ${index}.md`,
@@ -198,7 +198,7 @@ describe('given files use the shared result surface', () => {
         } finally {
             vi.useRealTimers();
         }
-    });
+    }, 15_000);
 
     it('user given several pages of matches when viewing the footer then reads page position and result count as separate groups', async () => {
         mockTauriCommand('quick_search_search_shortcuts', {

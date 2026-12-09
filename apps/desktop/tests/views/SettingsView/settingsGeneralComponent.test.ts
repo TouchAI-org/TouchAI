@@ -162,6 +162,7 @@ describe('user changes general settings', () => {
 
         expect(wrapper.get('h1').text()).toBe('通用');
         expect(wrapper.text()).toContain('启动与窗口');
+        expect(wrapper.text()).not.toContain('控制应用启动行为和搜索窗口默认尺寸');
         expect(wrapper.text()).toContain('开机自启动');
         expect(wrapper.text()).toContain('启动时最小化');
         expect(wrapper.text()).toContain('窗口尺寸');
@@ -169,8 +170,11 @@ describe('user changes general settings', () => {
         const sendShortcutRow = wrapper.get('[data-settings-search-target="send-shortcut"]');
         expect(sendShortcutRow.get('label').text()).toBe('发送快捷键');
         expect(sendShortcutRow.text()).not.toContain('插队');
-        expect(wrapper.text()).toContain('输出时滚动策略');
+        expect(wrapper.text()).toContain('滚动体验');
         expect(wrapper.text()).toContain('界面语言');
+        expect(wrapper.find('[data-testid="settings-language-section"]').text()).not.toContain(
+            '控制 TouchAI 界面使用的显示语言'
+        );
         expect(wrapper.text()).toContain('版本更新通道');
         expect(wrapper.text()).not.toContain('选择您适合的版本更新频率');
         expect(wrapper.text()).toContain('当前已是最新版（V0.1.0）');
