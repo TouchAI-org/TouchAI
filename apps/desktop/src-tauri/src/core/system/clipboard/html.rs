@@ -4,8 +4,8 @@
 
 use clipboard_rs::{Clipboard, ClipboardContext};
 use cssparser::{
-    parse_important, AtRuleParser, CowRcStr, DeclarationParser, ParseError, Parser, ParserInput,
-    ParserState, QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser,
+    parse_important, AtRuleParser, CowRcStr, DeclarationParser, ParseError, Parser, ParserState,
+    QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser,
 };
 use html5gum::{HtmlString, Spanned, StartTag, Token, Tokenizer};
 use reqwest::Url;
@@ -83,7 +83,13 @@ impl<'a> HtmlImageSourceExtractor<'a> {
             match token {
                 Ok(Token::StartTag(tag)) => self.handle_start_tag(&tag),
                 Ok(Token::EndTag(tag)) => self.handle_end_tag(&tag_name_to_string(&tag.name)),
-                Ok(Token::String(_) | Token::Comment(_) | Token::Doctype(_) | Token::Error(_)) => {}
+                Ok(
+                    Token::String(_)
+                    | Token::Comment(_)
+                    | Token::Doctype(_)
+                    | Token::Error(_)
+                    | Token::ProcessingInstruction(_),
+                ) => {}
                 Err(error) => match error {},
             }
         }
@@ -250,7 +256,12 @@ fn extract_html_text(html: &str) -> Option<String> {
                     text.push(' ');
                 }
             }
-            Ok(Token::Comment(_) | Token::Doctype(_) | Token::Error(_)) => {}
+            Ok(
+                Token::Comment(_)
+                | Token::Doctype(_)
+                | Token::Error(_)
+                | Token::ProcessingInstruction(_),
+            ) => {}
             Err(error) => match error {},
         }
     }
@@ -505,15 +516,15 @@ struct VisibilityDeclaration {
 struct VisibilityStyleParser;
 
 fn parse_dynamic_visibility_value<'i>(
-    input: &mut Parser<'i, '_>,
+    input: &mut Parser<'i>,
     allowed_functions: &[&str],
-) -> Result<(), ParseError<'i, ()>> {
+) -> Result<(), ParseError<()>> {
     let function = input.expect_function()?.clone();
     if !allowed_functions
         .iter()
         .any(|name| function.eq_ignore_ascii_case(name))
     {
-        return Err(input.new_custom_error(()));
+        return Err(ParseError::custom(()));
     }
     input.parse_nested_block(|nested| {
         while nested.next().is_ok() {}
@@ -528,9 +539,9 @@ impl<'i> DeclarationParser<'i> for VisibilityStyleParser {
     fn parse_value(
         &mut self,
         name: CowRcStr<'i>,
-        input: &mut Parser<'i, '_>,
+        input: &mut Parser<'i>,
         _start: &ParserState,
-    ) -> Result<Self::Declaration, ParseError<'i, Self::Error>> {
+    ) -> Result<Self::Declaration, ParseError<Self::Error>> {
         let (property, hidden) = if name.eq_ignore_ascii_case("display") {
             let hidden = if let Ok(value) = input.try_parse(|input| input.expect_ident_cloned()) {
                 while input.try_parse(|input| input.expect_ident_cloned()).is_ok() {}
@@ -562,7 +573,7 @@ impl<'i> DeclarationParser<'i> for VisibilityStyleParser {
             };
             (VisibilityProperty::Opacity, hidden)
         } else {
-            return Err(input.new_custom_error(()));
+            return Err(ParseError::custom(()));
         };
         let important = input.try_parse(parse_important).is_ok();
         Ok(VisibilityDeclaration {
@@ -597,8 +608,7 @@ impl<'i> RuleBodyItemParser<'i, VisibilityDeclaration, ()> for VisibilityStylePa
 
 /// Use parsed declarations so an overridden value or a custom property cannot hide an image.
 fn has_hidden_inline_style(style: &str) -> bool {
-    let mut input = ParserInput::new(style);
-    let mut parser = Parser::new(&mut input);
+    let mut parser = Parser::new(style);
     let mut style_parser = VisibilityStyleParser;
     let mut values: [Option<(bool, bool)>; 3] = [None, None, None];
     for declaration in RuleBodyParser::new(&mut parser, &mut style_parser).flatten() {
@@ -634,6 +644,20 @@ fn html_string_to_string(value: &HtmlString) -> String {
 #[cfg(test)]
 mod tests {
     use super::{extract_html_clipboard_images, should_keep_clipboard_image, ClipboardHtmlImage};
+
+    #[test]
+    fn user_given_processing_instructions_when_pasting_html_then_only_visible_content_is_used() {
+        let html = "<?xml version=\"1.0\"?><p>Visible</p><?ignored image?><img style=\"display:none\" src=\"hidden.png\">";
+        assert!(extract_html_clipboard_images(html, None).is_empty());
+        assert!(!should_keep_clipboard_image(
+            Some("Visible"),
+            Some(html),
+            false
+        ));
+
+        let visible = "<?xml version=\"1.0\"?><img src=\"https://example.com/visible.png\">";
+        assert_eq!(extract_html_clipboard_images(visible, None).len(), 1);
+    }
 
     #[test]
     fn html_image_extraction_skips_hidden_images_and_uses_anchor_originals() {
