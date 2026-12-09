@@ -359,7 +359,6 @@
                                 data-testid="privacy-filter-cancel-download"
                                 :data-model-id="option.value"
                                 :aria-label="`${t('settings.privacyFilter.modelCancel')} (${option.label})`"
-                                :title="t('settings.privacyFilter.modelCancel')"
                                 :disabled="controlsDisabled || cancellingModel === option.value"
                                 @click="cancelDownload(option.value)"
                             >
@@ -372,7 +371,6 @@
                             data-testid="privacy-filter-delete-model"
                             :data-model-id="option.value"
                             :aria-label="`${t('settings.privacyFilter.modelDelete')} (${option.label})`"
-                            :title="t('settings.privacyFilter.modelDelete')"
                             :disabled="
                                 controlsDisabled || Boolean(busyModel) || Boolean(downloading)
                             "
@@ -397,7 +395,6 @@
                             data-testid="privacy-filter-download-model"
                             :data-model-id="option.value"
                             :aria-label="`${t('settings.privacyFilter.modelDownload')} (${option.label})`"
-                            :title="t('settings.privacyFilter.modelDownload')"
                             :disabled="
                                 controlsDisabled ||
                                 !models.find((model) => model.id === option.value)?.supported ||

@@ -41,6 +41,7 @@ export enum AppEvent {
     WINDOW_RESIZE = 'window:resize',
     SETTINGS_WINDOW_OPENED = 'settings-window-opened',
     SETTINGS_SHOW_UPDATES = 'settings-show-updates',
+    SETTINGS_SHOW_MODELS = 'settings-show-models',
 
     // 资源事件
     FONT_READY = 'font:ready',
@@ -233,6 +234,7 @@ export interface AppEventMap {
     [AppEvent.WINDOW_RESIZE]: WindowResizeEvent;
     [AppEvent.SETTINGS_WINDOW_OPENED]: null;
     [AppEvent.SETTINGS_SHOW_UPDATES]: null;
+    [AppEvent.SETTINGS_SHOW_MODELS]: import('./contracts').ModelSettingsTarget;
 
     // 资源事件
     [AppEvent.FONT_READY]: FontReadyEvent;

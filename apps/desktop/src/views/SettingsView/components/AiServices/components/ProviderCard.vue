@@ -53,7 +53,7 @@
 
 <template>
     <div
-        class="provider-card flex cursor-pointer items-center gap-2.5 rounded-[11px] border px-3 py-2.5 transition-colors"
+        class="provider-card flex cursor-pointer items-center gap-2.5 rounded-card border px-3 py-2.5 transition-colors"
         :class="isSelected ? 'settings-item-selected' : 'settings-item-unselected'"
         @click="emit('select')"
         @contextmenu="handleContextMenu"
@@ -69,7 +69,7 @@
         <div class="min-w-0 flex-1">
             <div class="flex min-w-0 items-center gap-2">
                 <h3
-                    class="min-w-0 flex-1 truncate text-compact font-normal text-neutral-950"
+                    class="min-w-0 flex-1 truncate text-compact font-normal text-text-heading"
                     data-no-i18n="true"
                     translate="no"
                 >
@@ -77,7 +77,7 @@
                 </h3>
                 <span
                     v-if="hasDefaultModel"
-                    class="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs whitespace-nowrap text-neutral-600 ring-1 ring-neutral-200"
+                    class="shrink-0 rounded-full bg-surface-sunken px-2 py-0.5 text-xs whitespace-nowrap text-text-secondary ring-1 ring-border"
                 >
                     {{ t('common.default') }}
                 </span>

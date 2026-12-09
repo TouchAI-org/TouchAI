@@ -2,6 +2,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
     import EmptyState from '@components/EmptyState.vue';
+    import MotionList from '@components/MotionList.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
@@ -167,7 +168,7 @@
     });
     const browserDataPathValue = computed({
         get() {
-            return draft.value.browserDataPath.trim() || defaultBrowserDataPath.value;
+            return draft.value.browserDataPath.trim();
         },
         set(value: string) {
             draft.value.browserDataPath = value;
@@ -470,7 +471,7 @@
             <fieldset :disabled="!draft.enabled" class="contents">
                 <section class="space-y-4">
                     <h2 class="settings-section-title">{{ t('settings.browser.section.data') }}</h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-y divide-border">
                         <SettingsRow
                             data-settings-search-target="browser-data-path"
                             control-width="320"
@@ -482,15 +483,19 @@
                                 v-model="browserDataPathValue"
                                 variant="filled"
                                 data-testid="browser-data-path-input"
-                                class="min-w-0 flex-1 disabled:bg-neutral-50"
-                                placeholder="browser-data"
+                                class="min-w-0 flex-1 disabled:bg-surface-sunken"
+                                :placeholder="
+                                    defaultBrowserDataPath
+                                        ? t('settings.browser.browserDataPath.default')
+                                        : 'browser-data'
+                                "
                                 :disabled="!draft.enabled"
                             />
                             <Button
+                                :aria-label="t('settings.browser.browserDataPath.pick')"
                                 variant="ghost-neutral"
                                 class="shrink-0"
                                 :disabled="!draft.enabled"
-                                :title="t('settings.browser.browserDataPath.pick')"
                                 @click="pickBrowserDataPath"
                             >
                                 <AppIcon name="folder-open" class="h-4 w-4" />
@@ -505,7 +510,7 @@
                             control-class="space-y-2"
                         >
                             <template #description>
-                                <div class="mt-1 text-xs text-neutral-500">
+                                <div class="mt-1 text-xs text-text-tertiary">
                                     {{
                                         browserDiscoveryError ||
                                         t('settings.browser.executablePath.description')
@@ -533,15 +538,15 @@
                                 v-model="draft.browserExecutablePath"
                                 variant="filled"
                                 data-testid="browser-executable-path-input"
-                                class="min-w-0 flex-1 disabled:bg-neutral-50"
+                                class="min-w-0 flex-1 disabled:bg-surface-sunken"
                                 placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe"
                                 :disabled="!draft.enabled"
                             />
                             <Button
+                                :aria-label="t('settings.browser.executablePath.pick')"
                                 variant="ghost-neutral"
                                 class="shrink-0"
                                 :disabled="!draft.enabled"
-                                :title="t('settings.browser.executablePath.pick')"
                                 @click="pickBrowserExecutable"
                             >
                                 <AppIcon name="folder" class="h-4 w-4" />
@@ -557,7 +562,9 @@
                             <template #description>
                                 <div
                                     class="mt-1 text-xs"
-                                    :class="homepageError ? 'text-red-500' : 'text-neutral-500'"
+                                    :class="
+                                        homepageError ? 'text-status-danger' : 'text-text-tertiary'
+                                    "
                                 >
                                     {{
                                         homepageErrorText ||
@@ -569,9 +576,11 @@
                                 v-model="defaultHomepageValue"
                                 variant="filled"
                                 data-testid="browser-default-homepage-input"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 :class="
-                                    homepageError ? 'border-red-300 bg-red-50 text-red-600' : ''
+                                    homepageError
+                                        ? 'border-border-danger bg-status-danger-surface text-status-danger'
+                                        : ''
                                 "
                                 placeholder="https://touch-ai.org"
                                 :disabled="!draft.enabled"
@@ -611,7 +620,7 @@
                     <h2 class="settings-section-title">
                         {{ t('settings.browser.section.permissions') }}
                     </h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-y divide-border">
                         <SettingsRow
                             data-settings-search-target="browser-permission-mode"
                             control-width="220"
@@ -665,29 +674,35 @@
                             </h2>
                             <button
                                 type="button"
-                                class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="!draft.enabled"
                                 @click="draft.enabled && (addingBlockedDomain = true)"
                             >
                                 <AppIcon name="plus" class="h-5 w-5" />
                             </button>
                         </div>
-                        <DomainRuleInput
-                            v-if="addingBlockedDomain"
-                            v-model="blockedDomainDraft"
-                            class="mb-2"
-                            :disabled="!draft.enabled"
-                            :label="t('settings.browser.blockedDomains')"
-                            placeholder="example.com"
-                            @submit="addDomain('blocked')"
-                            @cancel="cancelAddingDomain('blocked')"
-                        />
-                        <div v-if="draft.blockedDomains.length > 0" class="space-y-2">
-                            <div
-                                v-for="rule in draft.blockedDomains"
-                                :key="rule.domain"
-                                class="flex gap-2"
-                            >
+                        <MotionList
+                            :items="addingBlockedDomain ? ['draft'] : []"
+                            :item-key="(item) => item"
+                            :gap="false"
+                        >
+                            <DomainRuleInput
+                                v-model="blockedDomainDraft"
+                                class="mb-2"
+                                :disabled="!draft.enabled"
+                                :label="t('settings.browser.blockedDomains')"
+                                placeholder="example.com"
+                                @submit="addDomain('blocked')"
+                                @cancel="cancelAddingDomain('blocked')"
+                            />
+                        </MotionList>
+                        <MotionList
+                            v-slot="{ item: rule }"
+                            :items="draft.blockedDomains"
+                            :item-key="(rule) => rule.domain"
+                            class="-mt-2"
+                        >
+                            <div class="flex gap-2">
                                 <Input
                                     variant="filled"
                                     :model-value="rule.domain"
@@ -695,20 +710,20 @@
                                     readonly
                                     type="text"
                                     spellcheck="false"
-                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 />
                                 <button
                                     type="button"
-                                    class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
                                     :disabled="!draft.enabled"
                                     @click="removeDomain('blocked', rule.domain)"
                                 >
                                     <AppIcon name="x" class="h-5 w-5" />
                                 </button>
                             </div>
-                        </div>
+                        </MotionList>
                         <EmptyState
-                            v-else-if="!addingBlockedDomain"
+                            v-if="!draft.blockedDomains.length && !addingBlockedDomain"
                             :title="t('settings.browser.blockedDomains.emptyTitle')"
                             :description="t('settings.browser.blockedDomains.empty')"
                         >
@@ -730,29 +745,35 @@
                             </h2>
                             <button
                                 type="button"
-                                class="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="!draft.enabled"
                                 @click="draft.enabled && (addingAllowedDomain = true)"
                             >
                                 <AppIcon name="plus" class="h-5 w-5" />
                             </button>
                         </div>
-                        <DomainRuleInput
-                            v-if="addingAllowedDomain"
-                            v-model="allowedDomainDraft"
-                            class="mb-2"
-                            :disabled="!draft.enabled"
-                            :label="t('settings.browser.allowedDomains')"
-                            placeholder="github.com"
-                            @submit="addDomain('allowed')"
-                            @cancel="cancelAddingDomain('allowed')"
-                        />
-                        <div v-if="draft.allowedDomains.length > 0" class="space-y-2">
-                            <div
-                                v-for="rule in draft.allowedDomains"
-                                :key="rule.domain"
-                                class="flex gap-2"
-                            >
+                        <MotionList
+                            :items="addingAllowedDomain ? ['draft'] : []"
+                            :item-key="(item) => item"
+                            :gap="false"
+                        >
+                            <DomainRuleInput
+                                v-model="allowedDomainDraft"
+                                class="mb-2"
+                                :disabled="!draft.enabled"
+                                :label="t('settings.browser.allowedDomains')"
+                                placeholder="github.com"
+                                @submit="addDomain('allowed')"
+                                @cancel="cancelAddingDomain('allowed')"
+                            />
+                        </MotionList>
+                        <MotionList
+                            v-slot="{ item: rule }"
+                            :items="draft.allowedDomains"
+                            :item-key="(rule) => rule.domain"
+                            class="-mt-2"
+                        >
+                            <div class="flex gap-2">
                                 <Input
                                     variant="filled"
                                     :model-value="rule.domain"
@@ -760,20 +781,20 @@
                                     readonly
                                     type="text"
                                     spellcheck="false"
-                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 />
                                 <button
                                     type="button"
-                                    class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
                                     :disabled="!draft.enabled"
                                     @click="removeDomain('allowed', rule.domain)"
                                 >
                                     <AppIcon name="x" class="h-5 w-5" />
                                 </button>
                             </div>
-                        </div>
+                        </MotionList>
                         <EmptyState
-                            v-else-if="!addingAllowedDomain"
+                            v-if="!draft.allowedDomains.length && !addingAllowedDomain"
                             :title="t('settings.browser.allowedDomains.emptyTitle')"
                             :description="t('settings.browser.allowedDomains.empty')"
                         >
@@ -793,7 +814,7 @@
                     <h2 class="settings-section-title">
                         {{ t('settings.browser.section.advanced') }}
                     </h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-y divide-border">
                         <SettingsRow
                             data-testid="browser-fingerprint-profile-row"
                             data-settings-search-target="browser-fingerprint"
@@ -817,14 +838,14 @@
                             <Input
                                 v-model="draft.fingerprintLocale"
                                 variant="filled"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="zh-CN"
                                 :disabled="!draft.enabled"
                             />
                             <Input
                                 v-model="draft.fingerprintTimezone"
                                 variant="filled"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="Asia/Shanghai"
                                 :disabled="!draft.enabled"
                             />
@@ -838,7 +859,7 @@
                             <Input
                                 v-model="draft.fingerprintUserAgent"
                                 variant="filled"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 placeholder="Mozilla/5.0 ..."
                                 :disabled="!draft.enabled"
                             />
@@ -854,7 +875,7 @@
                                 v-model="fingerprintWindowWidth"
                                 variant="filled"
                                 data-testid="browser-window-width-input"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="1366"
                                 inputmode="numeric"
                                 :disabled="!draft.enabled"
@@ -863,7 +884,7 @@
                                 v-model="fingerprintWindowHeight"
                                 variant="filled"
                                 data-testid="browser-window-height-input"
-                                class="min-w-0 disabled:bg-neutral-50"
+                                class="min-w-0 disabled:bg-surface-sunken"
                                 placeholder="768"
                                 inputmode="numeric"
                                 :disabled="!draft.enabled"

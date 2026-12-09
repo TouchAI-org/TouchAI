@@ -13,6 +13,7 @@
     interface Props {
         model: Model;
         isDefault: boolean;
+        guideSequence?: number;
     }
 
     interface Emits {
@@ -56,7 +57,7 @@
                 <span
                     v-if="isDefault"
                     data-testid="default-model-badge"
-                    class="absolute top-0 right-0 min-w-max translate-x-1/2 -translate-y-1/2 rounded border border-neutral-300 bg-white px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-neutral-600 shadow-sm"
+                    class="absolute top-0 right-0 min-w-max translate-x-1/2 -translate-y-1/2 rounded-xs border border-border bg-surface-raised px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-text-secondary shadow-sm"
                 >
                     {{ t('common.default') }}
                 </span>
@@ -65,7 +66,7 @@
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <h4
-                        class="min-w-0 text-sm font-medium wrap-anywhere text-neutral-950"
+                        class="min-w-0 text-sm font-medium wrap-anywhere text-text-heading"
                         data-no-i18n="true"
                         translate="no"
                     >
@@ -78,6 +79,7 @@
 
             <ModelCardActions
                 :is-default="isDefault"
+                :guide-sequence="guideSequence"
                 @set-default="emit('set-default')"
                 @edit="emit('edit')"
                 @delete="handleDelete"

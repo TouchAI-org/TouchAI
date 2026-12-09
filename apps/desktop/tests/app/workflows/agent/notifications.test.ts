@@ -109,6 +109,84 @@ describe('user is reminded when a background task needs them', () => {
         });
     });
 
+    it.each([undefined, 'final_answer'] as const)(
+        'user receives only the visible answer when completed work is folded with phase %s',
+        (phase) => {
+            const reminder = buildSessionStatusReminder(
+                createSnapshot({
+                    status: 'completed',
+                    sessionHistory: [
+                        {
+                            id: 'assistant-folded',
+                            role: 'assistant',
+                            content:
+                                'Checking the files. Still investigating.\n# Fixed\nAll checks passed.',
+                            parts: [
+                                { id: 'progress', type: 'text', content: 'Checking the files.' },
+                                {
+                                    id: 'thought',
+                                    type: 'reasoning',
+                                    content: 'Private work',
+                                    isStreaming: false,
+                                },
+                                { id: 'update', type: 'text', content: 'Still investigating.' },
+                                {
+                                    id: 'thought-2',
+                                    type: 'reasoning',
+                                    content: 'More work',
+                                    isStreaming: false,
+                                },
+                                {
+                                    id: 'answer',
+                                    type: 'text',
+                                    content: '# Fixed\nAll checks passed.',
+                                    phase,
+                                },
+                            ],
+                            timestamp: 2,
+                        },
+                    ],
+                })
+            );
+
+            expect(reminder?.body).toBe('Fixed; All checks passed.');
+        }
+    );
+
+    it('user receives a completion notice when the folded reply has no answer instead of hidden work or an earlier answer', () => {
+        const reminder = buildSessionStatusReminder(
+            createSnapshot({
+                status: 'completed',
+                sessionHistory: [
+                    {
+                        id: 'old',
+                        role: 'assistant',
+                        content: 'An earlier answer',
+                        parts: [],
+                        timestamp: 1,
+                    },
+                    {
+                        id: 'latest',
+                        role: 'assistant',
+                        content: 'Checking files',
+                        timestamp: 2,
+                        parts: [
+                            { id: 'progress', type: 'text', content: 'Checking files' },
+                            {
+                                id: 'reasoning',
+                                type: 'reasoning',
+                                content: 'Working',
+                                isStreaming: false,
+                            },
+                        ],
+                    },
+                ],
+            })
+        );
+
+        expect(reminder?.body).toBe('Task completed');
+    });
+
     it('user sees escaped formatting kept as literal assistant text', () => {
         const reminder = buildSessionStatusReminder(
             createSnapshot({

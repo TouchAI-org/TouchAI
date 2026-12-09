@@ -23,7 +23,7 @@
 <template>
     <AlertDialogTitle
         v-bind="forwarded"
-        :class="cn('font-serif text-base font-semibold text-gray-900', props.class)"
+        :class="cn('font-serif text-base font-semibold text-text-heading', props.class)"
     >
         <slot />
     </AlertDialogTitle>

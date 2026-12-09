@@ -24,6 +24,7 @@
         y: number;
         items: ContextMenuItem[];
         menuId: string;
+        boundary?: Element | null;
     }>();
 
     const emit = defineEmits<{
@@ -87,8 +88,12 @@
         </DropdownMenuTrigger>
         <DropdownMenuContent
             :side-offset="2"
+            :collision-boundary="boundary ?? []"
+            :collision-padding="8"
+            prioritize-position
             align="start"
-            class="min-w-[160px] rounded-lg border border-gray-200 bg-white py-1 font-serif shadow-lg"
+            class="min-w-40 overflow-y-auto py-1 font-serif"
+            :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
             :data-context-menu-id="menuId"
             @animationend="handleAnimationEnd"
         >
@@ -98,8 +103,8 @@
                 :class="[
                     'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',
                     item.danger
-                        ? 'text-red-600 data-[highlighted]:bg-red-50'
-                        : 'text-gray-700 data-[highlighted]:bg-gray-100',
+                        ? 'text-status-danger data-[highlighted]:bg-status-danger-surface'
+                        : 'text-text-primary data-[highlighted]:bg-surface-sunken',
                 ]"
                 @select.prevent="handleSelect(item.key)"
             >

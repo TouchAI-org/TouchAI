@@ -131,7 +131,7 @@
                 data-testid="privacy-protection-context"
             >
                 <div
-                    class="settings-scrollbar max-h-96 overflow-y-auto overscroll-contain"
+                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-96 overflow-y-auto overscroll-contain"
                     :tabindex="context.excerpts.length > 1 ? 0 : undefined"
                     :aria-label="t('settings.privacyFilter.records.details.list')"
                 >
@@ -142,7 +142,7 @@
                         <div
                             v-for="stage in stages"
                             :key="stage.label"
-                            class="min-w-0 space-y-3 rounded-control border border-border-subtle bg-settings-surface p-3 text-caption leading-6 break-words whitespace-pre-wrap"
+                            class="min-w-0 space-y-3 rounded-control border border-border-subtle bg-surface-elevated p-3 text-caption leading-6 break-words whitespace-pre-wrap"
                             role="group"
                             :aria-label="stage.label"
                             data-testid="privacy-protection-stage"
@@ -158,7 +158,7 @@
                                     >
                                         <span
                                             v-if="part.marked"
-                                            class="rounded-sm bg-privacy-mark px-0.5 py-0.5"
+                                            class="underline decoration-text-tertiary/40 decoration-dashed underline-offset-4"
                                             :data-testid="
                                                 stage.side === 'original'
                                                     ? 'privacy-protection-value-original'

@@ -6,6 +6,7 @@ import {
 } from '@tests/utils/agentWindow';
 import { mountComposable } from '@tests/utils/composables';
 import { describe, expect, it, vi } from 'vitest';
+import { watch } from 'vue';
 
 import { agentApiKey } from '@/app/api/agent';
 import { useAgent } from '@/composables/agent/useAgent';
@@ -18,6 +19,100 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 }));
 
 describe('given a conversation uses the real main execution host', () => {
+    it('user has no default when sending then can configure one and retry the retained question once', async () => {
+        const fixture = createAgentWindowFixture();
+        await fixture.window.ready;
+        fixture.database.exec('UPDATE models SET is_default = 0');
+        const mounted = await mountComposable(
+            () => useAgent(),
+            (app) => app.provide(agentApiKey, fixture.window.api)
+        );
+        try {
+            await mounted.result.sendRequest('Keep this question');
+            expect(network.requests).toHaveLength(0);
+            const prompt = mounted.result.sessionHistory.value.find(
+                (message) => message.role === 'user'
+            )!;
+            expect(prompt.content).toBe('Keep this question');
+            expect(mounted.result.modelSetupMessageId.value).toBeTruthy();
+            fixture.database.exec('UPDATE models SET is_default = 1');
+            network.replies.push(response('Recovered answer'));
+            await Promise.all([mounted.result.retryModelSetup(), mounted.result.retryModelSetup()]);
+            expect(network.requests).toHaveLength(1);
+            const prompts = mounted.result.sessionHistory.value.filter(
+                (message) => message.role === 'user'
+            );
+            expect(prompts).toHaveLength(1);
+            expect(prompts[0]?.id).toBe(prompt.id);
+            expect(mounted.result.modelSetupMessageId.value).toBeNull();
+            expect(
+                fixture.database
+                    .prepare(
+                        "SELECT count(*) AS count FROM message_parts WHERE content = 'Keep this question'"
+                    )
+                    .get()
+            ).toEqual({ count: 1 });
+        } finally {
+            mounted.unmount();
+            await fixture.window.dispose();
+        }
+    });
+
+    it('user leaves a question awaiting model setup when opening another session then retry cannot submit it there', async () => {
+        const fixture = createAgentWindowFixture();
+        await fixture.window.ready;
+        fixture.database.exec('UPDATE models SET is_default = 0');
+        const mounted = await mountComposable(
+            () => useAgent(),
+            (app) => app.provide(agentApiKey, fixture.window.api)
+        );
+        try {
+            await mounted.result.sendRequest('Old question');
+            mounted.result.clearSession();
+            fixture.database.exec('UPDATE models SET is_default = 1');
+            await mounted.result.retryModelSetup();
+            expect(network.requests).toEqual([]);
+            expect(mounted.result.sessionHistory.value).toEqual([]);
+        } finally {
+            mounted.unmount();
+            await fixture.window.dispose();
+        }
+    });
+
+    it('user sees completed history stay visible while sending a follow-up', async () => {
+        const fixture = createAgentWindowFixture();
+        await fixture.window.ready;
+        network.replies.push(response('First answer'), response('Follow-up answer'));
+        const mounted = await mountComposable(
+            () => useAgent(),
+            (app) => app.provide(agentApiKey, fixture.window.api)
+        );
+        try {
+            await mounted.result.sendRequest('First prompt');
+            await expect.poll(() => mounted.result.sessionHistory.value.length).toBeGreaterThan(0);
+
+            const observedLengths: number[] = [];
+            const stop = watch(
+                () => mounted.result.sessionHistory.value.length,
+                (length) => observedLengths.push(length),
+                { flush: 'sync' }
+            );
+            try {
+                await mounted.result.sendRequest('Follow-up prompt');
+            } finally {
+                stop();
+            }
+
+            expect(observedLengths).not.toContain(0);
+            expect(mounted.result.sessionHistory.value.map((message) => message.content)).toEqual(
+                expect.arrayContaining(['First prompt', 'First answer', 'Follow-up prompt'])
+            );
+        } finally {
+            mounted.unmount();
+            await fixture.window.dispose();
+        }
+    });
+
     it('user sees a running request failure in the conversation without a duplicate desktop notification', async () => {
         const fixture = createAgentWindowFixture();
         fixture.database.exec('UPDATE models SET context_limit = 128');

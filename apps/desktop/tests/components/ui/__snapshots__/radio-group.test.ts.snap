@@ -11,22 +11,19 @@ exports[`given a set of mutually exclusive choices > user chooses an inline rang
 
 exports[`given a set of mutually exclusive choices > user chooses an inline range tag then sees one selected option and can move with arrow keys 2`] = `
 [
-  "bg-surface-active",
+  "bg-surface-neutral-soft",
   "disabled:cursor-not-allowed",
   "disabled:opacity-50",
-  "focus-visible:decoration-text-secondary",
   "focus-visible:outline-2",
   "focus-visible:outline-focus",
   "focus-visible:outline-offset-2",
-  "focus-visible:underline",
-  "focus-visible:underline-offset-4",
   "font-medium",
-  "hover:bg-surface-hover",
+  "hover:bg-surface-neutral",
   "px-1.5",
   "py-0.5",
-  "rounded",
+  "rounded-xs",
   "shrink-0",
-  "text-text-strong",
+  "text-text-primary",
   "text-xs",
   "transition-colors",
   "whitespace-nowrap",
@@ -44,9 +41,9 @@ exports[`given a set of mutually exclusive choices > user sees the current choic
   "pl-4",
   "pr-2",
   "py-1.5",
-  "rounded-sm",
+  "rounded-control",
   "text-compact",
-  "text-text-strong",
+  "text-text-heading",
 ]
 `;
 

@@ -101,6 +101,13 @@ function click(href: string, nested = false) {
     document.body.append(anchor);
     return target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 }
+function clickText(href: string) {
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    const target = anchor.appendChild(document.createTextNode('docs'));
+    document.body.append(anchor);
+    return target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
 
 describe('given the actual application bootstrap owns main startup', () => {
     it('user opens main and sees real routing and committed preferences on its first frame', async () => {
@@ -217,6 +224,29 @@ describe('given links are handled by the actual application bootstrap', () => {
         await start();
         expect(click('https://example.com/docs', true)).toBe(false);
         expect(openUrl).toHaveBeenCalledWith('https://example.com/docs');
+    });
+    it('user clicks the text inside an external link and opens it in the system browser', async () => {
+        await start();
+        expect(clickText('https://example.com/docs')).toBe(false);
+        expect(openUrl).toHaveBeenCalledWith('https://example.com/docs');
+    });
+    it('user clicks selected external link text and keeps the selection without opening', async () => {
+        await start();
+        const anchor = document.createElement('a');
+        anchor.href = 'https://example.com/docs';
+        anchor.textContent = 'docs';
+        document.body.append(anchor);
+        const range = document.createRange();
+        range.selectNodeContents(anchor);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+
+        anchor.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+        expect(selection.isCollapsed).toBe(false);
+        expect(openUrl).not.toHaveBeenCalled();
     });
     it('user clicks ordinary content without opening a browser or changing routes', async () => {
         await start();

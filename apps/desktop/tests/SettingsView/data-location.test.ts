@@ -129,6 +129,8 @@ describe('given the user can choose where local data lives', () => {
         await openLocation();
         expect(pathInput().element.value).toBe('C:\\TouchAI');
         expect(pathInput().element.value).not.toContain('\\\\?\\');
+        expect(pathInput().attributes('title')).toBeUndefined();
+        expect(pathInput().attributes('data-tooltip-state')).toBeUndefined();
         expect(wrapper!.text()).toContain('Where local data is stored');
         await move();
         expect(document.querySelector('[role=alertdialog]')).toBeNull();

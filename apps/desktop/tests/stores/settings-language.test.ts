@@ -112,8 +112,8 @@ describe('given language preferences use the main writer', () => {
         await store.initialize();
         fail = true;
         await expect(store.updateOutputScrollBehavior('stay_position')).rejects.toThrow();
-        expect(store.settings.outputScrollBehavior).toBe('follow_output');
-        expect(fixture.values.get('output_scroll_behavior')).toBe('follow_output');
+        expect(store.settings.outputScrollBehavior).toBe('auto');
+        expect(fixture.values.get('output_scroll_behavior')).toBe('auto');
     });
 
     it('user changes language in one window and another preferences client converges', async () => {

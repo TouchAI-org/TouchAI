@@ -27,11 +27,11 @@
                 y2="84"
                 spreadMethod="reflect"
             >
-                <stop offset="0" stop-color="#858b94" />
-                <stop offset="0.4" stop-color="#aeb3ba" />
-                <stop offset="0.5" stop-color="#f3f4f6" />
-                <stop offset="0.6" stop-color="#aeb3ba" />
-                <stop offset="1" stop-color="#858b94" />
+                <stop offset="0" stop-color="var(--color-text-tertiary)" />
+                <stop offset="0.4" stop-color="var(--color-border)" />
+                <stop offset="0.5" stop-color="var(--color-surface-sunken)" />
+                <stop offset="0.6" stop-color="var(--color-border)" />
+                <stop offset="1" stop-color="var(--color-text-tertiary)" />
                 <animateTransform
                     attributeName="gradientTransform"
                     type="translate"
@@ -83,7 +83,7 @@
     @media (prefers-reduced-motion: reduce) {
         .cursor-loading-stroke {
             animation: none;
-            stroke: #858b94;
+            stroke: var(--color-text-tertiary);
             stroke-dasharray: none;
         }
     }

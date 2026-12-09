@@ -57,18 +57,38 @@ afterEach(() => {
 });
 
 describe('resolveSearchWindowRegions', () => {
-    it('keeps a visual envelope around the search surface for its CSS shadow', () => {
+    it('user given a panel and picker when pointing outside their surfaces then their shadows do not become input targets', () => {
+        const regions = resolveSearchWindowRegions(
+            rect(200, 100, 750, 60),
+            rect(650, 170, 300, 360)
+        );
+        const input = regions.map((region) => {
+            const inset = region.inputInset ?? 0;
+            return {
+                x: region.x + inset,
+                y: region.y + inset,
+                width: region.width - 2 * inset,
+                height: region.height - 2 * inset,
+                radius: (region.cornerRadius ?? 0) - inset,
+            };
+        });
+        expect(input).toEqual([
+            { x: 200, y: 100, width: 750, height: 60, radius: 8 },
+            { x: 650, y: 170, width: 300, height: 360, radius: 8 },
+        ]);
+    });
+    it('user given the main window when reporting its native region then keeps room for the large shadow', () => {
         expect(resolveSearchWindowRegions(rect(0, 0, 750, 420), null)).toEqual([
-            { x: -24, y: -24, width: 798, height: 468, cornerRadius: 32 },
+            { x: -96, y: -96, width: 942, height: 612, cornerRadius: 104, inputInset: 96 },
         ]);
     });
 
-    it('keeps separate visual envelopes for panel and overlay shadows', () => {
+    it('user given a main window and picker when reporting their regions then keeps each shadow inside its own envelope', () => {
         expect(
             resolveSearchWindowRegions(rect(0, 0, 750, 420), rect(430.25, 65.5, 300.5, 360.25))
         ).toEqual([
-            { x: -24, y: -24, width: 798, height: 468, cornerRadius: 32 },
-            { x: 406.25, y: 41.5, width: 348.5, height: 408.25, cornerRadius: 32 },
+            { x: -96, y: -96, width: 942, height: 612, cornerRadius: 104, inputInset: 96 },
+            { x: 406.25, y: 41.5, width: 348.5, height: 408.25, cornerRadius: 32, inputInset: 24 },
         ]);
     });
 

@@ -78,8 +78,9 @@ describe('given storage settings are available in either supported interface lan
             for (const [action, label] of Object.entries({ refresh })) {
                 const control = wrapper.get(`[data-testid="settings-storage-${action}"]`);
                 expect(control.text()).toBe('');
-                expect(control.attributes('title')).toContain(label);
                 expect(control.attributes('aria-label')).toContain(label);
+                expect(control.attributes('title')).toBeUndefined();
+                expect(control.attributes('aria-description')).toBeUndefined();
             }
             expect(wrapper.text()).not.toContain('settings.storage.');
             for (const category of categories) {

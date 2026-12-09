@@ -1,15 +1,22 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 test.setTimeout(60_000);
 
+function hasVisibleDivider(row: Locator): Promise<boolean> {
+    return row.evaluate((element) => {
+        const { borderBottomWidth, borderBottomColor } = getComputedStyle(element);
+        return Number.parseFloat(borderBottomWidth) > 0 && borderBottomColor !== 'rgba(0, 0, 0, 0)';
+    });
+}
+
 for (const state of ['active', 'completed', 'interrupted']) {
-    test(`user keeps the ${state} elapsed row divider visible while using hover and keyboard controls`, async ({
+    test(`user sees the divider only on the completed, collapsible row (${state})`, async ({
         page,
     }) => {
-        await page.setViewportSize({ width: 900, height: 700 });
+        await page.setViewportSize({ width: 750, height: 700 });
         await page.clock.setFixedTime(new Date('2026-10-26T12:00:00.000Z'));
         const story = state === 'interrupted' ? 'completed' : state;
-        const args = state === 'interrupted' ? '&args=isCompleted:false' : '';
+        const args = state === 'interrupted' ? '&args=canCollapse:false' : '';
         await page.goto(
             `/iframe.html?id=conversation-runprocessblock--${story}&viewMode=story${args}`
         );
@@ -22,8 +29,7 @@ for (const state of ['active', 'completed', 'interrupted']) {
             await expect(trigger).toHaveAttribute('aria-disabled', 'true');
             await expect(trigger.locator('svg')).toHaveCount(0);
         }
-        await expect(row).toHaveCSS('border-bottom-width', '1px');
-        await expect(row).toHaveCSS('border-bottom-style', 'solid');
+        expect(await hasVisibleDivider(row)).toBe(state === 'completed');
         await expect(clock).toHaveCSS('opacity', '0');
         await trigger.hover();
         await expect(trigger).toHaveCSS('cursor', 'pointer');
@@ -37,10 +43,10 @@ for (const state of ['active', 'completed', 'interrupted']) {
         await page.keyboard.press('Enter');
         await expect(trigger).toHaveAttribute('aria-expanded', 'true');
         await expect(page.getByText('Process output')).toBeVisible();
-        await expect(row).toHaveCSS('border-bottom-width', '1px');
+        expect(await hasVisibleDivider(row)).toBe(state === 'completed');
         await page.keyboard.press('Space');
         await expect(trigger).toHaveAttribute('aria-expanded', String(state !== 'completed'));
-        await expect(row).toHaveCSS('border-bottom-width', '1px');
+        expect(await hasVisibleDivider(row)).toBe(state === 'completed');
         if (state !== 'completed') {
             const bounds = await trigger.boundingBox();
             if (!bounds) throw new Error('Elapsed row is missing');
@@ -52,7 +58,7 @@ for (const state of ['active', 'completed', 'interrupted']) {
     test(`user selects the ${state} timestamp without toggling the process`, async ({ page }) => {
         await page.clock.setFixedTime(new Date('2026-10-26T12:00:00.000Z'));
         const story = state === 'interrupted' ? 'completed' : state;
-        const args = state === 'interrupted' ? '&args=isCompleted:false' : '';
+        const args = state === 'interrupted' ? '&args=canCollapse:false' : '';
         await page.goto(
             `/iframe.html?id=conversation-runprocessblock--${story}&viewMode=story${args}`
         );
@@ -82,7 +88,7 @@ for (const state of ['active', 'completed', 'interrupted']) {
     });
 }
 
-test('user sees the process fully collapsed on the first frame of answer text', async ({
+test('user sees the process collapse as the answer starts and the divider appear after it finishes', async ({
     page,
 }) => {
     await page.goto('/iframe.html?id=conversation-runprocessblock--active&viewMode=story');
@@ -94,6 +100,8 @@ test('user sees the process fully collapsed on the first frame of answer text', 
     });
     const fixture = page.locator('[data-streaming-run-fixture]');
     await expect(fixture.getByText('Process output')).toBeVisible();
+    const row = fixture.locator('[data-run-row]');
+    expect(await hasVisibleDivider(row)).toBe(false);
     const firstAnswerFrame = page.evaluate(
         () =>
             new Promise<{ expanded: string | null; height: number }>((resolve) => {
@@ -118,4 +126,8 @@ test('user sees the process fully collapsed on the first frame of answer text', 
 
     expect(await firstAnswerFrame).toEqual({ expanded: 'false', height: 0 });
     await expect(fixture.getByText('Final answer')).toBeVisible();
+    expect(await hasVisibleDivider(row)).toBe(false);
+    await fixture.getByRole('button', { name: 'Finish answer' }).click();
+    await expect(fixture.locator('[data-run-process]')).toHaveAttribute('aria-busy', 'false');
+    expect(await hasVisibleDivider(row)).toBe(true);
 });

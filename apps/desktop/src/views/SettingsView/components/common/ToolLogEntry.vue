@@ -32,22 +32,22 @@
 </script>
 
 <template>
-    <article class="overflow-hidden rounded-control border border-neutral-200/70 bg-white">
+    <article class="overflow-hidden rounded-control border border-border bg-surface-raised">
         <button
             type="button"
-            class="w-full px-5 py-4 text-left transition-colors hover:bg-neutral-50/70"
+            class="w-full px-5 py-4 text-left transition-colors hover:bg-surface-hover"
             :aria-expanded="expanded"
             @click="emit('toggle')"
         >
             <span class="flex min-w-0 flex-wrap items-center gap-2.5" data-testid="tool-log-header">
                 <span
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-neutral-100 text-neutral-500"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-text-tertiary"
                     aria-hidden="true"
                 >
                     <AppIcon :name="isBash ? 'terminal' : 'tool'" class="h-4 w-4" />
                 </span>
                 <span
-                    class="min-w-0 text-[14px] font-medium break-words text-neutral-950"
+                    class="min-w-0 text-[14px] font-medium break-words text-text-heading"
                     data-testid="tool-log-name"
                     data-no-i18n="true"
                     translate="no"
@@ -56,7 +56,7 @@
                 </span>
                 <ToolLogStatusBadge :status="status" subtle />
                 <span
-                    class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-neutral-500"
+                    class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-text-tertiary"
                 >
                     <time
                         :datetime="createdAt"
@@ -78,7 +78,7 @@
                 <AppIcon
                     name="chevron-right"
                     :class="[
-                        'h-4 w-4 shrink-0 text-neutral-400 transition-transform',
+                        'h-4 w-4 shrink-0 text-text-tertiary transition-transform',
                         expanded && 'rotate-90',
                     ]"
                 />
@@ -86,7 +86,7 @@
         </button>
 
         <MotionCollapse :open="expanded" lazy>
-            <div class="border-t border-neutral-200/70">
+            <div class="border-t border-border">
                 <ToolLogContent
                     :input="input"
                     :output="output"

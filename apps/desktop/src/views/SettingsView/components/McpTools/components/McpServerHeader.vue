@@ -119,18 +119,18 @@
         <div class="flex items-start justify-between gap-5">
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="truncate text-[16px] leading-6 font-semibold text-neutral-950">
+                    <h2 class="truncate text-[16px] leading-6 font-semibold text-text-heading">
                         {{ isNewServer ? t('settings.mcp.servers.new') : server.name }}
                     </h2>
                     <span
                         v-if="!isNewServer"
-                        class="rounded bg-neutral-100 px-2 py-0.5 font-mono text-xs font-normal text-neutral-600"
+                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.transport_type }}
                     </span>
                     <span
                         v-if="server.version"
-                        class="rounded bg-neutral-100 px-2 py-0.5 font-mono text-xs font-normal text-neutral-600"
+                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.version }}
                     </span>
@@ -141,19 +141,19 @@
         <!-- Status & Actions (仅现有服务器显示) -->
         <div
             v-if="!isNewServer"
-            class="flex items-center justify-between gap-4 rounded-[13px] border border-neutral-200/70 bg-white px-5 py-4"
+            class="flex items-center justify-between gap-4 rounded-card border border-border bg-surface-raised px-5 py-4"
         >
             <div class="flex items-center gap-2">
                 <div
                     :class="[
                         'h-3 w-3 rounded-full',
-                        status === 'connected' && 'bg-green-500',
-                        status === 'connecting' && 'animate-pulse bg-yellow-500',
-                        status === 'disconnected' && 'bg-gray-400',
-                        status === 'error' && 'bg-red-500',
+                        status === 'connected' && 'bg-status-success',
+                        status === 'connecting' && 'animate-pulse bg-status-warning',
+                        status === 'disconnected' && 'bg-text-tertiary',
+                        status === 'error' && 'bg-status-danger',
                     ]"
                 />
-                <span class="text-sm font-normal text-neutral-700">
+                <span class="text-sm font-normal text-text-primary">
                     {{ statusText }}
                 </span>
             </div>
@@ -193,8 +193,8 @@
                         name="stop"
                         :class="
                             isDisconnecting
-                                ? 'h-4 w-4 animate-spin text-red-600'
-                                : 'h-4 w-4 text-red-600'
+                                ? 'h-4 w-4 animate-spin text-status-danger'
+                                : 'h-4 w-4 text-status-danger'
                         "
                     />
                     {{
@@ -227,7 +227,7 @@
                 <button
                     v-else-if="status === 'connecting'"
                     disabled
-                    class="flex cursor-not-allowed items-center gap-2 rounded-lg bg-yellow-500 px-4 py-2 text-sm text-white opacity-75"
+                    class="flex cursor-not-allowed items-center gap-2 rounded-control bg-status-warning px-4 py-2 text-sm text-text-inverse opacity-75"
                 >
                     <AppIcon name="play" class="h-4 w-4 animate-spin" />
                     {{ t('settings.mcp.actions.connecting') }}
@@ -236,12 +236,20 @@
         </div>
 
         <!-- 最近错误 -->
-        <div v-if="serverError && status === 'error'" class="mt-4 rounded-lg bg-red-50 p-3">
+        <div
+            v-if="serverError && status === 'error'"
+            class="mt-4 rounded-card bg-status-danger-surface p-3"
+        >
             <div class="flex items-start gap-2">
-                <AppIcon name="exclamation-triangle" class="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                <div class="settings-scrollbar max-h-[7.5rem] min-w-0 flex-1 overflow-y-auto pr-1">
+                <AppIcon
+                    name="exclamation-triangle"
+                    class="mt-0.5 h-4 w-4 shrink-0 text-status-danger"
+                />
+                <div
+                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-[7.5rem] min-w-0 flex-1 overflow-y-auto"
+                >
                     <p
-                        class="font-mono text-xs leading-5 break-all whitespace-pre-wrap text-red-600"
+                        class="font-mono text-xs leading-5 break-all whitespace-pre-wrap text-status-danger"
                     >
                         {{ serverError }}
                     </p>

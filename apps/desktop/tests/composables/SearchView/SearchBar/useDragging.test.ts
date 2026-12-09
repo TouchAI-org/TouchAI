@@ -14,6 +14,8 @@ const {
 }));
 
 vi.mock('@/views/SearchView/components/SearchBar/utils/tiptap', () => ({
+    focusEditor: (editor: ReturnType<typeof createEditor>, position?: 'end') =>
+        editor.commands.focus(position),
     isBlankEditorAreaTarget: isBlankEditorAreaTargetMock,
     isSearchTagDomTarget: isSearchTagDomTargetMock,
     resolveMouseEventTarget: resolveMouseEventTargetMock,

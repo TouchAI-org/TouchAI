@@ -1,6 +1,7 @@
 import type { AppUpdateChannel } from '@/config/appUpdate';
 import type { AppLocale } from '@/config/locales';
 import type { AnimationSpeed } from '@/config/motion';
+import type { OutputScrollBehavior } from '@/config/outputScrolling';
 import {
     createDefaultSearchKeybindings,
     normalizeSearchKeybindings,
@@ -15,7 +16,7 @@ import {
     type GeneralScalarSettingKey,
 } from './general';
 
-export type OutputScrollBehavior = 'follow_output' | 'stay_position' | 'jump_to_top';
+export type { OutputScrollBehavior } from '@/config/outputScrolling';
 export type GeneralSettingKey = GeneralScalarSettingKey | 'search_keybindings';
 export type GeneralSettingValue = string | number | boolean | SearchKeybindings | null;
 

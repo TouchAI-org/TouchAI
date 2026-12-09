@@ -4,15 +4,17 @@ import type {
     ContextCompactionMessagePart,
     ToolApprovalInfo,
     ToolCallInfo,
+    UserMessagePart,
     WidgetInfo,
 } from '@/app/api/agent/history';
 import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
 
 /** One normalized conversation part with only the fields needed for rendering. */
 export type RenderedMessagePart =
-    | ContextCompactionMessagePart
+    | (ContextCompactionMessagePart & { key: string })
+    | (UserMessagePart & { key: string })
     | {
-          id: string;
+          key: string;
           type: 'reasoning';
           content: string;
           isStreaming: boolean;
@@ -20,23 +22,23 @@ export type RenderedMessagePart =
           endedAt?: number;
       }
     | {
-          id: string;
+          key: string;
           type: 'text';
           content: string;
           privacyAnnotations: PrivacyReviewAnnotation[];
       }
     | {
-          id: string;
+          key: string;
           type: 'tool_call';
           toolCall: ToolCallInfo;
       }
     | {
-          id: string;
+          key: string;
           type: 'widget';
           widget: WidgetInfo;
       }
     | {
-          id: string;
+          key: string;
           type: 'approval';
           approval: ToolApprovalInfo;
       };

@@ -10,9 +10,11 @@
  *   - 标签为 <label> 且控件容器带额外 class 的行
  */
 import SettingsRow from '@components/SettingsRow.vue';
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
+
+enableAutoUnmount(afterEach);
 
 const mountRow = (props: Record<string, unknown> = {}, options: Record<string, unknown> = {}) =>
     mount(SettingsRow, {

@@ -102,28 +102,30 @@
         :aria-label="ariaLabel"
         :class="
             cn(
-                'relative inline-flex shrink-0 items-center overflow-hidden rounded-md border border-border-subtle bg-surface-sunken p-0.5',
+                'relative inline-flex shrink-0 items-center overflow-hidden rounded-control border border-border-subtle bg-surface-sunken p-0.5',
                 props.class
             )
         "
     >
         <motion.span
             v-if="ready"
+            data-segmented-control-indicator
             :initial="false"
             :animate="{ x: indicator.x, width: indicator.width }"
             :transition="indicatorTransition"
-            class="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded bg-surface-floating shadow-sm"
+            class="pointer-events-none absolute top-0.5 bottom-0.5 left-0 bg-surface-floating shadow-sm"
         />
         <button
             v-for="option in options"
             :key="option.value"
+            data-segmented-control-item
             type="button"
             :aria-pressed="model === option.value"
             :aria-disabled="disabled || option.disabled || undefined"
             :disabled="disabled || option.disabled"
             :class="
                 cn(
-                    'relative z-10 rounded px-1.5 py-0.5 text-2xs text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+                    'relative z-10 px-1.5 py-0.5 text-2xs text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-50'
                 )
             "
             @click="select(option)"
@@ -132,3 +134,15 @@
         </button>
     </div>
 </template>
+
+<style scoped>
+    /*
+     * The 10px outer control includes its 1px border. Inside that border,
+     * the child is inset by 2px, so its concentric radius is
+     * 10px - 2px - 1px = 7px.
+     */
+    [data-segmented-control-indicator],
+    [data-segmented-control-item] {
+        border-radius: calc(var(--radius-control) - var(--spacing) / 2 - 1px);
+    }
+</style>

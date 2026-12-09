@@ -42,6 +42,7 @@ import {
     ensureWindowRestoredFromMaximized,
     resolveAutoSessionPanelHeight,
     resolveEffectiveWindowMaximized,
+    resolveImagePreviewPanelHeight,
     resolveSearchWindowDefaultSizeApplyAction,
     resolveSearchWindowHeightPolicy,
     resolveSearchWindowMeasuredHeight,
@@ -56,6 +57,12 @@ afterEach(() => {
 });
 
 describe('resolveSearchWindowMeasuredHeight', () => {
+    it('user given an idle search window when opening image preview then can reserve a usable viewport', () => {
+        const input = { sessionCount: 0, quickSearchOpen: false, imagePreviewOpen: true };
+        const policy = resolveSearchWindowHeightPolicy(input);
+        expect(policy.hasManagedPanel).toBe(true);
+        expect(policy.respectManualOverride).toBe(false);
+    });
     it('prefers the natural overlay requirement over a clamped bottom edge for a bounded host', () => {
         expect(
             resolveSearchWindowMeasuredHeight({
@@ -103,6 +110,38 @@ describe('resolveAutoSessionPanelHeight', () => {
                 conversationMaxHeight: 600,
             })
         ).toBe(672);
+    });
+});
+
+describe('resolveImagePreviewPanelHeight', () => {
+    it('user opening image preview from a compact window gets only the preview minimum', () => {
+        expect(
+            resolveImagePreviewPanelHeight({
+                minimumHeight: 420,
+                availableHeight: 888,
+                fallbackHeight: 60,
+            })
+        ).toBe(420);
+    });
+
+    it('user opening image preview from an expanded reply keeps the current window height', () => {
+        expect(
+            resolveImagePreviewPanelHeight({
+                minimumHeight: 420,
+                availableHeight: 888,
+                fallbackHeight: 600,
+            })
+        ).toBe(600);
+    });
+
+    it('user opening image preview before work-area geometry is ready keeps the controls usable', () => {
+        expect(
+            resolveImagePreviewPanelHeight({
+                minimumHeight: 420,
+                availableHeight: Number.POSITIVE_INFINITY,
+                fallbackHeight: 240,
+            })
+        ).toBe(420);
     });
 });
 
@@ -162,7 +201,7 @@ describe('when a conversation is on screen', () => {
         });
     });
 
-    it('user gets the approval panel measured even after a manual height was chosen', () => {
+    it('user given a manually sized conversation when approval opens then keeps the chosen height', () => {
         expect(
             resolveSearchWindowHeightPolicy({
                 askUserOpen: true,
@@ -172,7 +211,7 @@ describe('when a conversation is on screen', () => {
         ).toEqual({
             hasManagedPanel: true,
             autoResizeEnabled: true,
-            respectManualOverride: false,
+            respectManualOverride: true,
             allowHeightOverride: true,
         });
     });

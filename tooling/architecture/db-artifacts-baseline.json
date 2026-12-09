@@ -14,7 +14,7 @@
     "apps/desktop/src/database/artifacts/import/usage_prepare.sql": "0e75e4c293680a7e9961fa43e26cb99205eb3dca799689555015e3b1c0706e37",
     "apps/desktop/src/database/artifacts/import/web_search.sql": "2d76d34b9e69ea6d8b1764a8981d18d5351951eae74f3d054747b4f423054258",
     "apps/desktop/src/database/artifacts/runtime/guards.sql": "03c131a547b18f39c3265eb223dd14439f388454715bb84391fe24839c9cb62a",
-    "apps/desktop/src/database/artifacts/runtime/seed.sql": "02e7b820b4e7dfc5b0065b37c7ee1284b9d04fcd94de74707eef78333e6b13f0",
+    "apps/desktop/src/database/artifacts/runtime/seed.sql": "aeb2ad33272546f8817f343f51934f4b1ba9a53df3e19d0708d885c0d2e3b5e4",
     "apps/desktop/src/database/artifacts/storage/backup_refs.sql": "1d271d2deb8a71dd118f05f506209c35d0a95ea05d72963516bf5bbefb34c3e2",
     "apps/desktop/src/database/artifacts/storage/clear_messages.sql": "b2f6f786f1c02d3288e6666e1d8564c9f0d7829703be359595c0e6cbe29ac1fe",
     "apps/desktop/src/database/artifacts/storage/clear_sessions.sql": "a88e502bd6221c2717b5cbcc8cdde0c192a2822d16fff071e3dce5d0a0eb5a91",

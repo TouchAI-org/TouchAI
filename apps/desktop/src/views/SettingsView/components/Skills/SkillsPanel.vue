@@ -4,9 +4,11 @@
     import SkillIcon from '@components/SkillIcon.vue';
     import SkillScopeBadge from '@components/SkillScopeBadge.vue';
     import { Button } from '@components/ui/button';
-    import { Input } from '@components/ui/input';
+    import RefreshButton from '@components/ui/button/RefreshButton.vue';
+    import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
     import { useConfirm } from '@composables/useConfirm';
+    import { useContentMotion } from '@composables/useContentMotion';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import {
@@ -23,6 +25,7 @@
     import { useSettingsResizablePanel } from '../../composables/useSettingsResizablePanel';
 
     const panel = useSettingsResizablePanel();
+    const vContentMotion = useContentMotion();
     const { confirm } = useConfirm();
     const skills = ref<SkillMetadata[]>([]);
     const selectedPath = ref<string | null>(null);
@@ -212,30 +215,20 @@
                 :style="panel.panelStyle.value"
                 data-settings-secondary-panel="true"
             >
-                <div class="flex items-center gap-2 px-4 pt-5 pb-3">
-                    <div class="min-w-0 flex-1">
-                        <Input
-                            v-model="query"
-                            variant="filled"
-                            :placeholder="t('skills.search')"
-                            :aria-label="t('skills.search')"
-                        />
-                    </div>
-                    <Button
-                        variant="ghost-neutral"
-                        :disabled="refreshing || busyPaths.size > 0"
-                        :aria-label="t('skills.refresh')"
-                        :aria-busy="refreshing"
-                        :title="t(refreshing ? 'skills.refreshing' : 'skills.refresh')"
+                <div class="settings-scroll-gutter flex shrink-0 items-center gap-2 px-4 pt-5 pb-3">
+                    <SearchField
+                        v-model="query"
+                        class="h-9 min-w-0 flex-1"
+                        variant="filled"
+                        :placeholder="t('skills.search')"
+                        :aria-label="t('skills.search')"
+                    />
+                    <RefreshButton
+                        :disabled="busyPaths.size > 0"
+                        :label="t('skills.refresh')"
+                        :loading="refreshing"
                         @click="refresh"
-                    >
-                        <AppIcon
-                            name="refresh"
-                            class="h-4 w-4"
-                            :class="{ 'motion-safe:animate-spin': refreshing }"
-                            aria-hidden="true"
-                        />
-                    </Button>
+                    />
                     <span
                         v-if="refreshing"
                         class="sr-only"
@@ -274,7 +267,8 @@
                             >
                                 <button
                                     type="button"
-                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left focus-visible:outline-2 focus-visible:outline-focus"
+                                    data-focus-managed
+                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left focus-visible:bg-focus-surface"
                                     :aria-pressed="selectedPath === skill.path"
                                     @click="selectSkill(skill)"
                                 >
@@ -347,7 +341,7 @@
                     class="flex min-h-0 flex-1 flex-col overflow-hidden"
                     data-testid="settings-skills-detail"
                 >
-                    <header class="shrink-0 px-6 py-6">
+                    <header class="settings-scroll-gutter shrink-0 px-6 py-6">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex min-w-0 flex-1 items-center gap-3">
                                 <SkillIcon size="lg" />
@@ -365,7 +359,6 @@
                                     variant="ghost-neutral"
                                     data-testid="settings-skills-open-directory"
                                     :aria-label="t('skills.openDirectory')"
-                                    :title="t('skills.openDirectory')"
                                     @click="openFolder(selected)"
                                 >
                                     <AppIcon
@@ -380,7 +373,6 @@
                                     :aria-busy="busyPaths.has(selected.path)"
                                     data-testid="settings-skills-delete"
                                     :aria-label="t('skills.delete')"
-                                    :title="t('skills.delete')"
                                     @click="removeSkill"
                                 >
                                     <AppIcon name="delete" class="h-4 w-4" aria-hidden="true" />
@@ -408,6 +400,7 @@
                         </div>
                         <pre
                             v-if="content !== null"
+                            v-content-motion="selectedPath"
                             class="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground select-text"
                             data-no-i18n="true"
                             translate="no"

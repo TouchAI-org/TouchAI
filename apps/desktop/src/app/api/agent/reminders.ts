@@ -5,7 +5,7 @@ import type { PendingToolApproval, SessionMessage } from '@/app/api/agent/histor
 import { getLocale, tt } from '@/i18n';
 import { collapseWhitespace } from '@/utils/text';
 
-import { getSessionStatusReminderContent } from './history';
+import { getSessionStatusReminderContent, hasRunActivity, splitAssistantRun } from './history';
 
 const MAX_BODY_CHARS = 220;
 const MAX_COMMAND_CHARS = 160;
@@ -123,8 +123,15 @@ export function summarizeLatestAssistantResponse(history: SessionMessage[]): str
     for (let index = history.length - 1; index >= 0; index -= 1) {
         const message = history[index];
         if (message?.role !== 'assistant') continue;
-        const summary = summarizeNotificationText(message.content, MAX_BODY_CHARS, 'summary');
-        if (summary) return summary;
+        const { run, tail } = splitAssistantRun(message.parts);
+        const visible = hasRunActivity(run) ? tail : message.parts;
+        const content = message.parts.length
+            ? visible
+                  .filter((part) => part.type === 'text')
+                  .map((part) => part.content)
+                  .join('\n')
+            : message.content;
+        return summarizeNotificationText(content, MAX_BODY_CHARS, 'summary');
     }
     return null;
 }

@@ -11,7 +11,6 @@ import type { SessionMessage } from '@/app/api/agent/history';
 import { setLocale } from '@/i18n';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
-vi.mock('@/stores/askUser', () => ({ useAskUserStore: () => ({ current: null }) }));
 vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
 vi.mock('@/components/MarkdownContent.vue', () => ({
     default: {
@@ -47,6 +46,7 @@ function render(message: Partial<SessionMessage>) {
             stubs: {
                 AppIcon: { props: ['name'], template: '<svg :data-icon="name" />' },
                 ActionButton: true,
+                UiCopyButton: true,
             },
         },
     });
@@ -75,7 +75,7 @@ describe('user reads the reasoning behind an answer', () => {
         expect(divider.text()).toBe('正在压缩上下文');
         expect(wrapper.find('[role="status"], [aria-live="polite"]').exists()).toBe(false);
         expect(divider.attributes('aria-live')).toBe('off');
-        expect(wrapper.find('[data-request-status]').attributes('aria-hidden')).toBe('true');
+        expect(divider.get('.t-text-shimmer').text()).toBe(divider.text());
         setLocale('en-US');
         await nextTick();
         expect(divider.text()).toBe('Compacting context');
@@ -91,7 +91,7 @@ describe('user reads the reasoning behind an answer', () => {
                 ],
             },
         });
-        expect(wrapper.find('[data-request-status]').attributes('aria-hidden')).toBeUndefined();
+        expect(divider.find('.t-text-shimmer').exists()).toBe(false);
         await wrapper.setProps({
             message: {
                 ...wrapper.props('message'),
@@ -104,7 +104,6 @@ describe('user reads the reasoning behind an answer', () => {
             },
         });
         expect(divider.text()).toBe('上下文已压缩');
-        expect(wrapper.find('[data-request-status]').exists()).toBe(false);
         expect(wrapper.findAll('[data-message-part]').map((part) => part.text())).toEqual([
             'Earlier work',
             '上下文已压缩',
@@ -132,8 +131,8 @@ describe('user reads the reasoning behind an answer', () => {
         ]);
         const sections = wrapper.findAll('.reasoning-section');
         expect(sections).toHaveLength(2);
-        expect(sections[0]!.find('.reasoning-shimmer').exists()).toBe(false);
-        expect(sections[1]!.find('.reasoning-shimmer').exists()).toBe(true);
+        expect(sections[0]!.find('.t-text-shimmer').exists()).toBe(false);
+        expect(sections[1]!.find('.t-text-shimmer').exists()).toBe(true);
         expect(wrapper.find('.reasoning-sparkle').exists()).toBe(false);
         expect(sections[0]!.find('.reasoning-heading svg').exists()).toBe(false);
         expect(sections[1]!.find('.reasoning-heading svg').exists()).toBe(false);
@@ -154,41 +153,11 @@ describe('user reads the reasoning behind an answer', () => {
         expect(sections[1]!.find('.reasoning-label-content').text()).toBe('思考中');
         expect(sections[1]!.find('.reasoning-duration').text()).toBe('(1s)');
         await wrapper.setProps({ message: { ...wrapper.props('message'), isStreaming: false } });
-        expect(wrapper.find('.reasoning-shimmer').exists()).toBe(false);
+        expect(wrapper.find('.t-text-shimmer').exists()).toBe(false);
         const completedSections = wrapper.findAll('.reasoning-section');
         expect(completedSections[1]!.find('button').attributes('aria-expanded')).toBe('false');
         expect(completedSections[1]!.find('svg').exists()).toBe(false);
         expect(completedSections[1]!.find('.markdown').exists()).toBe(false);
-    });
-
-    it('does not schedule loading-tip rotation while the document is hidden', async () => {
-        const timeoutSpy = vi.spyOn(window, 'setTimeout');
-        Object.defineProperty(document, 'visibilityState', {
-            configurable: true,
-            value: 'hidden',
-        });
-
-        const wrapper = render({
-            isStreaming: true,
-            parts: [{ id: 't1', type: 'text', content: 'streaming' }],
-        });
-
-        const longDelays = () =>
-            timeoutSpy.mock.calls.filter(([, delay]) => Number(delay ?? 0) >= 20000);
-        expect(longDelays()).toHaveLength(0);
-
-        Object.defineProperty(document, 'visibilityState', {
-            configurable: true,
-            value: 'visible',
-        });
-        document.dispatchEvent(new Event('visibilitychange'));
-        await nextTick();
-
-        expect(longDelays()).toHaveLength(1);
-
-        wrapper.unmount();
-        timeoutSpy.mockRestore();
-        delete (document as { visibilityState?: string }).visibilityState;
     });
 
     it('user sees elapsed thinking time catch up when the hidden document becomes visible', async () => {
@@ -352,14 +321,14 @@ describe('user reads the reasoning behind an answer', () => {
             isStreaming: true,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: true }],
         });
-        expect(wrapper.find('.reasoning-shimmer').exists()).toBe(true);
+        expect(wrapper.find('.t-text-shimmer').exists()).toBe(true);
         await wrapper.setProps({
             message: {
                 ...wrapper.props('message'),
                 parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
             },
         });
-        expect(wrapper.find('.reasoning-shimmer').exists()).toBe(false);
+        expect(wrapper.find('.t-text-shimmer').exists()).toBe(false);
         expect(wrapper.find('.reasoning-section .reasoning-label-content').text()).toBe('已思考');
     });
 
@@ -423,7 +392,7 @@ describe('user reads the reasoning behind an answer', () => {
         expect(wrapper.find('.reasoning-section .reasoning-duration').exists()).toBe(false);
     });
 
-    it('user opens a completed reasoning block at the bottom when it has not been manually scrolled', async () => {
+    it('user reads from the first line when opening a completed thought for the first time', async () => {
         const wrapper = render({
             isStreaming: false,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
@@ -446,10 +415,10 @@ describe('user reads the reasoning behind an answer', () => {
         await section.find('button').trigger('click');
         await nextTick();
 
-        expect(scrollTop).toBe(480);
+        expect(scrollTop).toBe(0);
     });
 
-    it('user stops following a completed reasoning block after a manual upward scroll', async () => {
+    it('user keeps their reading position when more text renders in a completed thought', async () => {
         const wrapper = render({
             isStreaming: false,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
@@ -475,7 +444,7 @@ describe('user reads the reasoning behind an answer', () => {
 
         await section.find('button').trigger('click');
         await nextTick();
-        expect(scrollTop).toBe(480);
+        expect(scrollTop).toBe(0);
 
         scrollTop = 120;
         await section.find('.reasoning-content').trigger('scroll');
@@ -492,7 +461,7 @@ describe('user reads the reasoning behind an answer', () => {
 
         expect(scrollTop).toBe(120);
     });
-    it('user does not treat collapsing an unopened block as a manual scroll', async () => {
+    it('user returns to their own reading position when reopening a thought', async () => {
         const wrapper = render({
             isStreaming: false,
             parts: [{ id: 'r1', type: 'reasoning', content: 'Thought', isStreaming: false }],
@@ -518,7 +487,8 @@ describe('user reads the reasoning behind an answer', () => {
 
         await section.find('button').trigger('click');
         await nextTick();
-        expect(scrollTop).toBe(480);
+        scrollTop = 125;
+        await section.find('.reasoning-content').trigger('scroll');
 
         await section.find('button').trigger('click');
         clientHeight = 0;
@@ -529,7 +499,7 @@ describe('user reads the reasoning behind an answer', () => {
         await section.find('button').trigger('click');
         await nextTick();
 
-        expect(scrollTop).toBe(480);
+        expect(scrollTop).toBe(125);
     });
     it('user sees thinking labels and gives each disclosure a unique target', () => {
         setLocale('en-US');
@@ -541,6 +511,7 @@ describe('user reads the reasoning behind an answer', () => {
             ],
         });
         const buttons = wrapper.findAll('.reasoning-section button');
+        expect(buttons.every((button) => button.classes().includes('cursor-pointer'))).toBe(true);
         expect(buttons[0]!.find('.reasoning-label-content').text()).toBe('Thought');
         expect(buttons[1]!.find('.reasoning-label-content').text()).toBe('Thinking');
         expect(buttons[1]!.find('.reasoning-duration').text()).toBe('(1s)');

@@ -192,6 +192,8 @@ async function chooseRow(row: number, field: 'provider' | 'model', label: string
         .find((button) => button.text().includes(label));
     expect(option).toBeDefined();
     await option!.trigger('mousedown');
+    await option!.trigger('mouseup');
+    await option!.trigger('click');
     await flushPromises();
 }
 
