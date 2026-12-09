@@ -241,6 +241,7 @@ describe('user given every storage type reviews complete data settings', () => {
         await click('storage-range-activity-30');
         await browser.waitUntil(async () => (await panel.getAttribute('aria-busy')) === 'false');
         const search = await panel.$('[data-testid="storage-items-search"]');
+        await search.waitForEnabled();
         await search.setValue('review-0002');
         const file = await panel.$('[role="checkbox"][aria-label="review-0002.log"]');
         await file.waitForDisplayed();
