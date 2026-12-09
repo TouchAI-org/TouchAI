@@ -44,15 +44,14 @@
             :placeholder="placeholder"
             type="text"
             spellcheck="false"
-            class="flex-1 px-4 py-2.5 font-mono disabled:bg-neutral-50"
+            class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
             @blur="handleBlur"
             @keydown.enter="handleSubmit"
         />
         <button
             type="button"
-            class="text-neutral-400 transition-colors hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+            class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="disabled"
-            :title="t('common.cancel')"
             :aria-label="t('common.cancel')"
             @click="emit('cancel')"
         >

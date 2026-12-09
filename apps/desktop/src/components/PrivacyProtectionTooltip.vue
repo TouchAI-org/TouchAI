@@ -14,11 +14,6 @@
     const emit = defineEmits<{ 'update:open': [value: boolean] }>();
     const localOpen = ref(false);
     const isRestoration = computed(() => String(props.annotation.messageId).startsWith('reply:'));
-    const triggerElement = ref<HTMLElement | null>(null);
-    // The transparent native host extends beyond the visible search card.
-    const collisionBoundary = computed(() =>
-        triggerElement.value?.closest('.search-view-container')
-    );
     const isOpen = computed({
         get: () => props.open ?? localOpen.value,
         set: (value: boolean) => {
@@ -69,10 +64,9 @@
     <Tooltip v-model:open="isOpen" :disable-closing-trigger="true">
         <TooltipTrigger as-child>
             <span
-                ref="triggerElement"
                 tabindex="0"
                 role="button"
-                class="cursor-text underline decoration-text-tertiary/40 decoration-dashed decoration-subtle underline-offset-4 focus-visible:decoration-text-secondary focus-visible:decoration-solid"
+                class="cursor-text underline decoration-text-tertiary/40 decoration-dashed underline-offset-4 focus-visible:decoration-text-secondary focus-visible:decoration-solid"
                 :aria-label="t('conversation.privacy.trigger')"
                 data-testid="privacy-protected-text"
                 data-privacy-protection="trigger"
@@ -86,7 +80,6 @@
         </TooltipTrigger>
         <TooltipContent
             variant="privacy"
-            :collision-boundary="collisionBoundary"
             data-testid="privacy-protection-tooltip"
             data-privacy-protection="tooltip"
             @escape-key-down="closeOnEscape"
@@ -146,3 +139,9 @@
         </TooltipContent>
     </Tooltip>
 </template>
+
+<style scoped>
+    [data-privacy-protection='trigger'] {
+        text-decoration-thickness: var(--stroke-hairline);
+    }
+</style>

@@ -3,35 +3,29 @@
 <template>
     <div
         data-search-history-popover="true"
-        class="history-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden"
+        :data-navigation-mode="navigationMode"
+        class="history-popover search-surface-elevated flex max-h-96 w-80 flex-col overflow-hidden font-serif"
         :style="{
             maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
             maxWidth: 'var(--search-overlay-max-width, 20rem)',
         }"
     >
-        <div class="shrink-0 border-b border-stone-200/80 px-3 py-2.5">
-            <label
-                class="history-search-field flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 transition-colors focus-within:border-primary-300 focus-within:bg-white"
-            >
-                <AppIcon name="search" class="h-3.5 w-3.5 text-stone-400" />
-                <input
-                    ref="searchInputRef"
-                    :value="localSearchQuery"
-                    type="text"
-                    :placeholder="t('popup.sessionHistory.searchPlaceholder')"
-                    class="w-full border-0 bg-transparent text-xs text-stone-700 outline-none placeholder:text-stone-400"
-                    @input="handleSearchInput"
-                />
-            </label>
+        <div class="popover-search-header">
+            <SearchField
+                ref="searchInputRef"
+                :model-value="localSearchQuery"
+                :placeholder="t('popup.sessionHistory.searchPlaceholder')"
+                @input="handleSearchInput"
+            />
         </div>
 
         <div
             ref="historyListRef"
-            class="history-list custom-scrollbar-thin max-h-[20rem] min-h-0 overflow-y-auto px-2 py-2"
+            class="history-list popover-scrollport max-h-80 min-h-0 overflow-y-auto"
         >
             <div
                 v-if="isWaitingForSearchResults"
-                class="flex min-h-24 items-center justify-center text-xs text-stone-500"
+                class="flex min-h-24 items-center justify-center text-xs text-text-secondary"
             >
                 {{
                     t(
@@ -68,13 +62,13 @@
             <template v-else>
                 <section v-for="group in groupedSessions" :key="group.label" class="py-1">
                     <div
-                        class="px-3 py-1.5 text-2xs font-semibold tracking-[0.12em] text-stone-400 uppercase"
+                        class="px-3 py-1.5 text-2xs font-semibold tracking-widest text-text-tertiary uppercase"
                     >
                         {{ group.label }}
                     </div>
 
-                    <div class="space-y-1">
-                        <button
+                    <div class="space-y-1" data-dropdown-list>
+                        <ListRow
                             v-for="session in group.sessions"
                             :key="session.id"
                             :ref="
@@ -83,38 +77,36 @@
                                 }
                             "
                             type="button"
-                            class="history-session-row flex w-full items-start gap-2 rounded-lg border border-transparent px-3 py-2 text-left transition-colors"
-                            :class="{
-                                'history-session-row--current': session.id === activeSessionId,
-                                'history-session-row--highlighted':
-                                    session.id === highlightedSessionId &&
-                                    session.id !== activeSessionId,
-                            }"
+                            :state="sessionRowState(session.id)"
+                            class="t-dropdown-option history-session-row"
                             data-drag-exclude="true"
-                            @mouseenter="highlightedSessionId = session.id"
+                            @pointermove="handlePointerMove($event, session.id)"
                             @click="handleOpenSession(session.id)"
                         >
                             <div class="min-w-0 flex-1">
                                 <div class="flex min-w-0 items-center gap-2">
                                     <p
-                                        class="history-session-title min-w-0 flex-1 font-serif text-xs font-semibold text-stone-900"
+                                        class="history-session-title min-w-0 flex-1 text-xs font-semibold text-card-foreground"
                                         data-no-i18n="true"
                                         translate="no"
                                     >
-                                        <span
+                                        <template
                                             v-for="(segment, index) in getSessionTitleSegments(
                                                 session
                                             )"
                                             :key="`title-${session.id}-${index}`"
-                                            :class="segment.matched ? 'history-match' : ''"
                                         >
-                                            {{ segment.text }}
-                                        </span>
+                                            <Highlight v-if="segment.matched" as="span">
+                                                {{ segment.text }}
+                                            </Highlight>
+                                            <template v-else>{{ segment.text }}</template>
+                                        </template>
                                     </p>
                                     <div
                                         v-if="getSessionStatusMeta(session)"
                                         class="history-session-status-indicator shrink-0"
-                                        :title="getSessionStatusMeta(session)?.title"
+                                        role="img"
+                                        :aria-label="getSessionStatusMeta(session)?.title"
                                     >
                                         <span
                                             v-if="getSessionStatusMeta(session)?.showSpinner"
@@ -130,41 +122,24 @@
 
                                 <p
                                     v-if="session.last_message_preview"
-                                    class="history-session-preview mt-1 text-caption text-stone-500"
+                                    class="history-session-preview mt-1 text-caption text-text-tertiary"
                                     data-no-i18n="true"
                                     translate="no"
                                 >
-                                    <span
+                                    <template
                                         v-for="(segment, index) in getSessionPreviewSegments(
                                             session
                                         )"
                                         :key="`preview-${session.id}-${index}`"
-                                        :class="segment.matched ? 'history-match' : ''"
                                     >
-                                        {{ segment.text }}
-                                    </span>
+                                        <Highlight v-if="segment.matched" as="span">
+                                            {{ segment.text }}
+                                        </Highlight>
+                                        <template v-else>{{ segment.text }}</template>
+                                    </template>
                                 </p>
-                                <div class="mt-1.5 flex items-center gap-2 text-2xs text-stone-400">
-                                    <span>
-                                        {{
-                                            formatSessionTime(
-                                                session.last_message_at || session.updated_at
-                                            )
-                                        }}
-                                    </span>
-                                    <span class="h-1 w-1 rounded-full bg-stone-300"></span>
-                                    <span
-                                        class="truncate"
-                                        :data-no-i18n="session.model ? 'true' : undefined"
-                                        :translate="session.model ? 'no' : undefined"
-                                    >
-                                        {{
-                                            session.model || t('popup.sessionHistory.defaultModel')
-                                        }}
-                                    </span>
-                                </div>
                             </div>
-                        </button>
+                        </ListRow>
                     </div>
                 </section>
             </template>
@@ -173,14 +148,16 @@
 </template>
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
+    import { Highlight } from '@components/ui/highlight';
+    import { ListRow } from '@components/ui/list-row';
+    import { SearchField } from '@components/ui/search-field';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import { type MessageKey, t } from '@/i18n';
-    import { formatMonthDay, formatTime } from '@/i18n/format';
+    import { buildMatchTokens, splitNameByTokens } from '@/utils/searchHighlight';
     import { matchShortcut } from '@/utils/shortcuts';
 
     import type { SessionHistoryData, SessionHistorySessionItem } from '../../types';
@@ -200,11 +177,6 @@
     interface SessionGroup {
         label: string;
         sessions: SessionHistorySessionItem[];
-    }
-
-    interface HighlightSegment {
-        text: string;
-        matched: boolean;
     }
 
     interface SessionStatusMeta {
@@ -228,15 +200,36 @@
         close: [];
     }>();
 
-    const searchInputRef = ref<HTMLInputElement | null>(null);
+    const searchInputRef = ref<{
+        focus: (options?: { preventScroll?: boolean }) => void;
+        select: () => void;
+    } | null>(null);
     const historyListRef = ref<HTMLElement | null>(null);
     const highlightedSessionId = ref<number | null>(null);
+    const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
     const sessionRowRefs = ref<Record<number, HTMLElement | null>>({});
     const scrollRequestId = ref(0);
+    let pointerPosition: { x: number; y: number } | null = null;
+
+    function handlePointerMove(event: PointerEvent, sessionId: number) {
+        if (event.pointerType === 'touch') return;
+        if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
+        pointerPosition = { x: event.clientX, y: event.clientY };
+        navigationMode.value = 'pointer';
+        highlightedSessionId.value = sessionId;
+    }
 
     const sessions = computed<SessionHistorySessionItem[]>(() => props.data?.sessions ?? []);
     const activeSessionId = computed(() => props.data?.activeSessionId ?? null);
+    /** Maps the two list states to the shared row component. */
+    function sessionRowState(sessionId: number): 'default' | 'active' | 'selected' {
+        if (sessionId === activeSessionId.value) {
+            return 'selected';
+        }
+
+        return sessionId === highlightedSessionId.value ? 'active' : 'default';
+    }
     const searchQuery = computed(() => props.data?.searchQuery ?? '');
     const isLoading = computed(() => props.data?.isLoading ?? false);
     const sessionStatusMetaMap: Record<string, SessionStatusMetaDefinition> = {
@@ -260,9 +253,7 @@
     };
 
     // 列表由页面层查询，这里只用已提交的 query 做高亮。
-    const searchTokens = computed(() => {
-        return searchQuery.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    });
+    const searchTokens = computed(() => buildMatchTokens(searchQuery.value));
     const isWaitingForSearchResults = computed(() => {
         // 已有结果时保留旧列表（即使正在检索），避免每敲一个字把列表整体抽掉再填回。
         if (groupedSessions.value.length > 0 && isLoading.value) {
@@ -342,17 +333,6 @@
             .filter((group) => group.sessions.length > 0);
     });
 
-    function formatSessionTime(value: string): string {
-        const date = parseSessionDate(value);
-        const now = new Date();
-
-        if (isSameDay(date, now)) {
-            return formatTime(date);
-        }
-
-        return formatMonthDay(date);
-    }
-
     async function handleSearchInput(event: Event) {
         const target = event.target as HTMLInputElement;
         const query = target.value;
@@ -398,83 +378,15 @@
         }
     }
 
-    function getHighlightedSegments(text: string): HighlightSegment[] {
-        if (!text || searchTokens.value.length === 0) {
-            return [{ text, matched: false }];
-        }
-
-        const normalizedText = text.toLocaleLowerCase();
-        const ranges: Array<{ start: number; end: number }> = [];
-
-        // 先收集并合并命中区间，避免高亮把文本切碎。
-        for (const token of searchTokens.value) {
-            let fromIndex = 0;
-
-            while (fromIndex < normalizedText.length) {
-                const matchIndex = normalizedText.indexOf(token, fromIndex);
-                if (matchIndex === -1) {
-                    break;
-                }
-
-                ranges.push({
-                    start: matchIndex,
-                    end: matchIndex + token.length,
-                });
-                fromIndex = matchIndex + Math.max(token.length, 1);
-            }
-        }
-
-        if (ranges.length === 0) {
-            return [{ text, matched: false }];
-        }
-
-        ranges.sort((left, right) => left.start - right.start || left.end - right.end);
-
-        const mergedRanges: Array<{ start: number; end: number }> = [];
-        for (const range of ranges) {
-            const previousRange = mergedRanges[mergedRanges.length - 1];
-            if (!previousRange || range.start > previousRange.end) {
-                mergedRanges.push({ ...range });
-                continue;
-            }
-
-            previousRange.end = Math.max(previousRange.end, range.end);
-        }
-
-        const segments: HighlightSegment[] = [];
-        let cursor = 0;
-
-        for (const range of mergedRanges) {
-            if (range.start > cursor) {
-                segments.push({
-                    text: text.slice(cursor, range.start),
-                    matched: false,
-                });
-            }
-
-            segments.push({
-                text: text.slice(range.start, range.end),
-                matched: true,
-            });
-            cursor = range.end;
-        }
-
-        if (cursor < text.length) {
-            segments.push({
-                text: text.slice(cursor),
-                matched: false,
-            });
-        }
-
-        return segments.filter((segment) => segment.text.length > 0);
+    function getSessionTitleSegments(session: SessionHistorySessionItem) {
+        return splitNameByTokens(
+            session.title || t('popup.sessionHistory.untitled'),
+            searchTokens.value
+        );
     }
 
-    function getSessionTitleSegments(session: SessionHistorySessionItem): HighlightSegment[] {
-        return getHighlightedSegments(session.title || t('popup.sessionHistory.untitled'));
-    }
-
-    function getSessionPreviewSegments(session: SessionHistorySessionItem): HighlightSegment[] {
-        return getHighlightedSegments(session.last_message_preview ?? '');
+    function getSessionPreviewSegments(session: SessionHistorySessionItem) {
+        return splitNameByTokens(session.last_message_preview ?? '', searchTokens.value);
     }
 
     function resolveSessionRowElement(
@@ -619,7 +531,7 @@
 
             rowElement.scrollIntoView({
                 block: 'nearest',
-                behavior: 'auto',
+                behavior: 'instant',
             });
             return;
         }
@@ -669,6 +581,7 @@
     }
 
     function moveHighlight(step: 1 | -1) {
+        navigationMode.value = 'keyboard';
         const sessions = orderedSessions.value;
         if (sessions.length === 0) {
             return;
@@ -844,35 +757,7 @@
 
 <style scoped>
     .history-popover {
-        color: rgb(28, 25, 23);
-    }
-
-    .history-search-field {
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-    }
-
-    .history-session-row:hover {
-        border-color: var(--color-primary-200);
-        background: color-mix(in srgb, var(--color-primary-50) 82%, white);
-    }
-
-    .history-session-row--highlighted {
-        border-color: var(--color-primary-200);
-        background: color-mix(in srgb, var(--color-primary-50) 92%, white);
-        color: var(--color-primary-600);
-    }
-
-    .history-session-row--current {
-        border-color: var(--color-primary-300);
-        background: var(--color-primary-100);
-        color: var(--color-primary-700);
-    }
-
-    .history-session-row--highlighted p,
-    .history-session-row--highlighted span,
-    .history-session-row--current p,
-    .history-session-row--current span {
-        color: inherit;
+        color: var(--color-popover-foreground);
     }
 
     .history-session-title {
@@ -894,20 +779,6 @@
         -webkit-line-clamp: 2;
     }
 
-    .history-match,
-    .history-session-row--highlighted .history-match,
-    .history-session-row--current .history-match {
-        background: color-mix(in srgb, var(--color-primary-100) 90%, white);
-        color: var(--color-primary-700);
-        font-weight: 600;
-        border-radius: 0.2rem;
-        padding: 0.02rem 0.18rem;
-        line-height: inherit;
-        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-300) 78%, white);
-        box-decoration-break: clone;
-        -webkit-box-decoration-break: clone;
-    }
-
     .history-session-status-indicator {
         display: inline-flex;
         align-items: center;
@@ -919,9 +790,9 @@
     .history-session-status-spinner {
         height: 0.68rem;
         width: 0.68rem;
-        border: 1.5px solid var(--color-primary-500);
+        border: 1.5px solid var(--color-status-running);
         border-right-color: transparent;
-        border-radius: 999px;
+        border-radius: var(--radius-full);
         animation: history-status-spin var(--motion-spinner-cycle) var(--ease-linear) infinite;
     }
 
@@ -929,22 +800,22 @@
         display: inline-flex;
         width: 0.5rem;
         height: 0.5rem;
-        border-radius: 999px;
+        border-radius: var(--radius-full);
     }
 
     .history-session-status-dot--waiting {
-        background: #eab308;
-        box-shadow: 0 0 0 3px color-mix(in srgb, #fef3c7 85%, transparent);
+        background: var(--color-status-warning);
+        box-shadow: 0 0 0 3px var(--color-status-warning-surface);
     }
 
     .history-session-status-dot--completed {
-        background: #16a34a;
-        box-shadow: 0 0 0 3px color-mix(in srgb, #dcfce7 88%, transparent);
+        background: var(--color-status-success);
+        box-shadow: 0 0 0 3px var(--color-status-success-surface);
     }
 
     .history-session-status-dot--failed {
-        background: #dc2626;
-        box-shadow: 0 0 0 3px color-mix(in srgb, #fee2e2 88%, transparent);
+        background: var(--color-status-danger);
+        box-shadow: 0 0 0 3px var(--color-status-danger-surface);
     }
 
     @keyframes history-status-spin {

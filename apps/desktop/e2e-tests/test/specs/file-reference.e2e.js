@@ -298,6 +298,10 @@ describe('given @ file references use the existing result panel', () => {
                 top: conversation.top,
                 height: conversation.height,
                 bottomGap: input.top - panelBounds.bottom,
+                joinOverlap: Number.parseFloat(
+                    getComputedStyle(document.querySelector('[data-testid="search-bar"]'))
+                        .borderTopWidth
+                ),
                 leftInset: panelBounds.left - input.left,
                 rightInset: input.right - panelBounds.right,
                 widthRatio: panelBounds.width / input.width,
@@ -339,10 +343,10 @@ describe('given @ file references use the existing result panel', () => {
         );
         assertVisible(after.compact, 'Each file must use one compact, horizontally aligned row.');
         assertVisible(
-            Math.abs(after.bottomGap) < 1 &&
+            Math.abs(after.bottomGap + after.joinOverlap) < 1 &&
                 Math.abs(after.widthRatio - 0.8) < 0.005 &&
                 Math.abs(after.leftInset - after.rightInset) < 1,
-            'The floating picker must meet the input directly and use 80% of its width, centered.'
+            `The floating picker must overlap the input border and use 80% of its width, centered: ${JSON.stringify(after)}.`
         );
         assertVisible(
             after.heightRatio <= 0.8 && after.backdropFilter.startsWith('blur('),

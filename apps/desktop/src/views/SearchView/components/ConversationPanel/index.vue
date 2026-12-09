@@ -21,6 +21,7 @@
             :disabled="toolbarDisabled"
             :history-open="historyOpen"
             :start-dragging="startDragging"
+            :keybindings="searchKeybindings"
             @pin-change="emit('pinChange', $event)"
             @maximize-toggle="emit('maximizeToggle')"
             @new-session="emit('newSession')"
@@ -29,6 +30,7 @@
             @wheel="scrollByDelta"
             @drag-start="emit('dragStart')"
             @drag-end="emit('dragEnd')"
+            @shortcuts-reveal-change="shortcutsRevealed = $event"
         />
 
         <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -45,59 +47,54 @@
             :id="scrollerId"
             ref="conversationScroller"
             :items="messageRailItems"
-            :follow-output="outputScrollBehavior === 'follow_output'"
+            :follow-output="followsOutput"
             :follow-threshold="56"
             :smooth="false"
             :busy="isLoading"
             navigation="rail"
+            scrollbar="hidden"
             :label="t('conversation.scroller.label')"
             :navigation-label="t('conversation.scroller.navigation')"
             :empty-label="t('conversation.scroller.message')"
             class="h-full"
-            viewport-class="reading-viewport bg-background-primary pt-22 pb-5"
+            :viewport-class="conversationViewportClass"
             content-class="mx-auto flow-root min-h-0 w-full max-w-(--column-width)"
             :item-scroll-target="scrollToMessageById"
             :item-ranges="railItemRange"
-            :rail-inset-top="80"
+            :rail-inset-top="56"
             @follow-change="handleFollowChange"
             @state-change="handleScrollerStateChange"
-            @content-resize="emit('contentResize', $event)"
+            @content-resize="handleContentResize"
         >
-            <div
-                v-for="message in messagesWithoutVirtualization"
-                :key="message.id"
-                :data-message-id="message.id"
-                :data-message-role="message.role"
-                :data-message-scroller-item="message.id"
-            >
-                <MessageItem
-                    :message="message"
-                    :editing="message.id === editingPendingMessageId"
-                    :actions-disabled="
-                        Boolean(editingPendingMessageId) && message.id !== editingPendingMessageId
-                    "
-                    @regenerate="handleRegenerateMessage"
-                    @pending-action="handlePendingAction"
-                />
-            </div>
-            <!-- virtua binds scrollRef on mount; wait for the actual scrolling viewport. -->
+            <!-- Virtua reads scrollRef on the first animation frame; render the rows for the initial window measurement. -->
             <Virtualizer
-                v-if="virtualizeMessages && scrollViewport"
-                :key="conversationMessages[0]?.id"
+                :key="firstRowKey"
                 ref="messageVirtualizer"
                 :data="conversationMessages"
-                :scroll-ref="scrollViewport"
+                :scroll-ref="scrollViewport ?? undefined"
                 :buffer-size="Math.max(200, viewportHeight)"
-                :keep-mounted="navigationMountedIndexes"
+                :keep-mounted="mountedIndexes"
+                :item-props="messageRowProps"
+                :style="
+                    virtualizeMessages ? undefined : { height: 'auto', contain: 'layout style' }
+                "
                 @resize="scheduleNavigationMeasure"
             >
-                <template #default="{ item }">
+                <template #default="{ item, index }">
                     <div
-                        :data-message-id="item.id"
-                        :data-message-role="item.role"
-                        :data-message-scroller-item="item.id"
+                        :key="rowKeys.get(item.id)"
+                        class="flow-root"
+                        :class="messageSpacingClass(item, index)"
                     >
+                        <!-- Virtua measures the outer row's content box; keep spacing inside it. -->
+                        <ModelSetupCard
+                            v-if="item.id === modelSetupMessageId"
+                            :disabled="isLoading"
+                            @retry="emit('retryModelSetup')"
+                            @choose-model="emit('chooseSetupModel')"
+                        />
                         <MessageItem
+                            v-else
                             :message="item"
                             :editing="item.id === editingPendingMessageId"
                             :actions-disabled="
@@ -105,67 +102,100 @@
                                 item.id !== editingPendingMessageId
                             "
                             @regenerate="handleRegenerateMessage"
+                            @answer-phase-change="handleAnswerPhaseChange"
                             @pending-action="handlePendingAction"
                         />
                     </div>
                 </template>
             </Virtualizer>
-            <VueDraggable
-                v-if="queuedDisplayMessages.length > 0"
-                v-model="queuedDisplayMessages"
-                data-testid="pending-queue-list"
-                tag="div"
-                draggable="[data-queue-message]"
-                handle="[data-queue-drag-handle]"
-                filter="button, a, img"
-                :animation="160"
-                :disabled="queuedDisplayMessages.length < 2 || Boolean(editingPendingMessageId)"
-                :force-fallback="true"
-                :fallback-on-body="true"
-                :fallback-tolerance="4"
-                ghost-class="invisible"
-                @start="cancelNavigation"
+            <div
+                v-if="pendingTailDisplayMessages.length > 0"
+                data-testid="pending-message-tail"
+                class="flow-root"
             >
-                <div
-                    v-for="message in queuedDisplayMessages"
-                    :key="message.id"
-                    :data-queue-message="message.id"
-                    :data-message-id="message.id"
-                    :data-message-role="message.role"
-                    :data-message-scroller-item="message.id"
-                    :class="
-                        queuedDisplayMessages.length > 1
-                            ? 'queue-message-item--sortable'
-                            : undefined
-                    "
-                >
-                    <MessageItem
-                        :message="message"
-                        :editing="message.id === editingPendingMessageId"
-                        :actions-disabled="
-                            Boolean(editingPendingMessageId) &&
-                            message.id !== editingPendingMessageId
+                <div class="mx-auto w-full max-w-(--column-width) pb-4">
+                    <div
+                        v-for="message in steerDisplayMessages"
+                        :key="message.id"
+                        :data-message-id="message.id"
+                        :data-message-role="message.role"
+                        :data-testid="`pending-steer-message-${message.id}`"
+                        class="flow-root pb-4"
+                    >
+                        <MessageItem
+                            :message="message"
+                            :editing="message.id === editingPendingMessageId"
+                            :actions-disabled="
+                                Boolean(editingPendingMessageId) &&
+                                message.id !== editingPendingMessageId
+                            "
+                            @regenerate="handleRegenerateMessage"
+                            @pending-action="handlePendingAction"
+                        />
+                    </div>
+                    <VueDraggable
+                        v-if="queuedDisplayMessages.length > 0"
+                        v-model="queuedDisplayMessages"
+                        data-testid="pending-queue-list"
+                        tag="div"
+                        draggable="[data-queue-message]"
+                        handle="[data-queue-drag-handle]"
+                        filter="button, a, img"
+                        :animation="160"
+                        :disabled="
+                            queuedDisplayMessages.length < 2 || Boolean(editingPendingMessageId)
                         "
-                        @regenerate="handleRegenerateMessage"
-                        @pending-action="handlePendingAction"
-                    />
+                        :force-fallback="true"
+                        :fallback-on-body="true"
+                        :fallback-tolerance="4"
+                        ghost-class="invisible"
+                        @start="cancelNavigation"
+                    >
+                        <div
+                            v-for="message in queuedDisplayMessages"
+                            :key="message.id"
+                            :data-queue-message="message.id"
+                            :data-message-id="message.id"
+                            :data-message-role="message.role"
+                            class="flow-root pb-4"
+                            :class="
+                                queuedDisplayMessages.length > 1
+                                    ? 'queue-message-item--sortable'
+                                    : undefined
+                            "
+                        >
+                            <MessageItem
+                                :message="message"
+                                :editing="message.id === editingPendingMessageId"
+                                :actions-disabled="
+                                    Boolean(editingPendingMessageId) &&
+                                    message.id !== editingPendingMessageId
+                                "
+                                @regenerate="handleRegenerateMessage"
+                                @pending-action="handlePendingAction"
+                            />
+                        </div>
+                    </VueDraggable>
                 </div>
-            </VueDraggable>
+            </div>
         </MessageScroller>
 
         <Transition name="t-fade">
             <div
                 v-if="showScrollToBottom"
-                class="scroll-fade-overlay pointer-events-none absolute right-0 bottom-0 left-0 flex h-20 items-end justify-center rounded-lg pb-4"
+                class="scroll-fade-overlay pointer-events-none absolute right-0 bottom-0 left-0 flex h-20 items-end justify-center rounded-card pb-4"
             >
-                <button
+                <ShortcutButton
                     type="button"
-                    class="t-press pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-raised text-text-secondary shadow-lg hover:bg-surface-hover hover:shadow-xl"
+                    variant="floating"
+                    :revealed="shortcutsRevealed"
+                    :shortcut="formatShortcutForDisplay('Mod+Down')"
+                    class="pointer-events-auto"
                     :aria-label="t('conversation.scroller.scrollToBottom')"
                     @click="scrollToBottom"
                 >
-                    <AppIcon name="arrow-down" class="h-4 w-4" />
-                </button>
+                    <AppIcon name="arrow-down" class="size-3.5" />
+                </ShortcutButton>
             </div>
         </Transition>
     </ConversationReadingColumn>
@@ -174,6 +204,8 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
+    import { ShortcutButton } from '@components/ui/button';
+    import { useMotion } from '@composables/useMotion';
     import { storeToRefs } from 'pinia';
     import { Virtualizer, type VirtualizerHandle } from 'virtua/vue';
     import {
@@ -201,16 +233,20 @@
     } from '@/components/ui/message-scroller';
     import { t, tt } from '@/i18n';
     import { useSettingsStore } from '@/stores/settings';
+    import { formatShortcutForDisplay } from '@/utils/shortcuts';
 
     import ConversationReadingColumn from './components/ConversationReadingColumn.vue';
     import ConversationToolbar from './components/ConversationToolbar.vue';
     import MessageItem from './components/MessageItem.vue';
+    import ModelSetupCard from './components/ModelSetupCard.vue';
     import {
         type NavigationTarget,
         resolveDesiredOffset,
         resolveNavigationCorrection,
     } from './navigationAnchor';
-    import { buildConversationDisplayMessages, toPendingSessionMessage } from './pendingMessages';
+    import { provideOutputGrowth } from './outputDisclosure';
+    import { toPendingSessionMessage } from './pendingMessages';
+    import { conversationRowKeys } from './rowKeys';
 
     defineOptions({
         name: 'SearchConversationPanel',
@@ -218,26 +254,33 @@
 
     interface Props {
         messages: SessionMessage[];
+        modelSetupMessageId?: string | null;
         pendingMessages?: PendingUserMessage[];
         editingPendingMessageId?: string | null;
         isLoading: boolean;
         error: Error | null;
         isPinned: boolean;
         isMaximized?: boolean;
+        /** Folded content needed to fill the card; Infinity until the auto-sized window settles. */
+        autoCollapseContentHeight?: number;
         historyOpen: boolean;
         toolbarDisabled?: boolean;
         startDragging: (event: MouseEvent) => Promise<void>;
     }
 
     const props = withDefaults(defineProps<Props>(), {
+        modelSetupMessageId: null,
         pendingMessages: () => [],
         editingPendingMessageId: null,
+        autoCollapseContentHeight: undefined,
         toolbarDisabled: false,
         isMaximized: false,
     });
 
     const emit = defineEmits<{
         regenerateMessage: [messageId: string];
+        retryModelSetup: [];
+        chooseSetupModel: [];
         pinChange: [isPinned: boolean];
         maximizeToggle: [];
         newSession: [];
@@ -247,6 +290,7 @@
         dragEnd: [];
         latestContentVisibilityChange: [visible: boolean];
         contentResize: [height: number];
+        automaticReadingStart: [];
         pendingAction: [action: 'sendNow' | 'edit' | 'remove' | 'cancelEdit', messageId: string];
         reorderPendingMessages: [orderedMessageIds: string[]];
     }>();
@@ -263,13 +307,52 @@
     const scrollViewport = ref<HTMLElement | null>(null);
     const viewportHeight = ref(0);
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
-    const virtualizeMessages = computed(() => displayMessages.value.length >= 12);
-    const displayMessages = computed<SessionMessage[]>(() =>
-        buildConversationDisplayMessages(props.messages, props.pendingMessages)
-    );
     const conversationMessages = computed(() =>
-        displayMessages.value.filter((message) => message.pendingDelivery !== 'queue')
+        props.messages.filter((message) => !message.pendingDelivery)
     );
+    const rowKeys = computed<Map<string, string>>((previous) =>
+        conversationRowKeys(conversationMessages.value, previous)
+    );
+    const firstRowKey = computed(() => rowKeys.value.get(conversationMessages.value[0]?.id ?? ''));
+    const latestMessageId = computed(() => props.messages[props.messages.length - 1]?.id);
+    const latestRowKey = computed(() => rowKeys.value.get(latestMessageId.value ?? ''));
+    const latestPromptId = computed(() => {
+        const messages = props.messages;
+        for (let index = messages.length - 1; index >= 0; index -= 1) {
+            const message = messages[index];
+            if (message?.role === 'user') return message.id;
+        }
+        return undefined;
+    });
+    const outputGrowth = provideOutputGrowth(
+        () => firstRowKey.value,
+        () => props.autoCollapseContentHeight,
+        getContentHeight
+    );
+    const virtualizeMessages = computed(
+        () => !outputGrowth.holding.value && conversationMessages.value.length >= 12
+    );
+    function messageSpacingClass(item: SessionMessage, index: number) {
+        const hasFollowingMessage =
+            index < conversationMessages.value.length - 1 ||
+            pendingTailDisplayMessages.value.length > 0;
+        const isCompactTail =
+            item.id !== props.modelSetupMessageId &&
+            item.role === 'assistant' &&
+            (item.isStreaming || item.isCancelled || item.isRetrying || item.isError);
+        return hasFollowingMessage || !isCompactTail ? 'pb-4' : undefined;
+    }
+    function messageRowProps({ item }: { item: SessionMessage }) {
+        return {
+            'data-message-id': item.id,
+            'data-message-role': item.role,
+            'data-message-scroller-item': item.id,
+            // Short conversations need their natural height before the native window grows.
+            style: virtualizeMessages.value
+                ? undefined
+                : ({ position: 'static', visibility: 'visible' } as const),
+        };
+    }
     const queuedDisplayMessages = computed<SessionMessage[]>({
         // Derive from the pending collection itself. Streaming history updates
         // every frame; recomputing the queue from displayMessages would hand
@@ -285,25 +368,89 @@
             );
         },
     });
-    const messagesWithoutVirtualization = computed(() =>
-        virtualizeMessages.value ? [] : conversationMessages.value
+    const steerDisplayMessages = computed<SessionMessage[]>(() =>
+        props.pendingMessages
+            .filter((message) => message.delivery === 'priority')
+            .map(toPendingSessionMessage)
+    );
+    const pendingTailDisplayMessages = computed(() => [
+        ...steerDisplayMessages.value,
+        ...queuedDisplayMessages.value,
+    ]);
+    const waitingForFirstReply = computed(() => {
+        const messages = conversationMessages.value;
+        if (!props.isLoading || messages.length !== 2 || messages[0]?.role !== 'user') return false;
+        const lastMessage = messages[1];
+        return (
+            lastMessage?.role === 'assistant' &&
+            Boolean(lastMessage.isStreaming) &&
+            lastMessage.parts.length === 0 &&
+            !lastMessage.statusText
+        );
+    });
+    const openedWaiting = ref(false);
+    watch(
+        firstRowKey,
+        () => {
+            openedWaiting.value = waitingForFirstReply.value;
+        },
+        { immediate: true }
+    );
+    const conversationViewportClass = computed(() =>
+        [
+            'reading-viewport bg-search-surface',
+            openedWaiting.value ? 'pt-18' : 'pt-14',
+            waitingForFirstReply.value ? 'pb-6' : 'pb-10',
+        ].join(' ')
     );
     const navigationTarget = ref<NavigationTarget | null>(null);
-    const navigationMountedIndexes = computed(() => {
-        const index = displayMessages.value.findIndex(
-            (message) => message.id === navigationTarget.value?.id
+    const navigationMessageId = computed(() => {
+        const target = navigationTarget.value;
+        if (target && 'replyKey' in target) {
+            return latestRowKey.value === target.replyKey ? latestPromptId.value : undefined;
+        }
+        return target?.messageId;
+    });
+    function rowContainsMessage(row: SessionMessage, id: string | undefined) {
+        return (
+            row.id === id ||
+            row.parts.some((part) => part.type === 'user_message' && part.id === id)
         );
-        return index < 0 ? [] : [index];
+    }
+    const mountedIndexes = computed(() => {
+        if (!virtualizeMessages.value) return conversationMessages.value.map((_, index) => index);
+        const id = navigationMessageId.value;
+        if (!id) return undefined;
+        const messages = conversationMessages.value;
+        for (let index = messages.length - 1; index >= 0; index -= 1) {
+            if (rowContainsMessage(messages[index]!, id)) return [index];
+        }
+        return undefined;
     });
     let navigationMeasurePending = false;
+    let animatedNavigationTop: number | null = null;
+    let navigationScrollSettleTimer: ReturnType<typeof setTimeout> | null = null;
+    let readingScrollRoom = 0;
+    const { reducedMotion, windowVisible } = useMotion();
     const conversationToolbar = ref<{
         getHistoryAnchor: () => HTMLElement | null;
     } | null>(null);
     const settingsStore = useSettingsStore();
-    const { conversationContentWidth, outputScrollBehavior } = storeToRefs(settingsStore);
+    const { conversationContentWidth, outputScrollBehavior, searchKeybindings } =
+        storeToRefs(settingsStore);
+    // The row key survives the live message being replaced by its saved version.
+    const automaticReadingKey = ref<string>();
+    const followsOutput = computed(
+        () =>
+            outputScrollBehavior.value === 'follow_output' ||
+            (outputScrollBehavior.value === 'auto' &&
+                (!automaticReadingKey.value || automaticReadingKey.value !== latestRowKey.value))
+    );
     const scrollerId = useId();
     const showScrollToBottom = ref(false);
+    const shortcutsRevealed = ref(false);
     const USER_MESSAGE_SCROLL_GAP = 12;
+    const NAVIGATION_SCROLL_SETTLE_MS = 240;
     const RAIL_PREVIEW_SOURCE_LENGTH = 320;
     const compactionAnnouncement = ref<ContextCompactionMessagePart['state']>();
 
@@ -422,7 +569,7 @@
     function railItemRange(itemId: string): { top: number; bottom: number } | null {
         const turn = turnIndexes.value.get(itemId);
         const virtualizer = messageVirtualizer.value;
-        if (!turn || !virtualizer) return null;
+        if (!virtualizeMessages.value || !turn || !virtualizer) return null;
         // Convert virtual list coordinates to the scrolling viewport's coordinates.
         const base = (scrollViewport.value?.scrollTop ?? 0) - virtualizer.scrollOffset;
         return {
@@ -436,9 +583,9 @@
         conversationScroller.value?.focus();
     }
 
-    function revealLatestContent() {
-        cancelNavigation();
-        conversationScroller.value?.scrollToEnd('auto');
+    function revealLatestContent(behavior: 'auto' | 'smooth' = 'auto') {
+        resetNavigation();
+        conversationScroller.value?.scrollToEnd(behavior);
         showScrollToBottom.value = false;
     }
 
@@ -459,6 +606,21 @@
         return conversationScroller.value?.getContentHeight() ?? 0;
     }
 
+    function handleContentResize(height: number) {
+        outputGrowth.considerHeight(height);
+        const viewport = scrollViewport.value;
+        if (viewport && readingScrollRoom && !navigationTarget.value) {
+            setReadingScrollRoom(
+                Math.min(
+                    readingScrollRoom,
+                    requiredReadingScrollRoom(viewport.scrollTop, height, viewport)
+                )
+            );
+        }
+        scheduleNavigationMeasure();
+        emit('contentResize', height);
+    }
+
     defineExpose({
         focus,
         revealLatestContent,
@@ -473,13 +635,46 @@
     }
 
     function handleScrollerStateChange(state: MessageScrollerState) {
-        viewportHeight.value = state.clientHeight;
+        if (viewportHeight.value !== state.clientHeight) {
+            viewportHeight.value = state.clientHeight;
+            scheduleNavigationMeasure();
+        }
         showScrollToBottom.value = state.overflowing && !state.atEnd;
         emit('latestContentVisibilityChange', state.atEnd);
     }
 
     function handleFollowChange(following: boolean) {
-        if (following) cancelNavigation();
+        if (following) resetNavigation();
+    }
+
+    function handleAnswerPhaseChange(messageId: string, reading: boolean) {
+        const scroller = conversationScroller.value;
+        const replyKey = latestRowKey.value;
+        if (
+            outputScrollBehavior.value !== 'auto' ||
+            messageId !== latestMessageId.value ||
+            !scroller ||
+            !replyKey
+        ) {
+            return;
+        }
+        if (!reading) {
+            const target = navigationTarget.value;
+            if (
+                automaticReadingKey.value === replyKey &&
+                ((target && 'replyKey' in target && target.replyKey === replyKey) ||
+                    scroller.isAtEnd())
+            ) {
+                automaticReadingKey.value = undefined;
+            }
+            return;
+        }
+        emit('automaticReadingStart');
+        if (automaticReadingKey.value === replyKey || !latestPromptId.value) return;
+        automaticReadingKey.value = replyKey;
+        if (scroller.getState().following) {
+            anchorMessage({ replyKey });
+        }
     }
 
     function scrollToMessageById(
@@ -487,21 +682,36 @@
         options: MessageScrollerScrollOptions = {}
     ): boolean {
         if (
+            !virtualizeMessages.value ||
             !messageVirtualizer.value ||
-            !conversationMessages.value.some(({ id }) => id === messageId)
+            !conversationMessages.value.some((row) => rowContainsMessage(row, messageId))
         ) {
             return false;
         }
-        conversationScroller.value?.setFollowing(false);
         // Mount the target first. scrollToIndex's own resize correction would race
         // the virtualizer's relative compensation when neighbouring rows are measured.
-        navigationTarget.value = {
-            id: messageId,
+        anchorMessage({
+            messageId,
             align: options.align ?? 'center',
             gap: options.offset ?? 0,
-        };
-        scheduleNavigationMeasure();
+        });
         return true;
+    }
+
+    function anchorMessage(target: NavigationTarget) {
+        cancelNavigation();
+        const viewport = scrollViewport.value;
+        if ('replyKey' in target && viewport) {
+            // Reserve the starting position before folding can clamp the native scroll range.
+            setReadingScrollRoom(
+                Math.max(readingScrollRoom, viewport.scrollTop + viewport.clientHeight)
+            );
+        } else {
+            setReadingScrollRoom(0);
+        }
+        conversationScroller.value?.setFollowing(false);
+        navigationTarget.value = target;
+        scheduleNavigationMeasure();
     }
 
     function scheduleNavigationMeasure(): void {
@@ -511,36 +721,139 @@
         void nextTick(() => {
             navigationMeasurePending = false;
             const target = navigationTarget.value;
+            const id = navigationMessageId.value;
             const viewport = scrollViewport.value;
-            if (!target || !viewport) return;
+            if (!target || !id || !viewport) return;
             const element = viewport.querySelector<HTMLElement>(
-                `[data-message-id="${CSS.escape(target.id)}"]`
+                `[data-message-id="${CSS.escape(id)}"]`
             );
             if (!element) return;
-            const rect = element.getBoundingClientRect();
-            const desiredOffset = resolveDesiredOffset(
-                target.align,
-                target.gap,
-                rect.height,
-                viewport.clientHeight
-            );
+            const automatic = 'replyKey' in target;
+            const bubble = automatic
+                ? element.querySelector<HTMLElement>('[data-slot="user-message-bubble"]')
+                : null;
+            const rect = (bubble ?? element).getBoundingClientRect();
+            const desiredOffset =
+                'replyKey' in target
+                    ? Number.parseFloat(getComputedStyle(viewport).paddingTop) || 0
+                    : resolveDesiredOffset(
+                          target.align,
+                          target.gap,
+                          rect.height,
+                          viewport.clientHeight
+                      );
             const correction = resolveNavigationCorrection(
                 rect.top - viewport.getBoundingClientRect().top,
                 desiredOffset
             );
+            const requestedTop = Math.max(0, viewport.scrollTop + correction);
+            if (automatic) {
+                setReadingScrollRoom(
+                    requiredReadingScrollRoom(
+                        Math.max(requestedTop, viewport.scrollTop),
+                        getContentHeight(),
+                        viewport
+                    )
+                );
+            }
             const top = Math.min(
                 Math.max(0, viewport.scrollHeight - viewport.clientHeight),
-                Math.max(0, viewport.scrollTop + correction)
+                requestedTop
             );
-            if (Math.abs(top - viewport.scrollTop) > 1) viewport.scrollTop = top;
+            if (animatedNavigationTop !== null && Math.abs(top - animatedNavigationTop) <= 1)
+                return;
+            if (Math.abs(top - viewport.scrollTop) <= 1) {
+                if (automatic) releaseNavigationScrollRoom();
+                return;
+            }
+            if (!automatic) {
+                viewport.scrollTop = top;
+                return;
+            }
+            const smooth = !reducedMotion.value && windowVisible.value;
+            animatedNavigationTop = smooth ? top : null;
+            viewport.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
+            if (smooth) scheduleNavigationScrollSettle();
+            else releaseNavigationScrollRoom();
         });
+    }
+
+    function releaseNavigationScrollRoom(): void {
+        const viewport = scrollViewport.value;
+        if (!viewport || !readingScrollRoom) return;
+        setReadingScrollRoom(
+            requiredReadingScrollRoom(viewport.scrollTop, getContentHeight(), viewport)
+        );
+    }
+
+    function clearNavigationScrollSettleTimer(): void {
+        if (navigationScrollSettleTimer === null) return;
+        clearTimeout(navigationScrollSettleTimer);
+        navigationScrollSettleTimer = null;
+    }
+
+    function completeNavigationScroll(): void {
+        clearNavigationScrollSettleTimer();
+        const viewport = scrollViewport.value;
+        if (animatedNavigationTop === null || !viewport) return;
+        const top = animatedNavigationTop;
+        animatedNavigationTop = null;
+        if (Math.abs(viewport.scrollTop - top) > 1) {
+            viewport.scrollTo({ top, behavior: 'instant' });
+        }
+        releaseNavigationScrollRoom();
+    }
+
+    function scheduleNavigationScrollSettle(): void {
+        if (animatedNavigationTop === null) return;
+        clearNavigationScrollSettleTimer();
+        navigationScrollSettleTimer = setTimeout(
+            completeNavigationScroll,
+            NAVIGATION_SCROLL_SETTLE_MS
+        );
+    }
+
+    function handleNavigationScroll(): void {
+        if (animatedNavigationTop === null) return;
+        scheduleNavigationScrollSettle();
+    }
+
+    function handleNavigationScrollEnd(): void {
+        completeNavigationScroll();
+    }
+
+    function requiredReadingScrollRoom(top: number, contentHeight: number, viewport: HTMLElement) {
+        return top > 1 && contentHeight > 0
+            ? Math.max(0, Math.ceil(top + viewport.clientHeight - contentHeight))
+            : 0;
+    }
+
+    function setReadingScrollRoom(height: number): void {
+        const viewport = scrollViewport.value;
+        if (!viewport || readingScrollRoom === height) return;
+        readingScrollRoom = height;
+        if (height) viewport.style.setProperty('--reading-scroll-room', `${height}px`);
+        else viewport.style.removeProperty('--reading-scroll-room');
     }
 
     function cancelNavigation(): void {
         navigationTarget.value = null;
+        clearNavigationScrollSettleTimer();
+        const viewport = scrollViewport.value;
+        if (animatedNavigationTop !== null) {
+            animatedNavigationTop = null;
+            viewport?.scrollTo({ top: viewport.scrollTop, behavior: 'instant' });
+        }
+        releaseNavigationScrollRoom();
+    }
+
+    function resetNavigation(): void {
+        cancelNavigation();
+        setReadingScrollRoom(0);
     }
 
     function handleNavigationKeydown(event: KeyboardEvent): void {
+        if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
         if (
             ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
         ) {
@@ -564,14 +877,13 @@
     }
 
     function scrollToBottom() {
-        cancelNavigation();
-        conversationScroller.value?.scrollToEnd('smooth');
-        showScrollToBottom.value = false;
+        revealLatestContent('smooth');
     }
 
-    watch(() => displayMessages.value[0]?.id, cancelNavigation);
+    watch(firstRowKey, resetNavigation);
+    watch(navigationMessageId, scheduleNavigationMeasure);
 
-    watch(displayMessages, async (messages, previousMessages) => {
+    watch(conversationMessages, async (messages, previousMessages) => {
         const newLength = messages.length;
         const oldLength = previousMessages.length;
         if (newLength === 0 && oldLength > 0) {
@@ -590,14 +902,22 @@
 
         await nextTick();
 
-        if (outputScrollBehavior.value === 'follow_output') {
-            if (latestAppendedUserMessage) {
+        if (followsOutput.value) {
+            if (
+                latestAppendedUserMessage &&
+                (outputScrollBehavior.value === 'follow_output' ||
+                    !latestAppendedUserMessage.pendingDelivery)
+            ) {
                 revealLatestContent();
             }
             return;
         }
 
-        if (outputScrollBehavior.value === 'jump_to_top' && latestAppendedUserMessage) {
+        if (
+            outputScrollBehavior.value === 'jump_to_top' &&
+            latestAppendedUserMessage &&
+            !latestAppendedUserMessage.pendingDelivery
+        ) {
             scrollToUserMessageTop(latestAppendedUserMessage.id);
         }
 
@@ -607,8 +927,15 @@
     watch(
         outputScrollBehavior,
         async (mode) => {
+            if (mode !== 'auto') {
+                automaticReadingKey.value = undefined;
+                setReadingScrollRoom(0);
+                if (navigationTarget.value && 'replyKey' in navigationTarget.value) {
+                    cancelNavigation();
+                }
+            }
             await nextTick();
-            if (mode === 'follow_output') {
+            if (followsOutput.value) {
                 revealLatestContent();
                 return;
             }
@@ -619,19 +946,35 @@
 
     onMounted(async () => {
         scrollViewport.value = conversationScroller.value?.getViewportElement() ?? null;
+        scrollViewport.value?.addEventListener('scrollend', handleNavigationScrollEnd);
+        scrollViewport.value?.addEventListener('scroll', handleNavigationScroll, {
+            passive: true,
+        });
         await settingsStore.initialize();
         await nextTick();
-        if (outputScrollBehavior.value === 'follow_output') {
+        if (followsOutput.value) {
             conversationScroller.value?.scrollToEnd('auto');
             return;
         }
         refreshScrollToBottomVisibility();
     });
 
-    onBeforeUnmount(cancelNavigation);
+    onBeforeUnmount(() => {
+        resetNavigation();
+        scrollViewport.value?.removeEventListener('scrollend', handleNavigationScrollEnd);
+        scrollViewport.value?.removeEventListener('scroll', handleNavigationScroll);
+    });
 </script>
 
 <style scoped>
+    /* Reserve a scroll range without increasing the measured conversation height. */
+    :deep(.reading-viewport)::after {
+        content: '';
+        display: block;
+        height: var(--reading-scroll-room, 0px);
+        pointer-events: none;
+    }
+
     .queue-message-item--sortable :deep([data-queue-drag-handle]) {
         cursor: grab;
         user-select: none;
@@ -646,6 +989,6 @@
     }
 
     .scroll-fade-overlay {
-        background: linear-gradient(to bottom, transparent 0%, var(--color-overlay-fade) 100%);
+        background: linear-gradient(to bottom, transparent, var(--color-search-surface));
     }
 </style>

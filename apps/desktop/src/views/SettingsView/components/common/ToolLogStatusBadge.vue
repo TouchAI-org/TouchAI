@@ -19,15 +19,15 @@
 <template>
     <span
         :class="[
-            'inline-flex items-center gap-1.5 rounded-[5px] px-2 py-0.5 text-xs whitespace-nowrap',
-            subtle ? 'bg-neutral-100 text-neutral-600' : statusClass,
+            'inline-flex items-center gap-1.5 rounded-xs px-2 py-0.5 text-xs whitespace-nowrap',
+            subtle ? 'bg-surface-sunken text-text-secondary' : statusClass,
         ]"
     >
         <span
             v-if="subtle"
             :class="[
                 'h-1.5 w-1.5 rounded-full',
-                status === 'success' ? 'bg-emerald-600' : 'bg-neutral-400',
+                status === 'success' ? 'bg-status-success' : 'bg-text-tertiary',
             ]"
             aria-hidden="true"
         />

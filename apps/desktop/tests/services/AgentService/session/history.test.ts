@@ -1487,7 +1487,7 @@ describe('user reopens a conversation where the model thought before answering',
     });
 
     it.each([6, null])(
-        'user keeps initial waiting and each split boundary when reopening a turn with two priority deliveries and response link %s',
+        'user reopens one reply containing both priority deliveries when its response link is %s',
         async (responseMessageId) => {
             const startedAt = parseDbDateTimestamp(BASE_TIME);
             const at = (offset: number) => new Date(startedAt + offset).toISOString();
@@ -1528,18 +1528,23 @@ describe('user reopens a conversation where the model thought before answering',
             );
 
             const assistants = history.filter((message) => message.role === 'assistant');
-            expect(assistants.map((message) => message.runDurationMs)).toEqual([
-                5_000,
-                11_000,
-                21_000,
-                undefined,
-            ]);
+            expect(assistants.map((message) => message.runDurationMs)).toEqual([21_000, undefined]);
             expect(assistants.map((message) => message.runStartedAt)).toEqual([
                 startedAt,
-                startedAt,
-                startedAt,
                 undefined,
             ]);
+            expect(assistants[0]?.parts).toMatchObject([
+                { type: 'reasoning', content: 'First' },
+                { type: 'user_message', content: 'First priority' },
+                { type: 'text', content: 'Second segment' },
+                { type: 'user_message', content: 'Second priority' },
+                { type: 'text', content: 'Final answer' },
+            ]);
+            expect(
+                history
+                    .filter((message) => message.role === 'user')
+                    .map((message) => message.content)
+            ).toEqual(['Start', 'Another turn']);
         }
     );
 
@@ -1567,7 +1572,50 @@ describe('user reopens a conversation where the model thought before answering',
         }
     );
 
-    it('user keeps the earlier split time when cancelling after a priority delivery without another reply', async () => {
+    it('user reopens separate turns when the next prompt shares the previous turn timestamp', async () => {
+        const history = await build(
+            [
+                userRow(1, 'First prompt'),
+                assistantRow(2, 'First answer'),
+                userRow(3, 'Next prompt'),
+                assistantRow(4, 'Next answer'),
+            ],
+            [
+                {
+                    id: 1,
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 1,
+                    response_message_id: 2,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 1000,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                },
+                {
+                    id: 2,
+                    prompt_snapshot_json: '{}',
+                    prompt_message_id: 3,
+                    response_message_id: 4,
+                    status: 'completed',
+                    error_message: null,
+                    duration_ms: 2000,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                },
+            ] as SessionTurnHistoryRow[]
+        );
+        expect(history.map((message) => message.role)).toEqual([
+            'user',
+            'assistant',
+            'user',
+            'assistant',
+        ]);
+        expect(history[1]?.runDurationMs).toBe(1000);
+        expect(history[3]?.runDurationMs).toBe(2000);
+    });
+
+    it('user sees one cancelled reply with the delivered priority and whole-turn time when no further output arrives', async () => {
         const history = await build(
             [
                 { ...userRow(1, 'Start'), created_at: BASE_TIME },
@@ -1603,8 +1651,13 @@ describe('user reopens a conversation where the model thought before answering',
         );
 
         expect(history.find((message) => message.content === 'Earlier work')?.runDurationMs).toBe(
-            5_000
+            21_000
         );
+        expect(history[1]?.parts).toMatchObject([
+            { type: 'text', content: 'Earlier work' },
+            { type: 'user_message', content: 'Priority' },
+        ]);
+        expect(history[1]?.statusText).toContain('请求已取消');
         expect(history.find((message) => message.content === 'Other answer')?.runDurationMs).toBe(
             3_000
         );

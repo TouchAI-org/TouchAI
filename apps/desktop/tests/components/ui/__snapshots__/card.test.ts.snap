@@ -1,0 +1,115 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`user sees a content card > user sees padding=none keep a stable class list 1`] = `
+[
+  "bg-card",
+  "hairline",
+  "min-w-0",
+  "rounded-card",
+  "shadow-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees padding=normal keep a stable class list 1`] = `
+[
+  "bg-card",
+  "hairline",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "shadow-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees padding=roomy keep a stable class list 1`] = `
+[
+  "bg-card",
+  "hairline",
+  "min-w-0",
+  "p-4",
+  "rounded-card",
+  "shadow-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees padding=tight keep a stable class list 1`] = `
+[
+  "bg-card",
+  "hairline",
+  "min-w-0",
+  "p-2",
+  "rounded-card",
+  "shadow-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees the default card as a raised surface 1`] = `
+[
+  "bg-card",
+  "hairline",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "shadow-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees variant=attachment keep a stable class list 1`] = `
+[
+  "bg-message-attachment",
+  "hairline",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "shadow-attachment",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees variant=ghost keep a stable class list 1`] = `
+[
+  "bg-transparent",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees variant=overlay keep a stable class list 1`] = `
+[
+  "bg-popover",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "shadow-popover",
+  "text-popover-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees variant=raised keep a stable class list 1`] = `
+[
+  "bg-card",
+  "hairline",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "shadow-card",
+  "text-card-foreground",
+]
+`;
+
+exports[`user sees a content card > user sees variant=sunken keep a stable class list 1`] = `
+[
+  "bg-card-sunken",
+  "min-w-0",
+  "p-3",
+  "rounded-card",
+  "text-card-sunken-foreground",
+]
+`;

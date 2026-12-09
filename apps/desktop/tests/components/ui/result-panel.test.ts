@@ -5,6 +5,83 @@ import { ResultItem, ResultPanel } from '@/components/ui/result-panel';
 
 enableAutoUnmount(afterEach);
 
+function rowButton(wrapper: ReturnType<typeof mount>) {
+    return wrapper.get('button[data-slot="result-item"]');
+}
+
+describe('given a transient picker shares the composer surface', () => {
+    it('user sees the floating panel on the shared card recipe', () => {
+        const wrapper = mount(ResultPanel, { props: { floating: true } });
+
+        expect(wrapper.classes()).toContain('floating-card');
+    });
+});
+
+describe('given search results own the pointer wheel', () => {
+    it('user given more results below when scrolling then keeps native list movement', () => {
+        const wrapper = mount(ResultPanel, {
+            attachTo: document.body,
+            slots: { default: '<button role="option">A choice</button>' },
+        });
+        const viewport = wrapper.get<HTMLElement>('[data-slot="result-panel-viewport"]').element;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 120 },
+            scrollHeight: { configurable: true, value: 480 },
+            scrollTop: { configurable: true, value: 80, writable: true },
+        });
+
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'deltaY', { value: 60 });
+        viewport.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.emitted('wheel')).toHaveLength(1);
+        expect(viewport.style.transform).toBe('');
+    });
+
+    it('user given the final result when scrolling farther then stays in the list with a horizontal nudge', () => {
+        const wrapper = mount(ResultPanel, {
+            attachTo: document.body,
+            slots: { default: '<button role="option">A choice</button>' },
+        });
+        const viewport = wrapper.get<HTMLElement>('[data-slot="result-panel-viewport"]').element;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 120 },
+            scrollHeight: { configurable: true, value: 480 },
+            scrollTop: { configurable: true, value: 360, writable: true },
+        });
+
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'deltaY', { value: 60 });
+        viewport.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(wrapper.emitted('wheel')).toHaveLength(1);
+        expect(viewport.classList).toContain('overscroll-contain');
+        expect(viewport.style.transform).toContain('translateX(-5px)');
+    });
+
+    it('user given the first result when scrolling upward then stays in the list with the opposite horizontal nudge', () => {
+        const wrapper = mount(ResultPanel, {
+            attachTo: document.body,
+            slots: { default: '<button role="option">A choice</button>' },
+        });
+        const viewport = wrapper.get<HTMLElement>('[data-slot="result-panel-viewport"]').element;
+        Object.defineProperties(viewport, {
+            clientHeight: { configurable: true, value: 120 },
+            scrollHeight: { configurable: true, value: 480 },
+            scrollTop: { configurable: true, value: 0, writable: true },
+        });
+
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'deltaY', { value: -60 });
+        viewport.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(viewport.style.transform).toContain('translateX(5px)');
+    });
+});
+
 describe('given a result surface receives content from its caller', () => {
     it('user given a growing result viewport after selecting the first choice then keeps that choice fully visible', async () => {
         class ResizeObserverStub {
@@ -217,9 +294,9 @@ describe('given a result row receives a label and caller-owned action', () => {
         expect(wrapper.text()).toContain('Summary');
         expect(wrapper.text()).toContain('A concise summary');
         expect(wrapper.get('[aria-label="Document"]').text()).toBe('D');
-        await wrapper.trigger('click');
+        await rowButton(wrapper).trigger('click');
         expect(wrapper.emitted('click')).toHaveLength(1);
-        await wrapper.trigger('contextmenu');
+        await rowButton(wrapper).trigger('contextmenu');
         expect(wrapper.emitted('contextmenu')).toHaveLength(1);
     });
 
@@ -228,8 +305,8 @@ describe('given a result row receives a label and caller-owned action', () => {
             props: { label: 'Unavailable', disabled: true },
         });
         expect(wrapper.text()).toBe('Unavailable');
-        expect(wrapper.attributes('disabled')).toBeDefined();
-        await wrapper.trigger('click');
+        expect(rowButton(wrapper).attributes('disabled')).toBeDefined();
+        await rowButton(wrapper).trigger('click');
         expect(wrapper.emitted('click')).toBeUndefined();
     });
 
@@ -240,7 +317,7 @@ describe('given a result row receives a label and caller-owned action', () => {
         expect(wrapper.text()).toContain('D:/Reports/Report.md');
         await wrapper.setProps({ layout: 'grid' });
         expect(wrapper.text()).toBe('Report');
-        await wrapper.trigger('click');
+        await rowButton(wrapper).trigger('click');
         expect(wrapper.emitted('click')).toHaveLength(1);
         await wrapper.setProps({ layout: 'list' });
         expect(wrapper.text()).toContain('D:/Reports/Report.md');

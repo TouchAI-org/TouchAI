@@ -8,11 +8,14 @@ export {
 } from './contracts/history';
 export type { SessionListItem, SessionListOptions } from './contracts/historyRead';
 export { cloneTaskValue } from './contracts/task';
+export type { AssistantRunSplit } from './history/parts';
 export {
     createReasoningPart,
     createTextPart,
     createToolCallPart,
     findToolCallPart,
+    hasRunActivity,
     selectToolCalls,
+    splitAssistantRun,
 } from './history/parts';
 export { dismissSessionTerminalStatus, listSessions } from './history/session.io';

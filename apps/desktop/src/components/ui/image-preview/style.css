@@ -1,0 +1,83 @@
+.touchai-image-preview {
+    --pswp-bg: var(--color-image-preview-backdrop);
+    --pswp-placeholder-bg: var(--color-card-sunken);
+    --pswp-icon-color: var(--color-text-inverse);
+    --pswp-icon-color-secondary: var(--color-popover);
+    --pswp-icon-stroke-color: transparent;
+    --pswp-error-text-color: var(--color-text-inverse);
+    font-family: var(--font-serif);
+    backdrop-filter: blur(var(--blur-image-preview));
+}
+
+.touchai-image-preview--bounded {
+    position: absolute;
+    z-index: 50;
+}
+
+.touchai-image-preview .pswp__top-bar {
+    align-items: center;
+    gap: var(--spacing);
+    padding: 0 calc(var(--spacing) * 3);
+}
+
+.touchai-image-preview .pswp__button {
+    width: calc(var(--spacing) * 8);
+    height: calc(var(--spacing) * 8);
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text-inverse);
+    opacity: 1;
+    transition:
+        opacity var(--pswp-transition-duration) var(--ease-smooth-out),
+        background-color var(--duration-quick) var(--ease-smooth-out);
+}
+
+@media (hover: hover) {
+    .touchai-image-preview .pswp__button:hover {
+        background: var(--color-image-preview-control-hover);
+    }
+}
+
+.touchai-image-preview .pswp__button--close {
+    margin-right: 0;
+}
+
+.touchai-image-preview .pswp__button .app-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--spacing) * 4.5);
+    height: calc(var(--spacing) * 4.5);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.touchai-image-preview .pswp__button--arrow {
+    margin-top: calc(var(--spacing) * -4);
+}
+
+.touchai-image-preview .pswp__button--arrow--prev {
+    left: calc(var(--spacing) * 3);
+}
+
+.touchai-image-preview .pswp__button--arrow--next {
+    right: calc(var(--spacing) * 3);
+}
+
+.touchai-image-preview .pswp__preloader {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.touchai-image-preview .pswp__button:focus-visible {
+    background: var(--color-image-preview-control-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .touchai-image-preview .pswp__button {
+        transition: none;
+    }
+}

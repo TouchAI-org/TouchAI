@@ -12,11 +12,11 @@ export interface ShapeClasses {
 }
 
 export const shape: ShapeClasses = {
-    item: 'rounded-lg',
-    bg: 'rounded-lg',
+    item: 'rounded-control',
+    bg: 'rounded-control',
     focusRing: 'rounded-control',
-    mergedBg: 'rounded-lg',
-    container: 'rounded-2xl',
-    button: 'rounded-full',
+    mergedBg: 'rounded-control',
+    container: 'rounded-panel',
+    button: 'rounded-control',
     input: 'rounded-full',
 };

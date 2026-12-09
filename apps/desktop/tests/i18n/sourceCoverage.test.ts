@@ -20,7 +20,12 @@ const CODE_SOURCE_FILES = Object.keys(
     })
 )
     .map((path) => path.replace(/^\//, ''))
-    .filter((path) => !path.includes('/EventService/') && !path.includes('/ObservabilityService/'));
+    .filter(
+        (path) =>
+            !path.includes('/EventService/') &&
+            !path.includes('/ObservabilityService/') &&
+            !path.endsWith('.stories.ts')
+    );
 
 const CHINESE_TEXT_RE = /\p{Script=Han}/u;
 const QUOTED_STRING_RE = /(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g;

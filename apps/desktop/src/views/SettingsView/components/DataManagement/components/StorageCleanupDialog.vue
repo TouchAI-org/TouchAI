@@ -1022,7 +1022,7 @@
                     {{ t('settings.storage.selection.selected') }}
                 </span>
                 {{ ' ' }}
-                <span class="text-reading leading-5 font-semibold text-text-strong tabular-nums">
+                <span class="text-reading leading-5 font-semibold text-text-heading tabular-nums">
                     {{ formatBytes(estimate) }}
                 </span>
             </span>

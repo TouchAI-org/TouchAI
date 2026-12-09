@@ -10,7 +10,7 @@ const meta = {
         setup: () => ({ args }),
         template: `<ScrollArea v-bind="args" class="w-72 border border-border">
             <ScrollAreaViewport class="h-56" aria-label="Files">
-                <div v-for="index in 100" :key="index" class="px-4 py-2 font-serif text-compact text-text-strong hover:bg-surface-hover">File {{ index }}</div>
+                <div v-for="index in 100" :key="index" class="px-4 py-2 font-serif text-compact text-text-heading hover:bg-surface-hover">File {{ index }}</div>
             </ScrollAreaViewport>
         </ScrollArea>`,
     }),

@@ -2,8 +2,7 @@
 <template>
     <span
         aria-hidden="true"
-        class="flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none"
-        :class="imageAvailable ? '' : 'font-bold text-white uppercase select-none'"
+        class="flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none text-text-tertiary"
         :style="tileStyle"
     >
         <img
@@ -15,14 +14,14 @@
             @error="advance"
             @load="rememberLoaded"
         />
-        <template v-else>{{ initial }}</template>
+        <AppIcon v-else name="globe" class="size-full" />
     </span>
 </template>
 
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue';
 
-    import { webSearchSiteName } from '@/app/api/tools/results';
+    import AppIcon from '@/components/AppIcon.vue';
 
     import { buildFaviconCandidates, faviconHost, rememberFavicon } from './favicon';
 
@@ -40,25 +39,9 @@
     const currentSrc = computed(() => candidates.value[candidateIndex.value] ?? '');
     const hasIcon = computed(() => candidates.value.length > 0);
     const imageAvailable = computed(() => hasIcon.value && Boolean(currentSrc.value));
-    const siteName = computed(() => webSearchSiteName(props.source.url));
-    const initial = computed(() => siteName.value.charAt(0));
-
-    /** 没有图标时用站点名散列出色相，保证同一站点每次颜色一致。 */
-    const hue = computed(() => {
-        let hash = 2166136261;
-        for (let index = 0; index < siteName.value.length; index += 1) {
-            hash = Math.imul(hash ^ siteName.value.charCodeAt(index), 16777619);
-        }
-        return (hash >>> 0) % 360;
-    });
-
     const tileStyle = computed(() => ({
         width: `${props.size}px`,
         height: `${props.size}px`,
-        fontSize: `${props.size * 0.5}px`,
-        background: imageAvailable.value
-            ? undefined
-            : `linear-gradient(135deg, oklch(0.72 0.15 ${hue.value}), oklch(0.58 0.17 ${(hue.value + 30) % 360}))`,
     }));
 
     /** getter 数组按值比较；写成单个 getter 返回新数组会让流式 chunk 反复触发。 */
@@ -67,7 +50,7 @@
         candidateIndex.value = 0;
     });
 
-    /** 当前候选失败：换下一个；全部失败则回退到字母块。 */
+    /** Exhausted candidates fall back to the shared neutral site icon. */
     function advance(): void {
         if (candidateIndex.value < candidates.value.length - 1) {
             candidateIndex.value += 1;

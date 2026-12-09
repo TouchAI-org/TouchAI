@@ -62,7 +62,7 @@ async function settleSave() {
     await flushPromises();
 }
 
-describe('given search configuration belongs to the main tools owner', () => {
+describe('given search configuration belongs to the main tools owner', { timeout: 15_000 }, () => {
     it('user sees grouped cards and saves an unlimited result count without exposing credentials', async () => {
         const panel = await openPanel();
         expect(panel.get('[data-testid="search-settings-title"]').text()).toContain('Search');

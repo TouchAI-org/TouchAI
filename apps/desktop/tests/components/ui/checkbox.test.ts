@@ -1,8 +1,10 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import CheckboxNavigationRow from '@/components/ui/checkbox/CheckboxNavigationRow.vue';
+
+enableAutoUnmount(afterEach);
 
 describe('given a selection checkbox', () => {
     it('user opens details without changing selection then checks the row by its label', async () => {

@@ -2,6 +2,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AlertMessage from '@/components/AlertMessage.vue';
+import ToastMessage from '@/components/ui/sonner/ToastMessage.vue';
 
 /*
  * AlertMessage is the app's only toast entry point. Two things a caller depends
@@ -60,7 +61,10 @@ describe('user is shown a notification', () => {
 
         api.success('Saved');
 
-        expect(toast.success).toHaveBeenCalledWith('Saved', { duration: 3000 });
+        expect(toast.success).toHaveBeenCalledWith(ToastMessage, {
+            duration: 3000,
+            componentProps: { message: 'Saved' },
+        });
     });
 
     it('user sees an error toast with the message they were given', () => {
@@ -68,7 +72,10 @@ describe('user is shown a notification', () => {
 
         api.error('Save failed');
 
-        expect(toast.error).toHaveBeenCalledWith('Save failed', { duration: 3000 });
+        expect(toast.error).toHaveBeenCalledWith(ToastMessage, {
+            duration: 3000,
+            componentProps: { message: 'Save failed' },
+        });
     });
 
     it('user sees a warning toast with the message they were given', () => {
@@ -76,7 +83,10 @@ describe('user is shown a notification', () => {
 
         api.warning('Not saved yet');
 
-        expect(toast.warning).toHaveBeenCalledWith('Not saved yet', { duration: 3000 });
+        expect(toast.warning).toHaveBeenCalledWith(ToastMessage, {
+            duration: 3000,
+            componentProps: { message: 'Not saved yet' },
+        });
     });
 
     it('user sees an info toast with the message they were given', () => {
@@ -84,7 +94,10 @@ describe('user is shown a notification', () => {
 
         api.info('Nothing to do');
 
-        expect(toast.info).toHaveBeenCalledWith('Nothing to do', { duration: 3000 });
+        expect(toast.info).toHaveBeenCalledWith(ToastMessage, {
+            duration: 3000,
+            componentProps: { message: 'Nothing to do' },
+        });
     });
 
     it('user gets the default three seconds when the caller names no duration', () => {
@@ -92,7 +105,10 @@ describe('user is shown a notification', () => {
 
         api.show('success', 'Hi');
 
-        expect(toast.success).toHaveBeenCalledWith('Hi', { duration: 3000 });
+        expect(toast.success).toHaveBeenCalledWith(ToastMessage, {
+            duration: 3000,
+            componentProps: { message: 'Hi' },
+        });
     });
 
     it('user gets the duration the caller asked for', () => {
@@ -100,7 +116,10 @@ describe('user is shown a notification', () => {
 
         api.error('Sticky', 10_000);
 
-        expect(toast.error).toHaveBeenCalledWith('Sticky', { duration: 10_000 });
+        expect(toast.error).toHaveBeenCalledWith(ToastMessage, {
+            duration: 10_000,
+            componentProps: { message: 'Sticky' },
+        });
     });
 
     it('user gets the toast id back so it can be closed later', () => {

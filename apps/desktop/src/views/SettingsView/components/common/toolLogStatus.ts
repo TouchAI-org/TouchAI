@@ -47,22 +47,22 @@ export function getBuiltInToolApprovalStateText(status: string | null | undefine
 export function getToolLogStatusClass(status: string): string {
     switch (status) {
         case 'success':
-            return 'bg-green-100 text-green-700';
+            return 'bg-status-success-surface text-status-success';
         case 'error':
-            return 'bg-red-100 text-red-700';
+            return 'bg-status-danger-surface text-status-danger';
         case 'timeout':
-            return 'bg-orange-100 text-orange-700';
+            return 'bg-status-warning-surface text-status-warning';
         case 'awaiting_approval':
-            return 'bg-amber-100 text-amber-700';
+            return 'bg-status-warning-surface text-status-warning';
         case 'approved':
-            return 'bg-sky-100 text-sky-700';
+            return 'bg-status-running-surface text-status-running';
         case 'rejected':
-            return 'bg-gray-100 text-gray-700';
+            return 'bg-surface-sunken text-text-primary';
         case 'cancelled':
-            return 'bg-gray-100 text-gray-700';
+            return 'bg-surface-sunken text-text-primary';
         case 'pending':
-            return 'bg-gray-100 text-gray-700';
+            return 'bg-surface-sunken text-text-primary';
         default:
-            return 'bg-gray-100 text-gray-700';
+            return 'bg-surface-sunken text-text-primary';
     }
 }

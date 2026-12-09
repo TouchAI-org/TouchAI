@@ -2,6 +2,7 @@ import { DEFAULT_APP_UPDATE_CHANNEL, normalizeAppUpdateChannel } from '@/config/
 import { CONVERSATION_WIDTH, normalizeConversationWidth } from '@/config/conversationWidth';
 import { type AppLocale, normalizeLocale, resolveFirstLaunchLocale } from '@/config/locales';
 import { normalizeAnimationSpeed } from '@/config/motion';
+import { OUTPUT_SCROLL_BEHAVIORS } from '@/config/outputScrolling';
 import {
     DEFAULT_SEARCH_WINDOW_SIZE_PRESET,
     resolveSearchWindowDefaultSize,
@@ -17,13 +18,13 @@ import type {
     ScalarSettingDefinitionOptions,
 } from './definitions';
 
-const outputScrollBehaviorSchema = z.enum(['follow_output', 'stay_position', 'jump_to_top']);
+const outputScrollBehaviorSchema = z.enum(OUTPUT_SCROLL_BEHAVIORS);
 const searchWindowSizePresetSchema = z.enum(
     Object.keys(SearchWindowSizePresets) as [SearchWindowSizePreset, ...SearchWindowSizePreset[]]
 );
 
 const DEFAULT_GLOBAL_SHORTCUT = 'Alt+Space';
-const DEFAULT_OUTPUT_SCROLL_BEHAVIOR: OutputScrollBehavior = 'follow_output';
+const DEFAULT_OUTPUT_SCROLL_BEHAVIOR: OutputScrollBehavior = 'auto';
 const DEFAULT_LANGUAGE: AppLocale = 'zh-CN';
 const DEFAULT_SEARCH_WINDOW_DEFAULT_SIZE = resolveSearchWindowDefaultSize(
     DEFAULT_SEARCH_WINDOW_SIZE_PRESET
