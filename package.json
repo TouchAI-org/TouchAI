@@ -74,7 +74,7 @@
     "pnpm": {
         "overrides": {
             "@vitest/coverage-v8": "4.1.12",
-            "dompurify": "3.4.17",
+            "dompurify": "3.5.0",
             "serialize-javascript": "7.1.4",
             "devalue": "5.9.4",
             "js-yaml": "4.3.2",
