@@ -371,6 +371,12 @@ describe('user manages independently saved history in Settings with main running
             const subtype = document.querySelector(
                 '[data-testid="storage-part-filter-diagnostic_logs-trigger"]'
             );
+            const colorProbe = document.createElement('span');
+            colorProbe.style.color = 'var(--color-text-heading)';
+            colorProbe.style.display = 'none';
+            dialog.append(colorProbe);
+            const headingColor = getComputedStyle(colorProbe).color;
+            colorProbe.remove();
             return {
                 leftEdges: headers.map((header) => header.getBoundingClientRect().left),
                 rightEdges: headers.map(
@@ -378,6 +384,7 @@ describe('user manages independently saved history in Settings with main running
                 ),
                 dialogs: document.querySelectorAll('[role="dialog"]').length,
                 color: getComputedStyle(label).color,
+                headingColor,
                 font: getComputedStyle(label).fontFamily,
                 searchAlignedWithRange:
                     Math.abs(
@@ -402,7 +409,7 @@ describe('user manages independently saved history in Settings with main running
         assert.ok(geometry.leftEdges.every((edge) => Math.abs(edge - geometry.leftEdges[0]) < 1));
         assert.ok(geometry.rightEdges.every((edge) => Math.abs(edge - geometry.rightEdges[0]) < 1));
         assert.equal(geometry.dialogs, 1);
-        assert.equal(geometry.color, 'rgb(0, 0, 0)');
+        assert.equal(geometry.color, geometry.headingColor);
         assert.ok(geometry.font.includes('Source Han Serif'), geometry.font);
         assert.equal(geometry.searchBeforeFiles, true);
         assert.equal(geometry.searchAlignedWithRange, true);

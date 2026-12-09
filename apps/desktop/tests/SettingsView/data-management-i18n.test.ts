@@ -117,6 +117,12 @@ describe('given local data settings and dialogs are displayed in English', () =>
         expect(wrapper.text()).toContain('Clean up space');
         expect(wrapper.text()).toContain('Export');
         expect(wrapper.text()).toContain('Import');
+        for (const target of ['export-settings', 'import-settings']) {
+            const button = wrapper.get(`[data-settings-search-target="${target}"] button`);
+            expect(button.classes()).toContain('border');
+            expect(button.classes()).toContain('border-border');
+            expect(button.classes()).toContain('bg-surface-raised');
+        }
         expect(wrapper.text()).not.toContain('数据与隐私');
     });
 

@@ -297,6 +297,18 @@ pub fn run() {
         .invoke_handler(commands::invoke_handler::<tauri::Wry>());
 
     let mut context = tauri::generate_context!();
+    // The panel owns resizing on Windows. Native resize handles would follow the larger host.
+    #[cfg(target_os = "windows")]
+    if let Some(main_window) = context
+        .config_mut()
+        .app
+        .windows
+        .iter_mut()
+        .find(|window| window.label == "main")
+    {
+        main_window.resizable = false;
+    }
+
     if core::system::runtime::is_e2e_test_mode() {
         if let Some(app_root) = core::system::runtime::resolve_app_root_override() {
             context.config_mut().app.app_directories_override =

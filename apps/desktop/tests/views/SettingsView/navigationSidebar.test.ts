@@ -76,6 +76,7 @@ describe('user navigates the settings sections', () => {
         expect(wrapper.text()).toContain('服务商与模型');
         expect(wrapper.find('[data-testid="settings-sidebar-logo"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="settings-sidebar-brand"]').text()).toContain('设置');
+        expect(wrapper.get('nav').attributes('data-scrollbar')).toBe('hidden');
         expect(wrapper.text()).not.toContain('关于');
         expect(wrapper.text()).not.toContain('Provider、模型、默认模型和密钥');
     });
@@ -92,7 +93,7 @@ describe('user navigates the settings sections', () => {
         const versionBadge = brand.get('[data-testid="settings-sidebar-version"]');
         expect(versionBadge.text()).toBe(`V${desktopPackageJson.version}`);
         expect(versionBadge.classes()).toEqual(
-            expect.arrayContaining(['ml-auto', 'rounded-[6px]', 'bg-surface-selected'])
+            expect.arrayContaining(['ml-auto', 'rounded-xs', 'bg-surface-selected'])
         );
         expect(footer.find('[data-testid="settings-sidebar-version"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain(`TouchAI v${desktopPackageJson.version}`);

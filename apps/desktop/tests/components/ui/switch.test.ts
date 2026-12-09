@@ -68,15 +68,15 @@ describe('user sees a toggle', () => {
 
         it('user tone=subtle 使用 primary-500 / gray-200', () => {
             const classes = rootOf(mountSwitch({ modelValue: true, tone: 'subtle' })).classes();
-            expect(classes).toContain('data-[state=checked]:bg-primary-500');
-            expect(classes).toContain('data-[state=unchecked]:bg-gray-200');
+            expect(classes).toContain('data-[state=checked]:bg-control');
+            expect(classes).toContain('data-[state=unchecked]:bg-control-disabled');
             expect(classes).not.toContain('data-[state=checked]:bg-primary-700');
         });
 
         it('user tone=default 使用 primary-700 / neutral-200', () => {
             const classes = rootOf(mountSwitch({ modelValue: true })).classes();
-            expect(classes).toContain('data-[state=checked]:bg-primary-700');
-            expect(classes).toContain('data-[state=unchecked]:bg-neutral-200');
+            expect(classes).toContain('data-[state=checked]:bg-control');
+            expect(classes).toContain('data-[state=unchecked]:bg-control-disabled');
         });
     });
 

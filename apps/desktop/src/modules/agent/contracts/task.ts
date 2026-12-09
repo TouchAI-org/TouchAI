@@ -72,7 +72,6 @@ export interface DeliveredPendingUserMessage {
     id: string;
     sourceMessageId?: number;
     timestamp?: number;
-    precedingRunDurationMs?: number;
     prompt: string;
     attachments: AttachmentReference[];
     inputSnapshot?: InputHistorySnapshot;

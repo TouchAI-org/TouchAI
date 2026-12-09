@@ -183,7 +183,7 @@ describe('user views an interactive widget in the conversation', () => {
     it('user sees injected base styles follow the flat visual rules', () => {
         const css = createShowWidgetBaseStyles('[data-touchai-widget-host="probe"]');
 
-        expect(css).not.toMatch(/\bbox-shadow\s*:/i);
+        expect(css).not.toMatch(/\bbox-shadow\s*:(?!\s*none\b)/i);
         expect(css).not.toMatch(/\btext-shadow\s*:/i);
         expect(css).not.toMatch(/\bfilter\s*:\s*(?!none\b)/i);
     });

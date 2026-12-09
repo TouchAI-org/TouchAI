@@ -49,6 +49,8 @@
     }
 
     function trackPointer(event: PointerEvent) {
+        const target = event.currentTarget;
+        if (!(target instanceof HTMLElement)) return;
         indicatorY.value = event.offsetY;
     }
 
@@ -137,6 +139,7 @@
 <template>
     <div
         data-slot="reading-frame"
+        data-tooltip-boundary="conversation"
         class="relative h-full min-h-0 w-full"
         :style="{
             '--column-width': `${preferred}px`,
@@ -147,7 +150,7 @@
         <div
             ref="frame"
             data-slot="reading-edges"
-            class="pointer-events-none absolute inset-x-22 top-22 bottom-5"
+            class="pointer-events-none absolute inset-x-22 top-14 bottom-10"
         >
             <div
                 v-if="editable"
@@ -174,7 +177,6 @@
                     :aria-valuemax="maximum"
                     :aria-valuenow="visibleWidth"
                     :aria-valuetext="t('conversation.width.pixels', { width: visibleWidth })"
-                    :title="t('conversation.width.handleHint')"
                     @pointerdown="beginDrag($event, edge)"
                     @pointermove="preview"
                     @pointerup="finish"
@@ -190,15 +192,7 @@
                         data-slot="reading-indicator"
                         class="pointer-events-none absolute left-1/2 h-16 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border-strong group-hover:opacity-100 group-focus-visible:bg-focus group-focus-visible:opacity-100"
                         :class="drag?.edge === edge ? 'opacity-100' : 'opacity-0'"
-                    >
-                        <span
-                            v-if="drag?.edge === edge"
-                            class="absolute top-1/2 -translate-y-1/2 rounded-control bg-surface-floating px-2 py-1 text-caption whitespace-nowrap text-text-secondary tabular-nums shadow-sm"
-                            :class="edge === 'left' ? 'left-full ml-2' : 'right-full mr-2'"
-                        >
-                            {{ t('conversation.width.pixels', { width: visibleWidth }) }}
-                        </span>
-                    </span>
+                    />
                 </div>
             </div>
         </div>
@@ -206,13 +200,15 @@
 </template>
 
 <style scoped>
-    [data-slot='reading-frame'] :deep(.reading-viewport) {
+    [data-slot='reading-frame'] {
         --reading-gutter: min(
             calc((100% - min(var(--column-width), var(--default-column-width))) / 2),
             calc(var(--spacing) * 22)
         );
-        padding-inline-start: max(calc(var(--spacing) * 10), var(--reading-gutter));
-        padding-inline-end: max(calc(var(--spacing) * 12), var(--reading-gutter));
+    }
+
+    [data-slot='reading-frame'] :deep(.reading-viewport) {
+        padding-inline: max(calc(var(--spacing) * 6), var(--reading-gutter));
     }
 
     [data-slot='reading-indicator'] {

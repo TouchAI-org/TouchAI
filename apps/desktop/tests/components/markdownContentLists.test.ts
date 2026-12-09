@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -8,22 +8,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
  * without clipboard data.
  */
 
-vi.mock('markdown-it-emoji', () => ({ full: {} }));
+enableAutoUnmount(afterEach);
 
-vi.mock('markstream-vue', () => ({
+vi.mock('markstream-vue', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('markstream-vue')>()),
     default: {
         name: 'MarkdownRender',
         props: ['nodes'],
         template: '<div data-testid="markdown-render" />',
     },
-    enableKatex: vi.fn(),
-    enableMermaid: vi.fn(),
-    getMarkdown: vi.fn(() => ({ use: vi.fn() })),
-    languageMap: {},
-    LinkNode: { name: 'LinkNode', template: '<a />' },
-    parseMarkdownToStructure: vi.fn(() => []),
-    setCustomComponents: vi.fn(),
-    setDefaultI18nMap: vi.fn(),
 }));
 
 vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));

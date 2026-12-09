@@ -89,10 +89,16 @@ describe('TouchAI search smoke', () => {
                 return null;
             }
             const style = getComputedStyle(card);
+            const probe = document.createElement('span');
+            probe.style.boxShadow = 'var(--shadow-main-window-stroke)';
+            card.appendChild(probe);
+            const expectedStroke = getComputedStyle(probe).boxShadow;
+            probe.remove();
             return {
                 radius: style.borderRadius,
                 shadow: style.boxShadow,
                 stroke: getComputedStyle(card, '::after').boxShadow,
+                expectedStroke,
             };
         });
 
@@ -103,7 +109,7 @@ describe('TouchAI search smoke', () => {
             styles.shadow.includes('inset') ||
             !styles.stroke.includes('inset') ||
             !styles.stroke.includes('0px 0px 0px 1px') ||
-            !styles.stroke.includes('rgba(117, 117, 117, 0.3)')
+            styles.stroke !== styles.expectedStroke
         ) {
             throw new Error(`The search card lost its subtle gray ring: ${styles.stroke}.`);
         }

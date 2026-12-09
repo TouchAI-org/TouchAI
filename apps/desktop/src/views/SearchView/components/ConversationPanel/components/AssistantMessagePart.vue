@@ -1,8 +1,14 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
+    <UserMessage
+        v-if="part.type === 'user_message'"
+        :message="part"
+        :data-message-id="part.id"
+        :data-message-scroller-item="part.id"
+    />
     <ReasoningBlock
-        v-if="part.type === 'reasoning'"
+        v-else-if="part.type === 'reasoning'"
         :content="part.content"
         :is-streaming="part.isStreaming"
         :started-at="part.startedAt"
@@ -14,13 +20,17 @@
         :privacy-annotations="part.privacyAnnotations"
         :final="!isStreaming"
     />
-    <ToolCallItem v-else-if="part.type === 'tool_call'" :tool-call="part.toolCall" />
+    <ToolCallItem
+        v-else-if="part.type === 'tool_call'"
+        :tool-call="part.toolCall"
+        :live="isStreaming"
+    />
     <WidgetFrame v-else-if="part.type === 'widget'" :widget="part.widget" />
     <ToolApprovalHistoryCard v-else-if="part.type === 'approval'" :approval="part.approval" />
     <StatusDivider
         v-else-if="part.type === 'context_compaction'"
         icon="compress"
-        :loading="part.state === 'compacting'"
+        :loading="isStreaming && part.state === 'compacting'"
         :label="tt(part.state === 'compacting' ? '正在压缩上下文' : '上下文已压缩')"
     />
 </template>
@@ -35,6 +45,7 @@
     import ReasoningBlock from './ReasoningBlock.vue';
     import ToolApprovalHistoryCard from './ToolApprovalHistoryCard.vue';
     import ToolCallItem from './ToolCallItem.vue';
+    import UserMessage from './UserMessage.vue';
     import WidgetFrame from './WidgetFrame.vue';
 
     defineProps<{

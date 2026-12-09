@@ -93,6 +93,10 @@ pub(crate) async fn create_sqlite_pool(path: &Path) -> Result<SqlitePool, String
             .map_err(|error| format!("Failed to create database directory: {error}"))?;
     }
 
+    if path.is_dir() {
+        return Err("Failed to connect sqlite pool: database path is a directory".to_string());
+    }
+
     let options = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(true)

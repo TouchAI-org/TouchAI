@@ -127,10 +127,7 @@
             class="absolute top-60 flex w-1/7 -translate-x-1/2 flex-col items-center gap-1.5 px-0.5"
             :style="{ left: branch.left }"
         >
-            <span
-                class="w-full truncate text-center text-compact font-medium text-settings-text"
-                :title="branch.label"
-            >
+            <span class="w-full truncate text-center text-compact font-medium text-settings-text">
                 {{ branch.label }}
             </span>
             <CustomSelect
@@ -141,7 +138,6 @@
                 :trigger-test-id="`search-source-route-${branch.source}`"
                 :content-test-id="`search-source-menu-${branch.source}`"
                 :aria-label="`${branch.label} · ${branch.providerLabel}`"
-                :title="branch.providerLabel"
                 :disabled="disabled"
                 @update:model-value="emit('select', branch.source, $event)"
             >

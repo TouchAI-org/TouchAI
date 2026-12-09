@@ -41,6 +41,10 @@ pub struct SearchWindowStatePayload {
     pub current_height: f64,
     pub height_mode: crate::core::window::search::bounds::HeightMode,
     pub monitor_host: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub renderer_scale_factor: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub physical_panel_center: Option<crate::core::window::search_host::PhysicalHostOrigin>,
 }
 
 #[derive(serde::Deserialize)]
@@ -68,6 +72,9 @@ pub struct SearchPanelResizeCommitPayload {
     pub placement: Option<crate::core::window::search_host::SearchHostPlacement>,
     #[serde(default)]
     pub physical_origin: Option<crate::core::window::search_host::PhysicalHostOrigin>,
+    /// Keep pointer deltas in one renderer scale until the resize gesture ends.
+    #[serde(default)]
+    pub defer_scale: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -109,6 +116,8 @@ fn search_window_region_update(
 
 fn search_window_state_payload(
     snapshot: crate::core::window::search::bounds::SearchWindowStateSnapshot,
+    renderer_scale_factor: Option<f64>,
+    physical_panel_center: Option<crate::core::window::search_host::PhysicalHostOrigin>,
 ) -> SearchWindowStatePayload {
     SearchWindowStatePayload {
         defaults: SearchWindowDefaultsPayload {
@@ -119,6 +128,8 @@ fn search_window_state_payload(
         current_height: snapshot.current_height,
         height_mode: snapshot.height_mode,
         monitor_host: cfg!(target_os = "windows"),
+        renderer_scale_factor,
+        physical_panel_center,
     }
 }
 
@@ -193,8 +204,16 @@ pub fn get_search_window_renderer_epoch<R: Runtime>(
 }
 
 #[tauri::command]
-pub async fn open_settings_window<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    crate::core::window::build_settings_window(&app).await
+pub async fn open_settings_window<R: Runtime>(
+    app: AppHandle<R>,
+    target: Option<crate::core::window::settings::ModelSettingsTarget>,
+) -> Result<(), String> {
+    match target {
+        Some(target) => {
+            crate::core::window::settings::build_model_settings_window(&app, target).await
+        }
+        None => crate::core::window::build_settings_window(&app).await,
+    }
 }
 
 #[tauri::command]
@@ -359,6 +378,8 @@ pub fn get_search_window_state<R: Runtime>(
         .ok_or_else(|| "Search window runtime is not initialized".to_string())?;
     Ok(search_window_state_payload(
         runtime.window_state().snapshot(),
+        crate::core::window::search_host::current_search_renderer_scale(&app)?,
+        crate::core::window::search_host::search_panel_center(&app),
     ))
 }
 
@@ -428,14 +449,28 @@ pub fn commit_search_panel_resize<R: Runtime>(
             .unwrap_or(true);
         if native_resize_enabled {
             if let Err(error) = runtime.resize_host_preserving_surface(|| {
-                crate::core::window::search_host::resize_main_search_host_for_panel_with_origin(
+                let center = resize
+                    .physical_origin
+                    .map(|origin| {
+                        crate::core::window::search_host::panel_center_from_origin(
+                            origin,
+                            resize.to.width,
+                            resize.to.height,
+                            crate::core::window::search_host::search_renderer_scale_factor(
+                                &window,
+                            )?,
+                        )
+                    })
+                    .transpose()?;
+                crate::core::window::search_host::resize_main_search_host_for_panel_with_center(
                     &window,
                     snapshot.current_width,
                     snapshot.current_height,
                     resize.placement.unwrap_or(
                         crate::core::window::search_host::SearchHostPlacement::PreserveCenter,
                     ),
-                    resize.physical_origin,
+                    center,
+                    resize.defer_scale,
                 )
             }) {
                 runtime
@@ -456,9 +491,7 @@ pub fn commit_search_panel_resize<R: Runtime>(
             }
         }
     }
-    Ok(search_window_state_payload(
-        runtime.window_state().snapshot(),
-    ))
+    get_search_window_state(window.app_handle().clone())
 }
 
 /// Ask the host to publish a fresh preparation for its current frame.
@@ -518,15 +551,34 @@ mod tests {
         let legacy: SearchPanelResizeCommitPayload =
             serde_json::from_value(request.clone()).unwrap();
         assert!(legacy.physical_origin.is_none());
+        assert!(!legacy.defer_scale);
         assert_eq!(
             legacy.placement,
             Some(crate::core::window::search_host::SearchHostPlacement::PreserveOrigin)
         );
 
         request["physicalOrigin"] = serde_json::json!({ "x": -1800, "y": -80 });
+        request["deferScale"] = serde_json::json!(true);
         let positioned: SearchPanelResizeCommitPayload = serde_json::from_value(request).unwrap();
         let origin = positioned.physical_origin.unwrap();
         assert_eq!((origin.x, origin.y), (-1800, -80));
+        assert!(positioned.defer_scale);
+    }
+
+    #[test]
+    fn user_given_monitor_compensation_when_reading_window_state_then_receives_renderer_scale() {
+        let state = crate::core::window::search::bounds::SearchWindowState::default();
+        let payload = super::search_window_state_payload(state.snapshot(), Some(2.0), None);
+        let json = serde_json::to_value(payload).unwrap();
+        assert_eq!(json["rendererScaleFactor"], 2.0);
+        assert!(serde_json::to_value(super::search_window_state_payload(
+            state.snapshot(),
+            None,
+            None
+        ))
+        .unwrap()
+        .get("rendererScaleFactor")
+        .is_none());
     }
 
     #[test]

@@ -28,9 +28,9 @@
 <template>
     <div class="space-y-4">
         <div>
-            <label class="block text-sm font-medium text-neutral-700">
+            <label class="block text-sm font-medium text-text-primary">
                 URL
-                <span class="text-red-500">*</span>
+                <span class="text-status-danger">*</span>
             </label>
             <Input
                 variant="filled"

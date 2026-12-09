@@ -90,22 +90,23 @@
             <PopoverTrigger
                 :disabled="disabled"
                 :aria-label="`${label}: ${displayValue}`"
-                :title="displayValue"
                 :data-testid="testId('trigger')"
-                class="t-control flex h-9 w-full items-center justify-between gap-2 rounded-control border border-transparent bg-surface-sunken px-3 py-2 text-left font-serif text-compact text-text-strong hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+                class="t-control t-dropdown-trigger flex h-9 w-full items-center justify-between gap-2 rounded-control border border-transparent bg-surface-sunken px-3 py-2 text-left font-serif text-compact text-text-heading hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
             >
                 <span class="truncate">{{ displayValue }}</span>
-                <AppIcon name="chevron-down" class="size-4 shrink-0 text-text-secondary" />
+                <AppIcon
+                    name="chevron-down"
+                    class="t-dropdown-chevron size-4 shrink-0 text-text-secondary"
+                />
             </PopoverTrigger>
             <PopoverContent
-                v-if="open"
                 align="end"
                 side="bottom"
                 :side-flip="false"
                 :collision-padding="16"
                 :aria-label="label"
                 :data-testid="testId('content')"
-                class="flex max-h-(--reka-popper-available-height) w-72 flex-col p-2 font-serif text-compact text-text-strong"
+                class="flex max-h-(--reka-popper-available-height) w-72 flex-col p-2 font-serif text-compact text-text-heading"
             >
                 <div class="mb-2 flex shrink-0 gap-1" :aria-label="label">
                     <Button
@@ -117,7 +118,6 @@
                         :disabled="disabled"
                         :aria-pressed="preset === option.value"
                         :aria-label="option.label"
-                        :title="option.label"
                         :data-testid="testId(option.value)"
                         data-preset
                         @click="choosePreset(option.value)"
@@ -133,7 +133,7 @@
                     :min-value="minValue"
                     :max-value="maxValue"
                     :disabled="disabled"
-                    class="custom-scrollbar-thin min-h-0 overflow-y-auto"
+                    class="min-h-0 overflow-y-auto"
                     prevent-deselect
                     @update:model-value="chooseDates"
                 >
@@ -187,7 +187,7 @@
                                         type="button"
                                         :day="day"
                                         :month="month.value"
-                                        class="t-control flex h-6 w-full items-center justify-center rounded-sm text-compact text-text-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:rounded-none data-[highlighted]:bg-surface-selected data-[highlighted-end]:rounded-r-sm data-[highlighted-end]:bg-surface-active-strong data-[highlighted-end]:font-semibold data-[highlighted-start]:rounded-l-sm data-[highlighted-start]:bg-surface-active-strong data-[highlighted-start]:font-semibold data-[outside-view]:text-text-tertiary data-[selected]:rounded-none data-[selected]:bg-surface-selected data-[selection-end]:rounded-r-sm data-[selection-end]:bg-surface-active-strong data-[selection-end]:font-semibold data-[selection-start]:rounded-l-sm data-[selection-start]:bg-surface-active-strong data-[selection-start]:font-semibold"
+                                        class="t-control flex h-6 w-full items-center justify-center rounded-xs text-compact text-text-heading hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:rounded-none data-[highlighted]:bg-surface-selected data-[highlighted-end]:rounded-r-xs data-[highlighted-end]:bg-surface-active-strong data-[highlighted-end]:font-semibold data-[highlighted-start]:rounded-l-xs data-[highlighted-start]:bg-surface-active-strong data-[highlighted-start]:font-semibold data-[outside-view]:text-text-tertiary data-[selected]:rounded-none data-[selected]:bg-surface-selected data-[selection-end]:rounded-r-xs data-[selection-end]:bg-surface-active-strong data-[selection-end]:font-semibold data-[selection-start]:rounded-l-xs data-[selection-start]:bg-surface-active-strong data-[selection-start]:font-semibold"
                                     />
                                 </RangeCalendarCell>
                             </RangeCalendarGridRow>

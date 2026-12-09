@@ -137,12 +137,13 @@
                 'w-full rounded-control border px-3 py-2 text-left': triggerVariant === 'default',
                 'size-11 shrink-0 justify-center rounded-full border-0 bg-surface-sunken p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus enabled:cursor-pointer':
                     triggerVariant === 'icon',
-                'border-transparent bg-surface-sunken text-gray-900 hover:bg-surface-active':
+                'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active':
                     !disabled,
-                'cursor-not-allowed border-transparent bg-gray-50 text-gray-400': disabled,
-                'border-primary-300 bg-white': isOpen && triggerVariant === 'default',
+                'cursor-not-allowed border-transparent bg-surface-sunken text-text-tertiary':
+                    disabled,
+                'bg-surface-selected': isOpen && triggerVariant === 'default',
             }"
-            :icon-class="triggerVariant === 'icon' ? 'hidden' : isOpen ? 'rotate-180' : ''"
+            :icon-class="triggerVariant === 'icon' ? 'hidden' : ''"
             :disabled="disabled"
             :as="triggerAs"
             :data-testid="triggerTestId || undefined"
@@ -164,7 +165,7 @@
                             v-if="selectedOption.iconSrc"
                             :src="selectedOption.iconSrc"
                             :alt="selectedOption.label"
-                            class="h-4 w-4 shrink-0 rounded-sm object-contain"
+                            class="h-4 w-4 shrink-0 rounded-xs object-contain"
                             :data-no-i18n="protectOptionText ? 'true' : undefined"
                             :translate="protectOptionText ? 'no' : undefined"
                         />
@@ -184,10 +185,10 @@
         <SelectContent
             :data-testid="contentTestId || undefined"
             :disable-portal="disablePortal"
-            class="rounded-control border border-gray-200 bg-white py-1 shadow-lg"
+            :align="triggerVariant === 'icon' ? 'center' : 'start'"
             :class="
                 triggerVariant === 'icon'
-                    ? 'w-52 min-w-52'
+                    ? 'w-max max-w-[var(--reka-select-content-available-width)] min-w-36'
                     : 'w-[var(--reka-select-trigger-width)] min-w-[var(--reka-select-trigger-width)]'
             "
             @keydown.capture="handleContentKeydown"
@@ -204,9 +205,10 @@
                 :role="$slots['option-actions'] ? 'group' : undefined"
                 :aria-label="$slots['option-actions'] ? option.label : undefined"
                 :class="{
-                    'flex items-center pr-2 focus-within:bg-surface-active hover:bg-surface-hover':
-                        $slots['option-actions'],
-                    'bg-surface-selected': $slots['option-actions'] && option.value === modelValue,
+                    'flex items-center rounded-control pr-2': $slots['option-actions'],
+                    'focus-within:bg-row-hover hover:bg-row-hover':
+                        $slots['option-actions'] && option.value !== modelValue,
+                    'bg-row-selected': $slots['option-actions'] && option.value === modelValue,
                 }"
             >
                 <SelectItem
@@ -216,11 +218,15 @@
                     :data-testid="
                         optionTestIdPrefix ? `${optionTestIdPrefix}${option.value}` : undefined
                     "
-                    class="flex w-full px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100"
+                    class="flex w-full text-left transition-colors"
                     :class="{
-                        'bg-primary-50 text-primary-600': option.value === modelValue,
-                        'text-gray-900': option.value !== modelValue,
-                        'min-w-0 flex-1 bg-transparent hover:bg-transparent data-[highlighted]:bg-transparent':
+                        'px-2 py-1 text-compact leading-5': triggerVariant === 'icon',
+                        'px-3 py-2 text-sm': triggerVariant === 'default',
+                        'text-text-primary': option.value === modelValue,
+                        'bg-row-selected data-[highlighted]:bg-row-selected':
+                            !$slots['option-actions'] && option.value === modelValue,
+                        'text-text-heading': option.value !== modelValue,
+                        'min-w-0 flex-1 data-[highlighted]:bg-transparent':
                             $slots['option-actions'],
                     }"
                 >
@@ -229,13 +235,13 @@
                             v-if="option.iconSrc"
                             :src="option.iconSrc"
                             :alt="option.label"
-                            class="h-4 w-4 shrink-0 rounded-sm object-contain"
+                            class="h-4 w-4 shrink-0 rounded-xs object-contain"
                             :data-no-i18n="protectOptionText ? 'true' : undefined"
                             :translate="protectOptionText ? 'no' : undefined"
                         />
                         <div class="min-w-0 flex-1">
                             <span
-                                class="block truncate font-serif font-medium"
+                                class="block truncate font-medium"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >
@@ -243,7 +249,7 @@
                             </span>
                             <span
                                 v-if="option.description"
-                                class="mt-0.5 block truncate text-xs text-gray-400"
+                                class="mt-0.5 line-clamp-3 text-xs text-text-tertiary"
                                 :data-no-i18n="protectOptionText ? 'true' : undefined"
                                 :translate="protectOptionText ? 'no' : undefined"
                             >

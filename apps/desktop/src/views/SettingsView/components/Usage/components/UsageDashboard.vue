@@ -2,6 +2,8 @@
 
 <script setup lang="ts">
     import MetricCards, { type MetricCard } from '@components/ui/metric-cards/MetricCards.vue';
+    import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
+    import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import {
@@ -232,14 +234,12 @@
                 label: t('settings.usage.metric.ttft'),
                 value: formatDuration(value.meanTtftMs),
                 unit: '',
-                note: t('settings.usage.metric.ttftNote'),
             },
             {
                 key: 'ttftP90',
                 label: t('settings.usage.metric.firstText'),
                 value: formatDuration(value.meanFirstTextMs ?? null),
                 unit: '',
-                note: t('settings.usage.metric.firstTextNote'),
             },
             {
                 key: 'rpm',
@@ -294,7 +294,7 @@
      * window from the full range to 15 seconds reads as a camera push-in, with
      * no crossfade between layers.
      */
-    const ZOOM_MS = 760;
+    const { transitions, reducedMotion, windowVisible } = useMotion();
     const zoom = ref(0);
     let zoomRaf = 0;
     let zoomFrom = 0;
@@ -308,13 +308,19 @@
 
     function animateZoom(target: number): void {
         if (zoomRaf) cancelAnimationFrame(zoomRaf);
+        zoomRaf = 0;
+        if (reducedMotion.value || !windowVisible.value || zoom.value === target) {
+            zoom.value = target;
+            return;
+        }
+        const zoomDuration = transitions.value.slow.duration * 1000;
         zoomFrom = zoom.value;
         zoomTo = target;
         zoomStart = performance.now();
 
         const step = (): void => {
             const elapsed = performance.now() - zoomStart;
-            const progress = Math.min(1, elapsed / ZOOM_MS);
+            const progress = zoomDuration > 0 ? Math.min(1, elapsed / zoomDuration) : 1;
             zoom.value = zoomFrom + (zoomTo - zoomFrom) * ease(progress);
             if (progress < 1) {
                 zoomRaf = requestAnimationFrame(step);
@@ -327,8 +333,8 @@
     }
 
     watch(
-        liveMode,
-        (active) => {
+        [liveMode, reducedMotion, windowVisible],
+        ([active]) => {
             // Stop scheduling frames once the component is gone.
             if (disposed) return;
             animateZoom(active ? 1 : 0);
@@ -573,19 +579,20 @@
         return geometry.value[curveActive.value] ?? null;
     });
 
-    /**
-     * Tooltip position, in percentages of the curve container so it scales
-     * with the window. Positioning against the card would offset it, because
-     * the curve occupies only the right part of the card.
-     */
-    const tooltipStyle = computed(() => {
+    const tooltipAnchor = computed(() => {
         const point = activePoint.value;
-        if (!point) return {};
-        const ratio = point.x / plotWidth.value;
-        // Flip to the left near the right edge so the tooltip is not clipped.
-        return ratio > 0.62
-            ? { right: `${(1 - ratio) * 100}%`, marginRight: '8px' }
-            : { left: `${ratio * 100}%`, marginLeft: '8px' };
+        return {
+            contextElement: plotRef.value ?? undefined,
+            getBoundingClientRect: () => {
+                const rect = plotRef.value?.getBoundingClientRect();
+                return new DOMRect(
+                    (rect?.left ?? 0) + ((point?.x ?? 0) / plotWidth.value) * (rect?.width ?? 0),
+                    (rect?.top ?? 0) + (point?.y ?? 0),
+                    0,
+                    0
+                );
+            },
+        };
     });
 
     function onCurvePointer(event: PointerEvent): void {
@@ -743,27 +750,26 @@
                 v-for="item in secondaryMetrics"
                 :key="item.key"
                 :data-testid="`settings-usage-metric-${item.key}`"
-                :title="item.note"
-                class="flex min-w-0 flex-col gap-0.5 rounded-action bg-neutral-50/60 px-3 py-2"
+                class="flex min-w-0 flex-col gap-0.5 rounded-control bg-metric-surface/80 px-3 py-2"
             >
-                <span class="truncate text-caption text-neutral-500">{{ item.label }}</span>
-                <span class="truncate text-compact text-neutral-900 tabular-nums">
+                <span class="truncate text-caption text-text-tertiary">{{ item.label }}</span>
+                <span class="truncate text-compact text-text-heading tabular-nums">
                     {{ item.value }}
-                    <span v-if="item.unit" class="ml-0.5 text-caption text-neutral-400">
+                    <span v-if="item.unit" class="ml-0.5 text-caption text-text-tertiary">
                         {{ item.unit }}
                     </span>
                 </span>
             </div>
         </div>
 
-        <div class="mt-3 rounded-[11px] bg-neutral-50/80 p-3">
+        <div class="mt-3 rounded-card bg-metric-surface/80 p-3">
             <div class="flex items-start justify-between gap-3">
                 <div class="flex flex-col gap-0.5">
-                    <span class="text-2xs tracking-wide text-neutral-400 uppercase">
+                    <span class="text-2xs tracking-wide text-text-tertiary uppercase">
                         {{ t('settings.usage.dashboardCurveTitle') }}
                     </span>
                     <!-- 有流时只说明当前窗口，不再重复写单位（右上角已有） -->
-                    <span v-if="liveMode" class="text-2xs text-neutral-400">
+                    <span v-if="liveMode" class="text-2xs text-text-tertiary">
                         {{ t('settings.usage.curve.liveWindow') }}
                     </span>
                 </div>
@@ -773,13 +779,13 @@
                     <div class="flex items-baseline gap-1.5">
                         <span
                             class="font-serif text-title leading-none font-semibold tabular-nums"
-                            :class="anyStreaming ? 'text-neutral-950' : 'text-neutral-400'"
+                            :class="anyStreaming ? 'text-text-heading' : 'text-text-tertiary'"
                         >
                             {{ speedDisplay }}
                         </span>
-                        <span class="text-caption text-neutral-400">tok/s</span>
+                        <span class="text-caption text-text-tertiary">tok/s</span>
                     </div>
-                    <span class="text-2xs text-neutral-400">
+                    <span class="text-2xs text-text-tertiary">
                         {{
                             anyStreaming
                                 ? t('settings.usage.curve.liveSpeed')
@@ -802,7 +808,7 @@
                     用 justify-between 会把它们按均分摆放，与曲线对不上。
                 -->
                 <div
-                    class="relative w-9 shrink-0 text-right text-3xs text-neutral-400 tabular-nums"
+                    class="relative w-9 shrink-0 text-right text-3xs text-text-tertiary tabular-nums"
                     :style="{ height: `${HEIGHT}px` }"
                     aria-hidden="true"
                 >
@@ -837,7 +843,7 @@
                             :y1="8"
                             :y2="8"
                             stroke="currentColor"
-                            class="text-neutral-200/70"
+                            class="text-chart-grid"
                             stroke-width="1"
                             stroke-dasharray="2 3"
                         />
@@ -847,16 +853,16 @@
                             :y1="HEIGHT"
                             :y2="HEIGHT"
                             stroke="currentColor"
-                            class="text-neutral-200"
+                            class="text-chart-grid"
                             stroke-width="1"
                         />
 
-                        <path :d="areaPath" fill="currentColor" class="text-sky-500/10" />
+                        <path :d="areaPath" fill="currentColor" class="text-chart-1/10" />
                         <path
                             :d="linePath"
                             fill="none"
                             stroke="currentColor"
-                            class="text-sky-500"
+                            class="text-chart-1"
                             stroke-width="1.6"
                             stroke-linejoin="round"
                             stroke-linecap="round"
@@ -867,7 +873,7 @@
                             :cy="geometry[geometry.length - 1]!.y"
                             r="2.5"
                             fill="currentColor"
-                            class="text-sky-500"
+                            class="text-chart-1"
                         />
 
                         <!-- 悬停：准线 + 高亮点 -->
@@ -878,7 +884,7 @@
                                 y1="0"
                                 :y2="HEIGHT"
                                 stroke="currentColor"
-                                class="text-neutral-400"
+                                class="text-chart-grid"
                                 stroke-width="1"
                                 stroke-dasharray="2 2"
                             />
@@ -886,9 +892,9 @@
                                 :cx="activePoint.x"
                                 :cy="activePoint.y"
                                 r="3"
-                                fill="white"
+                                fill="var(--color-popover)"
                                 stroke="currentColor"
-                                class="text-sky-500"
+                                class="text-chart-1"
                                 stroke-width="1.6"
                             />
                         </template>
@@ -898,36 +904,47 @@
                     tooltip 与「使用趋势与分布」同一种样式：
                     白底、细边、小圆角，时间在上、读数在下。
                 -->
-                    <div
-                        v-if="activePoint"
-                        class="pointer-events-none absolute top-0 z-10 min-w-28 rounded-control border border-neutral-200 bg-white px-3 py-2 text-xs shadow-sm"
-                        :style="tooltipStyle"
-                        data-testid="usage-curve-tooltip"
+                    <Tooltip
+                        :open="Boolean(activePoint)"
+                        @update:open="!$event && (curveActive = null)"
                     >
-                        <div class="mb-1 text-caption font-medium text-neutral-900">
-                            {{ formatPointTime(activePoint.at) }}
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span
-                                class="h-2 w-2 shrink-0 rounded-full bg-sky-500"
-                                aria-hidden="true"
-                            />
-                            <span class="min-w-0 flex-1 truncate text-neutral-600">
-                                {{ curveUnit }}
-                            </span>
-                            <span class="shrink-0 text-neutral-900 tabular-nums">
-                                {{ formatCurveValue(activePoint.value) }}
-                            </span>
-                        </div>
-                    </div>
+                        <TooltipTrigger
+                            as="span"
+                            class="hidden"
+                            aria-hidden="true"
+                            :reference="tooltipAnchor"
+                        />
+                        <TooltipContent
+                            v-if="activePoint"
+                            side="top"
+                            class="pointer-events-none"
+                            data-testid="usage-curve-tooltip"
+                        >
+                            <div class="mb-1 text-caption font-medium text-text-heading">
+                                {{ formatPointTime(activePoint.at) }}
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="h-2 w-2 shrink-0 rounded-full bg-chart-1"
+                                    aria-hidden="true"
+                                />
+                                <span class="min-w-0 flex-1 truncate text-text-secondary">
+                                    {{ curveUnit }}
+                                </span>
+                                <span class="shrink-0 text-text-heading tabular-nums">
+                                    {{ formatCurveValue(activePoint.value) }}
+                                </span>
+                            </div>
+                        </TooltipContent>
+                    </Tooltip>
                 </div>
             </div>
 
             <!-- 左下角：会话数（有流时是活跃路数，空闲时是区间会话数） -->
-            <div class="mt-3 flex items-center gap-1.5 text-caption text-neutral-500">
+            <div class="mt-3 flex items-center gap-1.5 text-caption text-text-tertiary">
                 <span
                     class="h-1.5 w-1.5 rounded-full"
-                    :class="anyStreaming ? 'animate-pulse bg-sky-500' : 'bg-neutral-300'"
+                    :class="anyStreaming ? 'animate-pulse bg-chart-1' : 'bg-border'"
                     aria-hidden="true"
                 />
                 <span v-if="anyStreaming">

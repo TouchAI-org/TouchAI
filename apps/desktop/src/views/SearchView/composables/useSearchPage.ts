@@ -33,6 +33,7 @@ import {
     type SearchKeybindings,
 } from '@/config/searchKeybindings';
 import { type MessageKey, type MessageParams, t } from '@/i18n';
+import { useAskUserStore } from '@/stores/askUser';
 import { useSettingsStore } from '@/stores/settings';
 import { normalizeLocalShortcutString } from '@/utils/shortcuts';
 
@@ -43,6 +44,7 @@ import type {
     SearchBarHandle,
     SearchPageController,
 } from '../types';
+import { createSearchInputFocus } from './searchInputFocus';
 import type { createSearchInteractionContext, UseSearchKeyboardOptions } from './searchInteraction';
 import { createSearchKeydownHandler } from './searchInteraction';
 import { createSessionStatusReminderCoordinator } from './sessionStatusReminder';
@@ -280,6 +282,13 @@ export function useSearchPageController(options: {
         conversationPanel.value?.focus();
     }
 
+    function scrollConversationToLatest(): boolean {
+        const panel = conversationPanel.value;
+        if (!panel || panel.isLatestContentVisible()) return false;
+        panel.revealLatestContent('smooth');
+        return true;
+    }
+
     async function focusSearchInput() {
         await searchBar.value?.focus();
     }
@@ -410,6 +419,7 @@ export function useSearchPageController(options: {
 
     return {
         focusConversation,
+        scrollConversationToLatest,
         focusSearchInput,
         loadActiveModel,
         prefetchModelDropdownData,
@@ -500,7 +510,6 @@ interface UseSearchPageLifecycleOptions {
     isDragging: Ref<boolean>;
     isPinned: Ref<boolean>;
     pinnedForPolicy?: Readonly<Ref<boolean>>;
-    isMaximized?: Readonly<Ref<boolean>>;
     searchKeybindings?: Readonly<Ref<SearchKeybindings>>;
     /** Native host resize can transiently blur WebView2 during a CSS handoff. */
     isSurfaceTransitioning?: Readonly<Ref<boolean>>;
@@ -532,7 +541,6 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         isDragging,
         isPinned,
         pinnedForPolicy = isPinned,
-        isMaximized,
         searchKeybindings,
         isSurfaceTransitioning,
         interactionContext,
@@ -568,6 +576,8 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
     let surfaceLifecycleEpoch = 0;
     let blurReconcileTimer: ReturnType<typeof setTimeout> | null = null;
     let blurReconcileEpoch = 0;
+    let blurReconcileAfterTransition = false;
+    let stopBlurTransitionWatch: (() => void) | null = null;
     let previousDragging = isDragging.value;
     const sessionStatusReminderCoordinator = createSessionStatusReminderCoordinator({
         isSearchSurfaceForegrounded: () =>
@@ -900,6 +910,7 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
 
     function cancelPendingBlurReconcile() {
         blurReconcileEpoch += 1;
+        blurReconcileAfterTransition = false;
         if (blurReconcileTimer === null) return;
         clearTimeout(blurReconcileTimer);
         blurReconcileTimer = null;
@@ -912,8 +923,7 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         interactionContext.setAppFocused(true);
         handleReminderSurfaceVisible();
     };
-    const handleWindowBlur = () => {
-        interactionContext.setWindowFocused(false);
+    function scheduleWindowBlurReconcile(): void {
         cancelPendingBlurReconcile();
         const epoch = blurReconcileEpoch;
         const isCurrent = () => !disposed && epoch === blurReconcileEpoch;
@@ -932,24 +942,25 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                     // hiding the bounded search surface. WebView2 can lose focus
                     // without delivering that native event when the host is being
                     // resized, so keep a renderer-side fallback for the same
-                    // confirmed app-blur state. Pinned/maximized surfaces still
+                    // confirmed app-blur state. Pinned surfaces still
                     // dismiss their overlays but remain visible.
                     return Promise.resolve(reconcileSearchOverlays?.(false)).then(() => {
-                        if (
-                            isCurrent() &&
-                            !pinnedForPolicy.value &&
-                            !isDragging.value &&
-                            !isMaximized?.value &&
-                            !isSurfaceTransitioning?.value
-                        ) {
-                            return searchWindow.reconcileSearchWindowBlur();
+                        if (!isCurrent() || pinnedForPolicy.value || isDragging.value) return;
+                        if (isSurfaceTransitioning?.value) {
+                            blurReconcileAfterTransition = true;
+                            return;
                         }
+                        return searchWindow.reconcileSearchWindowBlur();
                     });
                 })
                 .catch((error) => {
                     log.error('[SearchView] Failed to dismiss overlays after window blur:', error);
                 });
         }, WEBVIEW_BLUR_RECONCILE_DELAY_MS);
+    }
+    const handleWindowBlur = () => {
+        interactionContext.setWindowFocused(false);
+        scheduleWindowBlurReconcile();
     };
     const handleVisibilityChange = () => {
         const isVisible = document.visibilityState !== 'hidden';
@@ -969,21 +980,31 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         window.addEventListener('focus', handleWindowFocus);
         window.addEventListener('blur', handleWindowBlur);
         document.addEventListener('visibilitychange', handleVisibilityChange);
+        if (isSurfaceTransitioning) {
+            stopBlurTransitionWatch = watch(
+                isSurfaceTransitioning,
+                (transitioning) => {
+                    if (transitioning || !blurReconcileAfterTransition) return;
+                    blurReconcileAfterTransition = false;
+                    scheduleWindowBlurReconcile();
+                },
+                { flush: 'sync' }
+            );
+        }
 
         stopPinnedWatch = watch(
-            [isPinned, pinnedForPolicy, isDragging, () => Boolean(isMaximized?.value)],
-            ([nextPinned, nextPinnedForPolicy, dragging, maximized]) => {
+            [isPinned, pinnedForPolicy, isDragging],
+            ([nextPinned, nextPinnedForPolicy, dragging]) => {
                 const wasDragging = previousDragging;
                 previousDragging = dragging;
                 interactionContext.state.isPinned = nextPinned;
-                const shouldHideOnAppBlur = !nextPinnedForPolicy && !dragging && !maximized;
+                const shouldHideOnAppBlur = !nextPinnedForPolicy && !dragging;
                 const policyOperation = requestBlurPolicy(shouldHideOnAppBlur);
 
                 const interactionEndedWhileUnfocused =
                     wasDragging &&
                     !dragging &&
                     !nextPinnedForPolicy &&
-                    !maximized &&
                     interactionContext.state.windowVisible &&
                     (!interactionContext.state.windowFocused ||
                         !interactionContext.state.appFocused);
@@ -1002,7 +1023,6 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                                 epoch === blurReconcileEpoch &&
                                 !pinnedForPolicy.value &&
                                 !isDragging.value &&
-                                !isMaximized?.value &&
                                 interactionContext.state.windowVisible &&
                                 (!interactionContext.state.windowFocused ||
                                     !interactionContext.state.appFocused)
@@ -1053,6 +1073,8 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         window.removeEventListener('focus', handleWindowFocus);
         window.removeEventListener('blur', handleWindowBlur);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
+        stopBlurTransitionWatch?.();
+        stopBlurTransitionWatch = null;
         stopReadyWatch?.();
         stopReadyWatch = null;
         stopPinnedWatch?.();
@@ -1083,7 +1105,28 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         hideSearchWindow,
     } = options;
 
-    const handleKeyDown = createSearchKeydownHandler(options);
+    const keyboard = createSearchKeydownHandler(options);
+    const askUser = useAskUserStore();
+    const inputFocusAvailable = () =>
+        viewReady.value &&
+        !options.imagePreviewOpen?.value &&
+        !askUser.current &&
+        !options.pendingToolApproval.value &&
+        !modelDropdownState.value.isOpen &&
+        !sessionHistoryOverlayOpen.value &&
+        !options.getActiveOverlaySurface() &&
+        !options.controller.isQuickSearchContextMenuOpen();
+    const inputFocus = createSearchInputFocus({
+        available: inputFocusAvailable,
+        focus: () => {
+            void options.controller.focusSearchInput();
+        },
+    });
+
+    function handleKeyDown(event: KeyboardEvent) {
+        if (inputFocus.isComposing()) return;
+        void keyboard(event);
+    }
 
     function handleSearchWindowMouseDown(event: MouseEvent) {
         if (!viewReady.value) {
@@ -1109,6 +1152,7 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         if (sessionHistoryOverlayOpen.value) {
             void hideAllOverlays();
         }
+        inputFocus.handleMouseDown(event);
     }
 
     function handleSearchWindowClick(event: MouseEvent) {
@@ -1123,17 +1167,30 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
 
     onMounted(() => {
         window.addEventListener('keydown', handleKeyDown, true);
+        window.addEventListener('compositionstart', inputFocus.handleCompositionStart, true);
+        window.addEventListener('compositionend', inputFocus.handleCompositionEnd, true);
+        window.addEventListener('mousemove', inputFocus.handleMouseMove, true);
+        window.addEventListener('click', inputFocus.handleClick);
+        window.addEventListener('blur', inputFocus.reset);
         document.addEventListener('mousedown', handleSearchWindowMouseDown, true);
         document.body.addEventListener('click', handleSearchWindowClick);
     });
 
     onUnmounted(() => {
         window.removeEventListener('keydown', handleKeyDown, true);
+        window.removeEventListener('compositionstart', inputFocus.handleCompositionStart, true);
+        window.removeEventListener('compositionend', inputFocus.handleCompositionEnd, true);
+        window.removeEventListener('mousemove', inputFocus.handleMouseMove, true);
+        window.removeEventListener('click', inputFocus.handleClick);
+        window.removeEventListener('blur', inputFocus.reset);
+        inputFocus.reset();
         document.removeEventListener('mousedown', handleSearchWindowMouseDown, true);
         document.body.removeEventListener('click', handleSearchWindowClick);
     });
 
     return {
-        routeSearchSurfaceCommand: handleKeyDown.routeSearchSurfaceCommand,
+        routeSearchSurfaceCommand: (payload: SearchSurfaceCommandEvent) =>
+            !inputFocus.isComposing() && keyboard.routeSearchSurfaceCommand(payload),
+        requestStopConfirmationActive: keyboard.requestStopConfirmationActive,
     };
 }

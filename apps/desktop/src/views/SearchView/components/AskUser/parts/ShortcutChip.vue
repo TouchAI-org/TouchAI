@@ -3,23 +3,19 @@
 -->
 
 <template>
-    <kbd
+    <Badge
+        as="kbd"
+        variant="shortcut"
         aria-hidden
-        :class="[
-            'inline-flex h-[18px] min-w-[18px] items-center justify-center gap-0.5 px-1 text-caption leading-none tracking-wide',
-            tone === 'inverted'
-                ? 'bg-foreground text-background'
-                : 'bg-foreground/10 text-muted-foreground',
-            shape.bg,
-        ]"
-        style="font-family: var(--font-sans, system-ui)"
+        class="min-w-7 rounded-control"
+        :class="tone === 'inverted' ? 'bg-keycap-inverse text-text-inverse' : 'bg-surface-neutral'"
     >
         <slot />
-    </kbd>
+    </Badge>
 </template>
 
 <script setup lang="ts">
-    import { shape } from '../lib/shape';
+    import { Badge } from '@/components/ui/badge';
 
     interface Props {
         tone?: 'muted' | 'inverted';

@@ -21,6 +21,14 @@ const mountButton = (props: Record<string, unknown> = {}) =>
     });
 
 describe('user sees a button', () => {
+    it('user given a floating navigation action when focusing then sees the shared raised control', () => {
+        const wrapper = mountButton({ variant: 'floating', size: 'icon' });
+
+        expect(wrapper.classes().sort()).toMatchSnapshot();
+        expect(wrapper.classes()).toContain('rounded-full');
+        expect(wrapper.attributes('type')).toBe('button');
+    });
+
     describe('user sees the existing buttons unchanged', () => {
         it('user sees the default button unchanged', () => {
             expect(mountButton().classes().sort()).toMatchSnapshot();
@@ -39,6 +47,7 @@ describe('user sees a button', () => {
 
     describe('user sees every button variant unchanged', () => {
         const variants = [
+            'primary',
             'default',
             'destructive',
             'outline',
@@ -63,22 +72,22 @@ describe('user sees a button', () => {
         it('user variant=strong 等价于 settings-button-primary', () => {
             const classes = mountButton({ variant: 'strong' }).classes();
             expect(classes.sort()).toMatchSnapshot();
-            // 原类：bg-primary-700 hover:bg-primary-600 rounded-action px-3.5 py-1.5
-            // text-dense font-medium text-white shadow-none transition-colors
+            // 原类：bg-control hover:bg-control-hover rounded-control px-3.5 py-1.5
+            // text-dense font-medium text-control-foreground shadow-none transition-colors
             // disabled:cursor-not-allowed disabled:opacity-50
             //
             // text-dense (12px) rather than text-xs: text-xs also sets a 16px
             // line-height, while the original text-[12px] inherited one. Using
             // text-xs made every settings button 16px tall.
             for (const expected of [
-                'bg-primary-700',
-                'hover:bg-primary-600',
-                'rounded-action',
+                'bg-control',
+                'hover:bg-control-hover',
+                'rounded-control',
                 'px-3.5',
                 'py-1.5',
                 'text-dense',
                 'font-medium',
-                'text-white',
+                'text-control-foreground',
                 'shadow-none',
                 'transition-colors',
                 'disabled:cursor-not-allowed',
@@ -90,42 +99,43 @@ describe('user sees a button', () => {
             expect(classes).not.toContain('inline-flex');
             expect(classes).not.toContain('disabled:pointer-events-none');
             expect(classes).not.toContain('rounded-md');
+            expect(classes).not.toContain('rounded-action');
             expect(classes).not.toContain('text-sm');
         });
 
         it('user variant=outline-neutral 等价于 settings-button-secondary', () => {
             const classes = mountButton({ variant: 'outline-neutral' }).classes();
             expect(classes.sort()).toMatchSnapshot();
-            expect(classes).toContain('border-neutral-200/80');
-            expect(classes).toContain('text-neutral-700');
-            expect(classes).toContain('hover:bg-neutral-50');
+            expect(classes).toContain('border-border');
+            expect(classes).toContain('text-text-primary');
+            expect(classes).toContain('hover:bg-surface-hover');
             expect(classes).not.toContain('inline-flex');
         });
 
         it('user variant=danger 等价于 settings-button-danger', () => {
             const classes = mountButton({ variant: 'danger' }).classes();
             expect(classes.sort()).toMatchSnapshot();
-            expect(classes).toContain('bg-red-600');
-            expect(classes).toContain('hover:bg-red-700');
+            expect(classes).toContain('bg-control-danger');
+            expect(classes).toContain('hover:bg-control-danger-hover');
             expect(classes).not.toContain('inline-flex');
         });
 
         it('user variant=ghost-neutral 等价于 settings-icon-button', () => {
             const classes = mountButton({ variant: 'ghost-neutral' }).classes();
             expect(classes.sort()).toMatchSnapshot();
-            // 原类：flex h-8 w-8 items-center justify-center rounded-action
-            // text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700
+            // 原类：flex h-8 w-8 items-center justify-center rounded-control
+            // text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary
             for (const expected of [
                 'flex',
                 'h-8',
                 'w-8',
                 'items-center',
                 'justify-center',
-                'rounded-action',
-                'text-neutral-400',
+                'rounded-control',
+                'text-text-tertiary',
                 'transition-colors',
-                'hover:bg-neutral-100',
-                'hover:text-neutral-700',
+                'hover:bg-surface-hover',
+                'hover:text-text-primary',
             ]) {
                 expect(classes).toContain(expected);
             }
@@ -134,6 +144,7 @@ describe('user sees a button', () => {
             expect(classes).not.toContain('py-1.5');
             expect(classes).not.toContain('text-dense');
             expect(classes).not.toContain('font-medium');
+            expect(classes).not.toContain('rounded-action');
         });
 
         it('user settings / icon 族忽略 size 轴（尺寸已含在 layout 内）', () => {

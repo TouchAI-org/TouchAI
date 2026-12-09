@@ -7,6 +7,10 @@
  * the native Settings owner, preventing later model and queue scenarios from
  * opening it again in the same driver session.
  */
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
 import {
     assertVisible,
     callE2eBridge,
@@ -69,6 +73,85 @@ describe('user works in the settings window', () => {
             );
         });
 
+        it('user given a visible settings edge when dragging it then resizes without using the shadow', async function () {
+            if (process.platform !== 'win32') this.skip();
+
+            const before = await browser.execute(async () => {
+                const shell = document.querySelector('[data-testid="settings-window-shell"]');
+                const bounds = shell.getBoundingClientRect();
+                const internals = window.__TAURI_INTERNALS__;
+                return {
+                    width: (
+                        await internals.invoke('plugin:window|inner_size', {
+                            label: 'settings',
+                        })
+                    ).width,
+                    title: await internals.invoke('plugin:window|title', { label: 'settings' }),
+                    x: Math.floor(bounds.right) - 2,
+                    y: Math.round(bounds.top + bounds.height / 2),
+                    scale: window.devicePixelRatio,
+                    isE2e: (await internals.invoke('get_runtime_info')).isE2eTestMode,
+                };
+            });
+            assertVisible(
+                before.isE2e,
+                'Native pointer input requires an isolated E2E application.'
+            );
+
+            const capabilities =
+                browser.requestedCapabilities.alwaysMatch ?? browser.requestedCapabilities;
+            const application = capabilities['tauri:options']?.application;
+            assertVisible(typeof application === 'string', 'The E2E application path is missing.');
+            const drag = promisify(execFile)(
+                'powershell.exe',
+                [
+                    '-NoProfile',
+                    '-NonInteractive',
+                    '-File',
+                    fileURLToPath(new URL('../support/windows-pointer.ps1', import.meta.url)),
+                    '-Application',
+                    application,
+                    '-WindowTitle',
+                    before.title,
+                    '-ClientX',
+                    String(before.x),
+                    '-ClientY',
+                    String(before.y),
+                    '-Distance',
+                    // The 1024px CI desktop has no space to grow the window to the right.
+                    '-32',
+                    '-Scale',
+                    String(before.scale),
+                ],
+                { windowsHide: true, timeout: 45000 }
+            ).catch((error) => {
+                throw new Error(
+                    `Native pointer input failed (${error.code ?? error.signal}): ${error.stderr || error.stdout || error.message}`,
+                    { cause: error }
+                );
+            });
+
+            try {
+                await drag;
+                await browser.waitUntil(
+                    async () =>
+                        (
+                            await browser.execute(() =>
+                                window.__TAURI_INTERNALS__.invoke('plugin:window|inner_size', {
+                                    label: 'settings',
+                                })
+                            )
+                        ).width <
+                        before.width - 16,
+                    {
+                        timeoutMsg: 'Dragging the visible settings edge did not narrow the window.',
+                    }
+                );
+            } finally {
+                await browser.setWindowSize(...SETTINGS_WINDOW_DEFAULT_SIZE);
+            }
+        });
+
         it('user sees the settings window as a rounded floating surface with a shadow', async () => {
             const styles = await browser.execute(() => {
                 const shell = document.querySelector('[data-testid="settings-window-shell"]');
@@ -95,8 +178,7 @@ describe('user works in the settings window', () => {
             assertVisible(
                 !styles.shadow.includes('inset') &&
                     styles.stroke.includes('inset') &&
-                    styles.stroke.includes('0px 0px 0px 1px') &&
-                    styles.stroke.includes('rgba(117, 117, 117, 0.3)'),
+                    styles.stroke.includes('0px 0px 0px 1px'),
                 `The settings window lost its visible surface stroke: ${styles.stroke}.`
             );
             assertVisible(
@@ -111,7 +193,7 @@ describe('user works in the settings window', () => {
 
         it('user sees a subtle gray content border when the title bar paints an opaque background', async () => {
             const screenshot = await browser.takeScreenshot();
-            const [stroke, content] = await browser.execute(async (imageData) => {
+            const [stroke, content, strokeRgba] = await browser.execute(async (imageData) => {
                 const shell = document.querySelector('[data-testid="settings-window-shell"]');
                 const bounds = shell.getBoundingClientRect();
                 const image = new Image();
@@ -129,18 +211,30 @@ describe('user works in the settings window', () => {
                     );
                 }
                 const left = Math.floor((bounds.left + bounds.width / 2) * scale);
-                return [bounds.top, bounds.top + 2].map((top) =>
+                const samples = [bounds.top, bounds.top + 2].map((top) =>
                     Array.from(context.getImageData(left, Math.floor(top * scale), 1, 1).data)
                 );
+                const colorContext = document.createElement('canvas').getContext('2d');
+                colorContext.fillStyle = getComputedStyle(shell)
+                    .getPropertyValue('--color-window-stroke')
+                    .trim();
+                colorContext.fillRect(0, 0, 1, 1);
+                return [...samples, Array.from(colorContext.getImageData(0, 0, 1, 1).data)];
             }, screenshot);
 
             assertVisible(
                 content[3] === 255 &&
-                    content.slice(0, 3).some((value) => Math.abs(value - 117) > 2),
+                    content
+                        .slice(0, 3)
+                        .some((value, channel) => Math.abs(value - strokeRgba[channel]) > 2),
                 `The screenshot must sample opaque content distinct from the border: ${content}.`
             );
+            assertVisible(strokeRgba[3] > 0, `The surface stroke must be visible: ${strokeRgba}.`);
+            const strokeAlpha = strokeRgba[3] / 255;
             for (const channel of [0, 1, 2]) {
-                const expected = Math.round(117 * 0.3 + content[channel] * 0.7);
+                const expected = Math.round(
+                    strokeRgba[channel] * strokeAlpha + content[channel] * (1 - strokeAlpha)
+                );
                 assertVisible(
                     Math.abs(stroke[channel] - expected) <= 2,
                     `The border did not blend once over the content: ${stroke} vs ${content}.`

@@ -1,26 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3.
 
-/**
- * ui/Dialog 的样式契约。
- *
- * 这一组原语此前没有任何测试（审计发现 34 个 ui 组件中 24 个裸奔），而 dialog
- * 是最常被调用的弹层之一。写这组测试时发现了一个真实缺口，记录在这里而不是
- * 用断言掩盖过去：
- *
- *   `ui/dialog` 的 DialogContent 只负责定位（居中、fixed、z-50），不含任何卡片
- *   表面样式（圆角、边框、背景、内边距、阴影）。这些全部由调用点提供，例如
- *   DialogShell 自己拼了一串 `rounded-xl border border-gray-200 bg-white p-6
- *   font-serif shadow-xl`。也就是说，直接使用 DialogContent 的调用点会得到一个
- *   没有外观的浮层。
- *
- * 这属于阶段 3 的原语收敛工作：要么把表面样式收进原语，要么把 DialogShell 的
- * 那段样式提成正式的 variant。在那之前，本测试锁定「现状确实如此」，避免有人
- * 误以为原语自带卡片外观。
- *
- * 另外两件事在这里锁定：
- *   1. 遮罩与卡片分别带 `t-overlay` / `t-modal`，这是 Reka 识别退出动画的依据；
- *   2. 不用 `animate-in`，Reka 检测不到它的退出。
- */
+/** Dialogs own their shared surface and retain Reka presence and portal behavior. */
 import {
     Dialog,
     DialogContent,
@@ -147,7 +127,7 @@ describe('ui/Dialog presence hooks', () => {
         expect(cardClasses().join(' ')).not.toContain('animate-in');
     });
 
-    it('positions the card without supplying a surface', async () => {
+    it('user sees the shared floating surface when opening a dialog', async () => {
         mountDialog();
         await flushPromises();
 
@@ -158,13 +138,14 @@ describe('ui/Dialog presence hooks', () => {
         expect(classes).toContain('z-50');
         expect(classes).toContain('grid');
 
-        // The surface is not. This is the documented gap: call sites such as
-        // DialogShell add rounded-xl / border / bg-white / p-6 / shadow-xl.
-        for (const absent of ['rounded-xl', 'bg-white', 'shadow-xl', 'p-6']) {
-            expect(
-                classes,
-                `${absent} should come from the call site, not the primitive`
-            ).not.toContain(absent);
+        for (const expected of [
+            'hairline',
+            'rounded-panel',
+            'bg-popover',
+            'p-6',
+            'shadow-popover',
+        ]) {
+            expect(classes).toContain(expected);
         }
     });
 
@@ -244,7 +225,7 @@ describe('ui/Dialog layout primitives', () => {
 
         const classes = Array.from(description?.classList ?? []);
         expect(classes).toContain('text-sm');
-        expect(classes).toContain('text-gray-600');
+        expect(classes).toContain('text-text-secondary');
     });
 
     it('layout primitives accept a call-site class', async () => {

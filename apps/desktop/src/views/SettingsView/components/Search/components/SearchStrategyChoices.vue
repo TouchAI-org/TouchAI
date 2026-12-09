@@ -73,7 +73,7 @@
                 :data-testid="`search-strategy-${option.value}`"
                 class="group flex w-40 flex-col items-center gap-1.5 rounded-control border border-border bg-surface-floating p-1.5 text-center text-xs leading-5 text-settings-text transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 enabled:cursor-pointer enabled:hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50 aria-checked:bg-metric-card aria-checked:font-bold"
             >
-                <span class="block w-full rounded-sm border border-border bg-surface-floating p-1">
+                <span class="block w-full rounded-xs border border-border bg-surface-floating p-1">
                     <img
                         :src="option.image"
                         alt=""

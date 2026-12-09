@@ -115,8 +115,8 @@ describe('ui/AlertDialog', () => {
 
         const classes = classesOf(confirm ?? null);
         expect(classes).toContain('t-press');
-        expect(classes).toContain('text-white');
-        expect(classes).toContain('rounded-lg');
+        expect(classes).toContain('text-control-foreground');
+        expect(classes).toContain('rounded-control');
     });
 
     it('gives the cancel action the outlined treatment', async () => {
@@ -130,8 +130,8 @@ describe('ui/AlertDialog', () => {
 
         const classes = classesOf(cancel ?? null);
         expect(classes).toContain('border');
-        expect(classes).toContain('border-gray-200');
-        expect(classes).not.toContain('text-white');
+        expect(classes).toContain('border-border');
+        expect(classes).not.toContain('text-control-foreground');
     });
 
     it('keeps both actions equal width so the footer balances', async () => {

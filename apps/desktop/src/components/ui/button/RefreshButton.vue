@@ -1,12 +1,25 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { motionSeconds, useMotion } from '@/composables/useMotion';
 
     import Button from './Button.vue';
 
-    const props = defineProps<{ label: string; loading: boolean; disabled?: boolean }>();
+    const props = withDefaults(
+        defineProps<{
+            label: string;
+            loading: boolean;
+            disabled?: boolean;
+            /** Supplemental information; the icon name alone has no hover label. */
+            hint?: string;
+        }>(),
+        {
+            disabled: false,
+            hint: '',
+        }
+    );
     const rotor = ref<HTMLElement | null>(null);
     const motion = useMotion();
     let rotation: Animation | null = null;
@@ -65,28 +78,29 @@
 </script>
 
 <template>
-    <Button
-        variant="ghost-neutral"
-        :aria-label="label"
-        :title="label"
-        :aria-busy="loading"
-        :disabled="disabled || loading"
-    >
-        <span ref="rotor" class="grid size-4" aria-hidden="true">
-            <AppIcon
-                name="refresh"
-                data-refresh-glyph
-                class="col-start-1 row-start-1 size-4"
-                :class="loading ? 'opacity-0' : 'opacity-100'"
-            />
-            <AppIcon
-                name="loading"
-                data-refresh-glyph
-                class="col-start-1 row-start-1 size-4"
-                :class="loading ? 'opacity-100' : 'opacity-0'"
-            />
-        </span>
-    </Button>
+    <Tooltip as-child :text="hint || undefined">
+        <Button
+            variant="ghost-neutral"
+            :aria-label="label"
+            :aria-busy="loading"
+            :disabled="disabled || loading"
+        >
+            <span ref="rotor" class="grid size-4" aria-hidden="true">
+                <AppIcon
+                    name="refresh"
+                    data-refresh-glyph
+                    class="col-start-1 row-start-1 size-4"
+                    :class="loading ? 'opacity-0' : 'opacity-100'"
+                />
+                <AppIcon
+                    name="loading"
+                    data-refresh-glyph
+                    class="col-start-1 row-start-1 size-4"
+                    :class="loading ? 'opacity-100' : 'opacity-0'"
+                />
+            </span>
+        </Button>
+    </Tooltip>
 </template>
 
 <style scoped>

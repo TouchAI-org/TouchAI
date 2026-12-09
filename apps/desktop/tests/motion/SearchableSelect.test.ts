@@ -26,6 +26,28 @@ function mountSelect() {
 }
 
 describe('user closes a searchable list', () => {
+    it('user given filtered choices when closing then keeps those choices through the exit and gets all choices on reopen', async () => {
+        const wrapper = mountSelect();
+        await wrapper.find('button').trigger('click');
+        const input = wrapper.find('input');
+        await input.setValue('Two');
+
+        await input.trigger('keydown', { key: 'Escape' });
+        expect(wrapper.find('input').element.value).toBe('Two');
+        expect(wrapper.findAll('button[aria-selected]').map((option) => option.text())).toEqual([
+            'Two',
+        ]);
+        await wrapper.find('button[aria-selected]').trigger('click');
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+        await wrapper.find('button').trigger('click');
+        expect(wrapper.find('input').element.value).toBe('');
+        expect(wrapper.findAll('button[aria-selected]').map((option) => option.text())).toEqual([
+            'One',
+            'Two',
+        ]);
+    });
+
     it('user ignores Enter after Escape while the dropdown is retained for its exit', async () => {
         const wrapper = mountSelect();
         await wrapper.find('button').trigger('click');

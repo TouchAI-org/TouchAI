@@ -24,6 +24,7 @@ useTestPrivacyApi();
 
 const {
     askUserState,
+    conversationFocus,
     controllerMock,
     clipboardState,
     currentWindowMock,
@@ -45,6 +46,7 @@ const {
         enqueueApproval: vi.fn(),
         enqueueQuestion: vi.fn(),
     },
+    conversationFocus: vi.fn(),
     controllerMock: {
         closeQuickSearch: vi.fn(),
         focusSearchInput: vi.fn(),
@@ -92,6 +94,7 @@ const {
             sessionHistoryOverlayOpen: Ref<boolean>;
             handleSubmit: ReturnType<typeof vi.fn>;
             clearSession: ReturnType<typeof vi.fn>;
+            startNewSession: ReturnType<typeof vi.fn>;
             openSession: ReturnType<typeof vi.fn>;
             markHistorySelectionPending: ReturnType<typeof vi.fn>;
             abandonHistorySelection: ReturnType<typeof vi.fn>;
@@ -109,6 +112,7 @@ const {
     },
     resizeState: {
         options: null as { resizeEnabled?: Ref<boolean> } | null,
+        workArea: undefined as { top: number; bottom: number; overlayLimit: number } | undefined,
         cardHeight: { value: 60 } as Ref<number>,
         windowMaximized: null as { effective: Ref<boolean>; settled: Ref<boolean> } | null,
         remeasureTargetHeight: vi.fn(),
@@ -378,10 +382,19 @@ vi.mock('@/views/SearchView/composables/useSearchWindowResize', async () => {
                 effectiveWindowMaximized: resizeState.windowMaximized.effective,
                 settledWindowMaximized: resizeState.windowMaximized.settled,
                 fillConversationAvailableHeight: ref(false),
+                autoCollapseContentHeight: ref(600),
                 skillPickerMaxHeight: ref(299.5),
-                monitorHost: ref(false),
+                askUserMaxHeight: ref(450),
+                monitorHost: ref(resizeState.workArea !== undefined),
+                overlayMinViewportTop: ref(resizeState.workArea?.top),
+                overlayMaxViewportHeight: ref(resizeState.workArea?.overlayLimit),
+                compactWorkAreaMidpoint: ref(
+                    resizeState.workArea &&
+                        (resizeState.workArea.top + resizeState.workArea.bottom) / 2
+                ),
                 measurementHold: ref(false),
                 panelStyle: ref(undefined),
+                nativeRegionViewport: ref(null),
                 isSessionExpandAnimating: ref(false),
                 allowLogicalPanelHeightResize: ref(true),
                 toggleMaximize: vi.fn().mockResolvedValue(undefined),
@@ -510,6 +523,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
         resizeState.resetSearchWindowBounds.mockResolvedValue(true);
 
         resizeState.options = null;
+        resizeState.workArea = undefined;
         resizeState.measureTargetHeight.mockReturnValue(400);
         regionState.flush.mockResolvedValue(true);
         surfacePreparationState.start.mockResolvedValue(true);
@@ -554,7 +568,10 @@ describe('SearchView async overlay and listener lifecycle', () => {
         vi.unstubAllGlobals();
     });
 
-    function mountSearchView(skillPicker = ref<SkillPickerState | null>(null)) {
+    function mountSearchView(
+        skillPicker = ref<SkillPickerState | null>(null),
+        realOverlay = false
+    ) {
         const clipboard = createClipboardDrafts();
         clipboardHosts.push(clipboard);
         controllerMock.isSkillAutocompleteOpen.mockImplementation(() => skillPicker.value !== null);
@@ -588,6 +605,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
                         props: {
                             queryText: { type: String, default: '' },
                             modelOverride: { type: Object, required: true },
+                            disabled: Boolean,
                         },
                         emits: [
                             'update:queryText',
@@ -617,14 +635,15 @@ describe('SearchView async overlay and listener lifecycle', () => {
                             ];
                         },
                     }),
-                    SearchOverlayHost: overlayHost,
+                    SearchOverlayHost: realOverlay ? false : overlayHost,
                     ModelDropdownPopup: overlayContent,
                     SessionHistoryPopover: overlayContent,
                     ConversationPanel: defineComponent({
                         name: 'ConversationPanel',
-                        emits: ['contentResize', 'pendingAction'],
+                        props: { autoCollapseContentHeight: { type: Number, default: undefined } },
+                        emits: ['contentResize', 'pendingAction', 'newSession'],
                         setup(_, { expose }) {
-                            expose({ getContentHeight: () => 340, focus: vi.fn() });
+                            expose({ getContentHeight: () => 340, focus: conversationFocus });
                             return () => h('div', 'Conversation');
                         },
                     }),
@@ -937,6 +956,36 @@ describe('SearchView async overlay and listener lifecycle', () => {
         );
     });
 
+    it('user given a loaded conversation when approval arrives keeps the composer editable and leaves approval to own focus', async () => {
+        const wrapper = mountSearchView();
+        await flushPromises();
+        requestFlowState.current!.sessionHistory.value = [
+            { id: 'prior', role: 'assistant', content: 'previous reply', parts: [], timestamp: 1 },
+        ];
+        await flushPromises();
+        conversationFocus.mockClear();
+
+        requestFlowState.current!.pendingToolApproval.value = {
+            callId: 'call-approval',
+            messageId: 'message-1',
+            title: 'Run command',
+            description: 'Review the command',
+            command: 'printf test',
+            riskLabel: 'Low',
+            reason: 'Test',
+            approveLabel: 'Run',
+            rejectLabel: 'Cancel',
+            enterHint: 'Enter to approve',
+            escHint: 'Esc to reject',
+            keyboardApproveAt: Date.now() + 450,
+            decisionId: 'decision-1',
+        } satisfies PendingToolApproval;
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: 'SearchBar' }).props('disabled')).toBe(false);
+        expect(conversationFocus).not.toHaveBeenCalled();
+    });
+
     it('user gets the replacement question prompt when a reused call id has a new decision', async () => {
         mountSearchView();
         await flushPromises();
@@ -990,6 +1039,89 @@ describe('SearchView async overlay and listener lifecycle', () => {
 
         expect(resizeState.remeasureTargetHeight).toHaveBeenCalled();
     });
+
+    describe.each(['model', 'history'] as const)(
+        'first open of the compact %s picker',
+        (picker) => {
+            it.each([
+                { location: 'in the middle', barTop: 570, direction: 'down' },
+                {
+                    location: 'across the middle after a small drag',
+                    barTop: 585,
+                    direction: 'down',
+                },
+                { location: 'near the bottom', barTop: 740, direction: 'up' },
+            ])(
+                'user opens $location and sees the picker stay attached $direction as results change',
+                async ({ barTop, direction }) => {
+                    vi.useFakeTimers();
+                    resizeState.workArea = { top: 200, bottom: 1000, overlayLimit: 904 };
+                    const startup = deferred<void>();
+                    startupState.initialize.mockImplementationOnce(async ({ onReady }) => {
+                        await startup.promise;
+                        onReady(true);
+                    });
+                    vi.stubGlobal(
+                        'ResizeObserver',
+                        class {
+                            observe() {}
+                            disconnect() {}
+                        }
+                    );
+                    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000);
+                    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+                    let contentHeight = 64;
+                    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+                        function (this: HTMLElement) {
+                            if (!this.hasAttribute('data-search-overlay-host'))
+                                return new DOMRect(100, barTop, 750, 60);
+                            const cap = parseFloat(
+                                this.style.getPropertyValue('--search-overlay-max-height')
+                            );
+                            const height = Math.min(
+                                contentHeight,
+                                Number.isFinite(cap) ? cap : Infinity
+                            );
+                            // jsdom supplies no fixed-position layout. Resolve the CSS insets as the browser does.
+                            const top = this.style.bottom
+                                ? 1000 - parseFloat(this.style.bottom) - height
+                                : parseFloat(this.style.top) || 0;
+                            return new DOMRect(100, top, 320, height);
+                        }
+                    );
+                    const wrapper = mountSearchView(undefined, true);
+                    const setup = getSetupState(wrapper);
+                    if (picker === 'model') await setup.handleToggleModelDropdownRequest();
+                    else await setup.openHistoryDialog();
+                    await vi.advanceTimersByTimeAsync(32);
+                    const early = wrapper.find<HTMLElement>('[data-search-overlay-host]');
+                    expect
+                        .soft(early.exists() && early.element.style.visibility === 'visible')
+                        .toBe(false);
+                    startup.resolve();
+                    await vi.advanceTimersByTimeAsync(32);
+
+                    const popup = wrapper.get<HTMLElement>('[data-search-overlay-host]').element;
+                    expect(popup.style.visibility).toBe('visible');
+                    function expectAttachedEdge() {
+                        const box = popup.getBoundingClientRect();
+                        if (direction === 'down') expect(box.top).toBe(barTop + 60 + 5);
+                        else expect(box.bottom).toBe(barTop - 5);
+                        expect(box.top).toBeGreaterThanOrEqual(200);
+                        expect(box.bottom).toBeLessThanOrEqual(1000);
+                    }
+                    expectAttachedEdge();
+                    for (const height of [384, 72]) {
+                        contentHeight = height;
+                        expectAttachedEdge();
+                        window.dispatchEvent(new Event('resize'));
+                        await vi.advanceTimersByTimeAsync(32);
+                        expectAttachedEdge();
+                    }
+                }
+            );
+        }
+    );
 
     it('reveals the current overlay when the previous overlay is still settling', async () => {
         vi.useFakeTimers();
@@ -1294,6 +1426,42 @@ describe('SearchView async overlay and listener lifecycle', () => {
         expect(root.style.getPropertyValue('--search-surface-card-height')).toBe('60px');
         expect(maximized.settled.value).toBe(false);
     });
+
+    it.each([true, false])(
+        'user given a maximized conversation when creating a new session then clears it only after compact bounds are accepted (%s)',
+        async (accepted) => {
+            const wrapper = mountSearchView();
+            await flushPromises();
+            const flow = requestFlowState.current!;
+            flow.sessionHistory.value = [
+                {
+                    id: 'existing',
+                    role: 'assistant',
+                    content: 'Conversation',
+                    parts: [],
+                    timestamp: 1,
+                },
+            ];
+            flow.startNewSession.mockImplementation(() => {
+                flow.sessionHistory.value = [];
+            });
+            getSetupState(wrapper).effectiveWindowMaximized = true;
+            await nextTick();
+            const compactBounds = deferred<boolean>();
+            resizeState.collapseSessionToIdle.mockReturnValueOnce(compactBounds.promise);
+            resizeState.resetSearchWindowBounds.mockResolvedValue(accepted);
+
+            wrapper.findComponent({ name: 'ConversationPanel' }).vm.$emit('newSession');
+            for (let tick = 0; tick < 6; tick += 1) await flushPromises();
+            expect(wrapper.find('[data-testid="conversation-panel-host"]').exists()).toBe(true);
+
+            compactBounds.resolve(accepted);
+            for (let tick = 0; tick < 6; tick += 1) await flushPromises();
+            expect(wrapper.find('[data-testid="conversation-panel-host"]').exists()).toBe(
+                !accepted
+            );
+        }
+    );
 
     it('user retains the results while a failed fold recovers its native bounds', async () => {
         const setup = getSetupState(mountSearchView());
@@ -1662,6 +1830,34 @@ describe('SearchView async overlay and listener lifecycle', () => {
         request.resolve();
         await submit;
     });
+
+    it.each([false, true])(
+        'user starts with maximized=%s and gets growth protection only from the compact bar, never for history',
+        async (maximized) => {
+            const wrapper = mountSearchView();
+            resizeState.windowMaximized!.effective.value = maximized;
+            const flow = requestFlowState.current!;
+            const history = (id: string): SessionMessage[] => [
+                { id, role: 'user', content: 'hello', parts: [], timestamp: 1 },
+            ];
+            flow.handleSubmit.mockImplementationOnce(async () => {
+                flow.sessionHistory.value = history('new');
+            });
+            await keyboardState.options!.handleSubmit!('hello');
+            const contentLimit = () =>
+                wrapper
+                    .getComponent({ name: 'ConversationPanel' })
+                    .props('autoCollapseContentHeight');
+            expect(contentLimit()).toBe(maximized ? undefined : 600);
+            flow.currentSessionId.value = 1;
+            await nextTick();
+            expect(contentLimit()).toBe(maximized ? undefined : 600);
+            flow.currentSessionId.value = 2;
+            flow.sessionHistory.value = history('saved');
+            await nextTick();
+            expect(contentLimit()).toBeUndefined();
+        }
+    );
 
     it.each(['hide', 'unmount'] as const)(
         'user does not get a late expansion when %s cancels a pending content mount',
