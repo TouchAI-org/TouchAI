@@ -38,24 +38,36 @@ describe('user sees a button', () => {
         }
     });
 
-    it('user given a settings strong button when rendered then keeps compact settings sizing without default inline-flex', () => {
-        const classes = mountButton({ variant: 'strong' }).classes();
-        for (const expected of [
-            't-press',
-            'bg-control',
+    it('user given sibling outline, strong, danger, and default buttons when rendered then sees identical geometry across variants', () => {
+        const geometryClasses = (classes: string[]) =>
+            classes
+                .filter((token) =>
+                    /^(inline-flex|h-\d+|px-[\d.]+|py-[\d.]+|text-(sm|xs|dense)|rounded-)/.test(
+                        token
+                    )
+                )
+                .sort();
+
+        const baseline = geometryClasses(mountButton({ variant: 'outline' }).classes());
+        expect(baseline).toEqual([
+            'h-9',
+            'inline-flex',
+            'px-4',
+            'py-2',
             'rounded-control',
-            'px-3.5',
-            'py-1.5',
-            'text-dense',
-            'font-medium',
-            'text-control-foreground',
-            'disabled:bg-surface-sunken',
-            'disabled:text-text-tertiary',
-        ]) {
-            expect(classes).toContain(expected);
+            'text-sm',
+        ]);
+
+        for (const variant of ['default', 'strong', 'danger', 'destructive'] as const) {
+            expect(
+                geometryClasses(mountButton({ variant }).classes()),
+                `${variant} should match outline default button geometry`
+            ).toEqual(baseline);
+            expect(
+                geometryClasses(mountButton({ variant, size: 'sm' }).classes()),
+                `${variant} size="sm" should match outline size="sm" geometry`
+            ).toEqual(geometryClasses(mountButton({ variant: 'outline', size: 'sm' }).classes()));
         }
-        expect(classes).not.toContain('inline-flex');
-        expect(classes).not.toContain('disabled:pointer-events-none');
     });
 
     it('user given a settings icon button when rendered then keeps compact 32x32 geometry and ignores size overrides', () => {
@@ -115,10 +127,11 @@ describe('user sees a button', () => {
         });
 
         it('user gets the call-site height and padding overrides', () => {
-            const classes = mountButton({ variant: 'strong', class: 'px-3 py-1.5 h-9' }).classes();
+            const classes = mountButton({ variant: 'strong', class: 'px-3 py-1.5 h-8' }).classes();
             expect(classes).toContain('px-3');
-            expect(classes).not.toContain('px-3.5');
-            expect(classes).toContain('h-9');
+            expect(classes).not.toContain('px-4');
+            expect(classes).toContain('h-8');
+            expect(classes).not.toContain('h-9');
         });
     });
 });

@@ -340,7 +340,6 @@
             <template #actions>
                 <Button
                     variant="strong"
-                    class="inline-flex items-center gap-1.5"
                     :disabled="refreshing || !provider?.api_endpoint"
                     @click="handleRefresh"
                 >

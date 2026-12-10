@@ -86,27 +86,29 @@
             <AppIcon :name="resolvedIcon" :class="isInline ? 'size-4' : 'size-5'" />
         </span>
 
-        <div :class="isInline ? 'min-w-0 flex-1' : 'flex min-w-0 flex-col items-center'">
-            <p
-                :class="
-                    isInline
-                        ? 'max-w-full text-compact font-medium break-words text-text-heading'
-                        : 'mt-6 max-w-full text-base font-medium break-words text-text-heading'
-                "
-            >
+        <div v-if="isInline" class="min-w-0 flex-1">
+            <p class="max-w-full text-compact font-medium break-words text-text-heading">
                 {{ title }}
             </p>
             <p
                 v-if="description || $slots.description"
-                :class="
-                    isInline
-                        ? 'mt-0.5 max-w-full text-caption leading-5 break-words text-text-tertiary'
-                        : 'mt-3 max-w-md text-sm leading-6 break-words text-text-tertiary'
-                "
+                class="mt-0.5 max-w-full text-caption leading-5 break-words text-text-tertiary"
             >
                 <slot name="description">{{ description }}</slot>
             </p>
         </div>
+
+        <template v-else>
+            <p class="mt-6 max-w-full text-base font-medium break-words text-text-heading">
+                {{ title }}
+            </p>
+            <p
+                v-if="description || $slots.description"
+                class="mt-3 max-w-md text-sm leading-6 break-words text-text-tertiary"
+            >
+                <slot name="description">{{ description }}</slot>
+            </p>
+        </template>
 
         <div
             v-if="$slots.actions"

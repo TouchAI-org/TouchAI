@@ -242,7 +242,6 @@
                 </Button>
                 <Button
                     variant="strong"
-                    class="inline-flex h-9 items-center gap-2 px-4 text-sm"
                     :disabled="isBusy"
                     :failed="Boolean(errorDetailText)"
                     :error-hint="

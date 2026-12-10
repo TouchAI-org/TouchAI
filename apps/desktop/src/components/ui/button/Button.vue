@@ -19,7 +19,9 @@
     /*
      * Unified Warm Paper Craft button primitive (DESIGN.md § 4.1, § 5, § 7).
      *
-     * - Full-family `.t-press` tactile feedback across all four layout axes.
+     * - Full-family `.t-press` tactile feedback across all button layouts.
+     * - Unified geometry axis: `variant` owns surface/tone, `size` owns height/padding/text
+     *   so sibling action buttons (e.g. `outline` + `strong`/`danger`) always match in size.
      * - Matte recessed disabled state (warm sunken surface + muted ink, never ghost opacity).
      * - Zero-jitter `inline-grid` stacking for `loading` and Channel 1 `failed` Retry states
      *   (240ms dampened horizontal shake + warm charcoal RotateCcw + Retry, zero red fill).
@@ -30,8 +32,6 @@
             layout: {
                 default:
                     'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium disabled:pointer-events-none disabled:cursor-not-allowed',
-                settings:
-                    'rounded-control px-3.5 py-1.5 text-dense font-medium shadow-none transition-colors disabled:cursor-not-allowed',
                 icon: 'flex h-8 w-8 items-center justify-center rounded-control transition-colors disabled:cursor-not-allowed',
                 logo: 'relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:cursor-not-allowed',
             },
@@ -83,14 +83,10 @@
     type ButtonVariant = NonNullable<ButtonVariants['variant']>;
     type ButtonSize = NonNullable<ButtonVariants['size']>;
 
-    const SETTINGS_VARIANTS = new Set<ButtonVariant>(['strong', 'danger']);
     const ICON_VARIANTS = new Set<ButtonVariant>(['ghost-neutral']);
 
     const resolveLayout = (variant: ButtonVariant): ButtonVariants['layout'] => {
         if (variant === 'logo') return 'logo';
-        if (SETTINGS_VARIANTS.has(variant)) {
-            return 'settings';
-        }
         if (ICON_VARIANTS.has(variant)) {
             return 'icon';
         }

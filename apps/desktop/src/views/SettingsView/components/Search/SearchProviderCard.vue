@@ -353,7 +353,7 @@
                         </div>
                         <Button
                             variant="strong"
-                            class="h-9 shrink-0"
+                            class="shrink-0"
                             data-testid="search-provider-editor-save"
                             :disabled="!canSave"
                             @click="save"

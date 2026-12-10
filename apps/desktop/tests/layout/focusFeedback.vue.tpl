@@ -22,7 +22,6 @@
     import ResultItem from '../../src/components/ui/result-panel/ResultItem.vue';
     import ResultShortcut from '../../src/components/ui/result-panel/ResultShortcut.vue';
     import { createWidgetRenderer } from '../../src/components/widgets/runtime';
-    import '../../src/views/SearchView/components/AskUser/styles/tokens.css';
     import '../../src/views/SearchView/components/SearchBar/tags/attachment';
     import '../../src/views/SearchView/components/SearchBar/tags/skill';
     import { createSearchEditorExtensions } from '../../src/views/SearchView/components/SearchBar/utils/tiptap';

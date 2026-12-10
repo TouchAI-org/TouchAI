@@ -168,12 +168,7 @@
                 </div>
 
                 <footer class="hairline-t flex shrink-0 flex-wrap justify-end gap-2 px-6 py-4">
-                    <Button
-                        v-if="hasUpdate"
-                        variant="outline"
-                        class="inline-flex h-9 items-center justify-center px-4"
-                        @click="$emit('close')"
-                    >
+                    <Button v-if="hasUpdate" variant="outline" @click="$emit('close')">
                         {{
                             t(
                                 isDownloading
@@ -184,7 +179,6 @@
                     </Button>
                     <Button
                         variant="strong"
-                        class="inline-flex h-9 items-center justify-center px-4"
                         data-testid="settings-update-dialog-primary"
                         :disabled="hasUpdate && busy"
                         :failed="Boolean(error)"

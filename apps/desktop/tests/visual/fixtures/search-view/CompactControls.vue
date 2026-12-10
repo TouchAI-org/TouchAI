@@ -1,6 +1,4 @@
 <script setup lang="ts">
-    import '@/views/SearchView/components/AskUser/styles/tokens.css';
-
     import { computed, ref } from 'vue';
 
     import type { Index } from '@/app/api/attachments/presentation';

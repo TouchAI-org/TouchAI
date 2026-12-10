@@ -163,10 +163,6 @@
                     v-if="status === 'disconnected' || status === 'error'"
                     variant="strong"
                     :disabled="isConnecting"
-                    :class="[
-                        'flex items-center gap-2',
-                        isConnecting && 'cursor-not-allowed opacity-50',
-                    ]"
                     @click="onConnect"
                 >
                     <AppIcon
@@ -183,10 +179,6 @@
                     v-else-if="status === 'connected'"
                     variant="outline"
                     :disabled="isDisconnecting"
-                    :class="[
-                        'flex items-center gap-2',
-                        isDisconnecting && 'cursor-not-allowed opacity-50',
-                    ]"
                     @click="onDisconnect"
                 >
                     <AppIcon
@@ -207,11 +199,6 @@
                     v-if="status === 'connected'"
                     variant="strong"
                     :disabled="isConnecting || isDisconnecting || isReconnecting"
-                    :class="[
-                        'flex items-center gap-2',
-                        (isConnecting || isDisconnecting || isReconnecting) &&
-                            'cursor-not-allowed opacity-50',
-                    ]"
                     @click="onReconnect"
                 >
                     <AppIcon

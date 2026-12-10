@@ -9,8 +9,8 @@ import Button from './Button.vue';
  * changes, no screenshot of a screen that does not render that variant will show
  * it. Rendering them all at once makes such a change a single obvious diff.
  *
- * `variant` also drives which base layout applies (default, settings, icon), so
- * this story is really a matrix of the three families the design system keeps.
+ * `variant` owns surface/tone while `size` owns geometry across default, icon,
+ * and logo button families so sibling action buttons always align in height.
  */
 const meta = {
     title: 'Primitives/Button',

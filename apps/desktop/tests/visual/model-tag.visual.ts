@@ -1,6 +1,47 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 test.setTimeout(60_000);
+
+async function paintedCaretLeft(
+    page: Page,
+    bounds: { x: number; y: number; width: number; height: number }
+) {
+    const clip = {
+        x: Math.floor(bounds.x),
+        y: Math.floor(bounds.y),
+        width: Math.ceil(bounds.width),
+        height: Math.ceil(bounds.height),
+    };
+    const shown = await page.screenshot({ clip, caret: 'initial' });
+    const hidden = await page.screenshot({ clip, caret: 'hide' });
+    return page.evaluate(
+        async ({ samples, clip }) => {
+            const pixels = await Promise.all(
+                samples.map(async (sample) => {
+                    const image = new Image();
+                    image.src = `data:image/png;base64,${sample}`;
+                    await image.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.width;
+                    canvas.height = image.height;
+                    const ctx = canvas.getContext('2d')!;
+                    ctx.drawImage(image, 0, 0);
+                    return ctx.getImageData(0, 0, image.width, image.height).data;
+                })
+            );
+            let left = clip.width;
+            for (let y = 0; y < clip.height; y++) {
+                for (let x = 0; x < clip.width; x++) {
+                    const index = 4 * (y * clip.width + x);
+                    if (Math.abs(pixels[0]![index]! - pixels[1]![index]!) < 40) continue;
+                    left = Math.min(left, x);
+                }
+            }
+            return left < clip.width ? clip.x + left : null;
+        },
+        { samples: [shown.toString('base64'), hidden.toString('base64')], clip }
+    );
+}
 
 for (const width of [420, 750]) {
     test(`user given a ${width}px composer when choosing a model then sees a filled tag aligned with the logo and can remove it without losing the draft`, async ({
@@ -91,5 +132,27 @@ for (const width of [420, 750]) {
         await remove.press('Enter');
         await expect(tag).toHaveCount(0);
         await expect(editor).toHaveText('Keep this draft');
+
+        // Caret sitting directly after a model tag on an empty draft must keep a breathing gap.
+        await editor.fill('');
+        await input.getByRole('button', { name: '切换模型选择' }).click();
+        await page
+            .locator('[data-search-overlay-host="true"]')
+            .getByText('DeepSeek V3', { exact: true })
+            .click();
+        await expect(tag).toContainText('DeepSeek V3');
+        await editor.evaluate((el) => el.style.setProperty('caret-animation', 'manual'));
+        await editor.click();
+        await editor.press('Control+End');
+        await expect(editor).toBeFocused();
+        const surfaceBox = (await tag.locator('[data-slot="badge"]').boundingBox())!;
+        const caretX = await paintedCaretLeft(page, {
+            x: surfaceBox.x + surfaceBox.width - 2,
+            y: surfaceBox.y - 4,
+            width: 24,
+            height: surfaceBox.height + 8,
+        });
+        expect(caretX).not.toBeNull();
+        expect(caretX! - (surfaceBox.x + surfaceBox.width)).toBeGreaterThanOrEqual(4);
     });
 }
