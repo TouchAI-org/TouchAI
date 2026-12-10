@@ -135,7 +135,7 @@ describe('ui/Dialog presence hooks', () => {
 
         // Positioning is the primitive's job.
         expect(classes).toContain('fixed');
-        expect(classes).toContain('z-50');
+        expect(classes).toContain('z-modal');
         expect(classes).toContain('grid');
 
         for (const expected of [

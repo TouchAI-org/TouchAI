@@ -355,3 +355,14 @@ export const CUSTOM_COLORS = [
     'window-rim-top',
     'window-stroke',
 ] as const;
+
+export const CUSTOM_Z_INDICES = [
+    'base',
+    'floating',
+    'lightbox',
+    'modal',
+    'popover',
+    'sticky',
+    'toast',
+    'tooltip',
+] as const;

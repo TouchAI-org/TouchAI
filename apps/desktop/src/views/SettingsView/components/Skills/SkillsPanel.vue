@@ -5,8 +5,10 @@
     import SkillScopeBadge from '@components/SkillScopeBadge.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
+    import { EmptyState } from '@components/ui/empty-state';
     import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
+    import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
     import { useContentMotion } from '@composables/useContentMotion';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -25,6 +27,7 @@
     import { useSettingsResizablePanel } from '../../composables/useSettingsResizablePanel';
 
     const panel = useSettingsResizablePanel();
+    const alert = useAlert();
     const vContentMotion = useContentMotion();
     const { confirm } = useConfirm();
     const skills = ref<SkillMetadata[]>([]);
@@ -193,6 +196,12 @@
         }
     }
 
+    watch(error, (message) => {
+        if (message && skills.value.length > 0) {
+            alert.error(message, 4000);
+        }
+    });
+
     onMounted(refresh);
     onBeforeUnmount(() => {
         disposed = true;
@@ -326,16 +335,19 @@
                 />
             </aside>
             <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-settings-surface">
-                <div
-                    v-if="error"
-                    class="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3 text-sm text-text-danger"
-                    role="alert"
+                <EmptyState
+                    v-if="error && !skills.length"
+                    type="error"
+                    size="default"
+                    :title="error"
+                    class="flex-1"
                 >
-                    <span>{{ error }}</span>
-                    <Button v-if="!skills.length" variant="ghost" @click="refresh">
-                        {{ t('skills.retry') }}
-                    </Button>
-                </div>
+                    <template #actions>
+                        <Button variant="outline" @click="refresh">
+                            {{ t('skills.retry') }}
+                        </Button>
+                    </template>
+                </EmptyState>
                 <section
                     v-if="selected"
                     class="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -392,12 +404,19 @@
                             fill="min"
                             :message="t('skills.contentLoading')"
                         />
-                        <div v-if="contentError" class="space-y-3" role="alert">
-                            <p class="text-sm text-text-danger">{{ contentError }}</p>
-                            <Button variant="outline" @click="loadContent(true)">
-                                {{ t('skills.retry') }}
-                            </Button>
-                        </div>
+                        <EmptyState
+                            v-if="contentError"
+                            type="error"
+                            size="inline"
+                            :title="contentError"
+                            class="hairline rounded-card bg-surface-sunken"
+                        >
+                            <template #actions>
+                                <Button variant="outline" size="sm" @click="loadContent(true)">
+                                    {{ t('skills.retry') }}
+                                </Button>
+                            </template>
+                        </EmptyState>
                         <pre
                             v-if="content !== null"
                             v-content-motion="selectedPath"

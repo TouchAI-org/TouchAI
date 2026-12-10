@@ -30,7 +30,7 @@
                 data-scrollbar="hidden"
                 class="min-h-0 overflow-x-hidden overflow-y-auto"
             >
-                <div ref="contentMeasureRef" class="ask-content-x pt-5 pb-3">
+                <div ref="contentMeasureRef" class="px-6 pt-5 pb-3">
                     <div :key="qId" class="flex flex-col gap-4">
                         <div data-slot="ask-user-heading" class="flex items-start gap-3">
                             <span
@@ -69,7 +69,7 @@
                             ref="rowsContainerRef"
                             :role="isMulti ? 'group' : 'radiogroup'"
                             :aria-labelledby="`${uid}-${qId}-title`"
-                            class="ask-rows-extend relative flex flex-col gap-2"
+                            class="relative flex flex-col gap-2"
                             @mouseenter="handlers.onMouseEnter"
                             @mousemove="handlers.onMouseMove"
                             @mouseleave="handlers.onMouseLeave"
@@ -295,11 +295,7 @@
             </motion.div>
 
             <!-- Footer -->
-            <div
-                v-if="showFooter"
-                data-slot="ask-user-footer"
-                class="ask-content-x shrink-0 pt-3 pb-5"
-            >
+            <div v-if="showFooter" data-slot="ask-user-footer" class="shrink-0 px-6 pt-3 pb-5">
                 <div class="flex items-center justify-between gap-2">
                     <div
                         class="flex shrink-0 items-center gap-1 text-compact font-medium text-text-tertiary tabular-nums"

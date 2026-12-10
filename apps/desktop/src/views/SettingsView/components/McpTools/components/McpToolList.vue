@@ -4,6 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { Badge } from '@components/ui/badge';
     import { Button } from '@components/ui/button';
     import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
@@ -300,7 +301,7 @@
                                                         getToolSchema(tool.id)
                                                     )"
                                                     :key="propName"
-                                                    class="border-b border-hairline last:border-0"
+                                                    class="hairline-b last:border-0"
                                                 >
                                                     <td
                                                         class="px-3 py-2 font-mono text-xs break-all text-text-heading"
@@ -317,17 +318,19 @@
                                                         {{ getPropertyType(prop) }}
                                                     </td>
                                                     <td class="px-3 py-2 text-xs">
-                                                        <span
+                                                        <Badge
                                                             v-if="
                                                                 isRequired(
                                                                     getToolSchema(tool.id),
                                                                     String(propName)
                                                                 )
                                                             "
-                                                            class="rounded-xs bg-status-danger-surface px-1.5 py-0.5 text-status-danger"
+                                                            variant="tag"
+                                                            size="sm"
+                                                            tone="orange"
                                                         >
                                                             {{ t('common.yes') }}
-                                                        </span>
+                                                        </Badge>
                                                         <span v-else class="text-text-tertiary">
                                                             {{ t('common.no') }}
                                                         </span>

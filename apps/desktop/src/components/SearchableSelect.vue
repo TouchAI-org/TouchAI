@@ -346,7 +346,7 @@
                 class="t-dropdown hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 font-serif shadow-popover"
                 data-side="bottom"
             >
-                <div class="mb-1.5 border-b border-hairline pb-1.5">
+                <div class="hairline-b mb-1.5 pb-1.5">
                     <div class="relative">
                         <AppIcon
                             name="search"

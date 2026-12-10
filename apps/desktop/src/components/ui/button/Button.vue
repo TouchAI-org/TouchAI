@@ -3,6 +3,7 @@
 <script setup lang="ts">
     defineOptions({
         name: 'UiButton',
+        inheritAttrs: false,
     });
 
     import AppIcon from '@components/AppIcon.vue';
@@ -10,7 +11,7 @@
     import { cva, type VariantProps } from 'class-variance-authority';
     import { Primitive, type PrimitiveProps } from 'reka-ui';
     import type { HTMLAttributes } from 'vue';
-    import { computed } from 'vue';
+    import { computed, useAttrs } from 'vue';
 
     import { t } from '@/i18n';
     import { cn } from '@/lib/utils';
@@ -123,10 +124,16 @@
         class: '',
     });
 
+    const attrs = useAttrs();
     const isStateful = computed(() => props.loading !== undefined || props.failed !== undefined);
     const isLoading = computed(() => props.loading === true);
     const isFailed = computed(() => props.failed === true && !isLoading.value);
     const resolvedDisabled = computed(() => props.disabled || isLoading.value || undefined);
+    const resolvedAriaBusy = computed(() =>
+        props.loading !== undefined
+            ? isLoading.value || undefined
+            : (attrs['aria-busy'] as boolean | 'true' | 'false' | undefined)
+    );
     const dataState = computed(() =>
         isLoading.value ? 'loading' : isFailed.value ? 'failed' : undefined
     );
@@ -165,10 +172,10 @@
 <template>
     <Tooltip v-if="isFailed && errorHint" as-child :text="errorHint">
         <Primitive
-            v-bind="delegatedProps"
+            v-bind="{ ...attrs, ...delegatedProps }"
             data-focus-managed
             :data-action-state="dataState"
-            :aria-busy="isLoading || undefined"
+            :aria-busy="resolvedAriaBusy"
             :disabled="resolvedDisabled"
             :class="resolvedClass"
         >
@@ -180,10 +187,8 @@
                     <slot />
                 </span>
                 <span
-                    v-if="failed !== undefined"
+                    v-if="isFailed"
                     class="t-stack-cell inline-flex items-center justify-center gap-1.5"
-                    :class="{ invisible: !isFailed }"
-                    :aria-hidden="!isFailed || undefined"
                 >
                     <AppIcon name="rotate-ccw" class="size-3.5 shrink-0" />
                     <span>{{ retryLabel || t('common.retry') }}</span>
@@ -201,10 +206,10 @@
     </Tooltip>
     <Primitive
         v-else
-        v-bind="delegatedProps"
+        v-bind="{ ...attrs, ...delegatedProps }"
         data-focus-managed
         :data-action-state="dataState"
-        :aria-busy="isLoading || undefined"
+        :aria-busy="resolvedAriaBusy"
         :disabled="resolvedDisabled"
         :class="resolvedClass"
     >
@@ -216,10 +221,8 @@
                 <slot />
             </span>
             <span
-                v-if="failed !== undefined"
+                v-if="isFailed"
                 class="t-stack-cell inline-flex items-center justify-center gap-1.5"
-                :class="{ invisible: !isFailed }"
-                :aria-hidden="!isFailed || undefined"
             >
                 <AppIcon name="rotate-ccw" class="size-3.5 shrink-0" />
                 <span>{{ retryLabel || t('common.retry') }}</span>

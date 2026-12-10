@@ -45,7 +45,7 @@ exports[`given a library date range picker inside the design system > user opens
   "text-compact",
   "text-text-heading",
   "w-72",
-  "z-50",
+  "z-popover",
 ]
 `;
 

@@ -63,11 +63,13 @@
             <Tooltip v-if="hasError" as-child :text="error" side="top">
                 <button
                     type="button"
+                    role="alert"
                     data-slot="field-error-trigger"
                     :aria-label="error"
                     class="t-press absolute top-1/2 right-2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-status-danger outline-none hover:bg-status-danger-surface focus-visible:bg-focus-surface"
                 >
                     <AppIcon name="alert-circle" class="size-3.5" />
+                    <span class="sr-only">{{ error }}</span>
                 </button>
             </Tooltip>
         </div>

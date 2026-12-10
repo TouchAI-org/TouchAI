@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
+    import { FormField } from '@components/ui/form-field';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -227,13 +228,11 @@
             </div>
 
             <div class="mt-5 space-y-4">
-                <div class="space-y-1.5">
-                    <label
-                        for="bash-default-shell"
-                        class="block text-sm font-medium text-text-secondary"
-                    >
-                        {{ t('settings.builtInTools.bash.defaultShell') }}
-                    </label>
+                <FormField
+                    :label="t('settings.builtInTools.bash.defaultShell')"
+                    html-for="bash-default-shell"
+                    :error="shellError || undefined"
+                >
                     <CustomSelect
                         id="bash-default-shell"
                         trigger-test-id="bash-default-shell"
@@ -242,10 +241,7 @@
                         :disabled="disabled || !shellReady || savingShell"
                         @update:model-value="updateShell"
                     />
-                    <p v-if="shellError" role="alert" class="text-sm text-text-danger">
-                        {{ shellError }}
-                    </p>
-                </div>
+                </FormField>
                 <div>
                     <label class="block text-sm font-medium text-text-primary">
                         {{ t('settings.builtInTools.bash.defaultWorkingDirectory') }}

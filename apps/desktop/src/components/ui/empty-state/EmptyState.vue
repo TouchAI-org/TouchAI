@@ -75,8 +75,8 @@
 
 <template>
     <div
-        role="status"
-        aria-live="polite"
+        :role="type === 'error' ? 'alert' : 'status'"
+        :aria-live="type === 'error' ? 'assertive' : 'polite'"
         data-testid="empty-state"
         :data-empty-type="type"
         :data-empty-size="size"

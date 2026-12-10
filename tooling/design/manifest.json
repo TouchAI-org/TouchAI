@@ -77,7 +77,6 @@
     "grandfatheredCssFiles": [
         "apps/desktop/src/components/ui/image-preview/style.css",
         "apps/desktop/src/components/ui/tooltip/style.css",
-        "apps/desktop/src/views/SearchView/components/AskUser/styles/tokens.css",
         "apps/desktop/src/views/SearchView/components/QuickSearchPanel/style.css",
         "apps/desktop/src/views/SearchView/components/SearchBar/style.css"
     ],

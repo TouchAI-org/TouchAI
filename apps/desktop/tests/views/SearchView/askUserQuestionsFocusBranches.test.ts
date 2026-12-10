@@ -145,7 +145,7 @@ describe('when the user hovers an already answered row', () => {
         await wrapper.findAll('[data-proximity-index]')[0]!.trigger('click');
         await nextTick();
 
-        const rows = wrapper.get('.ask-rows-extend');
+        const rows = wrapper.get('[role="group"]');
         await rows.trigger('mouseenter');
         await rows.trigger('mousemove', { clientX: 10, clientY: 10 });
         await nextTick();

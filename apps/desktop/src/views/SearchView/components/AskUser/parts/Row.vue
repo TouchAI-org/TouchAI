@@ -6,6 +6,7 @@
 <template>
     <div
         ref="rowRef"
+        data-ask-row
         data-focus-managed
         :data-proximity-index="index"
         :data-state="isSelected ? 'checked' : 'unchecked'"
@@ -15,7 +16,7 @@
         :aria-keyshortcuts="String(chipContent)"
         :tabindex="tabIndex"
         :class="[
-            'ask-row-pad hairline relative z-10 flex cursor-pointer gap-3 outline-none select-none',
+            'hairline relative z-10 flex cursor-pointer gap-3 px-2 outline-none select-none',
             bodyLayout === 'stacked' ? 'min-h-12 items-start py-2.5' : 'min-h-10 items-center py-2',
             shape.item,
         ]"
@@ -128,7 +129,7 @@
 </script>
 
 <style scoped>
-    .ask-row-pad[data-state='checked']:focus-visible [data-slot='badge'] {
+    [data-ask-row][data-state='checked']:focus-visible [data-slot='badge'] {
         background-color: var(--color-control-hover);
     }
 </style>

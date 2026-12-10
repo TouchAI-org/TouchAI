@@ -41,7 +41,7 @@
                 <div class="h-2.5 w-28 animate-pulse rounded-xs bg-surface-selected" />
                 <div class="h-4 w-14 animate-pulse rounded-xs bg-surface-selected" />
             </div>
-            <div class="mt-1 h-[96px] animate-pulse rounded-xs bg-surface-selected" />
+            <div class="t-status-pulse mt-1 h-24 rounded-xs bg-surface-selected" />
         </div>
     </section>
 </template>

@@ -830,7 +830,7 @@ describe('user changes a setting through the single owner', () => {
             )
             .find((message) => message.requestId === 'req-not-ready');
         expect(reply).toMatchObject({ ok: false, code: SettingsErrorCode.NotReady });
-        expect(reply?.message).toBe('设置尚未就绪，请稍后再试。');
+        expect(reply?.message).toBe('设置尚未就绪。');
 
         releaseHeldReads();
         await ownerInit;

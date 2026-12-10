@@ -114,17 +114,17 @@
 
 <template>
     <div
-        class="tray-menu-container flex h-full w-full flex-col rounded-window border border-window-border bg-surface-raised shadow-lg backdrop-blur-sm"
+        class="tray-menu-container flex h-full w-full flex-col rounded-window border border-window-border bg-surface-raised shadow-popover backdrop-blur-sm"
         data-tooltip-boundary="window"
     >
         <div
             v-for="(item, index) in menuItems"
             :key="item.id"
             :class="[
-                'flex cursor-pointer items-center gap-3 px-4 py-3 font-serif text-sm text-text-primary transition-colors',
+                'flex cursor-pointer items-center gap-3 px-4 py-3 text-sm text-text-primary transition-colors',
                 'hover:bg-surface-hover hover:text-text-primary',
                 index === 0 ? 'rounded-t-window' : '',
-                index === menuItems.length - 1 ? 'rounded-b-window' : 'border-b border-hairline',
+                index === menuItems.length - 1 ? 'rounded-b-window' : 'hairline-b',
             ]"
             @click="item.action()"
         >

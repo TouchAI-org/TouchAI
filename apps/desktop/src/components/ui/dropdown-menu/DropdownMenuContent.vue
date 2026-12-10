@@ -45,7 +45,7 @@
             data-dropdown-list
             :class="
                 cn(
-                    'hairline z-50 min-w-40 rounded-panel bg-popover py-1 text-popover-foreground shadow-popover',
+                    'hairline z-popover min-w-40 rounded-panel bg-popover py-1 text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )

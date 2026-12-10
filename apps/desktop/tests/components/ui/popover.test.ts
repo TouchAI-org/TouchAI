@@ -50,7 +50,7 @@ describe('user opens a popover', () => {
 
         const classes = Array.from(content?.classList ?? []);
         for (const expected of [
-            'z-50',
+            'z-popover',
             'overflow-hidden',
             'rounded-panel',
             'hairline',

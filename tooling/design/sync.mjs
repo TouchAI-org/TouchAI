@@ -32,6 +32,7 @@ export function collectThemeTokenNames(projectRoot) {
     const fontSizes = new Set(STANDARD_FONT_SIZES);
     const radii = new Set(['none']);
     const colors = new Set();
+    const zIndices = new Set();
 
     for (const rel of TOKEN_FILES) {
         const abs = path.join(projectRoot, rel);
@@ -46,6 +47,8 @@ export function collectThemeTokenNames(projectRoot) {
                 radii.add(name.slice(9));
             } else if (name.startsWith('--color-')) {
                 colors.add(name.slice(8));
+            } else if (name.startsWith('--z-')) {
+                zIndices.add(name.slice(4));
             }
         }
     }
@@ -54,6 +57,7 @@ export function collectThemeTokenNames(projectRoot) {
         fontSizes: [...fontSizes].sort(),
         radii: [...radii].sort(),
         colors: [...colors].sort(),
+        zIndices: [...zIndices].sort(),
     };
 }
 
@@ -63,7 +67,7 @@ function formatStringArray(name, values) {
 }
 
 export function renderGeneratedTokenFile(projectRoot) {
-    const { fontSizes, radii, colors } = collectThemeTokenNames(projectRoot);
+    const { fontSizes, radii, colors, zIndices } = collectThemeTokenNames(projectRoot);
     return [
         '// Copyright (c) 2026. 千诚. Licensed under GPL v3',
         '',
@@ -75,6 +79,8 @@ export function renderGeneratedTokenFile(projectRoot) {
         formatStringArray('CUSTOM_RADII', radii),
         '',
         formatStringArray('CUSTOM_COLORS', colors),
+        '',
+        formatStringArray('CUSTOM_Z_INDICES', zIndices),
         '',
     ].join('\n');
 }

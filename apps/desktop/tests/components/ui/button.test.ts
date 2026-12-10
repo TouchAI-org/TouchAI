@@ -97,6 +97,16 @@ describe('user sees a button', () => {
         expect(wrapper.get('button').text()).toContain('Retry');
     });
 
+    it('user given an idle button wired for failure handling when reading its label then sees only its own text', () => {
+        const wrapper = mountButton({
+            failed: false,
+            retryLabel: 'Retry',
+        });
+
+        expect(wrapper.attributes('data-action-state')).toBeUndefined();
+        expect(wrapper.text()).toBe('label');
+    });
+
     describe('user sees the button keep its call-site class', () => {
         it('user gets the call-site class alongside the variant classes', () => {
             const wrapper = mountButton({ class: 'custom-x' });

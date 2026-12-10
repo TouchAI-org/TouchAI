@@ -2,7 +2,12 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { CUSTOM_COLORS, CUSTOM_FONT_SIZES, CUSTOM_RADII } from '@/lib/designTokens.generated';
+import {
+    CUSTOM_COLORS,
+    CUSTOM_FONT_SIZES,
+    CUSTOM_RADII,
+    CUSTOM_Z_INDICES,
+} from '@/lib/designTokens.generated';
 import { cn } from '@/lib/utils';
 
 describe('user overrides primitive classes with TouchAI semantic tokens', () => {
@@ -12,9 +17,11 @@ describe('user overrides primitive classes with TouchAI semantic tokens', () => 
         expect(cn('bg-canvas', 'bg-surface-floating')).toBe('bg-surface-floating');
     });
 
-    it('user given conflicting custom radius and font-size tokens when merging via cn then sees the later token win', () => {
+    it('user given conflicting custom radius, font-size, and z-index tokens when merging via cn then sees the later token win', () => {
         expect(cn('rounded-control', 'rounded-panel')).toBe('rounded-panel');
         expect(cn('text-compact', 'text-reading')).toBe('text-reading');
+        expect(cn('z-modal', 'z-popover')).toBe('z-popover');
+        expect(cn('z-50', 'z-lightbox')).toBe('z-lightbox');
     });
 
     it('user sees generated token tables include active semantic tokens from CSS', () => {
@@ -23,5 +30,7 @@ describe('user overrides primitive classes with TouchAI semantic tokens', () => 
         expect(CUSTOM_COLORS).toContain('surface-elevated');
         expect(CUSTOM_FONT_SIZES).toContain('compact');
         expect(CUSTOM_RADII).toContain('control');
+        expect(CUSTOM_Z_INDICES).toContain('popover');
+        expect(CUSTOM_Z_INDICES).toContain('lightbox');
     });
 });

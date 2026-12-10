@@ -964,7 +964,7 @@
                     <div
                         v-if="selectedProvider"
                         data-testid="settings-provider-header"
-                        class="flex min-h-[64px] flex-wrap items-center justify-between gap-6"
+                        class="flex min-h-16 flex-wrap items-center justify-between gap-6"
                     >
                         <div
                             data-testid="settings-provider-identity"

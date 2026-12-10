@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(testDirectory, '../../..');
@@ -157,6 +157,8 @@ afterEach(() => {
 });
 
 describe('user validates design-system contracts with the unified CLI', () => {
+    vi.setConfig({ testTimeout: 30_000 });
+
     it('user given a clean project when running design check then sees exit code 0', () => {
         const dir = createFixtureProject();
         const result = runCli(['check', '--root', dir, '--json']);

@@ -149,7 +149,7 @@ describe('user must update before continuing', () => {
         expect(openUrl).toHaveBeenCalledWith(latestUpdateWithoutDirectDownload.releaseUrl);
     });
 
-    it('user sees raw update errors only as localized details', async () => {
+    it('user sees raw update errors mapped into concise Channel 1 retry hints without leaking technical codes', async () => {
         updatesBoundary.state = {
             ...baseState,
             status: 'failed',
@@ -161,7 +161,10 @@ describe('user must update before continuing', () => {
         const wrapper = mount(AppUpdateRequiredGate, updatesBoundary.viewOptions);
         await nextTick();
 
-        expect(wrapper.text()).toContain('原因：download failed: 504');
+        const primary = wrapper.get('[data-testid="app-update-required-primary"]');
+        expect(primary.attributes('data-action-state')).toBe('failed');
+        expect(primary.attributes('aria-description')).toBe('服务不可用');
+        expect(wrapper.text()).not.toContain('504');
     });
 
     it('user can recheck an update while a package is already downloaded', async () => {
@@ -225,7 +228,9 @@ describe('user must update before continuing', () => {
                 updatesBoundary[phase === 'install' ? 'download' : 'install']
             ).not.toHaveBeenCalled();
             expect(openUrl).not.toHaveBeenCalled();
-            expect(wrapper.text()).toContain('temporary failure');
+            const primary = wrapper.get('[data-testid="app-update-required-primary"]');
+            expect(primary.attributes('data-action-state')).toBe('failed');
+            expect(primary.attributes('aria-description')).toBe('操作失败');
             wrapper.unmount();
         }
     );

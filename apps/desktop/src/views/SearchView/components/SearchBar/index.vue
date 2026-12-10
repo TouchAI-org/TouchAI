@@ -9,7 +9,7 @@
         :data-conversation="conversation || undefined"
         class="search-bar-container relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
         :class="[
-            conversation ? 'border-t border-hairline bg-conversation-composer' : '',
+            conversation ? 'hairline-t bg-conversation-composer' : '',
             isMultiLine ? 'items-start' : 'items-center',
         ]"
         @mousedown="handleContainerMouseDown"

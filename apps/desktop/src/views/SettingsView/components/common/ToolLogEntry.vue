@@ -47,7 +47,7 @@
                     <AppIcon :name="isBash ? 'terminal' : 'tool'" class="h-4 w-4" />
                 </span>
                 <span
-                    class="min-w-0 text-[14px] font-medium break-words text-text-heading"
+                    class="min-w-0 text-sm font-medium break-words text-text-heading"
                     data-testid="tool-log-name"
                     data-no-i18n="true"
                     translate="no"

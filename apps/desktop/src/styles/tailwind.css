@@ -21,6 +21,39 @@
     --search-surface-radius: var(--radius-window);
 }
 
+/* Unified 8-step Z-Index utility classes backed by --z-* semantic tokens. */
+@utility z-base {
+    z-index: var(--z-base);
+}
+
+@utility z-sticky {
+    z-index: var(--z-sticky);
+}
+
+@utility z-floating {
+    z-index: var(--z-floating);
+}
+
+@utility z-modal {
+    z-index: var(--z-modal);
+}
+
+@utility z-popover {
+    z-index: var(--z-popover);
+}
+
+@utility z-toast {
+    z-index: var(--z-toast);
+}
+
+@utility z-tooltip {
+    z-index: var(--z-tooltip);
+}
+
+@utility z-lightbox {
+    z-index: var(--z-lightbox);
+}
+
 /* 全局基础样式 */
 @layer base {
     * {

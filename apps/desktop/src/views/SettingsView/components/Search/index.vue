@@ -6,6 +6,7 @@
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
+    import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
     import { storeToRefs } from 'pinia';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -40,6 +41,7 @@
     defineOptions({ name: 'SettingsSearchSection' });
 
     const settingsStore = useToolSettingsStore();
+    const alert = useAlert();
     const { duration } = useMotion();
     const tools = useToolsAdministrationApi();
     const { searchSettings } = storeToRefs(settingsStore);
@@ -469,6 +471,12 @@
         }
     }
 
+    watch(saveState, (state) => {
+        if (state === 'error') {
+            alert.error(t('settings.search.saveError'), 4000);
+        }
+    });
+
     function providerRequiresApiKey(providerId: SearchProviderId) {
         return SEARCH_PROVIDER_API_KEY_REQUIREMENTS[providerId] === 'required';
     }
@@ -817,9 +825,6 @@
                     </div>
                 </section>
             </fieldset>
-            <p v-if="saveState === 'error'" role="alert" class="text-compact text-text-danger">
-                {{ t('settings.search.saveError') }}
-            </p>
         </div>
     </div>
 </template>
