@@ -39,6 +39,36 @@ async function startMcpAutoConnect(dependencies: SearchViewStartupDependencies):
     await dependencies.autoConnectMcp();
 }
 
+export interface SearchViewStartupSequence {
+    initializeFirstPaint: () => Promise<boolean>;
+    installE2eBridge: () => Promise<void>;
+    prepareSurface: () => Promise<boolean>;
+    isDisposed: () => boolean;
+    logError?: (message: string, error: unknown) => void;
+}
+
+/**
+ * Prepares the native surface first, then installs the E2E bridge.
+ *
+ * The bridge is a test-only hook, so it must not be lost when the native surface
+ * has nothing to commit. After a renderer restart the host can have no pending
+ * show preparation, and `mark_search_window_ready` answers null; skipping the
+ * bridge then left it absent for the rest of the session and every spec failed
+ * at `waitForE2eBridge` (#970). A committed surface keeps the old ordering, so
+ * specs still observe a prepared surface when one was pending.
+ */
+export async function startSearchView(sequence: SearchViewStartupSequence): Promise<void> {
+    const firstPaintReady = await sequence.initializeFirstPaint();
+    if (!firstPaintReady || sequence.isDisposed()) return;
+
+    await sequence.prepareSurface();
+    if (sequence.isDisposed()) return;
+
+    await sequence.installE2eBridge().catch((error: unknown) => {
+        sequence.logError?.('[SearchView] Failed to install the E2E bridge:', error);
+    });
+}
+
 export async function initializeSearchViewForFirstPaint(
     dependencies: SearchViewStartupDependencies
 ): Promise<void> {
