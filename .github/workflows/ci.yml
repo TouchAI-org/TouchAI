@@ -73,7 +73,9 @@ jobs:
                         /^apps\/desktop\//,
                         /^packages\//,
                         /^tooling\/architecture\//,
+                        /^tooling\/design\//,
                         /^tests\/ci\/architecture\//,
+                        /^tests\/ci\/design-system\//,
                         /^vitest\.ci\.config\.ts$/,
                         /^package\.json$/,
                         /^pnpm-lock\.yaml$/,
@@ -508,6 +510,9 @@ jobs:
 
             - name: Check repository architecture
               run: pnpm check:architecture
+
+            - name: Check design system contracts
+              run: pnpm design:check
 
             - name: Run repository CI tests
               run: pnpm test:ci

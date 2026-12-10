@@ -176,6 +176,19 @@ describe('user changes prose under the existing allowlist', () => {
         ).toEqual({ ui_changed: 'true' });
     });
 
+    it('user sees design-system tooling changes trigger desktop CI validation', async () => {
+        const options = pullRequestOptions([
+            { status: 'modified', filename: 'tooling/design/cli.mjs' },
+        ]);
+
+        expect((await runClassifier('ci.yml', options)).outputs).toEqual({
+            docs_only: 'false',
+            desktop_changed: 'true',
+            site_changed: 'false',
+            release_notes_changed: 'false',
+        });
+    });
+
     it('user sees nested Markdown outside the prose allowlist run the affected site build', async () => {
         const files = [{ status: 'modified', filename: 'apps/site/content/README.md' }];
 

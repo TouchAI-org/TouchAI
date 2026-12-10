@@ -35,6 +35,9 @@
         }
     },
     "src/components/ui/switch/Switch.vue": {
+        "no-restricted-syntax": {
+            "count": 1
+        },
         "tailwindcss/no-arbitrary-value": {
             "count": 1
         }
