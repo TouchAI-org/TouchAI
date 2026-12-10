@@ -793,7 +793,7 @@
         border: 1.5px solid var(--color-status-running);
         border-right-color: transparent;
         border-radius: var(--radius-full);
-        animation: history-status-spin var(--motion-spinner-cycle) var(--ease-linear) infinite;
+        animation: t-spin-smooth var(--motion-spinner-cycle) var(--ease-linear) infinite;
     }
 
     .history-session-status-dot {
@@ -816,11 +816,5 @@
     .history-session-status-dot--failed {
         background: var(--color-status-danger);
         box-shadow: 0 0 0 3px var(--color-status-danger-surface);
-    }
-
-    @keyframes history-status-spin {
-        to {
-            transform: rotate(360deg);
-        }
     }
 </style>

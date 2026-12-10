@@ -32,7 +32,7 @@ describe('user resizes the settings window', () => {
     it('user gets the visible shell width instead of the native window width', () => {
         const shell = document.createElement('div');
         shell.dataset.testid = 'settings-window-shell';
-        shell.getBoundingClientRect = () => new DOMRect(0, 0, 1120, 700);
+        Object.defineProperty(shell, 'offsetWidth', { configurable: true, value: 1120 });
         document.body.append(shell);
         setViewportWidth(1168);
 
@@ -42,7 +42,7 @@ describe('user resizes the settings window', () => {
     it('user gets the viewport width when the shell has not been laid out', () => {
         const shell = document.createElement('div');
         shell.dataset.testid = 'settings-window-shell';
-        shell.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+        Object.defineProperty(shell, 'offsetWidth', { configurable: true, value: 0 });
         document.body.append(shell);
         setViewportWidth(1168);
 
@@ -68,7 +68,10 @@ describe('user resizes the settings window', () => {
         const shell = document.createElement('div');
         let visibleWidth = 968;
         shell.dataset.testid = 'settings-window-shell';
-        shell.getBoundingClientRect = () => new DOMRect(0, 0, visibleWidth, 700);
+        Object.defineProperty(shell, 'offsetWidth', {
+            configurable: true,
+            get: () => visibleWidth,
+        });
         document.body.append(shell);
         const onChange = vi.fn();
 

@@ -1,5 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import { MOTION_EASING_CSS } from '@/config/motion';
+
 export type ShowWidgetThemeVarName =
     | '--color-background-primary'
     | '--color-background-secondary'
@@ -44,8 +46,7 @@ export interface ColorRampStops {
     900: string;
 }
 
-export const SHOW_WIDGET_FADE_IN_ANIMATION =
-    'touchai-widget-fade-in var(--touchai-widget-duration-fast, 250ms) var(--touchai-widget-ease, cubic-bezier(0.22, 1, 0.36, 1))';
+export const SHOW_WIDGET_FADE_IN_ANIMATION = `touchai-widget-fade-in var(--touchai-widget-duration-fast, 200ms) var(--touchai-widget-ease, ${MOTION_EASING_CSS.enter})`;
 export const SHOW_WIDGET_MAX_WIDTH_PX = 680;
 /**
  * Last-resort values for the widget theme variables.

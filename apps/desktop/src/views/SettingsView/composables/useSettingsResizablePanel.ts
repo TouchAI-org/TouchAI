@@ -19,9 +19,9 @@ function readPrimarySidebarWidth(): number | undefined {
         return undefined;
     }
 
-    const width = sidebar.getBoundingClientRect().width;
-    if (Number.isFinite(width) && width > 0) {
-        return width;
+    const layoutWidth = sidebar.offsetWidth;
+    if (Number.isFinite(layoutWidth) && layoutWidth > 0) {
+        return layoutWidth;
     }
 
     const inlineWidth = Number.parseFloat(sidebar.style.width);

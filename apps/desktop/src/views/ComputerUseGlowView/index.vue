@@ -142,7 +142,7 @@
     }
 
     [data-computer-use-frame][data-active='true'] {
-        animation: computer-use-breathe var(--glow-breath-duration) var(--ease-in-out) infinite;
+        animation: t-glow-breathe var(--glow-breath-duration) var(--ease-in-out) infinite;
     }
 
     [data-testid='computer-use-pointer'] {
@@ -241,16 +241,6 @@
             inset 0 0 calc(var(--spacing) * 6) var(--spacing) var(--glow-halo-strong),
             inset 0 0 calc(var(--spacing) * 16) calc(var(--spacing) * 2) var(--glow-halo),
             inset 0 0 calc(var(--spacing) * 24) var(--glow-halo-soft);
-    }
-
-    @keyframes computer-use-breathe {
-        0%,
-        100% {
-            opacity: 0.65;
-        }
-        50% {
-            opacity: 1;
-        }
     }
 
     @media (min-resolution: 2dppx) {

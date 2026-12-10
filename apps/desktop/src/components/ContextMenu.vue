@@ -65,14 +65,19 @@
         }
     };
 
+    const finishClose = () => {
+        if (phase.value !== 'closing') return;
+        dispatch('finish');
+        emit('closed');
+    };
+
     const handleAnimationEnd = (event: AnimationEvent) => {
         if (
             phase.value === 'closing' &&
             event.target === event.currentTarget &&
-            event.animationName === 't-dropdown-out'
+            (!event.animationName || event.animationName.endsWith('-out'))
         ) {
-            dispatch('finish');
-            emit('closed');
+            finishClose();
         }
     };
 

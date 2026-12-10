@@ -38,18 +38,14 @@
     );
 
     const model = defineModel<T>({ required: true });
-    const { duration } = useMotion();
+    const { choreography } = useMotion();
 
     const trayRef = ref<HTMLDivElement | null>(null);
     const indicator = ref({ x: 0, y: 0, width: 0, height: 0 });
     const ready = ref(false);
     let resizeObserver: ResizeObserver | null = null;
 
-    const indicatorTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(360) / 1000,
-        ease: [0.4, 0, 0.2, 1] as const,
-    }));
+    const indicatorTransition = computed(() => choreography.value.indicator);
 
     function syncIndicator() {
         const tray = trayRef.value;

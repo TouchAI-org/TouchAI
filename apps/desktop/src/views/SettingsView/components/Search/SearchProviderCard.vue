@@ -38,40 +38,13 @@
     }
 
     const props = defineProps<Props>();
-    const { transitions, duration } = useMotion();
-    const ease = [0.4, 0, 0.2, 1] as const;
-    const headerTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(800) / 1000,
-        ease,
-    }));
-    const backTransition = computed(() => ({
-        ...transitions.value.quick,
-        delay: duration(660) / 1000,
-    }));
-    const contentEnterTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(280) / 1000,
-        delay: duration(160) / 1000,
-        ease,
-    }));
-    const contentExitTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(160) / 1000,
-        ease,
-    }));
-    const tabsEnterTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(220) / 1000,
-        delay: duration(200) / 1000,
-        ease,
-    }));
-    const fieldsEnterTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(300) / 1000,
-        delay: duration(280) / 1000,
-        ease,
-    }));
+    const { choreography } = useMotion();
+    const headerTransition = computed(() => choreography.value.surface);
+    const backTransition = computed(() => choreography.value.backEnter);
+    const contentEnterTransition = computed(() => choreography.value.contentEnter);
+    const contentExitTransition = computed(() => choreography.value.contentExit);
+    const tabsEnterTransition = computed(() => choreography.value.tabsEnter);
+    const fieldsEnterTransition = computed(() => choreography.value.fieldsEnter);
 
     const emit = defineEmits<{
         enabled: [value: boolean];
@@ -148,7 +121,7 @@
     <article
         data-testid="search-provider-row"
         :data-provider="id"
-        class="relative h-26 min-w-0 overflow-hidden rounded-card border border-border-subtle bg-surface-floating"
+        class="hairline relative h-26 min-w-0 overflow-hidden rounded-card bg-surface-floating"
     >
         <div class="relative h-full" :data-testid="editing ? 'search-provider-editor' : undefined">
             <AnimatePresence :initial="false">

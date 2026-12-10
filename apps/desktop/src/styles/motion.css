@@ -1,48 +1,67 @@
-/* TouchAI motion: transitions-dev semantics, adapted for Vue and Reka presence. */
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ *
+ * TouchAI Continuous Paper Craft ("静纸流韵") Motion System (DESIGN.md § 6).
+ * Single source of truth for all durations, easing curves, surface choreography,
+ * and shared CSS keyframes. Zero orphan @keyframes outside this file.
+ */
 :root {
     --motion-duration-scale: 1;
     --scrollbar-hide-delay: 300ms;
-    --duration-stagger-base: 40ms;
-    --duration-micro-base: 80ms;
+    --duration-stagger-base: 35ms;
+    --duration-micro-base: 100ms;
     --duration-quick-base: 150ms;
-    --duration-fast-base: 250ms;
-    --duration-medium-base: 350ms;
-    --duration-slow-base: 400ms;
+    --duration-fast-base: 200ms;
+    --duration-medium-base: 260ms;
+    --duration-slow-base: 360ms;
+    --duration-morph-base: 640ms;
     --duration-very-slow-base: 500ms;
+
     --duration-stagger: calc(var(--duration-stagger-base) * var(--motion-duration-scale));
     --duration-micro: calc(var(--duration-micro-base) * var(--motion-duration-scale));
     --duration-quick: calc(var(--duration-quick-base) * var(--motion-duration-scale));
     --duration-fast: calc(var(--duration-fast-base) * var(--motion-duration-scale));
     --duration-medium: calc(var(--duration-medium-base) * var(--motion-duration-scale));
     --duration-slow: calc(var(--duration-slow-base) * var(--motion-duration-scale));
+    --duration-morph: calc(var(--duration-morph-base) * var(--motion-duration-scale));
     --duration-very-slow: calc(var(--duration-very-slow-base) * var(--motion-duration-scale));
-    --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-in-out: ease-in-out;
-    --ease-out: ease-out;
+
+    /* Locked 6 easing curves (DESIGN.md § 6.2). */
+    --ease-morph: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+    --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
     --ease-linear: linear;
+    /* Backwards-compatible aliases pointing at the locked curves. */
+    --ease-smooth-out: var(--ease-enter);
+    --ease-out: var(--ease-enter);
+
     --distance-micro: 4px;
     --distance-base: 8px;
     --scale-large: 0.96;
     --scale-medium: 0.97;
     --scale-small: 0.98;
     --scale-tiny: 0.99;
-    --surface-blur: 10px;
+    --surface-blur: 2px;
     --dialog-arrival-scale: var(--scale-large);
-    --window-arrival-opacity: 0.9;
+    --window-arrival-opacity: 0.92;
     --motion-status-cycle: 1400ms;
     --motion-loading-cycle: 2600ms;
     --motion-spinner-cycle: 800ms;
     --motion-description-delay: 700ms;
     --motion-description-pixel-duration: 40ms;
-    --dropdown-enter-duration: calc(600ms * var(--motion-duration-scale));
-    --dropdown-exit-duration: var(--duration-fast);
-    --dropdown-item-duration: var(--duration-slow);
-    --dropdown-stagger: calc(100ms * var(--motion-duration-scale));
-    --dropdown-offset: 5px;
-    --dropdown-item-offset: 10px;
-    --dropdown-scale: 0.95;
-    /* Motion spring({ duration: 600, bounce: 0.25, keyframes: [0, 1] }). */
-    --ease-surface-spring: linear(
+
+    /* Tightened floating menu cadence: 260ms enter / 150ms exit / <= 2px optical soften. */
+    --dropdown-enter-duration: var(--duration-medium);
+    --dropdown-exit-duration: var(--duration-quick);
+    --dropdown-item-duration: var(--duration-fast);
+    --dropdown-stagger: var(--duration-stagger);
+    --dropdown-offset: 4px;
+    --dropdown-item-offset: 6px;
+    --dropdown-scale: 0.97;
+
+    /* Restrained paper spring (used sparingly for dialog/popover settle). */
+    --ease-spring-soft: linear(
         0,
         0.0947,
         0.2926,
@@ -64,6 +83,7 @@
         0.9994,
         1
     );
+    --ease-surface-spring: var(--ease-spring-soft);
 }
 
 /* Sweep the activity label without moving or animating its output. */
@@ -78,7 +98,7 @@
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: t-text-shimmer var(--motion-status-cycle) linear infinite;
+    animation: t-text-shimmer var(--motion-status-cycle) var(--ease-linear) infinite;
 }
 
 @keyframes t-text-shimmer {
@@ -90,12 +110,6 @@
     }
 }
 
-/*
- * The running dot, shared by status pills and activity rows. It used to be
- * declared three times under three names (tc-pulse, pulse, history-status-spin
- * neighbours), which is why the same "working" indicator breathed at three
- * different speeds.
- */
 .t-status-pulse {
     animation: t-status-pulse var(--motion-status-cycle) var(--ease-in-out) infinite;
 }
@@ -110,39 +124,83 @@
     }
 }
 
-:root[data-reduced-motion] .t-text-shimmer {
-    background-image: none;
-    -webkit-text-fill-color: currentColor;
-    animation: none;
+/* Shared brand cursor loading stroke (moved from CursorLoadingIndicator.vue). */
+.t-cursor-draw {
+    stroke-dasharray: 1;
+    animation: t-cursor-draw var(--motion-loading-cycle) var(--ease-in-out) infinite;
 }
 
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    .t-text-shimmer {
-        background-image: none;
-        -webkit-text-fill-color: currentColor;
-        animation: none;
+@keyframes t-cursor-draw {
+    0% {
+        stroke-dashoffset: 1;
+        opacity: 0.3;
+    }
+    45%,
+    75% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+    100% {
+        stroke-dashoffset: -1;
+        opacity: 0.3;
+    }
+}
+
+/* Shared computer-use perimeter breathe (moved from ComputerUseGlowView). */
+@keyframes t-glow-breathe {
+    0%,
+    100% {
+        opacity: 0.65;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+/* Shared skeleton sheen sweep (moved from WebSearchSourcesCard). */
+.t-skeleton-shine {
+    animation: t-skeleton-shine var(--motion-status-cycle) var(--ease-in-out) infinite;
+}
+
+@keyframes t-skeleton-shine {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* Shared smooth spinner rotation (moved from SessionHistoryPopover). */
+.t-spin-smooth {
+    animation: t-spin-smooth var(--motion-spinner-cycle) var(--ease-linear) infinite;
+}
+
+@keyframes t-spin-smooth {
+    to {
+        transform: rotate(360deg);
     }
 }
 
 /* Keep presence mounted until its CSS exit finishes. Different names are
    intentional: Reka uses animation identity to detect closed surfaces. */
 .t-overlay[data-state='open'] {
-    animation: t-overlay-in var(--duration-fast) var(--ease-smooth-out) both;
+    animation: t-overlay-in var(--duration-fast) var(--ease-enter) both;
 }
 .t-overlay[data-state='closed'] {
-    animation: t-overlay-out var(--duration-quick) var(--ease-smooth-out) both;
+    animation: t-overlay-out var(--duration-quick) var(--ease-exit) both;
     pointer-events: none;
 }
 .t-modal {
     --surface-arrival-opacity: 0;
     --surface-arrival-transform: scale(var(--dialog-arrival-scale));
-    --surface-arrival-blur: calc(var(--surface-blur) * 0.6);
+    --surface-arrival-blur: var(--surface-blur);
 }
 .t-modal[data-state='open'] {
-    animation: t-surface-in var(--duration-slow) var(--ease-surface-spring) backwards;
+    animation: t-surface-in var(--duration-medium) var(--ease-enter) backwards;
 }
 .t-modal[data-state='closed'] {
-    animation: t-modal-out var(--duration-quick) var(--ease-smooth-out) both;
+    animation: t-modal-out var(--duration-quick) var(--ease-exit) both;
     pointer-events: none;
 }
 .t-dropdown {
@@ -187,11 +245,11 @@
 }
 .t-dropdown[data-state='open'],
 .t-dropdown-enter-active {
-    animation: t-surface-in var(--dropdown-enter-duration) var(--ease-surface-spring) backwards;
+    animation: t-surface-in var(--dropdown-enter-duration) var(--ease-enter) backwards;
 }
 .t-dropdown[data-state='closed'],
 .t-dropdown-leave-active {
-    animation: t-dropdown-out var(--dropdown-exit-duration) var(--ease-smooth-out) both;
+    animation: t-dropdown-out var(--dropdown-exit-duration) var(--ease-exit) both;
     pointer-events: none;
 }
 .t-dropdown[data-motion-state] {
@@ -199,9 +257,9 @@
     transform: var(--surface-arrival-transform);
     filter: blur(var(--surface-arrival-blur));
     transition:
-        transform var(--dropdown-enter-duration) var(--ease-surface-spring),
-        opacity var(--dropdown-enter-duration) var(--ease-smooth-out),
-        filter var(--dropdown-enter-duration) var(--ease-smooth-out);
+        transform var(--dropdown-enter-duration) var(--ease-enter),
+        opacity var(--dropdown-enter-duration) var(--ease-enter),
+        filter var(--dropdown-enter-duration) var(--ease-enter);
 }
 .t-dropdown[data-motion-state='entering'] {
     transition: none;
@@ -214,20 +272,20 @@
 .t-dropdown[data-motion-state='closing'] {
     pointer-events: none;
     transition-duration: var(--dropdown-exit-duration);
-    transition-timing-function: var(--ease-smooth-out);
+    transition-timing-function: var(--ease-exit);
 }
 
 .t-window-arrival {
     --surface-arrival-opacity: var(--window-arrival-opacity);
     --surface-arrival-transform: none;
-    --surface-arrival-blur: calc(var(--surface-blur) * 0.3);
+    --surface-arrival-blur: var(--surface-blur);
 }
 .t-window-arrival[data-surface-arrival='prepared'] {
     opacity: var(--surface-arrival-opacity);
     filter: blur(var(--surface-arrival-blur));
 }
 .t-window-arrival[data-surface-arrival='shown'] {
-    animation: t-surface-in var(--duration-quick) var(--ease-smooth-out) backwards;
+    animation: t-surface-in var(--duration-quick) var(--ease-enter) backwards;
 }
 
 /* Cap the stagger at two steps so every choice settles within the panel entrance. */
@@ -242,31 +300,29 @@
 }
 .t-dropdown[data-state='open'] [data-dropdown-list] > *,
 .t-dropdown[data-state='open'][data-dropdown-list] > * {
-    animation: t-dropdown-item-in var(--dropdown-item-duration) var(--ease-surface-spring)
+    animation: t-dropdown-item-in var(--dropdown-item-duration) var(--ease-enter)
         var(--dropdown-item-delay) backwards;
 }
 .t-dropdown[data-state='closed'] [data-dropdown-list] > *,
 .t-dropdown[data-state='closed'][data-dropdown-list] > * {
-    animation: t-dropdown-item-out var(--dropdown-exit-duration) var(--ease-smooth-out) both;
+    animation: t-dropdown-item-out var(--dropdown-exit-duration) var(--ease-exit) both;
 }
 .t-dropdown-enter-active [data-dropdown-list] > *,
 .t-dropdown[data-motion-state='open'] [data-dropdown-list] > * {
     transition:
-        opacity var(--dropdown-item-duration) var(--ease-smooth-out) var(--dropdown-item-delay),
-        transform var(--dropdown-item-duration) var(--ease-surface-spring)
-            var(--dropdown-item-delay),
-        filter var(--dropdown-item-duration) var(--ease-smooth-out) var(--dropdown-item-delay),
-        background-color var(--dropdown-highlight-duration, var(--dropdown-item-duration))
-            var(--ease-in-out),
-        color var(--dropdown-feedback-duration, var(--duration-quick)) var(--ease-in-out),
-        scale var(--duration-quick) var(--ease-smooth-out);
+        opacity var(--dropdown-item-duration) var(--ease-enter) var(--dropdown-item-delay),
+        transform var(--dropdown-item-duration) var(--ease-enter) var(--dropdown-item-delay),
+        filter var(--dropdown-item-duration) var(--ease-enter) var(--dropdown-item-delay),
+        background-color var(--dropdown-highlight-duration, var(--duration-quick)) var(--ease-morph),
+        color var(--dropdown-feedback-duration, var(--duration-quick)) var(--ease-morph),
+        scale var(--duration-micro) var(--ease-enter);
 }
 .t-dropdown-leave-active [data-dropdown-list] > *,
 .t-dropdown[data-motion-state='closing'] [data-dropdown-list] > * {
     transition:
-        opacity var(--dropdown-exit-duration) var(--ease-smooth-out),
-        transform var(--dropdown-exit-duration) var(--ease-smooth-out),
-        filter var(--dropdown-exit-duration) var(--ease-smooth-out);
+        opacity var(--dropdown-exit-duration) var(--ease-exit),
+        transform var(--dropdown-exit-duration) var(--ease-exit),
+        filter var(--dropdown-exit-duration) var(--ease-exit);
 }
 .t-dropdown-enter-from [data-dropdown-list] > *,
 .t-dropdown-leave-to [data-dropdown-list] > *,
@@ -278,13 +334,10 @@
 }
 .t-dropdown-option {
     transition:
-        background-color var(--dropdown-highlight-duration, var(--dropdown-item-duration))
-            var(--ease-in-out),
-        color var(--dropdown-feedback-duration, var(--duration-quick)) var(--ease-in-out),
-        scale var(--duration-quick) var(--ease-smooth-out);
+        background-color var(--dropdown-highlight-duration, var(--duration-quick)) var(--ease-morph),
+        color var(--dropdown-feedback-duration, var(--duration-quick)) var(--ease-morph),
+        scale var(--duration-micro) var(--ease-enter);
 }
-/* Keyboard feedback must finish within one paint, including held-key repeats.
- * Keep the panel entrance independent from the current choice's feedback. */
 [data-navigation-mode='keyboard'] {
     --dropdown-highlight-duration: 0ms;
     --dropdown-feedback-duration: 0ms;
@@ -296,34 +349,33 @@
     scale: var(--dropdown-scale);
 }
 .t-dropdown-chevron {
-    transition: transform var(--dropdown-item-duration) var(--ease-surface-spring);
+    transition: transform var(--duration-fast) var(--ease-morph);
 }
 .t-dropdown-trigger[aria-expanded='true'] .t-dropdown-chevron {
     transform: rotate(180deg);
 }
 
-/* Small controls only: list rows, drag regions and native window chrome
-   deliberately do not bounce or shift under a pointer. */
+/* Small controls only: crisp press response on --duration-micro/--duration-quick. */
 .t-press {
     transition-property: background-color, border-color, color, box-shadow, opacity, scale;
     transition-duration: var(--duration-quick);
-    transition-timing-function: var(--ease-smooth-out);
+    transition-timing-function: var(--ease-enter);
 }
 .t-press:active:not(:disabled):not([aria-disabled='true']) {
     scale: var(--scale-small);
 }
 .t-control {
     transition:
-        border-color var(--duration-quick) var(--ease-smooth-out),
-        background-color var(--duration-quick) var(--ease-smooth-out),
-        box-shadow var(--duration-quick) var(--ease-smooth-out);
+        border-color var(--duration-quick) var(--ease-morph),
+        background-color var(--duration-quick) var(--ease-morph),
+        box-shadow var(--duration-quick) var(--ease-morph);
 }
 .t-sidebar {
     transition:
-        width var(--duration-slow) var(--ease-smooth-out),
-        min-width var(--duration-slow) var(--ease-smooth-out),
-        max-width var(--duration-slow) var(--ease-smooth-out),
-        padding var(--duration-slow) var(--ease-smooth-out);
+        width var(--duration-slow) var(--ease-morph),
+        min-width var(--duration-slow) var(--ease-morph),
+        max-width var(--duration-slow) var(--ease-morph),
+        padding var(--duration-slow) var(--ease-morph);
 }
 .t-sidebar[data-resizing='true'] {
     transition: none !important;
@@ -331,17 +383,17 @@
 .t-sidebar-brand,
 .t-sidebar-footer {
     transition:
-        gap var(--duration-slow) var(--ease-smooth-out),
-        padding var(--duration-slow) var(--ease-smooth-out),
-        opacity var(--duration-quick) var(--ease-smooth-out);
+        gap var(--duration-slow) var(--ease-morph),
+        padding var(--duration-slow) var(--ease-morph),
+        opacity var(--duration-quick) var(--ease-morph);
 }
 .t-sidebar-item {
     transition:
-        background-color var(--duration-quick) var(--ease-smooth-out),
-        color var(--duration-quick) var(--ease-smooth-out),
-        gap var(--duration-slow) var(--ease-smooth-out),
-        padding var(--duration-slow) var(--ease-smooth-out),
-        width var(--duration-slow) var(--ease-smooth-out);
+        background-color var(--duration-quick) var(--ease-morph),
+        color var(--duration-quick) var(--ease-morph),
+        gap var(--duration-slow) var(--ease-morph),
+        padding var(--duration-slow) var(--ease-morph),
+        width var(--duration-slow) var(--ease-morph);
     scale: 1;
 }
 .t-sidebar-footer .t-press {
@@ -352,51 +404,50 @@
     scale: 1;
 }
 .t-progress {
-    transition: width var(--duration-fast) var(--ease-smooth-out);
+    transition: width var(--duration-fast) var(--ease-morph);
 }
 [role='status'].animate-spin {
     animation-duration: var(--motion-spinner-cycle);
 }
 .t-toggle-track {
     transition:
-        background-color var(--duration-quick) var(--ease-smooth-out),
-        box-shadow var(--duration-quick) var(--ease-smooth-out),
-        opacity var(--duration-quick) var(--ease-smooth-out);
+        background-color var(--duration-quick) var(--ease-morph),
+        box-shadow var(--duration-quick) var(--ease-morph),
+        opacity var(--duration-quick) var(--ease-morph);
 }
 .t-toggle-thumb {
     transition:
-        transform var(--duration-quick) var(--ease-smooth-out),
-        translate var(--duration-quick) var(--ease-smooth-out),
-        box-shadow var(--duration-quick) var(--ease-smooth-out);
+        transform var(--duration-quick) var(--ease-morph),
+        translate var(--duration-quick) var(--ease-morph),
+        box-shadow var(--duration-quick) var(--ease-morph);
     box-shadow: var(--shadow-floating-control);
 }
 
-/* Key a page once per navigation, never once per streamed token. No exit
-   delay: the destination mounts immediately, with only a quiet arrival. */
+/* Key a page once per navigation, never once per streamed token. */
 .t-page {
-    animation: t-page-in var(--duration-fast) var(--ease-smooth-out);
+    animation: t-page-in var(--duration-fast) var(--ease-enter);
 }
 
-.t-fade-enter-active,
+.t-fade-enter-active {
+    transition: opacity var(--duration-quick) var(--ease-enter);
+}
 .t-fade-leave-active {
-    transition: opacity var(--duration-quick) var(--ease-smooth-out);
+    transition: opacity var(--duration-micro) var(--ease-exit);
+    pointer-events: none;
 }
 .t-fade-enter-from,
 .t-fade-leave-to {
     opacity: 0;
 }
-.t-fade-leave-active {
-    pointer-events: none;
-}
 .t-panel-enter-active {
     transition:
-        opacity var(--duration-fast) var(--ease-smooth-out),
-        transform var(--duration-fast) var(--ease-smooth-out);
+        opacity var(--duration-fast) var(--ease-enter),
+        transform var(--duration-fast) var(--ease-enter);
 }
 .t-panel-leave-active {
     transition:
-        opacity var(--duration-quick) var(--ease-smooth-out),
-        transform var(--duration-quick) var(--ease-smooth-out);
+        opacity var(--duration-quick) var(--ease-exit),
+        transform var(--duration-quick) var(--ease-exit);
     pointer-events: none;
 }
 .t-panel-enter-from,
@@ -405,30 +456,35 @@
     transform: translateY(var(--distance-micro));
 }
 
-/* Intrinsic height: interruptible in both directions, no measurements or
-   stale timers. Padding belongs inside the clipped track, not the grid. */
+/* Continuous Paper Craft intrinsic height accordion: morph open (260ms), crisp exit (150ms). */
 .t-acc-panel {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows var(--duration-quick) var(--ease-smooth-out);
+    transition: grid-template-rows var(--duration-quick) var(--ease-exit);
 }
 .t-acc-panel[data-open='true'] {
     grid-template-rows: 1fr;
-    transition-duration: var(--duration-fast);
+    transition: grid-template-rows var(--duration-medium) var(--ease-morph);
 }
 .t-acc-panel-inner {
     min-height: 0;
     overflow: hidden;
     opacity: 0;
+    transform: translateY(calc(-1 * var(--distance-micro)));
     visibility: hidden;
     transition:
-        opacity var(--duration-quick) var(--ease-smooth-out),
+        opacity var(--duration-quick) var(--ease-exit),
+        transform var(--duration-quick) var(--ease-exit),
         visibility 0s var(--duration-quick);
 }
 .t-acc-panel[data-open='true'] > .t-acc-panel-inner {
     opacity: 1;
+    transform: translateY(0);
     visibility: visible;
-    transition-delay: 0s;
+    transition:
+        opacity var(--duration-fast) var(--ease-enter) calc(var(--duration-micro) * 0.4),
+        transform var(--duration-medium) var(--ease-morph) calc(var(--duration-micro) * 0.4),
+        visibility 0s 0s;
 }
 
 .t-list-row {
@@ -438,11 +494,16 @@
 .t-list-row-inner {
     min-height: 0;
 }
-.t-list-enter-active,
+.t-list-enter-active {
+    transition:
+        grid-template-rows var(--duration-medium) var(--ease-morph),
+        opacity var(--duration-fast) var(--ease-enter);
+}
 .t-list-leave-active {
     transition:
-        grid-template-rows var(--duration-fast) var(--ease-smooth-out),
-        opacity var(--duration-quick) var(--ease-smooth-out);
+        grid-template-rows var(--duration-quick) var(--ease-exit),
+        opacity var(--duration-quick) var(--ease-exit);
+    pointer-events: none;
 }
 .t-list-enter-active > .t-list-row-inner,
 .t-list-leave-active > .t-list-row-inner {
@@ -453,19 +514,16 @@
     grid-template-rows: 0fr;
     opacity: 0;
 }
-.t-list-leave-active {
-    pointer-events: none;
-}
 
 /* Reka supplies the measured intrinsic size and owns presence and focus. */
 .t-accordion {
     overflow: hidden;
 }
 .t-accordion[data-state='open'] {
-    animation: t-accordion-in var(--duration-fast) var(--ease-smooth-out);
+    animation: t-accordion-in var(--duration-medium) var(--ease-morph);
 }
 .t-accordion[data-state='closed'] {
-    animation: t-accordion-out var(--duration-quick) var(--ease-smooth-out);
+    animation: t-accordion-out var(--duration-quick) var(--ease-exit);
     pointer-events: none;
 }
 @keyframes t-accordion-in {
@@ -499,8 +557,8 @@
 }
 .t-tabs-indicator[data-animate='true'] {
     transition:
-        transform var(--duration-fast) var(--ease-smooth-out),
-        width var(--duration-fast) var(--ease-smooth-out);
+        transform var(--duration-slow) var(--ease-morph),
+        width var(--duration-slow) var(--ease-morph);
 }
 
 @keyframes t-overlay-in {
@@ -621,8 +679,19 @@
     }
 }
 
-/* Preserve animationend for presence cleanup. Transitions stay immediate: a
-   global nonzero duration also animates static visibility and rejects focus. */
+/*
+ * Single reduced-motion precedence (DESIGN.md § 6.4):
+ * Both runtime pressure/OS flag (`data-reduced-motion`) and static media query
+ * enforce identical calm semantics while preserving essential loading indicators.
+ */
+:root[data-reduced-motion] {
+    --surface-blur: 0px;
+    --dialog-arrival-scale: 1;
+    --window-arrival-opacity: 1;
+    --dropdown-offset: 0px;
+    --dropdown-item-offset: 0px;
+    --dropdown-scale: 1;
+}
 :root[data-reduced-motion] *,
 :root[data-reduced-motion] *::before,
 :root[data-reduced-motion] *::after {
@@ -633,16 +702,31 @@
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
 }
+:root[data-reduced-motion] [role='status'].animate-spin,
+:root[data-reduced-motion] .t-spin-smooth {
+    animation-duration: var(--motion-spinner-cycle) !important;
+    animation-iteration-count: infinite !important;
+}
 :root[data-reduced-motion] .t-press:active {
     scale: 1;
 }
-:root[data-reduced-motion] {
-    --surface-blur: 0px;
-    --dialog-arrival-scale: 1;
-    --window-arrival-opacity: 1;
-    --dropdown-offset: 0px;
-    --dropdown-item-offset: 0px;
-    --dropdown-scale: 1;
+:root[data-reduced-motion] .t-text-shimmer {
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+}
+:root[data-reduced-motion] .t-cursor-draw {
+    animation: none;
+    stroke: var(--color-text-tertiary);
+    stroke-dasharray: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    .t-text-shimmer {
+        background-image: none;
+        -webkit-text-fill-color: currentColor;
+        animation: none;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -664,11 +748,17 @@
         transition-delay: 0ms !important;
         scroll-behavior: auto !important;
     }
-    [role='status'].animate-spin {
+    [role='status'].animate-spin,
+    .t-spin-smooth {
         animation-duration: var(--motion-spinner-cycle) !important;
         animation-iteration-count: infinite !important;
     }
     .t-press:active {
         scale: 1;
+    }
+    .t-cursor-draw {
+        animation: none;
+        stroke: var(--color-text-tertiary);
+        stroke-dasharray: none;
     }
 }

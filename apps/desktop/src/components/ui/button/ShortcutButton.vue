@@ -65,7 +65,7 @@
                 return;
             }
             const measure = () => {
-                labelWidth.set(element.getBoundingClientRect().width);
+                labelWidth.set(element.offsetWidth);
                 labelInset.set(
                     Number.parseFloat(getComputedStyle(element).paddingInlineStart) || 0
                 );

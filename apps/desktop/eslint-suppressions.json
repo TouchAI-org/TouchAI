@@ -9,11 +9,6 @@
             "count": 1
         }
     },
-    "src/components/CursorLoadingIndicator.vue": {
-        "tailwindcss/no-custom-classname": {
-            "count": 1
-        }
-    },
     "src/components/SettingsRow.vue": {
         "no-restricted-syntax": {
             "count": 1

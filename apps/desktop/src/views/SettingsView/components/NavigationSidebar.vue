@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Tooltip } from '@components/ui/tooltip';
+    import { useMotion } from '@composables/useMotion';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -61,6 +62,7 @@
     const isCollapsed = ref(false);
     const isTargetCollapsed = ref(false);
     const isLabelVisible = ref(true);
+    const { duration: motionDuration } = useMotion();
     const RESIZE_CLICK_THRESHOLD_PX = 4;
     const LABEL_FADE_BEFORE_COLLAPSE_MS = 150;
     const LABEL_FADE_AFTER_EXPAND_MS = 180;
@@ -79,9 +81,9 @@
             return undefined;
         }
 
-        const rectWidth = element.getBoundingClientRect().width;
-        if (Number.isFinite(rectWidth) && rectWidth > 0) {
-            return rectWidth;
+        const layoutWidth = element.offsetWidth;
+        if (Number.isFinite(layoutWidth) && layoutWidth > 0) {
+            return layoutWidth;
         }
 
         const inlineWidth = Number.parseFloat(element.style.width);
@@ -170,10 +172,16 @@
         isCollapsed.value = false;
         notifyPrimarySidebarResize();
 
+        const delay = motionDuration(LABEL_FADE_AFTER_EXPAND_MS);
+        if (delay <= 0) {
+            isLabelVisible.value = true;
+            return;
+        }
+
         sidebarAnimationTimer = setTimeout(() => {
             isLabelVisible.value = true;
             sidebarAnimationTimer = null;
-        }, LABEL_FADE_AFTER_EXPAND_MS);
+        }, delay);
     };
 
     const collapseSidebar = () => {
@@ -181,11 +189,18 @@
         isTargetCollapsed.value = true;
         isLabelVisible.value = false;
 
+        const delay = motionDuration(LABEL_FADE_BEFORE_COLLAPSE_MS);
+        if (delay <= 0) {
+            isCollapsed.value = true;
+            notifyPrimarySidebarResize();
+            return;
+        }
+
         sidebarAnimationTimer = setTimeout(() => {
             isCollapsed.value = true;
             notifyPrimarySidebarResize();
             sidebarAnimationTimer = null;
-        }, LABEL_FADE_BEFORE_COLLAPSE_MS);
+        }, delay);
     };
 
     const toggleCollapsed = () => {

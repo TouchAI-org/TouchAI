@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`user sees a badge > user given an input selection when viewing its tag then sees the shared filled compact presentation 1`] = `
+exports[`user sees a badge > user given an input selection when viewing its tag then sees the shared filled compact presentation matching attachment tags 1`] = `
 [
   "bg-surface-active",
   "font-normal",
@@ -9,13 +9,13 @@ exports[`user sees a badge > user given an input selection when viewing its tag 
   "h-8",
   "inline-flex",
   "items-center",
-  "leading-normal",
+  "leading-5",
   "max-w-full",
   "min-w-0",
   "pl-2.5",
   "pr-1.5",
   "rounded-control",
-  "text-base",
+  "text-compact",
   "text-text-primary",
   "whitespace-nowrap",
 ]
@@ -234,9 +234,7 @@ exports[`user sees a badge > user sees a display tag > user tone=purple 尺寸 s
 exports[`user sees a badge > user sees a source label with the shared provider presentation 1`] = `
 [
   "bg-badge-surface",
-  "border",
-  "border-badge-border",
-  "font-serif",
+  "hairline",
   "inline-flex",
   "items-center",
   "leading-normal",
@@ -244,7 +242,7 @@ exports[`user sees a badge > user sees a source label with the shared provider p
   "px-1",
   "py-0.5",
   "rounded-xs",
-  "shadow-sm",
+  "shadow-none",
   "text-3xs",
   "text-badge-foreground",
   "whitespace-nowrap",

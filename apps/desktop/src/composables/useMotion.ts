@@ -11,7 +11,13 @@ import {
     watchEffect,
 } from 'vue';
 
-import { ANIMATION_SPEEDS, type AnimationSpeed, resolveMotionDuration } from '@/config/motion';
+import {
+    ANIMATION_SPEEDS,
+    type AnimationSpeed,
+    createMorphChoreography,
+    MOTION_EASING,
+    resolveMotionDuration,
+} from '@/config/motion';
 
 import { useMotionPressure } from './useMotionPressure';
 
@@ -94,20 +100,24 @@ export function useMotion() {
     const duration =
         policy?.duration ?? ((milliseconds: number) => (reducedMotion.value ? 0 : milliseconds));
 
+    const choreography = computed(() => createMorphChoreography(duration));
+
     const transitions = computed(() => {
         const css =
             typeof document === 'undefined'
                 ? undefined
                 : getComputedStyle(document.documentElement);
-        const values = css
-            ?.getPropertyValue('--ease-smooth-out')
-            .match(/[\d.]+/g)
-            ?.map(Number);
-        const ease =
-            values?.length === 4
-                ? (values as [number, number, number, number])
-                : ('easeOut' as const);
-        const preset = (token: string) => ({
+        const rawCurve =
+            css?.getPropertyValue('--ease-smooth-out') ||
+            css?.getPropertyValue('--ease-enter') ||
+            '';
+        const values = rawCurve.match(/[\d.]+/g)?.map(Number);
+        const ease: [number, number, number, number] | 'easeOut' =
+            values?.length === 4 ? (values as [number, number, number, number]) : 'easeOut';
+        const preset = (
+            token: string,
+            curve: [number, number, number, number] | 'easeOut' = ease
+        ) => ({
             type: 'tween' as const,
             duration:
                 duration(
@@ -115,18 +125,25 @@ export function useMotion() {
                         css?.getPropertyValue(`${token}-base`) || css?.getPropertyValue(token) || ''
                     ) * 1000
                 ) / 1000,
-            ease,
+            ease: curve,
         });
         return {
+            micro: preset('--duration-micro'),
             quick: preset('--duration-quick'),
             fast: preset('--duration-fast'),
+            medium: preset('--duration-medium'),
             slow: preset('--duration-slow'),
+            morph: preset('--duration-morph', MOTION_EASING.morph),
+            exit: preset('--duration-quick', MOTION_EASING.exit),
         };
     });
+
     return {
         reducedMotion,
         windowVisible: policy?.windowVisible ?? ref(true),
         duration,
+        easing: MOTION_EASING,
+        choreography,
         transitions,
         setWindowVisible: (visible: boolean) => policy?.setWindowVisible(visible),
     };

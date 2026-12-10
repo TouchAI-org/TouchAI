@@ -602,17 +602,7 @@
             transparent 80%
         );
         transform: translateX(-100%);
-        animation: web-search-skeleton-shine 1.4s ease-in-out infinite;
-    }
-
-    @keyframes web-search-skeleton-shine {
-        from {
-            transform: translateX(-100%);
-        }
-
-        to {
-            transform: translateX(100%);
-        }
+        animation: t-skeleton-shine var(--motion-status-cycle) var(--ease-in-out) infinite;
     }
 
     .web-search-sources__card-title {

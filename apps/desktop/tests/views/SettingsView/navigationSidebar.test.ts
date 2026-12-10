@@ -415,7 +415,10 @@ describe('user navigates the settings sections', () => {
         const shell = document.createElement('div');
         let visibleWidth = 1400;
         shell.dataset.testid = 'settings-window-shell';
-        shell.getBoundingClientRect = () => new DOMRect(0, 0, visibleWidth, 700);
+        Object.defineProperty(shell, 'offsetWidth', {
+            configurable: true,
+            get: () => visibleWidth,
+        });
         document.body.append(shell);
 
         Object.defineProperty(window, 'innerWidth', {
