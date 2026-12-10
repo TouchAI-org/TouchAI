@@ -11,7 +11,6 @@ export const SEARCH_KEYBINDING_ACTION_IDS = [
     'search.submit.priority',
     'search.history.open',
     'search.input.focus',
-    'search.toolbar.toggle',
     'search.session.new',
     'search.session.reopenLastClosed',
     'search.model.toggle',
@@ -38,7 +37,6 @@ type SearchKeybindingName =
     | 'priorityMessage'
     | 'history'
     | 'focusInput'
-    | 'toolbarToggle'
     | 'newSession'
     | 'reopenLastClosedSession'
     | 'modelToggle'
@@ -78,13 +76,6 @@ export const SEARCH_KEYBINDING_DEFINITIONS: SearchKeybindingDefinition[] = [
         labelKey: 'settings.general.searchActions.focusInput',
         descriptionKey: 'settings.general.searchActionDescriptions.focusInput',
         defaultShortcut: 'Mod+L',
-        allowModifierlessFunctionShortcut: true,
-    },
-    {
-        id: 'search.toolbar.toggle',
-        labelKey: 'settings.general.searchActions.toolbarToggle',
-        descriptionKey: 'settings.general.searchActionDescriptions.toolbarToggle',
-        defaultShortcut: 'Mod+J',
         allowModifierlessFunctionShortcut: true,
     },
     {

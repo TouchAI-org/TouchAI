@@ -3,6 +3,7 @@
 
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
+    import type { SelectableReasoningLevel } from '@touchai/models/contracts';
     import { storeToRefs } from 'pinia';
     import { useStateMachine } from 'reka-ui';
     import {
@@ -30,6 +31,7 @@
     } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
     import { getModelTypes } from '@/app/api/models/catalog';
+    import { useModelReasoning } from '@/app/api/models/selection';
     import {
         type PrivacyFilterSettings,
         type PrivacyReviewAnnotation,
@@ -54,8 +56,6 @@
         SEARCH_SURFACE_EASING,
         SEARCH_SURFACE_MOTION,
         SEARCH_SURFACE_REVEAL_EASING,
-        SEARCH_TOOLBAR_HEIGHT,
-        SEARCH_TOOLBAR_MOTION,
     } from '@/config/searchWindow';
 
     import ImageSettingsPanel from './components/ImageSettingsPanel.vue';
@@ -69,9 +69,6 @@
     import { type AppLocale, t } from '@/i18n';
     const searchWindow = useSearchWindowApi();
     const clipboardService = useClipboardDraftApi();
-    import type { SelectableReasoningLevel } from '@touchai/models/contracts';
-
-    import { useModelReasoning } from '@/app/api/models/selection';
     const modelReasoning = useModelReasoning();
     import {
         createInputHistorySnapshot,
@@ -114,7 +111,6 @@
         type SessionInputHistoryNavigationResult,
         useQuickSearchCoordinator,
     } from './composables/searchInteraction';
-    import { useSearchAttachmentPicker } from './composables/useSearchAttachmentPicker';
     import { useSearchAttachments, useSearchDraftController } from './composables/useSearchInput';
     import {
         useSearchKeyboard,
@@ -186,7 +182,6 @@
     const settingsDismissed = ref(false);
     let imageSettingsComposing = false;
     const reasoningLevel = ref<SelectableReasoningLevel>();
-    const draftVersion = ref(0);
     const cursorContext = ref<SearchCursorContext>({
         isMultiLine: false,
         cursorAtStart: true,
@@ -351,11 +346,6 @@
             imagePreviewOpen.value = false;
         },
     });
-    const toolbarOpen = ref(false);
-    const matExpanded = ref(false);
-    const toolbarAnchorTop = ref<number | null>(null);
-    let toolbarSequenceToken = 0;
-    let toolbarSequenceTimer: ReturnType<typeof setTimeout> | null = null;
     const overlayRegionElement = ref<HTMLElement | null>(null);
     const imageSettingsRegionElement = ref<HTMLElement | null>(null);
     const overlayRequiredViewportHeight = ref<number | null>(null);
@@ -597,7 +587,6 @@
     function applyInputHistorySnapshot(snapshot: InputHistorySnapshot) {
         composerReferenceEpoch += 1;
         const normalizedSnapshot = createInputHistorySnapshot(snapshot);
-        draftVersion.value++;
         const restoreVersion = inputHistoryRestoreVersion.value + 1;
         inputHistoryRestoreVersion.value = restoreVersion;
         suppressInputHistoryBrowseReset.value = true;
@@ -629,23 +618,6 @@
         quickSearchPanel,
         conversationPanel,
     });
-    let lastResolvedModelIdentity: string | undefined;
-    watch(
-        () => {
-            const context = controller.getModelDropdownContext();
-            const providerId = modelOverride.value.providerId ?? context.activeProviderId;
-            const modelId = modelOverride.value.modelId ?? context.activeModelId;
-            return providerId !== null && modelId ? `${providerId}:${modelId}` : undefined;
-        },
-        (identity) => {
-            // Approval panels temporarily unmount the composer and its model context.
-            if (identity === undefined) return;
-            if (lastResolvedModelIdentity !== undefined && identity !== lastResolvedModelIdentity)
-                reasoningLevel.value = undefined;
-            lastResolvedModelIdentity = identity;
-        },
-        { immediate: true, flush: 'sync' }
-    );
     const { handleQuickSearchBlankClick } = useSearchPanelFocusRestore({
         controller,
     });
@@ -688,7 +660,6 @@
 
     const requestDraftClear = (options?: { preserveModelTag?: boolean }) => {
         imageDraft.value = {};
-        draftVersion.value++;
         clearDraft(options);
     };
     watch(
@@ -715,27 +686,6 @@
             }
         }
     );
-    const {
-        busy: attachmentBusy,
-        error: attachmentError,
-        pickAttachments,
-    } = useSearchAttachmentPicker({
-        draftVersion,
-        openFiles: searchWindow.openAttachmentFiles,
-        createAttachment: createAttachmentFromClipboardPath,
-        insertAttachment: (attachment) => {
-            attachments.value.push(attachment);
-            searchBar.value?.insertAttachmentAtCursor(
-                attachment.id,
-                attachment.name,
-                attachment.type,
-                attachment.preview,
-                undefined,
-                { focus: false }
-            );
-        },
-    });
-
     const {
         pendingRequest,
         pendingUserMessages,
@@ -786,7 +736,6 @@
                 : undefined,
         canGenerateImage: () => Boolean(modelCapabilities.value.imageControls),
         reasoningLevel,
-        attachmentBusy,
         clearDraft: requestDraftClear,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
@@ -907,6 +856,22 @@
 
     const pendingMessageEdit = ref<PendingMessageEdit | null>(null);
     const editingPendingMessageId = computed(() => pendingMessageEdit.value?.messageId ?? null);
+    let lastResolvedModelIdentity: string | undefined;
+    watch(
+        () => {
+            const context = controller.getModelDropdownContext();
+            const providerId = modelOverride.value.providerId ?? context.activeProviderId;
+            const modelId = modelOverride.value.modelId ?? context.activeModelId;
+            return providerId !== null && modelId ? `${providerId}:${modelId}` : undefined;
+        },
+        (identity) => {
+            if (identity === undefined) return;
+            if (lastResolvedModelIdentity !== undefined && identity !== lastResolvedModelIdentity)
+                reasoningLevel.value = undefined;
+            lastResolvedModelIdentity = identity;
+        },
+        { immediate: true, flush: 'sync' }
+    );
 
     function restorePendingMessageDraft(message: PendingUserMessage): void {
         const snapshot = createInputHistorySnapshot({
@@ -1084,32 +1049,6 @@
     watch([() => Boolean(queryText.value.trim()), modelOverride], () => {
         settingsDismissed.value = false;
     });
-    async function handleOpenSettingsRequest() {
-        try {
-            await searchWindow.openSettingsWindow();
-        } catch (error) {
-            log.error('[SearchView] Failed to open settings:', error);
-        }
-    }
-
-    async function handleAddAttachment() {
-        if (pendingToolApproval.value || attachmentBusy.value) return;
-        const intentEpoch = beginOverlayIntent();
-        const version = draftVersion.value;
-        const canRestoreFocus = () =>
-            isOverlayIntentCurrent(intentEpoch) &&
-            version === draftVersion.value &&
-            !surfaceHiding.value &&
-            !searchViewListenersDisposed &&
-            !askUserStore.current &&
-            !pendingToolApproval.value &&
-            activeOverlay.value === 'none';
-        await hideAllOverlaysForIntent(intentEpoch, false);
-        if (!canRestoreFocus()) return;
-        await pickAttachments();
-        if (!canRestoreFocus()) return;
-        await controller.focusSearchInput();
-    }
 
     const {
         contentReady: searchViewContentReady,
@@ -1171,7 +1110,6 @@
         // do not move while the session content is revealed.
         card: searchViewCard,
         frame: pageContainer,
-        anchorTop: toolbarAnchorTop,
         overlayRequiredViewportHeight,
         intrinsicHeightMeasurementPending: quickSearchRevealPending,
         sessionCount: computed(() => sessionHistory.value.length),
@@ -1197,10 +1135,6 @@
             '--search-surface-easing': SEARCH_SURFACE_EASING,
             '--search-reveal-duration': `${duration(SEARCH_SURFACE_MOTION.revealDurationMs)}ms`,
             '--search-reveal-easing': SEARCH_SURFACE_REVEAL_EASING,
-            '--search-toolbar-height': `${SEARCH_TOOLBAR_HEIGHT}px`,
-            '--search-toolbar-open-delay': `${duration(SEARCH_TOOLBAR_MOTION.openDelayMs)}ms`,
-            '--search-toolbar-close-delay': `${duration(SEARCH_TOOLBAR_MOTION.closeDelayMs)}ms`,
-            '--search-surface-mat-duration': `${duration(SEARCH_TOOLBAR_MOTION.matDurationMs)}ms`,
         };
         if (borderWidth) {
             style['--search-surface-border-width'] = borderWidth;
@@ -1488,10 +1422,8 @@
             selectedProviderId: context.selectedProviderId,
             searchQuery: modelDropdownQuery.value,
             toggleShortcut: searchKeybindings.value['search.model.toggle'],
-            reservedShortcuts: Object.values(searchKeybindings.value).filter(
-                (shortcut): shortcut is string => Boolean(shortcut)
-            ),
             reasoningLevel: reasoningLevel.value,
+            reservedShortcuts: Object.values(searchKeybindings.value),
             models: modelDropdownItems.value,
         };
     }
@@ -1610,7 +1542,7 @@
             if (sequence === toolAvailabilityRefreshSequence) {
                 availableReasoningLevels.value = {};
             }
-            log.error('[SearchView] Failed to resolve enabled tool availability:', error);
+            log.error('[SearchView] Failed to resolve model reasoning levels:', error);
         }
     }
 
@@ -1637,9 +1569,6 @@
             case 'search.input.focus':
                 await hideAllOverlays();
                 await controller.focusSearchInput();
-                return;
-            case 'search.toolbar.toggle':
-                await handleRequestToggleToolbar();
                 return;
             case 'search.session.new':
                 await handleStartNewSession();
@@ -1704,7 +1633,6 @@
                 surfaceArrival.value = reducedMotion.value ? undefined : 'shown';
             }
             handleHostViewportChange();
-            void refreshEnabledToolAvailability();
         },
         onSurfaceHidden: clearSurfaceUiAfterHidden,
         handleSearchSurfaceCommand: (payload) => {
@@ -2003,7 +1931,6 @@
             typeof inputSnapshotOrIntent === 'string' ? undefined : inputSnapshotOrIntent;
         const shortcutIntent =
             typeof inputSnapshotOrIntent === 'string' ? inputSnapshotOrIntent : intent;
-        if (attachmentBusy.value) return;
         const quickSearchWasOpen = quickSearchOpen.value;
         const shouldExpand = sessionHistory.value.length === 0 && !effectiveWindowMaximized.value;
         const expansion = shouldExpand || quickSearchWasOpen ? beginSessionExpansion() : null;
@@ -2229,79 +2156,6 @@
 
     function handleAttachmentRemoveRequest(id: string) {
         removeAttachment(id);
-    }
-
-    function clearToolbarSequenceTimer() {
-        if (toolbarSequenceTimer !== null) {
-            clearTimeout(toolbarSequenceTimer);
-            toolbarSequenceTimer = null;
-        }
-    }
-
-    function releaseToolbarMeasurement(token: number) {
-        if (token !== toolbarSequenceToken || searchViewListenersDisposed) return;
-        toolbarSequenceTimer = null;
-        surfaceMeasurementHold.value = false;
-        void remeasureTargetHeight().catch((error) => {
-            log.error('[SearchView] Failed to remeasure after toolbar transition:', error);
-        });
-    }
-
-    /**
-     * Two-step toolbar reveal: the gray mat opens first, then the card height grows
-     * and reveals the toolbar. Collapse reverses the order.
-     */
-    async function handleRequestToggleToolbar() {
-        const token = ++toolbarSequenceToken;
-        clearToolbarSequenceTimer();
-        const visualHeight =
-            searchViewCard.value?.getBoundingClientRect().height ??
-            cardPixelHeight.value ??
-            searchWindowDefaultSize.value.height;
-
-        if (!toolbarOpen.value) {
-            const anchorTop = searchViewCard.value?.getBoundingClientRect().top;
-            toolbarAnchorTop.value = anchorTop === undefined ? null : Math.max(0, anchorTop);
-            // Open the toolbar first so the measured target already includes it. The
-            // height animation starts immediately, so the gray band and the draft
-            // move in one continuous downward motion.
-            matExpanded.value = true;
-            toolbarOpen.value = true;
-            surfaceMeasurementHold.value = true;
-            await nextTick();
-            if (token !== toolbarSequenceToken || searchViewListenersDisposed) return;
-            const measured = measureTargetHeight();
-            const target = Math.max(
-                searchWindowDefaultSize.value.height,
-                measured ?? visualHeight + SEARCH_TOOLBAR_HEIGHT
-            );
-            void playSessionExpandAnimation(target)
-                .catch((error) => log.error('[SearchView] Failed to expand search toolbar:', error))
-                .finally(() => {
-                    if (token !== toolbarSequenceToken) return;
-                    toolbarSequenceTimer = setTimeout(
-                        () => releaseToolbarMeasurement(token),
-                        duration(SEARCH_SURFACE_MOTION.durationMs) + 20
-                    );
-                });
-            return;
-        }
-
-        toolbarOpen.value = false;
-        surfaceMeasurementHold.value = true;
-        const target = Math.max(
-            searchWindowDefaultSize.value.height,
-            visualHeight - SEARCH_TOOLBAR_HEIGHT
-        );
-        void playSessionExpandAnimation(target).catch((error) => {
-            log.error('[SearchView] Failed to collapse search toolbar:', error);
-        });
-        toolbarSequenceTimer = setTimeout(() => {
-            if (token !== toolbarSequenceToken) return;
-            matExpanded.value = false;
-            toolbarAnchorTop.value = null;
-            releaseToolbarMeasurement(token);
-        }, duration(SEARCH_TOOLBAR_MOTION.matRetractDelayMs));
     }
 
     function finalizeQuickSearchClose() {
@@ -2803,13 +2657,6 @@
         if (!isOverlayIntentCurrent(intentEpoch)) return;
     }
 
-    function handleToggleHistory(anchorElement: HTMLElement) {
-        return handleHistoryOpenChange({
-            open: activeOverlay.value !== 'session-history',
-            anchorElement,
-        });
-    }
-
     function handleHistoryPrefetch() {
         if (sessionHistoryOverlayOpen.value) {
             return;
@@ -2847,14 +2694,14 @@
         level?: SelectableReasoningLevel,
         close = true
     ) {
+        const resumeMessageId = close ? pendingModelSetupSelection : null;
+        if (close) pendingModelSetupSelection = null;
         const intentEpoch = beginOverlayIntent();
         const selectedModel = await controller.selectModelFromDropdown(modelDbId);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         modelOverride.value = selectedModel;
         reasoningLevel.value = level;
         if (!close) return;
-        const resumeMessageId = pendingModelSetupSelection;
-        pendingModelSetupSelection = null;
         await closeModelDropdownForIntent(intentEpoch, true);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         if (
@@ -2950,7 +2797,6 @@
         if (options.animate === false) {
             // Nobody can see this clear, so the conversation is dropped first: the card
             // is already compact and the bounds commit below has nothing to animate.
-            draftVersion.value++;
             clearSession();
             await nextTick();
             if (effectiveWindowMaximized.value) {
@@ -2971,7 +2817,6 @@
             // idle clear can finish with the window already shown. Clearing then
             // would drop what the user typed or started in the meantime.
             if (clearIsCurrent && !clearIsCurrent()) return;
-            draftVersion.value++;
             clearSession();
         }
         await nextTick();
@@ -3671,17 +3516,11 @@
         handleHostViewportChange();
     }
 
-    function handleToolAvailabilityRefreshTrigger() {
-        void refreshEnabledToolAvailability();
-    }
-
     onMounted(() => {
         searchViewListenersDisposed = false;
         widgetBridgeWindow.sendPrompt = handleWidgetSendPrompt;
         widgetBridgeWindow.openLink = handleWidgetOpenLink;
         window.addEventListener('resize', handleSearchWindowResize);
-        window.addEventListener('focus', handleToolAvailabilityRefreshTrigger);
-        void refreshEnabledToolAvailability();
         void startSearchView({
             initializeFirstPaint,
             installE2eBridge,
@@ -3702,11 +3541,8 @@
         beginOverlayIntent();
         clearPendingOverlayFocus();
         searchViewListenersDisposed = true;
-        clearToolbarSequenceTimer();
-        surfaceMeasurementHold.value = false;
         toolAvailabilityRefreshSequence += 1;
         window.removeEventListener('resize', handleSearchWindowResize);
-        window.removeEventListener('focus', handleToolAvailabilityRefreshTrigger);
         notifySearchSurfaceViewportChanged = () => undefined;
         searchSurfacePreparationController.dispose();
         disposeSearchPanelDragging();
@@ -3782,43 +3618,22 @@
                         class="search-view-surface-clip search-surface-shell relative flex min-h-0 w-full flex-1 flex-col"
                     >
                         <div
-                            ref="searchViewCard"
-                            data-testid="search-view-card"
-                            data-tooltip-boundary="window"
-                            :data-surface-arrival="surfaceArrival"
-                            :style="cardStyle"
+                            ref="pageContent"
+                            :style="pageContentStyle"
                             :class="[
-                                't-window-arrival search-view-container search-view-surface-card search-surface-panel relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
-                                isCardGrowing ? 'search-surface-panel--revealing' : '',
-                                !settledWindowMaximized ? 'search-surface-panel--elevated' : '',
-                                matExpanded ? 'search-surface-panel--mat' : '',
-                                // The card always equals the host interior. A conversation
-                                // keeps its editor on the bottom edge and reveals itself
-                                // from the bottom up; the compact surface and the
-                                // QuickSearch list hang from the top edge so the editor
-                                // never sinks out of the frame.
-                                //
-                                // A handoff already is a conversation even before the submitted
-                                // message lands: aligning that stack from the top left the card's
-                                // spare height under the toolbar as a blank band, and the flip to
-                                // bottom alignment when the message arrived moved the whole stack
-                                // in one frame.
-                                sessionHistory.length > 0 || quickSearchHandoff
-                                    ? 'justify-end'
-                                    : 'justify-start',
+                                'relative flex min-h-0 w-full flex-col',
+                                sessionHistory.length > 0 ||
+                                fillConversationAvailableHeight ||
+                                effectiveWindowMaximized
+                                    ? 'h-full min-h-0 flex-1'
+                                    : '',
                             ]"
                         >
                             <div
-                                ref="pageContent"
-                                :style="pageContentStyle"
-                                :class="[
-                                    'relative flex min-h-0 w-full flex-col',
-                                    sessionHistory.length > 0 ||
-                                    fillConversationAvailableHeight ||
-                                    effectiveWindowMaximized
-                                        ? 'h-full min-h-0 flex-1'
-                                        : '',
-                                ]"
+                                v-if="searchViewContentReady && sessionHistory.length > 0"
+                                ref="conversationContainer"
+                                data-testid="conversation-panel-host"
+                                class="relative isolate min-h-0 w-full flex-1 overflow-hidden"
                             >
                                 <div
                                     data-tooltip-conversation-boundary
@@ -3917,19 +3732,6 @@
                                     @model-change="handleModelChange"
                                     @cursor-context-change="handleCursorContextChange"
                                     @model-override-change="handleModelOverrideChange"
-                                    :model-dropdown-open="modelDropdownState.isOpen"
-                                    :history-open="sessionHistoryOverlayOpen"
-                                    :toolbar-open="toolbarOpen"
-                                    :model-shortcut="searchKeybindings['search.model.toggle']"
-                                    :history-shortcut="searchKeybindings['search.history.open']"
-                                    :toolbar-shortcut="searchKeybindings['search.toolbar.toggle']"
-                                    :attachment-busy="attachmentBusy"
-                                    :attachment-error="attachmentError"
-                                    @request-toggle-history="handleToggleHistory"
-                                    @request-prefetch-history="handleHistoryPrefetch"
-                                    @request-add-attachment="handleAddAttachment"
-                                    @request-open-settings="handleOpenSettingsRequest"
-                                    @request-toggle-toolbar="handleRequestToggleToolbar"
                                     @request-prefetch-model-dropdown="handleModelDropdownPrefetch"
                                     @request-toggle-model-dropdown="
                                         handleToggleModelDropdownRequest
@@ -4146,10 +3948,6 @@
                                 </div>
                                 </div>
                             </div>
-                            <SearchPanelResizeHandles
-                                :enabled="logicalPanelResizeEnabled"
-                                @resize-start="handleSearchPanelResizeStart"
-                            />
                         </div>
                     </div>
                     <SearchPanelResizeHandles

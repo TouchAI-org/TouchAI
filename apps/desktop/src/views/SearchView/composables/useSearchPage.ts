@@ -1063,7 +1063,6 @@ export function useSearchKeyboard(options: UseSearchKeyboardOptions) {
         const target = event.target as HTMLElement | null;
         if (
             target?.closest('.logo-container') ||
-            target?.closest('[data-model-trigger="true"]') ||
             target?.closest('[data-history-trigger="true"]') ||
             target?.closest('[data-search-overlay-host="true"]')
         ) {

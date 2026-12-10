@@ -584,33 +584,58 @@ describe('double Backspace with a pending request', () => {
 });
 
 describe('useSearchKeyboard inline overlay inputs', () => {
-    it.each([false, true])(
-        'user traverses an existing conversation and its toolbar with Shift=%s without a focus trap',
-        async (shiftKey) => {
-            const options = createOptions();
-            options.sessionHistory.value = [
-                { id: 'history', role: 'user', content: 'hello', parts: [], timestamp: 1 },
-            ];
-            const mounted = await mountComposable(() => useSearchKeyboard(options));
-            const editor = document.createElement('div');
-            editor.contentEditable = 'true';
-            document.body.appendChild(editor);
-            const event = new KeyboardEvent('keydown', {
-                key: 'Tab',
-                shiftKey,
-                bubbles: true,
-                cancelable: true,
-            });
-            editor.dispatchEvent(event);
-            expect(event.defaultPrevented).toBe(false);
-            expect(options.controller.focusConversation).not.toHaveBeenCalled();
-            mounted.unmount();
-        }
-    );
-
     afterEach(() => {
         document.body.innerHTML = '';
     });
+
+    it.each(
+        (['input', 'button'] as const).flatMap((tag) =>
+            ['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Backspace'].map((key) => ({ tag, key }))
+        )
+    )(
+        'user given a focused $tag inside the model picker when pressing $key then the picker receives the original key without affecting the conversation',
+        async ({ tag, key }) => {
+            const options = createOptions({ modelDropdownOpen: true });
+            options.queryText.value = 'Keep this draft';
+            options.sessionHistory.value = [
+                { id: 'prior', role: 'user', content: 'prior', parts: [], timestamp: 1 },
+            ];
+            options.forwardOverlayKeydown = vi.fn();
+            const mounted = await mountComposable(() => useSearchKeyboard(options));
+            const host = document.createElement('div');
+            host.dataset.searchOverlayHost = 'true';
+            const picker = document.createElement('div');
+            picker.dataset.modelDropdownPopover = 'true';
+            const control = document.createElement(tag);
+            picker.appendChild(control);
+            host.appendChild(picker);
+            document.body.appendChild(host);
+            control.focus();
+            const received = vi.fn();
+            picker.addEventListener('keydown', received);
+
+            try {
+                const event = new KeyboardEvent('keydown', {
+                    key,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                control.dispatchEvent(event);
+
+                expect(received).toHaveBeenCalledWith(event);
+                expect(event.defaultPrevented).toBe(false);
+                expect(document.activeElement).toBe(control);
+                expect(options.forwardOverlayKeydown).not.toHaveBeenCalled();
+                expect(options.handleSubmit).not.toHaveBeenCalled();
+                expect(options.controller.focusConversation).not.toHaveBeenCalled();
+                expect(options.navigateInputHistory).not.toHaveBeenCalled();
+                expect(options.closeModelDropdown).not.toHaveBeenCalled();
+                expect(options.queryText.value).toBe('Keep this draft');
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
 
     function dispatchOverlayKeydown(key: string, modifiers: KeyboardEventInit = {}) {
         const host = document.createElement('div');

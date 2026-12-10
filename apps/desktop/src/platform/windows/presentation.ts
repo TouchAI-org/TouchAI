@@ -39,7 +39,6 @@ export function createNativeWindowPresentation() {
             onResized: (listener: () => void) => current.onResized(listener),
         },
         search: {
-            openAttachmentFiles: () => native.dialog.openAttachmentFiles(),
             isAlwaysOnTop: () => current.isAlwaysOnTop(),
             setAlwaysOnTop: (value: boolean) => current.setAlwaysOnTop(value),
             // Logical visibility, not window-server visibility: a warm-parked

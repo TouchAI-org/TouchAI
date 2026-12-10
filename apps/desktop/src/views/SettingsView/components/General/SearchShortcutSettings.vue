@@ -178,7 +178,6 @@
                     'search.submit.queue',
                     'search.submit.priority',
                     'search.input.focus',
-                    'search.toolbar.toggle',
                     'search.model.toggle',
                     'search.quickSearch.toggleView',
                 ],
