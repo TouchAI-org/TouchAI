@@ -62,7 +62,7 @@
     },
     "src/views/SearchView/components/SearchBar/index.vue": {
         "tailwindcss/no-custom-classname": {
-            "count": 11
+            "count": 4
         }
     },
     "src/views/SettingsView/components/AiServices/components/ProviderCard.vue": {

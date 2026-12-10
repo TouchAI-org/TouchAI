@@ -1,3 +1,5 @@
+import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+
 import type {
     AttachmentReference,
     InputHistorySnapshot,
@@ -160,4 +162,3 @@ export function cloneTaskValue<T>(value: T): T {
         return JSON.parse(JSON.stringify(value)) as T;
     }
 }
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';

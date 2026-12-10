@@ -96,8 +96,6 @@ export interface SurfacePanelStyleInput {
     viewportHeight?: number;
     left?: number | null;
     centerY?: number | null;
-    /** Keep the panel top pinned to this viewport y while it changes height. */
-    anchorTop?: number | null;
     minTop?: number;
     maxBottom?: number;
 }
@@ -127,15 +125,12 @@ export function resolveSurfacePanelStyle(input: SurfacePanelStyleInput) {
     }
 
     const height = input.panelHeight ?? 0;
-    const anchoredTop = input.anchorTop;
     const top = Math.max(
         input.minTop ?? 0,
-        anchoredTop !== null && anchoredTop !== undefined
-            ? Math.min(anchoredTop, (input.maxBottom ?? input.viewportHeight ?? height) - height)
-            : Math.min(
-                  (input.centerY ?? (input.viewportHeight ?? 0) / 2) - height / 2,
-                  (input.maxBottom ?? input.viewportHeight ?? height) - height
-              )
+        Math.min(
+            (input.centerY ?? (input.viewportHeight ?? 0) / 2) - height / 2,
+            (input.maxBottom ?? input.viewportHeight ?? height) - height
+        )
     );
     return {
         left: `${input.left ?? (input.panelWidth === undefined ? SEARCH_WINDOW_VISUAL_OUTSET : ((input.viewportWidth ?? 0) - input.panelWidth) / 2)}px`,

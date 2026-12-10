@@ -16,13 +16,6 @@
     interface Props extends DropdownMenuContentProps {
         class?: HTMLAttributes['class'];
         dataContextMenuId?: string;
-        /**
-         * Render the menu inside the caller's subtree instead of a portal.
-         *
-         * The search overlays live in a host with its own stacking context, so a
-         * portalled menu would paint behind them. `SelectContent` already exposes
-         * the same escape hatch for the same reason.
-         */
         disablePortal?: boolean;
     }
 

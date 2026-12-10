@@ -55,7 +55,6 @@ describe('user sees a button', () => {
             'filter',
             'ghost',
             'link',
-            'toolbar',
             'rail',
             'segment',
             'picker',

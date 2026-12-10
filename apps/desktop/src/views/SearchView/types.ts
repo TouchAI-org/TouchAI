@@ -36,8 +36,7 @@ export interface SearchBarHandle {
         fileName: string,
         fileType: 'image' | 'file',
         preview?: string,
-        alias?: string,
-        options?: { focus?: boolean }
+        alias?: string
     ) => void;
     isSkillAutocompleteOpen: () => boolean;
     isSkillAutocompleteActive: () => boolean;

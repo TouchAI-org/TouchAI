@@ -104,7 +104,7 @@ interface SearchKeyboardRouteInput {
     code?: string;
     repeat?: boolean;
     inlineOverlayInput?: boolean;
-    localControl?: boolean;
+    modelPickerControl?: boolean;
     keyCode?: number;
     isComposing?: boolean;
     shiftKey?: boolean;
@@ -855,10 +855,9 @@ export function createSearchKeyboardRouter(options: CreateSearchKeyboardRouterOp
             return true;
         }
 
+        if (input.modelPickerControl) return false;
+
         const modified = input.ctrlKey || input.metaKey || input.altKey || input.shiftKey;
-        // DOM controls and the picker own navigation and activation. Global shortcuts
-        // and Escape above keep working without submitting the editor draft.
-        if (input.localControl) return false;
         if (getActiveSurface() !== 'search-surface') {
             if (!modified && ['ArrowUp', 'ArrowDown', 'Enter'].includes(input.key)) {
                 onForwardToOverlay(input.key);
@@ -1312,15 +1311,15 @@ export function createSearchKeydownHandler(
             return;
         }
 
-        const isLocalControl =
+        const isModelPickerControl =
             eventTarget instanceof Element &&
-            eventTarget.closest('[data-search-controls="true"]') !== null;
+            eventTarget.closest('[data-model-dropdown-popover="true"]') !== null;
         const handledByRouter = keyboardRouter.route({
             key: event.key,
             code: event.code,
             repeat: event.repeat,
             inlineOverlayInput: isInlineOverlayInput,
-            localControl: isLocalControl,
+            modelPickerControl: isModelPickerControl,
             keyCode: event.keyCode,
             isComposing: event.isComposing,
             shiftKey: event.shiftKey,
@@ -1334,7 +1333,13 @@ export function createSearchKeydownHandler(
             return;
         }
 
-        if (isInlineOverlayInput || isLocalControl) {
+        if (isInlineOverlayInput || isModelPickerControl) {
+            return;
+        }
+
+        if (event.key === 'Tab' && sessionHistory.value.length > 0) {
+            event.preventDefault();
+            controller.focusConversation();
             return;
         }
 
