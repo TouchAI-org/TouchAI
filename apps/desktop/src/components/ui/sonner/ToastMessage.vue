@@ -26,15 +26,7 @@
 </script>
 
 <template>
-    <motion.div
-        class="flex min-w-0 items-center gap-2.5"
-        :initial="{
-            opacity: 0,
-            filter: reducedMotion ? 'blur(0px)' : 'blur(2px)',
-        }"
-        :animate="{ opacity: 1, filter: 'blur(0px)' }"
-        :transition="transitions.fast"
-    >
+    <div class="flex min-w-0 items-center gap-2.5">
         <span
             v-if="countdownMs && countdownMs > 0"
             class="relative inline-flex size-5 shrink-0 items-center justify-center text-text-secondary"
@@ -65,9 +57,17 @@
             <AppIcon name="undo" class="absolute size-2.5 text-text-primary" />
         </span>
 
-        <span class="min-w-0 truncate text-compact text-popover-foreground">
+        <motion.span
+            class="min-w-0 truncate text-compact text-popover-foreground"
+            :initial="{
+                opacity: 0,
+                filter: reducedMotion ? 'blur(0px)' : 'blur(2px)',
+            }"
+            :animate="{ opacity: 1, filter: 'blur(0px)' }"
+            :transition="transitions.fast"
+        >
             {{ message }}
-        </span>
+        </motion.span>
 
         <button
             v-if="actionLabel && onAction"
@@ -78,5 +78,5 @@
         >
             {{ actionLabel }}
         </button>
-    </motion.div>
+    </div>
 </template>

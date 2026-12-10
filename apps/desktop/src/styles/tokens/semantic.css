@@ -166,9 +166,10 @@
     --color-popover: var(--color-ui-50);
     --color-popover-foreground: var(--color-text-primary);
 
-    --color-notification: color-mix(in srgb, var(--color-popover) 88%, transparent);
+    /* Solid matte Warm Paper surface so underlying text/icons never bleed through. */
+    --color-notification: var(--color-surface-elevated);
     --radius-notification: var(--radius-panel);
-    --blur-notification: calc(var(--spacing) * 4);
+    --blur-notification: 0px;
     --container-notification: 32rem;
 
     --color-tooltip: var(--color-surface-floating);

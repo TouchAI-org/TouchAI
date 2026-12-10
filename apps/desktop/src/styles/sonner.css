@@ -40,15 +40,13 @@
     width: max-content;
     max-width: 100%;
     min-height: calc(var(--spacing) * 10);
-    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2) calc(var(--spacing) * 1.5)
+    padding: calc(var(--spacing) * 1.25) calc(var(--spacing) * 1.5) calc(var(--spacing) * 1.25)
         calc(var(--spacing) * 3.5);
     border: var(--stroke-hairline) solid var(--color-hairline);
     border-radius: var(--radius-notification);
     background: var(--color-notification);
     color: var(--color-popover-foreground);
     box-shadow: var(--shadow-popover);
-    backdrop-filter: blur(var(--blur-notification));
-    -webkit-backdrop-filter: blur(var(--blur-notification));
     font-size: var(--text-compact);
     font-weight: var(--font-weight-normal);
     line-height: calc(var(--spacing) * 5);

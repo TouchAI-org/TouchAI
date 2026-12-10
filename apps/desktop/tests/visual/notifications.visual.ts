@@ -18,6 +18,15 @@ for (const width of [420, 1120]) {
         expect(rect.width).toBeLessThan(300);
         expect(rect.height).toBeLessThanOrEqual(40);
         expect(rect.x + rect.width / 2).toBeCloseTo(width / 2, 0);
+        const surface = await toast.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+                backgroundColor: style.backgroundColor,
+                backdropFilter: style.backdropFilter,
+            };
+        });
+        expect(surface.backgroundColor).toMatch(/^rgb\(/);
+        expect(surface.backdropFilter).toBe('none');
         await page.screenshot({ path: testInfo.outputPath(`toast-${width}.png`) });
         const close = toast.getByRole('button', { name: '关闭', exact: true });
         await close.focus();
