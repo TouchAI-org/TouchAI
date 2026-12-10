@@ -166,8 +166,8 @@
     --color-popover: var(--color-ui-50);
     --color-popover-foreground: var(--color-text-primary);
 
-    --color-notification: color-mix(in srgb, var(--color-popover) 80%, transparent);
-    --radius-notification: var(--radius-shell);
+    --color-notification: color-mix(in srgb, var(--color-popover) 88%, transparent);
+    --radius-notification: var(--radius-panel);
     --blur-notification: calc(var(--spacing) * 4);
     --container-notification: 32rem;
 
@@ -175,8 +175,16 @@
     --color-tooltip-foreground: var(--color-text-heading);
     --color-tooltip-border: var(--color-border-subtle);
     --shadow-tooltip: var(--shadow-popover);
-    /* Above search overlays and the image viewer, within their native bounds. */
-    --z-tooltip: 11000;
+
+    /* Unified 8-step Z-Index ladder: popover (60) always outranks modal (50). */
+    --z-base: 0;
+    --z-sticky: 10;
+    --z-floating: 20;
+    --z-modal: 50;
+    --z-popover: 60;
+    --z-toast: 70;
+    --z-tooltip: 80;
+    --z-lightbox: 90;
 
     /* Interactive rows, shared by every list inside a panel. */
     --color-row-hover: var(--color-hover);
@@ -221,39 +229,42 @@
      */
     --color-status-running: var(--color-info-700);
     --color-status-running-surface: var(--color-info-50);
+    --color-status-running-border: color-mix(in srgb, var(--color-status-running) 22%, transparent);
     --color-status-success: var(--color-success-700);
     --color-status-success-surface: var(--color-success-50);
+    --color-status-success-border: color-mix(in srgb, var(--color-status-success) 22%, transparent);
     --color-status-warning: var(--color-warning-700);
     --color-status-warning-surface: var(--color-warning-50);
-    --color-status-danger: var(--color-error-700);
-    --color-status-danger-surface: var(--color-error-50);
+    --color-status-warning-border: color-mix(in srgb, var(--color-status-warning) 22%, transparent);
+    --color-status-danger: var(--color-danger-600);
+    --color-status-danger-surface: var(--color-danger-50);
+    --color-status-danger-border: color-mix(in srgb, var(--color-status-danger) 24%, transparent);
+    --color-status-danger-ring: color-mix(in srgb, var(--color-status-danger) 42%, transparent);
     --color-status-neutral: var(--color-text-secondary);
     --color-status-neutral-surface: var(--color-card-sunken);
 
-    /* Content stays on the page; only floating controls and panels cast a shadow. */
+    /* Content stays on the page; only floating controls and panels cast a Whisper Shadow. */
     --shadow-card: 0 0 transparent;
-    --shadow-attachment: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
+    --shadow-attachment: var(--shadow-control);
     --shadow-card-hover: var(--shadow-card);
     --shadow-popover:
-        0 1px 3px color-mix(in srgb, var(--color-ink-800) 6%, transparent),
-        0 6px 16px -8px color-mix(in srgb, var(--color-ink-800) 18%, transparent);
+        0 1px 2px rgb(33 32 28 / 0.03), 0 4px 12px -2px rgb(33 32 28 / 0.06),
+        0 0 0 var(--stroke-hairline) rgb(33 32 28 / 0.08);
     --shadow-composer-panel:
         0 -1px 3px color-mix(in srgb, var(--color-ink-800) 1.5%, transparent),
         0 -4px 14px -6px color-mix(in srgb, var(--color-ink-800) 3%, transparent),
         0 -10px 32px -12px color-mix(in srgb, var(--color-ink-800) 3.5%, transparent),
         0 -18px 56px -20px color-mix(in srgb, var(--color-ink-800) 4%, transparent);
-    --shadow-floating-control: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
-    --shadow-hover-preview: var(--shadow-preview-soft);
-    --shadow-preview-compact: var(--shadow-preview-outlined);
+    --shadow-floating-control: var(--shadow-control);
+    --shadow-hover-preview: var(--shadow-popover);
+    --shadow-preview-compact: var(--shadow-control);
 
     /*
-     * Hairline separation. Content surfaces keep a 0.5px warm stroke so a tinted
-     * card on the cream canvas still has an edge, without reading as a boxed
-     * border. It is deliberately a real border, not an inset shadow: children
-     * that paint their own background would cover a shadow-drawn edge.
+     * Multi-DPI hairline separation: 1px at <= 1.999dppx uses 5.5% warm alpha;
+     * >= 2dppx upgrades to true 0.5px at 8% alpha below.
      */
-    --color-hairline: color-mix(in srgb, var(--color-ink-800) 8%, transparent);
-    --shadow-hairline: inset 0 0 0 0.5px color-mix(in srgb, var(--color-hairline) 50%, transparent);
+    --color-hairline: rgb(33 32 28 / 0.055);
+    --shadow-hairline: inset 0 0 0 var(--stroke-hairline) var(--color-hairline);
 
     /* ── Chrome ──────────────────────────────────────────────────────────── */
 
@@ -397,6 +408,7 @@
  * utilities, they are values the runtime reads and copies into the widget host.
  */
 :root {
+    color-scheme: light;
     --border-radius-md: var(--radius-control);
     --border-radius-lg: var(--radius-card);
     --border-radius-xl: var(--radius-panel);

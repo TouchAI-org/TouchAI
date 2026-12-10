@@ -156,8 +156,9 @@ function inspectStyleBlock(cssBody, baseLine, relFile, isMotionOwner, findings, 
     }
 
     for (const match of clean.matchAll(CSS_PROSE_CONTENT_RE)) {
-        const text = match[2] ?? '';
-        if (/^(?:none|normal|open-quote|close-quote)$/iu.test(text.trim())) continue;
+        const text = (match[2] ?? '').trim();
+        if (/^\\[0-9a-fA-F]+$/u.test(text)) continue;
+        if (/^(?:none|normal|open-quote|close-quote)$/iu.test(text)) continue;
         findings.push({
             ruleId: 'DS-CSS-CONTENT-TEXT',
             file: relFile,

@@ -5,6 +5,25 @@
         <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>TouchAI - AI 一触即达</title>
+        <script>
+            (function () {
+                try {
+                    var lang = localStorage.getItem('touchai.locale');
+                    if (lang === 'zh-CN' || lang === 'en-US') {
+                        document.documentElement.lang = lang;
+                    } else if (
+                        navigator.language &&
+                        navigator.language.toLowerCase().startsWith('zh')
+                    ) {
+                        document.documentElement.lang = 'zh-CN';
+                    }
+                    var theme = localStorage.getItem('touchai.theme');
+                    if (theme === 'dark') {
+                        document.documentElement.dataset.theme = 'dark';
+                    }
+                } catch {}
+            })();
+        </script>
     </head>
 
     <body>

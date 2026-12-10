@@ -8,6 +8,7 @@
 @import 'vue-sonner/style.css';
 @import './tokens/primitive.css';
 @import './tokens/semantic.css';
+@import './theme-overrides.css';
 @import './markdown.css';
 @import './motion.css';
 @import './focus.css';
@@ -47,7 +48,7 @@
     body {
         overflow: hidden;
         background: transparent;
-        font-family: var(--font-sans);
+        font-family: var(--font-serif);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         /* 禁止文本选择 */
@@ -55,6 +56,33 @@
         -webkit-user-select: none;
         -moz-user-select: none;
         -ms-user-select: none;
+    }
+
+    h1,
+    h2,
+    h3,
+    [data-slot='dialog-title'] {
+        text-wrap: balance;
+    }
+
+    p,
+    li {
+        text-wrap: pretty;
+    }
+
+    :lang(zh) {
+        text-autospace: normal;
+        text-spacing-trim: trim-start;
+    }
+
+    code,
+    pre,
+    kbd,
+    input,
+    textarea,
+    [contenteditable='true'] {
+        text-autospace: no-autospace;
+        text-spacing-trim: normal;
     }
 
     ::selection {
@@ -114,18 +142,35 @@
     }
 
     /*
-     * The one hairline stroke for content surfaces.
-     *
-     * 0.5px rather than 1px: at 2x it lands on one device pixel and reads as a
-     * rule, not a frame. Used by ui/Card, ui/CodeSurface, the markdown code
-     * shell, the source cards and the search surfaces.
+     * Multi-DPI hairline border utility family (DESIGN.md § 5.4).
+     * Uses 0.5px at >= 2dppx and soft-alpha 1px at <= 1.999dppx.
      */
     .hairline {
-        border: 0.5px solid var(--color-hairline);
+        border: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    .hairline-t {
+        border-top: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    .hairline-b {
+        border-bottom: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    .hairline-l {
+        border-left: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    .hairline-r {
+        border-right: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    .divide-hairline > :not([hidden]) ~ :not([hidden]) {
+        border-top: var(--stroke-hairline) solid var(--color-hairline);
     }
 
     .floating-card {
-        border: 1px solid var(--color-search-border);
+        border: var(--stroke-hairline) solid var(--color-hairline);
         border-radius: var(--radius-card);
         background-color: var(--color-popover);
         box-shadow: var(--shadow-popover);
@@ -334,7 +379,11 @@
 
     @supports (corner-shape: superellipse(1.25)) {
         .window-shell,
-        .search-surface-elevated {
+        .search-surface-elevated,
+        .rounded-control,
+        .rounded-card,
+        .rounded-panel,
+        .rounded-shell {
             corner-shape: superellipse(1.25);
         }
     }
@@ -357,7 +406,7 @@
     }
 
     .settings-page {
-        @apply min-w-0 pt-[83px] pb-12;
+        @apply min-w-0 pt-16 pb-12;
         width: min(1000px, calc(100% - 136px));
         margin-inline: auto;
     }
@@ -369,7 +418,7 @@
     }
 
     .settings-page-wide {
-        @apply w-full min-w-0 px-6 pt-6 pb-7;
+        @apply w-full min-w-0 p-6;
     }
 
     .settings-section-stack {
@@ -393,11 +442,13 @@
     }
 
     .settings-card {
-        @apply rounded-card border border-hairline bg-surface-raised p-4 shadow-none;
+        @apply rounded-card bg-surface-raised p-4 shadow-none;
+        border: var(--stroke-hairline) solid var(--color-hairline);
     }
 
     .settings-row-group {
-        @apply overflow-hidden rounded-card border border-hairline bg-surface-raised shadow-none;
+        @apply overflow-hidden rounded-card bg-surface-raised shadow-none;
+        border: var(--stroke-hairline) solid var(--color-hairline);
     }
 
     .settings-side-panel {

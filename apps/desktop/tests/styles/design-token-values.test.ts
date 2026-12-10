@@ -285,7 +285,7 @@ describe('semantic tokens', () => {
         }
         expect(resolved('--color-markdown-heading')).toBe('#21201c');
         expect(resolved('--color-search-control')).toBe('#63635e');
-        expect(resolved('--color-text-tertiary')).toBe('#6b6a65');
+        expect(resolved('--color-text-tertiary')).toBe('#666560');
     });
 
     it('user given controls and highlights when rendered then sees ink actions and neutral states', () => {
@@ -392,25 +392,24 @@ describe('desktop window shell', () => {
         );
     });
 
-    it('user given a floating window when its edge paints then sees a restrained warm ring and shadow', () => {
+    it('user given a floating window when its edge paints then sees a restrained warm ring and Whisper Shadow', () => {
         const resolve = resolveToken(primitiveCss, semanticCss);
         const shadow = ['--shadow-window-ring', '--shadow-window-contact', '--shadow-window-far']
             .map((token) => resolve(token))
             .join(', ');
 
         // Keep the shadow inside the existing 24px transparent gutter.
-        expect(shadow).toContain('inset 0 0 0 1px');
+        expect(shadow).toContain('inset 0 0 0 var(--stroke-hairline)');
         expect(resolve('--color-window-border')).toBe('rgb(33 32 28 / 0.07)');
         expect(tokenValue(primitiveCss, '--shadow-window-ring')).toBe(
-            'inset 0 0 0 1px var(--color-window-stroke)'
+            'inset 0 0 0 var(--stroke-hairline) var(--color-window-stroke)'
         );
         expect(tokenValue(semanticCss, '--shadow-window-stroke')).toBe('var(--shadow-window-ring)');
         expect(tokenValue(semanticCss, '--shadow-window-ambient')).toBe(
             'var(--shadow-window-contact), var(--shadow-window-far)'
         );
-        expect(shadow).toContain('0 2px 4px -1px');
-        expect(shadow).toContain('0 8px 20px -4px');
-        expect(shadow).toContain('rgb(33 32 28 / 0.14)');
+        expect(shadow).toContain('0 1px 2px rgb(33 32 28 / 0.04)');
+        expect(shadow).toContain('0 4px 16px -4px rgb(33 32 28 / 0.08)');
         expect(resolve('--radius-window')).toBe('1.25rem');
     });
 
@@ -483,9 +482,12 @@ describe('desktop window shell', () => {
         expect(violations).toEqual([]);
     });
 
-    it('user gets the shared font stack without a generic family in the middle', () => {
-        expect(tailwindCss).toContain('font-family: var(--font-sans);');
+    it('user gets the shared serif default font stack without a generic family in the middle', () => {
+        expect(tailwindCss).toContain('font-family: var(--font-serif);');
         expect(markdownCss).toContain('font-family: var(--font-serif);');
+        expect(markdownCss).toContain('font-family: var(--font-mono);');
+        expect(markdownCss).toContain('--diffs-font-family: var(--font-mono);');
         expect(markdownCss).not.toContain("'Source Serif Pro'");
+        expect(markdownCss).not.toContain("content: '流程图'");
     });
 });

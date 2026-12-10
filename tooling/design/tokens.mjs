@@ -19,8 +19,17 @@ function stripCssComments(source) {
     return source.replace(/\/\*[\s\S]*?\*\//gu, '');
 }
 
+function stripDarkAndMediaBlocks(source) {
+    // Strip dark theme overrides and media queries when extracting the default light @theme map.
+    return source
+        .replace(/:root\[data-theme=['"]dark['"]\]\s*\{[\s\S]*?\n\}/gu, (m) =>
+            m.replace(/[^\n]/gu, ' ')
+        )
+        .replace(/@media\b[^{]*\{(?:[^{}]*\{[^{}]*\})*[^}]*\}/gu, (m) => m.replace(/[^\n]/gu, ' '));
+}
+
 export function parseCssTokenMap(source) {
-    const clean = stripCssComments(source);
+    const clean = stripDarkAndMediaBlocks(stripCssComments(source));
     const map = new Map();
     const declPattern = /^\s*(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);/gmu;
     let match = declPattern.exec(clean);
