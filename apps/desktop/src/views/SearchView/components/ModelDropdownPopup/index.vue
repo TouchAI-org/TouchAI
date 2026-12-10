@@ -332,7 +332,7 @@
             :data-navigation-mode="navigationMode"
             data-search-controls="true"
             role="dialog"
-            :aria-label="t('search.toolbar.selectModel')"
+            :aria-label="t('popup.modelDropdown.title')"
             class="model-dropdown-popover search-surface-elevated flex h-120 w-128 flex-col overflow-hidden text-foreground"
             :style="{
                 maxHeight: 'var(--search-overlay-max-height, 30rem)',
@@ -360,7 +360,7 @@
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
                         <Button
-                            variant="toolbar"
+                            variant="ghost"
                             size="icon-sm"
                             data-sort-trigger="true"
                             :aria-label="t('popup.modelDropdown.sortTitle')"
@@ -448,7 +448,7 @@
                 ref="modelListRef"
                 class="custom-scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2"
                 role="listbox"
-                :aria-label="t('search.toolbar.selectModel')"
+                :aria-label="t('popup.modelDropdown.title')"
             >
                 <Button
                     v-for="(model, index) in models"

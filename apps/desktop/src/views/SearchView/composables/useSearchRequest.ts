@@ -37,7 +37,6 @@ interface UseSearchRequestFlowOptions {
     canGenerateImage?: () => boolean;
     modelOverride: Ref<SearchModelOverride>;
     reasoningLevel?: Ref<SelectableReasoningLevel | undefined>;
-    attachmentBusy?: Ref<boolean>;
     clearDraft: (options?: { preserveModelTag?: boolean }) => void;
     getUnsupportedAttachmentMessage: () => string | null;
     getUnsupportedAttachmentMessageFor?: (attachments: Index[]) => string | null;
@@ -214,7 +213,6 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     const {
         modelOverride,
         reasoningLevel,
-        attachmentBusy,
         clearDraft,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
@@ -450,6 +448,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             inputSnapshot: message.inputSnapshot,
             modelId: message.modelId,
             providerId: message.providerId,
+            reasoningLevel: message.reasoningLevel,
         };
     });
     void eventService
@@ -631,7 +630,6 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         shortcutIntent: SubmitShortcutIntent = 'enter',
         options?: { preserveComposerDraft?: boolean }
     ) {
-        if (attachmentBusy?.value) return;
         const inputSnapshot = inputSnapshotOverride ?? getCurrentInputSnapshot(query);
         const image = getImageDraft?.();
         const unsupportedAttachmentMessage = getUnsupportedAttachmentMessageFor
@@ -780,11 +778,11 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             throw error;
         }
         clearDraft({ preserveModelTag: true });
-        if (options.reasoningLevel) options.reasoningLevel.value = undefined;
         modelOverride.value = {
             modelId: loadedSession.modelId,
             providerId: loadedSession.providerId,
         };
+        if (reasoningLevel) reasoningLevel.value = undefined;
 
         try {
             await dismissSessionTerminalStatus(sessionId);

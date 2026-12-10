@@ -558,7 +558,6 @@ describe('when the user clicks around the search window', () => {
                     'search.submit.priority': null,
                     'search.history.open': null,
                     'search.input.focus': null,
-                    'search.toolbar.toggle': null,
                     'search.session.new': null,
                     'search.session.reopenLastClosed': null,
                     'search.model.toggle': null,

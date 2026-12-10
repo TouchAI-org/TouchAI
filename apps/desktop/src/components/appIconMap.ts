@@ -90,16 +90,14 @@ import IconX from '~icons/lucide/x';
 import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
 
 export const appIconMap = {
-    paperclip: IconPaperclip,
     'arrow-down': IconArrowDown,
     'arrow-big-up': IconArrowBigUp,
-    'arrow-up-down': IconArrowUpDown,
-    sort: IconArrowUpDown,
     'arrow-left': IconArrowLeft,
     'arrow-right': IconArrowRight,
     'arrow-up': IconArrowUp,
     'arrow-up-right': IconArrowUpRight,
     brush: IconBrush,
+    sort: IconArrowUpDown,
     'alert-circle': IconAlertCircle,
     'check-circle': IconCheckCircle,
     check: IconCheck,
