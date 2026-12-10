@@ -433,11 +433,7 @@
         <div v-if="$slots.status" class="space-y-2 px-4 pl-11"><slot name="status" /></div>
         <EmptyState v-if="failed" :title="t('settings.storage.items.loadFailed')" size="compact">
             <template #actions>
-                <Button
-                    variant="outline-neutral"
-                    data-testid="storage-items-retry"
-                    @click="reset(true)"
-                >
+                <Button variant="outline" data-testid="storage-items-retry" @click="reset(true)">
                     {{ t('common.retry') }}
                 </Button>
             </template>
@@ -503,7 +499,7 @@
                     </template>
                     <div v-if="hasUnloaded" class="flex justify-center py-2">
                         <Button
-                            variant="outline-neutral"
+                            variant="outline"
                             data-testid="storage-items-more"
                             :disabled="locked || busy"
                             @click="loadMore"

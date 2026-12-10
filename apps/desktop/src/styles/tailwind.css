@@ -11,6 +11,7 @@
 @import './theme-overrides.css';
 @import './markdown.css';
 @import './motion.css';
+@import './sonner.css';
 @import './focus.css';
 @import '../components/ui/scroll-area/scrollbars.css';
 
@@ -167,6 +168,55 @@
 
     .divide-hairline > :not([hidden]) ~ :not([hidden]) {
         border-top: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    /* Channel 2A invalid input inset hairline (zero vertical layout push). */
+    .t-field-invalid {
+        border-color: var(--color-status-danger-border);
+        box-shadow: inset 0 0 0 1px var(--color-status-danger-border);
+    }
+
+    .t-field-invalid:focus-visible {
+        border-color: var(--color-status-danger);
+        box-shadow: inset 0 0 0 1px var(--color-status-danger-ring);
+    }
+
+    /* Zero-jitter inline-grid layer stack for button loading and Channel 1 retry states. */
+    .t-stack-grid {
+        display: inline-grid;
+        place-items: center;
+    }
+
+    .t-stack-cell {
+        grid-area: 1 / 1;
+    }
+
+    /* Expands 20px icon-xs controls to a 28x28px hit target without shifting layout. */
+    .t-hit-expand {
+        position: relative;
+    }
+
+    .t-hit-expand::before {
+        content: '';
+        position: absolute;
+        inset: -4px;
+    }
+
+    /* VisualChoiceGroup Option B container-aware equal-width grid. */
+    .t-visual-choice-tray {
+        container-type: inline-size;
+    }
+
+    .t-visual-choice-grid {
+        display: grid;
+        grid-template-columns: repeat(var(--choice-cols, 3), minmax(0, 1fr));
+        gap: calc(var(--spacing) * 1.5);
+    }
+
+    @container (max-width: 360px) {
+        .t-visual-choice-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 
     .floating-card {

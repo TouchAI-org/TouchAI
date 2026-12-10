@@ -90,7 +90,7 @@
             :description="loaded ? t(`conversation.modelSetup.${state}.description`) : undefined"
         >
             <template v-if="loaded || failure" #actions>
-                <Button v-if="!loaded" variant="outline-neutral" @click="refresh">
+                <Button v-if="!loaded" variant="outline" @click="refresh">
                     {{ t('common.retry') }}
                 </Button>
                 <Button
@@ -109,20 +109,11 @@
                     >
                         {{ t('conversation.modelSetup.setDefault') }}
                     </Button>
-                    <Button
-                        variant="outline-neutral"
-                        :disabled="disabled"
-                        @click="emit('chooseModel')"
-                    >
+                    <Button variant="outline" :disabled="disabled" @click="emit('chooseModel')">
                         {{ t('conversation.modelSetup.chooseModel') }}
                     </Button>
                 </template>
-                <Button
-                    v-else
-                    variant="outline-neutral"
-                    :disabled="disabled"
-                    @click="emit('retry')"
-                >
+                <Button v-else variant="outline" :disabled="disabled" @click="emit('retry')">
                     {{ t('common.retry') }}
                 </Button>
             </template>

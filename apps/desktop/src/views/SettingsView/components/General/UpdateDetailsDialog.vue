@@ -184,7 +184,7 @@
                 >
                     <Button
                         v-if="hasUpdate"
-                        variant="outline-neutral"
+                        variant="outline"
                         class="inline-flex h-9 items-center justify-center px-4"
                         @click="$emit('close')"
                     >

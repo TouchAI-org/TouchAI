@@ -265,7 +265,7 @@
 
             <div v-if="mode === 'create'">
                 <label class="block text-sm font-medium text-text-primary">API Key</label>
-                <PasswordInput v-model="form.api_key" placeholder="sk-..." />
+                <PasswordInput v-model="form.api_key" placeholder="sk-..." class="mt-1.5" />
             </div>
 
             <div v-if="mode === 'create'" class="flex items-center">

@@ -83,16 +83,8 @@ vi.mock('@/platform/native', () => ({
     native: nativeMock,
 }));
 
-vi.mock('@components/AlertMessage.vue', () => ({
-    default: {
-        name: 'AlertMessageStub',
-        template: '<div />',
-        methods: {
-            success: alertMessageMock.success,
-            error: alertMessageMock.error,
-            warning: alertMessageMock.warning,
-        },
-    },
+vi.mock('@composables/useAlert', () => ({
+    useAlert: () => alertMessageMock,
 }));
 
 vi.mock('@components/CustomSelect.vue', () => ({

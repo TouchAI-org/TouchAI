@@ -36,7 +36,7 @@ export const Variants: Story = {
                 <div class="flex flex-wrap items-center gap-3">
                     <Button variant="strong">Strong</Button>
                     <Button variant="danger">Danger</Button>
-                    <Button variant="outline-neutral">Outline neutral</Button>
+                    <Button variant="outline">Outline neutral</Button>
                     <Button variant="ghost-neutral">Ghost neutral</Button>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">

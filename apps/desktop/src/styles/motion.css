@@ -582,6 +582,45 @@
     }
 }
 
+/* Channel 1 dampened horizontal shake (240ms +/-3px, zero vertical shift). */
+.t-shake-damp {
+    animation: t-shake-damp calc(240ms * var(--motion-duration-scale)) var(--ease-in-out) 1;
+}
+
+@keyframes t-shake-damp {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20% {
+        transform: translateX(-3px);
+    }
+    45% {
+        transform: translateX(3px);
+    }
+    70% {
+        transform: translateX(-1.5px);
+    }
+    88% {
+        transform: translateX(1px);
+    }
+}
+
+/* Channel 3 Undo circular countdown ring (pauses on hover/focus via sonner.css). */
+.t-undo-ring-progress {
+    stroke-dashoffset: 0;
+    animation: t-undo-ring 5000ms var(--ease-linear) forwards;
+}
+
+@keyframes t-undo-ring {
+    from {
+        stroke-dashoffset: 0;
+    }
+    to {
+        stroke-dashoffset: 50.265;
+    }
+}
+
 /* Preserve animationend for presence cleanup. Transitions stay immediate: a
    global nonzero duration also animates static visibility and rejects focus. */
 :root[data-reduced-motion] *,

@@ -155,7 +155,12 @@
 
             <div class="px-5 py-4" data-settings-search-target="provider-api-key">
                 <label class="block text-sm font-normal text-text-primary">API Key</label>
-                <PasswordInput v-model="form.api_key" placeholder="sk-..." @input="handleInput" />
+                <PasswordInput
+                    v-model="form.api_key"
+                    placeholder="sk-..."
+                    class="mt-1.5"
+                    @input="handleInput"
+                />
             </div>
         </div>
     </div>

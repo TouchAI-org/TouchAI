@@ -191,7 +191,7 @@
                     icon="mcp"
                 >
                     <template v-if="hasActiveFilters" #actions>
-                        <Button variant="outline-neutral" @click="resetFilters">
+                        <Button variant="outline" @click="resetFilters">
                             {{ t('common.clearFilters') }}
                         </Button>
                     </template>

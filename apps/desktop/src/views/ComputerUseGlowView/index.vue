@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Keycap } from '@components/ui/keycap';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
     import { I18nT } from 'vue-i18n';
 
@@ -87,7 +88,7 @@
             </I18nT>
             <span data-stop-hint>
                 {{ t('computerUse.feedback.press') }}
-                <kbd>Esc</kbd>
+                <Keycap size="sm">Esc</Keycap>
                 {{ t('computerUse.feedback.stop') }}
             </span>
         </div>

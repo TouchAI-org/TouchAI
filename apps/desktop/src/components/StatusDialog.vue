@@ -3,6 +3,7 @@
     import DialogShell from '@components/DialogShell.vue';
     import { Button } from '@components/ui/button';
     import DialogStatus from '@components/ui/dialog/DialogStatus.vue';
+    import { ProgressBar } from '@components/ui/progress-bar';
     import { computed } from 'vue';
 
     const props = withDefaults(
@@ -80,28 +81,17 @@
             </p>
             <slot />
 
-            <div v-if="progress !== undefined" class="mt-6 w-full">
-                <div
-                    class="h-2 w-full overflow-hidden rounded-full bg-surface-sunken"
-                    role="progressbar"
-                    :aria-label="message"
-                    :aria-valuenow="Math.round(progress)"
-                    :aria-valuemin="0"
-                    :aria-valuemax="100"
-                >
-                    <div
-                        class="t-progress h-full rounded-full bg-foreground"
-                        :style="{ width: `${progress}%` }"
-                    ></div>
-                </div>
-                <div class="mt-2 text-right text-caption font-medium text-text-secondary">
-                    {{ Math.round(progress) }}%
-                </div>
-            </div>
+            <ProgressBar
+                v-if="progress !== undefined"
+                :value="progress"
+                :label="message"
+                show-percentage
+                class="mt-6"
+            />
             <div v-if="actionLabel || cancelLabel" class="mt-6 flex w-full justify-center gap-2">
                 <Button
                     v-if="cancelLabel"
-                    variant="outline-neutral"
+                    variant="outline"
                     :disabled="actionDisabled"
                     data-testid="data-operation-cancel"
                     @click="emit('cancel')"

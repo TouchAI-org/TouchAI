@@ -1,8 +1,8 @@
 <script setup lang="ts">
-    import AlertMessage from '@components/AlertMessage.vue';
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
     import { Tooltip } from '@components/ui/tooltip';
+    import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -42,7 +42,7 @@
     const settingsStore = useSettingsStore();
     const { settings } = storeToRefs(settingsStore);
 
-    const alertMessage = ref<InstanceType<typeof AlertMessage> | null>(null);
+    const alertMessage = useAlert();
     const isSaving = ref(false);
     const isCapturing = ref(false);
     const displayShortcut = ref('');
@@ -79,14 +79,14 @@
         if (!captured) {
             if (!isMacPlatform() && event.metaKey) {
                 consumeShortcutCaptureEvent(event);
-                alertMessage.value?.warning(t('settings.general.winKeyUnsupported'), 3000);
+                alertMessage.warning(t('settings.general.winKeyUnsupported'), 3000);
             }
             return;
         }
 
         if (!hasCommandModifier(captured.shortcut)) {
             consumeShortcutCaptureEvent(event);
-            alertMessage.value?.warning(
+            alertMessage.warning(
                 t('settings.general.searchShortcuts.errors.modifierRequired'),
                 3000
             );
@@ -165,7 +165,7 @@
     const saveNewShortcut = async (newShortcut: string) => {
         if (isReservedGlobalShortcut(newShortcut)) {
             displayShortcut.value = formatShortcutForDisplay(settings.value.globalShortcut);
-            alertMessage.value?.warning(t('settings.general.globalShortcutReservedOnMac'), 4000);
+            alertMessage.warning(t('settings.general.globalShortcutReservedOnMac'), 4000);
             return;
         }
 
@@ -178,7 +178,7 @@
         );
         if (conflictActionId) {
             displayShortcut.value = formatShortcutForDisplay(settings.value.globalShortcut);
-            alertMessage.value?.error(
+            alertMessage.error(
                 t('settings.general.searchShortcuts.errors.duplicate', {
                     action: t(getSearchKeybindingDefinition(conflictActionId).labelKey),
                 }),
@@ -193,7 +193,7 @@
             await settingsStore.updateGlobalShortcut(newShortcut);
             shortcutRegistrationFailed.value = false;
             displayShortcut.value = formatShortcutForDisplay(newShortcut);
-            alertMessage.value?.success(t('settings.general.shortcutSaved'), 3000);
+            alertMessage.success(t('settings.general.shortcutSaved'), 3000);
         } catch (error) {
             log.error('Failed to save shortcut:', error);
             const errorMessage =
@@ -204,7 +204,7 @@
                 title: t('notification.shortcutRegistrationFailed.title'),
                 body: errorMessage,
             });
-            alertMessage.value?.error(errorMessage, 4000);
+            alertMessage.error(errorMessage, 4000);
             displayShortcut.value = formatShortcutForDisplay(settings.value.globalShortcut);
             // A rejected save does not mean the shortcut that remained active is
             // unregistered. Re-read the native status instead of conflating the two.
@@ -257,7 +257,7 @@
             await refreshShortcutRegistrationStatus();
         } catch (error) {
             log.error('Failed to load settings:', error);
-            alertMessage.value?.error(t('settings.general.loadSettingsFailed'), 3000);
+            alertMessage.error(t('settings.general.loadSettingsFailed'), 3000);
         }
     };
 
@@ -269,8 +269,6 @@
 </script>
 
 <template>
-    <AlertMessage ref="alertMessage" />
-
     <div data-testid="settings-general-shortcut-section">
         <div
             data-testid="settings-general-card-shortcut"

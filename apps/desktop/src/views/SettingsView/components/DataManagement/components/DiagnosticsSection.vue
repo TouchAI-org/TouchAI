@@ -157,7 +157,7 @@
                 :label="t('settings.diagnostics.exportBundle')"
             >
                 <Button
-                    variant="outline-neutral"
+                    variant="outline"
                     class="ml-auto"
                     data-testid="settings-diagnostics-export"
                     :disabled="exporting"

@@ -1,10 +1,10 @@
 ﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
     import MotionContent from '@components/MotionContent.vue';
     import { Button } from '@components/ui/button';
+    import { useAlert } from '@composables/useAlert';
     import { useContextMenu } from '@composables/useContextMenu.ts';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -28,7 +28,7 @@
     import McpServerList from './components/McpServerList.vue';
     import McpToolList from './components/McpToolList.vue';
     import McpToolLogViewer from './components/McpToolLogViewer.vue';
-    const alertMessage = ref<InstanceType<typeof AlertMessage> | null>(null);
+    const alertMessage = useAlert();
     const {
         handleResizeKeyDown,
         handleResizePointerDown,
@@ -85,10 +85,7 @@
             await mcpStore.initialize();
         } catch (error) {
             log.error('[McpToolsView] Failed to initialize MCP store:', error);
-            alertMessage.value?.error(
-                getErrorMessage(error, t('settings.mcp.messages.loadFailed')),
-                6000
-            );
+            alertMessage.error(getErrorMessage(error, t('settings.mcp.messages.loadFailed')), 6000);
         }
     };
 
@@ -196,7 +193,7 @@
                     await mcp.connectServer(newServer.id);
                 } catch (error) {
                     log.error('Failed to auto-connect new server:', error);
-                    alertMessage.value?.error(
+                    alertMessage.error(
                         t('settings.mcp.messages.autoConnectFailed', {
                             error: getErrorMessage(error),
                         }),
@@ -206,7 +203,7 @@
                 }
             }
         } else {
-            alertMessage.value?.success(t('settings.mcp.messages.configUpdated'), 3000);
+            alertMessage.success(t('settings.mcp.messages.configUpdated'), 3000);
         }
     };
 
@@ -216,15 +213,15 @@
 
     const handleServerDeleted = () => {
         selectedServer.value = null;
-        alertMessage.value?.success(t('settings.mcp.messages.serverDeleted'), 3000);
+        alertMessage.success(t('settings.mcp.messages.serverDeleted'), 3000);
         serverListRef.value?.loadServers();
     };
 
     const handleShowAlert = (message: string, type: 'error' | 'success') => {
         if (type === 'error') {
-            alertMessage.value?.error(message, 6000);
+            alertMessage.error(message, 6000);
         } else {
-            alertMessage.value?.success(message, 3000);
+            alertMessage.success(message, 3000);
         }
     };
 
@@ -250,7 +247,7 @@
                     await mcp.connectServer(server.id);
                 } catch (error) {
                     log.error('Failed to connect server:', error);
-                    alertMessage.value?.error(
+                    alertMessage.error(
                         t('settings.mcp.messages.connectFailed', {
                             error: getErrorMessage(error),
                         }),
@@ -265,10 +262,7 @@
                         await mcp.disconnectServer(serverId);
                     } catch (error) {
                         log.error('Failed to disconnect server:', error);
-                        alertMessage.value?.error(
-                            t('settings.mcp.messages.disconnectFailed'),
-                            3000
-                        );
+                        alertMessage.error(t('settings.mcp.messages.disconnectFailed'), 3000);
                         togglingServers.value.delete(serverId);
                     }
                 } else {
@@ -284,17 +278,14 @@
                         }
                     } catch (error) {
                         log.error('Failed to update server:', error);
-                        alertMessage.value?.error(
-                            t('settings.mcp.messages.updateStatusFailed'),
-                            3000
-                        );
+                        alertMessage.error(t('settings.mcp.messages.updateStatusFailed'), 3000);
                     }
                     togglingServers.value.delete(serverId);
                 }
             }
         } catch (error) {
             log.error('Failed to toggle server:', error);
-            alertMessage.value?.error(t('settings.mcp.messages.toggleStatusFailed'), 3000);
+            alertMessage.error(t('settings.mcp.messages.toggleStatusFailed'), 3000);
             togglingServers.value.delete(serverId);
         }
     };
@@ -354,12 +345,12 @@
                 selectedServer.value = null;
             }
 
-            alertMessage.value?.success(t('settings.mcp.messages.serverDeleted'), 3000);
+            alertMessage.success(t('settings.mcp.messages.serverDeleted'), 3000);
             await mcpStore.loadServers();
             serverListRef.value?.loadServers();
         } catch (error) {
             log.error('Failed to delete server:', error);
-            alertMessage.value?.error(t('settings.mcp.messages.deleteFailed'), 3000);
+            alertMessage.error(t('settings.mcp.messages.deleteFailed'), 3000);
         }
     };
 
@@ -373,8 +364,6 @@
 </script>
 
 <template>
-    <AlertMessage ref="alertMessage" />
-
     <div class="flex h-full bg-settings-surface">
         <!-- 左侧面板：服务器列表 -->
         <!-- 保留列表实例，让空状态按钮复用现有的新建流程。 -->

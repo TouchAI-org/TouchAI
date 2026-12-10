@@ -115,7 +115,7 @@
             />
             <div class="mt-6 flex justify-center gap-2">
                 <AlertDialogCancel as-child @click.capture="handleCancel">
-                    <Button variant="outline-neutral">
+                    <Button variant="outline">
                         {{ cancelText || t('common.cancel') }}
                     </Button>
                 </AlertDialogCancel>

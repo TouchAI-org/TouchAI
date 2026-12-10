@@ -99,7 +99,7 @@
                 {{ t('settings.privacyFilter.records.details.loadFailed') }}
             </p>
             <Button
-                variant="outline-neutral"
+                variant="outline"
                 data-testid="privacy-protection-details-retry"
                 @click="refresh"
             >

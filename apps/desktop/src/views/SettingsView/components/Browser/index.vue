@@ -728,10 +728,7 @@
                             :description="t('settings.browser.blockedDomains.empty')"
                         >
                             <template v-if="draft.enabled" #actions>
-                                <Button
-                                    variant="outline-neutral"
-                                    @click="addingBlockedDomain = true"
-                                >
+                                <Button variant="outline" @click="addingBlockedDomain = true">
                                     {{ t('settings.browser.addDomainButton') }}
                                 </Button>
                             </template>
@@ -799,10 +796,7 @@
                             :description="t('settings.browser.allowedDomains.empty')"
                         >
                             <template v-if="draft.enabled" #actions>
-                                <Button
-                                    variant="outline-neutral"
-                                    @click="addingAllowedDomain = true"
-                                >
+                                <Button variant="outline" @click="addingAllowedDomain = true">
                                     {{ t('settings.browser.addDomainButton') }}
                                 </Button>
                             </template>

@@ -319,7 +319,7 @@
                     {{ t('settings.ai.noMatchingModelsDescription', { query: searchQuery }) }}
                 </template>
                 <template #actions>
-                    <Button variant="outline-neutral" @click="searchQuery = ''">
+                    <Button variant="outline" @click="searchQuery = ''">
                         {{ t('common.clearSearch') }}
                     </Button>
                 </template>
@@ -353,7 +353,7 @@
                         refreshing ? t('settings.ai.fetchingModels') : t('settings.ai.fetchModels')
                     }}
                 </Button>
-                <Button variant="outline-neutral" @click="startCreate">
+                <Button variant="outline" @click="startCreate">
                     {{ t('settings.ai.addManually') }}
                 </Button>
             </template>

@@ -59,7 +59,7 @@
             </div>
             <div class="ml-auto flex shrink-0 items-center gap-2">
                 <Button
-                    variant="outline-neutral"
+                    variant="outline"
                     :data-testid="props.cancelTestId"
                     :disabled="props.cancelDisabled"
                     @click="emit('close')"

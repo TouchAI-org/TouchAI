@@ -181,7 +181,7 @@
                 </Button>
                 <Button
                     v-else-if="status === 'connected'"
-                    variant="outline-neutral"
+                    variant="outline"
                     :disabled="isDisconnecting"
                     :class="[
                         'flex items-center gap-2',

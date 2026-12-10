@@ -1,8 +1,8 @@
 ﻿<script setup lang="ts">
-    import AlertMessage from '@components/AlertMessage.vue';
     import CustomSelect from '@components/CustomSelect.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Switch } from '@components/ui/switch';
+    import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -90,7 +90,7 @@
     }));
 
     const pendingLanguage = ref<AppLocale>(settings.value.language);
-    const alertMessage = ref<InstanceType<typeof AlertMessage> | null>(null);
+    const alertMessage = useAlert();
     const updateSettingsSection = ref<InstanceType<typeof UpdateSettingsSection> | null>(null);
 
     async function checkAndOpenUpdates() {
@@ -113,7 +113,7 @@
             await settingsStore.refreshStartOnBoot();
         } catch (error) {
             log.error('Failed to load settings:', error);
-            alertMessage.value?.error(t('settings.general.loadSettingsFailed'), 3000);
+            alertMessage.error(t('settings.general.loadSettingsFailed'), 3000);
         }
     };
 
@@ -122,7 +122,7 @@
             await settingsStore.updateStartOnBoot(settings.value.startOnBoot);
         } catch (error) {
             log.error('Failed to save start_on_boot setting:', error);
-            alertMessage.value?.error(t('settings.general.saveStartOnBootFailed'), 3000);
+            alertMessage.error(t('settings.general.saveStartOnBootFailed'), 3000);
         }
     };
 
@@ -131,17 +131,17 @@
             await settingsStore.updateStartMinimized(settings.value.startMinimized);
         } catch (error) {
             log.error('Failed to save start_minimized setting:', error);
-            alertMessage.value?.error(t('settings.general.saveSettingsFailed'), 3000);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
         }
     };
 
     const saveOutputScrollBehavior = async () => {
         try {
             await settingsStore.updateOutputScrollBehavior(settings.value.outputScrollBehavior);
-            alertMessage.value?.success(t('common.saved'), 2000);
+            alertMessage.success(t('common.saved'), 2000);
         } catch (error) {
             log.error('Failed to save output_scroll_behavior setting:', error);
-            alertMessage.value?.error(t('settings.general.saveSettingsFailed'), 3000);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
         }
     };
 
@@ -168,10 +168,10 @@
                 'search.submit.queue': shortcut,
                 'search.submit.priority': priorityShortcut,
             });
-            alertMessage.value?.success(t('common.saved'), 2000);
+            alertMessage.success(t('common.saved'), 2000);
         } catch (error) {
             log.error('Failed to save send shortcut:', error);
-            alertMessage.value?.error(t('settings.general.saveSettingsFailed'), 3000);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
         } finally {
             isSavingSendShortcut.value = false;
         }
@@ -181,10 +181,10 @@
         try {
             await settingsStore.updateSearchWindowSizePreset(preset);
 
-            alertMessage.value?.success(t('settings.general.searchWindowSizeUpdated'), 2000);
+            alertMessage.success(t('settings.general.searchWindowSizeUpdated'), 2000);
         } catch (error) {
             log.error('Failed to save search window size preset:', error);
-            alertMessage.value?.error(t('settings.general.saveSearchWindowSizeFailed'), 3000);
+            alertMessage.error(t('settings.general.saveSearchWindowSizeFailed'), 3000);
         }
     };
 
@@ -192,10 +192,10 @@
         try {
             await settingsStore.updateLanguage(language);
             pendingLanguage.value = settings.value.language;
-            alertMessage.value?.success(t('common.saved'), 2000);
+            alertMessage.success(t('common.saved'), 2000);
         } catch (error) {
             log.error('Failed to save language setting:', error);
-            alertMessage.value?.error(t('settings.general.saveLanguageFailed'), 3000);
+            alertMessage.error(t('settings.general.saveLanguageFailed'), 3000);
             pendingLanguage.value = settings.value.language;
         }
     };
@@ -206,8 +206,6 @@
 </script>
 
 <template>
-    <AlertMessage ref="alertMessage" />
-
     <div class="settings-page" data-testid="settings-general-section">
         <div data-testid="settings-general-layout" class="settings-section-stack">
             <header class="settings-page-header flex flex-wrap items-center justify-between gap-3">

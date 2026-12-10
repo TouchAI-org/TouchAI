@@ -1,8 +1,8 @@
 <script setup lang="ts">
-    import AlertMessage from '@components/AlertMessage.vue';
     import CustomSelect from '@components/CustomSelect.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Switch } from '@components/ui/switch';
+    import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
     import { computed, ref } from 'vue';
 
@@ -14,7 +14,7 @@
     const store = useSettingsStore();
     const { animationSpeed, automaticallyReduceMotion } = storeToRefs(store);
     const saving = ref(false);
-    const alert = ref<InstanceType<typeof AlertMessage> | null>(null);
+    const alert = useAlert();
     const speedOptions = computed(() =>
         (Object.keys(ANIMATION_SPEEDS) as AnimationSpeed[]).map((value) => ({
             value,
@@ -29,7 +29,7 @@
             await update();
         } catch (error) {
             log.error('Failed to save motion preference:', error);
-            alert.value?.error(t('settings.general.saveSettingsFailed'), 3000);
+            alert.error(t('settings.general.saveSettingsFailed'), 3000);
         } finally {
             saving.value = false;
         }
@@ -37,7 +37,6 @@
 </script>
 
 <template>
-    <AlertMessage ref="alert" />
     <section class="space-y-4" data-testid="settings-motion-section">
         <h2 class="settings-section-title">{{ t('settings.general.motion.title') }}</h2>
         <div class="settings-row-group divide-y divide-border/70">

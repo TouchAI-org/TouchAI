@@ -375,7 +375,6 @@
                                 variant="filled"
                                 :input-test-id="`search-${id}-api-key-input`"
                                 :placeholder="keyPlaceholder"
-                                class="!mt-0"
                                 input-class="h-9 py-0 pr-10 text-xs"
                             />
                         </div>

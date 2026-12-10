@@ -349,9 +349,7 @@
                                     @click="handleSkip"
                                 >
                                     {{ props.skipLabel || t('askUser.questions.skip') }}
-                                    <kbd class="font-serif text-xs font-normal" aria-hidden="true">
-                                        Esc
-                                    </kbd>
+                                    <Keycap tone="subtle" size="sm" aria-hidden="true">Esc</Keycap>
                                 </Button>
                             </motion.div>
 
@@ -398,6 +396,7 @@
 
     import { Button } from '@/components/ui/button';
     import { CodeSurface } from '@/components/ui/code-surface';
+    import { Keycap } from '@/components/ui/keycap';
     import { t } from '@/i18n';
 
     import { useProximityHover } from './composables/useProximityHover';

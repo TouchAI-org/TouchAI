@@ -149,7 +149,7 @@
                     icon="document-text"
                 >
                     <template v-if="hasActiveFilters" #actions>
-                        <Button variant="outline-neutral" @click="resetFilters">
+                        <Button variant="outline" @click="resetFilters">
                             {{ t('common.clearFilters') }}
                         </Button>
                     </template>
@@ -174,7 +174,7 @@
                 />
 
                 <div v-if="hasMore" class="pt-2 text-center">
-                    <Button variant="outline-neutral" :disabled="loadingMore" @click="loadMore">
+                    <Button variant="outline" :disabled="loadingMore" @click="loadMore">
                         {{ loadingMore ? t('common.loading') : t('common.loadMore') }}
                     </Button>
                 </div>

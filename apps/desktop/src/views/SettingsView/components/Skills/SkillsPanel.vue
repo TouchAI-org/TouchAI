@@ -394,7 +394,7 @@
                         />
                         <div v-if="contentError" class="space-y-3" role="alert">
                             <p class="text-sm text-text-danger">{{ contentError }}</p>
-                            <Button variant="outline-neutral" @click="loadContent(true)">
+                            <Button variant="outline" @click="loadContent(true)">
                                 {{ t('skills.retry') }}
                             </Button>
                         </div>

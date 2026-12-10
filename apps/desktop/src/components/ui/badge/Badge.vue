@@ -18,9 +18,9 @@
             variant: {
                 toggle: 'rounded-xs px-1.5 py-0.5 text-xs font-medium transition-colors',
                 tag: 'inline-flex min-w-0 items-center rounded-xs text-center font-medium break-words whitespace-normal',
-                source: 'inline-flex min-w-max items-center rounded-xs border border-badge-border bg-badge-surface px-1 py-0.5 font-serif text-3xs leading-normal whitespace-nowrap text-badge-foreground shadow-sm',
+                source: 'hairline inline-flex min-w-max items-center rounded-xs bg-badge-surface px-1 py-0.5 text-3xs leading-normal whitespace-nowrap text-badge-foreground shadow-none',
                 shortcut:
-                    'inline-flex h-5 shrink-0 items-center justify-center rounded-xs px-1.5 font-serif text-dense font-normal leading-normal whitespace-nowrap',
+                    'inline-flex h-5 shrink-0 items-center justify-center rounded-xs px-1.5 font-mono text-dense font-normal leading-normal whitespace-nowrap tabular-nums',
                 option: 'inline-flex size-6 shrink-0 items-center justify-center rounded-xs font-serif text-xs font-medium leading-normal',
                 input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control pr-1.5 pl-2.5 font-serif text-base font-normal leading-normal whitespace-nowrap',
             },

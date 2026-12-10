@@ -552,11 +552,7 @@
                 :title="t('settings.privacyFilter.records.noMatches')"
             >
                 <template v-if="hasActiveFilters" #actions>
-                    <Button
-                        variant="outline-neutral"
-                        :disabled="disabled || loading"
-                        @click="resetFilters"
-                    >
+                    <Button variant="outline" :disabled="disabled || loading" @click="resetFilters">
                         {{ t('settings.privacyFilter.records.filter.reset') }}
                     </Button>
                 </template>
@@ -696,7 +692,7 @@
         </div>
         <div v-if="visibleLimit < filteredRecords.length" class="flex justify-center">
             <Button
-                variant="outline-neutral"
+                variant="outline"
                 data-testid="privacy-protection-records-more"
                 :disabled="disabled"
                 @click="showMore"
