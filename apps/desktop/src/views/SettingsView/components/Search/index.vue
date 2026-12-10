@@ -564,7 +564,7 @@
 
                 <section class="mt-10 space-y-4">
                     <h2 class="settings-section-title">{{ t('settings.search.section.basic') }}</h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-hairline">
                         <SettingsRow
                             v-if="draft.routingStrategy === 'manual'"
                             data-settings-search-target="search-default-provider"
@@ -594,7 +594,7 @@
                                 type="number"
                                 min="0"
                                 :placeholder="t('settings.search.maxResults.placeholder')"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 :disabled="!toolEnabled"
                                 @update:model-value="draft.maxResults = $event ? Number($event) : 0"
                             />
@@ -613,7 +613,7 @@
                                 min="1000"
                                 max="300000"
                                 step="1000"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 :disabled="!toolEnabled"
                             />
                         </SettingsRow>

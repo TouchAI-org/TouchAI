@@ -7,7 +7,16 @@
     import { Badge } from '@components/ui/badge';
     import { Button } from '@components/ui/button';
     import { SearchField } from '@components/ui/search-field';
+    import { Skeleton } from '@components/ui/skeleton';
     import { Switch } from '@components/ui/switch';
+    import {
+        Table,
+        TableBody,
+        TableCell,
+        TableHead,
+        TableHeader,
+        TableRow,
+    } from '@components/ui/table';
     import { useListFilter } from '@composables/useListFilter';
     import { computed, onMounted, ref } from 'vue';
 
@@ -122,39 +131,45 @@
             <div class="mb-4 flex items-center justify-between gap-4">
                 <!-- 筛选标签 -->
                 <div class="flex gap-2">
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         :class="[
-                            'rounded-control px-3 py-1.5 text-sm transition-colors',
+                            'text-sm font-normal',
                             filterStatus === 'all'
-                                ? 'bg-surface-selected text-text-heading'
-                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading enabled:hover:bg-surface-selected'
+                                : 'text-text-secondary',
                         ]"
                         @click="filterStatus = 'all'"
                     >
                         {{ t('common.all') }}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         :class="[
-                            'rounded-control px-3 py-1.5 text-sm transition-colors',
+                            'text-sm font-normal',
                             filterStatus === 'enabled'
-                                ? 'bg-surface-selected text-text-heading'
-                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading enabled:hover:bg-surface-selected'
+                                : 'text-text-secondary',
                         ]"
                         @click="filterStatus = 'enabled'"
                     >
                         {{ t('common.enabled') }}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         :class="[
-                            'rounded-control px-3 py-1.5 text-sm transition-colors',
+                            'text-sm font-normal',
                             filterStatus === 'disabled'
-                                ? 'bg-surface-selected text-text-heading'
-                                : 'bg-transparent text-text-secondary hover:bg-surface-hover',
+                                ? 'bg-surface-selected text-text-heading enabled:hover:bg-surface-selected'
+                                : 'text-text-secondary',
                         ]"
                         @click="filterStatus = 'disabled'"
                     >
                         {{ t('common.disabled') }}
-                    </button>
+                    </Button>
                 </div>
 
                 <!-- 搜索框 -->
@@ -170,11 +185,7 @@
             </div>
 
             <div v-if="loading" class="space-y-3">
-                <div
-                    v-for="i in 3"
-                    :key="i"
-                    class="h-24 animate-pulse rounded-card bg-surface-sunken"
-                />
+                <Skeleton v-for="i in 3" :key="i" shape="card" />
             </div>
 
             <div v-else-if="filteredTools.length === 0">
@@ -270,54 +281,45 @@
                                         v-else
                                         class="overflow-hidden rounded-card border border-border bg-surface-raised"
                                     >
-                                        <table class="min-w-full">
-                                            <thead class="bg-surface-sunken">
-                                                <tr>
-                                                    <th
-                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
-                                                    >
+                                        <Table class="min-w-full">
+                                            <TableHeader class="bg-surface-sunken">
+                                                <TableRow class="hover:bg-transparent">
+                                                    <TableHead class="text-xs text-text-primary">
                                                         {{ t('settings.mcp.tools.parameterName') }}
-                                                    </th>
-                                                    <th
-                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
-                                                    >
+                                                    </TableHead>
+                                                    <TableHead class="text-xs text-text-primary">
                                                         {{ t('common.type') }}
-                                                    </th>
-                                                    <th
-                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
-                                                    >
+                                                    </TableHead>
+                                                    <TableHead class="text-xs text-text-primary">
                                                         {{ t('settings.mcp.tools.required') }}
-                                                    </th>
-                                                    <th
-                                                        class="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-primary"
-                                                    >
+                                                    </TableHead>
+                                                    <TableHead class="text-xs text-text-primary">
                                                         {{ t('common.description') }}
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                <TableRow
                                                     v-for="(prop, propName) in getSchemaProperties(
                                                         getToolSchema(tool.id)
                                                     )"
                                                     :key="propName"
-                                                    class="hairline-b last:border-0"
                                                 >
-                                                    <td
-                                                        class="px-3 py-2 font-mono text-xs break-all text-text-heading"
+                                                    <TableCell
+                                                        class="py-2 font-mono text-xs break-all text-text-heading"
                                                         data-no-i18n="true"
                                                         translate="no"
                                                     >
                                                         {{ propName }}
-                                                    </td>
-                                                    <td
-                                                        class="px-3 py-2 font-mono text-xs break-all text-text-secondary"
+                                                    </TableCell>
+                                                    <TableCell
+                                                        class="py-2 font-mono text-xs break-all text-text-secondary"
                                                         data-no-i18n="true"
                                                         translate="no"
                                                     >
                                                         {{ getPropertyType(prop) }}
-                                                    </td>
-                                                    <td class="px-3 py-2 text-xs">
+                                                    </TableCell>
+                                                    <TableCell class="py-2 text-xs">
                                                         <Badge
                                                             v-if="
                                                                 isRequired(
@@ -334,17 +336,17 @@
                                                         <span v-else class="text-text-tertiary">
                                                             {{ t('common.no') }}
                                                         </span>
-                                                    </td>
-                                                    <td
-                                                        class="px-3 py-2 text-xs break-words text-text-secondary"
+                                                    </TableCell>
+                                                    <TableCell
+                                                        class="py-2 text-xs break-words text-text-secondary"
                                                         data-no-i18n="true"
                                                         translate="no"
                                                     >
                                                         {{ prop.description || '-' }}
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
+                                                    </TableCell>
+                                                </TableRow>
+                                            </TableBody>
+                                        </Table>
                                     </div>
                                 </template>
                                 <pre

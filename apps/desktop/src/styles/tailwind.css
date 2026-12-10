@@ -54,6 +54,10 @@
     z-index: var(--z-lightbox);
 }
 
+@utility max-h-dialog {
+    max-height: calc(100dvh - calc(var(--spacing) * 16));
+}
+
 /* 全局基础样式 */
 @layer base {
     * {
@@ -532,6 +536,16 @@
     .settings-row-group {
         @apply overflow-hidden rounded-card bg-surface-raised shadow-none;
         border: var(--stroke-hairline) solid var(--color-hairline);
+    }
+
+    .settings-shortcut-row {
+        @apply grid min-w-0 gap-4 px-5 py-4 sm:items-center;
+    }
+
+    @media (min-width: 40rem) {
+        .settings-shortcut-row {
+            grid-template-columns: minmax(0, 1fr) 360px;
+        }
     }
 
     .settings-side-panel {

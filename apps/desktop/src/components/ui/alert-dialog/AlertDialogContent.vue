@@ -62,7 +62,7 @@
                      * scroll container has to live at this level.
                      */
                     inSettingsShell ? 'absolute' : 'fixed',
-                    'pointer-events-auto inset-x-0 top-1/2 z-modal mx-auto grid max-h-[calc(100dvh-4rem)] w-full max-w-md -translate-y-1/2 overflow-y-auto',
+                    'pointer-events-auto inset-x-0 top-1/2 z-modal mx-auto grid max-h-dialog w-full max-w-md -translate-y-1/2 overflow-y-auto',
                     'hairline rounded-panel bg-popover p-6 text-popover-foreground shadow-popover',
                     't-modal',
                     props.class

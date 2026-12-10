@@ -1,9 +1,9 @@
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { Button } from '@components/ui/button';
     import { Dialog, DialogContent, DialogTitle } from '@components/ui/dialog';
+    import { IconTile } from '@components/ui/icon-tile';
     import { ProgressBar } from '@components/ui/progress-bar';
     import { computed } from 'vue';
 
@@ -104,12 +104,7 @@
             :aria-describedby="undefined"
         >
             <header class="flex shrink-0 flex-col items-center px-7 pt-8 pb-7 text-center">
-                <div
-                    class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-sunken text-text-secondary"
-                    aria-hidden="true"
-                >
-                    <AppIcon name="refresh" class="h-5 w-5" />
-                </div>
+                <IconTile icon="refresh" size="lg" tone="muted" shape="circle" class="mb-4" />
                 <DialogTitle class="text-lg leading-7 font-medium text-text-heading">
                     {{ title }}
                 </DialogTitle>

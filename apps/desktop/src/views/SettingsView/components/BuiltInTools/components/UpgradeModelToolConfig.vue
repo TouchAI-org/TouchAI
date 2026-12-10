@@ -512,11 +512,11 @@
                                     : 'cursor-grab active:cursor-grabbing'
                             "
                         >
-                            <span class="grid grid-cols-2 gap-[2px]">
+                            <span class="grid grid-cols-2 gap-0.5">
                                 <span
                                     v-for="dot in 6"
                                     :key="dot"
-                                    class="h-[3px] w-[3px] rounded-full bg-current"
+                                    class="size-0.75 rounded-full bg-current"
                                 />
                             </span>
                         </button>

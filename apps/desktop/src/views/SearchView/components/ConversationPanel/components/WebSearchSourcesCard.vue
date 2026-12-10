@@ -70,8 +70,8 @@
                             :style="{ animationDelay: `${(skeletonIndex - 1) * 0.12}s` }"
                         >
                             <span class="web-search-sources__skeleton-lines">
-                                <span class="web-search-sources__skeleton-bar w-[88%]"></span>
-                                <span class="web-search-sources__skeleton-bar w-[58%]"></span>
+                                <span class="web-search-sources__skeleton-bar w-11/12"></span>
+                                <span class="web-search-sources__skeleton-bar w-7/12"></span>
                             </span>
                             <span class="web-search-sources__card-meta">
                                 <span

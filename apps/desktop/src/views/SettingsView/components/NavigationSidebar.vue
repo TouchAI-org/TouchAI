@@ -426,7 +426,7 @@
         >
             <span
                 :class="[
-                    'settings-sidebar-label settings-sidebar-brand-label text-[18px] font-medium tracking-normal text-text-heading',
+                    'settings-sidebar-label settings-sidebar-brand-label text-lg font-medium tracking-normal text-text-heading',
                     isLabelVisible
                         ? 'settings-sidebar-label--visible'
                         : 'settings-sidebar-label--hidden',
@@ -491,7 +491,7 @@
                     <AppIcon
                         :name="item.icon"
                         :class="[
-                            'h-[17px] w-[17px] shrink-0 transition-colors',
+                            'size-4 shrink-0 transition-colors',
                             activeSection === item.id
                                 ? 'text-text-heading'
                                 : 'text-text-secondary group-hover:text-text-heading',
@@ -527,10 +527,7 @@
                         ]"
                         @click="openExternalLink(repositoryLinks.url)"
                     >
-                        <AppIcon
-                            name="github"
-                            :class="isCollapsed ? 'h-[17px] w-[17px]' : 'h-3.5 w-3.5'"
-                        />
+                        <AppIcon name="github" :class="isCollapsed ? 'size-4' : 'h-3.5 w-3.5'" />
                     </button>
                 </Tooltip>
                 <Tooltip as-child :text="t('settings.sidebar.feedback')">
@@ -562,7 +559,7 @@
             :aria-valuenow="sidebarWidth"
             :aria-expanded="!isTargetCollapsed"
             tabindex="0"
-            class="absolute top-0 right-[-3px] z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-surface-hover"
+            class="settings-side-panel-resizer z-10"
             @keydown="handleResizeKeyDown"
             @pointerdown="handleResizePointerDown"
         />

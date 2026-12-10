@@ -80,7 +80,7 @@
         :aria-label="t('settings.sidebar.searchPlaceholder')"
         @click="focusInput"
     >
-        <AppIcon name="search" class="h-[17px] w-[17px]" />
+        <AppIcon name="search" class="size-4" />
     </button>
 
     <div

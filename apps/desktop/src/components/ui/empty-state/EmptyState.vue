@@ -5,8 +5,8 @@
         name: 'UiEmptyState',
     });
 
-    import AppIcon from '@components/AppIcon.vue';
     import type { AppIconName } from '@components/appIconMap';
+    import { IconTile, type IconTileTone } from '@components/ui/icon-tile';
     import type { HTMLAttributes } from 'vue';
     import { computed } from 'vue';
 
@@ -61,15 +61,10 @@
         }
     });
 
-    const iconShellClass = computed(() => {
-        const tone =
-            props.type === 'error'
-                ? 'bg-status-danger-surface text-status-danger'
-                : props.type === 'offline' || props.type === 'permission'
-                  ? 'bg-status-warning-surface text-status-warning'
-                  : 'bg-surface-sunken text-text-heading';
-        const box = isInline.value ? 'size-8 rounded-control' : 'size-12 rounded-panel';
-        return cn('flex shrink-0 items-center justify-center', box, tone);
+    const iconTone = computed<IconTileTone>(() => {
+        if (props.type === 'error') return 'danger';
+        if (props.type === 'offline' || props.type === 'permission') return 'warning';
+        return 'neutral';
     });
 </script>
 
@@ -82,9 +77,7 @@
         :data-empty-size="size"
         :class="cn(containerClass, props.class)"
     >
-        <span :class="iconShellClass" aria-hidden="true">
-            <AppIcon :name="resolvedIcon" :class="isInline ? 'size-4' : 'size-5'" />
-        </span>
+        <IconTile :icon="resolvedIcon" :size="isInline ? 'sm' : 'lg'" :tone="iconTone" />
 
         <div v-if="isInline" class="min-w-0 flex-1">
             <p class="max-w-full text-compact font-medium break-words text-text-heading">

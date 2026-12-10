@@ -7,6 +7,7 @@
 
     import AppIcon from '@components/AppIcon.vue';
     import MotionList from '@components/MotionList.vue';
+    import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { toRaw, watch } from 'vue';
 
@@ -118,12 +119,14 @@
             <label class="block text-sm font-medium text-text-primary">
                 {{ title }}
             </label>
-            <button
-                class="text-text-tertiary transition-colors hover:text-text-primary"
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                class="text-text-tertiary enabled:hover:text-text-primary"
                 @click="add"
             >
                 <AppIcon name="plus" class="h-5 w-5" />
-            </button>
+            </Button>
         </div>
         <MotionList v-slot="{ item: row, index }" :items="rows" :item-key="rowKey">
             <div class="flex gap-2">
@@ -146,12 +149,14 @@
                     @input="updateValue(index, ($event.target as HTMLInputElement).value)"
                     @blur="emit('blur')"
                 />
-                <button
-                    class="text-text-tertiary transition-colors hover:text-status-danger"
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    class="self-center text-text-tertiary enabled:hover:text-status-danger"
                     @click="remove(index)"
                 >
                     <AppIcon name="x" class="h-5 w-5" />
-                </button>
+                </Button>
             </div>
         </MotionList>
     </div>

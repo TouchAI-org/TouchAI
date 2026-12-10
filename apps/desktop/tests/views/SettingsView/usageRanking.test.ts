@@ -139,7 +139,7 @@ describe('user reviews a usage ranking', () => {
         const wrapper = mountRanking({ items: [], loading: true });
 
         expect(wrapper.text()).not.toContain('暂无数据');
-        expect(wrapper.html()).toContain('animate-pulse');
+        expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true);
     });
 
     it('user gets session context without a redundant tooltip on the visible ranking row', () => {

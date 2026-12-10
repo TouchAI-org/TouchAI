@@ -387,6 +387,50 @@ describe('user validates design-system contracts with the unified CLI', () => {
         expect(report.i18nCopyAudit.length).toBeGreaterThan(0);
     });
 
+    it('user given PascalCase UI primitives when running design check then sees zero raw-element false positives while raw HTML tags fail', () => {
+        const cleanDir = createFixtureProject({
+            'apps/desktop/src/views/DemoView/CleanPrimitives.vue': [
+                '<template>',
+                '    <div>',
+                '        <Button>Save</Button>',
+                '        <Input />',
+                '        <Select />',
+                '        <Table />',
+                '    </div>',
+                '</template>',
+                '',
+            ].join('\n'),
+        });
+
+        const cleanResult = runCli(['check', '--root', cleanDir, '--json']);
+        expect(cleanResult.status).toBe(0);
+        const cleanPayload = JSON.parse(cleanResult.stdout);
+        expect(
+            cleanPayload.errors.some((e: { ruleId: string }) => e.ruleId === 'DS-RAW-ELEMENT')
+        ).toBe(false);
+
+        const rawDir = createFixtureProject({
+            'apps/desktop/src/views/DemoView/RawTags.vue': [
+                '<template>',
+                '    <div>',
+                '        <button>Save</button>',
+                '        <input />',
+                '        <table />',
+                '    </div>',
+                '</template>',
+                '',
+            ].join('\n'),
+        });
+
+        const rawResult = runCli(['check', '--root', rawDir, '--json']);
+        expect(rawResult.status).toBe(2);
+        const rawPayload = JSON.parse(rawResult.stdout);
+        const rawErrors = rawPayload.errors.filter(
+            (e: { ruleId: string }) => e.ruleId === 'DS-RAW-ELEMENT'
+        );
+        expect(rawErrors).toHaveLength(3);
+    });
+
     it('user running design check on the TouchAI repository passes against the locked Phase 0 baseline', () => {
         const result = runCli(['check', '--json']);
         expect(result.status).toBe(0);

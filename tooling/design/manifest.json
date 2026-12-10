@@ -30,6 +30,10 @@
         "core": [
             "^hairline(?:-[trbl])?$",
             "^divide-hairline$",
+            "^app-icon$",
+            "^shortcut-capture-input$",
+            "^paragraph-node$",
+            "^tray-menu-container$",
             "^t-.*$",
             "^markdown-.*$",
             "^touchai-.*$",
@@ -45,6 +49,8 @@
             "^conversation-.*",
             "^quick-search.*",
             "^search-view.*",
+            "^search-bar-.*",
+            "^logo-container$",
             "^search-surface.*",
             "^history-.*",
             "^scroll-fade-overlay$",
@@ -66,8 +72,11 @@
             "^composer-panel$",
             "^composer-overlay$",
             "^dot$",
-            "^web-search-sources__.*",
-            "^web-search-citation.*"
+            "^web-search-sources(?:__.*)?$",
+            "^web-search-citation.*",
+            "^reasoning-.*",
+            "^provider-card$",
+            "^upgrade-model-.*"
         ]
     },
     "allowedCssDirectories": [

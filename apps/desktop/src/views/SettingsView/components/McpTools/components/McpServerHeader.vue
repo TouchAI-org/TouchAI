@@ -211,14 +211,10 @@
                             : t('settings.mcp.actions.reconnect')
                     }}
                 </Button>
-                <button
-                    v-else-if="status === 'connecting'"
-                    disabled
-                    class="flex cursor-not-allowed items-center gap-2 rounded-control bg-status-warning px-4 py-2 text-sm text-text-inverse opacity-75"
-                >
-                    <AppIcon name="play" class="h-4 w-4 animate-spin" />
+                <Button v-else-if="status === 'connecting'" variant="outline" disabled>
+                    <AppIcon name="loader" class="h-4 w-4 animate-spin" />
                     {{ t('settings.mcp.actions.connecting') }}
-                </button>
+                </Button>
             </div>
         </div>
 

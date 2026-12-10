@@ -3,6 +3,7 @@
 import { EmptyState } from '@components/ui/empty-state';
 import { EntityToggleRow } from '@components/ui/entity-row';
 import { FormField } from '@components/ui/form-field';
+import { IconTile } from '@components/ui/icon-tile';
 import { Input, SecretInput } from '@components/ui/input';
 import { Keycap } from '@components/ui/keycap';
 import { MiddleTruncate } from '@components/ui/middle-truncate';
@@ -182,5 +183,22 @@ describe('Phase 2 converged UI primitives', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('user given an IconTile across sizes, tones, and circle shape when rendered then sees matching semantic surface tokens', () => {
+        const dangerTile = mount(IconTile, {
+            props: { icon: 'x-circle', size: 'lg', tone: 'danger' },
+        });
+        expect(dangerTile.attributes('data-slot')).toBe('icon-tile');
+        expect(dangerTile.classes()).toContain('size-12');
+        expect(dangerTile.classes()).toContain('rounded-panel');
+        expect(dangerTile.classes()).toContain('bg-status-danger-surface');
+        expect(dangerTile.classes()).toContain('text-status-danger');
+
+        const circleTile = mount(IconTile, {
+            props: { icon: 'refresh', size: 'sm', tone: 'muted', shape: 'circle' },
+        });
+        expect(circleTile.classes()).toContain('size-8');
+        expect(circleTile.classes()).toContain('rounded-full');
     });
 });

@@ -672,14 +672,15 @@
                             <h2 class="settings-section-title">
                                 {{ t('settings.browser.blockedDomains') }}
                             </h2>
-                            <button
-                                type="button"
-                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                class="text-text-tertiary enabled:hover:text-text-primary"
                                 :disabled="!draft.enabled"
                                 @click="draft.enabled && (addingBlockedDomain = true)"
                             >
                                 <AppIcon name="plus" class="h-5 w-5" />
-                            </button>
+                            </Button>
                         </div>
                         <MotionList
                             :items="addingBlockedDomain ? ['draft'] : []"
@@ -712,14 +713,15 @@
                                     spellcheck="false"
                                     class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 />
-                                <button
-                                    type="button"
-                                    class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="self-center text-text-tertiary enabled:hover:text-status-danger"
                                     :disabled="!draft.enabled"
                                     @click="removeDomain('blocked', rule.domain)"
                                 >
                                     <AppIcon name="x" class="h-5 w-5" />
-                                </button>
+                                </Button>
                             </div>
                         </MotionList>
                         <EmptyState
@@ -740,14 +742,15 @@
                             <h2 class="settings-section-title">
                                 {{ t('settings.browser.allowedDomains') }}
                             </h2>
-                            <button
-                                type="button"
-                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                class="text-text-tertiary enabled:hover:text-text-primary"
                                 :disabled="!draft.enabled"
                                 @click="draft.enabled && (addingAllowedDomain = true)"
                             >
                                 <AppIcon name="plus" class="h-5 w-5" />
-                            </button>
+                            </Button>
                         </div>
                         <MotionList
                             :items="addingAllowedDomain ? ['draft'] : []"
@@ -780,14 +783,15 @@
                                     spellcheck="false"
                                     class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
                                 />
-                                <button
-                                    type="button"
-                                    class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-50"
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="self-center text-text-tertiary enabled:hover:text-status-danger"
                                     :disabled="!draft.enabled"
                                     @click="removeDomain('allowed', rule.domain)"
                                 >
                                     <AppIcon name="x" class="h-5 w-5" />
-                                </button>
+                                </Button>
                             </div>
                         </MotionList>
                         <EmptyState

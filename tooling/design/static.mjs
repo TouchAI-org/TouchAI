@@ -377,10 +377,11 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
             }
 
             if (node.type !== 'VElement') return;
-            const tag = (node.rawName ?? node.name ?? '').toLowerCase();
+            const rawTag = node.rawName ?? node.name ?? '';
+            const tag = rawTag.toLowerCase();
 
-            // Raw HTML primitives outside components/ui/**
-            if (!isUiPrimitive && RAW_ELEMENTS.has(tag)) {
+            // Raw native HTML primitives outside components/ui/** (PascalCase <Button>/<Input>/<Select>/<Table> are DS primitives).
+            if (!isUiPrimitive && rawTag === tag && RAW_ELEMENTS.has(tag)) {
                 rawFindings.push({
                     ruleId: 'DS-RAW-ELEMENT',
                     file: relFile,

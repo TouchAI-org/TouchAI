@@ -33,13 +33,13 @@
                 <div ref="contentMeasureRef" class="px-6 pt-5 pb-3">
                     <div :key="qId" class="flex flex-col gap-4">
                         <div data-slot="ask-user-heading" class="flex items-start gap-3">
-                            <span
+                            <IconTile
                                 v-if="!submitOnSelect"
-                                class="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-neutral-soft text-text-secondary"
-                                aria-hidden="true"
-                            >
-                                <AppIcon name="message-circle-question" class="size-5" />
-                            </span>
+                                icon="message-circle-question"
+                                size="sm"
+                                tone="soft"
+                                icon-class="size-5"
+                            />
                             <div class="min-w-0 flex-1" :class="{ 'pt-1': !submitOnSelect }">
                                 <h3
                                     :id="`${uid}-${qId}-title`"
@@ -392,6 +392,7 @@
 
     import { Button } from '@/components/ui/button';
     import { CodeSurface } from '@/components/ui/code-surface';
+    import { IconTile } from '@/components/ui/icon-tile';
     import { Keycap } from '@/components/ui/keycap';
     import { t } from '@/i18n';
 

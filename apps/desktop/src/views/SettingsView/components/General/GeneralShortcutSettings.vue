@@ -274,10 +274,7 @@
             data-testid="settings-general-card-shortcut"
             class="settings-row-group divide-y divide-border overflow-visible"
         >
-            <div
-                data-settings-search-target="activation-shortcut"
-                class="grid min-w-0 gap-4 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_360px] sm:items-center"
-            >
+            <div data-settings-search-target="activation-shortcut" class="settings-shortcut-row">
                 <label
                     data-testid="settings-general-row-label"
                     class="text-compact leading-6 font-normal text-text-heading"
@@ -289,10 +286,10 @@
                         data-testid="settings-shortcut-control-row"
                         class="flex min-w-0 items-center justify-end text-caption"
                     >
-                        <div data-testid="settings-general-control" class="w-[220px]">
+                        <div data-testid="settings-general-control" class="w-55">
                             <div
                                 data-testid="settings-general-shortcut-input-wrap"
-                                class="relative ml-auto w-[220px] shrink-0"
+                                class="relative ml-auto w-55 shrink-0"
                             >
                                 <CustomSelect
                                     :model-value="displayShortcut"
@@ -314,7 +311,7 @@
                                             data-testid="settings-global-shortcut-input"
                                             type="text"
                                             readonly
-                                            class="shortcut-capture-input min-w-0 flex-1 bg-transparent text-center text-[12px] outline-none select-none"
+                                            class="shortcut-capture-input min-w-0 flex-1 bg-transparent text-center text-dense outline-none select-none"
                                             :disabled="isSaving"
                                             :placeholder="t('settings.general.shortcutPlaceholder')"
                                             @pointerdown.stop

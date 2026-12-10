@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { Button } from '@components/ui/button';
     import { useConfirm } from '@composables/useConfirm';
     import { useItemMotion } from '@composables/useContentMotion';
     import { ref, watch } from 'vue';
@@ -101,13 +102,15 @@
                 <span class="text-xs text-text-tertiary">({{ group.models.length }})</span>
             </button>
 
-            <button
+            <Button
+                variant="ghost"
+                size="icon-sm"
                 :aria-label="t('settings.ai.deleteGroup')"
-                class="flex h-7 w-7 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                class="text-text-tertiary enabled:hover:text-text-primary"
                 @click="handleDeleteGroup(group.groupKey, group.models)"
             >
                 <AppIcon name="trash" class="h-4 w-4" />
-            </button>
+            </Button>
         </div>
 
         <MotionCollapse :open="isExpanded">

@@ -39,6 +39,7 @@
         disablePortal?: boolean;
         triggerAs?: SelectTriggerProps['as'];
         triggerVariant?: 'default' | 'icon';
+        size?: 'default' | 'sm';
     }
 
     interface Emits {
@@ -60,6 +61,7 @@
         disablePortal: false,
         triggerAs: 'button',
         triggerVariant: 'default',
+        size: 'default',
     });
 
     const emit = defineEmits<Emits>();
@@ -132,9 +134,12 @@
     >
         <SelectTrigger
             v-bind="attrs"
-            class="font-serif text-sm shadow-none [box-shadow:none] transition-colors select-none"
+            class="font-serif text-sm shadow-none transition-colors select-none"
             :class="{
-                'w-full rounded-control border px-3 py-2 text-left': triggerVariant === 'default',
+                'w-full rounded-control border px-3 py-2 text-left':
+                    triggerVariant === 'default' && size === 'default',
+                'h-auto w-full rounded-control border px-2 py-1 text-left text-dense leading-4':
+                    triggerVariant === 'default' && size === 'sm',
                 'size-11 shrink-0 justify-center rounded-full border-0 bg-surface-sunken p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus enabled:cursor-pointer':
                     triggerVariant === 'icon',
                 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active':

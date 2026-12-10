@@ -117,7 +117,7 @@ describe('user opens the tool list of a server', () => {
     it('user sees a placeholder for every tool still loading', () => {
         const wrapper = mountToolList();
 
-        expect(wrapper.findAll('.animate-pulse')).toHaveLength(3);
+        expect(wrapper.findAll('[data-slot="skeleton"]')).toHaveLength(3);
     });
 
     it('user sees the tools once they arrive', async () => {
@@ -143,7 +143,7 @@ describe('user opens the tool list of a server', () => {
         await flushPromises();
 
         expect(wrapper.get('[role="status"]').text()).toContain('暂无工具');
-        expect(wrapper.find('.animate-pulse').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(false);
     });
 });
 
