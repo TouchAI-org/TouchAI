@@ -43,7 +43,7 @@
     import { AppEvent, eventService } from '@/app/api/settings/events';
     import type { ModelSetupRequest } from '@/app/api/windows/contracts';
     import { locale, t } from '@/i18n';
-    import { formatDateTime } from '@/i18n/format';
+    import { formatMessageTime } from '@/i18n/format';
 
     defineOptions({
         name: 'SettingsAiServicesSection',
@@ -844,9 +844,9 @@
 
     const metadataUpdatedText = computed(() => {
         if (!metadataUpdatedAt.value) return t('settings.dataManagement.lastUpdatedNone');
-        const date = new Date(metadataUpdatedAt.value);
+        const formatted = formatMessageTime(metadataUpdatedAt.value);
         return t('settings.dataManagement.lastUpdated', {
-            time: Number.isNaN(date.getTime()) ? metadataUpdatedAt.value : formatDateTime(date),
+            time: formatted || metadataUpdatedAt.value,
         });
     });
 
