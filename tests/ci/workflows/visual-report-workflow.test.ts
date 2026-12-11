@@ -23,7 +23,7 @@ function expectReportRunsAfterFailure(workflowFile: string, jobId: string) {
 
 describe('user reads the visual report after a failed comparison', () => {
     it('user still gets the app layer report when an E2E baseline differs', () => {
-        expectReportRunsAfterFailure('e2e-smoke.yml', 'desktop-e2e-smoke-windows');
+        expectReportRunsAfterFailure('e2e-smoke.yml', 'desktop-e2e-report');
     });
 
     it('user still gets the component layer report when a component baseline differs', () => {
@@ -68,7 +68,7 @@ function conditionRuns(
 }
 
 describe.each([
-    { filename: 'e2e-smoke.yml', jobId: 'desktop-e2e-smoke-windows' },
+    { filename: 'e2e-smoke.yml', jobId: 'desktop-e2e-report' },
     { filename: 'visual-components.yml', jobId: 'component-visual' },
 ])('user receives optional reports from $filename', ({ filename, jobId }) => {
     const job = readWorkflow(filename).jobs[jobId] as WorkflowJob;

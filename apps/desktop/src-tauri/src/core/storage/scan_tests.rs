@@ -22,24 +22,28 @@ async fn user_given_shared_files_when_opening_storage_then_receives_partial_usag
         )
         .await
         .unwrap();
-    let updates = updates.lock().unwrap();
-    assert!(updates.len() >= 2);
-    assert!(updates.first().unwrap().total_bytes < measured.total_bytes);
-    let last = updates.last().unwrap();
-    assert_eq!(last.total_bytes, measured.total_bytes);
-    for category in &last.categories {
-        let final_category = measured
-            .categories
-            .iter()
-            .find(|usage| usage.id == category.id)
-            .unwrap();
-        assert_eq!(category.bytes, final_category.bytes);
-        assert_eq!(category.file_count, final_category.file_count);
+    // The guard lives in its own block. `await_holding_lock` reads the binding's scope,
+    // so an explicit `drop` before the await below does not satisfy it, and the guard is
+    // not held across the await either way.
+    {
+        let updates = updates.lock().unwrap();
+        assert!(updates.len() >= 2);
+        assert!(updates.first().unwrap().total_bytes < measured.total_bytes);
+        let last = updates.last().unwrap();
+        assert_eq!(last.total_bytes, measured.total_bytes);
+        for category in &last.categories {
+            let final_category = measured
+                .categories
+                .iter()
+                .find(|usage| usage.id == category.id)
+                .unwrap();
+            assert_eq!(category.bytes, final_category.bytes);
+            assert_eq!(category.file_count, final_category.file_count);
+        }
+        let payload = serde_json::to_value(last).unwrap();
+        assert_eq!(payload.as_object().unwrap().len(), 2);
+        assert!(payload["categories"][0].get("fileCount").is_some());
     }
-    let payload = serde_json::to_value(last).unwrap();
-    assert_eq!(payload.as_object().unwrap().len(), 2);
-    assert!(payload["categories"][0].get("fileCount").is_some());
-    drop(updates);
     database.pool().close().await;
 }
 

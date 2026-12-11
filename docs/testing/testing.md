@@ -78,6 +78,13 @@ Each desktop E2E worker gets its own Tauri and native WebDriver ports. The runne
 native driver's `/status` response through Tauri before it opens a session. To check these rules
 without a desktop build, run `node --test apps/desktop/e2e-tests/wdio.driver.test.js`.
 
+CI builds the app once, then runs three shards against that artifact. `e2e-tests/shard-plan.json`
+assigns every spec to exactly one shard, and `node apps/desktop/e2e-tests/shard.js --verify` fails a
+pull request that adds or removes a spec without updating it. Each shard writes per-spec timings
+via `e2e-tests/reporters/spec-timings.js`; rebuild the plan from a measured run with
+`node apps/desktop/e2e-tests/shard.js --from-timings <artifact>` rather than splitting by file count,
+because the specs differ by more than an order of magnitude.
+
 CI runs both coverage gates on every desktop change: frontend in `frontend-tests`, Rust in `rust-coverage`. Each publishes a table to the step summary, and each failure blocks the required `CI Required` check.
 
 ## Coverage

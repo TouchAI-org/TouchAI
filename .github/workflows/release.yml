@@ -29,6 +29,7 @@ jobs:
     resolve:
         name: Resolve prerelease metadata
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         outputs:
             channel: ${{ steps.release.outputs.channel }}
             version: ${{ steps.release.outputs.version }}
