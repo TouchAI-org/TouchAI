@@ -269,9 +269,11 @@ pub async fn computer_use_invoke<R: Runtime>(
                 // be wedged. Queue cancellation after the timeout has been handed
                 // back to the caller instead of creating another thread inline.
                 if let Some(call_id) = failure.cancel_id {
-                    let _ = tauri::async_runtime::spawn_blocking(move || {
+                    // Dropping the handle detaches the task, which is what this wants: the
+                    // caller has its answer and must not wait for a driver that may be wedged.
+                    drop(tauri::async_runtime::spawn_blocking(move || {
                         cua_driver::cancel(call_id);
-                    });
+                    }));
                 }
                 Err(failure.message)
             }

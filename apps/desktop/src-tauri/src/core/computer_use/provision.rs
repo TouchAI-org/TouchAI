@@ -467,9 +467,12 @@ async fn download<F: WheelFetcher>(
                     last_error = "mirror returned no bytes for a resumed request".to_string();
                     continue;
                 }
-                // Append mode cannot truncate on Windows, so seek explicitly.
+                // Append mode cannot truncate on Windows, so seek explicitly; the file is
+                // opened without `truncate` on purpose, because a resumed download must
+                // keep the bytes it already verified.
                 let mut file = std::fs::OpenOptions::new()
                     .create(true)
+                    .truncate(false)
                     .read(true)
                     .write(true)
                     .open(&partial)?;

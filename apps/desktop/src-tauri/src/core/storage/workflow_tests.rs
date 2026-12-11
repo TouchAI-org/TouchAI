@@ -562,9 +562,7 @@ async fn user_given_images_and_documents_when_cleaning_two_time_bands_then_keeps
             .await
             .unwrap();
         let path = PathBuf::from(published.path);
-        let mut permissions = fs::metadata(&path).unwrap().permissions();
-        permissions.set_readonly(false);
-        fs::set_permissions(&path, permissions).unwrap();
+        files::make_writable(&path).unwrap();
         fs::File::options()
             .write(true)
             .open(&path)

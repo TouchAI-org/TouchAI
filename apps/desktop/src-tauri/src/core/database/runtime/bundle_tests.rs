@@ -710,9 +710,8 @@ impl Installation {
             let path = self.cache.join(relative);
             let metadata = fs::metadata(&path).expect("private fixture metadata");
             if metadata.permissions().readonly() {
-                let mut permissions = metadata.permissions();
-                permissions.set_readonly(false);
-                fs::set_permissions(path, permissions).expect("test-only writable cleanup");
+                crate::core::storage::files::make_writable(&path)
+                    .expect("test-only writable cleanup");
             }
         }
         self.root
