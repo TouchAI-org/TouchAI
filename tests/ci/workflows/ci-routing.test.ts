@@ -27,7 +27,13 @@ const visualFallback = {
 const releaseNotesFile = 'apps/desktop/release-notes/1.3.0-beta.3.json';
 
 function pullRequestOptions(files: unknown[], changedFiles: number | null = files.length) {
-    const pullRequest: Record<string, unknown> = { number: pullNumber };
+    // The classifier compares the event's immutable base and head, so the fixture has to
+    // carry them; `changed_files` is kept because a newer event still reports it.
+    const pullRequest: Record<string, unknown> = {
+        number: pullNumber,
+        base: { sha: beforeSha },
+        head: { sha: afterSha },
+    };
 
     if (changedFiles !== null) {
         pullRequest.changed_files = changedFiles;
@@ -612,21 +618,8 @@ describe('user relies on complete GitHub file inventories', () => {
         }
     );
 
-    it('user sees all pull request files returned across pages before classification', async () => {
-        const options = {
-            eventName: 'pull_request',
-            pullRequestNumber: pullNumber,
-            payload: {
-                pull_request: {
-                    number: pullNumber,
-                    changed_files: 2,
-                },
-            },
-            listFilePages: [
-                [{ status: 'modified', filename: 'docs/one.md' }],
-                [{ status: 'modified', filename: 'docs/two.md' }],
-            ],
-        };
+    it('user classifies from the event base and head instead of a live listing', async () => {
+        const options = pullRequestOptions([{ status: 'modified', filename: 'docs/one.md' }]);
         const result = await runClassifier('ci.yml', options);
 
         expect(result.outputs).toEqual({
@@ -636,17 +629,28 @@ describe('user relies on complete GitHub file inventories', () => {
             release_notes_changed: 'false',
             rust_changed: 'false',
         });
-        expect(result.paginateCalls).toHaveLength(1);
-        expect(result.paginateCalls[0]?.params).toEqual({
-            owner: 'TouchAI-org',
-            repo: 'TouchAI',
-            pull_number: pullNumber,
-            per_page: 100,
-        });
+        // No live pull request listing: only the immutable pair from the event.
+        expect(result.paginateCalls).toEqual([]);
+        expect(result.compareCalls).toEqual([
+            { owner: 'TouchAI-org', repo: 'TouchAI', base: beforeSha, head: afterSha },
+        ]);
     });
 
-    it('user sees a pull request at the 3000-file cap run conservative full validation', async () => {
-        const files = proseFiles(3_000);
+    it('user gets full validation when the event carries no base or head revision', async () => {
+        const options = {
+            eventName: 'pull_request',
+            pullRequestNumber: pullNumber,
+            payload: {
+                pull_request: { number: pullNumber, changed_files: 1 },
+            },
+            listFilePages: [[{ status: 'modified', filename: 'README.md' }]],
+        };
+
+        expect((await runClassifier('ci.yml', options)).outputs).toEqual(ciFallback);
+    });
+
+    it('user sees a pull request at the comparison cap run conservative full validation', async () => {
+        const files = proseFiles(300);
         const options = pullRequestOptions(files);
 
         expect((await runClassifier('ci.yml', options)).outputs).toEqual(ciFallback);
@@ -693,51 +697,19 @@ describe('user relies on complete GitHub file inventories', () => {
             },
         },
     ];
-    const completeProsePullRequestBoundaries = [300, 2_999].flatMap((fileCount) =>
-        [
-            {
-                fileCount,
-                changedFiles: fileCount,
-                countScenario: 'the reported count matches the inventory',
-            },
-            {
-                fileCount,
-                changedFiles: null,
-                countScenario: 'the reported count is absent',
-            },
-        ].flatMap((inventory) =>
-            completeProsePullRequestClassifiers.map((classifier) => ({
-                ...inventory,
-                ...classifier,
-            }))
-        )
+    // One below the comparison cap: still classifiable. The cap itself is the test above.
+    const completeProsePullRequestBoundaries = completeProsePullRequestClassifiers.map(
+        (classifier) => ({ fileCount: 299, ...classifier })
     );
 
     it.each(completeProsePullRequestBoundaries)(
-        'user sees $workflowName skip unrelated validation when a pull request contains $fileCount prose files and $countScenario',
-        async ({ fileCount, changedFiles, filename, outputs }) => {
-            const options = pullRequestOptions(proseFiles(fileCount), changedFiles);
+        'user sees $workflowName skip unrelated validation when a pull request stays under the comparison cap',
+        async ({ fileCount, filename, outputs }) => {
+            const options = pullRequestOptions(proseFiles(fileCount));
 
             expect((await runClassifier(filename, options)).outputs).toEqual(outputs);
         }
     );
-
-    it('user sees conservative full validation when the reported pull request file count differs from the inventory', async () => {
-        const options = pullRequestOptions(
-            [
-                { status: 'modified', filename: 'docs/one.md' },
-                { status: 'modified', filename: 'docs/two.md' },
-            ],
-            3
-        );
-
-        expect((await runClassifier('ci.yml', options)).outputs).toEqual(ciFallback);
-        expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual(e2eFallback);
-        expect((await runClassifier('security.yml', options)).outputs).toEqual(securityFallback);
-        expect((await runClassifier('visual-components.yml', options)).outputs).toEqual(
-            visualFallback
-        );
-    });
 
     it('user sees normal pull request routing when the reported file count is absent and the inventory is below the cap', async () => {
         const options = pullRequestOptions(
@@ -818,55 +790,6 @@ describe('user relies on complete GitHub file inventories', () => {
             ]);
         }
     );
-});
-
-describe('user gets conservative routing when the run and the pull request disagree', () => {
-    const eventHead = 'a'.repeat(40);
-
-    function revisionOptions(files: unknown[], liveHeadSha: string) {
-        return {
-            eventName: 'pull_request',
-            pullRequestNumber: pullNumber,
-            payload: {
-                pull_request: {
-                    number: pullNumber,
-                    changed_files: files.length,
-                    head: { sha: eventHead },
-                },
-            },
-            listFilePages: [files],
-            liveHeadSha,
-        };
-    }
-
-    it('user sees docs-only routing while the pull request still matches the run', async () => {
-        const options = revisionOptions(
-            [{ status: 'modified', filename: 'docs/one.md' }],
-            eventHead
-        );
-
-        expect((await runClassifier('ci.yml', options)).outputs).toEqual({
-            docs_only: 'true',
-            desktop_changed: 'false',
-            rust_changed: 'false',
-            site_changed: 'false',
-            release_notes_changed: 'false',
-        });
-    });
-
-    it('user gets full validation when the pull request moved after the run started', async () => {
-        // Same file count, different revision: only the head check can tell them apart.
-        const options = revisionOptions(
-            [{ status: 'modified', filename: 'README.md' }],
-            'c'.repeat(40)
-        );
-
-        expect((await runClassifier('ci.yml', options)).outputs).toMatchObject({
-            docs_only: 'false',
-            desktop_changed: 'true',
-            rust_changed: 'true',
-        });
-    });
 });
 
 describe('user changes release notes without runtime code', () => {
@@ -1155,7 +1078,7 @@ describe('user receives a failure when GitHub cannot provide the file inventory'
             await expect(
                 runClassifier(filename, {
                     ...pullRequestOptions([{ status: 'modified', filename: 'docs/guide.md' }]),
-                    listFilesError: new Error('simulated pull file failure'),
+                    compareError: new Error('simulated pull file failure'),
                 })
             ).rejects.toThrow('simulated pull file failure');
         }

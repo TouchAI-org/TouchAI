@@ -44,7 +44,6 @@ interface ClassifierOptions {
     listFilesError?: Error;
     compareData?: Record<string, unknown>;
     compareError?: Error;
-    liveHeadSha?: string;
 }
 
 export interface ClassifierResult {
@@ -174,23 +173,17 @@ export async function runClassifier(
         }
 
         compareCalls.push(params);
-        return { data: options.compareData ?? { files: [] } };
+        // A pull request classifies from the event's base/head comparison; its fixtures
+        // provide the same file pages the old live listing used.
+        return {
+            data: options.compareData ?? { files: (options.listFilePages ?? []).flat() },
+        };
     };
 
-    const getPullRequest = async () => ({
-        data: {
-            head: {
-                sha:
-                    options.liveHeadSha ??
-                    (options.payload?.pull_request as { head?: { sha?: string } } | undefined)?.head
-                        ?.sha,
-            },
-        },
-    });
     const github = {
         paginate,
         rest: {
-            pulls: { listFiles, get: getPullRequest },
+            pulls: { listFiles },
             repos: { compareCommits },
         },
     };

@@ -215,40 +215,29 @@ async function readChangedFiles({ context, github, events }) {
     }
 
     if (context.eventName === 'pull_request') {
-        const files = await github.paginate(github.rest.pulls.listFiles, {
+        // Classify from the event's own base and head SHAs, not from the pull request's
+        // current file list. `pulls.listFiles` describes whatever the branch looks like
+        // when it is read, so a pull request that moves mid-run — even one that moves and
+        // moves back — can be judged by another revision's diff. A comparison of two
+        // immutable SHAs cannot drift, and it is the same pair the run checks out.
+        const base = context.payload.pull_request?.base?.sha;
+        const head = context.payload.pull_request?.head?.sha;
+
+        if (!base || !head) {
+            return null;
+        }
+
+        const comparison = await github.rest.repos.compareCommits({
             ...context.repo,
-            pull_number: context.issue.number,
-            per_page: 100,
+            base,
+            head,
         });
+        const files = comparison.data.files ?? [];
 
-        if (!Array.isArray(files) || files.length >= 3000) {
+        // The comparison endpoint caps at 300 files with no way to page past the cap, so
+        // anything at the cap is incomplete and has to be treated as unclassifiable.
+        if (!Array.isArray(files) || files.length === 0 || files.length >= 300) {
             return null;
-        }
-
-        const expectedCount = context.payload.pull_request?.changed_files;
-
-        if (
-            files.length === 0 ||
-            (Number.isInteger(expectedCount) && expectedCount !== files.length)
-        ) {
-            return null;
-        }
-
-        // The inventory is read live, but this run belongs to the revision the event fired
-        // for. If the pull request moved since then, the file list describes a different
-        // tree, and an equal file count would hide it: classify conservatively rather than
-        // judge this revision by the next one's diff.
-        const eventHead = context.payload.pull_request?.head?.sha;
-
-        if (eventHead !== undefined) {
-            const current = await github.rest.pulls.get({
-                ...context.repo,
-                pull_number: context.issue.number,
-            });
-
-            if (current?.data?.head?.sha !== eventHead) {
-                return null;
-            }
         }
 
         return files;

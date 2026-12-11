@@ -6,14 +6,10 @@ export type ClassificationContext = {
 };
 
 export type ClassificationGithub = {
-    paginate: (method: unknown, params: Record<string, unknown>) => Promise<unknown[]>;
     rest: {
-        pulls: {
-            listFiles: unknown;
-            get: (
-                params: Record<string, unknown>
-            ) => Promise<{ data?: { head?: { sha?: string } } }>;
-        };
+        // The classifier reads only immutable SHA comparisons: `pulls.listFiles` lists
+        // whatever the branch looks like when it is read, which is the drift this type
+        // exists to prevent.
         repos: {
             compareCommits: (
                 params: Record<string, unknown>
