@@ -109,6 +109,10 @@ jobs:
                       // cross-platform job itself must exercise it.
                       const rustPatterns = [
                         /^apps\/desktop\/src-tauri\//,
+                        // `build.rs` inlines these into the binary and re-runs on any edit,
+                        // so a SQL or artifact change is a Rust rebuild even though no
+                        // `.rs` file moved.
+                        /^apps\/desktop\/src\/database\/(?:drizzle|artifacts)\//,
                         /^\.cargo\//,
                         /^Cargo\.toml$/,
                         /^Cargo\.lock$/,

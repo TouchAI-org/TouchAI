@@ -385,6 +385,20 @@ describe('user changes shared workspace and workflow inputs', () => {
         }
     );
 
+    it('user sees a database artifact change start the Rust platform check', async () => {
+        const options = pullRequestOptions([
+            {
+                status: 'modified',
+                filename: 'apps/desktop/src/database/drizzle/0001_init.sql',
+            },
+        ]);
+
+        expect((await runClassifier('ci.yml', options)).outputs).toMatchObject({
+            desktop_changed: 'true',
+            rust_changed: 'true',
+        });
+    });
+
     const workflowCases = [
         {
             filename: 'ci.yml',
