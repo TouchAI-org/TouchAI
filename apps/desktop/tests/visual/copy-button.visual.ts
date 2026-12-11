@@ -34,11 +34,21 @@ test('user copying content sees the check morph in and the copy icon return afte
     });
     await button.click();
 
+    const successColor = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.cssText =
+            'position:absolute;visibility:hidden;color:var(--color-status-success)';
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+    });
+
     await expect(button).toHaveAttribute('aria-label', 'Copied');
     const copiedIcon = button.locator('[data-copy-state="copied"]');
     await expect(copiedIcon).toBeVisible();
     await expect(copiedIcon).toHaveCSS('opacity', '1');
-    await expect(copiedIcon).toHaveCSS('color', 'rgb(21, 128, 61)');
+    await expect(copiedIcon).toHaveCSS('color', successColor);
     await page.screenshot({ path: testInfo.outputPath('copy-success.png') });
 
     await page.waitForTimeout(500);
