@@ -312,6 +312,7 @@ describe('user runs desktop E2E from one freshly built application', () => {
             'attachment-preview.e2e.js',
             'search-text-layout.e2e.js',
             'settings-smoke.e2e.js',
+            'settings-list-actions.e2e.js',
             'privacy-hover.e2e.js',
             'prompt-compose.e2e.js',
             'window-size.e2e.js',
