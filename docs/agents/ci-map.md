@@ -38,7 +38,7 @@ runs twice without a reason written next to it.
 | Desktop frontend | all | unit shards; visual baselines when a component, style, view, Storybook or font-helper path moved | Rust checks (`desktop-ci`); E2E (`desktop-e2e`); platform checks only when Rust moved. The two `desktop_changed` outputs are not equivalent: `tooling/architecture/` runs Rust checks without running E2E. | installer (`build-windows`, main push only) |
 | Rust | all | — | clippy, coverage, platform checks, E2E | installer |
 | Site | all | site build | — | site deploy |
-| Lockfile or package config | all | unit shards, visual baselines | E2E | — |
+| Lockfile or package config | all | unit shards, visual baselines | E2E | site deploy (`pages.yml` watches the root manifests and lockfile) |
 | Workflow files | all | workflow contract tests; `ci.yml` also selects the desktop and site sets, so the frontend shards and the site build run | Rust platform checks when `ci.yml` moved | — |
 
 Routing is decided in `tooling/ci/classify.mjs`. A workflow names the outputs it needs
