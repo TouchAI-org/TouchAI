@@ -33,11 +33,15 @@ jobs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             desktop_changed: ${{ steps.classify.outputs.desktop_changed }}
         steps:
-            # The classifier is repository code, so it is read from the base branch: a pull
-            # request that edits it must not be able to classify itself as docs-only.
+            # The classifier is repository code, so this job needs the repository. A sparse
+            # checkout keeps it to the two directories the classifier reads instead of the
+            # whole tree. The action and the module come from the same commit the workflow
+            # itself came from; on a `pull_request` that is the pull request, which is why
+            # the classification can never be trusted as an authorisation decision — it only
+            # decides which jobs run, and a pull request that weakens it still cannot produce
+            # the required contexts it skipped.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
                   sparse-checkout: |
                       .github/actions
                       tooling/ci

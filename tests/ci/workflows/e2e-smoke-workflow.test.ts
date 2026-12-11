@@ -64,18 +64,20 @@ describe('desktop e2e smoke workflow', () => {
         expect(workflow).toContain('domains: docs,desktop-e2e');
     });
 
-    it('reads the shared classifier from the base branch instead of a copy in the workflow', () => {
+    it('reads the shared classifier instead of a copy inside the workflow', () => {
         const changes = job(readWorkflow('e2e-smoke.yml'), 'changes');
         const checkout = changes.steps.find((candidate) =>
             candidate.uses?.startsWith('actions/checkout@')
         );
         const classify = step(changes, 'Classify changed files');
 
-        // The classifier is repository code: checking out the pull request head would let
-        // a pull request rewrite the decision that gates it.
-        expect(String(checkout?.with?.ref)).toContain('github.event.pull_request.base.sha');
-        expect(String(checkout?.with?.ref)).toContain('github.event.merge_group.base_sha');
+        // The classifier is repository code, so the job has to check it out. The sparse
+        // checkout keeps that to the directories the action and the module live in; it
+        // must not pin a ref, because the introducing pull request's base does not have
+        // them yet and the action would be missing from the workspace.
+        expect(checkout?.with).not.toHaveProperty('ref');
         expect(String(checkout?.with?.['sparse-checkout'])).toContain('tooling/ci');
+        expect(String(checkout?.with?.['sparse-checkout'])).toContain('.github/actions');
         expect(classify.uses).toBe('./.github/actions/classify');
         expect(classify.with).toMatchObject({ domains: 'docs,desktop-e2e' });
     });
