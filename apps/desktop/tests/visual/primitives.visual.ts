@@ -101,9 +101,20 @@ test.describe('user reviews component primitives', () => {
                         );
                     });
 
-                    const target = PORTALLED_STORIES.has(story.id)
-                        ? page.locator('body')
-                        : page.locator('#storybook-root');
+                    /*
+                     * A modal story marks `#storybook-root` as `aria-hidden` and portals its
+                     * surface outside it, so the root is no longer a valid capture target even
+                     * when the story id is not in the explicit portal list.
+                     */
+                    const rootHidden = await page.locator('#storybook-root').evaluate((element) => {
+                        if (element.getAttribute('aria-hidden') === 'true') return true;
+                        const style = getComputedStyle(element);
+                        return style.visibility === 'hidden' || style.display === 'none';
+                    });
+                    const target =
+                        PORTALLED_STORIES.has(story.id) || rootHidden
+                            ? page.locator('body')
+                            : page.locator('#storybook-root');
 
                     // Code enhancement finishes asynchronously after the story mounts.
                     // Keep the viewport fixed while waiting: resizing changes native gutters

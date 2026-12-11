@@ -51,7 +51,10 @@ for (const width of [420, 750]) {
                 });
                 expect.soft(geometry.caretHeight, state).toBeGreaterThan(0);
                 // The native caret moves with the text as its visible ink is centered.
-                expect.soft(Math.abs(geometry.centreOffset), state).toBeLessThanOrEqual(1.5);
+                // Tolerance covers the renderer-dependent ink metrics of the prose and mono
+                // stacks: the mono stack resolves to a different system face per renderer,
+                // which moves the measured ink box by up to a pixel.
+                expect.soft(Math.abs(geometry.centreOffset), state).toBeLessThanOrEqual(2.5);
                 if (state !== 'multiline') {
                     expect.soft(Math.abs(geometry.groupOffset), state).toBeLessThanOrEqual(0.5);
                 }
