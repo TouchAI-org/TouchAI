@@ -23,7 +23,10 @@ export type RunClassificationOptions = {
     events?: string[];
     context: ClassificationContext;
     github: ClassificationGithub;
-    core: { setOutput: (name: string, value: string) => void };
+    core: {
+        setOutput: (name: string, value: string) => void;
+        warning?: (message: string) => void;
+    };
 };
 
 export function runClassification(options: RunClassificationOptions): Promise<void>;

@@ -300,7 +300,19 @@ export async function runClassification({
         throw new Error(`Unknown change domains: ${unknown.join(', ')}`);
     }
 
-    const files = await readChangedFiles({ context, github, events });
+    // An unreadable inventory is the same answer as a truncated one: validate everything.
+    // Letting the API error fail the job turns a transient outage or a mis-scoped token
+    // into a blocked pull request, and the fallback is the safe direction anyway.
+    let files = null;
+
+    try {
+        files = await readChangedFiles({ context, github, events });
+    } catch (error) {
+        core.warning?.(
+            `Change classification failed (${error instanceof Error ? error.message : String(error)}); validating everything.`
+        );
+    }
+
     const usable = files !== null && inventoryIsUsable(files);
     const names = usable ? changedFilenames(files) : [];
     const docsOnly = usable && names.every(matchesAny(DOCS));

@@ -1063,40 +1063,43 @@ describe('user runs classifiers for supported event types', () => {
     });
 });
 
-describe('user receives a failure when GitHub cannot provide the file inventory', () => {
-    it.each([
-        { filename: 'ci.yml', workflowName: 'CI workflow' },
-        { filename: 'e2e-smoke.yml', workflowName: 'Desktop E2E Smoke workflow' },
-        { filename: 'security.yml', workflowName: 'Security workflow' },
-        {
-            filename: 'visual-components.yml',
-            workflowName: 'Component Visual Tests workflow',
-        },
-    ])(
-        'user sees the $workflowName fail instead of skipping validation when pull request files cannot be read',
-        async ({ filename }) => {
-            await expect(
-                runClassifier(filename, {
-                    ...pullRequestOptions([{ status: 'modified', filename: 'docs/guide.md' }]),
-                    compareError: new Error('simulated pull file failure'),
-                })
-            ).rejects.toThrow('simulated pull file failure');
+describe('user still validates everything when GitHub cannot provide the file inventory', () => {
+    const pullRequestCases = [
+        { filename: 'ci.yml', outputs: ciFallback },
+        { filename: 'e2e-smoke.yml', outputs: e2eFallback },
+        { filename: 'security.yml', outputs: securityFallback },
+        { filename: 'visual-components.yml', outputs: visualFallback },
+    ];
+    const pushCases = [
+        { filename: 'ci.yml', outputs: ciFallback },
+        { filename: 'e2e-smoke.yml', outputs: e2eFallback },
+        { filename: 'security.yml', outputs: securityFallback },
+    ];
+
+    // An unreadable inventory is not a reason to block the pull request: it is a reason to
+    // run everything. The alternative, failing the classifier, turns a transient API error
+    // or a mis-scoped token into a red required check.
+    it.each(pullRequestCases)(
+        'user sees $filename validate everything when the pull request comparison cannot be read',
+        async ({ filename, outputs }) => {
+            const result = await runClassifier(filename, {
+                ...pullRequestOptions([{ status: 'modified', filename: 'docs/guide.md' }]),
+                compareError: new Error('simulated pull file failure'),
+            });
+
+            expect(result.outputs).toEqual(outputs);
         }
     );
 
-    it.each([
-        { filename: 'ci.yml', workflowName: 'CI workflow' },
-        { filename: 'e2e-smoke.yml', workflowName: 'Desktop E2E Smoke workflow' },
-        { filename: 'security.yml', workflowName: 'Security workflow' },
-    ])(
-        'user sees the $workflowName fail instead of skipping validation when a push comparison fails',
-        async ({ filename }) => {
-            await expect(
-                runClassifier(filename, {
-                    ...pushOptions([]),
-                    compareError: new Error('simulated comparison failure'),
-                })
-            ).rejects.toThrow('simulated comparison failure');
+    it.each(pushCases)(
+        'user sees $filename validate everything when a push comparison fails',
+        async ({ filename, outputs }) => {
+            const result = await runClassifier(filename, {
+                ...pushOptions([]),
+                compareError: new Error('simulated comparison failure'),
+            });
+
+            expect(result.outputs).toEqual(outputs);
         }
     );
 });
