@@ -13,11 +13,18 @@ permissions:
     issues: write
     pull-requests: write
 
+# One welcome per issue or pull request: editing the body fires the event again, and a
+# second comment from a bot reads as spam even when the text is identical.
+concurrency:
+    group: first-interaction-${{ github.event.issue.number || github.event.pull_request.number }}
+    cancel-in-progress: false
+
 jobs:
     first-issue:
         name: Welcome first issue
         if: github.event_name == 'issues'
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Welcome first-time issue author
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -93,6 +100,7 @@ jobs:
         name: Welcome first PR
         if: github.event_name == 'pull_request_target'
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Welcome first-time PR author
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9

@@ -49,8 +49,14 @@ const ordinaryWorkflows: OrdinaryWorkflow[] = [
     },
 ];
 
+// Component visuals no longer start on a main push: the merge queue entry is the
+// commit that lands, so the comparison already ran on this tree.
+const pushWorkflows = ordinaryWorkflows.filter(
+    ({ filename }) => filename !== 'visual-components.yml'
+);
+
 const nonPullRequestTriggerCases: TriggerCase[] = [
-    ...ordinaryWorkflows.map(({ filename, workflowName }) => ({
+    ...pushWorkflows.map(({ filename, workflowName }) => ({
         filename,
         workflowName,
         eventName: 'push',

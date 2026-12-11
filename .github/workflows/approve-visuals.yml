@@ -113,6 +113,7 @@ jobs:
             github.event.comment.user.type != 'Bot' &&
             contains(github.event.comment.body, '/approve-visuals')
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             contents: read
             # Reading the pull request, and reacting to the command comment. The
@@ -249,6 +250,7 @@ jobs:
         # this job skipped, so quoting the hint costs nothing and touches no branch.
         if: needs.plan.outputs.command == 'true'
         runs-on: ubuntu-latest
+        timeout-minutes: 60
         permissions:
             # Checkout and the baseline commit.
             contents: write

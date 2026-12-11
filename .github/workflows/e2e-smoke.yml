@@ -28,160 +28,27 @@ jobs:
     changes:
         name: Classify PR changes
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         outputs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             desktop_changed: ${{ steps.classify.outputs.desktop_changed }}
         steps:
-            - id: classify
-              name: Detect docs-only pull requests
-              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+            # The classifier is repository code, so it is read from the base branch: a pull
+            # request that edits it must not be able to classify itself as docs-only.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  script: |
-                      const fullClassification = () => {
-                        core.setOutput('docs_only', 'false');
-                        core.setOutput('desktop_changed', 'true');
-                      };
+                  ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+                  sparse-checkout: |
+                      .github/actions
+                      tooling/ci
+                  sparse-checkout-cone-mode: false
+                  persist-credentials: false
 
-                      // merge_group must classify by base/head files; forcing desktop_changed=true
-                      // made every queued PR (including actions/labeler, dependabot.yml) run Windows E2E.
-                      if (
-                        context.eventName !== 'pull_request' &&
-                        context.eventName !== 'push' &&
-                        context.eventName !== 'merge_group'
-                      ) {
-                        fullClassification();
-                        return;
-                      }
-
-                      const releaseNotesPattern =
-                        /^apps\/desktop\/release-notes\/[^/]+\.json$/;
-                      const docsOnlyPatterns = [
-                        /^docs\//,
-                        /^[^/]+\.md$/,
-                        /^COPYING$/,
-                        /^\.github\/ISSUE_TEMPLATE\//,
-                        /^\.github\/dependabot\.yml$/,
-                        /^\.github\/labeler\.yml$/,
-                        /^\.github\/labels\.yml$/,
-                        /^\.github\/pull_request_template\.md$/,
-                        /^CLAUDE\.md$/,
-                        /^CODE_OF_CONDUCT\.md$/,
-                        /^CONTRIBUTING\.md$/,
-                        /^README\.en\.md$/,
-                        /^README\.md$/,
-                        /^SECURITY\.md$/,
-                        /^SUPPORT\.md$/,
-                        releaseNotesPattern,
-                      ];
-                      const desktopPatterns = [
-                        /^apps\/desktop\//,
-                        /^packages\//,
-                        /^package\.json$/,
-                        /^pnpm-lock\.yaml$/,
-                        /^pnpm-workspace\.yaml$/,
-                        /^\.cargo\//,
-                        /^Cargo\.toml$/,
-                        /^Cargo\.lock$/,
-                        /^rust-toolchain$/,
-                        /^rust-toolchain\.toml$/,
-                        /^\.github\/workflows\/e2e-smoke\.yml$/,
-                      ];
-
-                      let files = [];
-
-                      if (context.eventName === 'pull_request') {
-                        files = await github.paginate(github.rest.pulls.listFiles, {
-                          ...context.repo,
-                          pull_number: context.issue.number,
-                          per_page: 100,
-                        });
-                      } else if (context.eventName === 'push' || context.eventName === 'merge_group') {
-                        const before =
-                          context.eventName === 'merge_group'
-                            ? context.payload.merge_group?.base_sha
-                            : context.payload.before;
-                        const after =
-                          context.eventName === 'merge_group'
-                            ? context.payload.merge_group?.head_sha
-                            : context.payload.after;
-
-                        if (!before || !after || /^0+$/.test(before)) {
-                          fullClassification();
-                          return;
-                        }
-
-                        const comparison = await github.rest.repos.compareCommits({
-                          ...context.repo,
-                          base: before,
-                          head: after,
-                        });
-
-                        files = comparison.data.files ?? [];
-
-                        if (!Array.isArray(files) || files.length >= 300) {
-                          fullClassification();
-                          return;
-                        }
-                      }
-
-                      if (!Array.isArray(files) || files.length === 0) {
-                        fullClassification();
-                        return;
-                      }
-
-                      if (context.eventName === 'pull_request') {
-                        const expectedCount = context.payload.pull_request?.changed_files;
-
-                        if (
-                          files.length >= 3000 ||
-                          (Number.isInteger(expectedCount) && expectedCount !== files.length)
-                        ) {
-                          fullClassification();
-                          return;
-                        }
-                      }
-
-                      const validFilename = (value) =>
-                        typeof value === 'string' && value.trim().length > 0;
-                      const validFiles = files.every((file) => {
-                        if (file === null || typeof file !== 'object') {
-                          return false;
-                        }
-
-                        const hasPrevious = Object.prototype.hasOwnProperty.call(
-                          file,
-                          'previous_filename'
-                        );
-
-                        return (
-                          validFilename(file.filename) &&
-                          (!hasPrevious || validFilename(file.previous_filename)) &&
-                          (file.status !== 'renamed' || validFilename(file.previous_filename))
-                        );
-                      });
-
-                      if (!validFiles) {
-                        fullClassification();
-                        return;
-                      }
-
-                      const filenames = files.flatMap((file) =>
-                        file.previous_filename
-                          ? [file.filename, file.previous_filename]
-                          : [file.filename]
-                      );
-                      const docsOnly =
-                        filenames.every((filename) =>
-                          docsOnlyPatterns.some((pattern) => pattern.test(filename))
-                        );
-                      const desktopChanged =
-                        !docsOnly &&
-                        filenames.some((filename) =>
-                          desktopPatterns.some((pattern) => pattern.test(filename))
-                        );
-
-                      core.setOutput('docs_only', docsOnly ? 'true' : 'false');
-                      core.setOutput('desktop_changed', desktopChanged ? 'true' : 'false');
+            - id: classify
+              name: Classify changed files
+              uses: ./.github/actions/classify
+              with:
+                  domains: docs,desktop-e2e
 
             - name: Report classification
               run: |
@@ -194,8 +61,9 @@ jobs:
     desktop-e2e-build:
         name: Desktop E2E Build
         needs: changes
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: windows-latest
+        timeout-minutes: 60
         env:
             TOUCHAI_CARGO_TARGET_DIR: apps/desktop/src-tauri/target/e2e
             TOUCHAI_E2E_CARGO_PROFILE: ci-check
@@ -247,8 +115,9 @@ jobs:
         needs:
             - changes
             - desktop-e2e-build
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: windows-latest
+        timeout-minutes: 30
         strategy:
             fail-fast: false
             matrix:
@@ -445,8 +314,9 @@ jobs:
             - changes
             - desktop-e2e-build
             - desktop-e2e-shard
-        if: always() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         env:
             HAS_BOT_APP_CREDENTIALS: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_APP_PRIVATE_KEY != '' }}
         steps:
@@ -591,6 +461,7 @@ jobs:
             - desktop-e2e-shard
             - desktop-e2e-report
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Verify required E2E jobs
               env:

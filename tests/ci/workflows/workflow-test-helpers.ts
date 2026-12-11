@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { data, Evaluator, Lexer, Parser } from '@actions/expressions';
 import { parseDocument } from 'yaml';
 
+import { type ClassificationGithub, runClassification } from '../../../tooling/ci/classify.mjs';
+
 export interface WorkflowStep {
     id?: string;
     name?: string;
@@ -84,17 +86,28 @@ export function readWorkflow(filename: string): Workflow {
     return document.toJS() as Workflow;
 }
 
-export function readClassifierScript(filename: string) {
+/**
+ * The outputs a workflow asks the shared classifier for. Reading this from the workflow
+ * rather than hard-coding it per test keeps the assertion tied to what CI actually runs.
+ */
+export function readClassifierConfig(filename: string) {
     const classify = readWorkflow(filename).jobs.changes?.steps.find(
         (step) => step.id === 'classify'
     );
-    const script = classify?.with?.script;
+    const domains = String(classify?.with?.domains ?? '')
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+    const events = String(classify?.with?.events ?? '')
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
 
-    if (typeof script !== 'string') {
-        throw new Error(`Workflow ${filename} does not define a string changes classifier script.`);
+    if (domains.length === 0) {
+        throw new Error(`Workflow ${filename} does not name any classifier domains.`);
     }
 
-    return script;
+    return { domains, events };
 }
 
 export async function runClassifier(
@@ -162,12 +175,15 @@ export async function runClassifier(
         },
         payload: options.payload ?? {},
     };
-    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as new (
-        ...args: string[]
-    ) => (...values: unknown[]) => Promise<void>;
-    const classify = new AsyncFunction('context', 'github', 'core', readClassifierScript(filename));
+    const { domains, events } = readClassifierConfig(filename);
 
-    await classify(context, github, core);
+    await runClassification({
+        domains,
+        ...(events.length > 0 ? { events } : {}),
+        context,
+        github: github as unknown as ClassificationGithub,
+        core,
+    });
 
     return { outputs, paginateCalls, compareCalls };
 }

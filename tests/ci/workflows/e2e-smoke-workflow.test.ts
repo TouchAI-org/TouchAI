@@ -61,12 +61,23 @@ describe('desktop e2e smoke workflow', () => {
             'utf8'
         );
 
-        expect(workflow).toContain("context.eventName !== 'merge_group'");
-        expect(workflow).toContain(
-            "context.eventName === 'push' || context.eventName === 'merge_group'"
+        expect(workflow).toContain('domains: docs,desktop-e2e');
+    });
+
+    it('reads the shared classifier from the base branch instead of a copy in the workflow', () => {
+        const changes = job(readWorkflow('e2e-smoke.yml'), 'changes');
+        const checkout = changes.steps.find((candidate) =>
+            candidate.uses?.startsWith('actions/checkout@')
         );
-        expect(workflow).toContain('context.payload.merge_group?.base_sha');
-        expect(workflow).toContain('context.payload.merge_group?.head_sha');
+        const classify = step(changes, 'Classify changed files');
+
+        // The classifier is repository code: checking out the pull request head would let
+        // a pull request rewrite the decision that gates it.
+        expect(String(checkout?.with?.ref)).toContain('github.event.pull_request.base.sha');
+        expect(String(checkout?.with?.ref)).toContain('github.event.merge_group.base_sha');
+        expect(String(checkout?.with?.['sparse-checkout'])).toContain('tooling/ci');
+        expect(classify.uses).toBe('./.github/actions/classify');
+        expect(classify.with).toMatchObject({ domains: 'docs,desktop-e2e' });
     });
 });
 

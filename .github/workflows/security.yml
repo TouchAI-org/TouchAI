@@ -22,170 +22,31 @@ jobs:
     changes:
         name: Classify PR changes
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         outputs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             rust_changed: ${{ steps.classify.outputs.rust_changed }}
         steps:
-            - id: classify
-              name: Detect docs-only and Rust changes
-              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+            # The classifier is repository code, so it is read from the base branch: a pull
+            # request that edits it must not be able to classify itself as docs-only.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  script: |
-                      // CodeQL on Rust is the slowest check in the repository: it builds the
-                      // cargo workspace and then analyses the whole crate, which takes about
-                      // half an hour on a Windows runner. Most changes touch none of it, so
-                      // the language is analysed only when its own sources moved.
-                      //
-                      // This does not weaken the gate. Rust that did change is analysed in
-                      // full, exactly as before; what is skipped is re-scanning code that is
-                      // byte-identical to what was scanned on the previous commit. The weekly
-                      // schedule still analyses everything unconditionally, so anything that
-                      // slipped through here is caught there.
-                      const rustPatterns = [
-                        /^apps\/desktop\/src-tauri\/.*\.rs$/,
-                        /^apps\/desktop\/src-tauri\/Cargo\.(?:toml|lock)$/,
-                        /^apps\/desktop\/src-tauri\/build\.rs$/,
-                        /^apps\/desktop\/src-tauri\/\.cargo\//,
-                        /^apps\/desktop\/src-tauri\/rust-toolchain(?:\.toml)?$/,
-                        /^apps\/desktop\/src-tauri\/(?:vendor|resources|capabilities|icons|wix)\//,
-                        /^apps\/desktop\/src-tauri\/windows-common-controls\.manifest$/,
-                        /^apps\/desktop\/src-tauri\/tauri\.conf\.json$/,
-                        /^apps\/desktop\/product\.json$/,
-                        /^apps\/desktop\/src\/database\/(?:drizzle|artifacts)\//,
-                        /^\.cargo\//,
-                        /^Cargo\.(?:toml|lock)$/,
-                        /^rust-toolchain(?:\.toml)?$/,
-                        /^\.github\/workflows\/security\.yml$/,
-                      ];
+                  ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+                  sparse-checkout: |
+                      .github/actions
+                      tooling/ci
+                  sparse-checkout-cone-mode: false
+                  persist-credentials: false
 
-                      const setOutputs = (docsOnly, rustChanged) => {
-                        core.setOutput('docs_only', docsOnly);
-                        core.setOutput('rust_changed', rustChanged);
-                      };
-
-                      // A scheduled or manually dispatched run is the safety net, so it
-                      // analyses everything regardless of what changed.
-                      if (context.eventName !== 'pull_request' && context.eventName !== 'push') {
-                        setOutputs('false', 'true');
-                        return;
-                      }
-
-                      // The classification below reads a file list. Whenever that list is
-                      // unavailable or truncated, the answer has to be "assume yes": an
-                      // empty list would otherwise look like "nothing changed" and silently
-                      // skip the analysis.
-                      const releaseNotesPattern =
-                        /^apps\/desktop\/release-notes\/[^/]+\.json$/;
-                      const docsOnlyPatterns = [
-                        /^docs\//,
-                        /^[^/]+\.md$/,
-                        /^COPYING$/,
-                        /^\.github\/ISSUE_TEMPLATE\//,
-                        /^\.github\/dependabot\.yml$/,
-                        /^\.github\/labeler\.yml$/,
-                        /^\.github\/labels\.yml$/,
-                        /^\.github\/pull_request_template\.md$/,
-                        /^CLAUDE\.md$/,
-                        /^CODE_OF_CONDUCT\.md$/,
-                        /^CONTRIBUTING\.md$/,
-                        /^README\.en\.md$/,
-                        /^README\.md$/,
-                        /^SECURITY\.md$/,
-                        /^SUPPORT\.md$/,
-                        releaseNotesPattern,
-                      ];
-
-                      let files = [];
-
-                      if (context.eventName === 'pull_request') {
-                        files = await github.paginate(github.rest.pulls.listFiles, {
-                          ...context.repo,
-                          pull_number: context.issue.number,
-                          per_page: 100,
-                        });
-                      } else if (context.eventName === 'push') {
-                        const before = context.payload.before;
-                        const after = context.payload.after;
-
-                        if (!before || !after || /^0+$/.test(before)) {
-                          setOutputs('false', 'true');
-                          return;
-                        }
-
-                        const comparison = await github.rest.repos.compareCommits({
-                          ...context.repo,
-                          base: before,
-                          head: after,
-                        });
-
-                        files = comparison.data.files ?? [];
-
-                        // GitHub truncates compareCommits file lists at 300 entries. Fall back to full CI when unsure.
-                        if (!Array.isArray(files) || files.length >= 300) {
-                          setOutputs('false', 'true');
-                          return;
-                        }
-                      }
-
-                      // An empty list means the API gave nothing to look at, not that the
-                      // change was empty.
-                      if (!Array.isArray(files) || files.length === 0) {
-                        setOutputs('false', 'true');
-                        return;
-                      }
-
-                      if (context.eventName === 'pull_request') {
-                        const expectedCount = context.payload.pull_request?.changed_files;
-
-                        if (
-                          files.length >= 3000 ||
-                          (Number.isInteger(expectedCount) && expectedCount !== files.length)
-                        ) {
-                          setOutputs('false', 'true');
-                          return;
-                        }
-                      }
-
-                      const validFilename = (value) =>
-                        typeof value === 'string' && value.trim().length > 0;
-                      const validFiles = files.every((file) => {
-                        if (file === null || typeof file !== 'object') {
-                          return false;
-                        }
-
-                        const hasPrevious = Object.prototype.hasOwnProperty.call(
-                          file,
-                          'previous_filename'
-                        );
-
-                        return (
-                          validFilename(file.filename) &&
-                          (!hasPrevious || validFilename(file.previous_filename)) &&
-                          (file.status !== 'renamed' || validFilename(file.previous_filename))
-                        );
-                      });
-
-                      if (!validFiles) {
-                        setOutputs('false', 'true');
-                        return;
-                      }
-
-                      const filenames = files.flatMap((file) =>
-                        file.previous_filename
-                          ? [file.filename, file.previous_filename]
-                          : [file.filename]
-                      );
-                      const docsOnly = filenames.every((filename) =>
-                        docsOnlyPatterns.some((pattern) => pattern.test(filename))
-                      );
-                      const rustChanged = filenames.some((filename) =>
-                        rustPatterns.some((pattern) => pattern.test(filename))
-                      );
-
-                      setOutputs(docsOnly ? 'true' : 'false', rustChanged ? 'true' : 'false');
+            - id: classify
+              name: Classify changed files
+              uses: ./.github/actions/classify
+              with:
+                  domains: docs,rust
 
             - name: Report classification
-              run: echo "docs_only=${{ steps.classify.outputs.docs_only }} rust_changed=${{ steps.classify.outputs.rust_changed }}"
+              run: |
+                  echo "docs_only=${{ steps.classify.outputs.docs_only }} rust_changed=${{ steps.classify.outputs.rust_changed }}"
 
     codeql:
         name: CodeQL (${{ matrix.language }})
@@ -207,6 +68,7 @@ jobs:
                     - language: rust
                       os: windows-latest
         runs-on: ${{ matrix.os }}
+        timeout-minutes: 60
         steps:
             - name: Decide whether this language has to be analysed
               id: gate
@@ -291,6 +153,7 @@ jobs:
         name: Dependency audits
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

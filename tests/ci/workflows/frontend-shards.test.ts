@@ -324,11 +324,11 @@ describe('user splits frontend tests into native report shards', () => {
 
         expect(shards.name).toBe('Frontend Tests (Shard ${{ matrix.shard }}/3)');
         expect(shards['runs-on']).toBe('ubuntu-latest');
-        expect(needs(shards)).toEqual(['changes']);
+        expect(needs(shards)).toEqual(['changes', 'frontend-quality']);
         expect(strategy?.['fail-fast']).toBe(false);
         expect(strategy?.matrix?.shard).toEqual([1, 2, 3]);
         expect(conditionWithoutAlways(shards)).toBe(
-            "needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'"
+            "needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'"
         );
     });
 
@@ -359,6 +359,7 @@ describe('user splits frontend tests into native report shards', () => {
         ({ docsOnly, desktopChanged, selected }) => {
             const shards = job(ciWorkflow(), shardJobId);
             const result = workflowCondition(shards, {
+                github: { event_name: 'pull_request' },
                 needs: {
                     changes: {
                         outputs: {
@@ -465,7 +466,7 @@ describe('user merges complete shards under the original frontend policy', () =>
 
         expect(condition.startsWith('always()')).toBe(true);
         expect(conditionWithoutAlways(aggregate)).toBe(
-            "needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'"
+            "needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'"
         );
     });
 
@@ -508,6 +509,7 @@ describe('user merges complete shards under the original frontend policy', () =>
             const aggregate = job(ciWorkflow(), aggregateJobId);
             const result = truthy(
                 evaluateExpression(conditionWithoutAlways(aggregate), {
+                    github: { event_name: 'pull_request' },
                     needs: {
                         changes: {
                             result: changesResult,
