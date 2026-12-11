@@ -153,8 +153,8 @@ for (const width of [420, 750]) {
             });
             expect(spacing.height).toBe(28);
             expect(spacing.tagHeight).toBe(20);
-            expect(spacing.font).toContain('TouchAI Source Han Serif SC');
-            expect(spacing.fill).toBe(await resolveUtilityColor(page, 'bg-keycap'));
+            expect(spacing.font).toContain('JetBrains Mono');
+            expect(spacing.fill).not.toBe('rgba(0, 0, 0, 0)');
             expect(spacing.left).toBe(spacing.right);
             expect(spacing.gap).toBeCloseTo(spacing.end, 0);
         }

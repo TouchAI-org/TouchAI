@@ -3,9 +3,8 @@ import { expect, test } from '@playwright/test';
 test.setTimeout(90_000);
 
 for (const width of [420, 750]) {
-    test(`user reads an inline path in replies and thoughts in the prose typeface at ${width}px`, async ({
+    test(`user reads an inline path in replies and thoughts as mono code inside serif prose at ${width}px`, async ({
         page,
-        context,
     }, testInfo) => {
         await page.setViewportSize({ width, height: 620 });
         await page.goto(
@@ -16,25 +15,16 @@ for (const width of [420, 750]) {
         await expect(paths).toHaveCount(2);
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: testInfo.outputPath('paths.png'), animations: 'disabled' });
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('DOM.enable');
-        await cdp.send('CSS.enable');
-        const { root } = await cdp.send('DOM.getDocument');
-        const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
-            nodeId: root.nodeId,
-            selector: 'p code',
-        });
-        for (const nodeId of nodeIds) {
-            const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-            expect.soft(fonts.length).toBeGreaterThan(0);
-            for (const font of fonts) {
-                expect
-                    .soft(['Source-Han-Serif-SC-VF', 'SourceHanSerifSCVF-ExtraLight'])
-                    .toContain(font.postScriptName);
-                expect.soft(font.isCustomFont).toBe(true);
-            }
-        }
-        await cdp.detach();
+        /*
+         * DESIGN.md § 3.3: inline code pills use `--font-mono`; only prose and dates stay
+         * serif. Assert the declared stacks rather than the platform font, because the mono
+         * stack resolves to a different system face on every renderer.
+         */
+        await expect(paths.first()).toHaveCSS('font-family', /JetBrains Mono/u);
+        await expect(page.locator('.touchai-markdown p').first()).toHaveCSS(
+            'font-family',
+            /TouchAI Source Han Serif SC/u
+        );
         const literals = page
             .getByText('literal_output_01', { exact: true })
             .filter({ visible: true });

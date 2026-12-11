@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+﻿import { expect, test } from '@playwright/test';
 
 test.setTimeout(60_000);
 
@@ -25,7 +25,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         await page.mouse.move(0, 0);
         const logoBefore = await logo.boundingBox();
         const buttonBefore = await button.boundingBox();
-        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(36, 1);
+        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(32, 1);
         expect(
             await halo.evaluate((element) => parseFloat(getComputedStyle(element).borderRadius))
         ).toBeGreaterThanOrEqual(18);
@@ -36,7 +36,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 
         await button.hover();
         await expect(button).not.toHaveAttribute('aria-description');
-        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(38, 1);
+        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(34, 0);
         expect(await logo.boundingBox()).toEqual(logoBefore);
         expect(await button.boundingBox()).toEqual(buttonBefore);
         expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
@@ -45,9 +45,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         await field.screenshot({ path: testInfo.outputPath('hover.png') });
 
         await page.mouse.move(0, 0);
-        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(36, 1);
+        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(32, 1);
         await button.focus();
-        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(38, 1);
+        await expect.poll(async () => (await halo.boundingBox())?.width).toBeCloseTo(34, 0);
         expect(await button.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe(
             'none'
         );

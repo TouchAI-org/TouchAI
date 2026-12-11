@@ -256,7 +256,17 @@ for (const width of [420, 750]) {
         expect(initial.borders[0]).toBeGreaterThan(0);
         expect(initial.borders.slice(1)).toEqual([0, 0, 0]);
         expect(initial.radius).toBe('0px');
-        expect(initial.shadow).toBe('none');
+        expect(initial.shadow).toBe(
+            await page.evaluate(() => {
+                const probe = document.createElement('span');
+                probe.className = 'hairline-t';
+                probe.style.cssText = 'position:absolute;visibility:hidden';
+                document.body.appendChild(probe);
+                const shadow = getComputedStyle(probe).boxShadow;
+                probe.remove();
+                return shadow;
+            })
+        );
         expect(initial.fill).toBe('rgb(247, 246, 242)');
         expect(logo.x - cardBounds.x).toBeGreaterThan(draft.x - logo.x - logo.width);
         expect(draft.x).toBeGreaterThan(model.x + model.width);
