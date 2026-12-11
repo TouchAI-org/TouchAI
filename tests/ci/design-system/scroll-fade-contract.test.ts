@@ -44,7 +44,7 @@ describe('user scrolls a settings or search list', () => {
         for (const file of vueFiles(viewsRoot)) {
             const source = readFileSync(file, 'utf8');
             if (!/overflow-(?:y-auto|auto|y-scroll)/u.test(source)) continue;
-            const relFile = relative(viewsRoot, file).replaceAll('\\', '/');
+            const relFile = relative(viewsRoot, file).replace(/\\/gu, '/');
             if (EXEMPT_HOSTS[relFile]) continue;
             if (!FADE_CONTRACT.test(source)) offenders.push(relFile);
         }
