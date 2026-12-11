@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import crossSpawn from 'cross-spawn';
@@ -5,6 +7,7 @@ import crossSpawn from 'cross-spawn';
 const DEFAULT_ATTEMPTS = 3;
 const DEFAULT_DELAY_MS = 30_000;
 const DEFAULT_MAX_OUTPUT_TAIL_BYTES = 128 * 1024;
+const DEFAULT_PATHEXT = ['.COM', '.EXE', '.BAT', '.CMD'];
 
 const TRANSIENT_RELEASE_DOWNLOAD_PATTERNS = [
     /\bhttp status:\s*50[234]\b/i,
@@ -60,13 +63,69 @@ export function isTransientReleaseDownloadError(output) {
     return TRANSIENT_RELEASE_DOWNLOAD_PATTERNS.some((pattern) => pattern.test(output));
 }
 
+// cross-spawn runs a bare command name through cmd.exe, which resolves the name
+// again from PATH and then executes whatever shim it finds. Windows runners keep
+// several pnpm layouts on PATH, and a shim such as `pnpm.CMD` can reference its
+// entry point with a relative path that only resolves from the shim directory. A
+// bare name therefore lets the child resolve against its own working directory
+// instead: the Windows release build failed with
+// `Cannot find module 'D:\\a\\<repo>\\apps\\global\\v11\\<hash>\\node_modules\\pnpm\\bin\\pnpm.cjs'`.
+// Resolving the command to an absolute shim path first keeps cmd.exe in charge of
+// the shim directory, so `%~dp0` and relative targets expand correctly.
+export function resolveWindowsCommand(command, options = {}) {
+    const platform = options.platform ?? process.platform;
+    if (platform !== 'win32') {
+        return command;
+    }
+
+    if (!command || /[\\/]/.test(command)) {
+        return command;
+    }
+
+    const env = options.env ?? process.env;
+    const exists = options.exists ?? existsSync;
+    const pathValue = env.PATH ?? env.Path ?? '';
+    const directories = pathValue.split(delimiter).filter(Boolean);
+    const declaredExtensions = (env.PATHEXT ?? '')
+        .split(';')
+        .map((extension) => extension.trim())
+        .filter(Boolean);
+    const extensions = [...declaredExtensions];
+    for (const extension of DEFAULT_PATHEXT) {
+        const isDeclared = declaredExtensions.some(
+            (declared) => declared.toUpperCase() === extension
+        );
+        if (!isDeclared) {
+            extensions.push(extension);
+        }
+    }
+
+    for (const directory of directories) {
+        for (const extension of extensions) {
+            const candidate = join(directory, `${command}${extension}`);
+            if (exists(candidate)) {
+                return candidate;
+            }
+        }
+
+        // Extensionless scripts exist for POSIX shells sharing the same bin
+        // directory; they can only run after the Windows shims above.
+        const bareCandidate = join(directory, command);
+        if (exists(bareCandidate)) {
+            return bareCandidate;
+        }
+    }
+
+    return command;
+}
+
 export function spawnReleaseCommand(command, args, options = {}) {
     return new Promise((resolve) => {
         const maxTailBytes = options.maxTailBytes ?? DEFAULT_MAX_OUTPUT_TAIL_BYTES;
         let outputTail = '';
         // cross-spawn resolves Windows command shims and escapes arguments for
         // cmd.exe, so `--config '{"version":"1.2.3"}'` reaches the child intact.
-        const child = crossSpawn(command, args, {
+        const child = crossSpawn(resolveWindowsCommand(command, options), args, {
             cwd: options.cwd,
             env: options.env,
             stdio: ['inherit', 'pipe', 'pipe'],

@@ -37,6 +37,7 @@ jobs:
         name: Sync labels
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             issues: write
         steps:
@@ -50,6 +51,7 @@ jobs:
         name: Triage new issue
         if: github.event_name == 'issues'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             issues: write
         steps:
@@ -71,6 +73,7 @@ jobs:
         name: Label pull request
         if: github.event_name == 'pull_request_target'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             contents: read
             pull-requests: write
@@ -84,6 +87,7 @@ jobs:
         name: Handle issue assignment commands
         if: github.event_name == 'issue_comment' && !github.event.issue.pull_request
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             issues: write
         steps:
@@ -200,6 +204,7 @@ jobs:
         name: Maintain claimed issues
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             issues: write
         steps:
@@ -302,6 +307,7 @@ jobs:
         name: Stale needs-info issues
         if: github.event_name == 'schedule'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             issues: write
             pull-requests: write
@@ -322,6 +328,7 @@ jobs:
         name: Stale pull requests
         if: github.event_name == 'schedule'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             issues: write
             pull-requests: write

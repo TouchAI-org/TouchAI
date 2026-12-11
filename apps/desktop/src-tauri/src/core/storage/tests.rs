@@ -57,9 +57,7 @@ impl Drop for FixtureRoot {
                 if metadata.is_dir() {
                     directories.push(path);
                 } else if metadata.permissions().readonly() {
-                    let mut permissions = metadata.permissions();
-                    permissions.set_readonly(false);
-                    let _ = fs::set_permissions(path, permissions);
+                    let _ = files::make_writable(&path);
                 }
             }
         }
@@ -500,11 +498,8 @@ async fn user_given_old_and_recent_attachments_when_deleting_old_files_then_keep
     let source = root.path().join("older.png");
     fs::write(&source, b"old saved bytes").expect("old source");
     let (older_id, older_file) = attach(&database, &storage, &source).await;
-    let mut permissions = fs::metadata(&older_file)
-        .expect("permissions")
-        .permissions();
-    permissions.set_readonly(false);
-    fs::set_permissions(&older_file, permissions).expect("test-owned permissions");
+    // The attachment is published read-only; a later expectation writes to it again.
+    files::make_writable(&older_file).expect("test-owned permissions");
     old(&older_file);
     files::mark_immutable(&older_file).expect("immutable");
     let source_recent = root.path().join("recent.png");

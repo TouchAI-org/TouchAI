@@ -437,9 +437,15 @@ vi.mock('@/views/SearchView/searchSurfacePreparation', () => ({
     settleSearchSurfaceViewport: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/views/SearchView/startup', () => ({
-    initializeSearchViewForFirstPaint: startupState.initialize,
-}));
+vi.mock('@/views/SearchView/startup', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/views/SearchView/startup')>();
+    return {
+        ...actual,
+        // Keep the real startup sequence so these tests exercise the mount path
+        // that installs the E2E bridge, and only stub first paint readiness.
+        initializeSearchViewForFirstPaint: startupState.initialize,
+    };
+});
 
 function deferred<T>() {
     let resolve!: (value: T | PromiseLike<T>) => void;

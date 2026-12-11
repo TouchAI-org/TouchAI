@@ -905,6 +905,29 @@ pub(crate) fn mark_immutable(path: &Path) -> Result<(), String> {
     fs::set_permissions(path, permissions).map_err(|_| "storage_io_failed".into())
 }
 
+/// Test-only counterpart of [`mark_immutable`].
+///
+/// `Permissions::set_readonly(false)` is the obvious inverse, but on Unix it sets every
+/// write bit, so a test that restores a fixture would leave it world-writable. Restore
+/// the owner-write bit instead and let the platform keep the rest of the mode.
+#[cfg(test)]
+// Windows has no mode bits: clearing the read-only flag is the only way to restore
+// writability there, and the lint's world-writable warning is a Unix concern the branch
+// above already handles.
+#[allow(clippy::permissions_set_readonly_false)]
+pub(crate) fn make_writable(path: &Path) -> Result<(), String> {
+    let metadata = fs::metadata(path).map_err(|_| "storage_io_failed")?;
+    let mut permissions = metadata.permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        permissions.set_mode(permissions.mode() | 0o200);
+    }
+    #[cfg(not(unix))]
+    permissions.set_readonly(false);
+    fs::set_permissions(path, permissions).map_err(|_| "storage_io_failed".into())
+}
+
 pub(crate) fn link_unavailable(error: &io::Error) -> bool {
     if error.kind() == io::ErrorKind::Unsupported {
         return true;

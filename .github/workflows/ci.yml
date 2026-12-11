@@ -19,204 +19,48 @@ concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+    # Push to main runs only what the merge queue cannot: the workflow file lint and the
+    # Windows build that produces an installer. Every other check already ran on the merge
+    # queue entry that became this commit, so running them again buys a second opinion and
+    # pays for it a second time. Direct pushes are blocked by the branch ruleset, which is
+    # what makes that trade safe.
     changes:
         name: Classify PR changes
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         outputs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             desktop_changed: ${{ steps.classify.outputs.desktop_changed }}
+            rust_changed: ${{ steps.classify.outputs.rust_changed }}
             site_changed: ${{ steps.classify.outputs.site_changed }}
             release_notes_changed: ${{ steps.classify.outputs.release_notes_changed }}
         steps:
-            - id: classify
-              name: Detect docs-only pull requests
-              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+            # The classifier is repository code, so this job needs the repository. A sparse
+            # checkout keeps it to the two directories the classifier reads instead of the
+            # whole tree. The action and the module come from the same commit the workflow
+            # itself came from; on a `pull_request` that is the pull request, which is why
+            # the classification can never be trusted as an authorisation decision — it only
+            # decides which jobs run, and a pull request that weakens it still cannot produce
+            # the required contexts it skipped.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  script: |
-                      const fullClassification = () => {
-                        core.setOutput('docs_only', 'false');
-                        core.setOutput('desktop_changed', 'true');
-                        core.setOutput('site_changed', 'true');
-                        core.setOutput('release_notes_changed', 'true');
-                      };
+                  sparse-checkout: |
+                      .github/actions
+                      tooling/ci
+                  sparse-checkout-cone-mode: false
+                  persist-credentials: false
 
-                      if (
-                        context.eventName !== 'pull_request' &&
-                        context.eventName !== 'push' &&
-                        context.eventName !== 'merge_group'
-                      ) {
-                        fullClassification();
-                        return;
-                      }
-
-                      const releaseNotesPattern =
-                        /^apps\/desktop\/release-notes\/[^/]+\.json$/;
-                      const docsOnlyPatterns = [
-                        /^docs\//,
-                        /^[^/]+\.md$/,
-                        /^COPYING$/,
-                        /^\.github\/ISSUE_TEMPLATE\//,
-                        /^\.github\/dependabot\.yml$/,
-                        /^\.github\/labeler\.yml$/,
-                        /^\.github\/labels\.yml$/,
-                        /^\.github\/pull_request_template\.md$/,
-                        /^CLAUDE\.md$/,
-                        /^CODE_OF_CONDUCT\.md$/,
-                        /^CONTRIBUTING\.md$/,
-                        /^README\.en\.md$/,
-                        /^README\.md$/,
-                        /^SECURITY\.md$/,
-                        /^SUPPORT\.md$/,
-                        releaseNotesPattern,
-                      ];
-                      const desktopPatterns = [
-                        /^apps\/desktop\//,
-                        /^packages\//,
-                        /^tooling\/architecture\//,
-                        /^tooling\/design\//,
-                        /^tests\/ci\/architecture\//,
-                        /^tests\/ci\/design-system\//,
-                        /^vitest\.ci\.config\.ts$/,
-                        /^package\.json$/,
-                        /^pnpm-lock\.yaml$/,
-                        /^pnpm-workspace\.yaml$/,
-                        /^\.cargo\//,
-                        /^Cargo\.toml$/,
-                        /^Cargo\.lock$/,
-                        /^rust-toolchain$/,
-                        /^rust-toolchain\.toml$/,
-                        /^eslint\.config\.js$/,
-                        /^\.prettierrc$/,
-                        /^\.prettierignore$/,
-                        /^\.github\/workflows\/ci\.yml$/,
-                        /^\.github\/workflows\/ui-preview\.yml$/,
-                        /^\.github\/ui-preview\//,
-                        /^tests\/ci\/ui-preview\//,
-                      ];
-                      const sitePatterns = [
-                        /^apps\/site\//,
-                        /^packages\//,
-                        /^package\.json$/,
-                        /^pnpm-lock\.yaml$/,
-                        /^pnpm-workspace\.yaml$/,
-                        /^\.prettierrc$/,
-                        /^\.prettierignore$/,
-                        /^\.github\/workflows\/ci\.yml$/,
-                      ];
-
-                      let files = [];
-
-                      if (context.eventName === 'pull_request') {
-                        files = await github.paginate(github.rest.pulls.listFiles, {
-                          ...context.repo,
-                          pull_number: context.issue.number,
-                          per_page: 100,
-                        });
-                      } else if (
-                        context.eventName === 'push' ||
-                        context.eventName === 'merge_group'
-                      ) {
-                        const before =
-                          context.eventName === 'merge_group'
-                            ? context.payload.merge_group?.base_sha
-                            : context.payload.before;
-                        const after =
-                          context.eventName === 'merge_group'
-                            ? context.payload.merge_group?.head_sha
-                            : context.payload.after;
-
-                        if (!before || !after || /^0+$/.test(before)) {
-                          fullClassification();
-                          return;
-                        }
-
-                        const comparison = await github.rest.repos.compareCommits({
-                          ...context.repo,
-                          base: before,
-                          head: after,
-                        });
-
-                        files = comparison.data.files ?? [];
-
-                        if (!Array.isArray(files) || files.length >= 300) {
-                          fullClassification();
-                          return;
-                        }
-                      }
-
-                      if (!Array.isArray(files) || files.length === 0) {
-                        fullClassification();
-                        return;
-                      }
-
-                      if (context.eventName === 'pull_request') {
-                        const expectedCount = context.payload.pull_request?.changed_files;
-
-                        if (
-                          files.length >= 3000 ||
-                          (Number.isInteger(expectedCount) && expectedCount !== files.length)
-                        ) {
-                          fullClassification();
-                          return;
-                        }
-                      }
-
-                      const validFilename = (value) =>
-                        typeof value === 'string' && value.trim().length > 0;
-                      const validFiles = files.every((file) => {
-                        if (file === null || typeof file !== 'object') {
-                          return false;
-                        }
-
-                        const hasPrevious = Object.prototype.hasOwnProperty.call(
-                          file,
-                          'previous_filename'
-                        );
-
-                        return (
-                          validFilename(file.filename) &&
-                          (!hasPrevious || validFilename(file.previous_filename)) &&
-                          (file.status !== 'renamed' || validFilename(file.previous_filename))
-                        );
-                      });
-
-                      if (!validFiles) {
-                        fullClassification();
-                        return;
-                      }
-
-                      const filenames = files.flatMap((file) =>
-                        file.previous_filename
-                          ? [file.filename, file.previous_filename]
-                          : [file.filename]
-                      );
-                      const docsOnly =
-                        filenames.every((filename) =>
-                          docsOnlyPatterns.some((pattern) => pattern.test(filename))
-                        );
-                      const desktopChanged =
-                        !docsOnly &&
-                        filenames.some((filename) =>
-                          desktopPatterns.some((pattern) => pattern.test(filename))
-                        );
-                      const siteChanged =
-                        filenames.some((filename) => sitePatterns.some((pattern) => pattern.test(filename)));
-                      const releaseNotesChanged = filenames.some((filename) =>
-                        releaseNotesPattern.test(filename)
-                      );
-
-                      core.setOutput('docs_only', docsOnly ? 'true' : 'false');
-                      core.setOutput('desktop_changed', desktopChanged ? 'true' : 'false');
-                      core.setOutput('site_changed', siteChanged ? 'true' : 'false');
-                      core.setOutput(
-                        'release_notes_changed',
-                        releaseNotesChanged ? 'true' : 'false'
-                      );
+            - id: classify
+              name: Classify changed files
+              uses: ./.github/actions/classify
+              with:
+                  domains: docs,desktop-ci,rust,site,release-notes
 
             - name: Report classification
               run: |
                   echo "docs_only=${{ steps.classify.outputs.docs_only }}"
                   echo "desktop_changed=${{ steps.classify.outputs.desktop_changed }}"
+                  echo "rust_changed=${{ steps.classify.outputs.rust_changed }}"
                   echo "site_changed=${{ steps.classify.outputs.site_changed }}"
                   echo "release_notes_changed=${{ steps.classify.outputs.release_notes_changed }}"
 
@@ -229,6 +73,7 @@ jobs:
         needs: changes
         if: needs.changes.outputs.docs_only != 'true'
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -251,6 +96,7 @@ jobs:
         needs: changes
         if: needs.changes.outputs.release_notes_changed == 'true'
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -266,6 +112,7 @@ jobs:
         name: Conventional Commits
         if: github.event_name == 'pull_request'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -299,6 +146,7 @@ jobs:
         if: github.event_name == 'pull_request'
         needs: changes
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         steps:
             - name: Skip dependency review for docs-only PRs
               if: needs.changes.outputs.docs_only == 'true'
@@ -317,8 +165,9 @@ jobs:
     frontend-quality:
         name: Frontend Quality
         needs: changes
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 20
         steps:
             - name: Skip frontend quality checks for docs-only PRs
               if: needs.changes.outputs.docs_only == 'true'
@@ -356,11 +205,16 @@ jobs:
               if: needs.changes.outputs.docs_only != 'true'
               run: pnpm format:check
 
+    # The cheap checks are a gate, not a parallel opinion: a type error should fail in
+    # ninety seconds instead of after three coverage shards have run.
     frontend-test-shards:
         name: Frontend Tests (Shard ${{ matrix.shard }}/3)
-        needs: changes
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        needs:
+            - changes
+            - frontend-quality
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         strategy:
             fail-fast: false
             matrix:
@@ -406,8 +260,9 @@ jobs:
         needs:
             - changes
             - frontend-test-shards
-        if: always() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 20
         steps:
             - name: Verify frontend test shards succeeded
               env:
@@ -480,12 +335,14 @@ jobs:
                   name: frontend-coverage-report
                   path: apps/desktop/.coverage/unit
                   if-no-files-found: error
+                  retention-days: 7
 
     ci-tests:
         name: CI Tests
         needs: changes
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -520,8 +377,9 @@ jobs:
     site-build:
         name: Site Build
         needs: changes
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.site_changed == 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.site_changed == 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 20
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -541,8 +399,9 @@ jobs:
     rust-checks:
         name: Rust Checks
         needs: changes
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: ubuntu-latest
+        timeout-minutes: 60
         steps:
             - name: Skip Rust checks for docs-only PRs
               if: needs.changes.outputs.docs_only == 'true'
@@ -563,6 +422,11 @@ jobs:
             - name: Install Linux system dependencies
               if: needs.changes.outputs.docs_only != 'true'
               run: |
+                  # ubuntu-26.04 images ship Microsoft's package repository. When that
+                  # mirror answers 403, apt refuses the whole update even though none of
+                  # the packages below come from it.
+                  sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+                    /etc/apt/sources.list.d/microsoft-prod.sources
                   sudo apt update
                   sudo apt install -y \
                     build-essential \
@@ -581,7 +445,7 @@ jobs:
               if: needs.changes.outputs.docs_only != 'true'
               uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
               with:
-                  components: llvm-tools-preview
+                  components: llvm-tools-preview, clippy
 
             - name: Rust cache
               if: needs.changes.outputs.docs_only != 'true'
@@ -593,6 +457,22 @@ jobs:
             - name: Check Rust formatting
               if: needs.changes.outputs.docs_only != 'true'
               run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all -- --check
+
+            # `cargo check` only proves the crate type-checks. Clippy asks whether it still
+            # compiles correctly, and the two groups below are the ones where a passing
+            # build can hide a real defect (a no-op comparison, an ignored short read).
+            # The remaining warnings are cleared by follow-up issues; once they are gone
+            # this tightens to `-D warnings` rather than staying at two groups forever.
+            - name: Check Rust clippy
+              if: needs.changes.outputs.docs_only != 'true'
+              run: >-
+                  cargo clippy
+                  --manifest-path apps/desktop/src-tauri/Cargo.toml
+                  --all-targets
+                  --profile ci-check
+                  --
+                  -D clippy::correctness
+                  -D clippy::suspicious
 
             - name: Install cargo-llvm-cov
               if: needs.changes.outputs.docs_only != 'true'
@@ -634,12 +514,51 @@ jobs:
                   name: rust-coverage-report
                   path: ${{ env.RUST_COVERAGE_REPORT }}
                   if-no-files-found: error
+                  retention-days: 7
+
+    # Ubuntu compiles only `#[cfg(not(windows))]` code: every `#[cfg(windows)]` and
+    # `#[cfg(target_os = "macos")]` module, and its tests, is removed before compilation,
+    # so it can neither fail nor warn in `rust-checks`. These jobs compile the same source
+    # under the platforms the product actually ships.
+    #
+    # `cargo test --lib` on Windows follows in its own change: the Windows-only tests need
+    # a headless WebView2 audit first, and switching them on before that would block every
+    # Rust pull request on failures with no baseline to compare against.
+    rust-platform:
+        name: Rust Platform (${{ matrix.os }})
+        needs: changes
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.rust_changed == 'true' && github.event_name != 'push'
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+
+            - name: Rust cache
+              uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+              with:
+                  workspaces: apps/desktop/src-tauri -> target
+                  save-if: ${{ github.ref == 'refs/heads/main' }}
+
+            - name: Check Rust on the target platform
+              run: >-
+                  cargo check
+                  --manifest-path apps/desktop/src-tauri/Cargo.toml
+                  --all-targets
+                  --profile ci-check
 
     build-windows:
         name: Build (Windows)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
         needs: changes
         runs-on: windows-latest
+        timeout-minutes: 90
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -679,6 +598,7 @@ jobs:
                   name: touchai-installer-windows-${{ steps.sha.outputs.short }}
                   path: apps/desktop/src-tauri/target/release/bundle/msi/*.msi
                   if-no-files-found: warn
+                  retention-days: 14
 
     ci-required:
         name: CI Required
@@ -694,14 +614,17 @@ jobs:
             - ci-tests
             - site-build
             - rust-checks
+            - rust-platform
             - build-windows
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Verify required CI jobs
               env:
                   EVENT_NAME: ${{ github.event_name }}
                   DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
                   DESKTOP_CHANGED: ${{ needs.changes.outputs.desktop_changed }}
+                  RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
                   SITE_CHANGED: ${{ needs.changes.outputs.site_changed }}
                   RELEASE_NOTES_CHANGED: ${{ needs.changes.outputs.release_notes_changed }}
                   CHANGES_RESULT: ${{ needs.changes.result }}
@@ -714,12 +637,13 @@ jobs:
                   CI_TESTS_RESULT: ${{ needs['ci-tests'].result }}
                   SITE_BUILD_RESULT: ${{ needs['site-build'].result }}
                   RUST_CHECKS_RESULT: ${{ needs['rust-checks'].result }}
+                  RUST_PLATFORM_RESULT: ${{ needs['rust-platform'].result }}
                   BUILD_WINDOWS_RESULT: ${{ needs['build-windows'].result }}
               run: |
                   if [ "$CHANGES_RESULT" = "success" ]; then
                     invalid=0
 
-                    for check in "docs_only:$DOCS_ONLY" "desktop_changed:$DESKTOP_CHANGED" "site_changed:$SITE_CHANGED" "release_notes_changed:$RELEASE_NOTES_CHANGED"; do
+                    for check in "docs_only:$DOCS_ONLY" "desktop_changed:$DESKTOP_CHANGED" "rust_changed:$RUST_CHANGED" "site_changed:$SITE_CHANGED" "release_notes_changed:$RELEASE_NOTES_CHANGED"; do
                       name="${check%%:*}"
                       value="${check#*:}"
 
@@ -749,20 +673,30 @@ jobs:
 
                   if [ "$DOCS_ONLY" != "true" ]; then
                     required+=("workflow-lint:$WORKFLOW_LINT_RESULT")
-                    required+=("ci-tests:$CI_TESTS_RESULT")
 
-                    if [ "$EVENT_NAME" = "pull_request" ]; then
-                      required+=("dependency-review:$DEPENDENCY_REVIEW_RESULT")
-                    fi
+                    # A pull request and a merge queue entry validate the same code. A push to
+                    # main repeats nothing but the workflow lint and the installer build,
+                    # because the queue already ran the rest on this exact tree.
+                    if [ "$EVENT_NAME" != "push" ]; then
+                      required+=("ci-tests:$CI_TESTS_RESULT")
 
-                    if [ "$DESKTOP_CHANGED" = "true" ]; then
-                      required+=("frontend-quality:$FRONTEND_QUALITY_RESULT")
-                      required+=("frontend-tests:$FRONTEND_TESTS_RESULT")
-                      required+=("rust-checks:$RUST_CHECKS_RESULT")
-                    fi
+                      if [ "$EVENT_NAME" = "pull_request" ]; then
+                        required+=("dependency-review:$DEPENDENCY_REVIEW_RESULT")
+                      fi
 
-                    if [ "$SITE_CHANGED" = "true" ]; then
-                      required+=("site-build:$SITE_BUILD_RESULT")
+                      if [ "$DESKTOP_CHANGED" = "true" ]; then
+                        required+=("frontend-quality:$FRONTEND_QUALITY_RESULT")
+                        required+=("frontend-tests:$FRONTEND_TESTS_RESULT")
+                        required+=("rust-checks:$RUST_CHECKS_RESULT")
+                      fi
+
+                      if [ "$RUST_CHANGED" = "true" ]; then
+                        required+=("rust-platform:$RUST_PLATFORM_RESULT")
+                      fi
+
+                      if [ "$SITE_CHANGED" = "true" ]; then
+                        required+=("site-build:$SITE_BUILD_RESULT")
+                      fi
                     fi
 
                     if [ "$EVENT_NAME" = "push" ] && [ "$DESKTOP_CHANGED" = "true" ]; then
@@ -782,6 +716,7 @@ jobs:
                     "ci-tests:$CI_TESTS_RESULT"
                     "site-build:$SITE_BUILD_RESULT"
                     "rust-checks:$RUST_CHECKS_RESULT"
+                    "rust-platform:$RUST_PLATFORM_RESULT"
                     "build-windows:$BUILD_WINDOWS_RESULT"
                   )
 

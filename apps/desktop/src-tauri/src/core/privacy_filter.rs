@@ -1019,7 +1019,10 @@ fn softmax_argmax(logits: &[f32]) -> (usize, f32) {
     let max = logits.get(best_index).copied().unwrap_or(0.0);
     let denominator = logits.iter().map(|value| (value - max).exp()).sum::<f32>();
     let score = if denominator > 0.0 {
-        (max - max).exp() / denominator
+        // The numerator for the winning logit is `exp(max - max)`, which is 1.0 by
+        // definition. Writing that subtraction out re-derives a constant and reads as
+        // an accidental `max - max`; the value is spelled directly instead.
+        1.0 / denominator
     } else {
         0.0
     };
@@ -1098,9 +1101,41 @@ fn file_size_matches(path: &Path, expected_size: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        byte_offset_to_utf16, ensure_model_token_budget, remove_stale_downloads,
+        byte_offset_to_utf16, ensure_model_token_budget, remove_stale_downloads, softmax_argmax,
         PrivacyFilterRuntime, MAX_MODEL_TOKENS,
     };
+
+    #[test]
+    fn user_reads_the_winning_label_confidence_as_a_normalized_softmax_score() {
+        let (index, score) = softmax_argmax(&[1.0, 3.0, 0.0]);
+
+        assert_eq!(index, 1, "the highest logit wins");
+        let expected = 1.0 / ((-2.0f32).exp() + 1.0 + (-3.0f32).exp());
+        assert!(
+            (score - expected).abs() < 1e-6,
+            "score {score} != {expected}"
+        );
+        assert!(
+            (0.0..=1.0).contains(&score),
+            "score {score} is not a probability"
+        );
+    }
+
+    #[test]
+    fn user_reads_full_confidence_when_only_one_label_is_scored() {
+        let (index, score) = softmax_argmax(&[2.5]);
+
+        assert_eq!(index, 0);
+        assert_eq!(score, 1.0);
+    }
+
+    #[test]
+    fn user_reads_zero_confidence_for_no_logits() {
+        let (index, score) = softmax_argmax(&[]);
+
+        assert_eq!(index, 0);
+        assert_eq!(score, 0.0);
+    }
 
     async fn model_source_fixture(
         status: &str,
@@ -1125,7 +1160,12 @@ mod tests {
                     .expect("source should be requested")
                     .expect("accept source request");
             let mut request = [0u8; 4096];
-            stream.read(&mut request).await.expect("read request");
+            // The fixture only needs the request drained before the response is written.
+            let request_bytes = stream.read(&mut request).await.expect("read request");
+            assert!(
+                request_bytes > 0,
+                "source fixture received an empty request"
+            );
             stream
                 .write_all(response.as_bytes())
                 .await

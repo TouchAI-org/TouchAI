@@ -49,8 +49,14 @@ const ordinaryWorkflows: OrdinaryWorkflow[] = [
     },
 ];
 
+// Component visuals no longer start on a main push: the merge queue entry is the
+// commit that lands, so the comparison already ran on this tree.
+const pushWorkflows = ordinaryWorkflows.filter(
+    ({ filename }) => filename !== 'visual-components.yml'
+);
+
 const nonPullRequestTriggerCases: TriggerCase[] = [
-    ...ordinaryWorkflows.map(({ filename, workflowName }) => ({
+    ...pushWorkflows.map(({ filename, workflowName }) => ({
         filename,
         workflowName,
         eventName: 'push',
@@ -400,6 +406,7 @@ describe('user relies on required workflow reporting', () => {
                 'ci-tests',
                 'site-build',
                 'rust-checks',
+                'rust-platform',
                 'build-windows',
             ].sort()
         );
@@ -419,7 +426,7 @@ describe('user relies on required workflow reporting', () => {
         const required = workflowJob(workflow, 'e2e-required');
 
         expect([...normalizeNeeds(required)].sort()).toEqual(
-            ['changes', 'desktop-e2e-smoke-windows'].sort()
+            ['changes', 'desktop-e2e-build', 'desktop-e2e-shard', 'desktop-e2e-report'].sort()
         );
         expect(required.if).toBe('always()');
     });

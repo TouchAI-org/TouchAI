@@ -77,14 +77,16 @@ export async function waitForE2eBridge(timeoutMs = DEFAULT_TIMEOUT_MS) {
                         clearTimeout(timer);
                     }
                 };
-                const surface = document.querySelector('[data-testid="search-view"]');
+                const card = document.querySelector('[data-testid="search-view-card"]');
+                const appRoot = document.querySelector('#app');
                 return {
                     path: location.pathname,
                     readyState: document.readyState,
                     visibility: document.visibilityState,
                     windowLabel: internals?.metadata?.currentWindow?.label,
                     viewport: { width: innerWidth, height: innerHeight, scale: devicePixelRatio },
-                    surface: surface?.getBoundingClientRect().toJSON() ?? null,
+                    surface: card?.getBoundingClientRect().toJSON() ?? null,
+                    appMounted: (appRoot?.childElementCount ?? 0) > 0,
                     rendererEpoch: await read('get_search_window_renderer_epoch'),
                     windowState: await read('get_search_window_state'),
                     runtime: await read('get_runtime_info'),

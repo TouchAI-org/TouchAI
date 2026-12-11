@@ -11,6 +11,7 @@ const ciFallback = {
     desktop_changed: 'true',
     site_changed: 'true',
     release_notes_changed: 'true',
+    rust_changed: 'true',
 };
 const e2eFallback = {
     docs_only: 'false',
@@ -26,7 +27,13 @@ const visualFallback = {
 const releaseNotesFile = 'apps/desktop/release-notes/1.3.0-beta.3.json';
 
 function pullRequestOptions(files: unknown[], changedFiles: number | null = files.length) {
-    const pullRequest: Record<string, unknown> = { number: pullNumber };
+    // The classifier compares the event's immutable base and head, so the fixture has to
+    // carry them; `changed_files` is kept because a newer event still reports it.
+    const pullRequest: Record<string, unknown> = {
+        number: pullNumber,
+        base: { sha: beforeSha },
+        head: { sha: afterSha },
+    };
 
     if (changedFiles !== null) {
         pullRequest.changed_files = changedFiles;
@@ -111,6 +118,7 @@ describe('user changes prose under the existing allowlist', () => {
                 desktop_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'true',
@@ -137,6 +145,7 @@ describe('user changes prose under the existing allowlist', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pushOptions(files))).outputs).toEqual({
             docs_only: 'true',
@@ -162,6 +171,7 @@ describe('user changes prose under the existing allowlist', () => {
             desktop_changed: 'true',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pullRequestOptions(files))).outputs).toEqual({
             docs_only: 'false',
@@ -184,6 +194,7 @@ describe('user changes prose under the existing allowlist', () => {
         expect((await runClassifier('ci.yml', options)).outputs).toEqual({
             docs_only: 'false',
             desktop_changed: 'true',
+            rust_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
         });
@@ -197,6 +208,7 @@ describe('user changes prose under the existing allowlist', () => {
             desktop_changed: 'false',
             site_changed: 'true',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pullRequestOptions(files))).outputs).toEqual({
             docs_only: 'false',
@@ -234,6 +246,7 @@ describe('user renames files across documentation and build inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'true',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -270,6 +283,7 @@ describe('user renames files across documentation and build inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -306,6 +320,7 @@ describe('user renames files across documentation and build inputs', () => {
                 desktop_changed: 'false',
                 site_changed: 'true',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -340,6 +355,7 @@ describe('user changes shared workspace and workflow inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'true',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -373,6 +389,7 @@ describe('user changes shared workspace and workflow inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'true',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -387,6 +404,30 @@ describe('user changes shared workspace and workflow inputs', () => {
             });
         }
     );
+
+    it('user sees a Storybook font helper change run the component visual tests', async () => {
+        const options = pullRequestOptions([
+            { status: 'modified', filename: 'apps/desktop/e2e-tests/e2e-font.js' },
+        ]);
+
+        expect((await runClassifier('visual-components.yml', options)).outputs).toEqual({
+            ui_changed: 'true',
+        });
+    });
+
+    it('user sees a database artifact change start the Rust platform check', async () => {
+        const options = pullRequestOptions([
+            {
+                status: 'modified',
+                filename: 'apps/desktop/src/database/drizzle/0001_init.sql',
+            },
+        ]);
+
+        expect((await runClassifier('ci.yml', options)).outputs).toMatchObject({
+            desktop_changed: 'true',
+            rust_changed: 'true',
+        });
+    });
 
     const workflowCases = [
         {
@@ -591,21 +632,8 @@ describe('user relies on complete GitHub file inventories', () => {
         }
     );
 
-    it('user sees all pull request files returned across pages before classification', async () => {
-        const options = {
-            eventName: 'pull_request',
-            pullRequestNumber: pullNumber,
-            payload: {
-                pull_request: {
-                    number: pullNumber,
-                    changed_files: 2,
-                },
-            },
-            listFilePages: [
-                [{ status: 'modified', filename: 'docs/one.md' }],
-                [{ status: 'modified', filename: 'docs/two.md' }],
-            ],
-        };
+    it('user classifies from the event base and head instead of a live listing', async () => {
+        const options = pullRequestOptions([{ status: 'modified', filename: 'docs/one.md' }]);
         const result = await runClassifier('ci.yml', options);
 
         expect(result.outputs).toEqual({
@@ -613,18 +641,30 @@ describe('user relies on complete GitHub file inventories', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
-        expect(result.paginateCalls).toHaveLength(1);
-        expect(result.paginateCalls[0]?.params).toEqual({
-            owner: 'TouchAI-org',
-            repo: 'TouchAI',
-            pull_number: pullNumber,
-            per_page: 100,
-        });
+        // No live pull request listing: only the immutable pair from the event.
+        expect(result.paginateCalls).toEqual([]);
+        expect(result.compareCalls).toEqual([
+            { owner: 'TouchAI-org', repo: 'TouchAI', base: beforeSha, head: afterSha },
+        ]);
     });
 
-    it('user sees a pull request at the 3000-file cap run conservative full validation', async () => {
-        const files = proseFiles(3_000);
+    it('user gets full validation when the event carries no base or head revision', async () => {
+        const options = {
+            eventName: 'pull_request',
+            pullRequestNumber: pullNumber,
+            payload: {
+                pull_request: { number: pullNumber, changed_files: 1 },
+            },
+            listFilePages: [[{ status: 'modified', filename: 'README.md' }]],
+        };
+
+        expect((await runClassifier('ci.yml', options)).outputs).toEqual(ciFallback);
+    });
+
+    it('user sees a pull request at the comparison cap run conservative full validation', async () => {
+        const files = proseFiles(300);
         const options = pullRequestOptions(files);
 
         expect((await runClassifier('ci.yml', options)).outputs).toEqual(ciFallback);
@@ -644,6 +684,7 @@ describe('user relies on complete GitHub file inventories', () => {
                 desktop_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             },
         },
         {
@@ -670,51 +711,19 @@ describe('user relies on complete GitHub file inventories', () => {
             },
         },
     ];
-    const completeProsePullRequestBoundaries = [300, 2_999].flatMap((fileCount) =>
-        [
-            {
-                fileCount,
-                changedFiles: fileCount,
-                countScenario: 'the reported count matches the inventory',
-            },
-            {
-                fileCount,
-                changedFiles: null,
-                countScenario: 'the reported count is absent',
-            },
-        ].flatMap((inventory) =>
-            completeProsePullRequestClassifiers.map((classifier) => ({
-                ...inventory,
-                ...classifier,
-            }))
-        )
+    // One below the comparison cap: still classifiable. The cap itself is the test above.
+    const completeProsePullRequestBoundaries = completeProsePullRequestClassifiers.map(
+        (classifier) => ({ fileCount: 299, ...classifier })
     );
 
     it.each(completeProsePullRequestBoundaries)(
-        'user sees $workflowName skip unrelated validation when a pull request contains $fileCount prose files and $countScenario',
-        async ({ fileCount, changedFiles, filename, outputs }) => {
-            const options = pullRequestOptions(proseFiles(fileCount), changedFiles);
+        'user sees $workflowName skip unrelated validation when a pull request stays under the comparison cap',
+        async ({ fileCount, filename, outputs }) => {
+            const options = pullRequestOptions(proseFiles(fileCount));
 
             expect((await runClassifier(filename, options)).outputs).toEqual(outputs);
         }
     );
-
-    it('user sees conservative full validation when the reported pull request file count differs from the inventory', async () => {
-        const options = pullRequestOptions(
-            [
-                { status: 'modified', filename: 'docs/one.md' },
-                { status: 'modified', filename: 'docs/two.md' },
-            ],
-            3
-        );
-
-        expect((await runClassifier('ci.yml', options)).outputs).toEqual(ciFallback);
-        expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual(e2eFallback);
-        expect((await runClassifier('security.yml', options)).outputs).toEqual(securityFallback);
-        expect((await runClassifier('visual-components.yml', options)).outputs).toEqual(
-            visualFallback
-        );
-    });
 
     it('user sees normal pull request routing when the reported file count is absent and the inventory is below the cap', async () => {
         const options = pullRequestOptions(
@@ -730,6 +739,7 @@ describe('user relies on complete GitHub file inventories', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('security.yml', options)).outputs).toEqual({
             docs_only: 'true',
@@ -777,6 +787,7 @@ describe('user relies on complete GitHub file inventories', () => {
                           desktop_changed: 'false',
                           site_changed: 'false',
                           release_notes_changed: 'false',
+                          rust_changed: 'false',
                       }
                     : filename === 'e2e-smoke.yml'
                       ? { docs_only: 'true', desktop_changed: 'false' }
@@ -806,6 +817,7 @@ describe('user changes release notes without runtime code', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
             docs_only: 'true',
@@ -831,6 +843,7 @@ describe('user changes release notes without runtime code', () => {
             desktop_changed: 'true',
             site_changed: 'false',
             release_notes_changed: 'true',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
             docs_only: 'false',
@@ -856,6 +869,7 @@ describe('user changes release notes without runtime code', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
+            rust_changed: 'false',
         });
         expect(e2e.outputs).toEqual({
             docs_only: 'true',
@@ -1063,40 +1077,43 @@ describe('user runs classifiers for supported event types', () => {
     });
 });
 
-describe('user receives a failure when GitHub cannot provide the file inventory', () => {
-    it.each([
-        { filename: 'ci.yml', workflowName: 'CI workflow' },
-        { filename: 'e2e-smoke.yml', workflowName: 'Desktop E2E Smoke workflow' },
-        { filename: 'security.yml', workflowName: 'Security workflow' },
-        {
-            filename: 'visual-components.yml',
-            workflowName: 'Component Visual Tests workflow',
-        },
-    ])(
-        'user sees the $workflowName fail instead of skipping validation when pull request files cannot be read',
-        async ({ filename }) => {
-            await expect(
-                runClassifier(filename, {
-                    ...pullRequestOptions([{ status: 'modified', filename: 'docs/guide.md' }]),
-                    listFilesError: new Error('simulated pull file failure'),
-                })
-            ).rejects.toThrow('simulated pull file failure');
+describe('user still validates everything when GitHub cannot provide the file inventory', () => {
+    const pullRequestCases = [
+        { filename: 'ci.yml', outputs: ciFallback },
+        { filename: 'e2e-smoke.yml', outputs: e2eFallback },
+        { filename: 'security.yml', outputs: securityFallback },
+        { filename: 'visual-components.yml', outputs: visualFallback },
+    ];
+    const pushCases = [
+        { filename: 'ci.yml', outputs: ciFallback },
+        { filename: 'e2e-smoke.yml', outputs: e2eFallback },
+        { filename: 'security.yml', outputs: securityFallback },
+    ];
+
+    // An unreadable inventory is not a reason to block the pull request: it is a reason to
+    // run everything. The alternative, failing the classifier, turns a transient API error
+    // or a mis-scoped token into a red required check.
+    it.each(pullRequestCases)(
+        'user sees $filename validate everything when the pull request comparison cannot be read',
+        async ({ filename, outputs }) => {
+            const result = await runClassifier(filename, {
+                ...pullRequestOptions([{ status: 'modified', filename: 'docs/guide.md' }]),
+                compareError: new Error('simulated pull file failure'),
+            });
+
+            expect(result.outputs).toEqual(outputs);
         }
     );
 
-    it.each([
-        { filename: 'ci.yml', workflowName: 'CI workflow' },
-        { filename: 'e2e-smoke.yml', workflowName: 'Desktop E2E Smoke workflow' },
-        { filename: 'security.yml', workflowName: 'Security workflow' },
-    ])(
-        'user sees the $workflowName fail instead of skipping validation when a push comparison fails',
-        async ({ filename }) => {
-            await expect(
-                runClassifier(filename, {
-                    ...pushOptions([]),
-                    compareError: new Error('simulated comparison failure'),
-                })
-            ).rejects.toThrow('simulated comparison failure');
+    it.each(pushCases)(
+        'user sees $filename validate everything when a push comparison fails',
+        async ({ filename, outputs }) => {
+            const result = await runClassifier(filename, {
+                ...pushOptions([]),
+                compareError: new Error('simulated comparison failure'),
+            });
+
+            expect(result.outputs).toEqual(outputs);
         }
     );
 });

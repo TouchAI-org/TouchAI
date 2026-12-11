@@ -1,13 +1,21 @@
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
 type RetryReleaseCommandModule = {
     isTransientReleaseDownloadError: (output: string) => boolean;
+    resolveWindowsCommand: (
+        command: string,
+        options?: {
+            platform?: string;
+            env?: NodeJS.ProcessEnv;
+            exists?: (candidate: string) => boolean;
+        }
+    ) => string;
     spawnReleaseCommand: (
         command: string,
         args: string[],
@@ -40,6 +48,81 @@ async function loadRetryModule(): Promise<RetryReleaseCommandModule | undefined>
 }
 
 describe('retry release command', () => {
+    it('user given a bare command on a Windows PATH when the release wrapper spawns it then runs the resolved .CMD shim instead of an extensionless script', async () => {
+        const retryModule = await loadRetryModule();
+        const directory = '/opt/pnpm';
+        const present = new Set([
+            join(directory, 'pnpm'),
+            join(directory, 'pnpm.CMD'),
+            join(directory, 'pnpm.ps1'),
+        ]);
+
+        const resolved = retryModule?.resolveWindowsCommand('pnpm', {
+            platform: 'win32',
+            env: {
+                // Drive letters would collide with the POSIX PATH separator in
+                // this assertion, so the fixture uses absolute POSIX-style
+                // directories that exist on every platform.
+                PATH: [directory, '/opt/system'].join(delimiter),
+                PATHEXT: '.COM;.EXE;.BAT;.CMD',
+            },
+            exists: (candidate) => present.has(candidate),
+        });
+
+        expect(resolved).toBe(join(directory, 'pnpm.CMD'));
+    });
+
+    it('user given an executable and a batch shim with the same name when the release wrapper spawns it then prefers the executable', async () => {
+        const retryModule = await loadRetryModule();
+        const directory = '/opt/node';
+        const present = new Set([join(directory, 'node.EXE'), join(directory, 'node.CMD')]);
+
+        const resolved = retryModule?.resolveWindowsCommand('node', {
+            platform: 'win32',
+            env: { PATH: directory, PATHEXT: '.COM;.EXE;.BAT;.CMD' },
+            exists: (candidate) => present.has(candidate),
+        });
+
+        expect(resolved).toBe(join(directory, 'node.EXE'));
+    });
+
+    it('user given a command that already contains a path separator when the release wrapper spawns it then passes the command through unchanged', async () => {
+        const retryModule = await loadRetryModule();
+        const notFound = () => {
+            throw new Error('the resolver must not search PATH for an explicit path');
+        };
+
+        expect(
+            retryModule?.resolveWindowsCommand('.\\shims\\release.cmd', {
+                platform: 'win32',
+                exists: notFound,
+            })
+        ).toBe('.\\shims\\release.cmd');
+    });
+
+    it('user running the release wrapper on a non-Windows platform then passes the bare command through unchanged', async () => {
+        const retryModule = await loadRetryModule();
+
+        const resolved = retryModule?.resolveWindowsCommand('pnpm', {
+            platform: 'linux',
+            env: { PATH: '/usr/local/bin' },
+            exists: () => true,
+        });
+
+        expect(resolved).toBe('pnpm');
+    });
+
+    it('user given a bare command that is missing from PATH when the release wrapper spawns it then leaves the command for the child to resolve', async () => {
+        const retryModule = await loadRetryModule();
+
+        const resolved = retryModule?.resolveWindowsCommand('pnpm', {
+            platform: 'win32',
+            env: { PATH: 'C:\\tools\\pnpm', PATHEXT: '.COM;.EXE;.BAT;.CMD' },
+            exists: () => false,
+        });
+
+        expect(resolved).toBe('pnpm');
+    });
     it('recognizes the GitHub 504 failures seen during release binary downloads', async () => {
         const retryModule = await loadRetryModule();
 
