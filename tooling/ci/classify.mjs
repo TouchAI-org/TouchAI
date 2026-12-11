@@ -234,6 +234,23 @@ async function readChangedFiles({ context, github, events }) {
             return null;
         }
 
+        // The inventory is read live, but this run belongs to the revision the event fired
+        // for. If the pull request moved since then, the file list describes a different
+        // tree, and an equal file count would hide it: classify conservatively rather than
+        // judge this revision by the next one's diff.
+        const eventHead = context.payload.pull_request?.head?.sha;
+
+        if (eventHead !== undefined) {
+            const current = await github.rest.pulls.get({
+                ...context.repo,
+                pull_number: context.issue.number,
+            });
+
+            if (current?.data?.head?.sha !== eventHead) {
+                return null;
+            }
+        }
+
         return files;
     }
 

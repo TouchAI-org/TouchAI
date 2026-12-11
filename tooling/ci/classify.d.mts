@@ -8,7 +8,12 @@ export type ClassificationContext = {
 export type ClassificationGithub = {
     paginate: (method: unknown, params: Record<string, unknown>) => Promise<unknown[]>;
     rest: {
-        pulls: { listFiles: unknown };
+        pulls: {
+            listFiles: unknown;
+            get: (
+                params: Record<string, unknown>
+            ) => Promise<{ data?: { head?: { sha?: string } } }>;
+        };
         repos: {
             compareCommits: (
                 params: Record<string, unknown>

@@ -44,6 +44,7 @@ interface ClassifierOptions {
     listFilesError?: Error;
     compareData?: Record<string, unknown>;
     compareError?: Error;
+    liveHeadSha?: string;
 }
 
 export interface ClassifierResult {
@@ -72,6 +73,26 @@ export function interpolate(source: string, context: Record<string, unknown>) {
     );
 }
 
+interface ClassifyAction {
+    inputs?: Record<string, { default?: string }>;
+}
+
+export function readAction(): ClassifyAction {
+    const source = readFileSync(
+        resolve(repositoryRoot, '.github/actions/classify/action.yml'),
+        'utf8'
+    );
+    const document = parseDocument(source);
+
+    if (document.errors.length > 0) {
+        throw new Error(
+            `Cannot parse the classify action: ${document.errors.map((error) => error.message).join('; ')}`
+        );
+    }
+
+    return document.toJS() as ClassifyAction;
+}
+
 export function readWorkflow(filename: string): Workflow {
     const source = readFileSync(resolve(repositoryRoot, '.github/workflows', filename), 'utf8');
     const document = parseDocument(source);
@@ -98,7 +119,11 @@ export function readClassifierConfig(filename: string) {
         .split(',')
         .map((entry) => entry.trim())
         .filter(Boolean);
-    const events = String(classify?.with?.events ?? '')
+    // An omitted `events` input is filled in by the composite action's declared default,
+    // not by the module's, so resolve it from action.yml. Otherwise a change to that
+    // default would move CI routing without moving these tests.
+    const declaredDefault = String(readAction()?.inputs?.events?.default ?? '');
+    const events = String(classify?.with?.events ?? declaredDefault)
         .split(',')
         .map((entry) => entry.trim())
         .filter(Boolean);
@@ -152,10 +177,20 @@ export async function runClassifier(
         return { data: options.compareData ?? { files: [] } };
     };
 
+    const getPullRequest = async () => ({
+        data: {
+            head: {
+                sha:
+                    options.liveHeadSha ??
+                    (options.payload?.pull_request as { head?: { sha?: string } } | undefined)?.head
+                        ?.sha,
+            },
+        },
+    });
     const github = {
         paginate,
         rest: {
-            pulls: { listFiles },
+            pulls: { listFiles, get: getPullRequest },
             repos: { compareCommits },
         },
     };
@@ -179,7 +214,7 @@ export async function runClassifier(
 
     await runClassification({
         domains,
-        ...(events.length > 0 ? { events } : {}),
+        events,
         context,
         github: github as unknown as ClassificationGithub,
         core,

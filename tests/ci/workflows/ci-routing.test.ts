@@ -820,6 +820,55 @@ describe('user relies on complete GitHub file inventories', () => {
     );
 });
 
+describe('user gets conservative routing when the run and the pull request disagree', () => {
+    const eventHead = 'a'.repeat(40);
+
+    function revisionOptions(files: unknown[], liveHeadSha: string) {
+        return {
+            eventName: 'pull_request',
+            pullRequestNumber: pullNumber,
+            payload: {
+                pull_request: {
+                    number: pullNumber,
+                    changed_files: files.length,
+                    head: { sha: eventHead },
+                },
+            },
+            listFilePages: [files],
+            liveHeadSha,
+        };
+    }
+
+    it('user sees docs-only routing while the pull request still matches the run', async () => {
+        const options = revisionOptions(
+            [{ status: 'modified', filename: 'docs/one.md' }],
+            eventHead
+        );
+
+        expect((await runClassifier('ci.yml', options)).outputs).toEqual({
+            docs_only: 'true',
+            desktop_changed: 'false',
+            rust_changed: 'false',
+            site_changed: 'false',
+            release_notes_changed: 'false',
+        });
+    });
+
+    it('user gets full validation when the pull request moved after the run started', async () => {
+        // Same file count, different revision: only the head check can tell them apart.
+        const options = revisionOptions(
+            [{ status: 'modified', filename: 'README.md' }],
+            'c'.repeat(40)
+        );
+
+        expect((await runClassifier('ci.yml', options)).outputs).toMatchObject({
+            docs_only: 'false',
+            desktop_changed: 'true',
+            rust_changed: 'true',
+        });
+    });
+});
+
 describe('user changes release notes without runtime code', () => {
     const releaseNotes = [{ status: 'modified', filename: releaseNotesFile }];
 
