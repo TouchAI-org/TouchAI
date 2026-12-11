@@ -1,10 +1,14 @@
 <script setup lang="ts">
     import { Tooltip } from '@components/ui/tooltip';
-    import { computed, ref, watch } from 'vue';
+    import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 
     import AppIcon from '@/components/AppIcon.vue';
     import { Card } from '@/components/ui/card';
     import { FileIcon } from '@/components/ui/file-icon';
+    import {
+        drawRegionStrokes,
+        type RegionStroke,
+    } from '@/components/ui/image-generation/regionStrokes';
     import { t } from '@/i18n';
 
     defineOptions({ inheritAttrs: false });
@@ -17,9 +21,58 @@
         mimeType?: string;
         inline?: boolean;
         thumbnail?: 'single' | 'tile';
+        regionStrokes?: RegionStroke[];
     }>();
     const emit = defineEmits<{ preview: [event: MouseEvent]; mousedown: [event: MouseEvent] }>();
     const failed = ref(false);
+    const regionOverlay = ref<HTMLCanvasElement>();
+    let overlayObserver: ResizeObserver | undefined;
+    let overlayFrame = 0;
+
+    function scheduleRegionOverlay() {
+        window.cancelAnimationFrame(overlayFrame);
+        overlayFrame = window.requestAnimationFrame(paintRegionOverlay);
+    }
+
+    function paintRegionOverlay() {
+        const layer = regionOverlay.value;
+        const strokes = props.regionStrokes;
+        if (!layer || !strokes?.length) return;
+        const width = layer.clientWidth;
+        const height = layer.clientHeight;
+        if (!width || !height) return;
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const pixelWidth = Math.round(width * dpr);
+        const pixelHeight = Math.round(height * dpr);
+        if (layer.width !== pixelWidth || layer.height !== pixelHeight) {
+            layer.width = pixelWidth;
+            layer.height = pixelHeight;
+        }
+        const ctx = layer.getContext('2d');
+        if (!ctx) return;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        drawRegionStrokes(ctx, strokes, width, height, getComputedStyle(layer).color);
+    }
+
+    onMounted(() => {
+        overlayObserver = new ResizeObserver(scheduleRegionOverlay);
+        if (regionOverlay.value) overlayObserver.observe(regionOverlay.value);
+        paintRegionOverlay();
+    });
+    onScopeDispose(() => {
+        window.cancelAnimationFrame(overlayFrame);
+        overlayObserver?.disconnect();
+    });
+    watch(
+        [regionOverlay, () => props.regionStrokes],
+        ([el]) => {
+            overlayObserver?.disconnect();
+            if (el) overlayObserver?.observe(el);
+            scheduleRegionOverlay();
+        },
+        { deep: true }
+    );
     watch(
         () => props.preview,
         () => {
@@ -74,9 +127,17 @@
                         decoding="async"
                         data-no-i18n="true"
                         translate="no"
+                        @load="paintRegionOverlay"
                         @error="failed = true"
                     />
                     <FileIcon v-else :name="name" :mime-type="mimeType" />
+                    <canvas
+                        v-if="canPreview && regionStrokes?.length"
+                        ref="regionOverlay"
+                        data-attachment-region-overlay
+                        aria-hidden="true"
+                        class="pointer-events-none absolute inset-0 size-full text-primary opacity-60"
+                    />
                     <span
                         v-if="canPreview && !thumbnail"
                         data-attachment-preview-mark

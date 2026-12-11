@@ -76,6 +76,30 @@ pub fn invoke_command_err(
 }
 
 #[allow(dead_code)]
+pub fn invoke_command_raw_ok<T: serde::de::DeserializeOwned>(
+    webview: &WebviewWindow<MockRuntime>,
+    command: &str,
+    body: Vec<u8>,
+    headers: HeaderMap,
+) -> T {
+    invoke_command_raw(webview, command, body, headers)
+        .unwrap_or_else(|error| panic!("Expected '{command}' to succeed, got error: {error}"))
+        .deserialize::<T>()
+        .unwrap_or_else(|error| panic!("Failed to deserialize '{command}' response: {error}"))
+}
+
+#[allow(dead_code)]
+pub fn invoke_command_raw_err(
+    webview: &WebviewWindow<MockRuntime>,
+    command: &str,
+    body: Vec<u8>,
+    headers: HeaderMap,
+) -> serde_json::Value {
+    invoke_command_raw(webview, command, body, headers)
+        .expect_err(&format!("Expected '{command}' to fail"))
+}
+
+#[allow(dead_code)]
 pub fn invoke_command_result(
     webview: &WebviewWindow<MockRuntime>,
     command: &str,
@@ -98,6 +122,27 @@ fn invoke_command(
             url: test_url().parse().expect("valid tauri test url"),
             body: InvokeBody::Json(serde_json::to_value(payload).expect("serializable payload")),
             headers: HeaderMap::new(),
+            invoke_key: INVOKE_KEY.to_string(),
+        },
+    )
+}
+
+#[allow(dead_code)]
+fn invoke_command_raw(
+    webview: &WebviewWindow<MockRuntime>,
+    command: &str,
+    body: Vec<u8>,
+    headers: HeaderMap,
+) -> Result<InvokeResponseBody, serde_json::Value> {
+    get_ipc_response(
+        webview,
+        tauri::webview::InvokeRequest {
+            cmd: command.to_string(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: test_url().parse().expect("valid tauri test url"),
+            body: InvokeBody::Raw(body),
+            headers,
             invoke_key: INVOKE_KEY.to_string(),
         },
     )

@@ -8,6 +8,7 @@ pub(crate) mod location;
 pub(crate) mod operation;
 #[cfg(test)]
 mod operation_tests;
+mod preview;
 mod progress;
 mod scopes;
 mod selection;
@@ -17,6 +18,7 @@ pub use progress::{StorageScanObserver, StorageScanProgress};
 use std::{
     collections::{HashMap, HashSet},
     fs,
+    io::Read,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -25,10 +27,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use sqlx::Row;
 use tokio::sync::{
     Mutex, OwnedMutexGuard, OwnedRwLockReadGuard, OwnedRwLockWriteGuard, RwLock, Semaphore,
@@ -39,7 +41,6 @@ use files::{FileIdentity, PhysicalFile};
 
 const MAX_ENTRIES: usize = 100_000;
 pub const MAX_ATTACHMENT_BYTES: usize = 50 * 1024 * 1024;
-const MAX_ATTACHMENT_ENCODED_BYTES: usize = MAX_ATTACHMENT_BYTES.div_ceil(3) * 4;
 const MAX_ROWS: usize = 100_000;
 const MAX_JSON_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ACTIVITIES: usize = 128;
@@ -268,6 +269,7 @@ pub struct StorageRuntime {
     publication_requests: Arc<Semaphore>,
     publication_bytes: Arc<Semaphore>,
     publication_workers: Arc<Semaphore>,
+    preview_workers: Arc<Semaphore>,
 }
 
 struct AttachmentRow {
@@ -333,11 +335,63 @@ impl StorageRuntime {
             publication_requests: Arc::new(Semaphore::new(32)),
             publication_bytes: Arc::new(Semaphore::new(2 * MAX_ATTACHMENT_BYTES)),
             publication_workers: Arc::new(Semaphore::new(2)),
+            preview_workers: Arc::new(Semaphore::new(2)),
         }
     }
 
     pub fn cache_root(&self) -> &Path {
         &self.cache
+    }
+
+    pub async fn image_preview(&self, hash: &str) -> Result<String, String> {
+        self.with_original_image(hash, preview::image_preview_data_url)
+            .await
+    }
+
+    pub async fn copy_original_image(
+        &self,
+        hash: &str,
+        clipboard: crate::core::system::clipboard::ClipboardRuntime,
+    ) -> Result<(), String> {
+        self.with_original_image(hash, move |bytes| {
+            clipboard.write_image(preview::decode_original(bytes)?)
+        })
+        .await
+    }
+
+    async fn with_original_image<T: Send + 'static>(
+        &self,
+        hash: &str,
+        use_bytes: impl FnOnce(&[u8]) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        if !files::is_hash(hash, 64) {
+            return Err("storage_invalid_path".into());
+        }
+        let cache = self.physical_cache_root().await?;
+        let hash = hash.to_owned();
+        let _permit = self
+            .preview_workers
+            .acquire()
+            .await
+            .map_err(|_| "storage_io_failed".to_string())?;
+        tokio::task::spawn_blocking(move || {
+            let path = files::attachment_path(&cache, "image", &hash)?;
+            let input = files::open_owned(&cache, &path)?;
+            let mut bytes = Vec::new();
+            input
+                .take(MAX_ATTACHMENT_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|_| "storage_io_failed".to_string())?;
+            if bytes.len() > MAX_ATTACHMENT_BYTES {
+                return Err("storage_payload_too_large".into());
+            }
+            if files::hex_digest(&Sha256::digest(&bytes)) != hash {
+                return Err("storage_corrupt_attachment".into());
+            }
+            use_bytes(&bytes)
+        })
+        .await
+        .map_err(|_| "storage_io_failed".to_string())?
     }
 
     async fn physical_cache_root(&self) -> Result<PathBuf, String> {
@@ -556,16 +610,16 @@ impl StorageRuntime {
         .map_err(|_| "storage_io_failed".to_string())?
     }
 
-    pub async fn publish_encoded_bytes(
+    pub async fn publish_bytes(
         &self,
         kind: String,
-        encoded: String,
+        bytes: Vec<u8>,
         alias_source: Option<PathBuf>,
     ) -> Result<PublishedAttachment, String> {
         if !matches!(kind.as_str(), "image" | "file") {
             return Err("storage_invalid_path".into());
         }
-        if encoded.len() > MAX_ATTACHMENT_ENCODED_BYTES {
+        if bytes.len() > MAX_ATTACHMENT_BYTES {
             return Err("storage_payload_too_large".into());
         }
         let permit = self
@@ -576,7 +630,7 @@ impl StorageRuntime {
         let byte_permit = self
             .publication_bytes
             .clone()
-            .try_acquire_many_owned(encoded.len().max(1) as u32)
+            .try_acquire_many_owned(bytes.len().max(1) as u32)
             .map_err(|_| "storage_busy")?;
         // Normal multi-image submissions wait within a bounded byte/request budget.
         let worker = self
@@ -592,12 +646,6 @@ impl StorageRuntime {
             let _permit = permit;
             let _byte_permit = byte_permit;
             let _worker = worker;
-            let bytes = STANDARD
-                .decode(encoded)
-                .map_err(|_| "storage_invalid_payload")?;
-            if bytes.len() > MAX_ATTACHMENT_BYTES {
-                return Err("storage_payload_too_large".into());
-            }
             let (hash, path, size) = files::publish_attachment_bytes(&cache, &kind, &bytes)?;
             if let Some(source) = alias_source {
                 if let Err(error) = files::reuse_managed_alias(&cache, &source, &path) {

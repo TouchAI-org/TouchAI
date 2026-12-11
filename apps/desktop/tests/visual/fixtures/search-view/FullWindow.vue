@@ -51,6 +51,7 @@
                         <ConversationToolbar
                             is-pinned
                             :history-open="false"
+                            :preview-open="previewOpen"
                             :start-dragging="noop"
                         />
 
@@ -280,10 +281,15 @@
     const requestMaxHeight = resolveAskUserMaxHeight(384, 60);
     const conversationViewport = ref<HTMLElement | null>(null);
     const previewSurface = ref<HTMLElement | null>(null);
+    const previewControlsTarget = ref<HTMLElement | null>(null);
+    const previewOpen = ref(false);
     let previousPreviewHeight = '';
     provide(imagePreviewBoundaryKey, {
         element: previewSurface,
+        controlsTarget: previewControlsTarget,
+        topInset: ref(48),
         prepare: async (trigger) => {
+            previewOpen.value = true;
             previewSurface.value = trigger.closest<HTMLElement>('[data-image-preview-surface]');
             const surface = previewSurface.value;
             if (!surface) return;
@@ -294,6 +300,7 @@
             await nextTick();
         },
         release: () => {
+            previewOpen.value = false;
             if (previewSurface.value) previewSurface.value.style.height = previousPreviewHeight;
         },
     });

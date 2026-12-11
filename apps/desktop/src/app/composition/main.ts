@@ -22,6 +22,7 @@ import type {
 } from '@/modules/agent/contracts';
 import type { AnalyticsSink } from '@/modules/analytics';
 import {
+    copyOriginalImage,
     previewOriginalImage,
     publishOriginalImage,
     saveOriginalImage,
@@ -157,6 +158,7 @@ export function assembleDesktopMainAgent(input: {
             }
         },
         preview: previewOriginalImage,
+        copyOriginal: copyOriginalImage,
         saveOriginal: saveOriginalImage,
     });
     const bindings = createTaskModelBindings({ selection: createModelSelection(), connections });

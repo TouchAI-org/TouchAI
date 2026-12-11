@@ -18,6 +18,9 @@ const mountBadge = (props: Record<string, unknown> = {}, as = 'span') =>
     });
 
 describe('user sees a badge', () => {
+    it('user given a model type icon when reading a row then sees the shared circular icon badge', () => {
+        expect(mountBadge({ variant: 'icon', tone: 'purple' }).classes().sort()).toMatchSnapshot();
+    });
     it('user given an input selection when viewing its tag then sees the shared filled compact presentation', () => {
         expect(mountBadge({ variant: 'input' }).classes().sort()).toMatchSnapshot();
     });

@@ -23,6 +23,11 @@ export interface AttachmentReference {
     mimeType?: string;
     supportStatus?: 'supported' | 'unsupported-image' | 'unsupported-file';
     draftInsertionOffset?: number;
+    regionStrokes?: Array<{
+        size: number;
+        erase?: boolean;
+        points: Array<{ x: number; y: number }>;
+    }>;
 }
 
 export interface SelectedSkill {
@@ -330,6 +335,8 @@ export function getInputHistorySnapshotKey(snapshot: InputHistorySnapshot): stri
 }
 
 export interface SessionMessage extends UserMessageData {
+    imageGeneration?: 'queued' | 'generating';
+    imageGenerationCount?: number;
     role: 'user' | 'assistant';
     reasoning?: string;
     /**

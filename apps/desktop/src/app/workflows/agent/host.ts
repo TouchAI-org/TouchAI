@@ -41,6 +41,7 @@ import { collapseWhitespace, truncateText } from '@/utils/text';
 
 import { assistantProviderOptions, publishAssistantImage } from './assistantMedia';
 import { findUnsupportedSessionAttachmentTypes } from './historyTransport';
+import { streamImageModel } from './image';
 import type { TaskModelLease } from './modelBindings';
 import {
     createPendingMessageDelivery,
@@ -107,6 +108,7 @@ export interface MainAgentWorkflowOptions {
 }
 
 interface TaskResources {
+    imageInput?: Pick<StartSessionTaskOptions, 'prompt' | 'image' | 'attachments'>;
     userMessageId?: string;
     initialUserContent?: import('@/adapters/models/input').DesktopModelMessage['content'];
     initialUserSourceId?: number;
@@ -291,15 +293,23 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
             try {
                 scope.signal.throwIfAborted();
                 const configured = lease.model;
+                const image = configured.capabilities.operation === 'image';
                 let messages: AgentPreparedTurn['messages'] = [];
                 if (!record) {
                     if (!options) throw new Error('AGENT_REQUEST_NOT_FOUND');
                     const attachments = options.attachments ?? [];
+                    if (
+                        (!image && options.image) ||
+                        (image &&
+                            (attachments.some((entry) => entry.type !== 'image') ||
+                                options.inputSnapshot?.skills?.length))
+                    )
+                        throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
                     const readModel = createSessionReadModel();
                     const unsupported = new Set([
                         ...getUnsupportedAttachmentTypes(attachments, configured.capabilities),
                         ...(await findUnsupportedSessionAttachmentTypes({
-                            sessionId: options.sessionId,
+                            sessionId: image ? undefined : options.sessionId,
                             capabilities: configured.capabilities,
                             readModel,
                             signal: scope.signal,
@@ -338,6 +348,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     }
                     scope.signal.throwIfAborted();
                     const liveSnapshot = await composePromptSnapshot({
+                        operation: configured.capabilities.operation,
                         prompt: options.prompt,
                         attachments,
                         inputSnapshot: options.inputSnapshot,
@@ -347,9 +358,9 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     });
                     const snapshot = summarizePromptSnapshot(liveSnapshot);
                     const desktopMessages = await buildPromptTransportMessages({
-                        sessionId: options.sessionId,
+                        sessionId: image ? undefined : options.sessionId,
                         snapshot,
-                        attachments,
+                        attachments: image ? [] : attachments,
                         attachmentCapabilities: configured.capabilities,
                         readModel,
                         signal: scope.signal,
@@ -394,6 +405,15 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                 createToolAudit({ taskId: scope.taskId, isCurrent }),
                         });
                         record = {
+                            ...(image
+                                ? {
+                                      imageInput: {
+                                          prompt: options.prompt,
+                                          image: options.image,
+                                          attachments,
+                                      },
+                                  }
+                                : {}),
                             userMessageId: options.userMessageId,
                             initialUserContent: [...desktopMessages]
                                 .reverse()
@@ -545,7 +565,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
             model,
             tools,
             messages: [],
-            promptFragments: record.fragments,
+            promptFragments: configured.capabilities.operation === 'image' ? [] : record.fragments,
             pendingMessages: record.pendingDelivery
                 ? createPendingMessageDelivery({
                       queue: record.pendingDelivery,
@@ -659,7 +679,42 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                 scope.attemptToken
                             );
                     }
-                    for await (const chunk of stream(request)) {
+                    const chunks =
+                        configured.capabilities.operation === 'image'
+                            ? streamImageModel(
+                                  request,
+                                  lease,
+                                  record.signal,
+                                  input.privacy,
+                                  (stage) => {
+                                      if (
+                                          scope.signal.aborted ||
+                                          resources.get(taskId) !== record ||
+                                          !record.persistence.isCurrentScope(scope) ||
+                                          disposed
+                                      )
+                                          return;
+                                      for (const listener of presentation.get(taskId) ?? []) {
+                                          try {
+                                              listener(
+                                                  {
+                                                      content: '',
+                                                      done: false,
+                                                      imageGeneration: stage,
+                                                      imageGenerationCount:
+                                                          record.imageInput?.image?.count ?? 1,
+                                                  },
+                                                  scope.attemptToken
+                                              );
+                                          } catch (error) {
+                                              report('[Agent] Image presentation failed', error);
+                                          }
+                                      }
+                                  },
+                                  record.imageInput
+                              )
+                            : stream(request);
+                    for await (const chunk of chunks) {
                         scope.signal.throwIfAborted();
                         observe(taskId, (output) => output.stream(chunk));
                         presentDrafts(await projectWidget(chunk));
@@ -689,6 +744,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 pendingDelivery,
                 options: {
                     ...options,
+                    image: options.image ? structuredClone(options.image) : undefined,
                     attachments: options.attachments
                         ? structuredClone(options.attachments)
                         : undefined,

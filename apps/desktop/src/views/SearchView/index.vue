@@ -1,23 +1,21 @@
 <script setup lang="ts">
     // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 
-    import AppIcon from '@components/AppIcon.vue';
-    import { Button } from '@components/ui/button';
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
     import { storeToRefs } from 'pinia';
     import { useStateMachine } from 'reka-ui';
     import {
         computed,
-        defineAsyncComponent,
-        inject,
         nextTick,
+        onBeforeMount,
         onBeforeUnmount,
         onMounted,
         onUnmounted,
         provide,
         reactive,
         ref,
+        shallowRef,
         toRef,
         watch,
     } from 'vue';
@@ -25,8 +23,13 @@
     import type { PendingUserMessage, SessionTaskStatus } from '@/app/api/agent/contracts';
     import type { ClipboardPayload } from '@/app/api/attachments/drafts';
     import { useClipboardDraftApi } from '@/app/api/attachments/drafts';
+    import {
+        createPersistedAttachmentFromData,
+        readOriginalImage,
+    } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
-    import { modelPurposeAvailabilityKey } from '@/app/api/models/operations';
+    import { getModelTypes } from '@/app/api/models/catalog';
+    import type { ModelAssetReference } from '@/app/api/models/operations';
     import {
         type PrivacyFilterSettings,
         type PrivacyReviewAnnotation,
@@ -50,6 +53,9 @@
         SEARCH_SURFACE_MOTION,
         SEARCH_SURFACE_REVEAL_EASING,
     } from '@/config/searchWindow';
+
+    import ImageSettingsPanel from './components/ImageSettingsPanel.vue';
+    import { imageComposerKey, type ImageDraft } from './composables/imageComposer';
     const privacyApi = usePrivacyApi();
     const { publishPrivacyReview, clearPrivacyReview } = privacyApi;
     import { type AppLocale, t } from '@/i18n';
@@ -145,31 +151,6 @@
         name: 'SearchViewPage',
     });
 
-    const ImageGenerationPanel = defineAsyncComponent(
-        () => import('./components/ImageGenerationPanel.vue')
-    );
-    const imageAvailable = ref(false);
-    const imageGeneratorOpen = ref(false);
-    const availability = inject(modelPurposeAvailabilityKey, null);
-    let stopObservingImages: (() => void) | undefined;
-    onMounted(() => {
-        stopObservingImages = availability?.observe('image', (configured) => {
-            imageAvailable.value = configured;
-        });
-    });
-    onBeforeUnmount(() => stopObservingImages?.());
-    function openImageGenerator() {
-        if (!imageAvailable.value || pendingToolApproval.value || askUserStore.current) return;
-        void hideAllOverlays(false);
-        controller.closeSkillAutocomplete();
-        finalizeQuickSearchClose();
-        imageGeneratorOpen.value = true;
-    }
-    async function closeImageGenerator() {
-        imageGeneratorOpen.value = false;
-        await nextTick();
-        await controller.focusSearchInput();
-    }
     const viewReady = ref(false);
     const { duration, reducedMotion, setWindowVisible, windowVisible } = useMotion();
     const surfaceArrival = ref<'prepared' | 'shown'>();
@@ -186,6 +167,10 @@
     const queryText = toRef(draft, 'queryText');
     const attachments = toRef(draft, 'attachments');
     const modelOverride = toRef(draft, 'modelOverride');
+    const imageDraft = shallowRef<ImageDraft>({});
+    const imageSettingsPanel = ref<InstanceType<typeof ImageSettingsPanel>>();
+    const settingsDismissed = ref(false);
+    let imageSettingsComposing = false;
     const cursorContext = ref<SearchCursorContext>({
         isMultiLine: false,
         cursorAtStart: true,
@@ -330,18 +315,10 @@
     const pageContent = ref<HTMLElement | null>(null);
     const searchViewCard = ref<HTMLElement | null>(null);
     const imagePreviewOpen = ref(false);
-    provide(imagePreviewBoundaryKey, {
-        element: searchViewCard,
-        prepare: async () => {
-            imagePreviewOpen.value = true;
-            await nextTick();
-            await prepareImagePreview();
-        },
-        release: () => {
-            imagePreviewOpen.value = false;
-        },
-    });
+    const imagePreviewSurface = ref<HTMLElement | null>(null);
+    const imagePreviewControlsTarget = ref<HTMLElement | null>(null);
     const overlayRegionElement = ref<HTMLElement | null>(null);
+    const imageSettingsRegionElement = ref<HTMLElement | null>(null);
     const overlayRequiredViewportHeight = ref<number | null>(null);
     const overlayPositionReady = ref(false);
     const closeOverlayImmediately = ref(false);
@@ -379,7 +356,8 @@
             const { regions } = resolveSearchWindowRegionGeometry(
                 surface.getBoundingClientRect(),
                 overlayRegionElement.value?.getBoundingClientRect() ?? null,
-                nativeRegionViewport.value
+                nativeRegionViewport.value,
+                imageSettingsRegionElement.value?.getBoundingClientRect() ?? null
             );
             if (regions.length === 0) return null;
 
@@ -616,6 +594,7 @@
 
     const {
         handleModelChange,
+        modelCapabilities,
         createAttachmentFromClipboardPath,
         createAttachmentFromSearchResult,
         removeAttachment,
@@ -645,8 +624,31 @@
     });
 
     const requestDraftClear = (options?: { preserveModelTag?: boolean }) => {
+        imageDraft.value = {};
         clearDraft(options);
     };
+    provide(imageComposerKey, {
+        controls: computed(() => modelCapabilities.value.imageControls),
+        async reference(asset, region, instruction) {
+            // The reference is an ordinary image attachment: same inline tag, same
+            // removal and the same request path as a pasted image.
+            const attachment = await attachGeneratedImage(asset, region?.base, region?.strokes);
+            if (!attachment) return;
+            if (region?.mask)
+                imageDraft.value = {
+                    ...imageDraft.value,
+                    region: { attachmentId: attachment.id, mask: region.mask },
+                };
+            if (instruction && !queryText.value.trim())
+                applyInputHistorySnapshot(
+                    createInputHistorySnapshot({
+                        text: instruction,
+                        attachments: attachments.value,
+                    })
+                );
+            void controller.focusSearchInput();
+        },
+    });
 
     const {
         pendingRequest,
@@ -692,10 +694,31 @@
         retryModelSetup,
     } = useSearchRequestFlow({
         modelOverride,
+        imageDraft: () =>
+            imageDraft.value.region ||
+            (modelCapabilities.value.imageControls && Object.keys(imageDraft.value).length)
+                ? imageDraft.value
+                : undefined,
         clearDraft: requestDraftClear,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
         getCurrentInputSnapshot: buildCurrentInputHistorySnapshot,
+    });
+    const imagePreviewTopInset = computed(() => (sessionHistory.value.length > 0 ? 48 : 0));
+    provide(imagePreviewBoundaryKey, {
+        element: searchViewCard,
+        previewSurface: imagePreviewSurface,
+        controlsTarget: imagePreviewControlsTarget,
+        topInset: imagePreviewTopInset,
+        startDragging: (event) => startSearchPanelDragging(event),
+        prepare: async () => {
+            imagePreviewOpen.value = true;
+            await nextTick();
+            await prepareImagePreview();
+        },
+        release: () => {
+            imagePreviewOpen.value = false;
+        },
     });
 
     interface PendingMessageEdit {
@@ -844,6 +867,46 @@
     const floatingPicker = computed(
         () => sessionHistory.value.length > 0 && !quickSearchHandoff.value
     );
+    const imageSettingsConversationOpen = computed(() => sessionHistory.value.length > 0);
+    const imageSettingsEligible = computed(() => {
+        const controls = modelCapabilities.value.imageControls;
+        return Boolean(
+            controls &&
+            (controls.quality || controls.size || controls.maxCount > 1) &&
+            queryText.value.trim() &&
+            fileAutocompleteQuery.value === null &&
+            !fileInputActive.value &&
+            !skillInputActive.value &&
+            !skillAutocompleteOpen.value &&
+            !pendingToolApproval.value &&
+            !askUserStore.current &&
+            activeOverlay.value === 'none'
+        );
+    });
+    const imageSettingsOpen = computed(
+        () => imageSettingsEligible.value && !settingsDismissed.value
+    );
+    const imageSettingsShellOpen = ref(false);
+    function handleImageSettingsContentResize() {
+        scheduleContentMeasurement();
+        scheduleSearchWindowRegionSync(true, true);
+    }
+    watch(imageSettingsOpen, async (open, previous) => {
+        if (!open) {
+            imageSettingsShellOpen.value = false;
+            if (previous) void nextTick(() => handleImageSettingsContentResize());
+            return;
+        }
+        await nextTick();
+        requestAnimationFrame(() => {
+            if (!imageSettingsOpen.value) return;
+            imageSettingsShellOpen.value = true;
+            handleImageSettingsContentResize();
+        });
+    });
+    watch([() => Boolean(queryText.value.trim()), modelOverride], () => {
+        settingsDismissed.value = false;
+    });
 
     const {
         contentReady: searchViewContentReady,
@@ -892,7 +955,7 @@
         endPanelDrag,
     } = useSearchWindowResize({
         imagePreviewOpen,
-        imageGeneratorOpen,
+        imageSettingsOpen,
         askUserOpen: computed(() => Boolean(askUserStore.current)),
         target: pageContent,
         inputArea,
@@ -1038,8 +1101,85 @@
             fileAutocompleteQuery,
         });
     const quickSearchEligible = computed(
-        () => !imageGeneratorOpen.value && shouldShowQuickSearch(queryText.value)
+        () => !imageSettingsEligible.value && shouldShowQuickSearch(queryText.value)
     );
+
+    function dismissImageSettings() {
+        settingsDismissed.value = true;
+        void controller.focusSearchInput();
+    }
+
+    function leaveImageSettings() {
+        void controller.focusSearchInput();
+    }
+
+    function endImageSettingsComposition() {
+        imageSettingsComposing = false;
+    }
+
+    function handleImageSettingsKeydown(event: KeyboardEvent) {
+        const conversationOpen = imageSettingsConversationOpen.value;
+        const enterKey = conversationOpen ? 'ArrowUp' : 'ArrowDown';
+        const entersSettings = event.key === 'Tab';
+        const entersWithArrow = event.key === enterKey;
+        const dismissesSettings =
+            (event.key === 'Escape' || event.key === 'Esc') && imageSettingsOpen.value;
+        if (!entersSettings && !entersWithArrow && !dismissesSettings) return;
+        if (
+            event.defaultPrevented ||
+            event.shiftKey ||
+            event.ctrlKey ||
+            event.altKey ||
+            event.metaKey ||
+            event.isComposing ||
+            event.keyCode === 229 ||
+            imageSettingsComposing ||
+            !searchViewContentReady.value ||
+            !imageSettingsEligible.value ||
+            imagePreviewOpen.value ||
+            isDragging.value ||
+            !(event.target instanceof HTMLElement) ||
+            !event.target.matches('[data-composer-empty][contenteditable="true"]') ||
+            !inputArea.value?.contains(event.target) ||
+            controller.isQuickSearchContextMenuOpen()
+        ) {
+            return;
+        }
+        if (entersWithArrow) {
+            const atBoundary =
+                enterKey === 'ArrowDown'
+                    ? cursorContext.value.cursorAtEnd
+                    : cursorContext.value.cursorAtStart;
+            if (cursorContext.value.isMultiLine && !atBoundary) return;
+        }
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        // A held arrow must not reopen the panel or move through several rows.
+        if (event.repeat && entersWithArrow) return;
+
+        if (entersSettings) {
+            if (event.repeat) return;
+            settingsDismissed.value = false;
+            void nextTick(() => imageSettingsPanel.value?.focus());
+        } else if (entersWithArrow) {
+            settingsDismissed.value = false;
+            void nextTick(() => imageSettingsPanel.value?.enter(conversationOpen ? -1 : 1));
+        } else if (dismissesSettings) {
+            dismissImageSettings();
+        }
+    }
+
+    // The window-capture router otherwise handles Escape before the composer receives it.
+    onBeforeMount(() => {
+        window.addEventListener('keydown', handleImageSettingsKeydown, true);
+        window.addEventListener('blur', endImageSettingsComposition);
+    });
+    onBeforeUnmount(() => {
+        window.removeEventListener('keydown', handleImageSettingsKeydown, true);
+        window.removeEventListener('blur', endImageSettingsComposition);
+    });
 
     const sessionIdleForAutoShrink = computed(
         () =>
@@ -1118,6 +1258,7 @@
                     id: model.id,
                     modelId: model.model_id,
                     name: model.name,
+                    types: getModelTypes(model),
                     providerId: model.provider_id,
                     providerName: model.provider_name,
                     reasoning: model.reasoning,
@@ -1332,7 +1473,7 @@
         },
         onSurfaceHidden: clearSurfaceUiAfterHidden,
         handleSearchSurfaceCommand: (payload) => {
-            if (!imageGeneratorOpen.value) routeSearchSurfaceCommand?.(payload);
+            routeSearchSurfaceCommand?.(payload);
         },
         handleSessionStatusReminderAction,
         handleAiModelsUpdated,
@@ -1495,13 +1636,15 @@
     function measurePageContentHeight(content: HTMLElement) {
         if (!conversationPanel.value || !conversationContainer.value) {
             const approvalHeight = askUserArea.value?.scrollHeight ?? 0;
-            const picker = skillAutocompleteOpen.value
-                ? skillPickerPanel.value
-                : quickSearchOpen.value
-                  ? quickSearchPanel.value
-                  : undefined;
+            const picker = imageSettingsOpen.value
+                ? imageSettingsPanel.value
+                : skillAutocompleteOpen.value
+                  ? skillPickerPanel.value
+                  : quickSearchOpen.value
+                    ? quickSearchPanel.value
+                    : undefined;
             const editor = inputArea.value?.firstElementChild;
-            if (picker && editor && !imageGeneratorOpen.value) {
+            if (picker && editor) {
                 // Measure requested results independently of the animated viewport.
                 return (
                     editor.getBoundingClientRect().height +
@@ -2037,6 +2180,44 @@
 
         for (const { path, type } of attachmentsToInsert) {
             await insertAttachmentAtCursor(type, path);
+        }
+    }
+
+    /**
+     * A generated result enters the composer the way a pasted image does: one
+     * persisted attachment and its normal inline tag. The region editor passes the
+     * extended source it painted on, so the mask matches the attachment bytes.
+     * Its stored name is a machine id, so the tag borrows the human label instead.
+     */
+    async function attachGeneratedImage(
+        asset: ModelAssetReference,
+        bytes?: Uint8Array,
+        regionStrokes?: import('@/components/ui/image-generation/regionStrokes').RegionStroke[]
+    ) {
+        const signal = new AbortController().signal;
+        try {
+            const data = bytes ?? (await readOriginalImage(asset, signal));
+            const attachment = await createPersistedAttachmentFromData({
+                type: 'image',
+                name: `${t('imageEdit.reference')}.${asset.name.split('.').pop() ?? 'png'}`,
+                originPath: `generated:${asset.key}`,
+                mimeType: asset.mediaType,
+                size: data.byteLength,
+                data,
+            });
+            if (regionStrokes?.length) attachment.regionStrokes = regionStrokes;
+            attachments.value.push(attachment);
+            searchBar.value?.insertAttachmentAtCursor(
+                attachment.id,
+                attachment.name || t('conversation.attachment.unnamedImage'),
+                'image',
+                attachment.preview
+            );
+            return attachment;
+        } catch (error) {
+            log.error('[SearchView] Failed to attach the generated image:', error);
+            notify({ title: 'TouchAI', body: t('imageGeneration.unavailable') });
+            return undefined;
         }
     }
 
@@ -3335,6 +3516,7 @@
                                             : undefined
                                     "
                                     :history-open="sessionHistoryOverlayOpen"
+                                    :preview-open="imagePreviewOpen"
                                     :start-dragging="startSearchPanelDragging"
                                     @pin-change="handlePinChange"
                                     @maximize-toggle="handleToggleMaximize"
@@ -3377,6 +3559,9 @@
                                         ? 'min-h-0 flex-1'
                                         : 'shrink-0'
                                 "
+                                @compositionstart.capture="imageSettingsComposing = true"
+                                @compositionend.capture="endImageSettingsComposition"
+                                @focusout="endImageSettingsComposition"
                             >
                                 <SearchBar
                                     ref="searchBar"
@@ -3384,8 +3569,6 @@
                                     :stop-request-confirmation-active="
                                         requestStopConfirmationActive
                                     "
-                                    :concealed="imageGeneratorOpen"
-                                    :disabled="Boolean(pendingToolApproval)"
                                     :query-text="queryText"
                                     :attachments="attachments"
                                     :complete-file="completeFile"
@@ -3416,24 +3599,10 @@
                                     @drag-start="handleSearchPanelDragStart"
                                     @drag-end="handleSearchPanelDragEnd"
                                 >
-                                    <template #actions>
-                                        <Button
-                                            v-if="imageAvailable && !pendingToolApproval"
-                                            data-image-controls
-                                            data-testid="open-image-generation"
-                                            variant="ghost-neutral"
-                                            :title="t('imageGeneration.open')"
-                                            :aria-label="t('imageGeneration.open')"
-                                            @click="openImageGenerator"
-                                        >
-                                            <AppIcon name="image" class="size-4" />
-                                        </Button>
-                                    </template>
                                     <template #results="{ skillPicker, selectSkill }">
                                         <div
                                             v-if="
                                                 searchViewContentReady &&
-                                                !imageGeneratorOpen &&
                                                 (sessionHistory.length === 0 ||
                                                     quickSearchHandoff ||
                                                     fileAutocompleteQuery !== null ||
@@ -3448,7 +3617,11 @@
                                             "
                                         >
                                             <div
-                                                v-show="quickSearchOpen && fileSearchEnabled"
+                                                v-show="
+                                                    quickSearchOpen &&
+                                                    fileSearchEnabled &&
+                                                    !imageSettingsOpen
+                                                "
                                                 class="quick-search-handoff-slot"
                                                 :class="
                                                     floatingPicker
@@ -3546,6 +3719,42 @@
                                     </template>
                                 </SearchBar>
                                 <div
+                                    v-if="searchViewContentReady && modelCapabilities.imageControls"
+                                    v-show="imageSettingsOpen"
+                                    ref="imageSettingsRegionElement"
+                                    data-image-settings-overlay
+                                    data-placement="above"
+                                    class="composer-overlay"
+                                    :aria-hidden="!imageSettingsOpen"
+                                    :inert="!imageSettingsOpen"
+                                >
+                                    <div
+                                        class="quick-search-handoff-shell"
+                                        :class="{
+                                            'quick-search-handoff-shell--open':
+                                                imageSettingsShellOpen,
+                                        }"
+                                    >
+                                        <div
+                                            class="quick-search-handoff-shell__content flex min-h-0 flex-col justify-end overflow-hidden"
+                                        >
+                                            <ImageSettingsPanel
+                                                ref="imageSettingsPanel"
+                                                v-model="imageDraft"
+                                                compact
+                                                :controls="modelCapabilities.imageControls"
+                                                :max-height="skillPickerMaxHeight"
+                                                :exit-direction="
+                                                    imageSettingsConversationOpen ? 1 : -1
+                                                "
+                                                @close="dismissImageSettings"
+                                                @leave="leaveImageSettings"
+                                                @content-resize="handleImageSettingsContentResize()"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div
                                     v-if="
                                         searchViewContentReady &&
                                         askUserStore.current &&
@@ -3557,15 +3766,18 @@
                                 >
                                     <AskUserPanel floating :max-height="askUserMaxHeight" />
                                 </div>
-                                <ImageGenerationPanel
-                                    v-if="imageGeneratorOpen"
-                                    @close="closeImageGenerator"
-                                />
                             </div>
                         </div>
                         <SearchPanelResizeHandles
                             :enabled="logicalPanelResizeEnabled"
                             @resize-start="handleSearchPanelResizeStart"
+                        />
+                        <div
+                            v-if="imagePreviewOpen"
+                            ref="imagePreviewSurface"
+                            data-image-preview-surface
+                            data-testid="image-preview-surface"
+                            class="absolute inset-0 z-50"
                         />
                     </div>
                 </div>

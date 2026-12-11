@@ -21,6 +21,7 @@
         "./providers/deepseek": "./src/providers/deepseek.ts",
         "./providers/anthropic": "./src/providers/anthropic.ts",
         "./providers/openai-compatible": "./src/providers/openai-compatible.ts",
+        "./providers/magpie": "./src/providers/magpie.ts",
         "./providers/anthropic-compatible": "./src/providers/anthropic-compatible.ts",
         "./providers/openai": "./src/providers/openai.ts",
         "./providers/minimax": "./src/providers/minimax.ts",

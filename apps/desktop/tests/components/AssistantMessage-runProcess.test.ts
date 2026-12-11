@@ -576,7 +576,7 @@ describe('given work has not completed successfully', () => {
         expect(wrapper.get('[data-run-body]').text()).toContain('Here is the chart');
         expect(
             wrapper
-                .findAll('.assistant-message-parts > [data-message-part]')
+                .findAll('[data-assistant-message-parts] > [data-message-part]')
                 .map((part) => part.text())
         ).toEqual(['The chart is ready']);
     });

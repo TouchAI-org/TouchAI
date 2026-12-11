@@ -2,7 +2,12 @@
 
 <template>
     <button
-        class="t-press flex h-7 w-7 items-center justify-center rounded-control text-message-action hover:bg-message-action-surface hover:text-message-action-hover"
+        class="t-press flex h-7 w-7 items-center justify-center"
+        :class="
+            appearance === 'overlay'
+                ? 'cursor-pointer rounded-full text-text-inverse hover:bg-text-inverse/15 hover:text-text-inverse'
+                : 'rounded-control text-message-action hover:bg-message-action-surface hover:text-message-action-hover'
+        "
         :aria-label="ariaLabel"
         @click.stop="handler"
     >
@@ -18,9 +23,11 @@
         icon: AppIconName;
         handler: () => void;
         ariaLabel?: string;
+        appearance?: 'default' | 'overlay';
     }
 
     withDefaults(defineProps<Props>(), {
         ariaLabel: '',
+        appearance: 'default',
     });
 </script>

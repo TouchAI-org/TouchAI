@@ -6,11 +6,12 @@ export function installAttachmentStorage(files: Map<string, Uint8Array>) {
     mockTauriCommand('get_app_directory_path', '/fixture/cache');
     mockTauriCommand('storage_hold', 'attachment-fixture-activity');
     mockTauriCommand('storage_release', undefined);
-    mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
-        const { attachmentType, data } = (
-            payload as { input: { attachmentType: string; data: string } }
-        ).input;
-        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+    mockTauriCommand('storage_publish_attachment_bytes', (payload, options) => {
+        const bytes = payload as Uint8Array;
+        const headers = new Headers(options?.headers);
+        const attachmentType = headers.get('x-touchai-attachment-type');
+        if (!(bytes instanceof Uint8Array) || !attachmentType)
+            throw new Error('storage_invalid_payload');
         const hash = createHash('sha256').update(bytes).digest('hex');
         const target = `/fixture/cache/attachments/${attachmentType === 'image' ? 'images' : 'files'}/${hash.slice(0, 3)}/${hash}`;
         const existing = files.get(target);

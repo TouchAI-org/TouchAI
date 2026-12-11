@@ -65,6 +65,8 @@
                 link: 'text-link underline-offset-4 hover:text-link-hover hover:underline',
                 floating:
                     'hairline rounded-full bg-popover text-text-secondary shadow-floating-control hover:bg-card hover:text-text-primary focus-visible:text-text-primary',
+                overlay:
+                    'cursor-pointer rounded-full text-text-inverse hover:bg-text-inverse/15 hover:text-text-inverse aria-expanded:bg-text-inverse/15 aria-pressed:bg-text-inverse/20 focus-visible:bg-text-inverse/15 focus-visible:text-text-inverse',
             },
             size: {
                 default: 'h-9 px-4 py-2',

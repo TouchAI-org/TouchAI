@@ -11,11 +11,7 @@ import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { modelAdministrationApiKey } from '@/app/api/models/administration';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { type ModelMetadataApi, modelMetadataApiKey } from '@/app/api/models/metadata';
-import {
-    modelOperationsKey,
-    modelPurposeAvailabilityKey,
-    modelPurposeSettingsKey,
-} from '@/app/api/models/operations';
+import { modelOperationsKey, modelPurposeSettingsKey } from '@/app/api/models/operations';
 import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
@@ -257,8 +253,6 @@ export async function initializeApp() {
     if (searchWindow.clipboard) app.provide(clipboardDraftApiKey, searchWindow.clipboard);
     app.provide(agentApiKey, agentWindow.api);
     if (agentWindow.modelPurposes) app.provide(modelPurposeSettingsKey, agentWindow.modelPurposes);
-    if (agentWindow.purposeAvailability)
-        app.provide(modelPurposeAvailabilityKey, agentWindow.purposeAvailability);
     if (agentWindow.operations) app.provide(modelOperationsKey, agentWindow.operations);
     app.provide(privacyApiKey, agentWindow.privacy);
     if (agentWindow.startup) app.provide(startupNoticesApiKey, agentWindow.startup);

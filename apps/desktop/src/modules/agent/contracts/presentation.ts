@@ -95,6 +95,8 @@ export interface ConversationPresentation {
 }
 
 export interface AgentPresentationChunk {
+    imageGeneration?: 'queued' | 'generating';
+    imageGenerationCount?: number;
     asset?: { id: string; reference: import('@touchai/models/contracts').ModelAssetReference };
     content: string;
     reasoning?: string;

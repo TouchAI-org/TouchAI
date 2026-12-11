@@ -3,7 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
-    import { useMotion } from '@composables/useMotion';
+    import { motionSeconds, useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, onBeforeUnmount, ref } from 'vue';
 
@@ -12,8 +12,12 @@
     });
 
     const COPY_FEEDBACK_DURATION_MS = 2000;
+    // Reading an image original and writing it to the clipboard takes long enough
+    // that the press would otherwise look ignored. Text copies finish sooner than
+    // this delay, so they still swap straight to the check without a flash.
+    const LOADING_DELAY_TOKEN = '--duration-quick-base';
 
-    type CopyButtonAppearance = 'message' | 'code' | 'log' | 'plain';
+    type CopyButtonAppearance = 'message' | 'code' | 'log' | 'plain' | 'overlay';
 
     interface Props {
         copy: () => Promise<boolean>;
@@ -34,8 +38,10 @@
 
     const copied = ref(false);
     const copying = ref(false);
+    const showLoading = ref(false);
     const { transitions } = useMotion();
     let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+    let loadingTimer: ReturnType<typeof setTimeout> | undefined;
 
     const currentLabel = computed(() => (copied.value ? props.copiedLabel : props.copyLabel));
 
@@ -55,6 +61,11 @@
             size: undefined,
             class: 'h-7 w-7 rounded-control',
         },
+        overlay: {
+            variant: 'overlay',
+            size: 'icon-sm',
+            class: '',
+        },
         plain: {
             variant: 'ghost-neutral',
             size: undefined,
@@ -71,12 +82,42 @@
         }
     }
 
+    function clearLoadingTimer() {
+        if (loadingTimer !== undefined) {
+            clearTimeout(loadingTimer);
+            loadingTimer = undefined;
+        }
+    }
+
+    /** The shared quick-duration token keeps the wait in step with the rest of the UI. */
+    function loadingDelay() {
+        const css =
+            typeof document === 'undefined'
+                ? undefined
+                : getComputedStyle(document.documentElement);
+        return motionSeconds(css?.getPropertyValue(LOADING_DELAY_TOKEN) ?? '') * 1000;
+    }
+
+    function startLoadingIndicator() {
+        clearLoadingTimer();
+        const delay = loadingDelay();
+        if (!(delay > 0)) {
+            showLoading.value = true;
+            return;
+        }
+        loadingTimer = setTimeout(() => {
+            loadingTimer = undefined;
+            showLoading.value = true;
+        }, delay);
+    }
+
     async function handleCopy(event: MouseEvent) {
         event.stopPropagation();
         if (copying.value || props.disabled) return;
 
         copying.value = true;
         clearCopiedTimer();
+        startLoadingIndicator();
         try {
             if (!(await props.copy())) {
                 copied.value = false;
@@ -88,11 +129,16 @@
                 copiedTimer = undefined;
             }, COPY_FEEDBACK_DURATION_MS);
         } finally {
+            clearLoadingTimer();
+            showLoading.value = false;
             copying.value = false;
         }
     }
 
-    onBeforeUnmount(clearCopiedTimer);
+    onBeforeUnmount(() => {
+        clearCopiedTimer();
+        clearLoadingTimer();
+    });
 </script>
 
 <template>
@@ -108,9 +154,23 @@
     >
         <AnimatePresence mode="wait" :initial="false">
             <motion.span
-                v-if="copied"
+                v-if="showLoading"
+                key="copying"
+                class="grid place-items-center"
+                :initial="{ opacity: 0, scale: 0.5 }"
+                :animate="{ opacity: 1, scale: 1 }"
+                :exit="{ opacity: 0, scale: 0.5 }"
+                :transition="transitions.quick"
+                aria-hidden="true"
+                data-copy-state="copying"
+            >
+                <AppIcon name="loading" class="animate-spin" :class="iconClass" />
+            </motion.span>
+            <motion.span
+                v-else-if="copied"
                 key="copied"
-                class="grid place-items-center text-status-success"
+                class="grid place-items-center"
+                :class="appearance === 'overlay' ? 'text-text-inverse' : 'text-status-success'"
                 :initial="{ opacity: 0, scale: 0.5 }"
                 :animate="{ opacity: 1, scale: 1 }"
                 :exit="{ opacity: 0, scale: 0.5 }"

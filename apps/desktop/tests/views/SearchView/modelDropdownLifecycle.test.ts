@@ -143,7 +143,7 @@ async function invalidateModels() {
 }
 
 describe('user opens models while the model list changes', () => {
-    it('user opens image generation with a saved model and returns to the same chat draft', async () => {
+    it('user with a saved image purpose still sees only the ordinary composer', async () => {
         const binding = await createPurposeBinding(
             {
                 providerId: 1,
@@ -163,25 +163,7 @@ describe('user opens models while the model list changes', () => {
         ).__TOUCHAI_E2E__;
         bridge.setSearchQuery('A draft to keep');
         await flushPromises();
-        const trigger = wrapper!.get('[data-testid="open-image-generation"]');
-        const activate = new KeyboardEvent('keydown', {
-            key: 'Enter',
-            bubbles: true,
-            cancelable: true,
-        });
-        trigger.element.dispatchEvent(activate);
-        expect(activate.defaultPrevented).toBe(false);
-        await trigger.trigger('click');
-        await vi.dynamicImportSettled();
-        const imageInput = wrapper!.get('[data-testid="image-generation"] input');
-        expect(document.activeElement).toBe(imageInput.element);
-        expect(editor.isVisible()).toBe(false);
-        const paste = new Event('paste', { bubbles: true, cancelable: true });
-        imageInput.element.dispatchEvent(paste);
-        expect(paste.defaultPrevented).toBe(false);
-        await imageInput.trigger('keydown', { key: 'Escape' });
-        await flushPromises();
-        expect(wrapper!.find('[data-testid="image-generation"]').exists()).toBe(false);
+        expect(wrapper!.find('[data-testid="open-image-generation"]').exists()).toBe(false);
         expect(editor.isVisible()).toBe(true);
         expect(editor.text()).toContain('A draft to keep');
     });

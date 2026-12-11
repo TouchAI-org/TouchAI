@@ -16,6 +16,7 @@
     interface Props extends DropdownMenuContentProps {
         class?: HTMLAttributes['class'];
         dataContextMenuId?: string;
+        portalTarget?: HTMLElement;
     }
 
     const attrs = useAttrs();
@@ -30,6 +31,7 @@
         const delegated = { ...props };
         Reflect.deleteProperty(delegated, 'class');
         Reflect.deleteProperty(delegated, 'dataContextMenuId');
+        Reflect.deleteProperty(delegated, 'portalTarget');
         return delegated;
     });
 
@@ -38,7 +40,7 @@
 </script>
 
 <template>
-    <DropdownMenuPortal>
+    <DropdownMenuPortal :to="portalTarget">
         <DropdownMenuContent
             v-bind="forwardedWithAttrs"
             :data-context-menu-id="props.dataContextMenuId"

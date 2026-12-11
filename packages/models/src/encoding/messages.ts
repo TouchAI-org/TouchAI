@@ -371,9 +371,12 @@ type AssistantMappedPart =
     | FilePart
     | { type: 'reasoning'; text: string; providerOptions?: Record<string, JsonObject> };
 
+const ASSISTANT_IMAGE_NOTICE = '[Previous assistant image]';
+
 async function mapAssistantContentParts(
     content: AiMessage['content'],
-    context: ProviderAttachmentRequestContext | undefined
+    context: ProviderAttachmentRequestContext | undefined,
+    transferredImages: FilePart[]
 ): Promise<AssistantMappedPart[]> {
     if (!Array.isArray(content)) {
         return content ? [{ type: 'text', text: content }] : [];
@@ -383,25 +386,29 @@ async function mapAssistantContentParts(
 
     for (const part of content) {
         if (part.type === 'asset') {
-            if (
-                context?.driver !== 'google' ||
-                !context.host.resolveAssistantImage ||
-                !part.asset.mediaType.startsWith('image/')
-            )
-                throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+            if (!context?.host.resolveAssistantImage || !part.asset.mediaType.startsWith('image/'))
+                continue;
             context.signal.throwIfAborted();
             const data = await context.host.resolveAssistantImage(part.asset, {
                 model: context.modelId,
                 signal: context.signal,
             });
             context.signal.throwIfAborted();
-            if (!data.byteLength) throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
-            parts.push({
+            if (!data.byteLength) continue;
+            const file: FilePart = {
                 type: 'file',
                 mediaType: part.asset.mediaType,
                 data,
                 providerOptions: part.providerOptions,
-            });
+            };
+            if (context.driver === 'google') {
+                parts.push(file);
+            } else {
+                // OpenAI-compatible providers do not accept assistant image parts.
+                // Carry the image into the next user turn so the model can still
+                // answer questions about the generated result.
+                transferredImages.push(file);
+            }
             continue;
         }
         if (part.type === 'text') {
@@ -429,6 +436,12 @@ async function mapAssistantContentParts(
     }
 
     return parts;
+}
+
+function attachTransferredImages(content: UserContent, images: FilePart[]): UserContent {
+    if (!images.length) return content;
+    const parts: UserContent = Array.isArray(content) ? content : [{ type: 'text', text: content }];
+    return [{ type: 'text', text: ASSISTANT_IMAGE_NOTICE }, ...images.splice(0), ...parts];
 }
 
 function buildToolResultHoistNotice(message: Pick<AiMessage, 'name' | 'tool_call_id'>): string {
@@ -601,6 +614,7 @@ export async function buildModelMessages(
 ): Promise<BuildModelMessagesResult> {
     const mappedMessages: ModelMessage[] = [];
     const pendingHoistedToolAttachmentMessages: ModelMessage[] = [];
+    const transferredImages: FilePart[] = [];
     const manifestEntries: MediaTransportObservation[] = [];
     const deliveryPlan = planAttachmentDeliveryForMessages({
         messages: options.messages,
@@ -633,20 +647,21 @@ export async function buildModelMessages(
 
         if (message.role === 'user') {
             flushPendingHoistedToolAttachmentMessages();
+            const content = Array.isArray(message.content)
+                ? await mapUserParts(
+                      message.content,
+                      deliveryPlan,
+                      {
+                          providerDriver: options.providerDriver,
+                          attachmentContext: options.attachmentContext,
+                      },
+                      messageIndex,
+                      manifestEntries
+                  )
+                : message.content;
             mappedMessages.push({
                 role: 'user',
-                content: Array.isArray(message.content)
-                    ? await mapUserParts(
-                          message.content,
-                          deliveryPlan,
-                          {
-                              providerDriver: options.providerDriver,
-                              attachmentContext: options.attachmentContext,
-                          },
-                          messageIndex,
-                          manifestEntries
-                      )
-                    : message.content,
+                content: attachTransferredImages(content, transferredImages),
             });
             continue;
         }
@@ -677,7 +692,8 @@ export async function buildModelMessages(
         flushPendingHoistedToolAttachmentMessages();
         const contentParts = await mapAssistantContentParts(
             message.content,
-            options.attachmentContext
+            options.attachmentContext,
+            transferredImages
         );
         const toolCallParts: ToolCallPart[] =
             message.tool_calls?.flatMap((toolCall) => {

@@ -80,6 +80,41 @@ function googleReply(parts: object[]) {
 }
 
 describe('given the production main window owns remote model operations', () => {
+    it('user requests images, embeddings and ranking then sends operation inputs without chat instructions or tools', async () => {
+        await bind('image', 'raster', 'openai-compatible', 1);
+        await bind('embedding', 'vector', 'openai-compatible', 1);
+        await bind('rerank', 'rank', 'cohere', 3);
+        mockWindows('main');
+        network.replies.push(
+            Response.json({ data: [{ b64_json: png }] }),
+            Response.json({ data: [{ index: 0, embedding: [0.5, 1] }] }),
+            Response.json({ results: [{ index: 0, relevance_score: 0.91 }] })
+        );
+        const { operations } = clients();
+
+        await operations.image({ prompt: 'A beautiful kitten' });
+        await operations.embedding({ values: ['A document to index'] });
+        await operations.rerank({ query: 'kitten', documents: [{ id: 'one', text: 'A kitten' }] });
+
+        expect(network.requests).toHaveLength(3);
+        expect(network.requests[0]).toMatchObject({
+            model: 'raster',
+            prompt: 'A beautiful kitten',
+        });
+        expect(network.requests[1]).toMatchObject({
+            model: 'vector',
+            input: ['A document to index'],
+        });
+        expect(network.requests[2]).toMatchObject({
+            model: 'rank',
+            query: 'kitten',
+            documents: ['A kitten'],
+        });
+        for (const request of network.requests)
+            for (const field of ['messages', 'system', 'systemPrompt', 'instructions', 'tools'])
+                expect(request).not.toHaveProperty(field);
+    });
+
     it('user explicitly chooses simulated decisions and keeps their binding separate from native decisions across restart', async () => {
         await bind('decision-emulated', 'chat-decision', 'openai-compatible', 1);
         mockWindows('main');
@@ -175,21 +210,24 @@ describe('given the production main window owns remote model operations', () => 
         ]);
     });
 
-    it('user generates an original and can dismiss export or save the exact provider bytes before the cached file disappears', async () => {
+    it('user previews a bounded copy, expands the cached original, and saves exact provider bytes before the file disappears', async () => {
         await bind('image', 'raster', 'openai-compatible', 1);
         mockWindows('main');
         network.replies.push(Response.json({ data: [{ b64_json: png }] }));
         const { operations } = clients();
         const result = await operations.image({ prompt: 'One pixel' });
         const asset = result.images[0]!;
-        const url = await operations.preview(asset);
-        expect(new Uint8Array(await (await fetch(url)).arrayBuffer())).toEqual(bytes);
+        const bounded = await operations.preview(asset);
+        expect(bounded).toMatch(/^data:image\/png;base64,/);
+        const original = await operations.preview(asset, 'original');
+        expect(original).toMatch(/^asset:/);
+        expect(new Uint8Array(await (await fetch(original)).arrayBuffer())).toEqual(bytes);
         mockTauriCommand('plugin:dialog|save', null);
         expect(await operations.saveOriginal(asset)).toBe(false);
         mockTauriCommand('plugin:dialog|save', '/export/result.png');
         expect(await operations.saveOriginal(asset)).toBe(true);
         expect(system.files.get('/export/result.png')).toEqual(bytes);
-        system.files.delete(url.slice('asset://'.length));
+        system.files.delete(original.slice('asset://'.length));
         await expect(operations.preview(asset)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
     });
 

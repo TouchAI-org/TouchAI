@@ -77,6 +77,7 @@ export class GoogleProviderAdapter extends AiSdkProviderBase {
         return parsed.models.map((model) => {
             const normalizedId = model.name.replace(/^models\//, '');
             const info = toModelInfo(model, { id: normalizedId, name: model.displayName });
+            if (info.capabilities?.operations !== undefined) return info;
             const methods =
                 model.supportedGenerationMethods?.map((method) => method.toLowerCase()) ?? [];
             const operations: ModelOperationCapabilities = {};

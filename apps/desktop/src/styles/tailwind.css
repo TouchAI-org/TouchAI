@@ -96,6 +96,13 @@
         background-color: var(--color-search-surface);
     }
 
+    .search-view-composer-surface {
+        background-color: var(--color-search-surface);
+        border: var(--search-surface-border-width, 1px) solid var(--search-surface-border);
+        border-radius: var(--search-surface-radius);
+        box-shadow: var(--shadow-popover);
+    }
+
     /* Floating panels preserve the warmer white card surface above the paper canvas. */
     .history-popover,
     .model-dropdown-popover {

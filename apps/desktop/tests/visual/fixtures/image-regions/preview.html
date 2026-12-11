@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Image region fixture</title>
+    </head>
+    <body>
+        <main id="app"></main>
+        <script type="module">
+            import { createApp } from 'vue';
+            import { setLocale } from '@/i18n';
+            import '@/styles/tailwind.css';
+            import ImageRegions from './ImageRegions.vue';
+            document.documentElement.lang = setLocale(
+                new URLSearchParams(location.search).get('locale') ?? 'zh-CN'
+            );
+            createApp(ImageRegions).mount('#app');
+        </script>
+    </body>
+</html>

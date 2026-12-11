@@ -15,7 +15,7 @@
             revealed: boolean;
             expand?: 'left' | 'right';
             emphasizePressed?: boolean;
-            variant?: 'chrome' | 'floating';
+            variant?: 'chrome' | 'floating' | 'overlay';
         }>(),
         { shortcut: '', expand: 'right', variant: 'chrome' }
     );
@@ -115,12 +115,14 @@
             expand === 'left' && 'flex-row-reverse',
             variant === 'floating'
                 ? 'hover:bg-popover focus-visible:bg-popover aria-expanded:bg-popover aria-pressed:bg-popover'
-                : [
-                      'hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface',
-                      emphasizePressed
-                          ? 'aria-pressed:bg-surface-selected'
-                          : 'aria-pressed:bg-shortcut-surface',
-                  ],
+                : variant === 'overlay'
+                  ? ''
+                  : [
+                        'hover:bg-shortcut-surface aria-expanded:bg-shortcut-surface',
+                        emphasizePressed
+                            ? 'aria-pressed:bg-surface-selected'
+                            : 'aria-pressed:bg-shortcut-surface',
+                    ],
         ]"
         :style="
             variant === 'chrome'
@@ -128,9 +130,10 @@
                 : undefined
         "
         :aria-keyshortcuts="keyshortcuts"
+        :data-shortcut-overlay="variant === 'overlay' || undefined"
     >
         <motion.span
-            v-if="variant !== 'floating'"
+            v-if="variant === 'chrome'"
             aria-hidden="true"
             data-slot="shortcut-background"
             class="pointer-events-none absolute inset-0 bg-shortcut-surface"
@@ -163,3 +166,22 @@
         </motion.span>
     </Button>
 </template>
+
+<style scoped>
+    [data-shortcut-overlay] {
+        color: var(--shortcut-overlay-foreground, var(--color-text-inverse));
+        transition:
+            color var(--shortcut-overlay-color-duration, var(--duration-quick))
+                var(--ease-smooth-out),
+            background-color var(--duration-quick) var(--ease-smooth-out),
+            opacity var(--duration-quick) var(--ease-smooth-out),
+            scale var(--duration-quick) var(--ease-smooth-out);
+    }
+
+    [data-shortcut-overlay]:is([aria-expanded='true'], [aria-pressed='true'], :focus-visible) {
+        color: var(
+            --shortcut-overlay-active-foreground,
+            var(--shortcut-overlay-foreground, var(--color-text-inverse))
+        );
+    }
+</style>

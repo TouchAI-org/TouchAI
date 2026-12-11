@@ -37,6 +37,13 @@ export interface TaskResult {
 
 export interface StartSessionTaskOptions {
     prompt: string;
+    image?: {
+        count?: number;
+        size?: `${number}x${number}`;
+        quality?: 'low' | 'medium' | 'high';
+        /** The mask belongs to one of the image attachments, named by its id. */
+        region?: { attachmentId: string; mask: Uint8Array };
+    };
     userMessageId?: string;
     pendingMessageId?: string;
     sessionId?: number;

@@ -10,6 +10,7 @@ export * from './config';
 export * from './drivers';
 export type { ModelIdCandidate } from './idCandidates';
 export { expandModelIdCandidates, MAX_MODEL_ID_CANDIDATE_DEPTH } from './idCandidates';
+export { imageControls } from './imageControls';
 export * from './modalities';
 export * from './modelList';
 export * from './upstreamMetadata';

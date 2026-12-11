@@ -1,5 +1,5 @@
 import { isProviderDriver } from '@touchai/models/catalog';
-import type { ModelInfo, ProviderDriver } from '@touchai/models/contracts';
+import { modelCatalogTypes, type ModelInfo, type ProviderDriver } from '@touchai/models/contracts';
 import { z } from 'zod';
 
 const id = z.number().int().positive();
@@ -70,6 +70,7 @@ export const modelPatchSchema = modelFields
     .partial()
     .strict();
 export const modelWithProviderSchema = modelSchema.extend({
+    catalogType: z.enum(modelCatalogTypes).optional(),
     provider_name: z.string(),
     provider_driver: providerSchema.shape.driver,
     api_endpoint: z.string(),

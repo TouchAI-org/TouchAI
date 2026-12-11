@@ -4,7 +4,15 @@ export type {
     ClipboardPayload,
     ClipboardPayloadFragment,
 } from './clipboard';
+export { readOriginalImage } from './originals.io';
 export { buildAttachmentPromptMetas } from './prompt';
+export { createPersistedAttachmentFromData } from './storage.io';
 export type { AttachmentCapabilities } from './support';
 export { isAttachmentSupported, resolveAttachmentSupportStatus } from './support';
-export type { AttachmentIndex, AttachmentSupportStatus, AttachmentIndex as Index } from './types';
+export type {
+    AttachmentIndex,
+    AttachmentSupportStatus,
+    AttachmentIndex as Index,
+    RegionStroke,
+    RegionStrokePoint,
+} from './types';

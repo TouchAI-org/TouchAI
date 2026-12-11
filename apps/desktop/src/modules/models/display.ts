@@ -1,7 +1,8 @@
-import type { ProviderDriver } from '@touchai/models/contracts';
+import type { ModelCatalogType, ProviderDriver } from '@touchai/models/contracts';
 
 /** Ordinary model metadata has no connection credentials or executable handles. */
 export interface ModelOption {
+    imageControls?: ReturnType<typeof import('@touchai/models/catalog').imageControls>;
     id: number;
     created_at: string;
     updated_at: string;
@@ -23,6 +24,7 @@ export interface ModelOption {
     output_limit: number | null;
     is_custom_metadata: number;
     upstream_metadata: string | null;
+    catalogType?: ModelCatalogType;
     provider_name: string;
     provider_driver: ProviderDriver;
     provider_enabled: number;

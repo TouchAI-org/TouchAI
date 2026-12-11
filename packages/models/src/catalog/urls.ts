@@ -107,3 +107,15 @@ export function getProviderApiTargets(
                 : `${sdkBaseUrl}/models`,
     };
 }
+
+export function getMagpieApiTargets(endpoint: string, reasoningFormat?: ReasoningProtocol) {
+    const targets = getProviderApiTargets('openai', endpoint, reasoningFormat);
+    if (!targets.discoveryTarget) return targets;
+    try {
+        const discovery = new URL(targets.discoveryTarget);
+        discovery.searchParams.set('kind', 'all');
+        return { ...targets, discoveryTarget: discovery.toString() };
+    } catch {
+        return targets;
+    }
+}

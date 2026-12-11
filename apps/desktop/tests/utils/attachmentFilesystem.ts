@@ -60,11 +60,12 @@ export function installAttachmentFilesystem() {
     mockTauriCommand('get_app_directory_path', '/cache');
     mockTauriCommand('storage_hold', 'fixture-activity');
     mockTauriCommand('storage_release', undefined);
-    mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
-        const { attachmentType, data } = (
-            payload as { input: { attachmentType: string; data: string } }
-        ).input;
-        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+    mockTauriCommand('storage_publish_attachment_bytes', (payload, options) => {
+        const bytes = payload as Uint8Array;
+        const headers = new Headers(options?.headers);
+        const attachmentType = headers.get('x-touchai-attachment-type');
+        if (!(bytes instanceof Uint8Array) || !attachmentType)
+            throw new Error('storage_invalid_payload');
         const hash = digest(bytes);
         const path = targetPath(attachmentType, hash);
         const existing = system.files.get(path);
@@ -89,6 +90,11 @@ export function installAttachmentFilesystem() {
         if (sourcePath.includes('/.staging/')) system.files.delete(sourcePath);
         return { hash, path, size: bytes.byteLength };
     });
+    mockTauriCommand(
+        'storage_image_preview',
+        (payload: unknown) =>
+            `data:image/png;base64,${(payload as { hash: string }).hash.slice(0, 8)}`
+    );
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {

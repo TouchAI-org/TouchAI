@@ -45,6 +45,22 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('user uses the conversation toolbar', () => {
+    it('user given an image preview still preparing sees window controls keep their original appearance until the preview can host them', async () => {
+        const wrapper = mountToolbar();
+        const labels = [
+            'conversation.toolbar.maximizeWindow',
+            'conversation.toolbar.pinWindow',
+        ] as const;
+        const appearance = labels.map((label) => buttonByLabel(wrapper, label).classes());
+
+        await wrapper.setProps({ previewOpen: true });
+
+        for (const [index, label] of labels.entries()) {
+            expect(buttonByLabel(wrapper, label).classes()).toEqual(appearance[index]);
+        }
+        wrapper.unmount();
+    });
+
     it('user given changed keybindings when inspecting toolbar hints then sees current bindings and no hint for an unbound action', async () => {
         const keybindings = createDefaultSearchKeybindings();
         keybindings['search.session.new'] = 'Mod+Shift+N';
@@ -209,6 +225,30 @@ describe('user uses the conversation toolbar', () => {
 
         expect(anchor).toBeTruthy();
         expect(anchor!.hasAttribute('data-history-trigger')).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('user given an enlarged image keeps conversation actions mounted but inactive behind the preview', async () => {
+        const wrapper = mountToolbar({ previewOpen: true });
+
+        expect(
+            wrapper.find(`button[aria-label="${t('conversation.toolbar.newSession')}"]`).exists()
+        ).toBe(true);
+        expect(
+            wrapper.find(`button[aria-label="${t('conversation.toolbar.openHistory')}"]`).exists()
+        ).toBe(true);
+
+        await buttonByLabel(wrapper, 'conversation.toolbar.newSession').trigger('click');
+        expect(wrapper.emitted('newSession')).toBeUndefined();
+
+        await buttonByLabel(wrapper, 'conversation.toolbar.openHistory').trigger('click');
+        expect(wrapper.emitted('historyOpenChange')).toBeUndefined();
+
+        await buttonByLabel(wrapper, 'conversation.toolbar.maximizeWindow').trigger('click');
+        expect(wrapper.emitted('maximizeToggle')).toHaveLength(1);
+
+        await buttonByLabel(wrapper, 'conversation.toolbar.pinWindow').trigger('click');
+        expect(wrapper.emitted('pinChange')).toEqual([[true]]);
         wrapper.unmount();
     });
 });

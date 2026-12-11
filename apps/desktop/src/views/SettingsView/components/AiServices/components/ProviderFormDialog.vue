@@ -146,7 +146,10 @@
         previewProviderEndpoints(
             form.value.driver || 'openai',
             previewEndpoint.value,
-            previewConfigJson.value
+            previewConfigJson.value,
+            props.mode === 'edit' && props.provider
+                ? { name: trimmedProviderName.value, is_builtin: props.provider.is_builtin }
+                : undefined
         )
     );
 

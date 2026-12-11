@@ -8,11 +8,13 @@ import { imageSize } from 'image-size';
 
 import { convertFileSrc, copyFile, exists, stat } from '@/platform/files';
 import { save } from '@/platform/files/dialogs';
+import { native } from '@/platform/native';
 import { withStorageActivity } from '@/platform/native/storageActivity';
 
 import { readAttachmentBuffer } from './content.io';
 import { MAX_IMAGE_SOURCE_BYTES } from './limits';
 import { createOriginalImageRecord, hydratePersistedAttachmentByHash } from './storage.io';
+import type { AttachmentIndex } from './types';
 
 const extensions: Record<string, string> = {
     'image/png': 'png',
@@ -34,6 +36,28 @@ function validateRaster(media: Pick<ModelMedia, 'data' | 'mediaType'>) {
     if (type !== extensions[media.mediaType] || !width || !height || width * height > 40_000_000)
         throw invalid();
 }
+
+export async function readImageReference(attachment: AttachmentIndex, signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (attachment.type !== 'image' || (await stat(attachment.path)).size > MAX_IMAGE_SOURCE_BYTES)
+        throw invalid();
+    const data = new Uint8Array(await readAttachmentBuffer(attachment.path, signal));
+    const type = imageSize(data).type;
+    validateRaster({ data, mediaType: type === 'jpg' ? 'image/jpeg' : `image/${type}` });
+    return data;
+}
+
+export function validateRegionMask(mask: Uint8Array, source: Uint8Array) {
+    validateRaster({ data: mask, mediaType: 'image/png' });
+    const actual = imageSize(mask);
+    const expected = imageSize(source);
+    if (actual.width !== expected.width || actual.height !== expected.height) throw invalid();
+}
+function parseAssetKey(asset: ModelAssetReference): { id: number; hash: string } {
+    const match = /^([1-9]\d*):([0-9a-f]{64})$/.exec(asset.key);
+    if (!match) throw invalid();
+    return { id: Number(match[1]), hash: match[2]! };
+}
 export async function publishOriginalImage(
     media: ModelMedia,
     signal: AbortSignal
@@ -54,20 +78,19 @@ export async function publishOriginalImage(
         return { key: `${row.id}:${row.hash}`, mediaType: media.mediaType, name, size: row.size };
     });
 }
-async function originalPath(asset: ModelAssetReference) {
-    const match = /^([1-9]\d*):([0-9a-f]{64})$/.exec(asset.key);
+async function originalFile(asset: ModelAssetReference): Promise<{ hash: string; path: string }> {
+    const { id, hash } = parseAssetKey(asset);
     if (
-        !match ||
         !extensions[asset.mediaType] ||
         !/^image-[0-9a-f-]{36}\.(png|jpg|webp|gif)$/.test(asset.name) ||
         !asset.name.endsWith(`.${extensions[asset.mediaType]}`)
     )
         throw invalid();
-    const row = await hydratePersistedAttachmentByHash(match[2]!);
+    const row = await hydratePersistedAttachmentByHash(hash);
     if (
         !row ||
         row.type !== 'image' ||
-        row.attachmentId !== Number(match[1]) ||
+        row.attachmentId !== id ||
         row.mimeType !== asset.mediaType ||
         row.size !== asset.size ||
         !row.size ||
@@ -76,26 +99,42 @@ async function originalPath(asset: ModelAssetReference) {
         (await stat(row.path)).size !== row.size
     )
         throw invalid();
-    return row.path;
+    return { hash, path: row.path };
 }
-export const previewOriginalImage = (asset: ModelAssetReference) =>
-    withStorageActivity(async () => convertFileSrc(await originalPath(asset)));
+export const previewOriginalImage = (
+    asset: ModelAssetReference,
+    variant: 'bounded' | 'original' = 'bounded'
+) =>
+    withStorageActivity(async () => {
+        const original = await originalFile(asset);
+        return variant === 'original'
+            ? convertFileSrc(original.path)
+            : native.storage.imagePreview(original.hash);
+    });
 export const readOriginalImage = (asset: ModelAssetReference, signal: AbortSignal) =>
     withStorageActivity(async () => {
-        const data = new Uint8Array(await readAttachmentBuffer(await originalPath(asset), signal));
+        const data = new Uint8Array(
+            await readAttachmentBuffer((await originalFile(asset)).path, signal)
+        );
         signal.throwIfAborted();
         validateRaster({ mediaType: asset.mediaType, data });
         return data;
     });
 export async function saveOriginalImage(asset: ModelAssetReference) {
-    await originalPath(asset);
+    await originalFile(asset);
     const destination = await save({
         defaultPath: asset.name,
         filters: [{ name: asset.mediaType, extensions: [extensions[asset.mediaType]!] }],
     });
     if (!destination) return false;
     return withStorageActivity(async () => {
-        await copyFile(await originalPath(asset), destination);
+        await copyFile((await originalFile(asset)).path, destination);
         return true;
     });
 }
+
+export const copyOriginalImage = (asset: ModelAssetReference) =>
+    withStorageActivity(async () => {
+        const { hash } = await originalFile(asset);
+        await native.storage.copyOriginalImage(hash);
+    });

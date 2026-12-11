@@ -300,6 +300,28 @@ describe('user edits an existing provider', () => {
         expect(wrapper.text()).toContain('根地址预览');
     });
 
+    it('user previews the Responses address while editing built-in Magpie and sees the compatible address when renaming it', async () => {
+        const wrapper = mountDialog({
+            mode: 'edit',
+            provider: {
+                ...provider,
+                name: 'Magpie',
+                driver: 'openai-compatible',
+                is_builtin: 1,
+                api_endpoint: 'https://magpie.fixture.invalid/v1',
+            },
+        });
+        try {
+            expect(wrapper.text()).toContain('https://magpie.fixture.invalid/v1/responses');
+
+            await nameInput(wrapper).setValue('Another provider');
+
+            expect(wrapper.text()).toContain('https://magpie.fixture.invalid/v1/chat/completions');
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
     it('user is told off when clearing the name of an existing provider', async () => {
         const wrapper = mountDialog({ mode: 'edit', provider });
 

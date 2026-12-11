@@ -1,8 +1,18 @@
 import { tt } from '@/i18n';
 import type { AttachmentIndex } from '@/modules/attachments/public';
 
-export type { AttachmentSupportStatus, Index } from '@/modules/attachments/public';
-export { buildAttachmentPromptMetas, isAttachmentSupported } from '@/modules/attachments/public';
+export type {
+    AttachmentSupportStatus,
+    Index,
+    RegionStroke,
+    RegionStrokePoint,
+} from '@/modules/attachments/public';
+export {
+    buildAttachmentPromptMetas,
+    createPersistedAttachmentFromData,
+    isAttachmentSupported,
+    readOriginalImage,
+} from '@/modules/attachments/public';
 export { convertFileSrc as attachmentPreviewUrl } from '@/platform/files';
 
 export function getAttachmentSupportMessage(attachment: AttachmentIndex): string | null {

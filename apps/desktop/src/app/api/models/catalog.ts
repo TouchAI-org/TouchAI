@@ -1,4 +1,5 @@
 import {
+    getMagpieApiTargets,
     getProviderApiTargets,
     getProviderDriverDefinition as readDriverDefinition,
     getProviderDriverDefinitions as readDriverDefinitions,
@@ -8,7 +9,14 @@ import {
 import type { LanguageProviderDriver, ProviderDriver } from '@touchai/models/contracts';
 
 import { tt } from '@/i18n';
+import { type Provider, resolveProviderAdapter } from '@/modules/models/public';
 
+export {
+    getModelTypes,
+    type ModelType,
+    modelTypes,
+    type ModelTypeSource,
+} from '@/modules/models/public';
 export {
     isLanguageProviderDriver as isProviderDriver,
     parseModelModalities,
@@ -53,11 +61,11 @@ export const providerDriverDefinitions: ProviderDriverDefinition[] = new Proxy([
 export function previewProviderEndpoints(
     driver: ProviderDriver,
     endpoint: string,
-    configJson?: string | null
+    configJson?: string | null,
+    identity?: Pick<Provider, 'name' | 'is_builtin'>
 ) {
-    return getProviderApiTargets(
-        driver,
-        endpoint,
-        parseProviderConfigJson(configJson).reasoning?.format
-    );
+    const format = parseProviderConfigJson(configJson).reasoning?.format;
+    return identity && resolveProviderAdapter({ ...identity, driver }) === 'magpie'
+        ? getMagpieApiTargets(endpoint, format)
+        : getProviderApiTargets(driver, endpoint, format);
 }

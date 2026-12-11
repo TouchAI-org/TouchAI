@@ -1,75 +1,32 @@
 import { deferred } from '@tests/utils/productAnalytics';
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-    type ModelAssetReference,
-    type ModelOperationsApi,
-    modelOperationsKey,
-} from '@/app/api/models/operations';
-import { setLocale } from '@/i18n';
+import { type ModelOperationsApi, modelOperationsKey } from '@/app/api/models/operations';
+import { setLocale, t } from '@/i18n';
 import GeneratedImage from '@/views/SearchView/components/GeneratedImage.vue';
-import ImageGenerationPanel from '@/views/SearchView/components/ImageGenerationPanel.vue';
 
 const first = { key: 'first', mediaType: 'image/png', size: 8, name: 'first.png' };
 const second = { ...first, key: 'second', name: 'second.png' };
-const result = { requestedModel: 'raster', usage: {}, warnings: [] };
 const api = () => ({
-    image: vi.fn<ModelOperationsApi['image']>(),
-    preview: vi.fn(async (asset: ModelAssetReference) => `/original/${asset.name}`),
+    preview: vi.fn<ModelOperationsApi['preview']>(async (asset, variant = 'bounded') =>
+        variant === 'original' ? `/original/${asset.name}` : `/preview/${asset.name}`
+    ),
     saveOriginal: vi.fn<ModelOperationsApi['saveOriginal']>(async () => true),
 });
 const options = (host: ReturnType<typeof api>) => ({
     attachTo: document.body,
     global: { provide: { [modelOperationsKey as symbol]: host } },
 });
+beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
 afterEach(() => {
     document.body.replaceChildren();
+    vi.restoreAllMocks();
 });
 
-describe('given the image composer in the main window', () => {
-    it('user sees only the new image when a cancelled request returns after a retry', async () => {
-        setLocale('en-US');
-        const host = api();
-        const late = deferred<Awaited<ReturnType<ModelOperationsApi['image']>>>();
-        host.image
-            .mockReturnValueOnce(late.promise)
-            .mockResolvedValueOnce({ ...result, images: [second] });
-        const wrapper = mount(ImageGenerationPanel, options(host));
-        await wrapper.get('input').setValue('Draw a folded page');
-        await wrapper.get('form').trigger('submit');
-        expect(wrapper.get('[role="status"]').text()).toContain('Generating');
-        const signal = host.image.mock.calls[0]![0].signal!;
-        await wrapper.get('[data-testid="cancel-generation"]').trigger('click');
-        expect(signal.aborted).toBe(true);
-        await wrapper.get('form').trigger('submit');
-        await flushPromises();
-        late.resolve({ ...result, images: [first] });
-        await flushPromises();
-        expect(wrapper.get('img').attributes('src')).toBe('/original/second.png');
-        await wrapper.get('[data-testid="save-original"]').trigger('click');
-        expect(host.saveOriginal).toHaveBeenCalledWith(second);
-        wrapper.unmount();
-    });
-
-    it('user can configure a missing image model and close without losing a chat draft', async () => {
-        setLocale('en-US');
-        const host = api();
-        host.image.mockRejectedValue(Object.assign(new Error(), { code: 'INVALID_CONFIG' }));
-        const wrapper = mount(ImageGenerationPanel, options(host));
-        expect(wrapper.get('[type="submit"]').attributes('disabled')).toBeDefined();
-        await wrapper.get('input').setValue('A green leaf');
-        await wrapper.get('form').trigger('submit');
-        await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain('image model');
-        expect(wrapper.get('input').element.value).toBe('A green leaf');
-        await wrapper.get('input').trigger('keydown', { key: 'Escape' });
-        expect(wrapper.emitted('close')).toHaveLength(1);
-        wrapper.unmount();
-    });
-});
-
-describe('given an original image from either output surface', () => {
+describe('given a generated image in the conversation', () => {
     it('user releases the preview when closing it and can reopen the saved original', async () => {
         const host = api();
         const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
@@ -80,9 +37,8 @@ describe('given an original image from either output surface', () => {
 
         const reopened = mount(GeneratedImage, { ...options(host), props: { asset: first } });
         await flushPromises();
-        expect(reopened.get('img').attributes('src')).toBe('/original/first.png');
-        await reopened.get('[data-testid="save-original"]').trigger('click');
-        expect(host.saveOriginal).toHaveBeenCalledWith(first);
+        expect(reopened.get('img').attributes('src')).toBe('/preview/first.png');
+        expect(reopened.find('[data-testid="save-original"]').exists()).toBe(false);
         reopened.unmount();
     });
 
@@ -96,9 +52,9 @@ describe('given an original image from either output surface', () => {
         await wrapper.setProps({ asset: second });
         expect(image.hasAttribute('src')).toBe(false);
         expect(wrapper.find('img').exists()).toBe(false);
-        pending.resolve('/original/second.png');
+        pending.resolve('/preview/second.png');
         await flushPromises();
-        expect(wrapper.get('img').attributes('src')).toBe('/original/second.png');
+        expect(wrapper.get('img').attributes('src')).toBe('/preview/second.png');
         wrapper.unmount();
     });
 
@@ -109,42 +65,114 @@ describe('given an original image from either output surface', () => {
         const image = wrapper.get('img');
         await image.trigger('error');
         expect(image.element.hasAttribute('src')).toBe(false);
-        await wrapper.get('button').trigger('click');
+        await wrapper.get(`button[aria-label="${t('common.retry')}"]`).trigger('click');
         await flushPromises();
-        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
+        expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
         wrapper.unmount();
     });
 
-    it('user can enlarge the preview and dismiss export while keeping the image', async () => {
+    it('user loads a saved image without the generation dither then can inspect it without a canvas remount', async () => {
         setLocale('en-US');
         const host = api();
-        host.saveOriginal.mockResolvedValue(false);
         const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
         await flushPromises();
-        const preview = wrapper.get('button[aria-expanded]');
-        await preview.trigger('click');
-        expect(preview.attributes('aria-expanded')).toBe('true');
-        await wrapper.get('[data-testid="save-original"]').trigger('click');
-        await flushPromises();
-        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
-        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        const canvas = wrapper.get('[data-image-generation-canvas]').element;
+        const preview = wrapper.get('button[aria-haspopup="dialog"]');
+        expect(preview.attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'complete'
+        );
+        expect(
+            wrapper.get('[data-slot="image-generation"]').attributes('data-media-loading')
+        ).toBeUndefined();
+        expect(wrapper.find('[data-dither-field]').exists()).toBe(false);
+        await wrapper.get('img').trigger('load');
+        expect(preview.attributes('disabled')).toBeUndefined();
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'complete'
+        );
+        expect(
+            wrapper.get('[data-slot="image-generation"]').attributes('data-media-loading')
+        ).toBeUndefined();
+        expect(wrapper.get('[data-image-generation-canvas]').element).toBe(canvas);
+        expect(wrapper.find('[data-testid="save-original"]').exists()).toBe(false);
         wrapper.unmount();
     });
 
-    it('user can retry a missing original and see an export error without losing its preview', async () => {
+    it('user waits for saved image decoding without a generation placeholder', async () => {
+        setLocale('en-US');
+        const host = api();
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        const decoding = Promise.withResolvers<void>();
+        const image = wrapper.get('img').element;
+        Object.defineProperty(image, 'decode', {
+            configurable: true,
+            value: () => decoding.promise,
+        });
+
+        await wrapper.get('img').trigger('load');
+        await flushPromises();
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'complete'
+        );
+        expect(wrapper.find('[data-image-loading]').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('aria-busy')).toBe('false');
+        expect(wrapper.find('[data-dither-field]').exists()).toBe(false);
+        expect(wrapper.get('button[aria-haspopup="dialog"]').attributes('disabled')).toBeDefined();
+
+        decoding.resolve();
+        await flushPromises();
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'complete'
+        );
+        expect(
+            wrapper.get('button[aria-haspopup="dialog"]').attributes('disabled')
+        ).toBeUndefined();
+        expect(wrapper.find('[data-image-loading]').exists()).toBe(false);
+        expect(wrapper.find('[data-dither-field]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('user sees the arrival state only for an image received during the live turn', async () => {
+        setLocale('en-US');
+        const host = api();
+        const wrapper = mount(GeneratedImage, {
+            ...options(host),
+            props: { asset: first, live: true },
+        });
+        await flushPromises();
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'refining'
+        );
+        await wrapper.setProps({ live: false });
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'refining'
+        );
+
+        await wrapper.get('img').trigger('load');
+        expect(wrapper.get('[data-slot="image-generation"]').attributes('data-state')).toBe(
+            'complete'
+        );
+        wrapper.unmount();
+    });
+
+    it('user retries an unavailable original then receives the preview without exposing private path details', async () => {
         setLocale('en-US');
         const host = api();
         host.preview.mockRejectedValueOnce(new Error('local path'));
-        host.saveOriginal.mockRejectedValueOnce(new Error('private destination'));
         const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
         await flushPromises();
-        expect(wrapper.get('[role="status"]').text()).toContain('unavailable');
-        await wrapper.get('button').trigger('click');
+        expect(
+            wrapper
+                .findAll('[role="status"]')
+                .map((node) => node.text())
+                .some((text) => text.includes('unavailable'))
+        ).toBe(true);
+        await wrapper.get(`button[aria-label="${t('common.retry')}"]`).trigger('click');
         await flushPromises();
-        await wrapper.get('[data-testid="save-original"]').trigger('click');
-        await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).not.toContain('private destination');
-        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
+        expect(wrapper.text()).not.toContain('local path');
+        expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
         wrapper.unmount();
     });
 });

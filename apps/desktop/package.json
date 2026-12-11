@@ -80,6 +80,7 @@
         "pinia": "^3.0.4",
         "reka-ui": "2.11.0",
         "semver": "^7.8.6",
+        "signature_pad": "5.1.9",
         "stream-diffs": "0.0.6",
         "tailwind-merge": "^3.7.3",
         "tailwindcss": "^4.3.5",

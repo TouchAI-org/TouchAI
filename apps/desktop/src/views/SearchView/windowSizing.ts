@@ -20,7 +20,7 @@ export const SEARCH_WINDOW_TOP_INSET = 96;
 export interface SearchWindowHeightPolicyInput {
     askUserOpen?: boolean;
     imagePreviewOpen?: boolean;
-    imageGeneratorOpen?: boolean;
+    imageSettingsOpen?: boolean;
     sessionCount: number;
     quickSearchOpen: boolean;
     skillAutocompleteOpen?: boolean;
@@ -133,7 +133,7 @@ export function resolveSearchWindowHeightPolicy(
         input.quickSearchOpen ||
         (input.skillAutocompleteOpen ?? false) ||
         Boolean(input.imagePreviewOpen) ||
-        (input.imageGeneratorOpen ?? false) ||
+        (input.imageSettingsOpen ?? false) ||
         askUserOpen;
 
     return {

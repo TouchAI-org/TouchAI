@@ -14,7 +14,14 @@ import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
 export type RenderedMessagePart =
     | (ContextCompactionMessagePart & { key: string })
     | (UserMessagePart & { key: string })
-    | (Extract<SessionPart, { type: 'image' }> & { key: string })
+    | {
+          key: string;
+          type: 'image';
+          asset?: Extract<SessionPart, { type: 'image' }>['asset'];
+          galleryIndex?: number;
+          status?: 'queued' | 'generating' | 'error';
+          statusText?: string;
+      }
     | {
           key: string;
           type: 'reasoning';

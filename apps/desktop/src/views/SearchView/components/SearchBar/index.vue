@@ -4,13 +4,13 @@
 
 <template>
     <div
-        v-show="!concealed"
         ref="searchBarContainerRef"
         data-testid="search-bar"
         :data-conversation="conversation || undefined"
         class="search-bar-container relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
         :class="[
             conversation ? 'border-t border-hairline bg-conversation-composer' : '',
+            surface ? 'search-view-composer-surface' : '',
             isMultiLine ? 'items-start' : 'items-center',
         ]"
         @mousedown="handleContainerMouseDown"
@@ -65,7 +65,6 @@
                 <EditorContent v-if="editor" :editor="editor" />
             </div>
         </div>
-        <slot name="actions" />
     </div>
     <slot name="results" :skill-picker="skillPickerState" :select-skill="selectSkillCandidate" />
 </template>
@@ -99,9 +98,9 @@
 
     interface Props {
         conversation?: boolean;
+        surface?: boolean;
         disabled?: boolean;
         stopRequestConfirmationActive?: boolean;
-        concealed?: boolean;
         queryText?: string;
         attachments?: Index[];
         modelOverride?: SearchModelOverride;
@@ -115,6 +114,7 @@
 
     const props = withDefaults(defineProps<Props>(), {
         disabled: false,
+        surface: false,
         stopRequestConfirmationActive: false,
         autoSelectFirst: false,
         showEmptyResults: false,

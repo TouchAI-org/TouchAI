@@ -12,8 +12,9 @@
             testId?: string;
             trailing?: string;
             nested?: boolean;
-            variant?: 'default' | 'tag';
+            variant?: 'default' | 'tag' | 'wheel';
             ariaLabel?: string;
+            compact?: boolean;
         }>(),
         {
             description: undefined,
@@ -23,6 +24,7 @@
             nested: false,
             variant: 'default',
             ariaLabel: undefined,
+            compact: true,
         }
     );
     const controlId = useId();
@@ -41,6 +43,22 @@
         class="shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
     >
         <Badge as="button" :active="checked">{{ label }}</Badge>
+    </RadioGroupItem>
+    <RadioGroupItem
+        v-else-if="variant === 'wheel'"
+        :value="value"
+        :disabled="disabled"
+        data-focus-managed
+        :aria-label="ariaLabel ?? label"
+        :data-testid="testId"
+        class="flex h-8 w-16 cursor-pointer items-center justify-center rounded-control bg-transparent font-serif leading-5 font-normal text-text-tertiary transition duration-(--duration-quick) ease-(--ease-smooth-out) hover:text-text-secondary focus-visible:text-text-heading focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:font-medium data-[state=checked]:text-text-heading"
+        :class="
+            compact
+                ? 'text-xs data-[state=checked]:text-xs'
+                : 'text-sm data-[state=checked]:text-sm'
+        "
+    >
+        {{ label }}
     </RadioGroupItem>
     <label
         v-else

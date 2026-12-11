@@ -39,14 +39,6 @@
             "count": 1
         }
     },
-    "src/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue": {
-        "tailwindcss/no-arbitrary-value": {
-            "count": 2
-        },
-        "tailwindcss/no-custom-classname": {
-            "count": 1
-        }
-    },
     "src/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue": {
         "tailwindcss/no-custom-classname": {
             "count": 13

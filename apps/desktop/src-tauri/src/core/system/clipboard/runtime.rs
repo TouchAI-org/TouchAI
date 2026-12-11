@@ -213,6 +213,17 @@ impl ClipboardRuntime {
         )
     }
 
+    pub fn write_image(&self, image: image::DynamicImage) -> Result<(), String> {
+        use clipboard_rs::{common::RustImage, RustImageData};
+        let image = RustImageData::from_dynamic_image(image);
+        self.inner
+            .context
+            .lock()
+            .map_err(|error| error.to_string())?
+            .set_image(image)
+            .map_err(|error| error.to_string())
+    }
+
     /// 授权下一次窗口 focus 尝试快捷键 auto-paste。
     pub fn authorize_shortcut_auto_paste(&self) {
         if let Ok(mut state) = self.inner.state.lock() {
