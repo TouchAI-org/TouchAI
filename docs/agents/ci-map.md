@@ -39,7 +39,7 @@ runs twice without a reason written next to it.
 | Rust | all | — | clippy, coverage, platform checks, E2E | installer |
 | Site | all | site build | — | site deploy |
 | Lockfile or package config | all | unit shards, visual baselines | E2E | site deploy (`pages.yml` watches the root manifests and lockfile) |
-| Workflow files | all | workflow contract tests; `ci.yml` also selects the desktop and site sets, so the frontend shards and the site build run | Rust platform checks when `ci.yml` moved | — |
+| Workflow files | all | workflow contract tests; `ci.yml` also selects the desktop and site sets, so the frontend shards and the site build run | Rust Checks and Rust Platform checks when `ci.yml` moved | — |
 
 Routing is decided in `tooling/ci/classify.mjs`. A workflow names the outputs it needs
 (`docs,desktop-ci,rust,site,release-notes,ui`) and the composite action runs the same

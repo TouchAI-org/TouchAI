@@ -355,7 +355,12 @@ jobs:
                   SNAPSHOTS: ${{ matrix.snapshots }}
               run: |
                   set -euo pipefail
-                  if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name' | grep -qx "$ARTIFACT"; then
+                  # Keep the API request separate from the decision: inside an `if`, a failed
+                  # request would look like "no artifact" and be reported as a successful
+                  # no-change approval.
+                  artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name')"
+
+                  if printf '%s\n' "$artifacts" | grep -qx "$ARTIFACT"; then
                       gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir "$SNAPSHOTS"
                       echo 'available=true' >> "$GITHUB_OUTPUT"
                   else
