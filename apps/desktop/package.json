@@ -116,6 +116,7 @@
         "@wdio/cli": "^10.2.0",
         "@wdio/local-runner": "^10.2.0",
         "@wdio/mocha-framework": "^10.2.0",
+        "@wdio/reporter": "10.2.0",
         "@wdio/spec-reporter": "^10.2.0",
         "@wdio/visual-service": "^11.1.0",
         "cross-spawn": "^7.1.1",

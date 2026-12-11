@@ -26,7 +26,7 @@ runs twice without a reason written next to it.
 | 3 Platform | `ci.yml` (`rust-checks`, `rust-platform`) | PR, merge queue | Clippy, coverage, `cargo check` on Windows and macOS | `CI Required` |
 | 3 End-to-end | `e2e-smoke.yml` | PR, merge queue, dispatch | One build, three WebView2 shards, one report | `E2E Required` |
 | 4 Post-merge | `ci.yml` (`build-windows`), `pages.yml` | push main | Windows installer, site deploy | no |
-| 5 Release | `release-please.yml`, `release.yml`, `velopack-build.yml` | dispatch, schedule | Release PR, nightly/stable assets, update feeds | no |
+| 5 Release | `release-please.yml`, `release.yml`, `velopack-build.yml` | push main, dispatch, schedule | Release PR, nightly/stable assets, update feeds | no |
 | 6 Bots | `community.yml`, `first-interaction.yml`, `thanks-on-merge.yml`, `pr-template-check.yml` | issue and PR events | Labels, welcome, stale, template | `Validate PR template` |
 | On request | `approve-visuals.yml`, `ui-preview.yml` | comment, label | Baseline regeneration, recorded previews | no |
 
@@ -34,11 +34,12 @@ runs twice without a reason written next to it.
 
 | Changed | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | --- | --- | --- | --- | --- |
-| Prose only | workflow lint, commit policy | — | — | — |
-| Frontend | all | unit shards, visual baselines | — | site deploy |
+| Prose only | commit policy | — | — | — |
+| Desktop frontend | all | unit shards; visual baselines when a component, style, view, Storybook or font-helper path moved | Rust checks and E2E (both follow `desktop_changed`); platform checks only when Rust moved | — |
 | Rust | all | — | clippy, coverage, platform checks, E2E | installer |
+| Site | all | site build | — | site deploy |
 | Lockfile or package config | all | unit shards, visual baselines | E2E | — |
-| Workflow files | all | workflow contract tests | — | — |
+| Workflow files | all | workflow contract tests | Rust platform checks when `ci.yml` moved | — |
 
 Routing is decided in `tooling/ci/classify.mjs`. A workflow names the outputs it needs
 (`docs,desktop-ci,rust,site,release-notes,ui`) and the composite action runs the same
@@ -59,13 +60,17 @@ Rust checks when a compiled-in `product.json` changed.
 
 ## Budgets
 
-| Tier | Budget | Enforced by |
+| Tier | Review target | Hard limit |
 | --- | --- | --- |
-| Tier 1 | 3 min | review, not a gate |
-| Tier 2 | 10 min | review, not a gate |
-| Tier 3 | 15 min | `timeout-minutes` |
-| Release | 120 min per platform | `timeout-minutes` |
+| Tier 1 | 3 min | 5–10 min per job |
+| Tier 2 | 10 min | 20–30 min per job |
+| Tier 3 | 15 min | Rust Checks 60, Rust Platform 45, E2E Build 60, E2E Shard 30 |
+| Release | — | 120 min per platform |
 
-Time budgets are reviewed, not enforced: shared runners are too noisy for a wall-clock
-gate, and a gate that flaps gets muted. Runner minutes are the enforced number — a job
-that has no reason to be required does not run.
+The target is what review watches. The hard limit is a `timeout-minutes` sized to fail a
+hung runner, not to enforce the target: shared runners are too noisy for a wall-clock
+gate, and a gate that flaps gets muted. Do not lower a limit to match this table.
+
+Runner minutes are the number that is actually enforced: a job with no reason to be
+required does not run, and a check that already ran on the merge queue entry does not run
+again after merge.

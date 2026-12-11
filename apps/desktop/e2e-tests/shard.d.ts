@@ -36,3 +36,8 @@ export function balanceShards(options: BalanceOptions): {
     shards: ShardPlanShard[];
     load: number[];
 };
+
+export function buildShardPlan(options: BalanceOptions): {
+    plan: ShardPlan;
+    load: number[];
+};

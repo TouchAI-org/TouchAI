@@ -226,6 +226,37 @@ jobs:
                   TOUCHAI_E2E_SKIP_BUILD: '1'
               run: pnpm --filter @touchai/desktop test:e2e:visual:update
 
+            # WDIO runs one reporter per worker, so each one wrote its own file. Fold them
+            # into the single result this shard uploads, whether the tests passed or not.
+            - name: Merge the shard timings
+              if: ${{ always() }}
+              run: node apps/desktop/e2e-tests/merge-timings.mjs "${{ env.TOUCHAI_E2E_TIMINGS_FILE }}"
+
+            # Every checkout carries the whole committed baseline tree, but this shard only
+            # regenerated its own specs. Uploading the whole tree would let a shard's stale
+            # copies overwrite another shard's fresh ones when the report job merges them.
+            - name: Stage the regenerated baselines
+              if: ${{ inputs.update_visual_baselines }}
+              shell: pwsh
+              run: |
+                  $root = 'apps/desktop/e2e-tests/__snapshots__'
+                  $stage = Join-Path $env:RUNNER_TEMP 'visual-baselines'
+
+                  Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+                  New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+                  $lines = @(git status --porcelain --untracked-files=all -- $root)
+
+                  foreach ($line in $lines) {
+                      $relative = $line.Substring(3).Trim('"')
+                      $source = Join-Path $env:GITHUB_WORKSPACE $relative
+                      if (Test-Path -LiteralPath $source) {
+                          Copy-Item -LiteralPath $source -Destination (Join-Path $stage (Split-Path $relative -Leaf))
+                      }
+                  }
+
+                  Write-Host "staged $($lines.Count) regenerated baseline(s)."
+
             # A failing comparison leaves the actual and diff images under
             # `.e2e-runtime/visual`, which is deleted with the runner. They have to reach
             # the reviewer, so they are gathered here first. The report job merges the
@@ -305,8 +336,8 @@ jobs:
               uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
               with:
                   name: e2e-visual-baselines-${{ matrix.shard }}
-                  path: apps/desktop/e2e-tests/__snapshots__/
-                  if-no-files-found: error
+                  path: ${{ runner.temp }}/visual-baselines/
+                  if-no-files-found: ignore
                   retention-days: 3
 
     # The three shards each found their own differences, and a reviewer must read one
@@ -380,7 +411,7 @@ jobs:
               with:
                   name: visual-baselines
                   path: visual-baselines/
-                  if-no-files-found: error
+                  if-no-files-found: ignore
 
             # The same upload the component layer uses, for the same reasons: an artifact
             # needs authentication, so a markdown image pointing at it renders nothing,

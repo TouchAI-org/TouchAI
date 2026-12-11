@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { mergeWorkerTimings } from '../../../apps/desktop/e2e-tests/merge-timings.mjs';
 import {
     balanceShards,
+    buildShardPlan,
     listSpecFiles,
     parseShardPlan,
     readShardPlan,
@@ -158,6 +160,72 @@ describe('user rebalances shards from measured timings', () => {
 
         expect(load.reduce((total, value) => total + value, 0)).toBe(600_000);
         expect(load.every((value) => value > 0)).toBe(true);
+    });
+});
+
+describe('user only gets a shard plan the loader accepts', () => {
+    it('user cannot split the suite into more shards than specifications', () => {
+        expect(() =>
+            buildShardPlan({
+                shared: ['first.e2e.js'],
+                isolated: ['second.e2e.js'],
+                timings: new Map(),
+                shardCount: 3,
+            })
+        ).toThrow('without leaving a shard empty');
+    });
+
+    it('user gets a generated plan that the loader accepts', () => {
+        const { plan } = buildShardPlan({
+            shared: ['first.e2e.js', 'second.e2e.js', 'third.e2e.js'],
+            isolated: [],
+            timings: new Map(),
+            shardCount: 2,
+        });
+
+        expect(() => parseShardPlan(JSON.stringify(plan))).not.toThrow();
+        expect(plan.shardCount).toBe(2);
+        expect(plan.shards.flatMap((shard) => shard.shared).sort()).toEqual([
+            'first.e2e.js',
+            'second.e2e.js',
+            'third.e2e.js',
+        ]);
+    });
+});
+
+describe('user gets complete timings from every E2E worker', () => {
+    it('user sees per-worker timings folded into one file', async () => {
+        const directory = await createDirectory();
+        const target = join(directory, 'e2e-shard-1-of-3.json');
+        const worker = (specs: unknown[]) =>
+            JSON.stringify({ shard: '1/3', durationMs: 1000, specs });
+
+        await writeFile(
+            join(directory, 'e2e-shard-1-of-3.json.0-0.json'),
+            worker([{ file: 'shared.e2e.js', durationMs: 900, passed: 2, failed: 0, skipped: 0 }])
+        );
+        await writeFile(
+            join(directory, 'e2e-shard-1-of-3.json.0-1.json'),
+            worker([{ file: 'isolated.e2e.js', durationMs: 700, passed: 1, failed: 0, skipped: 0 }])
+        );
+
+        const merged = mergeWorkerTimings(target);
+
+        expect(merged?.shard).toBe('1/3');
+        expect(merged?.durationMs).toBe(2000);
+        expect(merged?.specs.map((spec) => spec.file)).toEqual([
+            'isolated.e2e.js',
+            'shared.e2e.js',
+        ]);
+        expect(merged?.specs.find((spec) => spec.file === 'shared.e2e.js')?.durationMs).toBe(900);
+        expect(await readdir(directory)).toEqual(['e2e-shard-1-of-3.json']);
+    });
+
+    it('user gets nothing written when a worker produced no timings', async () => {
+        const directory = await createDirectory();
+
+        expect(mergeWorkerTimings(join(directory, 'e2e-shard-1-of-3.json'))).toBeNull();
+        expect(await readdir(directory)).toEqual([]);
     });
 });
 

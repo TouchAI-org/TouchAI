@@ -20,9 +20,11 @@ on:
     # comparison has already run on this tree. Running it again on main only re-renders
     # the same pixels.
 
-# Nothing is granted by default; each job asks for the scopes it uses.
+# Nothing is granted by default; each job asks for the scopes it uses. The classifier
+# lists pull request files, which needs the pull-requests scope even read-only.
 permissions:
     contents: read
+    pull-requests: read
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}

@@ -23,6 +23,12 @@ jobs:
         name: Classify PR changes
         runs-on: ubuntu-latest
         timeout-minutes: 5
+        # This job only checks out the classifier and lists the changed files. The
+        # workflow-wide `security-events: write` belongs to the CodeQL job that uploads
+        # results, not to a job that never touches them.
+        permissions:
+            contents: read
+            pull-requests: read
         outputs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             rust_changed: ${{ steps.classify.outputs.rust_changed }}

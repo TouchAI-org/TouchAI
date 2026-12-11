@@ -57,7 +57,10 @@ describe('user can see where every check runs', () => {
 
     it('user sees every workflow row placed in a known tier', () => {
         const source = readFileSync(mapPath, 'utf8');
-        const rows = source.split('\n').filter((line) => /^\| .*\.yml/.test(line));
+        // Only the tier table, not the change-routing table below it, which also names
+        // workflow files.
+        const section = source.split('## Tiers')[1]?.split('\n## ')[0] ?? '';
+        const rows = section.split('\n').filter((line) => /^\| .*\.yml/.test(line));
 
         expect(rows.length).toBeGreaterThan(0);
 

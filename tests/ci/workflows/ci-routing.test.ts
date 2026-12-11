@@ -385,6 +385,16 @@ describe('user changes shared workspace and workflow inputs', () => {
         }
     );
 
+    it('user sees a Storybook font helper change run the component visual tests', async () => {
+        const options = pullRequestOptions([
+            { status: 'modified', filename: 'apps/desktop/e2e-tests/e2e-font.js' },
+        ]);
+
+        expect((await runClassifier('visual-components.yml', options)).outputs).toEqual({
+            ui_changed: 'true',
+        });
+    });
+
     it('user sees a database artifact change start the Rust platform check', async () => {
         const options = pullRequestOptions([
             {

@@ -121,6 +121,9 @@ const UI = [
     /^apps\/desktop\/src\/views\//,
     /^apps\/desktop\/tests\/visual\//,
     /^apps\/desktop\/\.storybook\//,
+    // Storybook imports the font provisioning helper from here, so a change to it moves
+    // every component baseline without touching a component.
+    /^apps\/desktop\/e2e-tests\/e2e-font\.js$/,
     /^apps\/desktop\/playwright\.config\.ts$/,
     /^apps\/desktop\/package\.json$/,
     /^packages\//,
