@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { useMcpConnection } from '@composables/useMcpConnection';
     import { computed, onUnmounted, toRef } from 'vue';
 
@@ -124,13 +125,13 @@
                     </h2>
                     <span
                         v-if="!isNewServer"
-                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
+                        class="rounded-badge bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.transport_type }}
                     </span>
                     <span
                         v-if="server.version"
-                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
+                        class="rounded-badge bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.version }}
                     </span>
@@ -228,15 +229,15 @@
                     name="exclamation-triangle"
                     class="mt-0.5 h-4 w-4 shrink-0 text-status-danger"
                 />
-                <div
-                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-30 min-w-0 flex-1 overflow-y-auto"
+                <ScrollFade
+                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-30 min-w-0 flex-1"
                 >
                     <p
                         class="font-mono text-xs leading-5 break-all whitespace-pre-wrap text-status-danger"
                     >
                         {{ serverError }}
                     </p>
-                </div>
+                </ScrollFade>
             </div>
         </div>
     </div>

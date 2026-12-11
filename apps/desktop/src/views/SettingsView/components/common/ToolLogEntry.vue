@@ -33,7 +33,7 @@
 </script>
 
 <template>
-    <article class="hairline overflow-hidden rounded-control bg-surface-raised">
+    <article class="hairline overflow-hidden rounded-card bg-surface-raised">
         <button
             type="button"
             class="w-full px-5 py-4 text-left transition-colors hover:bg-surface-hover"

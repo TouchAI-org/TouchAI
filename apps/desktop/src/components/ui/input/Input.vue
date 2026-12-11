@@ -15,7 +15,7 @@
     // The primitive owns focus; the global native fallback must not add a second treatment.
     // t-control owns motion timing, and caller geometry merges through cn().
     const inputVariants = cva(
-        't-control flex h-9 w-full appearance-none rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none outline-none placeholder:text-text-tertiary focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+        't-control hairline flex h-9 w-full appearance-none rounded-control bg-surface-raised px-3 py-2 font-serif text-sm text-text-primary shadow-none outline-none placeholder:text-text-tertiary focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
         {
             variants: {
                 variant: {
@@ -84,7 +84,10 @@
     const resolvedClass = computed(() =>
         cn(
             inputVariants({ variant: props.variant }),
-            props.invalid && 't-field-invalid',
+            !props.invalid && 'focus-visible:inset-shadow-none',
+            props.variant === 'filled' && !props.invalid && 'inset-shadow-none',
+            props.invalid &&
+                't-field-invalid inset-shadow-field-invalid focus-visible:inset-shadow-field-invalid-focus',
             Boolean(slots.prefix) && 'pl-9',
             Boolean(slots.suffix) && 'pr-9',
             props.class

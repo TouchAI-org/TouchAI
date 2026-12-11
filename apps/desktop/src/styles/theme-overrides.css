@@ -9,17 +9,6 @@
  * stay pure light-mode `@theme` declarations with zero cross-layer duplicates.
  */
 
-@media (min-resolution: 2dppx) {
-    :root {
-        --stroke-hairline: 0.5px;
-        --color-hairline: rgb(33 32 28 / 0.08);
-    }
-
-    :root[data-theme='dark'] {
-        --color-hairline: rgb(242 241 236 / 0.1);
-    }
-}
-
 /* Single-layer dark semantic contract (DESIGN.md § 2.2). */
 :root[data-theme='dark'] {
     color-scheme: dark;
@@ -32,6 +21,9 @@
     --color-surface-elevated: #252420;
     --color-surface-floating: #252420;
     --color-surface-sunken: #1c1b19;
+    --color-surface-chip: #1f1e1b;
+    --color-surface-track: #1f1e1b;
+    --color-surface-panel: #1c1b19;
     --color-surface-hover: #23221f;
     --color-surface-hover-soft: #1f1e1b;
     --color-surface-active: #262521;
@@ -51,11 +43,11 @@
     --color-control: #eae9e4;
     --color-control-hover: #f5f4ef;
     --color-control-foreground: #181715;
-    --color-border: #2f2e29;
-    --color-border-subtle: rgb(242 241 236 / 0.12);
+    --color-border: var(--color-hairline);
+    --color-border-subtle: color-mix(in srgb, var(--color-hairline) 70%, transparent);
     --color-border-strong: rgb(242 241 236 / 0.24);
-    --color-hairline: rgb(242 241 236 / 0.075);
-    --color-window-border: rgb(242 241 236 / 0.1);
+    --color-hairline: rgb(242 241 236 / 0.08);
+    --color-window-border: rgb(242 241 236 / 0.08);
     --color-overlay: rgb(0 0 0 / 0.52);
     --color-status-running: #60a5fa;
     --color-status-running-surface: rgb(96 165 250 / 0.12);
@@ -68,11 +60,11 @@
     --color-control-danger: #e59279;
     --color-control-danger-hover: #eba690;
     --shadow-control:
-        0 1px 2px rgb(0 0 0 / 0.22), 0 0 0 var(--stroke-hairline) rgb(242 241 236 / 0.09);
+        0 1px 2px rgb(0 0 0 / 0.22), 0 0 0 var(--stroke-hairline) var(--color-hairline);
     --shadow-popover:
         0 2px 6px rgb(0 0 0 / 0.26), 0 8px 18px -6px rgb(0 0 0 / 0.34),
-        0 0 0 var(--stroke-hairline) rgb(242 241 236 / 0.11);
-    --shadow-window-ring: inset 0 0 0 var(--stroke-hairline) rgb(242 241 236 / 0.08);
+        0 0 0 var(--stroke-hairline) var(--color-hairline);
+    --shadow-window-ring: inset 0 0 0 var(--stroke-hairline) rgb(242 241 236 / 0.06);
     --shadow-window-contact: 0 2px 6px rgb(0 0 0 / 0.28);
     --shadow-window-far: 0 6px 20px -6px rgb(0 0 0 / 0.4);
     --color-background-secondary: #1c1b19;
@@ -81,4 +73,16 @@
     --color-text-success: #6fc496;
     --color-text-warning: #e2a96b;
     --color-text-info: #60a5fa;
+}
+
+/* Keep density overrides after the theme so dark high-DPI edges retain their alpha. */
+@media (min-resolution: 2dppx) {
+    :root {
+        --stroke-hairline: 0.5px;
+        --color-hairline: rgb(33 32 28 / 0.06);
+    }
+
+    :root[data-theme='dark'] {
+        --color-hairline: rgb(242 241 236 / 0.095);
+    }
 }

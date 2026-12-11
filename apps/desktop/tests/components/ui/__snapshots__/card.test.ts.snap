@@ -62,7 +62,6 @@ exports[`user sees a content card > user sees the default card as a raised surfa
 exports[`user sees a content card > user sees variant=attachment keep a stable class list 1`] = `
 [
   "bg-message-attachment",
-  "hairline",
   "min-w-0",
   "p-3",
   "rounded-card",

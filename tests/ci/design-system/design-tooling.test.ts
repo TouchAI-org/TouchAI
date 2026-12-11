@@ -431,6 +431,49 @@ describe('user validates design-system contracts with the unified CLI', () => {
         expect(rawErrors).toHaveLength(3);
     });
 
+    it('user given mismatched height/radius pairings, legacy rounded utilities, or pill-shaped text badges when running design check then sees DS-RADIUS-SCALE block them', () => {
+        const cleanDir = createFixtureProject({
+            'apps/desktop/src/views/DemoView/CleanRadius.vue': [
+                '<template>',
+                '    <div class="rounded-card p-4">',
+                '        <span class="rounded-badge px-2 py-0.5">Tag</span>',
+                '        <span class="size-2 rounded-full" />',
+                '        <Button size="sm" class="h-7 rounded-control-sm px-3">Compact</Button>',
+                '        <Button class="h-9 rounded-control px-4">Standard</Button>',
+                '    </div>',
+                '</template>',
+                '',
+            ].join('\n'),
+        });
+
+        const cleanResult = runCli(['check', '--root', cleanDir, '--json']);
+        expect(cleanResult.status).toBe(0);
+        const cleanPayload = JSON.parse(cleanResult.stdout);
+        expect(
+            cleanPayload.errors.some((e: { ruleId: string }) => e.ruleId === 'DS-RADIUS-SCALE')
+        ).toBe(false);
+
+        const badDir = createFixtureProject({
+            'apps/desktop/src/views/DemoView/BadRadius.vue': [
+                '<template>',
+                '    <div class="rounded-lg">',
+                '        <span class="h-6 w-6 rounded-control" />',
+                '        <span class="rounded-full px-3 py-1">Legacy pill</span>',
+                '    </div>',
+                '</template>',
+                '',
+            ].join('\n'),
+        });
+
+        const badResult = runCli(['check', '--root', badDir, '--json']);
+        expect(badResult.status).toBe(2);
+        const badPayload = JSON.parse(badResult.stdout);
+        const radiusErrors = badPayload.errors.filter(
+            (e: { ruleId: string }) => e.ruleId === 'DS-RADIUS-SCALE'
+        );
+        expect(radiusErrors).toHaveLength(3);
+    });
+
     it('user running design check on the TouchAI repository passes against the locked Phase 0 baseline', () => {
         const result = runCli(['check', '--json']);
         expect(result.status).toBe(0);

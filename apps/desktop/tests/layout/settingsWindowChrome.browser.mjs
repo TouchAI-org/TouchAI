@@ -152,11 +152,14 @@ try {
                 const measure = () =>
                     page.evaluate(() => {
                         const titlebar = document.querySelector('header').getBoundingClientRect();
-                        const toaster = document
-                            .querySelector('[data-sonner-toaster]')
-                            .getBoundingClientRect();
+                        const host = document.querySelector('[data-sonner-toaster]');
+                        const toaster = host.getBoundingClientRect();
+                        const clipTop = Number.parseFloat(
+                            getComputedStyle(host).clipPath.match(/^inset\(([-\d.]+)px/)[1]
+                        );
                         return {
                             notificationTop: toaster.top,
+                            paintTop: toaster.top + clipTop,
                             notificationLeft: toaster.left,
                             notificationRight: toaster.right,
                             titlebarBottom: titlebar.bottom,
@@ -173,8 +176,12 @@ try {
                     'A detached host must inherit the window offset'
                 );
                 assert.ok(
-                    restored.notificationTop >= restored.titlebarBottom + 11.5,
+                    restored.notificationTop >= restored.titlebarBottom + 39.5,
                     `The notification must keep a visual gap below the titlebar: ${JSON.stringify(restored)}`
+                );
+                assert.ok(
+                    restored.paintTop >= restored.titlebarBottom,
+                    `Entering notifications and their shadows stay below the titlebar: ${JSON.stringify(restored)}`
                 );
                 assert.ok(restored.notificationLeft >= 23.5);
                 assert.ok(restored.notificationRight <= width - 23.5);
@@ -184,13 +191,17 @@ try {
                 });
                 const maximized = await measure();
                 assert.ok(
-                    maximized.notificationTop >= maximized.titlebarBottom + 11.5,
+                    maximized.notificationTop >= maximized.titlebarBottom + 39.5,
                     `The maximized notification must keep its titlebar clearance: ${JSON.stringify(maximized)}`
                 );
                 assert.equal(
                     Math.round(maximized.notificationTop),
-                    Math.round(maximized.titlebarBottom + 12),
+                    Math.round(maximized.titlebarBottom + 40),
                     `The maximized titlebar clearance stays on the shared spacing rhythm: ${JSON.stringify(maximized)}`
+                );
+                assert.ok(
+                    maximized.paintTop >= maximized.titlebarBottom,
+                    `Maximized notification shadows stay below the titlebar: ${JSON.stringify(maximized)}`
                 );
             } finally {
                 await page.close();

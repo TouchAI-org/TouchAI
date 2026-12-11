@@ -56,7 +56,7 @@ describe('Phase 2 converged UI primitives', () => {
         const wrapper = mount(SecretInput, { props: { modelValue: 'sk-123' } });
         expect(wrapper.classes()).not.toContain('mt-1.5');
         expect(wrapper.get('input').attributes('type')).toBe('password');
-        expect(wrapper.get('input').classes()).toContain('font-sans');
+        expect(wrapper.get('input').classes()).toContain('font-serif');
 
         await wrapper.get('button').trigger('click');
         expect(wrapper.get('input').attributes('type')).toBe('text');
@@ -82,8 +82,10 @@ describe('Phase 2 converged UI primitives', () => {
             attachTo: document.body,
         });
 
-        expect(wrapper.classes()).toContain('bg-surface-sunken');
-        expect(wrapper.classes()).toContain('hairline');
+        expect(wrapper.classes()).toContain('bg-surface-track');
+        // The tray carries no border of its own: a bordered tray inside a bordered card
+        // would read as a second frame.
+        expect(wrapper.classes()).not.toContain('hairline');
         const radios = wrapper.findAll('[role="radio"]');
         expect(radios).toHaveLength(2);
         expect(radios[0]!.classes()).not.toContain('aria-checked:font-bold');
@@ -191,7 +193,7 @@ describe('Phase 2 converged UI primitives', () => {
         });
         expect(dangerTile.attributes('data-slot')).toBe('icon-tile');
         expect(dangerTile.classes()).toContain('size-12');
-        expect(dangerTile.classes()).toContain('rounded-panel');
+        expect(dangerTile.classes()).toContain('rounded-card');
         expect(dangerTile.classes()).toContain('bg-status-danger-surface');
         expect(dangerTile.classes()).toContain('text-status-danger');
 

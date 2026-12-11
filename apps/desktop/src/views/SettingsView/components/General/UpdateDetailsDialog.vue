@@ -5,6 +5,7 @@
     import { Dialog, DialogContent, DialogTitle } from '@components/ui/dialog';
     import { IconTile } from '@components/ui/icon-tile';
     import { ProgressBar } from '@components/ui/progress-bar';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { computed } from 'vue';
 
     import type { AppUpdateReleaseSection } from '@/app/api/updates/releaseNotes';
@@ -104,12 +105,12 @@
             :aria-describedby="undefined"
         >
             <header class="flex shrink-0 flex-col items-center px-7 pt-8 pb-7 text-center">
-                <IconTile icon="refresh" size="lg" tone="muted" shape="circle" class="mb-4" />
+                <IconTile icon="refresh" size="lg" tone="muted" class="mb-4" />
                 <DialogTitle class="text-lg leading-7 font-medium text-text-heading">
                     {{ title }}
                 </DialogTitle>
                 <span
-                    class="hairline mt-3 inline-flex items-center justify-center rounded-xs bg-surface-sunken px-2.5 py-1 text-dense leading-5 text-text-secondary"
+                    class="hairline mt-3 inline-flex items-center justify-center rounded-badge bg-surface-sunken px-2.5 py-1 text-dense leading-5 text-text-secondary"
                     data-testid="settings-update-dialog-version"
                 >
                     {{ versionLabel }}
@@ -117,9 +118,9 @@
             </header>
 
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-raised">
-                <div
+                <ScrollFade
                     v-if="hasUpdate || releaseSections.length > 0 || error"
-                    class="settings-scrollbar settings-scrollbar-start-aligned min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 py-6"
+                    class="settings-scrollbar settings-scrollbar-start-aligned min-h-0 flex-1 overscroll-contain px-7 py-6"
                     data-testid="settings-update-dialog-scroll"
                 >
                     <div
@@ -160,7 +161,7 @@
                         size="sm"
                         class="mt-4"
                     />
-                </div>
+                </ScrollFade>
 
                 <footer class="hairline-t flex shrink-0 flex-wrap justify-end gap-2 px-6 py-4">
                     <Button v-if="hasUpdate" variant="outline" @click="$emit('close')">

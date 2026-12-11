@@ -33,9 +33,9 @@
     const codeBlockVariants = cva('code-block min-w-0', {
         variants: {
             variant: {
-                block: 'hairline overflow-hidden rounded-card border-code-border bg-card',
+                block: 'hairline overflow-hidden rounded-card bg-card',
                 flush: 'bg-transparent',
-                inset: 'code-block--inset overflow-hidden rounded-control bg-surface-neutral-soft',
+                inset: 'code-block--inset overflow-hidden rounded-control-sm bg-surface-neutral-soft',
             },
         },
         defaultVariants: {

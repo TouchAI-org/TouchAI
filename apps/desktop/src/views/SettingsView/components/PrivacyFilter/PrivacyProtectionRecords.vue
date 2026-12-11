@@ -438,7 +438,7 @@
             </div>
         </div>
         <MetricCards :cards="summaryCards" test-id-prefix="privacy-protection-summary-" />
-        <div class="rounded-control bg-metric-surface/80 p-4">
+        <div class="rounded-card bg-metric-surface/80 p-4">
             <h3 class="mb-2 text-xs text-muted-foreground">
                 {{ t('settings.privacyFilter.records.daily') }}
             </h3>
@@ -578,11 +578,11 @@
                             v-item-motion="addedIds.has(record.id) ? record.id : null"
                             data-testid="privacy-protection-record"
                             :data-direction="record.direction ?? 'mask'"
-                            class="min-w-0 rounded-panel border border-border-subtle bg-settings-surface"
+                            class="min-w-0 rounded-card border border-border-subtle bg-settings-surface"
                         >
                             <button
                                 type="button"
-                                class="flex min-h-12 w-full items-center gap-3 rounded-panel px-4 py-3 text-left focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed"
+                                class="flex min-h-12 w-full items-center gap-3 rounded-card px-4 py-3 text-left focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed"
                                 data-testid="privacy-protection-record-open"
                                 :aria-expanded="detailsAvailable(record) && isExpanded(record)"
                                 :aria-controls="

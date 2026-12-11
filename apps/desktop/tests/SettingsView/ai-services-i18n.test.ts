@@ -147,7 +147,7 @@ describe('user reads the provider and model settings', () => {
         setLocale('zh-CN');
     });
 
-    it('user sees provider list chrome and default badge in English with wrapping-safe classes', () => {
+    it('user sees an English add action after the providers when opening the list', () => {
         setLocale('en-US');
 
         const wrapper = mount(ProviderList, {
@@ -158,16 +158,34 @@ describe('user reads the provider and model settings', () => {
             },
         });
 
-        expect(wrapper.text()).toContain('Add custom provider');
+        expect(wrapper.text()).toContain('Add provider');
         expect(wrapper.text()).toContain('Default');
         expect(wrapper.text()).not.toContain('大模型服务');
 
-        // 用 data-testid 精确定位「添加服务商」按钮。
-        // 不能用 wrapper.get('button')：ProviderCard 里的 Switch 也渲染成 <button>，
-        // 且 DOM 顺序在它之前。
         const addButton = wrapper.get('[data-testid="settings-add-custom-provider-button"]');
-        expect(addButton.classes()).toContain('whitespace-normal');
-        expect(addButton.classes()).toContain('break-words');
+        const providerRow = wrapper.get('.provider-card');
+        expect(addButton.element.tagName).toBe('BUTTON');
+        expect(addButton.text()).toBe('Add provider');
+        expect(providerRow.element.nextElementSibling).toBe(addButton.element);
+        expect(addButton.element.parentElement?.lastElementChild).toBe(addButton.element);
+    });
+
+    it('user can add a provider when filtering leaves no matching providers', async () => {
+        const wrapper = mount(ProviderList, {
+            props: {
+                providers: [createProvider({ name: 'OpenAI' })],
+                selectedProviderId: 1,
+                defaultModelProviderIds: new Set<number>(),
+            },
+        });
+
+        await wrapper.get('input').setValue('no matching provider');
+
+        expect(wrapper.find('.provider-card').exists()).toBe(false);
+        const addButton = wrapper.get('[data-testid="settings-add-custom-provider-button"]');
+        expect(addButton.text()).toBe('添加供应商');
+        await addButton.trigger('click');
+        expect(wrapper.emitted('add-custom')).toEqual([[]]);
     });
 
     it('user sees model list labels, placeholders, empty state, and refresh title in English', () => {
@@ -295,7 +313,10 @@ describe('user reads the provider and model settings', () => {
         expect(wrapper.text()).toContain('Provider type *');
         expect(wrapper.get('input').attributes('placeholder')).toBe('My custom provider');
 
-        await wrapper.findAll('button')[0]?.trigger('click');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Create')!
+            .trigger('click');
 
         expect(alertErrorMock).toHaveBeenCalledWith('Enter provider name and request URL');
         expect(wrapper.text()).not.toContain('服务商名称');

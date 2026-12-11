@@ -57,7 +57,7 @@
                 <span
                     v-if="isDefault"
                     data-testid="default-model-badge"
-                    class="hairline absolute top-0 right-0 min-w-max translate-x-1/2 -translate-y-1/2 rounded-xs bg-surface-raised px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-text-secondary shadow-none"
+                    class="hairline absolute top-0 right-0 min-w-max translate-x-1/2 -translate-y-1/2 rounded-badge bg-surface-raised px-1 py-0.5 text-3xs leading-none whitespace-nowrap text-text-secondary shadow-none"
                 >
                     {{ t('common.default') }}
                 </span>

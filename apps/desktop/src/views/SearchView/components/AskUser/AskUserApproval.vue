@@ -110,7 +110,7 @@
         >
             <div class="flex items-start gap-3 px-6 pt-5 pb-4">
                 <span
-                    class="-my-1 flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-neutral-soft text-text-secondary"
+                    class="-my-1 flex size-8 shrink-0 items-center justify-center rounded-control-sm bg-surface-neutral-soft text-text-secondary"
                     aria-hidden="true"
                 >
                     <AppIcon name="terminal" class="size-5" />

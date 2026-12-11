@@ -1,2 +1,2 @@
 export { default as ScrollArea } from './ScrollArea.vue';
-export { ScrollAreaViewport } from 'reka-ui';
+export { default as ScrollAreaViewport } from './ScrollAreaViewport.vue';

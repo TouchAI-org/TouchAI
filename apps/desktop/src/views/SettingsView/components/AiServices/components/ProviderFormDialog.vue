@@ -248,7 +248,7 @@
                     class="mt-1 text-xs break-all text-text-tertiary"
                 >
                     {{ t('settings.ai.providerBaseUrlPreview') }}
-                    <span class="font-mono">
+                    <span>
                         {{ generationApiPreview }}
                     </span>
                 </p>
@@ -259,7 +259,7 @@
                 class="mt-1 text-xs break-all text-text-tertiary"
             >
                 {{ t('settings.ai.providerBaseUrlPreview') }}
-                <span class="font-mono">
+                <span>
                     {{ generationApiPreview }}
                 </span>
             </p>

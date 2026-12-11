@@ -3,6 +3,7 @@
     import DialogShell from '@components/DialogShell.vue';
     import { Button } from '@components/ui/button';
     import DialogStatus from '@components/ui/dialog/DialogStatus.vue';
+    import { ScrollFade } from '@components/ui/scroll-fade';
 
     import { t } from '@/i18n';
 
@@ -48,11 +49,11 @@
             :icon="props.icon"
             description-hidden
         />
-        <div
-            class="settings-scrollbar settings-scrollbar-start-aligned my-4 min-h-0 flex-1 space-y-4 overflow-y-auto"
+        <ScrollFade
+            class="settings-scrollbar settings-scrollbar-start-aligned my-4 min-h-0 flex-1 space-y-4"
         >
             <slot />
-        </div>
+        </ScrollFade>
         <div class="flex shrink-0 items-center justify-between gap-3">
             <div v-if="$slots.note" class="min-w-0 text-caption text-text-secondary tabular-nums">
                 <slot name="note" />

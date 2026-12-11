@@ -34,6 +34,9 @@
     defineOptions({ name: 'UsageChart' });
 
     const metric = ref<Metric>('tokens');
+    const hasData = computed(() =>
+        props.points.some((point) => point.requests > 0 || point.tokens > 0 || point.costMicros > 0)
+    );
 
     const METRIC_OPTIONS: Metric[] = ['tokens', 'requests', 'cost'];
 
@@ -119,7 +122,7 @@
 </script>
 
 <template>
-    <section class="space-y-3" data-testid="settings-usage-chart">
+    <section v-if="hasData" class="space-y-3" data-testid="settings-usage-chart">
         <!-- 小标题与切换留在卡外，与首屏卡片保持同一套节奏 -->
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="settings-section-title">
@@ -132,7 +135,7 @@
                     :key="option"
                     type="button"
                     :class="[
-                        'rounded-control px-2.5 py-1 text-caption transition-colors',
+                        'rounded-control-sm px-2.5 py-1 text-caption transition-colors',
                         dimension === option
                             ? 'bg-surface-selected text-text-heading'
                             : 'bg-transparent text-text-secondary hover:bg-surface-hover',
@@ -150,7 +153,7 @@
                     :key="option"
                     type="button"
                     :class="[
-                        'rounded-control px-2.5 py-1 text-caption transition-colors',
+                        'rounded-control-sm px-2.5 py-1 text-caption transition-colors',
                         metric === option
                             ? 'bg-surface-selected text-text-heading'
                             : 'bg-transparent text-text-secondary hover:bg-surface-hover',

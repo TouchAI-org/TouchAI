@@ -101,7 +101,7 @@
 <template>
     <AlertDialog :open="isOpen" @update:open="handleOpenChange">
         <AlertDialogContent
-            class="hairline w-full max-w-sm rounded-panel bg-surface-floating p-6 shadow-popover"
+            class="w-full max-w-sm rounded-panel bg-surface-floating p-6 shadow-popover"
             @escape-key-down="handleCancel"
             @pointer-down-outside="handleCancel"
             @interact-outside="handleCancel"

@@ -118,15 +118,6 @@
     --color-chrome-gray-600: #52525b;
     --color-chrome-scrollbar: rgba(156, 163, 175, 0.25);
     --color-chrome-scrollbar-hover: rgba(156, 163, 175, 0.4);
-    --shadow-control:
-        0 1px 2px rgb(33 32 28 / 0.04), 0 0 0 var(--stroke-hairline) rgb(33 32 28 / 0.07);
-    --shadow-control-soft: var(--shadow-control);
-    --shadow-control-warm: var(--shadow-control);
-    --shadow-preview-soft:
-        0 1px 2px rgb(33 32 28 / 0.03), 0 4px 12px -2px rgb(33 32 28 / 0.06),
-        0 0 0 var(--stroke-hairline) rgb(33 32 28 / 0.08);
-    --shadow-preview-outlined: var(--shadow-control);
-
     /* Warm charcoal: readable neutrals, separate from the brand accent ramp. */
     --color-ink-400: #74736f;
     --color-ink-500: #666560;
@@ -162,7 +153,7 @@
      * The window edge shares the canvas's warm neutral instead of reading as
      * an input-field border.
      */
-    --color-window-stroke: rgb(33 32 28 / 0.07);
+    --color-window-stroke: rgb(33 32 28 / 0.055);
 
     /*
      * The transparent room around a floating window. Keep this in sync with
@@ -188,11 +179,13 @@
 
     --radius-xs: 0.25rem;
     --radius-micro: 0.125rem;
-    --radius-full: calc(infinity * 1px);
+    --radius-badge: 0.375rem;
+    --radius-control-sm: 0.5rem;
     --radius-control: 0.625rem;
     --radius-card: 0.75rem;
     --radius-panel: 1rem;
     --radius-shell: 1.25rem;
+    --radius-full: calc(infinity * 1px);
 
     /*
      * Whisper Shadow window tiers share the text's warm charcoal with alpha <= 0.08.
@@ -202,7 +195,7 @@
     --shadow-window-far: 0 4px 16px -4px rgb(33 32 28 / 0.08);
 
     /* The main search host reserves 96px for this wider elevation. */
-    --color-main-window-stroke: #e2e1de;
+    --color-main-window-stroke: var(--color-window-stroke);
     --shadow-main-window-lift:
         0 1px 2px rgb(33 32 28 / 0.04), 0 14px 40px -8px rgb(33 32 28 / 0.08);
 

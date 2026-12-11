@@ -1,5 +1,6 @@
 <script setup lang="ts">
     import { Button } from '@components/ui/button';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -130,8 +131,8 @@
                 class="min-w-0"
                 data-testid="privacy-protection-context"
             >
-                <div
-                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-96 overflow-y-auto overscroll-contain"
+                <ScrollFade
+                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-96 overscroll-contain"
                     :tabindex="context.excerpts.length > 1 ? 0 : undefined"
                     :aria-label="t('settings.privacyFilter.records.details.list')"
                 >
@@ -142,7 +143,7 @@
                         <div
                             v-for="stage in stages"
                             :key="stage.label"
-                            class="min-w-0 space-y-3 rounded-control border border-border-subtle bg-surface-elevated p-3 text-caption leading-6 break-words whitespace-pre-wrap"
+                            class="min-w-0 space-y-3 rounded-control-sm border border-border-subtle bg-surface-elevated p-3 text-caption leading-6 break-words whitespace-pre-wrap"
                             role="group"
                             :aria-label="stage.label"
                             data-testid="privacy-protection-stage"
@@ -175,7 +176,7 @@
                             </template>
                         </div>
                     </div>
-                </div>
+                </ScrollFade>
             </section>
         </div>
     </div>

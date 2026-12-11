@@ -34,7 +34,7 @@ describe('user sees a badge', () => {
                 .sort();
             expect(classes).toMatchSnapshot();
             for (const expected of [
-                'rounded-xs',
+                'rounded-badge',
                 'px-1.5',
                 'py-0.5',
                 'text-xs',

@@ -21,10 +21,10 @@
     const tileVariants = cva('inline-flex shrink-0 items-center justify-center', {
         variants: {
             size: {
-                xs: 'size-7 rounded-control',
-                sm: 'size-8 rounded-control',
+                xs: 'size-7 rounded-control-sm',
+                sm: 'size-8 rounded-control-sm',
                 md: 'size-10 rounded-control',
-                lg: 'size-12 rounded-panel',
+                lg: 'size-12 rounded-card',
             },
             tone: {
                 neutral: 'bg-surface-sunken text-text-heading',

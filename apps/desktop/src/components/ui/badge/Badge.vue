@@ -16,13 +16,13 @@
     const badgeVariants = cva('', {
         variants: {
             variant: {
-                toggle: 'rounded-xs px-1.5 py-0.5 text-xs font-medium transition-colors',
-                tag: 'inline-flex min-w-0 items-center rounded-xs text-center font-medium break-words whitespace-normal',
-                source: 'hairline inline-flex min-w-max items-center rounded-xs bg-badge-surface px-1 py-0.5 text-3xs leading-normal whitespace-nowrap text-badge-foreground shadow-none',
+                toggle: 'rounded-badge px-1.5 py-0.5 text-xs font-medium transition-colors',
+                tag: 'inline-flex min-w-0 items-center rounded-badge text-center font-medium break-words whitespace-normal',
+                source: 'hairline inline-flex min-w-max items-center rounded-badge bg-badge-surface px-1 pt-px pb-0.75 text-3xs leading-normal whitespace-nowrap text-badge-foreground shadow-none',
                 shortcut:
-                    'inline-flex h-5 shrink-0 items-center justify-center rounded-xs px-1.5 font-mono text-dense font-normal leading-normal whitespace-nowrap tabular-nums',
-                option: 'inline-flex size-6 shrink-0 items-center justify-center rounded-xs font-serif text-xs font-medium leading-normal',
-                input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control pr-1.5 pl-2.5 font-serif text-compact font-normal leading-5 whitespace-nowrap',
+                    'inline-flex h-5 shrink-0 items-center justify-center rounded-badge px-1.5 font-mono text-dense font-normal leading-normal whitespace-nowrap tabular-nums',
+                option: 'inline-flex size-6 shrink-0 items-center justify-center rounded-badge font-serif text-xs font-medium leading-normal',
+                input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control-sm pr-1.5 pl-2.5 font-serif text-compact font-normal leading-5 whitespace-nowrap',
             },
             size: {
                 sm: 'max-w-23 px-1 py-0.5 text-2xs leading-normal',

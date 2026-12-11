@@ -10,8 +10,8 @@
     const sizes = {
         '2xs': 'h-4 w-4 rounded-xs',
         xs: 'h-5 w-5 rounded-xs',
-        sm: 'h-6 w-6 rounded-xs',
-        md: 'h-8 w-8 rounded-control',
+        sm: 'h-6 w-6 rounded-badge',
+        md: 'h-8 w-8 rounded-control-sm',
         lg: 'h-10 w-10 rounded-control',
     };
     const glyphSizes = {

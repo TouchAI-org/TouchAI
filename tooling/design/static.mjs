@@ -12,6 +12,14 @@ const ERROR_TEXT_ELEMENTS = new Set(['p', 'span', 'div', 'small']);
 
 const FAKE_HAIRLINE_RE = /\bborder(?:-[trblxy])?\s+border-hairline\b/gu;
 const RAW_SHADOW_RE = /(?<![\w-])shadow-(?:sm|md|lg|xl|2xl)(?![\w-])/gu;
+const RAW_RADIUS_RE =
+    /(?<![\w-])rounded-(?:(?:t|r|b|l|tl|tr|br|bl|s|e|ss|se|es|ee)-)?(?:action|sm|md|lg|xl|2xl|3xl|\[[^\]]+\])(?![\w-])/gu;
+const TINY_HEIGHT_RE = /(?<![\w-])(?:h-5|h-6|size-5|size-6)(?![\w-])/u;
+const COMPACT_HEIGHT_RE = /(?<![\w-])(?:h-7|h-8|size-7|size-8)(?![\w-])/u;
+const OVERSIZED_TINY_RADIUS_RE =
+    /(?<![\w-])rounded-(?:control(?!-sm)|card|panel|window|shell)(?![\w-])/u;
+const OVERSIZED_COMPACT_RADIUS_RE = /(?<![\w-])rounded-(?:card|panel|window|shell)(?![\w-])/u;
+const PILL_TEXT_PADDING_RE = /(?<![\w-])px-(?:2(?:\.5)?|3(?:\.5)?|4|5|6)(?![\w-])/u;
 const BOLD_SHIFT_RE =
     /(?:aria-checked|aria-selected|data-\[state=active\]|hover|focus):font-(?:bold|semibold)\b/gu;
 const ROOT_MARGIN_RE = /(?<![\w-])m[trblxy]?-(?:\d+(?:\.\d+)?|px|auto)\b/u;
@@ -57,7 +65,7 @@ function extractAttrClassStrings(element) {
     const strings = [];
     for (const attr of element.startTag?.attributes ?? []) {
         if (!attr.directive && attr.key?.name === 'class' && attr.value?.value) {
-            strings.push({ text: attr.value.value, line: attr.loc.start.line });
+            strings.push({ text: attr.value.value, line: attr.loc.start.line, isDynamic: false });
         } else if (
             attr.directive &&
             attr.key?.name?.name === 'bind' &&
@@ -65,7 +73,9 @@ function extractAttrClassStrings(element) {
             attr.value?.expression
         ) {
             const raw = collectLiteralStrings(attr.value.expression);
-            for (const text of raw) strings.push({ text, line: attr.loc.start.line });
+            for (const text of raw) {
+                strings.push({ text, line: attr.loc.start.line, isDynamic: true });
+            }
         }
     }
     return strings;
@@ -429,6 +439,15 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
                         fix: 'Use shadow-control, shadow-popover, or shadow-window',
                     });
                 }
+                for (const m of text.matchAll(RAW_RADIUS_RE)) {
+                    rawFindings.push({
+                        ruleId: 'DS-RADIUS-SCALE',
+                        file: relFile,
+                        line,
+                        reason: `Non-semantic radius utility "${m[0]}"`,
+                        fix: 'Use the locked radius ladder: rounded-micro, rounded-xs, rounded-badge (6px), rounded-control-sm (8px), rounded-control (10px), rounded-card (12px), rounded-panel (16px), rounded-window (20px)',
+                    });
+                }
                 for (const m of text.matchAll(BOLD_SHIFT_RE)) {
                     rawFindings.push({
                         ruleId: 'DS-BOLD-SHIFT',
@@ -445,6 +464,66 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
                         line,
                         reason: `Important spacing override "${m[0]}" indicates a leaking component margin/padding`,
                         fix: 'Fix spacing ownership in the child component instead of overriding with !m-*/!p-*',
+                    });
+                }
+            }
+            const staticClass = classes
+                .filter((c) => !c.isDynamic)
+                .map((c) => c.text)
+                .join(' ');
+            const dynamicBranches = classes.filter((c) => c.isDynamic);
+            const classCandidates =
+                dynamicBranches.length > 0
+                    ? dynamicBranches.map((branch) => ({
+                          text: `${staticClass} ${branch.text}`,
+                          line: branch.line,
+                      }))
+                    : [{ text: staticClass, line: node.loc.start.line }];
+
+            const reportedHeightMismatch = new Set();
+            let reportedPillMisuse = false;
+            for (const candidate of classCandidates) {
+                if (
+                    !reportedHeightMismatch.has('tiny') &&
+                    TINY_HEIGHT_RE.test(candidate.text) &&
+                    OVERSIZED_TINY_RADIUS_RE.test(candidate.text)
+                ) {
+                    reportedHeightMismatch.add('tiny');
+                    const radiusMatch = OVERSIZED_TINY_RADIUS_RE.exec(candidate.text);
+                    rawFindings.push({
+                        ruleId: 'DS-RADIUS-SCALE',
+                        file: relFile,
+                        line: candidate.line,
+                        reason: `Tiny 20-24px element pairs with oversized "${radiusMatch?.[0]}"`,
+                        fix: 'Use rounded-badge (6px) or rounded-xs (4px) on h-5/h-6/size-5/size-6 elements',
+                    });
+                } else if (
+                    !reportedHeightMismatch.has('compact') &&
+                    COMPACT_HEIGHT_RE.test(candidate.text) &&
+                    OVERSIZED_COMPACT_RADIUS_RE.test(candidate.text)
+                ) {
+                    reportedHeightMismatch.add('compact');
+                    const radiusMatch = OVERSIZED_COMPACT_RADIUS_RE.exec(candidate.text);
+                    rawFindings.push({
+                        ruleId: 'DS-RADIUS-SCALE',
+                        file: relFile,
+                        line: candidate.line,
+                        reason: `Compact 28-32px element pairs with oversized "${radiusMatch?.[0]}"`,
+                        fix: 'Use rounded-control-sm (8px) on h-7/h-8/size-7/size-8 controls',
+                    });
+                }
+                if (
+                    !reportedPillMisuse &&
+                    /(?<![\w-])rounded-full(?![\w-])/u.test(candidate.text) &&
+                    PILL_TEXT_PADDING_RE.test(candidate.text)
+                ) {
+                    reportedPillMisuse = true;
+                    rawFindings.push({
+                        ruleId: 'DS-RADIUS-SCALE',
+                        file: relFile,
+                        line: candidate.line,
+                        reason: 'Rectangular text control/badge uses rounded-full with horizontal padding',
+                        fix: 'Reserve rounded-full for physical circles/switches/dots; use rounded-badge (6px) for badges or rounded-control-sm (8px) for compact buttons',
                     });
                 }
             }

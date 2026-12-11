@@ -33,6 +33,6 @@
         :options="options"
         :disabled="disabled"
         :aria-label="t('settings.privacyFilter.mode.label')"
-        class="w-full max-w-88"
+        class="w-full"
     />
 </template>

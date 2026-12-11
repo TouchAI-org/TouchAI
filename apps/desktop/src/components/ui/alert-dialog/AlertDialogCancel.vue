@@ -27,7 +27,7 @@
             cn(
                 props.asChild
                     ? ''
-                    : 't-press flex-1 rounded-control border border-border px-4 py-2 font-serif text-sm font-medium text-text-secondary hover:bg-surface-hover hover:text-text-primary',
+                    : 't-press hairline flex-1 rounded-control px-4 py-2 font-serif text-sm font-medium text-text-secondary hover:bg-surface-hover hover:text-text-primary',
                 props.class
             )
         "

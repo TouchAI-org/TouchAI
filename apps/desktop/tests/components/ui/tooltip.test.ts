@@ -69,7 +69,7 @@ describe('user hovers for a tooltip', () => {
         expect(wrapper.findComponent({ name: 'UiTooltipContent' }).props('side')).toBe('right');
     });
 
-    it('user content 携带项目既有的卡片样式', async () => {
+    it('user given a tooltip when opening then sees the shared floating surface', async () => {
         const wrapper = mount(
             {
                 components: { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider },
@@ -99,8 +99,6 @@ describe('user hovers for a tooltip', () => {
         const classes = Array.from(content?.classList ?? []);
         for (const expected of [
             'rounded-control',
-            'border',
-            'border-tooltip-border',
             'bg-tooltip',
             'px-2.5',
             'py-1.5',

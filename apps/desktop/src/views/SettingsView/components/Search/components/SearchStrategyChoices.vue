@@ -40,6 +40,7 @@
 <template>
     <VisualChoiceGroup
         v-model="strategy"
+        image-size="compact"
         :options="options"
         :disabled="disabled"
         :aria-label="t('settings.search.strategy')"

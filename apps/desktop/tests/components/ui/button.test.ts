@@ -17,7 +17,7 @@ describe('user sees a button', () => {
 
         expect(wrapper.classes()).toContain('rounded-full');
         expect(wrapper.classes()).toContain('t-press');
-        expect(wrapper.classes()).toContain('hairline');
+        expect(wrapper.classes()).toContain('shadow-floating-control');
         expect(wrapper.attributes('type')).toBe('button');
     });
 
@@ -49,14 +49,7 @@ describe('user sees a button', () => {
                 .sort();
 
         const baseline = geometryClasses(mountButton({ variant: 'outline' }).classes());
-        expect(baseline).toEqual([
-            'h-9',
-            'inline-flex',
-            'px-4',
-            'py-2',
-            'rounded-control',
-            'text-sm',
-        ]);
+        expect(baseline).toEqual(['h-8', 'inline-flex', 'px-3', 'rounded-control-sm', 'text-xs']);
 
         for (const variant of ['default', 'strong', 'danger', 'destructive'] as const) {
             expect(
@@ -70,14 +63,14 @@ describe('user sees a button', () => {
         }
     });
 
-    it('user given a settings icon button when rendered then keeps compact 32x32 geometry and ignores size overrides', () => {
+    it('user given a settings icon button when rendered then keeps compact 28x28 geometry and ignores size overrides', () => {
         const withDefault = mountButton({ variant: 'ghost-neutral', size: 'default' }).classes();
         const withLarge = mountButton({ variant: 'ghost-neutral', size: 'lg' }).classes();
 
         expect(withDefault.sort()).toEqual(withLarge.sort());
-        expect(withDefault).toContain('h-8');
-        expect(withDefault).toContain('w-8');
-        expect(withDefault).not.toContain('h-10');
+        expect(withDefault).toContain('h-7');
+        expect(withDefault).toContain('w-7');
+        expect(withDefault).not.toContain('h-9');
     });
 
     it('user given an icon-xs button when clicking then benefits from an expanded 28px hit target', () => {

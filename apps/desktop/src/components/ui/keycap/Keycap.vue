@@ -26,8 +26,8 @@
                     inverted: 'bg-keycap-inverse text-text-inverse',
                 },
                 size: {
-                    sm: 'h-5 min-w-5 rounded-xs px-1.5 text-dense',
-                    md: 'h-6 min-w-7 rounded-control px-2 text-xs',
+                    sm: 'h-5 min-w-5 rounded-badge px-1.5 text-dense',
+                    md: 'h-6 min-w-7 rounded-badge px-2 text-xs',
                 },
             },
             defaultVariants: {

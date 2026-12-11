@@ -988,7 +988,7 @@
                                     <span
                                         v-if="selectedProvider.is_builtin !== 1"
                                         data-testid="settings-provider-driver-badge"
-                                        class="rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary ring-1 ring-border"
+                                        class="rounded-badge bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary ring-1 ring-border"
                                     >
                                         {{ selectedProviderDriverLabel }}
                                     </span>

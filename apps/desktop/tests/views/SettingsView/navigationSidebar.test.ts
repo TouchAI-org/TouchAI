@@ -93,7 +93,7 @@ describe('user navigates the settings sections', () => {
         const versionBadge = brand.get('[data-testid="settings-sidebar-version"]');
         expect(versionBadge.text()).toBe(`V${desktopPackageJson.version}`);
         expect(versionBadge.classes()).toEqual(
-            expect.arrayContaining(['ml-auto', 'rounded-xs', 'bg-surface-selected'])
+            expect.arrayContaining(['ml-auto', 'rounded-badge', 'bg-surface-selected'])
         );
         expect(footer.find('[data-testid="settings-sidebar-version"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain(`TouchAI v${desktopPackageJson.version}`);

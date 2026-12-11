@@ -119,7 +119,7 @@ describe('ui/AlertDialog', () => {
         expect(classes).toContain('rounded-control');
     });
 
-    it('gives the cancel action the outlined treatment', async () => {
+    it('user given a confirmation when viewing the cancel action then sees the shared hairline treatment', async () => {
         mountConfirmDialog();
         await flushPromises();
 
@@ -129,8 +129,7 @@ describe('ui/AlertDialog', () => {
         expect(cancel, 'cancel action missing').toBeDefined();
 
         const classes = classesOf(cancel ?? null);
-        expect(classes).toContain('border');
-        expect(classes).toContain('border-border');
+        expect(classes).toContain('hairline');
         expect(classes).not.toContain('text-control-foreground');
     });
 

@@ -76,7 +76,7 @@
             :data-testid="inputTestId"
             :variant="variant"
             spellcheck="false"
-            :class="cn('pr-10 font-sans tracking-normal', inputClass)"
+            :class="cn('pr-10 tracking-normal', inputClass)"
             @input="handleInput"
         />
         <Button

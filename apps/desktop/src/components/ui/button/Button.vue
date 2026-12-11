@@ -32,8 +32,8 @@
             layout: {
                 default:
                     'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium disabled:pointer-events-none disabled:cursor-not-allowed',
-                icon: 'flex h-8 w-8 items-center justify-center rounded-control transition-colors disabled:cursor-not-allowed',
-                logo: 'relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:cursor-not-allowed',
+                icon: 'flex h-7 w-7 items-center justify-center rounded-control-sm transition-colors disabled:cursor-not-allowed',
+                logo: 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:cursor-not-allowed',
             },
             variant: {
                 primary:
@@ -45,10 +45,10 @@
                     'bg-control-danger text-control-foreground enabled:hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 danger: 'bg-control-danger text-control-foreground enabled:hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 outline:
-                    'border border-border bg-surface-raised text-text-primary enabled:hover:bg-surface-hover disabled:border-hairline disabled:bg-surface-sunken disabled:text-text-tertiary',
+                    'hairline bg-surface-raised text-text-primary enabled:hover:bg-surface-hover disabled:bg-surface-sunken disabled:text-text-tertiary',
                 secondary:
                     'bg-card text-text-primary enabled:hover:bg-card-hover disabled:bg-surface-sunken disabled:text-text-tertiary',
-                filter: 'border border-border bg-surface-floating text-text-heading enabled:hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected disabled:border-hairline disabled:bg-surface-sunken disabled:text-text-tertiary',
+                filter: 'hairline bg-surface-floating text-text-heading enabled:hover:bg-surface-hover aria-pressed:bg-surface-selected disabled:bg-surface-sunken disabled:text-text-tertiary',
                 soft: 'bg-surface-neutral-soft text-text-primary enabled:hover:bg-surface-neutral focus-visible:bg-surface-neutral focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 ghost: 'text-text-secondary enabled:hover:bg-surface-hover disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 'ghost-neutral':
@@ -56,23 +56,24 @@
                 chrome: 'text-search-control enabled:hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 logo: 'bg-transparent text-search-control focus-visible:outline-none focus-visible:text-search-text disabled:opacity-60',
                 'tag-close':
-                    'shrink-0 cursor-pointer rounded-xs text-text-tertiary enabled:hover:bg-surface-hover enabled:hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px disabled:opacity-60',
+                    'shrink-0 cursor-pointer rounded-badge text-text-tertiary enabled:hover:bg-surface-hover enabled:hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px disabled:opacity-60',
                 link: 'text-link underline-offset-4 enabled:hover:text-link-hover enabled:hover:underline disabled:text-text-tertiary disabled:opacity-60',
                 floating:
-                    'hairline rounded-full bg-popover text-text-secondary shadow-floating-control enabled:hover:bg-card enabled:hover:text-text-primary focus-visible:text-text-primary disabled:bg-surface-sunken disabled:text-text-tertiary',
+                    'rounded-full bg-popover text-text-secondary shadow-floating-control enabled:hover:bg-card enabled:hover:text-text-primary focus-visible:text-text-primary disabled:bg-surface-sunken disabled:text-text-tertiary',
             },
             size: {
-                default: 'h-9 px-4 py-2',
-                xs: 'h-7 rounded-control px-1.5 text-dense',
-                sm: 'h-8 rounded-control px-3 text-xs',
-                lg: 'h-10 rounded-control px-8',
-                pill: 'h-8 rounded-full px-3',
-                icon: 'h-9 w-9',
-                'icon-sm': 'h-7 w-7',
-                'icon-xs': 't-hit-expand size-5',
-                'icon-md': 'h-8 w-8',
+                default: 'h-8 rounded-control-sm px-3 text-xs',
+                xs: 'h-7 rounded-control-sm px-1.5 text-dense',
+                sm: 'h-7 rounded-control-sm px-2 text-dense',
+                lg: 'h-9 rounded-control px-6',
+                pill: 'h-7 rounded-control-sm px-2.5',
+                icon: 'h-8 w-8 rounded-control-sm',
+                'icon-sm': 'h-7 w-7 rounded-control-sm',
+                'icon-xs': 't-hit-expand size-5 rounded-badge',
+                'icon-md': 'h-7 w-7 rounded-control-sm',
             },
         },
+        compoundVariants: [{ variant: 'floating', class: 'rounded-full' }],
         defaultVariants: {
             layout: 'default',
             variant: 'default',

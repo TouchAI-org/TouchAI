@@ -89,9 +89,24 @@ test('user given default-sized button variants when rendered together then sees 
     }
 
     const baseline = metrics[0]!;
+    expect(baseline.height).toBe(32);
+    expect(baseline.fontSize).toBe('12px');
     for (const metric of metrics.slice(1)) {
         expect(Math.abs(metric.height - baseline.height)).toBeLessThanOrEqual(0.5);
         expect(metric.fontSize).toBe(baseline.fontSize);
+    }
+
+    for (const [name, height] of [
+        ['Small', 28],
+        ['Large', 36],
+        ['Icon button', 32],
+        ['Small icon button', 28],
+        ['Ghost neutral', 28],
+        ['Cancel', 28],
+        ['Allow', 28],
+    ] as const) {
+        const button = page.getByRole('button', { name, exact: true });
+        await expect(button).toHaveCSS('height', `${height}px`);
     }
 
     // Solid disabled buttons use matte recessed surfaces, never legacy ghost opacity fade.
@@ -101,6 +116,99 @@ test('user given default-sized button variants when rendered together then sees 
         await expect(button).toHaveCSS('opacity', '1');
     }
 });
+
+for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {
+    test.describe(`user views notifications at ${deviceScaleFactor * 100}% display scaling`, () => {
+        test.use({ deviceScaleFactor });
+
+        test('user given a light or dark notification when inspecting its edge then sees a single continuous outline', async ({
+            page,
+        }, testInfo) => {
+            await page.setViewportSize({ width: 420, height: 700 });
+            await page.goto('/iframe.html?id=ui-notifications--settings&viewMode=story');
+            await page.getByRole('button', { name: '保存成功', exact: true }).click();
+            const toast = page.locator('[data-sonner-toast][data-front="true"]');
+            await expect(toast).toBeVisible();
+            await toast.hover();
+            await page.evaluate(() => document.fonts.ready);
+
+            for (const theme of ['light', 'dark']) {
+                await page.evaluate((value) => {
+                    document.documentElement.dataset.theme = value;
+                }, theme);
+
+                const edge = await toast.evaluate((element) => {
+                    const style = getComputedStyle(element);
+                    const hairline = getComputedStyle(document.documentElement).getPropertyValue(
+                        '--stroke-hairline'
+                    );
+                    return {
+                        borderWidth: style.borderTopWidth,
+                        shadow: style.boxShadow,
+                        hairline: hairline.trim(),
+                    };
+                });
+
+                expect(edge.borderWidth).toBe('0px');
+                expect(
+                    Array.from(edge.shadow.matchAll(/0px 0px 0px ([\d.]+)px/g), (match) => match[1])
+                ).toEqual([String(Number.parseFloat(edge.hairline))]);
+                const bounds = (await toast.boundingBox())!;
+                const clip = {
+                    x: Math.floor(bounds.x - 8),
+                    y: Math.floor(bounds.y - 8),
+                    width: Math.ceil(bounds.width + 16),
+                    height: Math.ceil(bounds.height + 16),
+                };
+                const screenshot = await page.screenshot({
+                    clip,
+                    path: testInfo.outputPath(`notification-${theme}.png`),
+                    animations: 'disabled',
+                });
+                const topEdgeContrast = await page.evaluate(
+                    async ({ base64, bounds, clip }) => {
+                        const image = new Image();
+                        image.src = `data:image/png;base64,${base64}`;
+                        await image.decode();
+                        const canvas = document.createElement('canvas');
+                        canvas.width = image.width;
+                        canvas.height = image.height;
+                        const context = canvas.getContext('2d')!;
+                        context.drawImage(image, 0, 0);
+                        const scale = image.width / clip.width;
+                        const x = Math.round((bounds.x + bounds.width / 2 - clip.x) * scale);
+                        const top = Math.round((bounds.y - clip.y) * scale);
+                        const luminance = (y: number) =>
+                            [...context.getImageData(x, y, 1, 1).data]
+                                .slice(0, 3)
+                                .reduce((sum, channel, index) => {
+                                    const value = channel / 255;
+                                    return (
+                                        sum +
+                                        [0.2126, 0.7152, 0.0722][index]! *
+                                            (value <= 0.04045
+                                                ? value / 12.92
+                                                : ((value + 0.055) / 1.055) ** 2.4)
+                                    );
+                                }, 0);
+                        const background = luminance(top - Math.ceil(6 * scale));
+                        return Math.max(
+                            ...Array.from({ length: Math.ceil(2 * scale) }, (_, index) => {
+                                const edge = luminance(top - 1 - index);
+                                return (
+                                    (Math.max(background, edge) + 0.05) /
+                                    (Math.min(background, edge) + 0.05)
+                                );
+                            })
+                        );
+                    },
+                    { base64: screenshot.toString('base64'), bounds, clip }
+                );
+                expect(topEdgeContrast).toBeGreaterThanOrEqual(1.1);
+            }
+        });
+    });
+}
 
 test('user given a notification in light and dark themes when triggered then sees an opaque matte surface with Whisper Shadow', async ({
     page,
@@ -147,6 +255,7 @@ test('user given Warm Paper typography and reduced-motion preference when viewin
 }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/iframe.html?id=primitives-input--variants-and-states&viewMode=story');
+    await expect(page.locator('input').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
 
     const typographyAndMotion = await page.evaluate(() => {

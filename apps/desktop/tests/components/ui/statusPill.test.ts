@@ -50,9 +50,9 @@ describe('user reads a tool status', () => {
         const pill = mountPill({ tone: 'danger' }).classes();
         const text = mountPill({ tone: 'danger', appearance: 'text' }).classes();
 
-        expect(pill).toContain('rounded-full');
+        expect(pill).toContain('rounded-badge');
         expect(pill).toContain('bg-status-danger-surface');
-        expect(text).not.toContain('rounded-full');
+        expect(text).not.toContain('rounded-badge');
         expect(text).toContain('text-status-danger');
     });
 });

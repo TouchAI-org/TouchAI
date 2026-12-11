@@ -14,8 +14,11 @@
     import { cn } from '@/lib/utils';
 
     // Popover fields are bare; the settings sidebar uses a fill to show focus.
-    const SEARCH_FIELD_CLASS =
-        'flex min-w-0 items-center gap-2 rounded-control px-3 py-2 font-serif transition-colors';
+    const SEARCH_FIELD_BASE_CLASS = 'flex min-w-0 items-center gap-2 font-serif transition-colors';
+    const SEARCH_FIELD_SIZE_CLASSES = {
+        default: 'rounded-control px-3 py-2',
+        sm: 'h-7 rounded-control-sm px-2.5 py-1',
+    } as const;
 
     interface Props {
         modelValue?: string;
@@ -23,6 +26,7 @@
         class?: HTMLAttributes['class'];
         inputClass?: HTMLAttributes['class'];
         variant?: 'bare' | 'filled';
+        size?: 'default' | 'sm';
     }
 
     const props = withDefaults(defineProps<Props>(), {
@@ -31,6 +35,7 @@
         class: '',
         inputClass: '',
         variant: 'bare',
+        size: 'default',
     });
 
     const emit = defineEmits<{
@@ -68,7 +73,7 @@
     <label
         data-slot="search-field"
         :data-variant="props.variant"
-        :class="cn(SEARCH_FIELD_CLASS, props.class)"
+        :class="cn(SEARCH_FIELD_BASE_CLASS, SEARCH_FIELD_SIZE_CLASSES[props.size], props.class)"
     >
         <AppIcon
             name="search"

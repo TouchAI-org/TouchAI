@@ -311,7 +311,7 @@
                                             data-testid="settings-global-shortcut-input"
                                             type="text"
                                             readonly
-                                            class="shortcut-capture-input min-w-0 flex-1 bg-transparent text-center text-dense outline-none select-none"
+                                            class="shortcut-capture-input min-w-0 flex-1 cursor-pointer bg-transparent text-center text-dense outline-none select-none disabled:cursor-wait"
                                             :disabled="isSaving"
                                             :placeholder="t('settings.general.shortcutPlaceholder')"
                                             @pointerdown.stop

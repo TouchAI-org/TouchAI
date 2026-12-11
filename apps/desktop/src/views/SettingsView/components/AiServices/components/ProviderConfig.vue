@@ -147,7 +147,7 @@
                     class="mt-2 text-xs break-all text-text-tertiary"
                 >
                     {{ t('settings.ai.providerBaseUrlPreview') }}
-                    <span class="font-mono text-text-tertiary">
+                    <span>
                         {{ generationApiPreview }}
                     </span>
                 </p>

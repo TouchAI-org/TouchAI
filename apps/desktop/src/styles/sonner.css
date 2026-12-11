@@ -27,8 +27,8 @@
     right: auto;
     transform: translateX(-50%);
     font-family: var(--font-serif);
-    /* Keep entering and leaving notifications below the titlebar too. */
-    clip-path: inset(0 calc(var(--spacing) * -6) -100vh);
+    /* Leave room for the outer hairline and shadow inside the titlebar clearance. */
+    clip-path: inset(calc(var(--spacing) * -2) calc(var(--spacing) * -6) -100vh);
 }
 
 .notification-stack [data-sonner-toast] {
@@ -42,7 +42,8 @@
     min-height: calc(var(--spacing) * 10);
     padding: calc(var(--spacing) * 1.25) calc(var(--spacing) * 1.5) calc(var(--spacing) * 1.25)
         calc(var(--spacing) * 3.5);
-    border: var(--stroke-hairline) solid var(--color-hairline);
+    /* --shadow-popover already supplies the single hairline around this surface. */
+    border: 0;
     border-radius: var(--radius-notification);
     background: var(--color-notification);
     color: var(--color-popover-foreground);

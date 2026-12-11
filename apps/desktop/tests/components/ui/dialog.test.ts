@@ -138,13 +138,7 @@ describe('ui/Dialog presence hooks', () => {
         expect(classes).toContain('z-modal');
         expect(classes).toContain('grid');
 
-        for (const expected of [
-            'hairline',
-            'rounded-panel',
-            'bg-popover',
-            'p-6',
-            'shadow-popover',
-        ]) {
+        for (const expected of ['rounded-panel', 'bg-popover', 'p-6', 'shadow-popover']) {
             expect(classes).toContain(expected);
         }
     });

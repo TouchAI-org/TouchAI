@@ -366,7 +366,7 @@
                         <div class="settings-row-group divide-y divide-border/70">
                             <SettingsRow
                                 data-settings-search-target="privacy-filter-mode"
-                                control-width="auto"
+                                control-width="360"
                                 :label="t('settings.privacyFilter.mode.row')"
                             >
                                 <PrivacyModeChoices

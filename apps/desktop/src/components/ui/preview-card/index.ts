@@ -3,10 +3,10 @@ import { cva } from 'class-variance-authority';
 export const previewCardVariants = cva('', {
     variants: {
         variant: {
-            scroll: 'hairline rounded-card bg-background-primary p-3 shadow-popover',
+            scroll: 'rounded-card bg-background-primary p-3 shadow-popover',
             reference: 'rounded-panel bg-surface-floating p-3 shadow-hover-preview',
             'reference-compact':
-                'hairline rounded-control bg-surface-floating px-2.5 py-2 shadow-preview-compact',
+                'rounded-control bg-surface-floating px-2.5 py-2 shadow-preview-compact',
         },
     },
     defaultVariants: { variant: 'scroll' },

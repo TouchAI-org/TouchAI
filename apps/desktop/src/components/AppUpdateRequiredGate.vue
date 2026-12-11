@@ -179,12 +179,12 @@
         aria-labelledby="app-update-required-title"
     >
         <section
-            class="t-modal hairline w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover"
+            class="t-modal w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover"
             data-state="open"
         >
             <div class="flex items-start gap-4">
                 <div
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-panel bg-status-danger-surface text-status-danger"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-status-danger-surface text-status-danger"
                 >
                     <AppIcon name="exclamation-triangle" class="h-6 w-6" />
                 </div>

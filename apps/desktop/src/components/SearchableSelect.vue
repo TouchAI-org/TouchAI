@@ -14,6 +14,7 @@
 >
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
     import { type MessageKey, t, tt } from '@/i18n';
@@ -56,6 +57,8 @@
     const rootRef = ref<HTMLElement | null>(null);
     const searchInputRef = ref<HTMLInputElement | null>(null);
     const itemRefs = ref<HTMLElement[]>([]);
+    const listRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(listRef);
 
     const selectedOption = computed(() => {
         return props.options.find((option) => option.value === props.modelValue) ?? null;
@@ -303,12 +306,11 @@
         <button
             type="button"
             :disabled="disabled"
-            class="t-dropdown-trigger flex h-10 w-full items-center justify-between rounded-control border px-3 py-2 text-left font-serif text-sm transition-colors"
+            class="t-dropdown-trigger hairline flex h-9 w-full cursor-pointer items-center justify-between rounded-control px-3 py-2 text-left font-serif text-sm transition-colors"
             :class="{
-                'border-border bg-surface-selected text-text-heading': isOpen && !disabled,
-                'border-border bg-surface-raised text-text-heading hover:border-border':
-                    !isOpen && !disabled,
-                'cursor-not-allowed border-hairline bg-surface-sunken text-text-tertiary': disabled,
+                'bg-surface-selected text-text-heading': isOpen && !disabled,
+                'bg-surface-raised text-text-heading': !isOpen && !disabled,
+                'cursor-not-allowed bg-surface-sunken text-text-tertiary': disabled,
             }"
             :aria-expanded="isOpen"
             @click="toggleDropdown"
@@ -343,7 +345,7 @@
         >
             <div
                 v-if="isOpen"
-                class="t-dropdown hairline absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 font-serif shadow-popover"
+                class="t-dropdown absolute top-full left-0 z-30 mt-2 w-full rounded-panel bg-popover p-1.5 font-serif shadow-popover"
                 data-side="bottom"
             >
                 <div class="hairline-b mb-1.5 pb-1.5">
@@ -356,14 +358,21 @@
                             ref="searchInputRef"
                             v-model="searchQuery"
                             type="text"
-                            class="h-9 w-full rounded-control border border-border bg-surface-sunken pr-3 pl-9 font-serif text-sm text-text-heading transition-colors"
+                            class="hairline h-9 w-full rounded-control bg-surface-sunken pr-3 pl-9 font-serif text-sm text-text-heading transition-colors"
                             :placeholder="resolvedSearchPlaceholder"
                             @keydown="handleSearchKeydown"
                         />
                     </div>
                 </div>
 
-                <div class="max-h-64 overflow-y-auto" data-scrollbar="hidden" data-dropdown-list>
+                <div
+                    ref="listRef"
+                    class="max-h-64 overflow-y-auto"
+                    data-scrollbar="hidden"
+                    data-dropdown-list
+                    data-scroll-fade
+                    :style="scrollFadeStyle"
+                >
                     <button
                         v-for="(option, index) in filteredOptions"
                         :key="`${option.value}:${index}`"

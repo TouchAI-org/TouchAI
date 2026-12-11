@@ -22,6 +22,8 @@
         <div
             ref="historyListRef"
             class="history-list popover-scrollport max-h-80 min-h-0 overflow-y-auto"
+            data-scroll-fade
+            :style="scrollFadeStyle"
         >
             <div
                 v-if="isWaitingForSearchResults"
@@ -152,6 +154,7 @@
     import { Highlight } from '@components/ui/highlight';
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
+    import { useScrollFade } from '@composables/useScrollFade';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
@@ -205,6 +208,7 @@
         select: () => void;
     } | null>(null);
     const historyListRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(historyListRef);
     const highlightedSessionId = ref<number | null>(null);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const localSearchQuery = ref(props.data?.searchQuery ?? '');

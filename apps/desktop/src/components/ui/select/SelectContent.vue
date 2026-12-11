@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import { useScrollFade } from '@composables/useScrollFade';
     import {
         SelectContent,
         type SelectContentEmits,
@@ -8,7 +9,7 @@
         useForwardPropsEmits,
     } from 'reka-ui';
     import type { HTMLAttributes } from 'vue';
-    import { computed, useAttrs } from 'vue';
+    import { computed, ref, useAttrs } from 'vue';
 
     import { cn } from '@/lib/utils';
 
@@ -33,6 +34,13 @@
 
     const emits = defineEmits<SelectContentEmits>();
     const attrs = useAttrs();
+    const viewportRef = ref<InstanceType<typeof SelectViewport> | null>(null);
+    const { scrollFadeStyle } = useScrollFade(
+        computed(() => {
+            const element = viewportRef.value?.$el;
+            return element instanceof HTMLElement ? element : null;
+        })
+    );
 
     const delegatedProps = computed(() => {
         const delegated = { ...props };
@@ -52,19 +60,21 @@
     <SelectPortal :disabled="disablePortal">
         <SelectContent
             v-bind="contentProps"
-            :style="{ maxHeight: 'var(--reka-select-content-available-height)' }"
             :class="
                 cn(
-                    'hairline relative z-popover flex min-w-32 flex-col overflow-hidden rounded-panel bg-popover p-1.5 font-serif text-popover-foreground shadow-popover',
+                    'relative z-popover flex max-h-select min-w-32 flex-col overflow-hidden rounded-panel bg-popover p-1.5 font-serif text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )
             "
         >
             <SelectViewport
+                ref="viewportRef"
                 class="flex min-h-0 flex-col gap-1 [&>*]:shrink-0"
                 data-scrollbar="hidden"
                 data-dropdown-list
+                data-scroll-fade
+                :style="scrollFadeStyle"
             >
                 <slot />
             </SelectViewport>

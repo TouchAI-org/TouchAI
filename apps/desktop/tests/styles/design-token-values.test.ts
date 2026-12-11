@@ -123,6 +123,8 @@ describe('primitive tokens', () => {
     it('user sees one component radius ladder from micro details through the window shell', () => {
         expect(tokenValue(primitiveCss, '--radius-micro')).toBe('0.125rem');
         expect(tokenValue(primitiveCss, '--radius-xs')).toBe('0.25rem');
+        expect(tokenValue(primitiveCss, '--radius-badge')).toBe('0.375rem');
+        expect(tokenValue(primitiveCss, '--radius-control-sm')).toBe('0.5rem');
         expect(tokenValue(primitiveCss, '--radius-control')).toBe('0.625rem');
         expect(tokenValue(primitiveCss, '--radius-card')).toBe('0.75rem');
         expect(tokenValue(primitiveCss, '--radius-panel')).toBe('1rem');
@@ -224,6 +226,9 @@ describe('semantic tokens', () => {
         const resolved = resolveToken(primitiveCss, semanticCss);
 
         expect(resolved('--color-surface-sunken')).toBe('#f3f2ee');
+        expect(resolved('--color-surface-chip')).toBe('#f7f7f4');
+        expect(resolved('--color-surface-track')).toBe('#f7f7f4');
+        expect(resolved('--color-surface-panel')).toBe('#f3f2ee');
         expect(resolved('--color-surface-hover')).toBe('#efeee9');
         expect(resolved('--color-surface-hover-soft')).toBe('#f7f7f4');
         expect(resolved('--color-surface-active')).toBe('#efeee9');
@@ -400,7 +405,8 @@ describe('desktop window shell', () => {
 
         // Keep the shadow inside the existing 24px transparent gutter.
         expect(shadow).toContain('inset 0 0 0 var(--stroke-hairline)');
-        expect(resolve('--color-window-border')).toBe('rgb(33 32 28 / 0.07)');
+        expect(resolve('--color-window-border')).toBe('rgb(33 32 28 / 0.055)');
+        expect(resolve('--color-main-window-border')).toBe(resolve('--color-window-border'));
         expect(tokenValue(primitiveCss, '--shadow-window-ring')).toBe(
             'inset 0 0 0 var(--stroke-hairline) var(--color-window-stroke)'
         );
@@ -416,7 +422,7 @@ describe('desktop window shell', () => {
     it('user gets the window stroke on the search edge with the shared ambient shadow', () => {
         expect(
             resolveToken(tailwindCss, semanticCss, primitiveCss)('--search-surface-border')
-        ).toBe('rgb(33 32 28 / 0.07)');
+        ).toBe('rgb(33 32 28 / 0.055)');
         expect(tokenValue(tailwindCss, '--search-surface-border-width')).toBe('1px');
         expect(tailwindCss).toMatch(
             /\.search-surface-elevated\s*\{[^}]*box-shadow:\s*var\(--shadow-window-ambient\);/s
@@ -429,13 +435,13 @@ describe('desktop window shell', () => {
         expect(shadow).toContain('0 -18px 56px -20px');
     });
 
-    it('user gets the same native window token on the tray menu', () => {
+    it('user given a tray menu when opening then sees a clipped window surface with shared shadow room', () => {
         const trayView = readAppFile('src/views/TrayView/index.vue');
 
         expect(trayView).toContain('rounded-window');
-        expect(trayView).toContain('border-window-border');
-        expect(trayView).toContain('rounded-t-window');
-        expect(trayView).toContain('rounded-b-window');
+        expect(trayView).toContain('shadow-window-ambient');
+        expect(trayView).toContain('window-frame');
+        expect(trayView).toContain('overflow-hidden');
     });
 
     it('user sees nested radii derived from the parent instead of an unrelated step', () => {
@@ -447,7 +453,7 @@ describe('desktop window shell', () => {
         );
 
         expect(segmentedControl).toContain(
-            'border-radius: calc(var(--radius-control) - var(--spacing) / 2 - 1px);'
+            'border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - 1px);'
         );
         expect(searchProviderCard).toContain("'--search-provider-logo-radius': editing");
         expect(searchProviderCard).toContain(

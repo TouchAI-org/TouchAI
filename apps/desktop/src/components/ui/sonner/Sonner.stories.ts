@@ -13,7 +13,11 @@ const meta = {
         setup() {
             setLocale('zh-CN');
             const alerts = ref<InstanceType<typeof AlertMessage> | null>(null);
-            return { alerts };
+            const showSearchErrors = () => {
+                alerts.value?.error('搜索设置保存失败，请重试。', 10_000);
+                alerts.value?.error('搜索设置保存失败，请重试。', 10_000);
+            };
+            return { alerts, showSearchErrors };
         },
         template: `
             <div class="min-h-80 bg-background p-6 pt-40 font-serif">
@@ -23,6 +27,7 @@ const meta = {
                     <Button variant="secondary" @click="alerts?.error('保存失败，请检查本地目录的写入权限后重试。现有设置已保留。')">保存失败</Button>
                     <Button variant="secondary" @click="alerts?.warning('备份尚未完成')">备份提醒</Button>
                     <Button variant="secondary" @click="alerts?.info('当前已是最新版本')">版本信息</Button>
+                    <Button variant="secondary" @click="showSearchErrors">搜索保存失败</Button>
                 </div>
             </div>`,
     }),

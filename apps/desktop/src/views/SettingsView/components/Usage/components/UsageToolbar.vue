@@ -134,9 +134,10 @@
             <SearchField
                 :model-value="search"
                 variant="filled"
+                size="sm"
                 type="text"
                 :placeholder="t('settings.usage.filter.search')"
-                class="w-full px-2 py-1"
+                class="w-full"
                 @update:model-value="emit('update:search', $event)"
             />
         </div>

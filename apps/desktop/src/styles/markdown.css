@@ -128,7 +128,7 @@
 
     .touchai-markdown .code-action-btn {
         color: var(--color-text-secondary);
-        border-radius: var(--radius-xs);
+        border-radius: var(--radius-badge);
     }
 
     .touchai-markdown .code-action-btn:hover {

@@ -20,8 +20,11 @@
         </div>
 
         <div
+            ref="listRef"
             class="popover-scrollport flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto"
             data-dropdown-list
+            data-scroll-fade
+            :style="scrollFadeStyle"
         >
             <ListRow
                 v-for="(model, index) in models"
@@ -106,6 +109,7 @@
     import { Badge } from '@components/ui/badge';
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
+    import { useScrollFade } from '@composables/useScrollFade';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
@@ -171,6 +175,8 @@
     const highlightedIndex = ref(0);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const itemRefs = ref<HTMLElement[]>([]);
+    const listRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(listRef);
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
     let disposed = false;
     let pointerPosition: { x: number; y: number } | null = null;
@@ -331,11 +337,6 @@
         justify-content: center;
         align-self: center;
     }
-    /* Row edges do not override the capability tags' own colour treatment. */
-    .model-dropdown-row:is([data-state='active'], [data-state='selected']) {
-        box-shadow: var(--shadow-hairline);
-    }
-
     .model-default-tag {
         background: var(--color-card);
         box-shadow: var(--shadow-hairline);

@@ -47,6 +47,20 @@ afterEach(() => {
 });
 
 describe('given local skills are installed', () => {
+    it('user given no installed skills when opening the panel then sees the empty catalog hint instead of a blank column', async () => {
+        installSkillCommands([], []);
+        await open();
+
+        const list = wrapper.get('[data-testid="settings-skills-list"]');
+        expect(list.text()).toContain('No skills yet');
+        expect(list.text()).toContain('Install a skill, then refresh the list.');
+        expect(list.findAll('section')).toHaveLength(0);
+        // The blank column also has to offer a way out of it.
+        expect(list.findAll('button').some((button) => button.text().trim() === 'Retry')).toBe(
+            true
+        );
+    });
+
     it.each([
         ['en-US', 'Global', 'App', 'Built-in'],
         ['zh-CN', '全局', '应用', '内置'],

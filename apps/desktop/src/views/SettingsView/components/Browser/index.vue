@@ -711,7 +711,7 @@
                                     readonly
                                     type="text"
                                     spellcheck="false"
-                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
+                                    class="flex-1 font-mono disabled:bg-surface-sunken"
                                 />
                                 <Button
                                     variant="ghost"
@@ -781,7 +781,7 @@
                                     readonly
                                     type="text"
                                     spellcheck="false"
-                                    class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
+                                    class="flex-1 font-mono disabled:bg-surface-sunken"
                                 />
                                 <Button
                                     variant="ghost"

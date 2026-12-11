@@ -58,6 +58,10 @@
     max-height: calc(100dvh - calc(var(--spacing) * 16));
 }
 
+@utility max-h-select {
+    max-height: min(calc(var(--spacing) * 80), var(--reka-select-content-available-height));
+}
+
 /* 全局基础样式 */
 @layer base {
     * {
@@ -179,43 +183,55 @@
         box-shadow: var(--shadow-main-window-ambient);
     }
 
+    .history-popover.search-surface-elevated,
+    .model-dropdown-popover.search-surface-elevated {
+        border-color: transparent;
+        box-shadow: var(--shadow-popover);
+    }
+
     /*
      * Multi-DPI hairline border utility family (DESIGN.md § 5.4).
-     * Uses 0.5px at >= 2dppx and soft-alpha 1px at <= 1.999dppx.
+     * Inset shadows preserve fractional strokes where CSS borders round to 1px.
+     * Transparent borders retain existing layout geometry; Tailwind composes
+     * the inset edge with any independent elevation shadow.
      */
     .hairline {
-        border: var(--stroke-hairline) solid var(--color-hairline);
+        @apply inset-shadow-hairline;
+        border: 1px solid transparent;
     }
 
     .hairline-t {
-        border-top: var(--stroke-hairline) solid var(--color-hairline);
+        @apply inset-shadow-hairline-t;
+        border-top: 1px solid transparent;
     }
 
     .hairline-b {
-        border-bottom: var(--stroke-hairline) solid var(--color-hairline);
+        @apply inset-shadow-hairline-b;
+        border-bottom: 1px solid transparent;
     }
 
     .hairline-l {
-        border-left: var(--stroke-hairline) solid var(--color-hairline);
+        @apply inset-shadow-hairline-l;
+        border-left: 1px solid transparent;
     }
 
     .hairline-r {
-        border-right: var(--stroke-hairline) solid var(--color-hairline);
+        @apply inset-shadow-hairline-r;
+        border-right: 1px solid transparent;
     }
 
     .divide-hairline > :not([hidden]) ~ :not([hidden]) {
-        border-top: var(--stroke-hairline) solid var(--color-hairline);
+        @apply inset-shadow-hairline-t;
+        border-top: 1px solid transparent;
     }
 
     /* Channel 2A invalid input inset hairline (zero vertical layout push). */
     .t-field-invalid {
-        border-color: var(--color-status-danger-border);
-        box-shadow: inset 0 0 0 1px var(--color-status-danger-border);
+        border-color: transparent;
     }
 
     .t-field-invalid:focus-visible {
-        border-color: var(--color-status-danger);
-        box-shadow: inset 0 0 0 1px var(--color-status-danger-ring);
+        border-color: transparent;
     }
 
     /* Zero-jitter inline-grid layer stack for button loading and Channel 1 retry states. */
@@ -256,8 +272,13 @@
         }
     }
 
+    @container (min-width: 280px) and (max-width: 360px) {
+        .t-visual-choice-grid[data-choice-count='2'] {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
     .floating-card {
-        border: var(--stroke-hairline) solid var(--color-hairline);
         border-radius: var(--radius-card);
         background-color: var(--color-popover);
         box-shadow: var(--shadow-popover);
@@ -442,8 +463,7 @@
 
     /* Without mask compositing the gradient would cover the content. */
     @supports (mask-composite: exclude) {
-        .window-shell-floating::before,
-        .search-surface-elevated:not(.search-view-surface-card)::before {
+        .window-shell-floating::before {
             @apply pointer-events-none absolute z-50;
             content: '';
             inset: 1px;
@@ -467,10 +487,14 @@
     @supports (corner-shape: superellipse(1.25)) {
         .window-shell,
         .search-surface-elevated,
+        .rounded-xs,
+        .rounded-badge,
+        .rounded-control-sm,
         .rounded-control,
         .rounded-card,
         .rounded-panel,
-        .rounded-shell {
+        .rounded-shell,
+        .rounded-window {
             corner-shape: superellipse(1.25);
         }
     }
@@ -529,13 +553,13 @@
     }
 
     .settings-card {
-        @apply rounded-card bg-surface-raised p-4 shadow-none;
-        border: var(--stroke-hairline) solid var(--color-hairline);
+        @apply rounded-card bg-surface-raised p-4 shadow-none inset-shadow-hairline;
+        border: 1px solid transparent;
     }
 
     .settings-row-group {
-        @apply overflow-hidden rounded-card bg-surface-raised shadow-none;
-        border: var(--stroke-hairline) solid var(--color-hairline);
+        @apply overflow-hidden rounded-card bg-surface-raised shadow-none inset-shadow-hairline;
+        border: 1px solid transparent;
     }
 
     .settings-shortcut-row {
@@ -549,7 +573,8 @@
     }
 
     .settings-side-panel {
-        @apply relative flex h-full shrink-0 flex-col border-r border-border bg-canvas-sunken;
+        @apply relative flex h-full shrink-0 flex-col bg-surface-panel inset-shadow-hairline-r;
+        border-right: 1px solid transparent;
         --search-field-background: var(--color-surface-hover);
     }
 

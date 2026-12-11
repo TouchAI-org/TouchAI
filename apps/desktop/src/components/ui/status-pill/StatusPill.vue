@@ -16,7 +16,7 @@
         {
             variants: {
                 appearance: {
-                    pill: 'rounded-full px-1.5 py-0.5 text-caption leading-tight',
+                    pill: 'rounded-badge px-1.5 py-0.5 text-caption leading-tight',
                     text: 'text-caption leading-tight',
                 },
                 tone: {

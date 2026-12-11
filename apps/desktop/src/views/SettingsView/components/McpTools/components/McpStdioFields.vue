@@ -86,7 +86,7 @@
                         variant="filled"
                         :model-value="arg"
                         type="text"
-                        class="flex-1 px-4 py-2.5 font-mono"
+                        class="flex-1 font-mono"
                         :placeholder="t('settings.mcp.config.argPlaceholder')"
                         @input="updateArg(index, ($event.target as HTMLInputElement).value)"
                         @blur="emit('blur')"

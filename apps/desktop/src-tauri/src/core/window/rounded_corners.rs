@@ -30,7 +30,7 @@ mod win {
     const FALLBACK_CORNER_RADIUS_PX: i32 = 12;
 
     fn should_manage_window(window: &WebviewWindow<impl Runtime>) -> bool {
-        window.label() == "settings"
+        matches!(window.label(), "settings" | "tray-menu")
     }
 
     pub(super) fn fallback_region_dimensions(

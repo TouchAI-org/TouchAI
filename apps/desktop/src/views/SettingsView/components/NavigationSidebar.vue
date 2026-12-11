@@ -2,6 +2,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -49,6 +50,8 @@
     const emit = defineEmits<Emits>();
 
     const searchQuery = ref('');
+    const navigationRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(navigationRef);
     const expandedSidebarWidth = ref(SETTINGS_SIDEBAR_DEFAULT_WIDTH);
     const layoutRevision = ref(0);
     const dragStartClientX = ref(0);
@@ -440,7 +443,7 @@
                 type="button"
                 data-testid="settings-sidebar-version"
                 :class="[
-                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-xs bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
+                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-badge bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
                     isLabelVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
                 ]"
                 :tabindex="isLabelVisible ? undefined : -1"
@@ -460,8 +463,10 @@
 
         <nav
             v-show="!searchQuery.trim()"
+            ref="navigationRef"
             data-scrollbar="hidden"
-            class="settings-scrollbar flex-1 space-y-1.5 overflow-y-auto"
+            class="settings-scrollbar settings-scroll-fade flex-1 space-y-1.5 overflow-y-auto"
+            :style="scrollFadeStyle"
         >
             <Tooltip
                 v-for="item in flattenSettingsNavigation()"

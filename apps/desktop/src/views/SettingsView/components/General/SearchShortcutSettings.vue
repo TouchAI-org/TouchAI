@@ -519,7 +519,7 @@
                     <button
                         v-if="row.shortcutAction"
                         type="button"
-                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
+                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-badge text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
                         :disabled="isSaving"
                         :aria-label="row.shortcutActionLabel"
                         :data-testid="`settings-search-shortcut-action-${row.id}`"

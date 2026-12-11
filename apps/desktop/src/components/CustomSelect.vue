@@ -134,18 +134,22 @@
     >
         <SelectTrigger
             v-bind="attrs"
-            class="font-serif text-sm shadow-none transition-colors select-none"
+            class="font-serif text-sm shadow-none inset-shadow-none transition-colors select-none"
             :class="{
                 'w-full rounded-control border px-3 py-2 text-left':
                     triggerVariant === 'default' && size === 'default',
-                'h-auto w-full rounded-control border px-2 py-1 text-left text-dense leading-4':
+                'h-7 w-full rounded-control-sm border px-2 py-1 text-left text-dense leading-4':
                     triggerVariant === 'default' && size === 'sm',
-                'size-11 shrink-0 justify-center rounded-full border-0 bg-surface-sunken p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus enabled:cursor-pointer':
+                'size-11 shrink-0 justify-center rounded-full border-0 bg-surface-chip p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus enabled:cursor-pointer':
                     triggerVariant === 'icon',
+                'border-transparent text-text-heading hover:bg-surface-active':
+                    !disabled && triggerVariant === 'icon',
                 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active':
-                    !disabled,
+                    !disabled && triggerVariant !== 'icon',
+                'cursor-not-allowed border-transparent bg-surface-chip text-text-tertiary':
+                    disabled && triggerVariant === 'icon',
                 'cursor-not-allowed border-transparent bg-surface-sunken text-text-tertiary':
-                    disabled,
+                    disabled && triggerVariant !== 'icon',
                 'bg-surface-selected': isOpen && triggerVariant === 'default',
             }"
             :icon-class="triggerVariant === 'icon' ? 'hidden' : ''"

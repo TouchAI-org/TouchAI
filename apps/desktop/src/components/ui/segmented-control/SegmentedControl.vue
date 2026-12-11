@@ -98,7 +98,7 @@
         :aria-label="ariaLabel"
         :class="
             cn(
-                'hairline relative inline-flex shrink-0 items-center overflow-hidden rounded-control bg-surface-sunken p-0.5',
+                'relative inline-flex shrink-0 items-center overflow-hidden rounded-control-sm bg-surface-track p-0.5',
                 props.class
             )
         "
@@ -121,7 +121,7 @@
             :disabled="disabled || option.disabled"
             :class="
                 cn(
-                    'relative z-10 px-2 py-0.5 text-dense text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+                    'relative z-10 px-2 py-0.5 text-compact text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-60'
                 )
             "
             @click="select(option)"
@@ -133,12 +133,12 @@
 
 <style scoped>
     /*
-     * The 10px outer control includes its 1px border. Inside that border,
+     * The 8px outer compact control includes its 1px border. Inside that border,
      * the child is inset by 2px, so its concentric radius is
-     * 10px - 2px - 1px = 7px.
+     * 8px - 2px - 1px = 5px.
      */
     [data-segmented-control-indicator],
     [data-segmented-control-item] {
-        border-radius: calc(var(--radius-control) - var(--spacing) / 2 - 1px);
+        border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - 1px);
     }
 </style>

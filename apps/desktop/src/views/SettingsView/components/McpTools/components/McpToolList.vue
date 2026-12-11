@@ -279,7 +279,7 @@
                                     />
                                     <div
                                         v-else
-                                        class="overflow-hidden rounded-card border border-border bg-surface-raised"
+                                        class="overflow-hidden rounded-control-sm border border-border bg-surface-raised"
                                     >
                                         <Table class="min-w-full">
                                             <TableHeader class="bg-surface-sunken">
@@ -351,13 +351,13 @@
                                 </template>
                                 <pre
                                     v-else
-                                    class="overflow-x-auto rounded-card bg-surface-raised p-3 font-mono text-xs text-text-heading"
+                                    class="overflow-x-auto rounded-control-sm bg-surface-raised p-3 font-mono text-xs text-text-heading"
                                     >{{ JSON.stringify(getToolSchema(tool.id), null, 2) }}</pre
                                 >
                             </template>
                             <pre
                                 v-else
-                                class="overflow-x-auto rounded-card bg-surface-raised p-3 font-mono text-xs text-text-heading"
+                                class="overflow-x-auto rounded-control-sm bg-surface-raised p-3 font-mono text-xs text-text-heading"
                                 >{{ tool.input_schema }}</pre
                             >
                         </div>

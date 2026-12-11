@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import { Button } from '@components/ui/button';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { Skeleton } from '@components/ui/skeleton';
     import { Tooltip } from '@components/ui/tooltip';
     import { computed } from 'vue';
@@ -99,7 +100,11 @@
 </script>
 
 <template>
-    <section class="flex min-h-0 flex-col gap-3" :data-testid="`settings-usage-ranking-${metric}`">
+    <section
+        v-if="loading || items.length > 0"
+        class="flex min-h-0 flex-col gap-3"
+        :data-testid="`settings-usage-ranking-${metric}`"
+    >
         <div class="flex items-center justify-between gap-3">
             <h2 class="settings-section-title">{{ title }}</h2>
 
@@ -135,16 +140,10 @@
                 </div>
             </div>
 
-            <div v-else-if="items.length === 0" class="py-8 text-center">
-                <span class="text-xs text-text-tertiary">
-                    {{ t('settings.usage.group.empty') }}
-                </span>
-            </div>
-
-            <div
+            <ScrollFade
                 v-else
                 :class="[
-                    'settings-scrollbar settings-scrollbar-start-aligned overflow-y-auto',
+                    'settings-scrollbar settings-scrollbar-start-aligned',
                     loading ? 'opacity-60' : '',
                 ]"
                 :style="{ height: boxHeight }"
@@ -190,7 +189,7 @@
                         {{ valueText(item) }}
                     </span>
                 </button>
-            </div>
+            </ScrollFade>
         </div>
     </section>
 </template>

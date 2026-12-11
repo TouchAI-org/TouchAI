@@ -113,23 +113,24 @@
 </script>
 
 <template>
-    <div
-        class="tray-menu-container flex h-full w-full flex-col rounded-window border border-window-border bg-surface-raised shadow-popover backdrop-blur-sm"
-        data-tooltip-boundary="window"
-    >
+    <div class="window-frame h-full w-full bg-transparent">
         <div
-            v-for="(item, index) in menuItems"
-            :key="item.id"
-            :class="[
-                'flex cursor-pointer items-center gap-3 px-4 py-3 text-sm text-text-primary transition-colors',
-                'hover:bg-surface-hover hover:text-text-primary',
-                index === 0 ? 'rounded-t-window' : '',
-                index === menuItems.length - 1 ? 'rounded-b-window' : 'hairline-b',
-            ]"
-            @click="item.action()"
+            class="tray-menu-container hairline flex h-full w-full flex-col overflow-hidden rounded-window bg-surface-raised shadow-window-ambient"
+            data-tooltip-boundary="window"
         >
-            <AppIcon :name="item.icon" class="h-4 w-4" />
-            <span>{{ t(item.labelKey) }}</span>
+            <div
+                v-for="(item, index) in menuItems"
+                :key="item.id"
+                :class="[
+                    'flex min-h-0 flex-1 cursor-pointer items-center gap-3 px-4 text-sm text-text-primary transition-colors',
+                    'hover:bg-surface-hover hover:text-text-primary',
+                    index < menuItems.length - 1 ? 'hairline-b' : '',
+                ]"
+                @click="item.action()"
+            >
+                <AppIcon :name="item.icon" class="h-4 w-4" />
+                <span>{{ t(item.labelKey) }}</span>
+            </div>
         </div>
     </div>
 </template>

@@ -6,11 +6,13 @@
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
     import { EmptyState } from '@components/ui/empty-state';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
     import { useContentMotion } from '@composables/useContentMotion';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import {
@@ -41,6 +43,7 @@
     const contentError = ref('');
     const contentLoading = ref(false);
     const contentViewport = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle: contentScrollFadeStyle } = useScrollFade(contentViewport);
     let refreshChanges: Set<string> | null = null;
     let loadVersion = 0;
     let contentVersion = 0;
@@ -247,14 +250,24 @@
                         {{ t('skills.refreshing') }}
                     </span>
                 </div>
-                <div
-                    class="settings-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4"
+                <ScrollFade
+                    class="settings-scrollbar min-h-0 flex-1 space-y-4 px-4 pb-4"
                     data-testid="settings-skills-list"
                 >
-                    <p
-                        v-if="skills.length && !filtered.length"
-                        class="px-2 py-8 text-center text-sm"
+                    <EmptyState
+                        v-if="!skills.length"
+                        :type="error ? 'error' : 'empty'"
+                        icon="tool"
+                        :title="error ? t('skills.loadFailed') : t('skills.empty')"
+                        :description="error ? undefined : t('skills.emptyHint')"
                     >
+                        <template #actions>
+                            <Button variant="outline" @click="refresh">
+                                {{ t('skills.retry') }}
+                            </Button>
+                        </template>
+                    </EmptyState>
+                    <p v-else-if="!filtered.length" class="px-2 py-8 text-center text-sm">
                         {{ t('skills.noMatches') }}
                     </p>
                     <section
@@ -267,7 +280,7 @@
                             <div
                                 v-for="skill in group.skills"
                                 :key="skill.path"
-                                class="flex items-center gap-2.5 rounded-control border px-3 py-2.5"
+                                class="flex items-center gap-2.5 rounded-card border px-3 py-2.5"
                                 :class="
                                     selectedPath === skill.path
                                         ? 'settings-item-selected'
@@ -277,7 +290,7 @@
                                 <button
                                     type="button"
                                     data-focus-managed
-                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left focus-visible:bg-focus-surface"
+                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-card text-left focus-visible:bg-focus-surface"
                                     :aria-pressed="selectedPath === skill.path"
                                     @click="selectSkill(skill)"
                                 >
@@ -320,7 +333,7 @@
                             </div>
                         </div>
                     </section>
-                </div>
+                </ScrollFade>
                 <div
                     class="settings-side-panel-resizer"
                     role="separator"
@@ -396,6 +409,8 @@
                         ref="contentViewport"
                         class="settings-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto border-t border-border-subtle px-6 pt-6 pb-7"
                         data-testid="settings-skills-content"
+                        data-scroll-fade
+                        :style="contentScrollFadeStyle"
                         :aria-busy="contentLoading"
                     >
                         <LoadingState

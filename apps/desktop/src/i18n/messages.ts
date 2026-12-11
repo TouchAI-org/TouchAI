@@ -583,6 +583,7 @@ const zhCNMessages = {
     'settings.browser.windowSize.description': '窗口大小，如 1366,768',
     'settings.ai.providerConfigTitle': '服务商配置',
     'settings.ai.resizeProviderList': '调整服务商列表宽度',
+    'settings.ai.addProvider.action': '添加供应商',
     'settings.ai.addProvider.title': '添加自定义服务商',
     'settings.ai.editProvider.title': '编辑服务商',
     'settings.ai.providerNameRequired': '服务商名称 *',
@@ -1019,6 +1020,7 @@ const zhCNMessages = {
     'settings.builtInTools.bash.addDirectory': '添加目录',
     'settings.builtInTools.bash.removeDirectory': '移除目录',
     'settings.builtInTools.bash.allowAllDirectoriesWhenEmpty': '未设置时运行时允许全部路径',
+    'settings.builtInTools.bash.allowedWorkingDirectoriesEmpty': '未限制目录',
     'settings.builtInTools.bash.timeoutMs': '超时上限（毫秒）',
     'settings.builtInTools.bash.timeoutMsHint': '超过该时长的命令会被终止；填 0 表示不限制。',
     'settings.builtInTools.bash.outputLimitChars': '输出上限（字符）',
@@ -2184,6 +2186,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'settings.browser.windowSize.description': 'Window size, for example 1366,768',
     'settings.ai.providerConfigTitle': 'Provider configuration',
     'settings.ai.resizeProviderList': 'Resize provider list',
+    'settings.ai.addProvider.action': 'Add provider',
     'settings.ai.addProvider.title': 'Add custom provider',
     'settings.ai.editProvider.title': 'Edit provider',
     'settings.ai.providerNameRequired': 'Provider name *',
@@ -2653,6 +2656,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'settings.builtInTools.bash.removeDirectory': 'Remove directory',
     'settings.builtInTools.bash.allowAllDirectoriesWhenEmpty':
         'Allows all paths at runtime when unset',
+    'settings.builtInTools.bash.allowedWorkingDirectoriesEmpty': 'No directory limits',
     'settings.builtInTools.bash.timeoutMs': 'Timeout limit (ms)',
     'settings.builtInTools.bash.timeoutMsHint':
         'Commands running longer than this are terminated; set 0 to disable the limit.',

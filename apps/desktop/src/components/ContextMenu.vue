@@ -97,7 +97,7 @@
             :collision-padding="8"
             prioritize-position
             align="start"
-            class="min-w-40 overflow-y-auto py-1 font-serif"
+            class="min-w-40 py-1 font-serif"
             :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
             :data-context-menu-id="menuId"
             @animationend="handleAnimationEnd"

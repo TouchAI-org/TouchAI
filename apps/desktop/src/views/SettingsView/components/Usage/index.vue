@@ -80,7 +80,7 @@
         meanDurationMs: null,
         byTool: [],
     });
-    /** Tool stats arrived; empty data still renders an empty state, not a loader. */
+    /** Tool stats arrived; completed empty sections hide instead of retaining a loader. */
     const toolsReady = ref(false);
     /** Both rankings arrived. */
     const rankingsReady = ref(false);

@@ -88,7 +88,7 @@
 :deep([data-search-tag]) {
     display: inline-block;
     box-sizing: border-box;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-badge);
     font-size: 0.75rem;
     font-family: var(--font-serif);
     line-height: 1.5rem;
@@ -129,7 +129,7 @@
 :deep([data-search-tag-kind='skill']) {
     display: inline;
     margin-right: 0;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-badge);
     font-size: var(--text-base);
     line-height: inherit;
     vertical-align: baseline;

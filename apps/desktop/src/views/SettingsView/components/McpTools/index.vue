@@ -384,12 +384,6 @@
                 @context-menu="handleServerContextMenu"
             />
 
-            <div class="settings-side-panel-footer">
-                <Button variant="strong" class="w-full" @click="handleAddServer">
-                    {{ t('settings.mcp.servers.add') }}
-                </Button>
-            </div>
-
             <div
                 data-testid="settings-mcp-tools-panel-resizer"
                 role="separator"

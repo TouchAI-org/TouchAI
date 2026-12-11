@@ -167,10 +167,25 @@ describe('user reviews the usage trend', () => {
         expect(wrapper.text()).not.toContain('其他');
     });
 
-    it('user sees an empty-state message instead of a broken plot when the range has no data', () => {
+    it('user given no recorded requests when viewing the range then sees no trend section or empty message', () => {
         const wrapper = mountChart({ points: [] });
 
-        expect(wrapper.text()).toContain('这段时间没有用量');
+        expect(wrapper.find('section').exists()).toBe(false);
+        expect(wrapper.text()).toBe('');
+    });
+
+    it('user given only zero buckets when viewing the range then sees no trend section', () => {
+        const wrapper = mountChart({ points: [point('2026-05-01', [])] });
+        expect(wrapper.find('section').exists()).toBe(false);
+    });
+
+    it('user given recorded requests with zero cost when choosing cost then keeps the trend controls visible', async () => {
+        const wrapper = mountChart({ points: [point('2026-05-01', [['model', 1, 100, 0]])] });
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === '成本')!
+            .trigger('click');
+        expect(wrapper.find('section').exists()).toBe(true);
     });
 
     it('user sees the English labels, including the folded group, when the app is in English', () => {

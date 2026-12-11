@@ -16,11 +16,13 @@
     import type { VisualChoiceOption } from './types';
 
     /*
-     * Option B Recessed Tray + Gliding Elevated Card (DESIGN.md § 5.5):
-     * - Recessed warm-paper tray (`bg-surface-sunken hairline rounded-panel p-1.5`)
-     * - Gliding elevated card (`bg-surface-elevated rounded-card shadow-control`, 360ms --ease-morph)
+     * Warm-grey tray + gliding elevated plate (DESIGN.md § 5.5):
+     * - The tray is one warm-grey step above the paper (`bg-surface-track`) and paints
+     *   no border of its own, so a tray inside a bordered card never reads as a second
+     *   frame; the white plate is the only raised surface inside it.
+     * - Concentric gliding card (`16px - 6px = 10px` `rounded-control bg-surface-elevated shadow-control`)
      * - Zero nested inner illustration borders, zero bold font-weight jump on selection.
-     * - Equal-width container-responsive grid (< 360px gracefully stacks vertically).
+     * - Equal-width container-responsive grid; the parent owns the available width.
      */
 
     const props = withDefaults(
@@ -28,11 +30,13 @@
             options: readonly VisualChoiceOption<T>[];
             ariaLabel?: string;
             disabled?: boolean;
+            imageSize?: 'fluid' | 'compact';
             class?: HTMLAttributes['class'];
         }>(),
         {
             ariaLabel: undefined,
             disabled: false,
+            imageSize: 'fluid',
             class: '',
         }
     );
@@ -115,35 +119,33 @@
         ref="trayRef"
         data-slot="visual-choice-group"
         :class="
-            cn(
-                't-visual-choice-tray hairline relative rounded-panel bg-surface-sunken p-1.5',
-                props.class
-            )
+            cn('t-visual-choice-tray relative rounded-panel bg-surface-track p-1.5', props.class)
         "
         @keydown.capture="handleKeydown"
     >
-        <motion.div
-            v-if="ready"
-            aria-hidden="true"
-            data-visual-choice-indicator
-            :initial="false"
-            :animate="{
-                x: indicator.x,
-                y: indicator.y,
-                width: indicator.width,
-                height: indicator.height,
-            }"
-            :transition="indicatorTransition"
-            class="pointer-events-none absolute top-0 left-0 rounded-card bg-surface-elevated shadow-control"
-        />
         <RadioGroupRoot
             v-model="model"
             orientation="horizontal"
             :disabled="disabled"
             :aria-label="ariaLabel"
-            class="t-visual-choice-grid relative z-10"
+            :data-choice-count="options.length"
+            class="t-visual-choice-grid relative"
             :style="{ '--choice-cols': Math.max(1, options.length) }"
         >
+            <motion.div
+                v-if="ready"
+                aria-hidden="true"
+                data-visual-choice-indicator
+                :initial="false"
+                :animate="{
+                    x: indicator.x,
+                    y: indicator.y,
+                    width: indicator.width,
+                    height: indicator.height,
+                }"
+                :transition="indicatorTransition"
+                class="pointer-events-none absolute top-0 left-0 rounded-control bg-surface-elevated shadow-control"
+            />
             <RadioGroupItem
                 v-for="option in options"
                 :key="option.value"
@@ -152,18 +154,23 @@
                 :disabled="disabled || option.disabled"
                 :aria-label="option.label"
                 :data-testid="option.testId"
-                class="t-press group flex flex-col items-center gap-2 rounded-card px-2.5 pt-2 pb-2.5 text-center text-xs leading-5 font-medium text-text-secondary transition-colors outline-none focus-visible:bg-focus-surface enabled:cursor-pointer enabled:hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-60 aria-checked:text-text-heading"
+                class="t-press group relative z-10 flex flex-col items-center gap-2 rounded-control px-2.5 pt-2 pb-2.5 text-center text-compact leading-5 font-medium text-text-secondary transition-colors outline-none focus-visible:bg-focus-surface enabled:cursor-pointer enabled:hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-60 aria-checked:text-text-heading"
             >
                 <span
                     v-if="option.image"
-                    class="block w-full overflow-hidden rounded-control bg-transparent p-0.5"
+                    :class="
+                        cn(
+                            'block w-full overflow-hidden rounded-control-sm bg-transparent p-0.5',
+                            imageSize === 'compact' && 'max-w-32'
+                        )
+                    "
                 >
                     <img
                         :src="option.image"
                         alt=""
                         width="160"
                         height="120"
-                        class="block h-auto w-full rounded-control"
+                        class="block h-auto w-full rounded-control-sm"
                     />
                 </span>
                 <slot name="item" :option="option" :selected="model === option.value">
