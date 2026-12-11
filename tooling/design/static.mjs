@@ -291,7 +291,7 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
 
         // Parse <style> blocks
         let totalStyleLines = 0;
-        for (const match of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gu)) {
+        for (const match of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style[^>]*>/giu)) {
             const body = match[1] ?? '';
             const lines = body
                 .split('\n')
@@ -308,8 +308,9 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
         }
 
         // Parse template AST with vue-eslint-parser (strip <script>/<style> bodies while preserving exact line numbers for speed)
-        const templateOnly = source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gu, (block) =>
-            block.replace(/[^\n]/gu, ' ')
+        const templateOnly = source.replace(
+            /<(script|style)\b[^>]*>[\s\S]*?<\/\1[^>]*>/giu,
+            (block) => block.replace(/[^\n]/gu, ' ')
         );
         let parsed;
         try {
@@ -324,7 +325,7 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
         }
 
         // Check script-side lock-width & ad-hoc bezier
-        for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gu)) {
+        for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/giu)) {
             const scriptBody = match[1] ?? '';
             const scriptLine = lineNumberAt(source, match.index);
             for (const m of scriptBody.matchAll(/getBoundingClientRect\(\)\.width/gu)) {
