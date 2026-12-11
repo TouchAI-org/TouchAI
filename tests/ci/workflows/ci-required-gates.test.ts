@@ -669,6 +669,24 @@ describe('user completes required E2E validation', () => {
             'One or more required E2E jobs did not pass.',
         ]);
     });
+
+    it('user sees a main push pass when the E2E jobs were not started', () => {
+        // ci.yml trims its graph on push; the E2E gate has to agree, or every merged
+        // desktop change reports a red E2E Required on main.
+        const gate = runE2e(
+            e2eEnvironment({
+                EVENT_NAME: 'push',
+                DOCS_ONLY: 'false',
+                DESKTOP_CHANGED: 'true',
+                CHANGES_RESULT: 'success',
+                DESKTOP_E2E_BUILD_RESULT: 'skipped',
+                DESKTOP_E2E_SHARD_RESULT: 'skipped',
+                DESKTOP_E2E_REPORT_RESULT: 'skipped',
+            })
+        );
+
+        expect(gate.status).toBe(0);
+    });
 });
 
 describe('user cannot bypass required gates with malformed change classification', () => {

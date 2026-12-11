@@ -62,6 +62,8 @@ jobs:
     # The build and the execution were one job, so every execution path paid for the
     # same compile and only one application instance could ever run. The binary is now
     # produced once and the specs are split across three runners that all consume it.
+    # The suite does not run on a push to main: the merge queue entry is the commit that
+    # lands, and it already ran against this tree. `ci.yml` trims the same event.
     desktop-e2e-build:
         name: Desktop E2E Build
         needs: changes
@@ -500,6 +502,7 @@ jobs:
         steps:
             - name: Verify required E2E jobs
               env:
+                  EVENT_NAME: ${{ github.event_name }}
                   DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
                   DESKTOP_CHANGED: ${{ needs.changes.outputs.desktop_changed }}
                   CHANGES_RESULT: ${{ needs.changes.result }}
@@ -528,7 +531,10 @@ jobs:
 
                   required=("changes:$CHANGES_RESULT")
 
-                  if [ "$DOCS_ONLY" != "true" ] && [ "$DESKTOP_CHANGED" = "true" ]; then
+                  # A push to main does not run the suite: the merge queue entry already did,
+                  # and every job above is guarded by the same event check. Requiring them
+                  # here would turn every merged desktop change red on main.
+                  if [ "$EVENT_NAME" != "push" ] && [ "$DOCS_ONLY" != "true" ] && [ "$DESKTOP_CHANGED" = "true" ]; then
                     required+=("desktop-e2e-build:$DESKTOP_E2E_BUILD_RESULT")
                     required+=("desktop-e2e-shard:$DESKTOP_E2E_SHARD_RESULT")
                     required+=("desktop-e2e-report:$DESKTOP_E2E_REPORT_RESULT")
