@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -7,12 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { mergeWorkerTimings } from '../../../apps/desktop/e2e-tests/merge-timings.mjs';
+import SpecTimingsReporter from '../../../apps/desktop/e2e-tests/reporters/spec-timings.js';
 import {
     balanceShards,
     buildShardPlan,
     listSpecFiles,
     parseShardPlan,
     readShardPlan,
+    readTimings,
     selectShard,
     type ShardPlan,
     verifyShardPlan,
@@ -190,6 +193,80 @@ describe('user only gets a shard plan the loader accepts', () => {
             'second.e2e.js',
             'third.e2e.js',
         ]);
+    });
+});
+
+describe('user rebuilds the plan from the whole timing artifact', () => {
+    it('user gets durations from every shard file in the artifact directory', async () => {
+        const directory = await createDirectory();
+        await writeFile(
+            join(directory, 'e2e-shard-1-of-3.json'),
+            JSON.stringify({
+                shard: '1/3',
+                specs: [{ file: 'one.e2e.js', durationMs: 100, passed: 1 }],
+            })
+        );
+        await writeFile(
+            join(directory, 'e2e-shard-2-of-3.json'),
+            JSON.stringify({
+                shard: '2/3',
+                specs: [{ file: 'two.e2e.js', durationMs: 200, passed: 1 }],
+            })
+        );
+
+        const timings = readTimings(directory);
+
+        expect([...timings.entries()].sort()).toEqual([
+            ['one.e2e.js', 100],
+            ['two.e2e.js', 200],
+        ]);
+    });
+
+    it('user can still read a single timings file', async () => {
+        const directory = await createDirectory();
+        const file = join(directory, 'e2e-shard-1-of-3.json');
+        await writeFile(
+            file,
+            JSON.stringify({ shard: '1/3', specs: [{ file: 'one.e2e.js', durationMs: 100 }] })
+        );
+
+        expect([...readTimings(file).entries()]).toEqual([['one.e2e.js', 100]]);
+    });
+});
+
+describe('user gets timings from the reporter WDIO dispatches to', () => {
+    it('user sees each worker write its own part through the reporter events', async () => {
+        const directory = await createDirectory();
+        const outputFile = join(directory, 'e2e-shard-1-of-3.json');
+        const stream = createWriteStream(join(directory, 'discard.log'));
+        const runWorker = (cid: string, uid: string, file: string) => {
+            const reporter = new SpecTimingsReporter({
+                outputFile,
+                shard: '1/3',
+                writeStream: stream,
+            });
+
+            reporter.emit('runner:start', { cid, specs: [file] });
+            reporter.emit('test:start', { uid, cid, title: uid, file });
+            reporter.emit('test:pass', { uid, cid, file });
+            reporter.emit('runner:end', { cid });
+        };
+
+        runWorker('0-0', 'shared', '/specs/shared.e2e.js');
+        runWorker('0-1', 'isolated', '/specs/isolated.e2e.js');
+        stream.end();
+
+        const parts = (await readdir(directory)).filter((name) => name.endsWith('.json')).sort();
+
+        expect(parts).toEqual(['e2e-shard-1-of-3.json.0-0.json', 'e2e-shard-1-of-3.json.0-1.json']);
+
+        const merged = mergeWorkerTimings(outputFile);
+
+        expect(merged?.specs.map((spec) => spec.file)).toEqual([
+            'isolated.e2e.js',
+            'shared.e2e.js',
+        ]);
+        expect(merged?.specs.every((spec) => spec.passed === 1)).toBe(true);
     });
 });
 

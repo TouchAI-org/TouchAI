@@ -17,10 +17,10 @@
  *
  * Usage:
  *   node shard.js --verify
- *   node shard.js --from-timings <timings.json> [--shards 3]
+ *   node shard.js --from-timings <timings.json | directory> [--shards 3]
  */
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -165,13 +165,33 @@ export function selectShard(plan, value) {
     return { shared: [...shard.shared], isolated: [...shard.isolated] };
 }
 
-function readTimings(file) {
-    const raw = JSON.parse(readFileSync(file, 'utf8'));
+/**
+ * Reads measured durations from one timings file or from a directory of them.
+ *
+ * CI uploads one file per shard, so the artifact a maintainer downloads is a directory.
+ * Each spec appears in exactly one shard's file; taking the larger value when it somehow
+ * appears twice avoids double counting a spec that was measured on two shards.
+ */
+export function readTimings(input) {
+    const files = statSync(input).isDirectory()
+        ? readdirSync(input)
+              .filter((name) => name.endsWith('.json'))
+              .sort()
+              .map((name) => path.join(input, name))
+        : [input];
     const timings = new Map();
 
-    for (const entry of raw?.specs ?? []) {
-        if (typeof entry?.file === 'string' && Number.isFinite(entry.durationMs)) {
-            timings.set(path.basename(entry.file), Math.max(Number(entry.durationMs), 0));
+    for (const file of files) {
+        const raw = JSON.parse(readFileSync(file, 'utf8'));
+
+        for (const entry of raw?.specs ?? []) {
+            if (typeof entry?.file !== 'string' || !Number.isFinite(entry.durationMs)) {
+                continue;
+            }
+
+            const name = path.basename(entry.file);
+            const duration = Math.max(Number(entry.durationMs), 0);
+            timings.set(name, Math.max(timings.get(name) ?? 0, duration));
         }
     }
 
@@ -265,7 +285,9 @@ function main() {
     const shardCount = shardsFlag >= 0 ? Number(args[shardsFlag + 1]) : currentPlan.shardCount;
 
     if (!timingsFile || !Number.isSafeInteger(shardCount) || shardCount <= 0) {
-        console.error('--from-timings needs a timings file, and --shards a positive count.');
+        console.error(
+            '--from-timings needs a timings file or directory, and --shards a positive count.'
+        );
         process.exit(1);
     }
 

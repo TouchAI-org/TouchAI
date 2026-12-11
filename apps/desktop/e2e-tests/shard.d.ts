@@ -28,6 +28,8 @@ export function readShardPlan(file?: string): ShardPlan;
 
 export function listSpecFiles(directory?: string): string[];
 
+export function readTimings(input: string): Map<string, number>;
+
 export function verifyShardPlan(plan: ShardPlan, available?: string[]): Map<string, number>;
 
 export function selectShard(plan: ShardPlan, value?: string | null): ShardSelection;

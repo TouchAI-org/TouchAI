@@ -34,12 +34,12 @@ runs twice without a reason written next to it.
 
 | Changed | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | --- | --- | --- | --- | --- |
-| Prose only | commit policy | — | — | — |
-| Desktop frontend | all | unit shards; visual baselines when a component, style, view, Storybook or font-helper path moved | Rust checks and E2E (both follow `desktop_changed`); platform checks only when Rust moved | — |
+| Prose only | commit policy, release notes validation | — | — | — |
+| Desktop frontend | all | unit shards; visual baselines when a component, style, view, Storybook or font-helper path moved | Rust checks (`desktop-ci`); E2E (`desktop-e2e`); platform checks only when Rust moved. The two `desktop_changed` outputs are not equivalent: `tooling/architecture/` runs Rust checks without running E2E. | installer (`build-windows`, main push only) |
 | Rust | all | — | clippy, coverage, platform checks, E2E | installer |
 | Site | all | site build | — | site deploy |
 | Lockfile or package config | all | unit shards, visual baselines | E2E | — |
-| Workflow files | all | workflow contract tests | Rust platform checks when `ci.yml` moved | — |
+| Workflow files | all | workflow contract tests; `ci.yml` also selects the desktop and site sets, so the frontend shards and the site build run | Rust platform checks when `ci.yml` moved | — |
 
 Routing is decided in `tooling/ci/classify.mjs`. A workflow names the outputs it needs
 (`docs,desktop-ci,rust,site,release-notes,ui`) and the composite action runs the same
@@ -62,7 +62,7 @@ Rust checks when a compiled-in `product.json` changed.
 
 | Tier | Review target | Hard limit |
 | --- | --- | --- |
-| Tier 1 | 3 min | 5–10 min per job |
+| Tier 1 | 3 min | 5–20 min per job (`frontend-quality` allows 20) |
 | Tier 2 | 10 min | 20–30 min per job |
 | Tier 3 | 15 min | Rust Checks 60, Rust Platform 45, E2E Build 60, E2E Shard 30 |
 | Release | — | 120 min per platform |
@@ -72,5 +72,5 @@ hung runner, not to enforce the target: shared runners are too noisy for a wall-
 gate, and a gate that flaps gets muted. Do not lower a limit to match this table.
 
 Runner minutes are the number that is actually enforced: a job with no reason to be
-required does not run, and a check that already ran on the merge queue entry does not run
-again after merge.
+required does not run. After merge, only the workflow lint and release-notes validation
+repeat from the merge queue entry; the rest is skipped by the push-trimmed conditions.
