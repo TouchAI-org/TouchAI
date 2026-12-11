@@ -73,6 +73,8 @@ gate, and a gate that flaps gets muted. Do not lower a limit to match this table
 
 Runner minutes are the number that is actually enforced: a job with no reason to be
 required does not run. After merge, `ci.yml` repeats only the workflow lint and
-release-notes validation, and `e2e-smoke.yml` / `visual-components.yml` do not run on
-`main` at all. `security.yml` does still scan on the push, deliberately: the result feeds
-the security tab, and the weekly run is the full sweep.
+release-notes validation. `e2e-smoke.yml` still starts on `main`, but stops after its
+classification gate: build, shards and report are skipped, and `e2e-required` reports
+success without requiring them. `visual-components.yml` does not run at all.
+`security.yml` still scans on the push, deliberately: the result feeds the security tab,
+and the weekly run is the full sweep.
