@@ -14,7 +14,7 @@
     import { getAppUpdateRequirementReasonText } from '@/app/api/updates/requirementText';
     import { APP_PRODUCT_CONFIG } from '@/config/product';
     import { getLocale, t } from '@/i18n';
-    import { mapErrorToUserCategory } from '@/utils/errorCategory';
+    import { mapErrorToUserCategory } from '@/i18n/errorCategory';
 
     const updates = useUpdatesApi();
 

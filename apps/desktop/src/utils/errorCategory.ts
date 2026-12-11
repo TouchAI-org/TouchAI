@@ -1,7 +1,5 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { t } from '@/i18n';
-
 /**
  * Six high-level user-facing error categories (DESIGN.md § 4.2).
  *
@@ -17,7 +15,10 @@ export interface UserErrorPresentation {
     message: string;
 }
 
-const CATEGORY_KEYS: Record<UserErrorCategory, `common.error.${UserErrorCategory}`> = {
+export const USER_ERROR_CATEGORY_MESSAGE_KEYS: Record<
+    UserErrorCategory,
+    `common.error.${UserErrorCategory}`
+> = {
     network: 'common.error.network',
     auth: 'common.error.auth',
     service: 'common.error.service',
@@ -66,16 +67,4 @@ export function classifyErrorCategory(error: unknown): UserErrorCategory {
     if (FILE_PATTERN.test(raw)) return 'file';
     if (FORMAT_PATTERN.test(raw)) return 'format';
     return 'action';
-}
-
-export function mapErrorToUserCategory(
-    error: unknown,
-    overrides?: Partial<Record<UserErrorCategory, string>>
-): UserErrorPresentation {
-    const category = classifyErrorCategory(error);
-    const custom = overrides?.[category]?.trim();
-    return {
-        category,
-        message: custom || t(CATEGORY_KEYS[category]),
-    };
 }

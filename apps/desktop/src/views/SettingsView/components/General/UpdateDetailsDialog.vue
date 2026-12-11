@@ -10,8 +10,8 @@
 
     import type { AppUpdateReleaseSection } from '@/app/api/updates/releaseNotes';
     import { getLocale, t } from '@/i18n';
+    import { mapErrorToUserCategory } from '@/i18n/errorCategory';
     import { formatShortDate } from '@/i18n/format';
-    import { mapErrorToUserCategory } from '@/utils/errorCategory';
 
     const props = defineProps<{
         title: string;

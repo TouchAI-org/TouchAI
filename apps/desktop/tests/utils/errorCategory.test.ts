@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setLocale } from '@/i18n';
-import { classifyErrorCategory, mapErrorToUserCategory } from '@/utils/errorCategory';
+import { mapErrorToUserCategory } from '@/i18n/errorCategory';
+import { classifyErrorCategory } from '@/utils/errorCategory';
 
 describe('user-facing error categorization', () => {
     beforeEach(() => {

@@ -22,8 +22,8 @@
     import { APP_UPDATE_CHANNELS, appUpdateChannelLabel } from '@/config/appUpdate';
     import { APP_PRODUCT_CONFIG, APP_VERSION } from '@/config/product';
     import { getLocale, t } from '@/i18n';
+    import { mapErrorToUserCategory } from '@/i18n/errorCategory';
     import { formatDateTime } from '@/i18n/format';
-    import { mapErrorToUserCategory } from '@/utils/errorCategory';
 
     import UpdateDetailsDialog from './UpdateDetailsDialog.vue';
 

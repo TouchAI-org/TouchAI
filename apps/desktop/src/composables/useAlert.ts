@@ -7,7 +7,8 @@ import { createApp, markRaw } from 'vue';
 import { toast } from 'vue-sonner';
 
 import { t } from '@/i18n';
-import { mapErrorToUserCategory, type UserErrorCategory } from '@/utils/errorCategory';
+import { mapErrorToUserCategory } from '@/i18n/errorCategory';
+import { type UserErrorCategory } from '@/utils/errorCategory';
 
 export type AlertId = string | number;
 
