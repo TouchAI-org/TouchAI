@@ -25,6 +25,7 @@ jobs:
         outputs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             desktop_changed: ${{ steps.classify.outputs.desktop_changed }}
+            rust_changed: ${{ steps.classify.outputs.rust_changed }}
             site_changed: ${{ steps.classify.outputs.site_changed }}
             release_notes_changed: ${{ steps.classify.outputs.release_notes_changed }}
         steps:
@@ -36,6 +37,7 @@ jobs:
                       const fullClassification = () => {
                         core.setOutput('docs_only', 'false');
                         core.setOutput('desktop_changed', 'true');
+                        core.setOutput('rust_changed', 'true');
                         core.setOutput('site_changed', 'true');
                         core.setOutput('release_notes_changed', 'true');
                       };
@@ -99,6 +101,19 @@ jobs:
                         /^pnpm-workspace\.yaml$/,
                         /^\.prettierrc$/,
                         /^\.prettierignore$/,
+                        /^\.github\/workflows\/ci\.yml$/,
+                      ];
+                      // Rust changes are the only reason to burn Windows and macOS runner
+                      // minutes: a Vue or TypeScript change cannot affect `cfg(windows)` or
+                      // `cfg(target_os = "macos")` code. `ci.yml` counts because editing the
+                      // cross-platform job itself must exercise it.
+                      const rustPatterns = [
+                        /^apps\/desktop\/src-tauri\//,
+                        /^\.cargo\//,
+                        /^Cargo\.toml$/,
+                        /^Cargo\.lock$/,
+                        /^rust-toolchain$/,
+                        /^rust-toolchain\.toml$/,
                         /^\.github\/workflows\/ci\.yml$/,
                       ];
 
@@ -199,12 +214,18 @@ jobs:
                         );
                       const siteChanged =
                         filenames.some((filename) => sitePatterns.some((pattern) => pattern.test(filename)));
+                      const rustChanged =
+                        !docsOnly &&
+                        filenames.some((filename) =>
+                          rustPatterns.some((pattern) => pattern.test(filename))
+                        );
                       const releaseNotesChanged = filenames.some((filename) =>
                         releaseNotesPattern.test(filename)
                       );
 
                       core.setOutput('docs_only', docsOnly ? 'true' : 'false');
                       core.setOutput('desktop_changed', desktopChanged ? 'true' : 'false');
+                      core.setOutput('rust_changed', rustChanged ? 'true' : 'false');
                       core.setOutput('site_changed', siteChanged ? 'true' : 'false');
                       core.setOutput(
                         'release_notes_changed',
@@ -215,6 +236,7 @@ jobs:
               run: |
                   echo "docs_only=${{ steps.classify.outputs.docs_only }}"
                   echo "desktop_changed=${{ steps.classify.outputs.desktop_changed }}"
+                  echo "rust_changed=${{ steps.classify.outputs.rust_changed }}"
                   echo "site_changed=${{ steps.classify.outputs.site_changed }}"
                   echo "release_notes_changed=${{ steps.classify.outputs.release_notes_changed }}"
 
@@ -576,7 +598,7 @@ jobs:
               if: needs.changes.outputs.docs_only != 'true'
               uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
               with:
-                  components: llvm-tools-preview
+                  components: llvm-tools-preview, clippy
 
             - name: Rust cache
               if: needs.changes.outputs.docs_only != 'true'
@@ -588,6 +610,22 @@ jobs:
             - name: Check Rust formatting
               if: needs.changes.outputs.docs_only != 'true'
               run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all -- --check
+
+            # `cargo check` only proves the crate type-checks. Clippy asks whether it still
+            # compiles correctly, and the two groups below are the ones where a passing
+            # build can hide a real defect (a no-op comparison, an ignored short read).
+            # The remaining warnings are cleared by follow-up issues; once they are gone
+            # this tightens to `-D warnings` rather than staying at two groups forever.
+            - name: Check Rust clippy
+              if: needs.changes.outputs.docs_only != 'true'
+              run: >-
+                  cargo clippy
+                  --manifest-path apps/desktop/src-tauri/Cargo.toml
+                  --all-targets
+                  --profile ci-check
+                  --
+                  -D clippy::correctness
+                  -D clippy::suspicious
 
             - name: Install cargo-llvm-cov
               if: needs.changes.outputs.docs_only != 'true'
@@ -629,6 +667,42 @@ jobs:
                   name: rust-coverage-report
                   path: ${{ env.RUST_COVERAGE_REPORT }}
                   if-no-files-found: error
+
+    # Ubuntu compiles only `#[cfg(not(windows))]` code: every `#[cfg(windows)]` and
+    # `#[cfg(target_os = "macos")]` module, and its tests, is removed before compilation,
+    # so it can neither fail nor warn in `rust-checks`. These jobs compile the same source
+    # under the platforms the product actually ships.
+    #
+    # `cargo test --lib` on Windows follows in its own change: the Windows-only tests need
+    # a headless WebView2 audit first, and switching them on before that would block every
+    # Rust pull request on failures with no baseline to compare against.
+    rust-platform:
+        name: Rust Platform (${{ matrix.os }})
+        needs: changes
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.rust_changed == 'true'
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+
+            - name: Rust cache
+              uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+              with:
+                  workspaces: apps/desktop/src-tauri -> target
+                  save-if: ${{ github.ref == 'refs/heads/main' }}
+
+            - name: Check Rust on the target platform
+              run: >-
+                  cargo check
+                  --manifest-path apps/desktop/src-tauri/Cargo.toml
+                  --all-targets
+                  --profile ci-check
 
     build-windows:
         name: Build (Windows)
@@ -689,6 +763,7 @@ jobs:
             - ci-tests
             - site-build
             - rust-checks
+            - rust-platform
             - build-windows
         runs-on: ubuntu-latest
         steps:
@@ -697,6 +772,7 @@ jobs:
                   EVENT_NAME: ${{ github.event_name }}
                   DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
                   DESKTOP_CHANGED: ${{ needs.changes.outputs.desktop_changed }}
+                  RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
                   SITE_CHANGED: ${{ needs.changes.outputs.site_changed }}
                   RELEASE_NOTES_CHANGED: ${{ needs.changes.outputs.release_notes_changed }}
                   CHANGES_RESULT: ${{ needs.changes.result }}
@@ -709,12 +785,13 @@ jobs:
                   CI_TESTS_RESULT: ${{ needs['ci-tests'].result }}
                   SITE_BUILD_RESULT: ${{ needs['site-build'].result }}
                   RUST_CHECKS_RESULT: ${{ needs['rust-checks'].result }}
+                  RUST_PLATFORM_RESULT: ${{ needs['rust-platform'].result }}
                   BUILD_WINDOWS_RESULT: ${{ needs['build-windows'].result }}
               run: |
                   if [ "$CHANGES_RESULT" = "success" ]; then
                     invalid=0
 
-                    for check in "docs_only:$DOCS_ONLY" "desktop_changed:$DESKTOP_CHANGED" "site_changed:$SITE_CHANGED" "release_notes_changed:$RELEASE_NOTES_CHANGED"; do
+                    for check in "docs_only:$DOCS_ONLY" "desktop_changed:$DESKTOP_CHANGED" "rust_changed:$RUST_CHANGED" "site_changed:$SITE_CHANGED" "release_notes_changed:$RELEASE_NOTES_CHANGED"; do
                       name="${check%%:*}"
                       value="${check#*:}"
 
@@ -756,6 +833,10 @@ jobs:
                       required+=("rust-checks:$RUST_CHECKS_RESULT")
                     fi
 
+                    if [ "$RUST_CHANGED" = "true" ]; then
+                      required+=("rust-platform:$RUST_PLATFORM_RESULT")
+                    fi
+
                     if [ "$SITE_CHANGED" = "true" ]; then
                       required+=("site-build:$SITE_BUILD_RESULT")
                     fi
@@ -777,6 +858,7 @@ jobs:
                     "ci-tests:$CI_TESTS_RESULT"
                     "site-build:$SITE_BUILD_RESULT"
                     "rust-checks:$RUST_CHECKS_RESULT"
+                    "rust-platform:$RUST_PLATFORM_RESULT"
                     "build-windows:$BUILD_WINDOWS_RESULT"
                   )
 

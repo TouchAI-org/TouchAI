@@ -50,7 +50,12 @@ describe('user runs Rust validation once without losing target or coverage check
 
         expect(workflow.jobs).not.toHaveProperty('rust-coverage');
         expect(rustChecks.name).toBe('Rust Checks');
-        expect(step(rustChecks, 'Install Rust stable').with?.components).toBe('llvm-tools-preview');
+        expect(step(rustChecks, 'Install Rust stable').with?.components).toBe(
+            'llvm-tools-preview, clippy'
+        );
+        expect(normalizedRun(step(rustChecks, 'Check Rust clippy'))).toBe(
+            'cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets --profile ci-check -- -D clippy::correctness -D clippy::suspicious'
+        );
         expect(
             rustChecks.steps.filter((candidate) =>
                 candidate.uses?.startsWith('swatinem/rust-cache@')

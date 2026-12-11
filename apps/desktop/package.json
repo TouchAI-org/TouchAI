@@ -31,6 +31,7 @@
         "format:fix": "prettier --write ../../apps/desktop --ignore-path ../../.prettierignore && pnpm run format:rust:fix",
         "format:rust:fix": "cargo fmt --manifest-path src-tauri/Cargo.toml --all",
         "check:rust": "node ./scripts/run-rust-command.mjs check",
+        "check:clippy": "node ./scripts/run-rust-command.mjs clippy",
         "check": "pnpm -w type:check && pnpm -w test:typecheck && pnpm -w lint:check && pnpm format:check && cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check && pnpm check:rust",
         "db:generate": "drizzle-kit generate",
         "db:studio": "drizzle-kit studio",

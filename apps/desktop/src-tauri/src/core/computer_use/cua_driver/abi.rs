@@ -124,6 +124,11 @@ pub struct AbiLibrary {
 }
 
 impl AbiLibrary {
+    // Every field is the same `*mut c_void` handle resolved by `dlsym`, reinterpreted as
+    // the signature it is declared with below. That is the whole point of the table, so
+    // repeating the target type in twelve `transmute::<_, _>` calls would restate the
+    // struct definition without making any of them safer.
+    #[allow(clippy::missing_transmute_annotations)]
     pub fn open(path: impl AsRef<Path>) -> Result<Self, AbiError> {
         let path = path.as_ref();
         if !path.is_file() {

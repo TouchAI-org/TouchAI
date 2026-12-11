@@ -27,11 +27,17 @@ const ciResultVariables = [
     'CI_TESTS_RESULT',
     'SITE_BUILD_RESULT',
     'RUST_CHECKS_RESULT',
+    'RUST_PLATFORM_RESULT',
     'BUILD_WINDOWS_RESULT',
     'RELEASE_NOTES_RESULT',
 ] as const;
 
-const e2eResultVariables = ['CHANGES_RESULT', 'DESKTOP_E2E_RESULT'] as const;
+const e2eResultVariables = [
+    'CHANGES_RESULT',
+    'DESKTOP_E2E_BUILD_RESULT',
+    'DESKTOP_E2E_SHARD_RESULT',
+    'DESKTOP_E2E_REPORT_RESULT',
+] as const;
 
 const ciRequiredJobs = [
     { name: 'changes', variable: 'CHANGES_RESULT', label: 'change detection' },
@@ -68,6 +74,11 @@ const ciRequiredJobs = [
     { name: 'ci-tests', variable: 'CI_TESTS_RESULT', label: 'CI contract tests' },
     { name: 'site-build', variable: 'SITE_BUILD_RESULT', label: 'site build' },
     { name: 'rust-checks', variable: 'RUST_CHECKS_RESULT', label: 'Rust checks' },
+    {
+        name: 'rust-platform',
+        variable: 'RUST_PLATFORM_RESULT',
+        label: 'Rust platform checks',
+    },
 ] as const;
 
 const ciObservedJobs = [
@@ -104,6 +115,11 @@ const ciObservedJobs = [
     { name: 'ci-tests', variable: 'CI_TESTS_RESULT', label: 'CI contract tests' },
     { name: 'site-build', variable: 'SITE_BUILD_RESULT', label: 'site build' },
     { name: 'rust-checks', variable: 'RUST_CHECKS_RESULT', label: 'Rust checks' },
+    {
+        name: 'rust-platform',
+        variable: 'RUST_PLATFORM_RESULT',
+        label: 'Rust platform checks',
+    },
     {
         name: 'build-windows',
         variable: 'BUILD_WINDOWS_RESULT',
@@ -252,6 +268,7 @@ function ciEnvironment(overrides: GateEnvironment = {}) {
             EVENT_NAME: 'pull_request',
             DOCS_ONLY: 'false',
             DESKTOP_CHANGED: 'false',
+            RUST_CHANGED: 'false',
             SITE_CHANGED: 'false',
             RELEASE_NOTES_CHANGED: 'false',
             ...Object.fromEntries(ciResultVariables.map((variable) => [variable, 'skipped'])),
@@ -275,6 +292,7 @@ function ciAllApplicableSuccess(overrides: GateEnvironment = {}) {
     return ciEnvironment({
         DOCS_ONLY: 'false',
         DESKTOP_CHANGED: 'true',
+        RUST_CHANGED: 'true',
         SITE_CHANGED: 'true',
         RELEASE_NOTES_CHANGED: 'true',
         CHANGES_RESULT: 'success',
@@ -286,6 +304,7 @@ function ciAllApplicableSuccess(overrides: GateEnvironment = {}) {
         CI_TESTS_RESULT: 'success',
         SITE_BUILD_RESULT: 'success',
         RUST_CHECKS_RESULT: 'success',
+        RUST_PLATFORM_RESULT: 'success',
         BUILD_WINDOWS_RESULT: 'skipped',
         RELEASE_NOTES_RESULT: 'success',
         ...overrides,
@@ -397,6 +416,7 @@ describe('user completes required CI validation', () => {
                 EVENT_NAME: 'push',
                 DOCS_ONLY: 'false',
                 DESKTOP_CHANGED: 'true',
+                RUST_CHANGED: 'true',
                 SITE_CHANGED: 'false',
                 CHANGES_RESULT: 'success',
                 WORKFLOW_LINT_RESULT: 'success',
@@ -404,6 +424,7 @@ describe('user completes required CI validation', () => {
                 FRONTEND_QUALITY_RESULT: 'success',
                 FRONTEND_TESTS_RESULT: 'success',
                 RUST_CHECKS_RESULT: 'success',
+                RUST_PLATFORM_RESULT: 'success',
                 BUILD_WINDOWS_RESULT: 'success',
             })
         );
@@ -420,6 +441,7 @@ describe('user completes required CI validation', () => {
                 EVENT_NAME: 'push',
                 DOCS_ONLY: 'false',
                 DESKTOP_CHANGED: 'true',
+                RUST_CHANGED: 'true',
                 SITE_CHANGED: 'false',
                 CHANGES_RESULT: 'success',
                 WORKFLOW_LINT_RESULT: 'success',
@@ -427,6 +449,7 @@ describe('user completes required CI validation', () => {
                 FRONTEND_QUALITY_RESULT: 'success',
                 FRONTEND_TESTS_RESULT: 'success',
                 RUST_CHECKS_RESULT: 'success',
+                RUST_PLATFORM_RESULT: 'success',
                 BUILD_WINDOWS_RESULT: 'skipped',
             })
         );
@@ -474,6 +497,7 @@ describe('user cannot hide a failed or cancelled CI job behind routing', () => {
                     EVENT_NAME: 'push',
                     DOCS_ONLY: 'false',
                     DESKTOP_CHANGED: 'true',
+                    RUST_CHANGED: 'true',
                     SITE_CHANGED: 'false',
                     CHANGES_RESULT: 'success',
                     WORKFLOW_LINT_RESULT: 'success',
@@ -481,6 +505,7 @@ describe('user cannot hide a failed or cancelled CI job behind routing', () => {
                     FRONTEND_QUALITY_RESULT: 'success',
                     FRONTEND_TESTS_RESULT: 'success',
                     RUST_CHECKS_RESULT: 'success',
+                    RUST_PLATFORM_RESULT: 'success',
                     BUILD_WINDOWS_RESULT: result,
                 })
             );
@@ -530,7 +555,9 @@ describe('user completes required E2E validation', () => {
                 DOCS_ONLY: 'true',
                 DESKTOP_CHANGED: 'false',
                 CHANGES_RESULT: 'success',
-                DESKTOP_E2E_RESULT: 'skipped',
+                DESKTOP_E2E_BUILD_RESULT: 'skipped',
+                DESKTOP_E2E_SHARD_RESULT: 'skipped',
+                DESKTOP_E2E_REPORT_RESULT: 'skipped',
             })
         );
 
@@ -543,7 +570,9 @@ describe('user completes required E2E validation', () => {
                 DOCS_ONLY: 'false',
                 DESKTOP_CHANGED: 'false',
                 CHANGES_RESULT: 'success',
-                DESKTOP_E2E_RESULT: 'skipped',
+                DESKTOP_E2E_BUILD_RESULT: 'skipped',
+                DESKTOP_E2E_SHARD_RESULT: 'skipped',
+                DESKTOP_E2E_REPORT_RESULT: 'skipped',
             })
         );
 
@@ -556,20 +585,33 @@ describe('user completes required E2E validation', () => {
                 DOCS_ONLY: 'false',
                 DESKTOP_CHANGED: 'true',
                 CHANGES_RESULT: 'success',
-                DESKTOP_E2E_RESULT: 'success',
+                DESKTOP_E2E_BUILD_RESULT: 'success',
+                DESKTOP_E2E_SHARD_RESULT: 'success',
+                DESKTOP_E2E_REPORT_RESULT: 'success',
             })
         );
 
         expect(result.status).toBe(0);
-        expect(result.output).toContain('desktop-e2e-smoke-windows -> success');
+        expect(result.output).toContain('desktop-e2e-shard -> success');
+        expect(result.output).toContain('desktop-e2e-report -> success');
     });
 
     const e2eRequiredJobs = [
         { name: 'changes', variable: 'CHANGES_RESULT', label: 'change detection' },
         {
-            name: 'desktop-e2e-smoke-windows',
-            variable: 'DESKTOP_E2E_RESULT',
-            label: 'Windows E2E smoke',
+            name: 'desktop-e2e-build',
+            variable: 'DESKTOP_E2E_BUILD_RESULT',
+            label: 'E2E build',
+        },
+        {
+            name: 'desktop-e2e-shard',
+            variable: 'DESKTOP_E2E_SHARD_RESULT',
+            label: 'E2E shards',
+        },
+        {
+            name: 'desktop-e2e-report',
+            variable: 'DESKTOP_E2E_REPORT_RESULT',
+            label: 'E2E report',
         },
     ] as const;
     const statuses = [
@@ -594,7 +636,9 @@ describe('user completes required E2E validation', () => {
                         DOCS_ONLY: 'false',
                         DESKTOP_CHANGED: 'true',
                         CHANGES_RESULT: 'success',
-                        DESKTOP_E2E_RESULT: 'success',
+                        DESKTOP_E2E_BUILD_RESULT: 'success',
+                        DESKTOP_E2E_SHARD_RESULT: 'success',
+                        DESKTOP_E2E_REPORT_RESULT: 'success',
                         [variable]: result,
                     })
                 );
@@ -616,12 +660,12 @@ describe('user completes required E2E validation', () => {
                 DOCS_ONLY: 'true',
                 DESKTOP_CHANGED: 'false',
                 CHANGES_RESULT: 'success',
-                DESKTOP_E2E_RESULT: result,
+                DESKTOP_E2E_BUILD_RESULT: result,
             })
         );
 
         expectGateFailure(gate, [
-            `desktop-e2e-smoke-windows unexpectedly ended with ${result}.`,
+            `desktop-e2e-build unexpectedly ended with ${result}.`,
             'One or more required E2E jobs did not pass.',
         ]);
     });
@@ -724,7 +768,9 @@ describe('user cannot bypass required gates with malformed change classification
                 DOCS_ONLY: 'false',
                 DESKTOP_CHANGED: 'true',
                 CHANGES_RESULT: 'success',
-                DESKTOP_E2E_RESULT: 'success',
+                DESKTOP_E2E_BUILD_RESULT: 'success',
+                DESKTOP_E2E_SHARD_RESULT: 'success',
+                DESKTOP_E2E_REPORT_RESULT: 'success',
             });
             environment[output.toUpperCase()] = value;
             const result = runE2e(environment);

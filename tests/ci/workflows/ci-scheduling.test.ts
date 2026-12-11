@@ -400,6 +400,7 @@ describe('user relies on required workflow reporting', () => {
                 'ci-tests',
                 'site-build',
                 'rust-checks',
+                'rust-platform',
                 'build-windows',
             ].sort()
         );
@@ -419,7 +420,7 @@ describe('user relies on required workflow reporting', () => {
         const required = workflowJob(workflow, 'e2e-required');
 
         expect([...normalizeNeeds(required)].sort()).toEqual(
-            ['changes', 'desktop-e2e-smoke-windows'].sort()
+            ['changes', 'desktop-e2e-build', 'desktop-e2e-shard', 'desktop-e2e-report'].sort()
         );
         expect(required.if).toBe('always()');
     });

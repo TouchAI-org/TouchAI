@@ -36,6 +36,7 @@
         "format:fix": "prettier --write . --ignore-path .prettierignore && pnpm run format:rust:fix",
         "format:rust:fix": "pnpm --filter @touchai/desktop format:rust:fix",
         "check:rust": "pnpm --filter @touchai/desktop check:rust",
+        "check:clippy": "pnpm --filter @touchai/desktop check:clippy",
         "db:generate": "pnpm --filter @touchai/desktop db:generate",
         "db:studio": "pnpm --filter @touchai/desktop db:studio",
         "prepare": "husky",

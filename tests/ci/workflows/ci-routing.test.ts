@@ -11,6 +11,7 @@ const ciFallback = {
     desktop_changed: 'true',
     site_changed: 'true',
     release_notes_changed: 'true',
+    rust_changed: 'true',
 };
 const e2eFallback = {
     docs_only: 'false',
@@ -111,6 +112,7 @@ describe('user changes prose under the existing allowlist', () => {
                 desktop_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'true',
@@ -137,6 +139,7 @@ describe('user changes prose under the existing allowlist', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pushOptions(files))).outputs).toEqual({
             docs_only: 'true',
@@ -162,6 +165,7 @@ describe('user changes prose under the existing allowlist', () => {
             desktop_changed: 'true',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pullRequestOptions(files))).outputs).toEqual({
             docs_only: 'false',
@@ -184,6 +188,7 @@ describe('user changes prose under the existing allowlist', () => {
             desktop_changed: 'false',
             site_changed: 'true',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pullRequestOptions(files))).outputs).toEqual({
             docs_only: 'false',
@@ -221,6 +226,7 @@ describe('user renames files across documentation and build inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'true',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -257,6 +263,7 @@ describe('user renames files across documentation and build inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -293,6 +300,7 @@ describe('user renames files across documentation and build inputs', () => {
                 desktop_changed: 'false',
                 site_changed: 'true',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -327,6 +335,7 @@ describe('user changes shared workspace and workflow inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'true',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -360,6 +369,7 @@ describe('user changes shared workspace and workflow inputs', () => {
                 desktop_changed: 'true',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'true',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
                 docs_only: 'false',
@@ -600,6 +610,7 @@ describe('user relies on complete GitHub file inventories', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect(result.paginateCalls).toHaveLength(1);
         expect(result.paginateCalls[0]?.params).toEqual({
@@ -631,6 +642,7 @@ describe('user relies on complete GitHub file inventories', () => {
                 desktop_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                rust_changed: 'false',
             },
         },
         {
@@ -717,6 +729,7 @@ describe('user relies on complete GitHub file inventories', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            rust_changed: 'false',
         });
         expect((await runClassifier('security.yml', options)).outputs).toEqual({
             docs_only: 'true',
@@ -764,6 +777,7 @@ describe('user relies on complete GitHub file inventories', () => {
                           desktop_changed: 'false',
                           site_changed: 'false',
                           release_notes_changed: 'false',
+                          rust_changed: 'false',
                       }
                     : filename === 'e2e-smoke.yml'
                       ? { docs_only: 'true', desktop_changed: 'false' }
@@ -793,6 +807,7 @@ describe('user changes release notes without runtime code', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
             docs_only: 'true',
@@ -818,6 +833,7 @@ describe('user changes release notes without runtime code', () => {
             desktop_changed: 'true',
             site_changed: 'false',
             release_notes_changed: 'true',
+            rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
             docs_only: 'false',
@@ -843,6 +859,7 @@ describe('user changes release notes without runtime code', () => {
             desktop_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
+            rust_changed: 'false',
         });
         expect(e2e.outputs).toEqual({
             docs_only: 'true',
