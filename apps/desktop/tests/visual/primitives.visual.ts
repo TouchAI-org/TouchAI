@@ -109,7 +109,11 @@ test.describe('user reviews component primitives', () => {
                     const rootHidden = await page.locator('#storybook-root').evaluate((element) => {
                         if (element.getAttribute('aria-hidden') === 'true') return true;
                         const style = getComputedStyle(element);
-                        return style.visibility === 'hidden' || style.display === 'none';
+                        if (style.visibility === 'hidden' || style.display === 'none') return true;
+                        // An overlay story can leave the root attached but collapsed, which
+                        // Playwright reports as "element is not visible" only when capturing.
+                        const rect = element.getBoundingClientRect();
+                        return rect.width === 0 || rect.height === 0;
                     });
                     const target =
                         PORTALLED_STORIES.has(story.id) || rootHidden
