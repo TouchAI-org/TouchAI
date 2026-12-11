@@ -5,7 +5,9 @@ import type { Locator } from '@playwright/test';
 const captureStylePath = fileURLToPath(new URL('./screenshot-layout.css', import.meta.url));
 
 /** Measure oversized stories with the same scrollbar policy Chromium uses during capture. */
-export async function prepareScreenshot(target: Locator): Promise<{ stylePath?: string }> {
+export async function prepareScreenshot(
+    target: Locator
+): Promise<{ stylePath?: string; animations: 'disabled' }> {
     const page = target.page();
     await target.scrollIntoViewIfNeeded();
     // Code enhancement schedules nextTick and two layout animation frames.
@@ -24,7 +26,11 @@ export async function prepareScreenshot(target: Locator): Promise<{ stylePath?: 
     // Playwright applies screenshot styles before measuring the crop, including in
     // shadow roots, and restores them afterward. CDP's hide flag alone does not
     // invalidate existing custom scrollbar gutters before that measurement.
+    //
+    // `animations: 'disabled'` cancels infinite animations to their initial state. Without
+    // it a spinner (or a blinking caret) is captured on whatever frame the run happened to
+    // reach, so one story drifts by a few pixels between two identical runs.
     return bounds.width > viewport.width || bounds.height > viewport.height
-        ? { stylePath: captureStylePath }
-        : {};
+        ? { stylePath: captureStylePath, animations: 'disabled' }
+        : { animations: 'disabled' };
 }
