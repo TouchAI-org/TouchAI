@@ -41,12 +41,12 @@
 </script>
 
 <template>
-    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full pt-5">
+    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full pt-8">
         <!-- The deck stays where the finished grid will be instead of centring. -->
         <div class="relative">
             <div
                 data-image-generation-stack-layer="0"
-                class="relative z-10 overflow-hidden rounded-panel border border-border-subtle bg-card-sunken"
+                class="relative z-10 overflow-hidden rounded-panel bg-card-sunken shadow-attachment"
             >
                 <ImageGeneration
                     :status="pendingStatus"
@@ -72,10 +72,10 @@
                 :key="card.key"
                 :data-image-generation-stack-layer="card.index"
                 aria-hidden="true"
-                class="absolute inset-0 origin-top rounded-panel border border-border-subtle bg-card-sunken"
+                class="absolute inset-0 origin-top rounded-panel bg-card-sunken shadow-attachment"
                 :style="{
-                    transform: `translateY(calc(var(--spacing) * -${card.index * 2.5})) scale(${1 - card.index * 0.04})`,
-                    opacity: 1 - card.index * 0.2,
+                    transform: `translateY(calc(var(--spacing) * -${card.index * 4})) scale(${1 - card.index * 0.05})`,
+                    opacity: 1 - card.index * 0.15,
                 }"
             />
         </div>

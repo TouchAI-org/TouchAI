@@ -22,26 +22,11 @@ for (const { count, id } of stories) {
             await expect(layer.locator('canvas[data-dither-field]')).toHaveCount(0);
         }
 
-        const edges = await layers.first().evaluate((layer) => {
-            const style = getComputedStyle(layer);
-            return { width: style.borderTopWidth, color: style.borderTopColor };
-        });
-        expect(Number.parseFloat(edges.width), 'a card keeps a visible edge').toBeGreaterThan(0);
-        expect(edges.color, 'the card edge is painted, not transparent').not.toBe(
-            'rgba(0, 0, 0, 0)'
-        );
+        const edges = await layers.first().evaluate((layer) => getComputedStyle(layer).boxShadow);
+        expect(edges, 'a card keeps a visible contour').not.toBe('none');
 
-        const backEdge = await layers.nth(1).evaluate((layer) => {
-            const style = getComputedStyle(layer);
-            return { width: style.borderTopWidth, color: style.borderTopColor };
-        });
-        expect(
-            Number.parseFloat(backEdge.width),
-            'a back card keeps a visible edge'
-        ).toBeGreaterThan(0);
-        expect(backEdge.color, 'the back card edge is painted, not transparent').not.toBe(
-            'rgba(0, 0, 0, 0)'
-        );
+        const backEdge = await layers.nth(1).evaluate((layer) => getComputedStyle(layer).boxShadow);
+        expect(backEdge, 'a back card keeps a visible contour').not.toBe('none');
 
         const positions = await layers.evaluateAll((elements) =>
             elements.map((element) => {
