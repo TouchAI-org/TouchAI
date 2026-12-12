@@ -1,9 +1,10 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
     import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { useVisibleClock } from '@composables/useVisibleClock';
     import { computed, provide, ref, useId, useTemplateRef, watch } from 'vue';
@@ -119,12 +120,11 @@
 
 <template>
     <div class="reasoning-section w-full">
-        <button
-            type="button"
+        <DisclosureRow
             class="reasoning-trigger cursor-pointer"
             :class="{ 'reasoning-trigger-preview': !isExpanded && preview }"
-            :aria-expanded="isExpanded"
-            :aria-controls="contentId"
+            :expanded="isExpanded"
+            :controls="contentId"
             @click="toggleReading"
         >
             <span class="reasoning-heading">
@@ -147,7 +147,7 @@
             >
                 {{ `(${elapsedSeconds}s)` }}
             </span>
-        </button>
+        </DisclosureRow>
 
         <div
             :id="contentId"

@@ -1,9 +1,10 @@
-<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import ToolLogContent from '@components/ToolLogContent.vue';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { IconTile } from '@components/ui/icon-tile';
 
     import { formatDateTime } from '@/i18n/format';
@@ -34,10 +35,9 @@
 
 <template>
     <article class="hairline overflow-hidden rounded-card bg-surface-raised">
-        <button
-            type="button"
+        <DisclosureRow
             class="w-full px-5 py-4 text-left transition-colors hover:bg-surface-hover"
-            :aria-expanded="expanded"
+            :expanded="expanded"
             @click="emit('toggle')"
         >
             <span class="flex min-w-0 flex-wrap items-center gap-2.5" data-testid="tool-log-header">
@@ -79,7 +79,7 @@
                     ]"
                 />
             </span>
-        </button>
+        </DisclosureRow>
 
         <MotionCollapse :open="expanded" lazy>
             <div class="hairline-t">

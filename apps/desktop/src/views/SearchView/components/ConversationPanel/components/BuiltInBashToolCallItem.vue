@@ -1,11 +1,10 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <template>
     <div :class="ROOT_CLASS">
-        <button
-            type="button"
+        <DisclosureRow
             class="tool-call-log-button cursor-pointer"
-            :aria-expanded="isExpanded"
+            :expanded="isExpanded"
             @click="handleSummaryClick"
         >
             <ToolActivityHeader
@@ -16,7 +15,7 @@
                 summary-is-payload
                 selectable
             />
-        </button>
+        </DisclosureRow>
 
         <MotionCollapse ref="detail" :open="isExpanded" lazy>
             <div class="mt-3">
@@ -59,9 +58,8 @@
                     </div>
 
                     <CodeBlock variant="flush">
-                        <button
-                            type="button"
-                            :aria-expanded="isCommandExpanded"
+                        <DisclosureRow
+                            :expanded="isCommandExpanded"
                             class="tool-call-bash-command-toggle"
                             @click.stop="handleCommandClick"
                         >
@@ -86,7 +84,7 @@
                                     </span>
                                 </template>
                             </code>
-                        </button>
+                        </DisclosureRow>
 
                         <div class="tool-call-bash-output-block">
                             <CodeSurface
@@ -117,6 +115,7 @@
     import { Card } from '@components/ui/card';
     import { CodeBlock } from '@components/ui/code-block';
     import { CodeSurface } from '@components/ui/code-surface';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { StatusPill } from '@components/ui/status-pill';
     import { useVisibleClock } from '@composables/useVisibleClock';

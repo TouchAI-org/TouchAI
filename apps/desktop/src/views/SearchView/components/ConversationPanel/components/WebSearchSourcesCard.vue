@@ -1,14 +1,13 @@
-<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 <template>
     <div class="web-search-sources paragraph-node touchai-markdown touchai-markdown--default">
         <!--
           顶部沿用内置工具原本的日志行：verb + 语义内容 + 耗时。
           这里只负责在它下面追加可收缩的来源卡片，不改动任何既有文案。
         -->
-        <button
-            type="button"
+        <DisclosureRow
             class="web-search-sources__trigger"
-            :aria-expanded="isOpen"
+            :expanded="isOpen"
             @focus="handleProviderFocus"
             @blur="providerFocused = false"
             @click="toggle"
@@ -31,7 +30,7 @@
                     />
                 </template>
             </ToolActivityHeader>
-        </button>
+        </DisclosureRow>
 
         <MotionCollapse :open="isOpen && (sources.length > 0 || searching)">
             <!--
@@ -139,6 +138,7 @@
 <script setup lang="ts">
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { searchProviderLogo } from '@components/searchProviderLogos';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import RevealBadge from '@components/ui/reveal-badge/RevealBadge.vue';
     import { Tooltip } from '@components/ui/tooltip';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';

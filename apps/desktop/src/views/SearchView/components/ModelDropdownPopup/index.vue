@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 
 <template>
     <div
@@ -85,13 +85,13 @@
                         </span>
                         <span v-else class="inline-flex items-baseline">
                             <span>{{ emptySettingsPrompt.prefix }}</span>
-                            <button
-                                type="button"
+                            <Button
+                                variant="link"
                                 class="cursor-pointer font-medium text-text-primary underline decoration-link-underline underline-offset-2 transition-colors hover:text-text-primary"
                                 @click="openSettingsFromEmptyState"
                             >
                                 {{ t('popup.modelDropdown.settingsCenter') }}
-                            </button>
+                            </Button>
                             <span>{{ emptySettingsPrompt.suffix }}</span>
                         </span>
                     </template>
@@ -107,6 +107,7 @@
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
     import { Badge } from '@components/ui/badge';
+    import { Button } from '@components/ui/button';
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
     import { useScrollFade } from '@composables/useScrollFade';

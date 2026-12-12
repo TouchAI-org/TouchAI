@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import { Button } from '@components/ui/button';
@@ -148,13 +148,13 @@
                 ]"
                 :style="{ height: boxHeight }"
             >
-                <button
+                <Button
                     v-for="item in items"
                     :key="`${item.id ?? 'removed'}:${item.name}`"
-                    type="button"
+                    variant="ghost"
                     :disabled="item.id === null"
                     data-testid="settings-usage-ranking-row"
-                    class="flex w-full items-center gap-2.5 rounded-control px-2 text-left transition-colors"
+                    class="flex w-full items-center justify-start gap-2.5 rounded-control px-2 text-left transition-colors"
                     :class="
                         item.id !== null && selectedId === item.id
                             ? 'bg-surface-active'
@@ -188,7 +188,7 @@
                     >
                         {{ valueText(item) }}
                     </span>
-                </button>
+                </Button>
             </ScrollFade>
         </div>
     </section>

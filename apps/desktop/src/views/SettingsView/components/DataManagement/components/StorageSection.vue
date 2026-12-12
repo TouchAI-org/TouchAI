@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
     import StatusDialog from '@components/StatusDialog.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
@@ -305,8 +305,8 @@
                         :data-settings-search-target="`storage-category-${category.key}`"
                         class="break-inside-avoid"
                     >
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
                             class="flex w-full min-w-0 items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left enabled:hover:bg-surface-hover"
                             :class="{ 'bg-surface-hover': activeKey === category.key }"
                             :aria-description="`${tp('settings.storage.files', category.fileCount)} · ${shareOf(category.value)}`"
@@ -341,7 +341,7 @@
                             >
                                 {{ formatBytes(category.value) }}
                             </span>
-                        </button>
+                        </Button>
                     </li>
                 </ul>
             </template>

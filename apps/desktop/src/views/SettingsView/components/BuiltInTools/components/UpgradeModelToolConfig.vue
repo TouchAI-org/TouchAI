@@ -5,9 +5,9 @@
     import EmptyState from '@components/EmptyState.vue';
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
-    import SearchableSelect from '@components/ui/searchable-select';
     import { Button } from '@components/ui/button';
     import { DragHandle } from '@components/ui/drag-handle';
+    import SearchableSelect from '@components/ui/searchable-select';
     import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
     import type { SortableEvent } from 'vue-draggable-plus';

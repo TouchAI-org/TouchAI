@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
@@ -6,6 +6,7 @@
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { Badge } from '@components/ui/badge';
     import { Button } from '@components/ui/button';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { SearchField } from '@components/ui/search-field';
     import { Skeleton } from '@components/ui/skeleton';
     import { Switch } from '@components/ui/switch';
@@ -216,9 +217,9 @@
                     :key="tool.id"
                     class="overflow-hidden rounded-card border border-border bg-surface-raised"
                 >
-                    <button
+                    <DisclosureRow
                         class="w-full p-4 text-left transition-colors hover:bg-surface-hover"
-                        :aria-expanded="expandedTools.has(tool.id)"
+                        :expanded="expandedTools.has(tool.id)"
                         @click="toggleExpand(tool.id)"
                     >
                         <div class="flex items-start justify-between">
@@ -259,7 +260,7 @@
                                 "
                             />
                         </div>
-                    </button>
+                    </DisclosureRow>
 
                     <MotionCollapse :open="expandedTools.has(tool.id)" lazy>
                         <div class="border-t border-border bg-surface-sunken p-4">
