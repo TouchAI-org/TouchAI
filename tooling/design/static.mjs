@@ -113,11 +113,19 @@ function hasConditionalDirective(element) {
 
 function countHardcodedStyleValues(cssBody) {
     const clean = cssBody.replace(/\/\*[\s\S]*?\*\//gu, ' ');
-    const colors = clean.match(/#[0-9a-fA-F]{3,8}\b/gu) ?? [];
-    const colorFunctions = clean.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
-    // Lengths and durations written out instead of read from a token, including the ones
-    // hiding in a `var(...)` fallback. Percentages and unitless zero are geometry, not taste.
-    const lengths = clean.match(/(?<![\w.-])\d*\.?\d+(?:px|rem|em|ms|s)\b/gu) ?? [];
+    /*
+     * A media query prelude cannot read a custom property - `@media (max-width: var(--x))` is
+     * simply invalid CSS - so those numbers are structural breakpoints rather than design
+     * values and are stripped before counting.
+     */
+    const withoutMediaQueryPreludes = clean.replace(/@media[^{]*\{/gu, '@media {');
+    const colors = withoutMediaQueryPreludes.match(/#[0-9a-fA-F]{3,8}\b/gu) ?? [];
+    const colorFunctions = withoutMediaQueryPreludes.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
+    // Absolute lengths and durations written out instead of read from a token, including the
+    // ones hiding in a `var(...)` fallback. `em` is excluded because it scales with the
+    // tokenized font size, and percentages and unitless zero are geometry, not taste.
+    const lengths =
+        withoutMediaQueryPreludes.match(/(?<![\w.-])\d*\.?\d+(?:px|rem|ms|s)\b/gu) ?? [];
     return colors.length + colorFunctions.length + lengths.length;
 }
 

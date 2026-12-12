@@ -332,8 +332,8 @@
     /* A fixed 32px leading cell keeps every logo on the same optical centre. */
     .model-logo-cell {
         display: inline-flex;
-        width: 2rem;
-        height: 2rem;
+        width: calc(var(--spacing) * 8);
+        height: calc(var(--spacing) * 8);
         align-items: center;
         justify-content: center;
         align-self: center;

@@ -173,7 +173,8 @@
         padding: var(--spacing) calc(var(--spacing) * 2);
         color: var(--color-text-inverse);
         background: color-mix(in srgb, var(--pointer-color) 75%, var(--color-text-primary));
-        border: 1px solid color-mix(in srgb, var(--color-text-inverse) 45%, transparent);
+        border: var(--stroke-hairline) solid
+            color-mix(in srgb, var(--color-text-inverse) 45%, transparent);
         border-radius: var(--radius-control);
         font-size: var(--text-xs);
         font-weight: var(--font-weight-medium);
@@ -182,7 +183,7 @@
     }
 
     [data-testid='computer-use-status'] {
-        --status-hairline: 1px;
+        --status-hairline: var(--stroke-device-hairline);
         --status-edge: color-mix(in srgb, var(--color-text-inverse) 12%, transparent);
         --status-shadow: color-mix(in srgb, var(--color-text-neutral) 12%, transparent);
 
@@ -245,13 +246,13 @@
 
     @media (min-resolution: 2dppx) {
         [data-testid='computer-use-status'] {
-            --status-hairline: 0.5px;
+            --status-hairline: var(--stroke-device-hairline);
         }
     }
 
     @media (min-resolution: 3dppx) {
         [data-testid='computer-use-status'] {
-            --status-hairline: calc(1px / 3);
+            --status-hairline: var(--stroke-device-hairline);
         }
     }
 

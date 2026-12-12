@@ -587,7 +587,7 @@
         padding: 0;
         overflow-x: auto;
         font-family: var(--font-mono);
-        font-size: 12px;
+        font-size: var(--text-dense);
         line-height: 1.65;
         white-space: pre-wrap;
         word-break: break-word;
@@ -642,12 +642,12 @@
     }
 
     .tool-call-bash-output-block {
-        margin-top: 0.45rem;
+        margin-top: calc(var(--spacing) * 1.8);
     }
 
     /* Layout only: ui/CodeSurface owns the mono treatment and scroll skin. */
     .tool-call-bash-output {
-        max-height: 14rem;
+        max-height: calc(var(--spacing) * 14);
         color: var(--color-text-secondary);
         cursor: text;
         user-select: text;

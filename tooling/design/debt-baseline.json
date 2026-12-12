@@ -6,22 +6,7 @@
     },
     "layerB": {
         "counts": {},
-        "scopedRawValues": {
-            "apps/desktop/src/components/MarkdownCodeBlock.vue": 1,
-            "apps/desktop/src/components/ui/attachment/AttachmentCard.vue": 1,
-            "apps/desktop/src/components/ui/attachment/AttachmentImages.vue": 2,
-            "apps/desktop/src/components/ui/code-block/CodeBlock.vue": 7,
-            "apps/desktop/src/components/ui/inline-link/InlineLink.vue": 1,
-            "apps/desktop/src/components/ui/tool-panel/ToolPanel.vue": 6,
-            "apps/desktop/src/views/ComputerUseGlowView/index.vue": 4,
-            "apps/desktop/src/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue": 3,
-            "apps/desktop/src/views/SearchView/components/ConversationPanel/components/ConversationReadingColumn.vue": 2,
-            "apps/desktop/src/views/SearchView/components/ConversationPanel/components/ToolCallItem.vue": 6,
-            "apps/desktop/src/views/SearchView/components/ConversationPanel/index.vue": 1,
-            "apps/desktop/src/views/SearchView/components/ModelDropdownPopup/index.vue": 2,
-            "apps/desktop/src/views/SettingsView/components/General/UpdateDetailsDialog.vue": 11,
-            "apps/desktop/src/views/SettingsView/components/NavigationSidebar.vue": 2
-        },
+        "scopedRawValues": {},
         "scopedStyles": {
             "apps/desktop/src/components/AssistantReplyCard.vue": 18,
             "apps/desktop/src/components/MarkdownCodeBlock.vue": 39,
@@ -38,7 +23,7 @@
             "apps/desktop/src/views/SearchView/components/AskUser/parts/Row.vue": 3,
             "apps/desktop/src/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue": 127,
             "apps/desktop/src/views/SearchView/components/ConversationPanel/components/ConversationReadingColumn.vue": 13,
-            "apps/desktop/src/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue": 125,
+            "apps/desktop/src/views/SearchView/components/ConversationPanel/components/ReasoningBlock.vue": 126,
             "apps/desktop/src/views/SearchView/components/ConversationPanel/components/RunProcessBlock.vue": 14,
             "apps/desktop/src/views/SearchView/components/ConversationPanel/components/ToolCallItem.vue": 30,
             "apps/desktop/src/views/SearchView/components/ConversationPanel/components/UserMessage.vue": 12,

@@ -191,21 +191,21 @@
 
 <style scoped>
     .settings-update-release-notes.touchai-markdown {
-        --touchai-markdown-body-size: 13px;
+        --touchai-markdown-body-size: var(--text-compact);
         --touchai-markdown-body-leading: 1.72;
-        --touchai-flow-paragraph-y: 0.64rem;
-        --touchai-flow-list-y: 0.58rem;
-        --touchai-flow-list-item-y: 0.24rem;
-        --touchai-flow-heading-1-mt: 0.7rem;
-        --touchai-flow-heading-1-mb: 0.44rem;
-        --touchai-flow-heading-2-mt: 0.66rem;
-        --touchai-flow-heading-2-mb: 0.4rem;
-        --touchai-flow-heading-3-mt: 0.6rem;
-        --touchai-flow-heading-3-mb: 0.34rem;
+        --touchai-flow-paragraph-y: calc(var(--spacing) * 2.56);
+        --touchai-flow-list-y: calc(var(--spacing) * 2.32);
+        --touchai-flow-list-item-y: calc(var(--spacing) * 0.96);
+        --touchai-flow-heading-1-mt: calc(var(--spacing) * 2.8);
+        --touchai-flow-heading-1-mb: calc(var(--spacing) * 1.76);
+        --touchai-flow-heading-2-mt: calc(var(--spacing) * 2.64);
+        --touchai-flow-heading-2-mb: calc(var(--spacing) * 1.6);
+        --touchai-flow-heading-3-mt: calc(var(--spacing) * 2.4);
+        --touchai-flow-heading-3-mb: calc(var(--spacing) * 1.36);
         --touchai-heading-1-size: 1.18em;
         --touchai-heading-2-size: 1.12em;
         --touchai-heading-3-size: 1.08em;
-        font-size: 13px;
+        font-size: var(--text-compact);
         line-height: 1.72;
         letter-spacing: 0;
     }

@@ -160,7 +160,7 @@
     [data-attachment-card][data-inline] {
         --attachment-inset: calc(var(--spacing) / 2);
         --attachment-inner-radius: max(
-            0px,
+            0,
             calc(var(--radius-card) - var(--attachment-inset) - var(--stroke-hairline))
         );
         width: auto;

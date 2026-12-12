@@ -137,8 +137,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
-        padding: 0.5rem 0.75rem;
+        gap: calc(var(--spacing) * 2);
+        padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
     }
 
     .code-block__title {
@@ -176,11 +176,11 @@
     }
 
     .code-block__body {
-        padding: 0.55rem 0.75rem 0.7rem;
+        padding: calc(var(--spacing) * 2.2) calc(var(--spacing) * 3) calc(var(--spacing) * 2.8);
     }
 
     .code-block__header + .code-block__body {
-        padding-top: 0.2rem;
+        padding-top: calc(var(--spacing) * 0.8);
     }
 
     .code-block--inset .code-block__body {

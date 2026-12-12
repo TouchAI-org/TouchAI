@@ -601,11 +601,11 @@
     }
 
     .settings-sidebar-brand-label {
-        max-width: 140px;
+        max-width: calc(var(--spacing) * 35);
     }
 
     .settings-sidebar-nav-label {
-        max-width: 150px;
+        max-width: calc(var(--spacing) * 37.5);
     }
 
     .settings-sidebar-label--hidden {

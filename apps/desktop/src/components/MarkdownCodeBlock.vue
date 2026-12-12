@@ -184,7 +184,7 @@
     .code-block__actions {
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: var(--spacing);
     }
 
     .code-block__collapse-icon {

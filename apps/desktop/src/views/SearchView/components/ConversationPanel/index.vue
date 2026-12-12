@@ -971,7 +971,7 @@
     :deep(.reading-viewport)::after {
         content: '';
         display: block;
-        height: var(--reading-scroll-room, 0px);
+        height: var(--reading-scroll-room, 0);
         pointer-events: none;
     }
 
