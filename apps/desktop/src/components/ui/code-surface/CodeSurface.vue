@@ -27,8 +27,8 @@
             variants: {
                 variant: {
                     plain: 'bg-transparent',
-                    inset: 'rounded-control bg-code-surface px-3 py-2',
-                    strong: 'rounded-control bg-code-surface-strong px-3 py-2',
+                    inset: 'rounded-control-sm bg-code-surface px-3 py-2',
+                    strong: 'rounded-control-sm bg-code-surface-strong px-3 py-2',
                 },
                 size: {
                     dense: 'text-dense leading-relaxed',

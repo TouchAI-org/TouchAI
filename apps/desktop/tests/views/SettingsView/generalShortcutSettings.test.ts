@@ -65,16 +65,8 @@ vi.mock('@/app/api/settings/events', () => ({
     eventService: eventServiceMock,
 }));
 
-vi.mock('@components/AlertMessage.vue', () => ({
-    default: {
-        name: 'AlertMessageStub',
-        template: '<div data-testid="alert-message" />',
-        methods: {
-            success: alertMock.success,
-            error: alertMock.error,
-            warning: alertMock.warning,
-        },
-    },
+vi.mock('@composables/useAlert', () => ({
+    useAlert: () => alertMock,
 }));
 
 vi.mock('@components/AppIcon.vue', () => ({

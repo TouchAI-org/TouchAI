@@ -1,5 +1,5 @@
 export const tooltipSurfaceClass =
-    'rounded-control border border-tooltip-border bg-tooltip px-2.5 py-1.5 font-serif text-xs leading-5 font-normal text-tooltip-foreground shadow-tooltip';
+    'rounded-control bg-tooltip px-2.5 py-1.5 font-serif text-xs leading-5 font-normal text-tooltip-foreground shadow-tooltip';
 
 export const tooltipPositioning = {
     sideOffset: 6,

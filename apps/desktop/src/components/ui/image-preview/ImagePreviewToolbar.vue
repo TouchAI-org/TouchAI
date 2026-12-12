@@ -7,6 +7,7 @@
     import { CopyButton } from '@/components/ui/copy-button';
     import type { ImageMargins } from '@/components/ui/image-generation/region';
     import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
+    import { MOTION_DURATIONS, MOTION_EASING_CSS } from '@/config/motion';
     import { t } from '@/i18n';
 
     import ImagePreviewRegionEditor, {
@@ -108,7 +109,7 @@
     }
 
     function captureSurfaceWidth() {
-        previousSurfaceWidth = surface.value?.getBoundingClientRect().width ?? 0;
+        previousSurfaceWidth = surface.value?.offsetWidth ?? 0;
     }
 
     function animateSurfaceWidth() {
@@ -118,11 +119,11 @@
         if (!element || !from || prefersReducedMotion() || typeof element.animate !== 'function')
             return;
         widthAnimation?.cancel();
-        const to = element.getBoundingClientRect().width;
+        const to = element.offsetWidth;
         if (!to || Math.abs(to - from) < 1) return;
         widthAnimation = element.animate([{ width: `${from}px` }, { width: `${to}px` }], {
-            duration: 220,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            duration: MOTION_DURATIONS.fast,
+            easing: MOTION_EASING_CSS.enter,
         });
     }
 
@@ -416,151 +417,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    [data-image-preview-toolbar] {
-        background: linear-gradient(to top, var(--color-image-preview-backdrop), transparent);
-    }
-
-    [data-image-preview-toolbar-surface] {
-        background: var(--color-image-preview-backdrop);
-        backdrop-filter: blur(var(--blur-image-preview));
-    }
-
-    [data-toolbar-icon-btn] {
-        display: flex;
-        width: calc(var(--spacing) * 7);
-        height: calc(var(--spacing) * 7);
-        align-items: center;
-        justify-content: center;
-        border-radius: var(--radius-full);
-        color: color-mix(in srgb, var(--color-text-inverse) 85%, transparent);
-        cursor: pointer;
-        transition:
-            background-color var(--duration-quick) var(--ease-smooth-out),
-            color var(--duration-quick) var(--ease-smooth-out),
-            opacity var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    [data-toolbar-icon-btn]:hover:not(:disabled) {
-        background-color: color-mix(in srgb, var(--color-text-inverse) 15%, transparent);
-        color: var(--color-text-inverse);
-    }
-
-    [data-toolbar-icon-btn][aria-pressed='true'] {
-        background-color: var(--color-text-inverse);
-        color: var(--color-text-primary);
-    }
-
-    [data-toolbar-icon-btn][aria-pressed='true']:hover:not(:disabled) {
-        background-color: var(--color-text-inverse);
-        color: var(--color-text-primary);
-    }
-
-    [data-toolbar-icon-btn]:disabled {
-        opacity: 0.35;
-        cursor: default;
-    }
-
-    [data-toolbar-confirm-btn] {
-        display: flex;
-        width: calc(var(--spacing) * 7);
-        height: calc(var(--spacing) * 7);
-        align-items: center;
-        justify-content: center;
-        border-radius: var(--radius-full);
-        background-color: var(--color-text-inverse);
-        color: var(--color-text-primary);
-        cursor: pointer;
-        transition:
-            background-color var(--duration-quick) var(--ease-smooth-out),
-            color var(--duration-quick) var(--ease-smooth-out),
-            opacity var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    [data-toolbar-confirm-btn]:hover:not(:disabled) {
-        background-color: color-mix(in srgb, var(--color-text-inverse) 90%, transparent);
-    }
-
-    [data-toolbar-confirm-btn]:disabled {
-        background-color: color-mix(in srgb, var(--color-text-inverse) 15%, transparent);
-        color: color-mix(in srgb, var(--color-text-inverse) 35%, transparent);
-        cursor: default;
-    }
-
-    [data-toolbar-color-dot] {
-        width: calc(var(--spacing) * 3.5);
-        height: calc(var(--spacing) * 3.5);
-        border-radius: var(--radius-full);
-        cursor: pointer;
-        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
-        transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    [data-toolbar-color-dot][aria-pressed='true'] {
-        box-shadow:
-            0 0 0 1.5px var(--color-image-preview-backdrop),
-            0 0 0 3px var(--color-text-inverse);
-    }
-
-    [data-region-brush] {
-        height: calc(var(--spacing) * 4);
-        appearance: none;
-        background: transparent;
-        cursor: pointer;
-    }
-
-    [data-region-brush]::-webkit-slider-runnable-track {
-        height: calc(var(--spacing) * 0.75);
-        border-radius: var(--radius-full);
-        background: linear-gradient(
-            to right,
-            var(--color-text-inverse) var(--brush-progress),
-            color-mix(in srgb, var(--color-text-inverse) 25%, transparent) var(--brush-progress)
-        );
-    }
-
-    [data-region-brush]::-webkit-slider-thumb {
-        width: calc(var(--spacing) * 3);
-        height: calc(var(--spacing) * 3);
-        margin-top: calc(var(--spacing) * -1.125);
-        appearance: none;
-        border-radius: var(--radius-full);
-        background: var(--color-text-inverse);
-        box-shadow: var(--shadow-floating-control);
-    }
-
-    [data-region-brush]:focus-visible {
-        outline: 2px solid var(--color-focus);
-        outline-offset: 2px;
-    }
-
-    .toolbar-tools-enter-active,
-    .toolbar-tools-leave-active {
-        transition:
-            opacity var(--duration-quick) var(--ease-smooth-out),
-            transform var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    .toolbar-tools-enter-from {
-        opacity: 0;
-        transform: scale(0.96);
-    }
-
-    .toolbar-tools-leave-to {
-        opacity: 0;
-        transform: scale(0.96);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .toolbar-tools-enter-active,
-        .toolbar-tools-leave-active {
-            transition: none;
-        }
-    }
-
-    :global(:root[data-reduced-motion]) .toolbar-tools-enter-active,
-    :global(:root[data-reduced-motion]) .toolbar-tools-leave-active {
-        transition: none;
-    }
-</style>

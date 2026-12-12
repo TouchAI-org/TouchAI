@@ -163,6 +163,9 @@ async function readTooltipLayout(markerSelector = userMarkerSelector) {
                 color: markerStyle.textDecorationColor,
                 style: markerStyle.textDecorationStyle,
             },
+            hairlineToken: Number.parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue('--stroke-hairline')
+            ),
             marker: {
                 cursor: markerStyle.cursor,
                 outlineStyle: markerStyle.outlineStyle,
@@ -215,8 +218,9 @@ function assertTooltipFits(layout) {
         'Some preview text does not use the product serif font.'
     );
     assertVisible(
-        layout.underline.thickness > 0 && layout.underline.thickness < 1,
-        'The annotation underline is not a hairline.'
+        layout.underline.thickness > 0 &&
+            Math.abs(layout.underline.thickness - layout.hairlineToken) < 0.01,
+        `The annotation underline is not a hairline: ${layout.underline.thickness}px against the ${layout.hairlineToken}px token.`
     );
     assertVisible(
         tooltip.top >= toolbar.bottom && tooltip.bottom <= composer.top,
@@ -483,7 +487,7 @@ describe('given a real protected request in the desktop conversation', () => {
     });
 
     it('user receives the restored reply then its underline shows the same sent placeholder in both languages and window widths', async () => {
-        const selector = '.assistant-message-parts [data-testid="privacy-protected-text"]';
+        const selector = '[data-message-part] [data-testid="privacy-protected-text"]';
         const reply = await browser.$(selector);
         await reply.waitForDisplayed();
         assertVisible(

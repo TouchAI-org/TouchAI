@@ -129,17 +129,27 @@ describe('user reviews a usage ranking', () => {
         );
     });
 
-    it('user is told the ranking is empty instead of seeing an empty box', () => {
+    it('user given an empty ranking when the period finishes loading then sees no ranking section or empty message', async () => {
         const wrapper = mountRanking({ items: [] });
 
-        expect(wrapper.text()).toContain('暂无数据');
+        expect(wrapper.find('section').exists()).toBe(false);
+        expect(wrapper.text()).toBe('');
+        await wrapper.setProps({ items });
+        expect(wrapper.findAll('[data-testid="settings-usage-ranking-row"]')).toHaveLength(2);
+        await wrapper.setProps({ items: [] });
+        expect(wrapper.find('section').exists()).toBe(false);
+    });
+
+    it('user given ranked requests with zero cost when choosing cost then keeps the ranking visible', () => {
+        const wrapper = mountRanking({ metric: 'cost', items: [item({ costMicros: 0 })] });
+        expect(wrapper.findAll('[data-testid="settings-usage-ranking-row"]')).toHaveLength(1);
     });
 
     it('user sees a skeleton instead of an empty state while the ranking is loading', () => {
         const wrapper = mountRanking({ items: [], loading: true });
 
         expect(wrapper.text()).not.toContain('暂无数据');
-        expect(wrapper.html()).toContain('animate-pulse');
+        expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true);
     });
 
     it('user gets session context without a redundant tooltip on the visible ranking row', () => {

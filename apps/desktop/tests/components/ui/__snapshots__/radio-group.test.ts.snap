@@ -21,7 +21,7 @@ exports[`given a set of mutually exclusive choices > user chooses an inline rang
   "hover:bg-surface-neutral",
   "px-1.5",
   "py-0.5",
-  "rounded-xs",
+  "rounded-badge",
   "shrink-0",
   "text-text-primary",
   "text-xs",

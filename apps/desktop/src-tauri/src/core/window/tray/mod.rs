@@ -13,6 +13,11 @@ use tauri::{
 };
 
 const TRAY_MENU_ROUTE: &str = "#/tray-menu";
+const TRAY_MENU_CONTENT_WIDTH: f64 = 140.0;
+const TRAY_MENU_CONTENT_HEIGHT: f64 = 134.0;
+const TRAY_MENU_GUTTER: f64 = crate::core::window::WINDOW_SHADOW_GUTTER;
+const TRAY_MENU_WIDTH: f64 = TRAY_MENU_CONTENT_WIDTH + TRAY_MENU_GUTTER * 2.0;
+const TRAY_MENU_HEIGHT: f64 = TRAY_MENU_CONTENT_HEIGHT + TRAY_MENU_GUTTER * 2.0;
 /// Label of the tray menu window; shared with the analytics entry classification.
 pub(crate) const TRAY_MENU_WINDOW_LABEL: &str = "tray-menu";
 const TRAY_ID: &str = "touchai-main";
@@ -191,9 +196,10 @@ pub fn preload_tray_menu<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn s
         TRAY_MENU_WINDOW_LABEL,
         WebviewUrl::App(TRAY_MENU_ROUTE.parse().unwrap()),
     )
-    .inner_size(140.0, 134.0)
+    .inner_size(TRAY_MENU_WIDTH, TRAY_MENU_HEIGHT)
     .resizable(false)
     .decorations(false)
+    .shadow(false)
     .transparent(true)
     .always_on_top(true)
     .skip_taskbar(true)
@@ -206,6 +212,8 @@ pub fn preload_tray_menu<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn s
 
     let window = builder.build()?;
 
+    crate::core::window::rounded_corners::apply_window_corner_style(&window)
+        .map_err(std::io::Error::other)?;
     crate::core::window::webview_defaults::apply_webview_runtime_defaults(&window)
         .map_err(std::io::Error::other)?;
 
@@ -273,9 +281,6 @@ fn show_tray_menu<R: Runtime>(
     app: &AppHandle<R>,
     click_position: PhysicalPosition<f64>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let menu_width = 140.0;
-    let menu_height = 134.0;
-
     let window = match app.get_webview_window(TRAY_MENU_WINDOW_LABEL) {
         Some(window) => window,
         None => {
@@ -289,26 +294,19 @@ fn show_tray_menu<R: Runtime>(
     let logical_x = click_position.x / scale_factor;
     let logical_y = click_position.y / scale_factor;
 
-    let (x, y) = if let Ok(Some(monitor)) = window.current_monitor() {
+    let monitor_size = if let Ok(Some(monitor)) = window.current_monitor() {
         let screen_size = monitor.size();
-        let logical_screen_width = screen_size.width as f64 / scale_factor;
-        let logical_screen_height = screen_size.height as f64 / scale_factor;
-
-        let x = (logical_x - menu_width)
-            .max(10.0)
-            .min(logical_screen_width - menu_width - 10.0);
-        let y = (logical_y - menu_height)
-            .max(10.0)
-            .min(logical_screen_height - menu_height - 10.0);
-
-        (x, y)
+        Some((
+            screen_size.width as f64 / scale_factor,
+            screen_size.height as f64 / scale_factor,
+        ))
     } else {
-        let x = (logical_x - menu_width).max(10.0);
-        let y = (logical_y - menu_height).max(10.0);
-        (x, y)
+        None
     };
+    let (x, y) = tray_menu_position(logical_x, logical_y, monitor_size);
 
     window.set_position(tauri::Position::Logical(tauri::LogicalPosition { x, y }))?;
+    crate::core::window::rounded_corners::sync_window_corner_style(&window)?;
     if crate::core::window::webview_recovery::defer_show_if_recovering(
         &window,
         crate::core::window::webview_recovery::ShowIntent::Focus,
@@ -321,9 +319,47 @@ fn show_tray_menu<R: Runtime>(
     Ok(())
 }
 
+fn tray_menu_position(x: f64, y: f64, monitor_size: Option<(f64, f64)>) -> (f64, f64) {
+    // Anchor the visible menu to the click, not the transparent shadow envelope.
+    let left = (x - TRAY_MENU_CONTENT_WIDTH - TRAY_MENU_GUTTER).max(10.0);
+    let top = (y - TRAY_MENU_CONTENT_HEIGHT - TRAY_MENU_GUTTER).max(10.0);
+    match monitor_size {
+        Some((width, height)) => (
+            left.min(width - TRAY_MENU_WIDTH - 10.0),
+            top.min(height - TRAY_MENU_HEIGHT - 10.0),
+        ),
+        None => (left, top),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{load_tray_icon, tray_icon_bytes, TrayStatusIndicator};
+
+    #[test]
+    fn user_given_a_tray_click_when_opening_then_the_visible_menu_stays_anchored_with_room_for_its_shadow(
+    ) {
+        use super::{
+            tray_menu_position, TRAY_MENU_CONTENT_HEIGHT, TRAY_MENU_CONTENT_WIDTH, TRAY_MENU_GUTTER,
+        };
+        let (x, y) = tray_menu_position(1000.0, 700.0, Some((1920.0, 1080.0)));
+        assert_eq!(x + TRAY_MENU_GUTTER + TRAY_MENU_CONTENT_WIDTH, 1000.0);
+        assert_eq!(y + TRAY_MENU_GUTTER + TRAY_MENU_CONTENT_HEIGHT, 700.0);
+        assert_eq!(tray_menu_position(1000.0, 700.0, None), (x, y));
+    }
+
+    #[test]
+    fn user_given_a_tray_click_near_the_screen_edge_when_opening_then_the_entire_shadow_envelope_stays_on_screen(
+    ) {
+        use super::{tray_menu_position, TRAY_MENU_HEIGHT, TRAY_MENU_WIDTH};
+        assert_eq!(
+            tray_menu_position(0.0, 0.0, Some((1920.0, 1080.0))),
+            (10.0, 10.0)
+        );
+        let (x, y) = tray_menu_position(1920.0, 1080.0, Some((1920.0, 1080.0)));
+        assert_eq!(x + TRAY_MENU_WIDTH, 1910.0);
+        assert_eq!(y + TRAY_MENU_HEIGHT, 1070.0);
+    }
 
     #[test]
     fn tray_icon_bytes_switch_with_status() {

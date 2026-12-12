@@ -1,20 +1,18 @@
+// Copyright (c) 2026. 千诚. Licensed under GPL v3
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * The alert helpers are called from places that have no component instance (services, error
- * handlers, the bootstrap code), so they have to mount their own host. Getting this wrong means
- * a toast that never appears, or a second host appended on every call.
- *
- * Forwarding each level to the host is already covered against the real component in
- * tests/components/alertMessage.test.ts, so this file only guards the host lifecycle.
- */
-const { mountMock } = vi.hoisted(() => ({
-    mountMock: vi.fn(() => ({
-        success: vi.fn(),
-        error: vi.fn(),
-        warning: vi.fn(),
-        info: vi.fn(),
-    })),
+const { mountMock, toastMock } = vi.hoisted(() => ({
+    mountMock: vi.fn(),
+    toastMock: {
+        success: vi.fn(() => 'id-success'),
+        error: vi.fn(() => 'id-error'),
+        warning: vi.fn(() => 'id-warning'),
+        info: vi.fn(() => 'id-info'),
+        loading: vi.fn(() => 'id-loading'),
+        message: vi.fn(() => 'id-undo'),
+        dismiss: vi.fn(),
+    },
 }));
 
 vi.mock('vue', async () => {
@@ -25,15 +23,18 @@ vi.mock('vue', async () => {
     };
 });
 
-vi.mock('@components/AlertMessage.vue', () => ({ default: { name: 'AlertMessage' } }));
+vi.mock('vue-sonner', () => ({ toast: toastMock }));
+
+vi.mock('@components/ui/sonner', () => ({ Sonner: { name: 'UiSonner' } }));
 
 let useAlert: typeof import('@/composables/useAlert').useAlert;
+let claimSonnerHost: typeof import('@components/ui/sonner/hostRegistry').claimSonnerHost;
+let releaseSonnerHost: typeof import('@components/ui/sonner/hostRegistry').releaseSonnerHost;
 
 beforeEach(async () => {
-    // The host is a module-level singleton, so each test needs a fresh module registry or the
-    // first test's mount leaks into the rest.
     vi.resetModules();
     ({ useAlert } = await import('@/composables/useAlert'));
+    ({ claimSonnerHost, releaseSonnerHost } = await import('@components/ui/sonner/hostRegistry'));
 });
 
 afterEach(() => {
@@ -42,33 +43,64 @@ afterEach(() => {
 });
 
 describe('user gets an alert from code that has no component', () => {
-    it('user gets the alert host mounted on the page', () => {
-        useAlert();
-
-        // The host is what makes a toast visible at all.
-        expect(document.getElementById('alert-container')).not.toBeNull();
-        expect(mountMock).toHaveBeenCalled();
-    });
-
-    it('user gets the alert text and duration they passed reaching the host', () => {
+    it('user gets a fallback toast host mounted once when no root Sonner is present', () => {
         const alert = useAlert();
-        const instance = mountMock.mock.results[0]!.value as Record<
-            string,
-            ReturnType<typeof vi.fn>
-        >;
-
         alert.error('Could not save', 5_000);
+        alert.success('Saved');
 
-        // The message and the dwell time are what the user actually experiences.
-        expect(instance.error).toHaveBeenCalledWith('Could not save', 5_000);
+        expect(document.querySelectorAll('#alert-container')).toHaveLength(1);
+        expect(mountMock).toHaveBeenCalledTimes(1);
+        expect(toastMock.error).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                duration: 5_000,
+                componentProps: { message: 'Could not save' },
+            })
+        );
     });
 
-    it('user gets one host however many times alerts are used', () => {
-        useAlert();
-        useAlert();
+    it('user shares the existing root Sonner host without mounting a duplicate container', () => {
+        const rootOwner = Symbol('root');
+        claimSonnerHost(rootOwner);
 
-        // A second mount would stack duplicate toasts on top of each other.
-        expect(mountMock).toHaveBeenCalledTimes(1);
-        expect(document.querySelectorAll('#alert-container')).toHaveLength(1);
+        try {
+            const alert = useAlert();
+            alert.success('Saved');
+
+            expect(document.getElementById('alert-container')).toBeNull();
+            expect(mountMock).not.toHaveBeenCalled();
+            expect(toastMock.success).toHaveBeenCalledTimes(1);
+        } finally {
+            releaseSonnerHost(rootOwner);
+        }
+    });
+
+    it('user triggers an undo toast and maps raw errors into concise user categories', () => {
+        const alert = useAlert();
+        const onUndo = vi.fn();
+
+        alert.undo('Deleted item', onUndo, 5_000, 'Undo');
+        expect(toastMock.message).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                duration: 5_000,
+                componentProps: expect.objectContaining({
+                    message: 'Deleted item',
+                    actionLabel: 'Undo',
+                    onAction: onUndo,
+                    countdownMs: 5_000,
+                }),
+            })
+        );
+
+        alert.errorFrom(new Error('getaddrinfo ENOTFOUND example.com'), {
+            network: 'Connection lost',
+        });
+        expect(toastMock.error).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                componentProps: { message: 'Connection lost' },
+            })
+        );
     });
 });

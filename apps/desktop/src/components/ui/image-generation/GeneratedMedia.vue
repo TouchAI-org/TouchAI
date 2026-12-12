@@ -46,6 +46,7 @@
         :aria-label="t('imagePreview.open', { name })"
         aria-haspopup="dialog"
         data-focus-managed
+        data-generated-media-button
         class="block size-full cursor-zoom-in outline-none"
         @click.stop="open"
     >
@@ -61,9 +62,3 @@
         />
     </button>
 </template>
-
-<style scoped>
-    button:focus-visible {
-        filter: brightness(var(--brightness-focus-image));
-    }
-</style>

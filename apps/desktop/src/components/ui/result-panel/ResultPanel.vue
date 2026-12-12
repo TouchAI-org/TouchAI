@@ -5,11 +5,7 @@
         data-slot="result-panel"
         class="flex min-h-0 w-full flex-col justify-end overflow-hidden font-serif"
         :class="
-            floating
-                ? joined
-                    ? 'composer-panel py-2'
-                    : 'floating-card py-2'
-                : 'mt-1.5 flex-1 pt-1'
+            floating ? (joined ? 'composer-panel py-2' : 'floating-card py-2') : 'flex-1 pt-2.5'
         "
         :style="{
             height:
@@ -54,14 +50,13 @@
             @wheel="handleWheel"
             @click.self="emit('blankClick')"
         >
-            <div
+            <EmptyState
                 v-if="state"
-                :role="state.kind === 'error' ? 'alert' : 'status'"
-                class="flex min-h-12 w-full shrink-0 items-center justify-center px-3 text-center text-sm"
-                :class="state.kind === 'error' ? 'text-text-danger' : 'text-text-tertiary'"
-            >
-                {{ state.message }}
-            </div>
+                :type="state.kind === 'error' ? 'error' : 'empty'"
+                size="inline"
+                :title="state.message"
+                class="w-full"
+            />
             <slot v-else />
         </div>
         <div
@@ -93,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+    import { EmptyState } from '@components/ui/empty-state';
     import { useMotion } from '@composables/useMotion';
     import { useScrollFade } from '@composables/useScrollFade';
     import { animate } from 'motion-v';

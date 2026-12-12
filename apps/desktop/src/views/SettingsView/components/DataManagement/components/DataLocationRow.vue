@@ -194,7 +194,7 @@
             @blur="move"
         />
         <template v-if="pending">
-            <Button variant="outline-neutral" :disabled="disabled" @click="cancel">
+            <Button variant="outline" :disabled="disabled" @click="cancel">
                 {{ t('common.cancel') }}
             </Button>
             <Button variant="strong" :disabled="disabled" @click="restart">

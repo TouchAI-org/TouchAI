@@ -65,7 +65,7 @@
                 return;
             }
             const measure = () => {
-                labelWidth.set(element.getBoundingClientRect().width);
+                labelWidth.set(element.offsetWidth);
                 labelInset.set(
                     Number.parseFloat(getComputedStyle(element).paddingInlineStart) || 0
                 );
@@ -166,22 +166,3 @@
         </motion.span>
     </Button>
 </template>
-
-<style scoped>
-    [data-shortcut-overlay] {
-        color: var(--shortcut-overlay-foreground, var(--color-text-inverse));
-        transition:
-            color var(--shortcut-overlay-color-duration, var(--duration-quick))
-                var(--ease-smooth-out),
-            background-color var(--duration-quick) var(--ease-smooth-out),
-            opacity var(--duration-quick) var(--ease-smooth-out),
-            scale var(--duration-quick) var(--ease-smooth-out);
-    }
-
-    [data-shortcut-overlay]:is([aria-expanded='true'], [aria-pressed='true'], :focus-visible) {
-        color: var(
-            --shortcut-overlay-active-foreground,
-            var(--shortcut-overlay-foreground, var(--color-text-inverse))
-        );
-    }
-</style>

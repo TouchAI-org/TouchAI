@@ -1,192 +1,102 @@
 # Design system
 
-Owner page for the desktop app's visual language. Read this before changing tokens,
-primitives, or view-layer styling.
+Operational handbook for the desktop app's visual language and automated drift guards. All authoritative values (colors, typography, spacing, shadows, hairlines, Z-index, motion tokens, error channels, and microcopy) live in [DESIGN.md](../../DESIGN.md) — do not duplicate numerical tables here.
 
-- [Layers](#layers)
-- [Token rules](#token-rules)
-- [Primitive rules](#primitive-rules)
+- [Mandatory engineering rules](#mandatory-engineering-rules)
+- [Token layers](#token-layers)
 - [Changing things](#changing-things)
 - [Motion preferences](#motion-preferences)
-- [Guards](#guards)
-- [Visual regression](#visual-regression)
-- [Baseline fidelity](#baseline-fidelity)
-- [Not covered](#not-covered)
+- [Automated guards and commands](#automated-guards-and-commands)
+- [Visual regression and baseline fidelity](#visual-regression-and-baseline-fidelity)
 - [Where things live](#where-things-live)
 
-## Layers
+## Mandatory engineering rules
 
-Three token layers, each with one job. A value belongs to exactly one of them.
+Every new feature, refactor, or fix that touches UI must obey all four rules:
+
+1. **Reuse first.** Before writing markup or styles, inspect `apps/desktop/src/components/ui/` and shared patterns. If an existing primitive covers the need — or can cover it with a clean orthogonal `variant` or `prop` — reuse or extend it. Never hand-roll raw `<button>`, `<input>`, `<select>`, `<kbd>`, or `<table>` elements in views.
+2. **Extract reusable primitives.** If no primitive fits and the pattern has reuse value (`>= 2` call sites or cross-view utility), abstract it into a design-system-compliant shared component first (zero root margins, semantic tokens only, hairline borders, Whisper Shadow, `useMotion()` integration, full accessibility), then consume it from views. Never copy-paste per-page one-off styling.
+3. **Zero rogue styling.** Follow [DESIGN.md](../../DESIGN.md) strictly. Never create standalone `.css` files under `apps/desktop/src/views/`, never introduce new `<style scoped>` blocks or expand grandfathered ones, never use any of the 22 Tailwind default palette color families or arbitrary class values, never use legacy/arbitrary border-radius utilities (`rounded-sm`/`md`/`lg`/`xl`/`2xl`/`3xl` or `rounded-[...]`) instead of the height- and role-locked radius ladder (`rounded-badge` 6px, `rounded-control-sm` 8px, `rounded-control` 10px, `rounded-card` 12px, `rounded-panel` 16px, `rounded-window` 20px), and never add `!m-*` / `!p-*` overrides.
+4. **Controlled error channels and minimal copy.** Never render standalone error text lines (especially red text) beside or under controls. Route errors only through the four channels in [DESIGN.md § 4](../../DESIGN.md#4-controlled-error-channels-six-flexible-categories-and-minimal-copy): (1) in-place monochrome button shake + warm charcoal `Retry`, (2) inset hairline + trailing 14px icon Tooltip (`2A`), (3) top-center matte warm-paper Sonner (`useAlert()`), or (4) `EmptyState(error)` / verb-only `AlertDialog`. Keep raw technical details (DNS, timeout, TLS, HTTP 5xx, Rust/SQLite stacks) strictly in logs; pick concise, context-appropriate copy within the six error categories. Prefer icons and single words over phrases or sentences.
+
+## Token layers
+
+Three token layers, each with one owner:
 
 | Layer | File | Contains | May reference |
 | --- | --- | --- | --- |
-| Primitive | `apps/desktop/src/styles/tokens/primitive.css` | Raw palettes, type scale, radii, font families | Nothing |
-| Semantic | `apps/desktop/src/styles/tokens/semantic.css` | Roles: canvas, surface, text, border, interactive | Primitives |
-| Component | component scope or `:root` | Button/Settings/Markdown/Widget specifics | Semantics |
+| Primitive | `apps/desktop/src/styles/tokens/primitive.css` | Raw palettes, type scale, radii, spacing, shadows, fonts | Nothing |
+| Semantic | `apps/desktop/src/styles/tokens/semantic.css` | Surface, ink, border, status, z-index, and widget roles (plus dark override layer) | Primitives |
+| Component | `:root` or primitive scope | Component-specific aliases read as `bg-(--token)` | Semantics |
 
-**Components read semantic tokens, never a ramp step.** `bg-surface-sunken` survives a
-palette change; `bg-[#f0f0ef]` and `bg-primary-500` do not.
-
-Primitive and semantic tokens must be declared inside `@theme`; Tailwind v4 only
-generates utilities for custom properties declared there. Component tokens live in
-`:root` and are read as `bg-(--button-bg)` so they do not pollute the utility namespace.
-
-## Token rules
-
-- **One role, one name.** `danger` is the only danger role; `error` and `destructive`
-  are legacy.
-- **Ramps stay continuous.** Add a missing step instead of skipping one.
-- **No arbitrary values in class names.** `bg-[#…]`, `text-[Npx]`, `rounded-[…]`,
-  `p-[…]` and `z-[…]` are drift. If a value is genuinely missing, add a token.
-- **Never override a Tailwind default with a different meaning.** `--radius-sm/md/lg`
-  are deliberately 8/10/12px because many call sites depend on them; changing one
-  moves every screen.
-
-## Primitive rules
-
-`apps/desktop/src/components/ui/` is the primitive layer. Check whether an existing
-variant can be extended before hand-rolling markup.
-
-- **Prefer extending over forking.** A new `cva` variant is almost always cheaper than
-  a new component.
-- **A primitive owns its own appearance.** A call site passing `class=` to make a
-  primitive look right means a variant is missing.
-- **Primitives consume tokens.** No hard-coded palette classes.
-- **Class snapshots are the contract.** They live under
-  `apps/desktop/tests/components/ui/`; a snapshot change is a visual change.
+- Components consume semantic tokens, never ramp steps or literals.
+- Container-aware choice groups need an allocated parent width. Use an existing fixed control-column variant when placing them in `SettingsRow`; an intrinsic `auto` track cannot derive its width from an inline-size query container. Verify the assembled row at both narrow and desktop widths.
+- Decorative edges share `--color-hairline` and the DPI-aware `.hairline` utilities. Check both the visibility floor and the strength ceiling on the actual surface; a barely painted edge is not automatically a better hairline. L1/L2 shadows already include their contour: do not add a painted border or second ring to those surfaces. Model and session popovers use L2 elevation without native-window rims; their rows communicate selection through the shared fill only. See [DESIGN.md § 5.4](../../DESIGN.md#54-multi-dpi-hairline-border-family).
+- Notification animation clipping must include the outer contour and shadow while staying below the titlebar. Inspect screenshot pixels outside the toast's box; computed shadow values alone cannot prove the edge survived clipping.
+- Scrollable lists reuse `useScrollFade` on their scroll viewport. Keep the frame, shadow, search header and fixed actions outside the mask; verify both ends and a filtered list that no longer overflows.
+- Primitive and semantic utility tokens live inside `@theme` so Tailwind v4 generates utilities; non-utility widget aliases stay outside `@theme`.
+- `apps/desktop/src/lib/designTokens.generated.ts` is generated from `tokens/*.css` via `pnpm design:sync` and consumed by `cn()` in `apps/desktop/src/lib/utils.ts`. Never hand-edit the generated token list.
 
 ## Changing things
 
-Every change declares its visual scope in the PR template.
+Every PR touching styles or primitives declares its visual scope in the PR template:
 
 | Scope | Meaning | Requirement |
 | --- | --- | --- |
-| `none` | Class output is byte-identical | Class snapshot diff empty and visual baselines unchanged |
-| `additive` | New variant or token, existing output unchanged | Snapshot diff has only `+` lines |
-| `breaking` | Any existing class output or token value changes | Call-site inventory, before/after screenshots, reviewer sign-off |
+| `none` | Rendered class output and token values are byte-identical | Class snapshot diff empty; visual baselines unchanged |
+| `additive` | New token, variant, or primitive; existing output unchanged | Snapshot diff has only `+` lines |
+| `breaking` | Existing token value or rendered class output changes | Call-site inventory, before/after evidence, reviewer sign-off |
 
-Adding a token is `additive`; changing a token's value is `breaking`, however small the
-number looks. Anything under `styles/` or `components/ui/` needs maintainer review via
-CODEOWNERS.
+Anything under `apps/desktop/src/styles/` or `apps/desktop/src/components/ui/` requires maintainer review via CODEOWNERS.
 
 ## Motion preferences
 
-`App.vue` owns one reactive motion policy per window. CSS reads
-`--motion-duration-scale`; JavaScript reads `useMotion().duration` or the shared
-transitions. System reduced motion takes precedence.
+`App.vue` owns one reactive motion policy per window (`reducedMotion = systemPrefersReduced || autoMotionPressure || userReducedSetting`). CSS reads `--motion-duration-scale` and `:root[data-reduced-motion]`; JavaScript reads `useMotion()` (including shared transitions and choreography helpers). Keep `MotionConfig` stable at mount so suppression and recovery occur without remounting elements. Never query `matchMedia('(prefers-reduced-motion)')` ad hoc in leaf components.
 
-Keep motion-v's mount-time `MotionConfig` stable: drive suppression and recovery
-through the shared reactive transitions, including layout, so elements recover without
-remounting.
+## Automated guards and commands
 
-## Guards
+The unified design verification engine lives under `tooling/design/` and enforces an `error / warn / grandfathered` ratchet: legacy debt frozen in `tooling/design/debt-baseline.json` and `apps/desktop/eslint-suppressions.json` may only shrink; any newly introduced violation exits with code `2`.
 
-`pnpm design:check` (an alias for `pnpm lint:check`) must pass. ESLint rejects
-arbitrary values, unknown utilities and palette utilities in templates, and the same
-drift written in `cva` definitions, variant maps and class constants.
+| Command | Purpose |
+| --- | --- |
+| `pnpm design:check` | Fast local and CI gate: runs Layer A (token/AA/shadow/z-index/Rust-gutter cross-check + `design:sync --check`) and Layer B (Vue/TS/CSS static AST ratchet checks). Supports `--changed` and `--json`. |
+| `pnpm design:doctor` | Prints the full machine-measured debt report (AA weakest pairs, `<style>` counts, raw primitives, standalone red error lines, suppressions, and i18n copy audit). Pass `--write-baseline` only when intentionally ratcheting debt downward. |
+| `pnpm design:sync` | Regenerates `apps/desktop/src/lib/designTokens.generated.ts` from `tokens/*.css`. CI runs `pnpm design:sync --check` in read-only mode. |
+| `pnpm design:prune` | Prunes stale ESLint suppressions in `apps/desktop/eslint-suppressions.json` after fixing legacy violations. Always prune before adding replacements in a suppressed file. |
+| `pnpm design:verify` | Runs `pnpm design:check` plus cross-platform design-system contract and runtime checks. |
+| `pnpm test:visual` | Runs Storybook + Playwright component visual regression (`apps/desktop/tests/visual/`). |
 
-Existing violations are held by count-based suppressions in
-`apps/desktop/eslint-suppressions.json`. After removing a violation, run
-`pnpm design:prune` before adding its replacement; a same-count swap inside one
-suppressed file is otherwise invisible. Treat a diff that touches a suppressed file as
-worth a closer read than the lint result.
+## Visual regression and baseline fidelity
 
-## Visual regression
+Two visual layers answer different questions:
 
-Two layers, because they answer different questions:
+- **Application (`pnpm test:e2e`)**: real Tauri app and backend (`apps/desktop/e2e-tests/__snapshots__/`). Update application baselines only via `gh workflow run e2e-smoke.yml --ref <branch> -f update_visual_baselines=true`.
+- **Component (`pnpm test:visual`)**: isolated Storybook + Playwright renders (`apps/desktop/tests/visual/__snapshots__/`).
 
-- **Application** (`pnpm test:e2e`, WebdriverIO + `@wdio/visual-service`) renders the
-  real Tauri app and backend. Baselines are committed in
-  `apps/desktop/e2e-tests/__snapshots__/`.
-- **Component** (`pnpm test:visual:components`, Storybook + Playwright) renders one
-  component at a time in headless Chromium. Stories live next to their component
-  (`src/**/*.stories.ts`); baselines live in
-  `apps/desktop/tests/visual/__snapshots__/`.
+Baseline fidelity invariants:
 
-Add a story when a component needs isolated coverage: a screen-level budget will not
-catch a small control that disappears or changes colour. Assert important small
-controls directly with a `data-testid` check.
-
-Baselines must stay deterministic: drive screens from fixtures rather than real data,
-set `en-US` through the E2E bridge before the first capture, and keep text visible
-instead of hiding glyphs.
-
-Update application baselines only through the workflow that gates the PR:
-
-```bash
-gh workflow run e2e-smoke.yml --ref <branch> -f update_visual_baselines=true
-gh run download <run-id> --name visual-baselines --dir /tmp/baselines
-```
-
-`pnpm test:e2e:visual:update` exists for local iteration, but do not commit output from
-a scaled machine. Component baselines are portable and may be updated locally with
-`pnpm test:visual:components:update`.
-
-## Baseline fidelity
-
-A baseline that renders a different typeface or viewport from the real app is not
-evidence.
-
-- **Font.** Baselines must paint the product face (Source Han Serif), not a system
-  fallback. Keep `src: url(…) format('woff2')`; the legacy `woff2-variations` alias and
-  the non-standard `format('woff2 supports variations')` both make engines drop the
-  rule. WebKitGTK also rejects this face above its decode limit, so keep the
-  `prepare_product_font_file` fallback that registers the decoded TTF under the same
-  family. Verify a face is registered *and* the painted Han outline matches a
-  reference built from the app's own bytes: `document.fonts.check()` alone returns
-  `true` for a failed face, and comparing against generic `serif` reads as a match
-  either way.
-- **Window size.** Settings baselines capture the real native window: 1120x700 visible
-  content plus a 24px transparent gutter per side. Keep
-  `SETTINGS_WINDOW_DEFAULT_SIZE` in sync with the Rust constants in
-  `src-tauri/src/core/window/settings/mod.rs`.
-- **Window chrome.** Floating top-level windows share one inset 1px stroke from
-  `--color-window-border`. Draw it as an inset `box-shadow` ring, not a `border`, so it
-  follows the radius without consuming layout. Maximized and fullscreen windows reset
-  ring, radius, gutter and shadow together. Keep `--spacing-window-gutter` in sync with
-  Rust's `WINDOW_SHADOW_GUTTER`.
-
-### The widget contract
-
-The `show-widget` tool asks the model to style generated HTML against a fixed set of
-variable names, documented in `apps/desktop/src/prompts/skills/widget/SKILL.md`.
-Those names live in the `Widget contract` block of `semantic.css`.
-
-This used to be a second design language. Twenty of the twenty-nine variables had no token
-behind them, so `runtimeConstants.ts` supplied hardcoded fallbacks: a neutral grey
-`#2c2c2a` where the app uses its warm brown `#4a4039`, an 8px radius where the app uses
-10px, and a third copy of the monospace stack. Widgets rendered through the fallback path
-did not match the interface they sat in, which is the opposite of what the prompt asks for
-("users shouldn't notice where TouchAI ends and your widget begins").
-
-`apps/desktop/tests/ci/design-widget-contract.test.ts` fails if a declared variable stops
-resolving to a token, or if a fallback value diverges from its token.
-
-## Not covered
-
-- Runtime styling in the `show-widget` renderer, which is generated from tokens at
-  runtime rather than compiled.
-- The `settings-*` and `t-*` classes live in `@layer components` and are whitelisted
-  from the unknown-utility rule; only visual regression can catch a change inside them.
-- Unknown utilities written in script class strings.
-- Native `<button>`, `<input>` and `<label>` are not banned yet.
+- **Font:** Keep `src: url(...) format('woff2')` and the WebKitGTK `prepare_product_font_file` TTF fallback so baselines always rasterize `TouchAI Source Han Serif SC`, never a system fallback.
+- **Native window geometry:** Keep CSS `--spacing-window-gutter` synchronized with Rust `WINDOW_SHADOW_GUTTER` (`apps/desktop/src-tauri/src/core/window/mod.rs`), and keep `SEARCH_WINDOW_VISUAL_OUTSET` / `SEARCH_WINDOW_TOP_INSET` synchronized with Rust `SEARCH_HOST_VISUAL_OUTSET_LOGICAL` / `SEARCH_HOST_TOP_INSET_PHYSICAL` (`search_host.rs`). Layer A checks these automatically.
+- **Tray boundary:** The tray reuses `window-frame` and the shared native gutter. Keep its visible menu anchored inside that envelope, clip hover fills to the CSS radius, and disable native shadow/rounding so the OS does not paint a second contour.
+- **Widget contract:** `apps/desktop/tests/ci/design-widget-contract.test.ts` and `tooling/design/` verify that every `show-widget` variable in `apps/desktop/src/components/widgets/runtimeConstants.ts` resolves to a live token with an identical fallback value.
 
 ## Where things live
 
-```
+```text
+DESIGN.md                                        single authoritative design specification
+tooling/design/
+  cli.mjs                                        pnpm design:check / doctor / sync / verify CLI
+  manifest.json                                  controlled class whitelist, CSS allowlist, exemptions
+  debt-baseline.json                             grandfathered ratchet counts (monotonic shrink)
 apps/desktop/src/styles/
-  tailwind.css          imports the token layers, holds @layer base and @layer components
-  tokens/primitive.css  raw values
-  tokens/semantic.css   roles
-  motion.css            duration/ease/scale tokens and t-* classes
-  markdown.css          markdown rendering surface
-
-apps/desktop/src/components/ui/   primitives, one directory per element
-apps/desktop/src/lib/utils.ts     cn(), configured so custom tokens merge correctly
-
-apps/desktop/eslint-suppressions.json    existing lint debt, managed by ESLint
-apps/desktop/e2e-tests/__snapshots__/    committed visual baselines
+  tailwind.css                                   imports tokens, @layer base and @layer components
+  tokens/primitive.css                           raw tokens
+  tokens/semantic.css                            semantic roles and dark override layer
+  motion.css                                     locked curves, durations, and t-* choreography
+  markdown.css                                   Markdown reading and Diff surface
+apps/desktop/src/components/ui/                  primitives (single source of truth)
+apps/desktop/src/lib/
+  utils.ts                                       cn() tailwind-merge wrapper
+  designTokens.generated.ts                      auto-generated from tokens/*.css via design:sync
+apps/desktop/eslint-suppressions.json            legacy ESLint suppressions (prune with design:prune)
 ```
-
-`cn()` uses `extendTailwindMerge` and knows the custom token names, so a call site can
-override a primitive with one of our tokens and win the merge.

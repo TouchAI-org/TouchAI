@@ -22,6 +22,8 @@
         <div
             ref="historyListRef"
             class="history-list popover-scrollport max-h-80 min-h-0 overflow-y-auto"
+            data-scroll-fade
+            :style="scrollFadeStyle"
         >
             <div
                 v-if="isWaitingForSearchResults"
@@ -152,6 +154,7 @@
     import { Highlight } from '@components/ui/highlight';
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
+    import { useScrollFade } from '@composables/useScrollFade';
     import type { ComponentPublicInstance } from 'vue';
     import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
@@ -205,6 +208,7 @@
         select: () => void;
     } | null>(null);
     const historyListRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(historyListRef);
     const highlightedSessionId = ref<number | null>(null);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
@@ -793,7 +797,7 @@
         border: 1.5px solid var(--color-status-running);
         border-right-color: transparent;
         border-radius: var(--radius-full);
-        animation: history-status-spin var(--motion-spinner-cycle) var(--ease-linear) infinite;
+        animation: t-spin-smooth var(--motion-spinner-cycle) var(--ease-linear) infinite;
     }
 
     .history-session-status-dot {
@@ -816,11 +820,5 @@
     .history-session-status-dot--failed {
         background: var(--color-status-danger);
         box-shadow: 0 0 0 3px var(--color-status-danger-surface);
-    }
-
-    @keyframes history-status-spin {
-        to {
-            transform: rotate(360deg);
-        }
     }
 </style>

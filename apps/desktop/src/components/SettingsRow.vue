@@ -93,7 +93,7 @@
     });
 
     const labelClasses = computed(() =>
-        cn('text-compact leading-6 font-normal text-neutral-900', props.labelClass)
+        cn('text-compact leading-6 font-normal text-text-heading', props.labelClass)
     );
 </script>
 
@@ -111,7 +111,7 @@
                 </component>
                 <div
                     v-if="description"
-                    :class="cn('mt-1 text-xs text-neutral-500', props.descriptionClass)"
+                    :class="cn('mt-1 text-xs text-text-tertiary', props.descriptionClass)"
                 >
                     {{ description }}
                 </div>

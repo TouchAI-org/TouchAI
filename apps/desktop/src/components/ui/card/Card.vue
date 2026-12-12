@@ -19,7 +19,7 @@
                 sunken: 'bg-card-sunken text-card-sunken-foreground',
                 ghost: 'bg-transparent',
                 overlay: 'bg-popover text-popover-foreground shadow-popover',
-                attachment: 'hairline bg-message-attachment shadow-attachment',
+                attachment: 'bg-message-attachment shadow-attachment',
             },
             padding: {
                 none: '',

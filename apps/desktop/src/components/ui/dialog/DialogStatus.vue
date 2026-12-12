@@ -33,7 +33,7 @@
 <template>
     <div class="flex min-w-0 flex-col items-center text-center">
         <div
-            class="mb-4 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text-heading"
+            class="mb-4 flex size-12 shrink-0 items-center justify-center rounded-card bg-surface-sunken text-text-heading"
             aria-hidden="true"
         >
             <Transition name="t-icon" mode="out-in">

@@ -10,7 +10,7 @@
             v-if="current && (current.kind === 'approval' || mappedQuestions.length > 0)"
             :key="current.id"
             data-testid="ask-user-panel"
-            class="ask-user-panel w-full"
+            class="w-full text-foreground"
             :class="floating ? 'overflow-hidden' : 'flex-shrink-0'"
             :initial="{ height: 0, opacity: 0 }"
             :animate="{ height: 'auto', opacity: 1 }"
@@ -44,8 +44,6 @@
 </template>
 
 <script setup lang="ts">
-    import './styles/tokens.css';
-
     import { useMotion } from '@composables/useMotion';
     import { AnimatePresence, motion } from 'motion-v';
     import { computed, onUnmounted, ref, watch } from 'vue';

@@ -28,178 +28,52 @@ jobs:
     changes:
         name: Classify PR changes
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         outputs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             desktop_changed: ${{ steps.classify.outputs.desktop_changed }}
         steps:
-            - id: classify
-              name: Detect docs-only pull requests
-              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+            # The classifier is repository code, so this job needs the repository. A sparse
+            # checkout keeps it to the two directories the classifier reads instead of the
+            # whole tree. The action and the module come from the same commit the workflow
+            # itself came from; on a `pull_request` that is the pull request, which is why
+            # the classification can never be trusted as an authorisation decision — it only
+            # decides which jobs run, and a pull request that weakens it still cannot produce
+            # the required contexts it skipped.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  script: |
-                      const fullClassification = () => {
-                        core.setOutput('docs_only', 'false');
-                        core.setOutput('desktop_changed', 'true');
-                      };
+                  sparse-checkout: |
+                      .github/actions
+                      tooling/ci
+                  sparse-checkout-cone-mode: false
+                  persist-credentials: false
 
-                      // merge_group must classify by base/head files; forcing desktop_changed=true
-                      // made every queued PR (including actions/labeler, dependabot.yml) run Windows E2E.
-                      if (
-                        context.eventName !== 'pull_request' &&
-                        context.eventName !== 'push' &&
-                        context.eventName !== 'merge_group'
-                      ) {
-                        fullClassification();
-                        return;
-                      }
-
-                      const releaseNotesPattern =
-                        /^apps\/desktop\/release-notes\/[^/]+\.json$/;
-                      const docsOnlyPatterns = [
-                        /^docs\//,
-                        /^[^/]+\.md$/,
-                        /^COPYING$/,
-                        /^\.github\/ISSUE_TEMPLATE\//,
-                        /^\.github\/dependabot\.yml$/,
-                        /^\.github\/labeler\.yml$/,
-                        /^\.github\/labels\.yml$/,
-                        /^\.github\/pull_request_template\.md$/,
-                        /^CLAUDE\.md$/,
-                        /^CODE_OF_CONDUCT\.md$/,
-                        /^CONTRIBUTING\.md$/,
-                        /^README\.en\.md$/,
-                        /^README\.md$/,
-                        /^SECURITY\.md$/,
-                        /^SUPPORT\.md$/,
-                        releaseNotesPattern,
-                      ];
-                      const desktopPatterns = [
-                        /^apps\/desktop\//,
-                        /^packages\//,
-                        /^package\.json$/,
-                        /^pnpm-lock\.yaml$/,
-                        /^pnpm-workspace\.yaml$/,
-                        /^\.cargo\//,
-                        /^Cargo\.toml$/,
-                        /^Cargo\.lock$/,
-                        /^rust-toolchain$/,
-                        /^rust-toolchain\.toml$/,
-                        /^\.github\/workflows\/e2e-smoke\.yml$/,
-                      ];
-
-                      let files = [];
-
-                      if (context.eventName === 'pull_request') {
-                        files = await github.paginate(github.rest.pulls.listFiles, {
-                          ...context.repo,
-                          pull_number: context.issue.number,
-                          per_page: 100,
-                        });
-                      } else if (context.eventName === 'push' || context.eventName === 'merge_group') {
-                        const before =
-                          context.eventName === 'merge_group'
-                            ? context.payload.merge_group?.base_sha
-                            : context.payload.before;
-                        const after =
-                          context.eventName === 'merge_group'
-                            ? context.payload.merge_group?.head_sha
-                            : context.payload.after;
-
-                        if (!before || !after || /^0+$/.test(before)) {
-                          fullClassification();
-                          return;
-                        }
-
-                        const comparison = await github.rest.repos.compareCommits({
-                          ...context.repo,
-                          base: before,
-                          head: after,
-                        });
-
-                        files = comparison.data.files ?? [];
-
-                        if (!Array.isArray(files) || files.length >= 300) {
-                          fullClassification();
-                          return;
-                        }
-                      }
-
-                      if (!Array.isArray(files) || files.length === 0) {
-                        fullClassification();
-                        return;
-                      }
-
-                      if (context.eventName === 'pull_request') {
-                        const expectedCount = context.payload.pull_request?.changed_files;
-
-                        if (
-                          files.length >= 3000 ||
-                          (Number.isInteger(expectedCount) && expectedCount !== files.length)
-                        ) {
-                          fullClassification();
-                          return;
-                        }
-                      }
-
-                      const validFilename = (value) =>
-                        typeof value === 'string' && value.trim().length > 0;
-                      const validFiles = files.every((file) => {
-                        if (file === null || typeof file !== 'object') {
-                          return false;
-                        }
-
-                        const hasPrevious = Object.prototype.hasOwnProperty.call(
-                          file,
-                          'previous_filename'
-                        );
-
-                        return (
-                          validFilename(file.filename) &&
-                          (!hasPrevious || validFilename(file.previous_filename)) &&
-                          (file.status !== 'renamed' || validFilename(file.previous_filename))
-                        );
-                      });
-
-                      if (!validFiles) {
-                        fullClassification();
-                        return;
-                      }
-
-                      const filenames = files.flatMap((file) =>
-                        file.previous_filename
-                          ? [file.filename, file.previous_filename]
-                          : [file.filename]
-                      );
-                      const docsOnly =
-                        filenames.every((filename) =>
-                          docsOnlyPatterns.some((pattern) => pattern.test(filename))
-                        );
-                      const desktopChanged =
-                        !docsOnly &&
-                        filenames.some((filename) =>
-                          desktopPatterns.some((pattern) => pattern.test(filename))
-                        );
-
-                      core.setOutput('docs_only', docsOnly ? 'true' : 'false');
-                      core.setOutput('desktop_changed', desktopChanged ? 'true' : 'false');
+            - id: classify
+              name: Classify changed files
+              uses: ./.github/actions/classify
+              with:
+                  domains: docs,desktop-e2e
 
             - name: Report classification
               run: |
                   echo "docs_only=${{ steps.classify.outputs.docs_only }}"
                   echo "desktop_changed=${{ steps.classify.outputs.desktop_changed }}"
 
-    desktop-e2e-smoke-windows:
-        name: Desktop E2E Smoke (Windows)
+    # The build and the execution were one job, so every execution path paid for the
+    # same compile and only one application instance could ever run. The binary is now
+    # produced once and the specs are split across three runners that all consume it.
+    # The suite does not run on a push to main: the merge queue entry is the commit that
+    # lands, and it already ran against this tree. `ci.yml` trims the same event.
+    desktop-e2e-build:
+        name: Desktop E2E Build
         needs: changes
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
         runs-on: windows-latest
+        timeout-minutes: 60
         env:
             TOUCHAI_CARGO_TARGET_DIR: apps/desktop/src-tauri/target/e2e
             TOUCHAI_E2E_CARGO_PROFILE: ci-check
             TOUCHAI_DISABLE_ANALYTICS: '1'
-            HAS_BOT_APP_CREDENTIALS: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_APP_PRIVATE_KEY != '' }}
-            # WebView2 150+ on GHA Windows needs explicit remote debugging for tauri-driver.
-            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222 --enable-features=msEdgeDevToolsWdpRemoteDebugging --disable-gpu --no-sandbox --disable-dev-shm-usage
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -221,6 +95,71 @@ jobs:
 
             - name: Install frontend dependencies
               run: pnpm install --frozen-lockfile
+
+            - name: Build desktop smoke app
+              env:
+                  CARGO_TARGET_DIR: ${{ github.workspace }}/${{ env.TOUCHAI_CARGO_TARGET_DIR }}
+                  TEMP: ${{ runner.temp }}
+                  TMP: ${{ runner.temp }}
+              run: pnpm tauri build --debug --no-bundle -- --profile ci-check
+
+            # Only the executable and the runtime DLLs beside it: the pdb, incremental and
+            # deps directories are hundreds of megabytes that a test runner never reads.
+            - name: Upload the built application
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: e2e-app
+                  path: |
+                      apps/desktop/src-tauri/target/e2e/ci-check/*.exe
+                      apps/desktop/src-tauri/target/e2e/ci-check/*.dll
+                  if-no-files-found: error
+                  include-hidden-files: true
+                  retention-days: 3
+
+    desktop-e2e-shard:
+        name: Desktop E2E Shard (${{ matrix.shard }}/3)
+        needs:
+            - changes
+            - desktop-e2e-build
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
+        runs-on: windows-latest
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3]
+        env:
+            TOUCHAI_CARGO_TARGET_DIR: apps/desktop/src-tauri/target/e2e
+            TOUCHAI_E2E_CARGO_PROFILE: ci-check
+            TOUCHAI_DISABLE_ANALYTICS: '1'
+            TOUCHAI_E2E_SHARD: ${{ matrix.shard }}/3
+            TOUCHAI_E2E_TIMINGS_FILE: ${{ github.workspace }}/e2e-results/e2e-shard-${{ matrix.shard }}-of-3.json
+            # WebView2 150+ on GHA Windows needs explicit remote debugging for tauri-driver.
+            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222 --enable-features=msEdgeDevToolsWdpRemoteDebugging --disable-gpu --no-sandbox --disable-dev-shm-usage
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+
+            - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+              with:
+                  node-version: 22
+                  package-manager-cache: false
+
+            - name: Install frontend dependencies
+              run: pnpm install --frozen-lockfile
+
+            # Only for the `cargo install tauri-driver` fallback: the runner image ships
+            # Rust, but a job that fails with "cargo: not found" on a driver update is
+            # worse than ten seconds of setup.
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+
+            - name: Download the built application
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: e2e-app
+                  path: apps/desktop/src-tauri/target/e2e/ci-check
 
             - name: Install tauri-driver
               shell: pwsh
@@ -273,13 +212,6 @@ jobs:
                   & $driverPath --version
                   "TOUCHAI_MSEDGEDRIVER_PATH=$driverPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-            - name: Build desktop smoke app
-              env:
-                  CARGO_TARGET_DIR: ${{ github.workspace }}/${{ env.TOUCHAI_CARGO_TARGET_DIR }}
-                  TEMP: ${{ runner.temp }}
-                  TMP: ${{ runner.temp }}
-              run: pnpm tauri build --debug --no-bundle -- --profile ci-check
-
             - name: Run desktop smoke tests
               id: tests
               if: ${{ !inputs.update_visual_baselines }}
@@ -296,12 +228,43 @@ jobs:
                   TOUCHAI_E2E_SKIP_BUILD: '1'
               run: pnpm --filter @touchai/desktop test:e2e:visual:update
 
+            # WDIO runs one reporter per worker, so each one wrote its own file. Fold them
+            # into the single result this shard uploads, whether the tests passed or not.
+            - name: Merge the shard timings
+              if: ${{ always() }}
+              run: node apps/desktop/e2e-tests/merge-timings.mjs "${{ env.TOUCHAI_E2E_TIMINGS_FILE }}"
+
+            # Every checkout carries the whole committed baseline tree, but this shard only
+            # regenerated its own specs. Uploading the whole tree would let a shard's stale
+            # copies overwrite another shard's fresh ones when the report job merges them.
+            - name: Stage the regenerated baselines
+              if: ${{ inputs.update_visual_baselines }}
+              shell: pwsh
+              run: |
+                  $root = 'apps/desktop/e2e-tests/__snapshots__'
+                  $stage = Join-Path $env:RUNNER_TEMP 'visual-baselines'
+
+                  Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+                  New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+                  $lines = @(git status --porcelain --untracked-files=all -- $root)
+
+                  foreach ($line in $lines) {
+                      $relative = $line.Substring(3).Trim('"')
+                      $source = Join-Path $env:GITHUB_WORKSPACE $relative
+                      if (Test-Path -LiteralPath $source) {
+                          Copy-Item -LiteralPath $source -Destination (Join-Path $stage (Split-Path $relative -Leaf))
+                      }
+                  }
+
+                  Write-Host "staged $($lines.Count) regenerated baseline(s)."
+
             # A failing comparison leaves the actual and diff images under
             # `.e2e-runtime/visual`, which is deleted with the runner. They have to reach
-            # the reviewer, so they are gathered here first. The service names all three
-            # images after the baseline, and a report needs them side by side, so each
-            # copy is renamed with the same `-expected` / `-actual` / `-diff` suffix the
-            # component layer uses — that is also the name the report looks up.
+            # the reviewer, so they are gathered here first. The report job merges the
+            # three shards, and the service names all three images after the baseline, so
+            # each copy is renamed with the same `-expected` / `-actual` / `-diff` suffix
+            # the component layer uses — that is also the name the report looks up.
             - name: Gather the diff images
               if: ${{ !cancelled() && !inputs.update_visual_baselines }}
               shell: pwsh
@@ -336,6 +299,122 @@ jobs:
 
                   Write-Host "collected $($diffs.Count) snapshot(s)."
 
+            # The gate reads these files rather than the job status alone, so a shard whose
+            # artifact never arrived is a failure even when the runner reported success.
+            - name: Upload the shard result
+              if: ${{ always() }}
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: e2e-shard-${{ matrix.shard }}
+                  path: e2e-results/e2e-shard-${{ matrix.shard }}-of-3.json
+                  if-no-files-found: error
+                  retention-days: 3
+
+            - name: Upload the visual diffs
+              if: ${{ failure() && !inputs.update_visual_baselines }}
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: e2e-visual-diffs-${{ matrix.shard }}
+                  path: ${{ runner.temp }}/visual-diffs/
+                  if-no-files-found: ignore
+                  retention-days: 3
+
+            # The report matches a diff to its baseline and actual image by the name the
+            # service wrote, so these are uploaded with their directory layout intact;
+            # the renamed copies above exist only so the report can publish them.
+            - name: Upload the comparison images
+              if: ${{ failure() && !inputs.update_visual_baselines }}
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: e2e-visual-run-${{ matrix.shard }}
+                  path: |
+                      .e2e-runtime/visual/diff
+                      .e2e-runtime/visual/actual
+                  if-no-files-found: ignore
+                  retention-days: 3
+
+            - name: Upload the regenerated baselines
+              if: ${{ inputs.update_visual_baselines }}
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: e2e-visual-baselines-${{ matrix.shard }}
+                  path: ${{ runner.temp }}/visual-baselines/
+                  if-no-files-found: ignore
+                  retention-days: 3
+
+    # The three shards each found their own differences, and a reviewer must read one
+    # report, not three that overwrite each other. Everything that used to happen inside
+    # the single execution job happens once here, over the merged artifacts.
+    desktop-e2e-report:
+        name: Desktop E2E Report
+        needs:
+            - changes
+            - desktop-e2e-build
+            - desktop-e2e-shard
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true' && github.event_name != 'push'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        env:
+            HAS_BOT_APP_CREDENTIALS: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_APP_PRIVATE_KEY != '' }}
+        steps:
+            - name: Verify every shard reported
+              env:
+                  BUILD_RESULT: ${{ needs['desktop-e2e-build'].result }}
+              run: |
+                  if [ "$BUILD_RESULT" != "success" ]; then
+                    echo "::error::The E2E build did not succeed (result: ${BUILD_RESULT:-missing})."
+                    exit 1
+                  fi
+
+            # The merge queue checks out the PR's merge commit; the baselines this job
+            # compares against must be the ones the branch actually carries.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  persist-credentials: false
+
+            - name: Download the shard results
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: e2e-shard-*
+                  merge-multiple: true
+                  path: e2e-results
+
+            - name: Verify every shard artifact
+              run: node .github/scripts/assert-e2e-shards.mjs e2e-results 3
+
+            - name: Download the visual diffs
+              if: ${{ !inputs.update_visual_baselines }}
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: e2e-visual-diffs-*
+                  merge-multiple: true
+                  path: ${{ runner.temp }}/visual-diffs
+
+            - name: Download the comparison images
+              if: ${{ !inputs.update_visual_baselines }}
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: e2e-visual-run-*
+                  merge-multiple: true
+                  path: ${{ runner.temp }}/visual
+
+            - name: Download the regenerated baselines
+              if: ${{ inputs.update_visual_baselines }}
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: e2e-visual-baselines-*
+                  merge-multiple: true
+                  path: visual-baselines
+
+            - name: Upload visual baselines
+              if: ${{ inputs.update_visual_baselines }}
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: visual-baselines
+                  path: visual-baselines/
+                  if-no-files-found: ignore
+
             # The same upload the component layer uses, for the same reasons: an artifact
             # needs authentication, so a markdown image pointing at it renders nothing,
             # and GitHub's attachment store is the one place that serves these publicly.
@@ -361,8 +440,8 @@ jobs:
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
                   VISUAL_SUMMARY_OUTPUT: ${{ runner.temp }}/visual-summary.md
                   VISUAL_EVIDENCE_URLS: ${{ runner.temp }}/visual-evidence.json
-                  VISUAL_TESTS_OUTCOME: ${{ steps.tests.outcome }}
-              run: node ./scripts/ci/visual-report.mjs --layer e2e --diff-dir "${{ github.workspace }}/.e2e-runtime/visual/diff" --baseline-dir "${{ github.workspace }}/apps/desktop/e2e-tests/__snapshots__" --actual-dir "${{ github.workspace }}/.e2e-runtime/visual/actual"
+                  VISUAL_TESTS_OUTCOME: ${{ needs['desktop-e2e-shard'].result }}
+              run: node ./scripts/ci/visual-report.mjs --layer e2e --diff-dir "${{ runner.temp }}/visual/diff" --baseline-dir "${{ github.workspace }}/apps/desktop/e2e-tests/__snapshots__" --actual-dir "${{ runner.temp }}/visual/actual"
 
             # Minted rather than derived from `GITHUB_TOKEN`, because the comment has to
             # be written by the App: the pull request's own token is read-only for fork
@@ -401,36 +480,35 @@ jobs:
                   SECTION_PATH: ${{ runner.temp }}/visual-summary.md
               run: node apps/desktop/scripts/ci/visual-comment.mjs
 
-            - name: Upload visual baselines
-              if: ${{ inputs.update_visual_baselines }}
+            - name: Upload the shard timings
+              if: ${{ always() && !inputs.update_visual_baselines }}
               uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
               with:
-                  name: visual-baselines
-                  path: apps/desktop/e2e-tests/__snapshots__/
-                  if-no-files-found: error
-
-            - name: Upload diff artifacts
-              if: ${{ failure() && !inputs.update_visual_baselines }}
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-              with:
-                  name: app-visual-diffs
-                  path: ${{ runner.temp }}/visual-diffs/
+                  name: e2e-shard-timings
+                  path: e2e-results/
                   if-no-files-found: ignore
+                  retention-days: 14
 
     e2e-required:
         name: E2E Required
         if: always()
         needs:
             - changes
-            - desktop-e2e-smoke-windows
+            - desktop-e2e-build
+            - desktop-e2e-shard
+            - desktop-e2e-report
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Verify required E2E jobs
               env:
+                  EVENT_NAME: ${{ github.event_name }}
                   DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
                   DESKTOP_CHANGED: ${{ needs.changes.outputs.desktop_changed }}
                   CHANGES_RESULT: ${{ needs.changes.result }}
-                  DESKTOP_E2E_RESULT: ${{ needs['desktop-e2e-smoke-windows'].result }}
+                  DESKTOP_E2E_BUILD_RESULT: ${{ needs['desktop-e2e-build'].result }}
+                  DESKTOP_E2E_SHARD_RESULT: ${{ needs['desktop-e2e-shard'].result }}
+                  DESKTOP_E2E_REPORT_RESULT: ${{ needs['desktop-e2e-report'].result }}
               run: |
                   if [ "$CHANGES_RESULT" = "success" ]; then
                     invalid=0
@@ -453,14 +531,21 @@ jobs:
 
                   required=("changes:$CHANGES_RESULT")
 
-                  if [ "$DOCS_ONLY" != "true" ] && [ "$DESKTOP_CHANGED" = "true" ]; then
-                    required+=("desktop-e2e-smoke-windows:$DESKTOP_E2E_RESULT")
+                  # A push to main does not run the suite: the merge queue entry already did,
+                  # and every job above is guarded by the same event check. Requiring them
+                  # here would turn every merged desktop change red on main.
+                  if [ "$EVENT_NAME" != "push" ] && [ "$DOCS_ONLY" != "true" ] && [ "$DESKTOP_CHANGED" = "true" ]; then
+                    required+=("desktop-e2e-build:$DESKTOP_E2E_BUILD_RESULT")
+                    required+=("desktop-e2e-shard:$DESKTOP_E2E_SHARD_RESULT")
+                    required+=("desktop-e2e-report:$DESKTOP_E2E_REPORT_RESULT")
                   fi
 
                   failed=0
                   observed=(
                     "changes:$CHANGES_RESULT"
-                    "desktop-e2e-smoke-windows:$DESKTOP_E2E_RESULT"
+                    "desktop-e2e-build:$DESKTOP_E2E_BUILD_RESULT"
+                    "desktop-e2e-shard:$DESKTOP_E2E_SHARD_RESULT"
+                    "desktop-e2e-report:$DESKTOP_E2E_REPORT_RESULT"
                   )
 
                   for check in "${observed[@]}"; do

@@ -21,8 +21,11 @@ describe('user sees a badge', () => {
     it('user given a model type icon when reading a row then sees the shared circular icon badge', () => {
         expect(mountBadge({ variant: 'icon', tone: 'purple' }).classes().sort()).toMatchSnapshot();
     });
-    it('user given an input selection when viewing its tag then sees the shared filled compact presentation', () => {
-        expect(mountBadge({ variant: 'input' }).classes().sort()).toMatchSnapshot();
+    it('user given an input selection when viewing its tag then sees the shared filled compact presentation matching attachment tags', () => {
+        const classes = mountBadge({ variant: 'input' }).classes().sort();
+        expect(classes).toMatchSnapshot();
+        expect(classes).toContain('text-compact');
+        expect(classes).toContain('leading-5');
     });
     it('user sees a source label with the shared provider presentation', () => {
         expect(mountBadge({ variant: 'source' }).classes().sort()).toMatchSnapshot();
@@ -34,7 +37,7 @@ describe('user sees a badge', () => {
                 .sort();
             expect(classes).toMatchSnapshot();
             for (const expected of [
-                'rounded-xs',
+                'rounded-badge',
                 'px-1.5',
                 'py-0.5',
                 'text-xs',

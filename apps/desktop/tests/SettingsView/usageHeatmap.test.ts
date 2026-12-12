@@ -32,6 +32,11 @@ function dayKey(daysAgo: number): string {
 }
 
 describe('user reads the activity heatmap', () => {
+    it('user given no activity in the displayed year when viewing usage then sees no empty heatmap section', () => {
+        const wrapper = mount(UsageHeatmap, { props: { days: [] } });
+        expect(wrapper.find('section').exists()).toBe(false);
+        expect(wrapper.text()).toBe('');
+    });
     it('user always renders a full year of weeks regardless of the filter range', () => {
         setLocale('zh-CN');
         const wrapper = mount(UsageHeatmap, {

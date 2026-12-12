@@ -92,13 +92,30 @@ describe('user breaks down token usage', () => {
         expect(wrapper.findAll('figure button')).toHaveLength(0);
     });
 
-    it('user sees an empty state when there is nothing to break down', () => {
+    it('user given no breakdown data when the period finishes loading then sees no composition section or empty message', () => {
         const wrapper = mountPanel({
             tokens: { total: 0, segments: [] },
             timing: { totalMs: 0, segments: [] },
             cacheReadShare: 0,
         });
 
-        expect(wrapper.text()).toContain('这段时间没有可拆分的用量');
+        expect(wrapper.find('[data-testid="settings-usage-composition"]').exists()).toBe(false);
+        expect(wrapper.text()).toBe('');
+    });
+
+    it('user given only timing data when viewing composition then sees only the populated section', () => {
+        const wrapper = mountPanel({ ...composition, tokens: { total: 0, segments: [] } });
+        expect(wrapper.findAll('section')).toHaveLength(1);
+        expect(wrapper.text()).toContain('模型回复');
+        expect(wrapper.findAll('figure')).toHaveLength(1);
+    });
+
+    it('user given zero-valued segments when viewing composition then sees no empty rings', () => {
+        const wrapper = mountPanel({
+            tokens: { total: 0, segments: [{ key: 'output', value: 0, estimated: false }] },
+            timing: { totalMs: 0, segments: [{ key: 'reply', value: 0, estimated: false }] },
+            cacheReadShare: 0,
+        });
+        expect(wrapper.find('[data-testid="settings-usage-composition"]').exists()).toBe(false);
     });
 });

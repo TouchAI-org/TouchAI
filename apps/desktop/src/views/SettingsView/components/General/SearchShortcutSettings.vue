@@ -1,8 +1,8 @@
 <script setup lang="ts">
-    import AlertMessage from '@components/AlertMessage.vue';
     import AppIcon from '@components/AppIcon.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Tooltip } from '@components/ui/tooltip';
+    import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
     import { computed, ref } from 'vue';
 
@@ -61,7 +61,7 @@
     const settingsStore = useSettingsStore();
     const { settings } = storeToRefs(settingsStore);
 
-    const alertMessage = ref<InstanceType<typeof AlertMessage> | null>(null);
+    const alertMessage = useAlert();
     const isSaving = ref(false);
     const activeSearchShortcutActionId = ref<SearchKeybindingActionId | null>(null);
     const captureDisplay = ref('');
@@ -208,7 +208,7 @@
         captureDisplay.value = formatSearchShortcutForSettings(
             settings.value.searchKeybindings[actionId]
         );
-        alertMessage.value?.error(t(messageKey, params), 3000);
+        alertMessage.error(t(messageKey, params), 3000);
     }
 
     const captureSearchShortcut = (event: KeyboardEvent) => {
@@ -231,7 +231,7 @@
             event.stopPropagation();
 
             if (!isMacPlatform() && event.metaKey) {
-                alertMessage.value?.warning(t('settings.general.winKeyUnsupported'), 3000);
+                alertMessage.warning(t('settings.general.winKeyUnsupported'), 3000);
                 return;
             }
 
@@ -368,7 +368,7 @@
             };
             await settingsStore.updateSearchKeybindings(nextShortcuts);
 
-            alertMessage.value?.success(t('common.saved'), 2000);
+            alertMessage.success(t('common.saved'), 2000);
             return true;
         } catch (error) {
             log.error('Failed to save search shortcut:', error);
@@ -376,7 +376,7 @@
             captureDisplay.value = formatSearchShortcutForSettings(
                 settings.value.searchKeybindings[actionId]
             );
-            alertMessage.value?.error(
+            alertMessage.error(
                 error instanceof Error && error.message
                     ? error.message
                     : t('settings.general.saveSettingsFailed'),
@@ -458,8 +458,6 @@
 </script>
 
 <template>
-    <AlertMessage ref="alertMessage" />
-
     <section v-for="group in searchShortcutGroups" :key="group.title" class="space-y-4">
         <h2 class="settings-section-title">
             {{ group.title }}
@@ -521,7 +519,7 @@
                     <button
                         v-if="row.shortcutAction"
                         type="button"
-                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
+                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-badge text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
                         :disabled="isSaving"
                         :aria-label="row.shortcutActionLabel"
                         :data-testid="`settings-search-shortcut-action-${row.id}`"

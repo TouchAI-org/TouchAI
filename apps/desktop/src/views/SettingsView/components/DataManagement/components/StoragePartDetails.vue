@@ -81,7 +81,7 @@
                 >
                     <template #actions>
                         <Button
-                            variant="outline-neutral"
+                            variant="outline"
                             :data-testid="`storage-range-${props.part}-retry`"
                             @click="emit('retry')"
                         >

@@ -92,16 +92,8 @@ vi.mock('@/app/api/windows/notifications', () => ({
     notify: vi.fn(),
 }));
 
-vi.mock('@components/AlertMessage.vue', () => ({
-    default: {
-        name: 'AlertMessageStub',
-        template: '<div />',
-        methods: {
-            success: alertMessageMock.success,
-            error: alertMessageMock.error,
-            warning: alertMessageMock.warning,
-        },
-    },
+vi.mock('@composables/useAlert', () => ({
+    useAlert: () => alertMessageMock,
 }));
 
 vi.mock('@components/AppIcon.vue', () => ({

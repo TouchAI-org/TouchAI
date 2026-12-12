@@ -358,9 +358,7 @@ describe('given assistant settings commands use the real main writer and unified
     });
 
     it('user reads short owner failure messages rather than transport internals', () => {
-        expect(replyErrorMessage(SettingsErrorCode.NotReady)).toBe(
-            'Settings are not ready yet. Try again shortly.'
-        );
+        expect(replyErrorMessage(SettingsErrorCode.NotReady)).toBe('Settings are not ready yet.');
         for (const code of [
             SettingsErrorCode.StaleEpoch,
             SettingsErrorCode.OwnerDisposed,

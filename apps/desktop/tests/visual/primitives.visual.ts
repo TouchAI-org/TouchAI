@@ -101,9 +101,24 @@ test.describe('user reviews component primitives', () => {
                         );
                     });
 
-                    const target = PORTALLED_STORIES.has(story.id)
-                        ? page.locator('body')
-                        : page.locator('#storybook-root');
+                    /*
+                     * A modal story marks `#storybook-root` as `aria-hidden` and portals its
+                     * surface outside it, so the root is no longer a valid capture target even
+                     * when the story id is not in the explicit portal list.
+                     */
+                    const rootHidden = await page.locator('#storybook-root').evaluate((element) => {
+                        if (element.getAttribute('aria-hidden') === 'true') return true;
+                        const style = getComputedStyle(element);
+                        if (style.visibility === 'hidden' || style.display === 'none') return true;
+                        // An overlay story can leave the root attached but collapsed, which
+                        // Playwright reports as "element is not visible" only when capturing.
+                        const rect = element.getBoundingClientRect();
+                        return rect.width === 0 || rect.height === 0;
+                    });
+                    const target =
+                        PORTALLED_STORIES.has(story.id) || rootHidden
+                            ? page.locator('body')
+                            : page.locator('#storybook-root');
 
                     // Code enhancement finishes asynchronously after the story mounts.
                     // Keep the viewport fixed while waiting: resizing changes native gutters

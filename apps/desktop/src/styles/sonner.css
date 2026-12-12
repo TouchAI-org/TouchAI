@@ -1,0 +1,181 @@
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ *
+ * Channel 3 notification stack (DESIGN.md § 4.1):
+ * 100% Warm Paper Craft matte top-center toast. Zero gradients, zero glossy
+ * sheen, zero nested colored square icon tiles. Bare 16px semantic AppIcons,
+ * concentric 16px -> 10px action/close buttons, and hover-pausing Undo ring.
+ */
+
+:root[data-window-surface='settings'] {
+    --window-notification-top: calc(
+        var(--spacing-window-gutter) + var(--spacing-settings-titlebar) +
+            var(--spacing-notification-titlebar-clearance)
+    );
+}
+
+:root[data-window-surface='settings'][data-window-maximized='true'] {
+    --window-notification-top: calc(
+        var(--spacing-settings-titlebar) + var(--spacing-notification-titlebar-clearance)
+    );
+}
+
+.notification-stack[data-sonner-toaster][data-x-position='center'] {
+    z-index: var(--z-toast);
+    width: var(--width);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    font-family: var(--font-serif);
+    /* Leave room for the outer hairline and shadow inside the titlebar clearance. */
+    clip-path: inset(calc(var(--spacing) * -2) calc(var(--spacing) * -6) -100vh);
+}
+
+.notification-stack [data-sonner-toast] {
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 2.5);
+    width: max-content;
+    max-width: 100%;
+    min-height: calc(var(--spacing) * 10);
+    padding: calc(var(--spacing) * 1.25) calc(var(--spacing) * 1.5) calc(var(--spacing) * 1.25)
+        calc(var(--spacing) * 3.5);
+    /* --shadow-popover already supplies the single hairline around this surface. */
+    border: 0;
+    border-radius: var(--radius-notification);
+    background: var(--color-notification);
+    color: var(--color-popover-foreground);
+    box-shadow: var(--shadow-popover);
+    font-size: var(--text-compact);
+    font-weight: var(--font-weight-normal);
+    line-height: calc(var(--spacing) * 5);
+    transition-property: transform, opacity, height, width, background-color, border-color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-smooth-out);
+}
+
+.notification-stack [data-sonner-toast][data-removed='true'] {
+    transition-duration: var(--duration-quick);
+}
+
+.notification-stack [data-sonner-toast]:focus-visible {
+    background: var(--color-focus-surface);
+    box-shadow: var(--shadow-popover);
+}
+
+.notification-stack [data-content] {
+    min-width: 0;
+    flex: 1;
+}
+
+.notification-stack [data-icon] {
+    display: flex;
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin: 0;
+}
+
+.notification-stack [data-icon] svg {
+    width: 100%;
+    height: 100%;
+}
+
+.notification-stack [data-type='success'] [data-icon] {
+    color: var(--color-status-success);
+}
+
+.notification-stack [data-type='error'] [data-icon] {
+    color: var(--color-status-danger);
+}
+
+.notification-stack [data-type='warning'] [data-icon] {
+    color: var(--color-status-warning);
+}
+
+.notification-stack [data-type='info'] [data-icon] {
+    color: var(--color-status-running);
+}
+
+.notification-stack [data-type='loading'] [data-icon] {
+    color: var(--color-text-secondary);
+}
+
+/* Concentric 16px - 6px = 10px (--radius-control) action button in warm charcoal. */
+.notification-stack [data-button] {
+    display: inline-flex;
+    height: calc(var(--spacing) * 7);
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    padding: 0 calc(var(--spacing) * 2.5);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-control);
+    color: var(--color-control-foreground);
+    font-family: var(--font-serif);
+    font-size: var(--text-dense);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        scale var(--duration-quick) var(--ease-smooth-out);
+}
+
+.notification-stack [data-button]:active {
+    scale: var(--scale-small);
+}
+
+.notification-stack [data-close-button] {
+    position: static;
+    order: 3;
+    display: inline-flex;
+    width: calc(var(--spacing) * 7);
+    height: calc(var(--spacing) * 7);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    transform: none;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        color var(--duration-quick) var(--ease-smooth-out),
+        scale var(--duration-quick) var(--ease-smooth-out);
+}
+
+.notification-stack [data-close-button]:active {
+    scale: var(--scale-small);
+}
+
+.notification-stack [data-close-button]:focus-visible {
+    background: var(--color-focus-surface);
+    color: var(--color-text-primary);
+}
+
+@media (hover: hover) {
+    .notification-stack [data-button]:hover {
+        background: var(--color-control-hover);
+    }
+
+    .notification-stack [data-close-button]:hover {
+        background: var(--color-row-hover);
+        color: var(--color-text-primary);
+    }
+}
+
+.notification-stack [data-sonner-toast][data-expanded='false'][data-front='false'] > * {
+    opacity: 0;
+}
+
+.notification-stack [data-sonner-toast]:hover .t-undo-ring-progress,
+.notification-stack [data-sonner-toast]:focus-within .t-undo-ring-progress {
+    animation-play-state: paused;
+}

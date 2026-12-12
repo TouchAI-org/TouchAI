@@ -311,6 +311,17 @@
         if (!settingsDisabled.value)
             draft.value[key] = draft.value[key].filter((item) => item !== value);
     }
+
+    watch(activationFailed, (failed) => {
+        if (failed) {
+            alert.error(t('settings.privacyFilter.activation.failed'), 4000);
+        }
+    });
+    watch(saveState, (state) => {
+        if (state === 'error' && !activationFailed.value) {
+            alert.error(t('settings.privacyFilter.saveFailed'), 4000);
+        }
+    });
 </script>
 
 <template>
@@ -345,14 +356,6 @@
                         <p class="text-dense leading-relaxed text-text-secondary">
                             {{ t('settings.privacyFilter.description') }}
                         </p>
-                        <p
-                            v-if="activationFailed"
-                            class="text-xs text-text-danger"
-                            role="alert"
-                            data-testid="privacy-filter-activation-error"
-                        >
-                            {{ t('settings.privacyFilter.activation.failed') }}
-                        </p>
                     </div>
                 </template>
                 <div class="settings-section-stack">
@@ -363,7 +366,7 @@
                         <div class="settings-row-group divide-y divide-border/70">
                             <SettingsRow
                                 data-settings-search-target="privacy-filter-mode"
-                                control-width="auto"
+                                control-width="360"
                                 :label="t('settings.privacyFilter.mode.row')"
                             >
                                 <PrivacyModeChoices
@@ -471,14 +474,6 @@
                     </PrivacyModels>
                 </div>
             </PrivacyProtectionRecords>
-
-            <p
-                v-if="saveState === 'error' && !activationFailed"
-                class="text-xs text-text-danger"
-                role="alert"
-            >
-                {{ t('settings.privacyFilter.saveFailed') }}
-            </p>
         </div>
     </div>
 </template>

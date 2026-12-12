@@ -49,7 +49,7 @@
         message: {
             variant: 'ghost',
             size: 'icon-sm',
-            class: 'rounded-control text-message-action hover:bg-message-action-surface hover:text-message-action-hover',
+            class: 'rounded-control-sm text-message-action hover:bg-message-action-surface hover:text-message-action-hover',
         },
         code: {
             variant: 'chrome',
@@ -59,7 +59,7 @@
         log: {
             variant: 'ghost-neutral',
             size: undefined,
-            class: 'h-7 w-7 rounded-control',
+            class: 'h-7 w-7 rounded-control-sm',
         },
         overlay: {
             variant: 'overlay',

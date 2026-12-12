@@ -171,6 +171,35 @@ describe('design-system ESLint guards', () => {
         expect(messages[0]?.message).toContain('template literal');
     });
 
+    it('user sees chromatic Tailwind palette utilities rejected across all 22 families in templates and scripts', async () => {
+        const templateMessages = await lint(
+            templateWithClass('bg-red-500 text-amber-600 border-blue-400 hover:bg-emerald-100')
+        );
+
+        expect(ruleIds(templateMessages)).toEqual([
+            'vue/no-restricted-class',
+            'vue/no-restricted-class',
+            'vue/no-restricted-class',
+            'vue/no-restricted-class',
+        ]);
+
+        const scriptMessages = await lint(
+            scriptWithClass('text-rose-700 bg-indigo-50'),
+            primitivePath
+        );
+
+        expect(ruleIds(scriptMessages)).toEqual(['no-restricted-syntax']);
+    });
+
+    it('user sees arbitrary motion and transform values rejected in script class strings', async () => {
+        const messages = await lint(
+            scriptWithClass('duration-[400ms] ease-[cubic-bezier(0.4,0,0.2,1)] translate-y-[5px]'),
+            primitivePath
+        );
+
+        expect(ruleIds(messages)).toEqual(['no-restricted-syntax']);
+    });
+
     it('accepts token-based script classes', async () => {
         const messages = await lint(
             scriptWithClass('bg-surface-sunken text-compact rounded-control text-text-primary'),

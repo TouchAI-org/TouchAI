@@ -55,12 +55,26 @@
      */
     --text-3xs: 9px;
     --text-2xs: 10px;
+    --text-micro: 11px;
     --text-caption: 11px;
     --text-dense: 12px;
     --text-compact: 13px;
+    --text-body: 14px;
     --text-reading: 15px;
+    --text-section: 16px;
+    --text-page: 20px;
     --text-subtitle: 20px;
     --text-title: 22px;
+    --text-display: 28px;
+
+    /* Typed spacing exemptions documented in DESIGN.md § 5.1. */
+    --space-optical-2: 2px;
+    --space-optical-3: 3px;
+    --space-optical-6: 6px;
+    --control-height-xs: 28px;
+    --control-height-sm: 32px;
+    --control-height-md: 36px;
+    --control-height-lg: 40px;
 
     /*
      * ── Line height ───────────────────────────────────────────────────────
@@ -104,16 +118,9 @@
     --color-chrome-gray-600: #52525b;
     --color-chrome-scrollbar: rgba(156, 163, 175, 0.25);
     --color-chrome-scrollbar-hover: rgba(156, 163, 175, 0.4);
-    --shadow-control-soft: 0 6px 18px rgb(15 23 42 / 0.08);
-    --shadow-control-warm: 0 6px 18px rgb(107 95 84 / 0.12);
-    --shadow-preview-soft:
-        0 12px 28px -10px rgb(74 64 57 / 0.26), 0 2px 8px -2px rgb(74 64 57 / 0.16),
-        0 0 0 1px rgb(150 139 125 / 0.22);
-    --shadow-preview-outlined: 0 2px 8px rgb(74 64 57 / 0.07);
-
     /* Warm charcoal: readable neutrals, separate from the brand accent ramp. */
     --color-ink-400: #74736f;
-    --color-ink-500: #6b6a65;
+    --color-ink-500: #666560;
     --color-ink-600: #63635e;
     --color-ink-700: #30302e;
     --color-ink-800: #21201c;
@@ -146,14 +153,18 @@
      * The window edge shares the canvas's warm neutral instead of reading as
      * an input-field border.
      */
-    --color-window-stroke: rgb(33 32 28 / 0.07);
+    --color-window-stroke: rgb(33 32 28 / 0.055);
 
     /*
      * The transparent room around a floating window. Keep this in sync with
      * WINDOW_SHADOW_GUTTER in src-tauri/src/core/window/mod.rs.
+     *
+     * Multi-DPI hairline default uses 1px at <= 1.999dppx (with softer alpha in
+     * semantic.css) and switches to true 0.5px at >= 2dppx to prevent vanishing
+     * or uneven sub-pixel strokes on Windows 100%-175% displays.
      */
     --spacing-window-gutter: 24px;
-    --stroke-hairline: 0.5px;
+    --stroke-hairline: 1px;
 
     /* ── Radius ──────────────────────────────────────────────────────────── */
     /*
@@ -168,23 +179,25 @@
 
     --radius-xs: 0.25rem;
     --radius-micro: 0.125rem;
-    --radius-full: calc(infinity * 1px);
+    --radius-badge: 0.375rem;
+    --radius-control-sm: 0.5rem;
     --radius-control: 0.625rem;
     --radius-card: 0.75rem;
     --radius-panel: 1rem;
     --radius-shell: 1.25rem;
+    --radius-full: calc(infinity * 1px);
 
     /*
-     * Contact and ambient layers share the text's warm charcoal. The negative
-     * spread lets the ambient shadow fade within the 24px native gutter.
+     * Whisper Shadow window tiers share the text's warm charcoal with alpha <= 0.08.
      */
-    --shadow-window-ring: inset 0 0 0 1px var(--color-window-stroke);
-    --shadow-window-contact: 0 2px 4px -1px rgb(33 32 28 / 0.07);
-    --shadow-window-far: 0 8px 20px -4px rgb(33 32 28 / 0.14);
+    --shadow-window-ring: inset 0 0 0 var(--stroke-hairline) var(--color-window-stroke);
+    --shadow-window-contact: 0 1px 2px rgb(33 32 28 / 0.04);
+    --shadow-window-far: 0 4px 16px -4px rgb(33 32 28 / 0.08);
 
     /* The main search host reserves 96px for this wider elevation. */
-    --color-main-window-stroke: #e2e1de;
-    --shadow-main-window-lift: 0 1px 2px rgb(30 25 20 / 0.05), 0 18px 50px rgb(30 25 20 / 0.1);
+    --color-main-window-stroke: var(--color-window-stroke);
+    --shadow-main-window-lift:
+        0 1px 2px rgb(33 32 28 / 0.04), 0 14px 40px -8px rgb(33 32 28 / 0.08);
 
     /* ── Brand ramp (warm brown) ─────────────────────────────────────────── */
 
@@ -224,30 +237,30 @@
     --color-secondary-600: #9333ea;
     --color-secondary-700: #7e22ce;
 
-    --color-success-50: #f0fdf4;
+    --color-success-50: #f2f8f5;
     --color-success-100: #dcfce7;
     --color-success-500: #22c55e;
-    --color-success-600: #16a34a;
-    --color-success-700: #15803d;
-    --color-success-800: #166534;
+    --color-success-600: #2b6a49;
+    --color-success-700: #2b6a49;
+    --color-success-800: #215338;
 
-    --color-danger-50: #fef2f2;
-    --color-danger-600: #dc2626;
-    --color-danger-700: #b91c1c;
+    --color-danger-50: #fbf4f0;
+    --color-danger-600: #9a3d26;
+    --color-danger-700: #7f2f1c;
 
-    --color-error-50: #fef2f2;
+    --color-error-50: #fbf4f0;
     --color-error-100: #fee2e2;
-    --color-error-500: #ef4444;
-    --color-error-600: #dc2626;
-    --color-error-700: #b91c1c;
-    --color-error-800: #991b1b;
+    --color-error-500: #9a3d26;
+    --color-error-600: #9a3d26;
+    --color-error-700: #9a3d26;
+    --color-error-800: #7f2f1c;
 
-    --color-warning-50: #fffbeb;
+    --color-warning-50: #fbf6ef;
     --color-warning-100: #fef3c7;
     --color-warning-500: #f59e0b;
-    --color-warning-600: #d97706;
-    --color-warning-700: #b45309;
-    --color-warning-800: #92400e;
+    --color-warning-600: #8c5319;
+    --color-warning-700: #8c5319;
+    --color-warning-800: #704112;
 
     --color-info-50: #eff6ff;
     --color-info-100: #dbeafe;

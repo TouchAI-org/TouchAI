@@ -29,7 +29,7 @@
         data-focus-managed
         :class="
             cn(
-                't-dropdown-trigger flex h-9 w-full items-center justify-between rounded-control border border-border bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+                't-dropdown-trigger hairline flex h-9 w-full cursor-pointer items-center justify-between rounded-control bg-surface-raised px-3 py-2 text-left font-serif text-sm text-text-primary transition-colors focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
                 props.class
             )
         "

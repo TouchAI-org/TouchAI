@@ -6,6 +6,7 @@
     import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
+    import { useAlert } from '@composables/useAlert';
     import { useMotion } from '@composables/useMotion';
     import { storeToRefs } from 'pinia';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -40,6 +41,7 @@
     defineOptions({ name: 'SettingsSearchSection' });
 
     const settingsStore = useToolSettingsStore();
+    const alert = useAlert();
     const { duration } = useMotion();
     const tools = useToolsAdministrationApi();
     const { searchSettings } = storeToRefs(settingsStore);
@@ -469,6 +471,12 @@
         }
     }
 
+    watch(saveState, (state) => {
+        if (state === 'error') {
+            alert.error(t('settings.search.saveError'), 4000);
+        }
+    });
+
     function providerRequiresApiKey(providerId: SearchProviderId) {
         return SEARCH_PROVIDER_API_KEY_REQUIREMENTS[providerId] === 'required';
     }
@@ -556,7 +564,7 @@
 
                 <section class="mt-10 space-y-4">
                     <h2 class="settings-section-title">{{ t('settings.search.section.basic') }}</h2>
-                    <div class="settings-row-group divide-y divide-neutral-200/70">
+                    <div class="settings-row-group divide-hairline">
                         <SettingsRow
                             v-if="draft.routingStrategy === 'manual'"
                             data-settings-search-target="search-default-provider"
@@ -586,7 +594,7 @@
                                 type="number"
                                 min="0"
                                 :placeholder="t('settings.search.maxResults.placeholder')"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 :disabled="!toolEnabled"
                                 @update:model-value="draft.maxResults = $event ? Number($event) : 0"
                             />
@@ -605,7 +613,7 @@
                                 min="1000"
                                 max="300000"
                                 step="1000"
-                                class="w-full disabled:bg-neutral-50"
+                                class="w-full disabled:bg-surface-sunken"
                                 :disabled="!toolEnabled"
                             />
                         </SettingsRow>
@@ -713,7 +721,7 @@
                         >
                             <button
                                 type="button"
-                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-control text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
+                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-badge text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
                                 :disabled="!toolEnabled || priorityRows.length < 2"
                                 :aria-label="
                                     t('settings.search.priority.drag', {
@@ -817,9 +825,6 @@
                     </div>
                 </section>
             </fieldset>
-            <p v-if="saveState === 'error'" role="alert" class="text-compact text-text-danger">
-                {{ t('settings.search.saveError') }}
-            </p>
         </div>
     </div>
 </template>

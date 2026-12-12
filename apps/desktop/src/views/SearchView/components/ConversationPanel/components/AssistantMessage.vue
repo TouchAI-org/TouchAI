@@ -3,11 +3,12 @@
 <template>
     <div class="flex justify-start">
         <div class="w-full break-words">
-            <div class="text-reading leading-relaxed">
+            <div class="text-reading leading-6.5">
                 <!-- 正常 AI 消息 -->
                 <template v-if="!isRequestStateMessage">
                     <div
                         v-if="showRunProcess || renderedPartsWithPending.length > 0"
+                        class="grid gap-4"
                         data-assistant-message-parts
                     >
                         <RunProcessBlock
@@ -504,10 +505,3 @@
         emit('regenerate', props.message.id);
     }
 </script>
-
-<style scoped>
-    [data-assistant-message-parts] {
-        display: grid;
-        gap: calc(var(--spacing) * 4);
-    }
-</style>

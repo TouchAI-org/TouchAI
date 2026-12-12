@@ -35,7 +35,6 @@ exports[`given a library date range picker inside the design system > user opens
   "flex",
   "flex-col",
   "font-serif",
-  "hairline",
   "max-h-(--reka-popper-available-height)",
   "overflow-hidden",
   "p-2",
@@ -45,7 +44,7 @@ exports[`given a library date range picker inside the design system > user opens
   "text-compact",
   "text-text-heading",
   "w-72",
-  "z-50",
+  "z-popover",
 ]
 `;
 

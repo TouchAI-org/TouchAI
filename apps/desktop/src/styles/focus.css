@@ -89,3 +89,26 @@
 :where([data-markdown-image], [data-attachment-card]):focus-visible img {
     filter: brightness(var(--brightness-focus-image));
 }
+
+@media (forced-colors: active) {
+    :where(
+        button,
+        a[href],
+        summary,
+        input,
+        textarea,
+        select,
+        [role='button'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='tab'],
+        [role='option'],
+        [role='menuitem'],
+        [role='slider'],
+        [role='combobox']
+    ):focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: 2px;
+    }
+}

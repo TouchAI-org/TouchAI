@@ -34,6 +34,7 @@ jobs:
     prepare-release:
         name: Prepare release metadata
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         permissions:
             contents: write
         outputs:
@@ -142,6 +143,7 @@ jobs:
         name: Build Windows Velopack release
         needs: prepare-release
         runs-on: windows-latest
+        timeout-minutes: 120
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -279,6 +281,7 @@ jobs:
         name: Build macOS release assets
         needs: prepare-release
         runs-on: macos-latest
+        timeout-minutes: 120
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -373,6 +376,7 @@ jobs:
         name: Build Linux release assets
         needs: prepare-release
         runs-on: ubuntu-latest
+        timeout-minutes: 120
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -505,6 +509,7 @@ jobs:
             - build-macos
             - build-linux
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         env:
             RELEASE_CHANNEL: ${{ inputs.channel }}
             RELEASE_VERSION: ${{ inputs.version }}
@@ -656,6 +661,7 @@ jobs:
             - prepare-release
             - build-update-channels
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         environment: ${{ inputs.deployment-environment }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

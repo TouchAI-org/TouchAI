@@ -3,6 +3,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { useMcpConnection } from '@composables/useMcpConnection';
     import { computed, onUnmounted, toRef } from 'vue';
 
@@ -119,18 +120,18 @@
         <div class="flex items-start justify-between gap-5">
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="truncate text-[16px] leading-6 font-semibold text-text-heading">
+                    <h2 class="truncate text-base leading-6 font-semibold text-text-heading">
                         {{ isNewServer ? t('settings.mcp.servers.new') : server.name }}
                     </h2>
                     <span
                         v-if="!isNewServer"
-                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
+                        class="rounded-badge bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.transport_type }}
                     </span>
                     <span
                         v-if="server.version"
-                        class="rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
+                        class="rounded-badge bg-surface-sunken px-2 py-0.5 font-mono text-xs font-normal text-text-secondary"
                     >
                         {{ server.version }}
                     </span>
@@ -163,10 +164,6 @@
                     v-if="status === 'disconnected' || status === 'error'"
                     variant="strong"
                     :disabled="isConnecting"
-                    :class="[
-                        'flex items-center gap-2',
-                        isConnecting && 'cursor-not-allowed opacity-50',
-                    ]"
                     @click="onConnect"
                 >
                     <AppIcon
@@ -181,12 +178,8 @@
                 </Button>
                 <Button
                     v-else-if="status === 'connected'"
-                    variant="outline-neutral"
+                    variant="outline"
                     :disabled="isDisconnecting"
-                    :class="[
-                        'flex items-center gap-2',
-                        isDisconnecting && 'cursor-not-allowed opacity-50',
-                    ]"
                     @click="onDisconnect"
                 >
                     <AppIcon
@@ -207,11 +200,6 @@
                     v-if="status === 'connected'"
                     variant="strong"
                     :disabled="isConnecting || isDisconnecting || isReconnecting"
-                    :class="[
-                        'flex items-center gap-2',
-                        (isConnecting || isDisconnecting || isReconnecting) &&
-                            'cursor-not-allowed opacity-50',
-                    ]"
                     @click="onReconnect"
                 >
                     <AppIcon
@@ -224,14 +212,10 @@
                             : t('settings.mcp.actions.reconnect')
                     }}
                 </Button>
-                <button
-                    v-else-if="status === 'connecting'"
-                    disabled
-                    class="flex cursor-not-allowed items-center gap-2 rounded-control bg-status-warning px-4 py-2 text-sm text-text-inverse opacity-75"
-                >
-                    <AppIcon name="play" class="h-4 w-4 animate-spin" />
+                <Button v-else-if="status === 'connecting'" variant="outline" disabled>
+                    <AppIcon name="loader" class="h-4 w-4 animate-spin" />
                     {{ t('settings.mcp.actions.connecting') }}
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -245,15 +229,15 @@
                     name="exclamation-triangle"
                     class="mt-0.5 h-4 w-4 shrink-0 text-status-danger"
                 />
-                <div
-                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-[7.5rem] min-w-0 flex-1 overflow-y-auto"
+                <ScrollFade
+                    class="settings-scrollbar settings-scrollbar-start-aligned max-h-30 min-w-0 flex-1"
                 >
                     <p
                         class="font-mono text-xs leading-5 break-all whitespace-pre-wrap text-status-danger"
                     >
                         {{ serverError }}
                     </p>
-                </div>
+                </ScrollFade>
             </div>
         </div>
     </div>

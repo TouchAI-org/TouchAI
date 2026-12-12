@@ -219,7 +219,7 @@
             <span
                 v-if="resolution"
                 data-image-resolution-badge
-                class="pointer-events-none absolute top-2 right-2 rounded-full bg-background/75 px-2 py-0.5 font-mono text-caption text-muted-foreground tabular-nums"
+                class="pointer-events-none absolute top-2 right-2 rounded-badge bg-background/75 px-2 py-0.5 font-mono text-caption text-muted-foreground tabular-nums"
             >
                 {{ resolution }}
             </span>
@@ -260,8 +260,8 @@
                     v-else-if="visibleStatus"
                     aria-hidden="true"
                     data-dither-mark
-                    :data-animated="!reducedMotion && windowVisible"
                     class="grid size-3.5 shrink-0 grid-cols-2 place-items-center gap-0.5"
+                    :class="!reducedMotion && windowVisible ? 't-dither-turn' : ''"
                 >
                     <span
                         v-for="index in 4"
@@ -283,19 +283,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    [data-image-generation-content][data-revealing='true'] :deep(img) {
-        pointer-events: none;
-    }
-
-    [data-dither-mark][data-animated='true'] {
-        animation: dither-turn var(--motion-loading-cycle) var(--ease-in-out) infinite;
-    }
-
-    @keyframes dither-turn {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-</style>

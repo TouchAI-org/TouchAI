@@ -36,7 +36,7 @@ export function describeRejection(rejection: SettingsRejection): string {
 }
 
 export function notReadyMessage(): string {
-    return tt('设置尚未就绪，请稍后再试。');
+    return tt('设置尚未就绪。');
 }
 
 export function unconfirmedMessage(): string {

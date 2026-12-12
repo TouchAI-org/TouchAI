@@ -3,8 +3,13 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
+    import EmptyState from '@components/EmptyState.vue';
+    import MotionList from '@components/MotionList.vue';
+    import { Button } from '@components/ui/button';
+    import { FormField } from '@components/ui/form-field';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
+    import { VisualChoiceGroup, type VisualChoiceOption } from '@components/ui/visual-choice-group';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -92,23 +97,25 @@
         }
     }
 
-    const approvalModeOptions: Array<{
-        value: BashApprovalMode;
-        title: string;
-    }> = [
+    const approvalModeOptions = computed<VisualChoiceOption<BashApprovalMode>[]>(() => [
         {
             value: 'high_risk',
-            title: t('settings.builtInTools.bash.approvalMode.auto'),
+            label: t('settings.builtInTools.bash.approvalMode.auto'),
         },
         {
             value: 'always',
-            title: t('settings.builtInTools.bash.approvalMode.askEachTime'),
+            label: t('settings.builtInTools.bash.approvalMode.askEachTime'),
         },
         {
             value: 'never',
-            title: t('settings.builtInTools.bash.approvalMode.fullAccess'),
+            label: t('settings.builtInTools.bash.approvalMode.fullAccess'),
         },
-    ];
+    ]);
+
+    const approvalMode = computed<BashApprovalMode>({
+        get: () => props.modelValue.approvalMode,
+        set: (value) => patch({ approvalMode: value }),
+    });
 
     function patch(next: Partial<BashToolConfig>) {
         if (disposed || props.disabled) return;
@@ -206,34 +213,20 @@
                 </div>
             </div>
 
-            <div class="mt-4 grid gap-3 md:grid-cols-3">
-                <button
-                    v-for="option in approvalModeOptions"
-                    :key="option.value"
-                    type="button"
-                    :disabled="disabled"
-                    :class="[
-                        'rounded-card border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-                        modelValue.approvalMode === option.value
-                            ? 'border-transparent bg-surface-selected shadow-none'
-                            : 'border-transparent bg-transparent hover:bg-surface-hover',
-                    ]"
-                    @click="patch({ approvalMode: option.value })"
-                >
-                    <p class="text-sm font-semibold text-text-heading">
-                        {{ option.title }}
-                    </p>
-                </button>
-            </div>
+            <VisualChoiceGroup
+                v-model="approvalMode"
+                :options="approvalModeOptions"
+                :disabled="disabled"
+                :aria-label="t('settings.builtInTools.bash.executionAndApproval')"
+                class="mt-4"
+            />
 
             <div class="mt-5 space-y-4">
-                <div class="space-y-1.5">
-                    <label
-                        for="bash-default-shell"
-                        class="block text-sm font-medium text-text-secondary"
-                    >
-                        {{ t('settings.builtInTools.bash.defaultShell') }}
-                    </label>
+                <FormField
+                    :label="t('settings.builtInTools.bash.defaultShell')"
+                    html-for="bash-default-shell"
+                    :error="shellError || undefined"
+                >
                     <CustomSelect
                         id="bash-default-shell"
                         trigger-test-id="bash-default-shell"
@@ -242,10 +235,7 @@
                         :disabled="disabled || !shellReady || savingShell"
                         @update:model-value="updateShell"
                     />
-                    <p v-if="shellError" role="alert" class="text-sm text-text-danger">
-                        {{ shellError }}
-                    </p>
-                </div>
+                </FormField>
                 <div>
                     <label class="block text-sm font-medium text-text-primary">
                         {{ t('settings.builtInTools.bash.defaultWorkingDirectory') }}
@@ -263,78 +253,16 @@
                                 t('settings.builtInTools.bash.defaultWorkingDirectoryPlaceholder')
                             "
                         />
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
                             :disabled="disabled"
-                            class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                            class="self-center text-text-tertiary enabled:hover:text-text-primary"
                             :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
                             @click="pickDefaultWorkingDirectory"
                         >
                             <AppIcon name="folder-open" class="h-5 w-5" />
-                        </button>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="flex items-center justify-between">
-                        <label class="block text-sm font-medium text-text-primary">
-                            {{ t('settings.builtInTools.bash.allowedWorkingDirectories') }}
-                        </label>
-                        <button
-                            type="button"
-                            :disabled="disabled"
-                            class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-                            :aria-label="t('settings.builtInTools.bash.addDirectory')"
-                            @click="addAllowedWorkingDirectory"
-                        >
-                            <AppIcon name="plus" class="h-5 w-5" />
-                        </button>
-                    </div>
-
-                    <div
-                        v-if="modelValue.allowedWorkingDirectories.length > 0"
-                        class="mt-2 space-y-2"
-                    >
-                        <div
-                            v-for="(directory, index) in modelValue.allowedWorkingDirectories"
-                            :key="index"
-                            class="flex gap-2"
-                        >
-                            <Input
-                                variant="filled"
-                                :model-value="directory"
-                                :disabled="disabled"
-                                readonly
-                                type="text"
-                                spellcheck="false"
-                                class="flex-1 px-4 py-2.5 font-mono disabled:bg-surface-sunken"
-                                placeholder="D:\\Project\\TouchAI"
-                            />
-                            <button
-                                type="button"
-                                :disabled="disabled"
-                                class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-                                :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
-                                @click="pickAllowedWorkingDirectory(index)"
-                            >
-                                <AppIcon name="folder-open" class="h-5 w-5" />
-                            </button>
-                            <button
-                                type="button"
-                                :disabled="disabled"
-                                class="text-text-tertiary transition-colors hover:text-status-danger disabled:cursor-not-allowed disabled:opacity-60"
-                                :aria-label="t('settings.builtInTools.bash.removeDirectory')"
-                                @click="removeAllowedWorkingDirectory(index)"
-                            >
-                                <AppIcon name="x" class="h-5 w-5" />
-                            </button>
-                        </div>
-                    </div>
-                    <div
-                        v-else
-                        class="mt-2 rounded-card border border-dashed border-border bg-surface-sunken px-4 py-3 text-sm text-text-tertiary"
-                    >
-                        {{ t('settings.builtInTools.bash.allowAllDirectoriesWhenEmpty') }}
+                        </Button>
                     </div>
                 </div>
 
@@ -396,6 +324,78 @@
                     />
                 </div>
             </div>
+
+            <section class="space-y-2" data-testid="bash-allowed-directories">
+                <div class="flex items-center justify-between">
+                    <h2 class="settings-section-title">
+                        {{ t('settings.builtInTools.bash.allowedWorkingDirectories') }}
+                    </h2>
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        class="text-text-tertiary enabled:hover:text-text-primary"
+                        :disabled="disabled"
+                        :aria-label="t('settings.builtInTools.bash.addDirectory')"
+                        @click="addAllowedWorkingDirectory"
+                    >
+                        <AppIcon name="plus" class="h-5 w-5" />
+                    </Button>
+                </div>
+
+                <MotionList
+                    v-slot="{ item: directory, index }"
+                    :items="modelValue.allowedWorkingDirectories"
+                    :item-key="(directory) => directory"
+                >
+                    <div class="flex gap-2">
+                        <Input
+                            variant="filled"
+                            :model-value="directory"
+                            :disabled="disabled"
+                            readonly
+                            type="text"
+                            spellcheck="false"
+                            class="flex-1 font-mono disabled:bg-surface-sunken"
+                        />
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            class="self-center text-text-tertiary enabled:hover:text-text-primary"
+                            :disabled="disabled"
+                            :aria-label="t('settings.builtInTools.bash.chooseDirectory')"
+                            @click="pickAllowedWorkingDirectory(index)"
+                        >
+                            <AppIcon name="folder-open" class="h-5 w-5" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            class="self-center text-text-tertiary enabled:hover:text-status-danger"
+                            :disabled="disabled"
+                            :aria-label="t('settings.builtInTools.bash.removeDirectory')"
+                            @click="removeAllowedWorkingDirectory(index)"
+                        >
+                            <AppIcon name="x" class="h-5 w-5" />
+                        </Button>
+                    </div>
+                </MotionList>
+
+                <EmptyState
+                    v-if="!modelValue.allowedWorkingDirectories.length"
+                    :title="t('settings.builtInTools.bash.allowedWorkingDirectoriesEmpty')"
+                    :description="t('settings.builtInTools.bash.allowAllDirectoriesWhenEmpty')"
+                >
+                    <template #actions>
+                        <Button
+                            variant="outline"
+                            :disabled="disabled"
+                            @click="addAllowedWorkingDirectory"
+                        >
+                            {{ t('settings.builtInTools.bash.addDirectory') }}
+                        </Button>
+                    </template>
+                </EmptyState>
+            </section>
         </div>
     </div>
 </template>

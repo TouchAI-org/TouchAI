@@ -36,6 +36,11 @@ describe('user reviews cache writes and CI job scope', () => {
                 saveIf: mainOnlySaveIf,
             },
             {
+                job: 'rust-platform',
+                workspaces: 'apps/desktop/src-tauri -> target',
+                saveIf: mainOnlySaveIf,
+            },
+            {
                 job: 'build-windows',
                 workspaces: 'apps/desktop/src-tauri -> target',
                 saveIf: mainOnlySaveIf,
@@ -46,7 +51,7 @@ describe('user reviews cache writes and CI job scope', () => {
     it('user sees desktop end-to-end validation restore its cache while only main saves it', () => {
         expect(cacheContracts(readWorkflow('e2e-smoke.yml'))).toEqual([
             {
-                job: 'desktop-e2e-smoke-windows',
+                job: 'desktop-e2e-build',
                 workspaces: 'apps/desktop/src-tauri -> target/e2e',
                 saveIf: mainOnlySaveIf,
             },
@@ -100,6 +105,7 @@ describe('user reviews cache writes and CI job scope', () => {
             'ci-tests',
             'site-build',
             'rust-checks',
+            'rust-platform',
             'build-windows',
         ]);
     });

@@ -1,6 +1,8 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Tooltip } from '@components/ui/tooltip';
+    import { useMotion } from '@composables/useMotion';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -48,6 +50,8 @@
     const emit = defineEmits<Emits>();
 
     const searchQuery = ref('');
+    const navigationRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(navigationRef);
     const expandedSidebarWidth = ref(SETTINGS_SIDEBAR_DEFAULT_WIDTH);
     const layoutRevision = ref(0);
     const dragStartClientX = ref(0);
@@ -61,6 +65,7 @@
     const isCollapsed = ref(false);
     const isTargetCollapsed = ref(false);
     const isLabelVisible = ref(true);
+    const { duration: motionDuration } = useMotion();
     const RESIZE_CLICK_THRESHOLD_PX = 4;
     const LABEL_FADE_BEFORE_COLLAPSE_MS = 150;
     const LABEL_FADE_AFTER_EXPAND_MS = 180;
@@ -79,9 +84,9 @@
             return undefined;
         }
 
-        const rectWidth = element.getBoundingClientRect().width;
-        if (Number.isFinite(rectWidth) && rectWidth > 0) {
-            return rectWidth;
+        const layoutWidth = element.offsetWidth;
+        if (Number.isFinite(layoutWidth) && layoutWidth > 0) {
+            return layoutWidth;
         }
 
         const inlineWidth = Number.parseFloat(element.style.width);
@@ -170,10 +175,16 @@
         isCollapsed.value = false;
         notifyPrimarySidebarResize();
 
+        const delay = motionDuration(LABEL_FADE_AFTER_EXPAND_MS);
+        if (delay <= 0) {
+            isLabelVisible.value = true;
+            return;
+        }
+
         sidebarAnimationTimer = setTimeout(() => {
             isLabelVisible.value = true;
             sidebarAnimationTimer = null;
-        }, LABEL_FADE_AFTER_EXPAND_MS);
+        }, delay);
     };
 
     const collapseSidebar = () => {
@@ -181,11 +192,18 @@
         isTargetCollapsed.value = true;
         isLabelVisible.value = false;
 
+        const delay = motionDuration(LABEL_FADE_BEFORE_COLLAPSE_MS);
+        if (delay <= 0) {
+            isCollapsed.value = true;
+            notifyPrimarySidebarResize();
+            return;
+        }
+
         sidebarAnimationTimer = setTimeout(() => {
             isCollapsed.value = true;
             notifyPrimarySidebarResize();
             sidebarAnimationTimer = null;
-        }, LABEL_FADE_BEFORE_COLLAPSE_MS);
+        }, delay);
     };
 
     const toggleCollapsed = () => {
@@ -411,7 +429,7 @@
         >
             <span
                 :class="[
-                    'settings-sidebar-label settings-sidebar-brand-label text-[18px] font-medium tracking-normal text-text-heading',
+                    'settings-sidebar-label settings-sidebar-brand-label text-lg font-medium tracking-normal text-text-heading',
                     isLabelVisible
                         ? 'settings-sidebar-label--visible'
                         : 'settings-sidebar-label--hidden',
@@ -425,7 +443,7 @@
                 type="button"
                 data-testid="settings-sidebar-version"
                 :class="[
-                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-xs bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
+                    't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-badge bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
                     isLabelVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
                 ]"
                 :tabindex="isLabelVisible ? undefined : -1"
@@ -445,8 +463,10 @@
 
         <nav
             v-show="!searchQuery.trim()"
+            ref="navigationRef"
             data-scrollbar="hidden"
-            class="settings-scrollbar flex-1 space-y-1.5 overflow-y-auto"
+            class="settings-scrollbar settings-scroll-fade flex-1 space-y-1.5 overflow-y-auto"
+            :style="scrollFadeStyle"
         >
             <Tooltip
                 v-for="item in flattenSettingsNavigation()"
@@ -476,7 +496,7 @@
                     <AppIcon
                         :name="item.icon"
                         :class="[
-                            'h-[17px] w-[17px] shrink-0 transition-colors',
+                            'size-4 shrink-0 transition-colors',
                             activeSection === item.id
                                 ? 'text-text-heading'
                                 : 'text-text-secondary group-hover:text-text-heading',
@@ -512,10 +532,7 @@
                         ]"
                         @click="openExternalLink(repositoryLinks.url)"
                     >
-                        <AppIcon
-                            name="github"
-                            :class="isCollapsed ? 'h-[17px] w-[17px]' : 'h-3.5 w-3.5'"
-                        />
+                        <AppIcon name="github" :class="isCollapsed ? 'size-4' : 'h-3.5 w-3.5'" />
                     </button>
                 </Tooltip>
                 <Tooltip as-child :text="t('settings.sidebar.feedback')">
@@ -547,7 +564,7 @@
             :aria-valuenow="sidebarWidth"
             :aria-expanded="!isTargetCollapsed"
             tabindex="0"
-            class="absolute top-0 right-[-3px] z-10 h-full w-1.5 cursor-col-resize transition-colors hover:bg-surface-hover"
+            class="settings-side-panel-resizer z-10"
             @keydown="handleResizeKeyDown"
             @pointerdown="handleResizePointerDown"
         />

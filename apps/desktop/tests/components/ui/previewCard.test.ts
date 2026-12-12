@@ -4,9 +4,9 @@ import { previewCardVariants, previewTextVariants } from '@/components/ui/previe
 
 // Appearance classes are the design-system primitive contract.
 describe('given the existing conversation previews share their appearance', () => {
-    it('user reads a scrolling preview then its existing compact card appearance stays unchanged', () => {
+    it('user given a scrolling preview when reading then sees the shared compact floating surface', () => {
         expect(previewCardVariants({ variant: 'scroll' })).toMatchInlineSnapshot(
-            '"rounded-card border border-border-subtle bg-background-primary p-3 font-serif shadow-lg"'
+            `"rounded-card bg-background-primary p-3 shadow-popover"`
         );
     });
 
@@ -18,7 +18,7 @@ describe('given the existing conversation previews share their appearance', () =
 
     it('user reads a compact in-conversation preview then it uses the smaller shared surface', () => {
         expect(previewCardVariants({ variant: 'reference-compact' })).toMatchInlineSnapshot(
-            '"rounded-control border border-border bg-surface-floating px-2.5 py-2 font-serif shadow-preview-compact"'
+            `"rounded-control bg-surface-floating px-2.5 py-2 shadow-preview-compact"`
         );
     });
 

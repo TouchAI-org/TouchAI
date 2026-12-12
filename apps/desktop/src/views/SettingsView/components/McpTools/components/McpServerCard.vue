@@ -118,7 +118,7 @@
                     </div>
                     <span
                         :class="[
-                            'rounded-xs px-1.5 py-0.5 font-mono text-xs font-medium',
+                            'rounded-badge px-1.5 py-0.5 font-mono text-xs font-medium',
                             'bg-badge-surface text-badge-foreground ring-1 ring-badge-border',
                         ]"
                     >
@@ -126,7 +126,7 @@
                     </span>
                     <span
                         v-if="server.version"
-                        class="rounded-xs bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium text-text-secondary ring-1 ring-border"
+                        class="rounded-badge bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium text-text-secondary ring-1 ring-border"
                     >
                         {{ server.version }}
                     </span>

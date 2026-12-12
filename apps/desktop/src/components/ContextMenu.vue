@@ -66,14 +66,19 @@
         }
     };
 
+    const finishClose = () => {
+        if (phase.value !== 'closing') return;
+        dispatch('finish');
+        emit('closed');
+    };
+
     const handleAnimationEnd = (event: AnimationEvent) => {
         if (
             phase.value === 'closing' &&
             event.target === event.currentTarget &&
-            event.animationName === 't-dropdown-out'
+            (!event.animationName || event.animationName.endsWith('-out'))
         ) {
-            dispatch('finish');
-            emit('closed');
+            finishClose();
         }
     };
 
@@ -94,7 +99,7 @@
             :collision-padding="8"
             prioritize-position
             align="start"
-            class="min-w-40 overflow-y-auto py-1 font-serif"
+            class="min-w-40 py-1 font-serif"
             :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
             :data-context-menu-id="menuId"
             @animationend="handleAnimationEnd"

@@ -204,7 +204,7 @@ describe('user creates a provider', () => {
 
         await nameInput(wrapper).setValue('Disabled');
         await endpointInput(wrapper).setValue('https://api.example.com');
-        await wrapper.get('#enabled').setValue(false);
+        await wrapper.get('#enabled').trigger('click');
         await buttons(wrapper)[0]!.trigger('click');
 
         expect((wrapper.emitted('create')?.[0]?.[0] as { enabled: number }).enabled).toBe(0);

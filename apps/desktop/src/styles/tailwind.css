@@ -8,15 +8,59 @@
 @import 'vue-sonner/style.css';
 @import './tokens/primitive.css';
 @import './tokens/semantic.css';
+@import './theme-overrides.css';
 @import './markdown.css';
 @import './motion.css';
+@import './sonner.css';
 @import './focus.css';
+@import './image-surfaces.css';
 @import '../components/ui/scroll-area/scrollbars.css';
 
 :root {
     --search-surface-border: var(--color-window-border);
     --search-surface-border-width: 1px;
     --search-surface-radius: var(--radius-window);
+}
+
+/* Unified 8-step Z-Index utility classes backed by --z-* semantic tokens. */
+@utility z-base {
+    z-index: var(--z-base);
+}
+
+@utility z-sticky {
+    z-index: var(--z-sticky);
+}
+
+@utility z-floating {
+    z-index: var(--z-floating);
+}
+
+@utility z-modal {
+    z-index: var(--z-modal);
+}
+
+@utility z-popover {
+    z-index: var(--z-popover);
+}
+
+@utility z-toast {
+    z-index: var(--z-toast);
+}
+
+@utility z-tooltip {
+    z-index: var(--z-tooltip);
+}
+
+@utility z-lightbox {
+    z-index: var(--z-lightbox);
+}
+
+@utility max-h-dialog {
+    max-height: calc(100dvh - calc(var(--spacing) * 16));
+}
+
+@utility max-h-select {
+    max-height: min(calc(var(--spacing) * 80), var(--reka-select-content-available-height));
 }
 
 /* 全局基础样式 */
@@ -47,7 +91,7 @@
     body {
         overflow: hidden;
         background: transparent;
-        font-family: var(--font-sans);
+        font-family: var(--font-serif);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         /* 禁止文本选择 */
@@ -55,6 +99,33 @@
         -webkit-user-select: none;
         -moz-user-select: none;
         -ms-user-select: none;
+    }
+
+    h1,
+    h2,
+    h3,
+    [data-slot='dialog-title'] {
+        text-wrap: balance;
+    }
+
+    p,
+    li {
+        text-wrap: pretty;
+    }
+
+    :lang(zh) {
+        text-autospace: normal;
+        text-spacing-trim: trim-start;
+    }
+
+    code,
+    pre,
+    kbd,
+    input,
+    textarea,
+    [contenteditable='true'] {
+        text-autospace: no-autospace;
+        text-spacing-trim: normal;
     }
 
     ::selection {
@@ -120,19 +191,102 @@
         box-shadow: var(--shadow-main-window-ambient);
     }
 
+    .history-popover.search-surface-elevated,
+    .model-dropdown-popover.search-surface-elevated {
+        border-color: transparent;
+        box-shadow: var(--shadow-popover);
+    }
+
     /*
-     * The one hairline stroke for content surfaces.
-     *
-     * 0.5px rather than 1px: at 2x it lands on one device pixel and reads as a
-     * rule, not a frame. Used by ui/Card, ui/CodeSurface, the markdown code
-     * shell, the source cards and the search surfaces.
+     * Multi-DPI hairline border utility family (DESIGN.md § 5.4).
+     * Inset shadows preserve fractional strokes where CSS borders round to 1px.
+     * Transparent borders retain existing layout geometry; Tailwind composes
+     * the inset edge with any independent elevation shadow.
      */
     .hairline {
-        border: 0.5px solid var(--color-hairline);
+        @apply inset-shadow-hairline;
+        border: 1px solid transparent;
+    }
+
+    .hairline-t {
+        @apply inset-shadow-hairline-t;
+        border-top: 1px solid transparent;
+    }
+
+    .hairline-b {
+        @apply inset-shadow-hairline-b;
+        border-bottom: 1px solid transparent;
+    }
+
+    .hairline-l {
+        @apply inset-shadow-hairline-l;
+        border-left: 1px solid transparent;
+    }
+
+    .hairline-r {
+        @apply inset-shadow-hairline-r;
+        border-right: 1px solid transparent;
+    }
+
+    .divide-hairline > :not([hidden]) ~ :not([hidden]) {
+        @apply inset-shadow-hairline-t;
+        border-top: 1px solid transparent;
+    }
+
+    /* Channel 2A invalid input inset hairline (zero vertical layout push). */
+    .t-field-invalid {
+        border-color: transparent;
+    }
+
+    .t-field-invalid:focus-visible {
+        border-color: transparent;
+    }
+
+    /* Zero-jitter inline-grid layer stack for button loading and Channel 1 retry states. */
+    .t-stack-grid {
+        display: inline-grid;
+        place-items: center;
+    }
+
+    .t-stack-cell {
+        grid-area: 1 / 1;
+    }
+
+    /* Expands 20px icon-xs controls to a 28x28px hit target without shifting layout. */
+    .t-hit-expand {
+        position: relative;
+    }
+
+    .t-hit-expand::before {
+        content: '';
+        position: absolute;
+        inset: -4px;
+    }
+
+    /* VisualChoiceGroup Option B container-aware equal-width grid. */
+    .t-visual-choice-tray {
+        container-type: inline-size;
+    }
+
+    .t-visual-choice-grid {
+        display: grid;
+        grid-template-columns: repeat(var(--choice-cols, 3), minmax(0, 1fr));
+        gap: calc(var(--spacing) * 1.5);
+    }
+
+    @container (max-width: 360px) {
+        .t-visual-choice-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    @container (min-width: 280px) and (max-width: 360px) {
+        .t-visual-choice-grid[data-choice-count='2'] {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     .floating-card {
-        border: 1px solid var(--color-search-border);
         border-radius: var(--radius-card);
         background-color: var(--color-popover);
         box-shadow: var(--shadow-popover);
@@ -317,8 +471,7 @@
 
     /* Without mask compositing the gradient would cover the content. */
     @supports (mask-composite: exclude) {
-        .window-shell-floating::before,
-        .search-surface-elevated:not(.search-view-surface-card)::before {
+        .window-shell-floating::before {
             @apply pointer-events-none absolute z-50;
             content: '';
             inset: 1px;
@@ -341,7 +494,15 @@
 
     @supports (corner-shape: superellipse(1.25)) {
         .window-shell,
-        .search-surface-elevated {
+        .search-surface-elevated,
+        .rounded-xs,
+        .rounded-badge,
+        .rounded-control-sm,
+        .rounded-control,
+        .rounded-card,
+        .rounded-panel,
+        .rounded-shell,
+        .rounded-window {
             corner-shape: superellipse(1.25);
         }
     }
@@ -364,7 +525,7 @@
     }
 
     .settings-page {
-        @apply min-w-0 pt-[83px] pb-12;
+        @apply min-w-0 pt-16 pb-12;
         width: min(1000px, calc(100% - 136px));
         margin-inline: auto;
     }
@@ -376,7 +537,7 @@
     }
 
     .settings-page-wide {
-        @apply w-full min-w-0 px-6 pt-6 pb-7;
+        @apply w-full min-w-0 p-6;
     }
 
     .settings-section-stack {
@@ -400,15 +561,28 @@
     }
 
     .settings-card {
-        @apply rounded-card border border-hairline bg-surface-raised p-4 shadow-none;
+        @apply rounded-card bg-surface-raised p-4 shadow-none inset-shadow-hairline;
+        border: 1px solid transparent;
     }
 
     .settings-row-group {
-        @apply overflow-hidden rounded-card border border-hairline bg-surface-raised shadow-none;
+        @apply overflow-hidden rounded-card bg-surface-raised shadow-none inset-shadow-hairline;
+        border: 1px solid transparent;
+    }
+
+    .settings-shortcut-row {
+        @apply grid min-w-0 gap-4 px-5 py-4 sm:items-center;
+    }
+
+    @media (min-width: 40rem) {
+        .settings-shortcut-row {
+            grid-template-columns: minmax(0, 1fr) 360px;
+        }
     }
 
     .settings-side-panel {
-        @apply relative flex h-full shrink-0 flex-col border-r border-border bg-canvas-sunken;
+        @apply relative flex h-full shrink-0 flex-col bg-surface-panel inset-shadow-hairline-r;
+        border-right: 1px solid transparent;
         --search-field-background: var(--color-surface-hover);
     }
 

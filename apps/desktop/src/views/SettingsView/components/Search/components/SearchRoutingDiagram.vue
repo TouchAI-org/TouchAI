@@ -109,7 +109,7 @@
                 :key="branch.source"
                 :d="branch.path"
                 fill="none"
-                class="stroke-border-subtle"
+                class="stroke-border-strong/60"
                 stroke-width="1"
                 vector-effect="non-scaling-stroke"
             />

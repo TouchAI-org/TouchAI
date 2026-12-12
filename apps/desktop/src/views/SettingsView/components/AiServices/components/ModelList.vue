@@ -350,7 +350,7 @@
                     {{ t('settings.ai.noMatchingModelsDescription', { query: searchQuery }) }}
                 </template>
                 <template #actions>
-                    <Button variant="outline-neutral" @click="clearFilters">
+                    <Button variant="outline" @click="clearFilters">
                         {{ t(typeFilter === 'all' ? 'common.clearSearch' : 'common.clearFilters') }}
                     </Button>
                 </template>
@@ -371,7 +371,6 @@
             <template #actions>
                 <Button
                     variant="strong"
-                    class="inline-flex items-center gap-1.5"
                     :disabled="refreshing || !provider?.api_endpoint"
                     @click="handleRefresh"
                 >
@@ -384,7 +383,7 @@
                         refreshing ? t('settings.ai.fetchingModels') : t('settings.ai.fetchModels')
                     }}
                 </Button>
-                <Button variant="outline-neutral" @click="startCreate">
+                <Button variant="outline" @click="startCreate">
                     {{ t('settings.ai.addManually') }}
                 </Button>
             </template>

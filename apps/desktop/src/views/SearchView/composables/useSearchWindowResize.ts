@@ -1869,17 +1869,17 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
         overlayMinViewportTop: computed(() =>
             monitorHost.value ? visibleViewport.value.top : undefined
         ),
-        overlayMaxViewportHeight: computed(() =>
-            monitorHost.value
-                ? Math.max(
-                      visibleViewport.value.top,
-                      Math.min(
-                          panelBounds.value.bottom,
-                          visibleViewport.value.bottom - SEARCH_WINDOW_VISUAL_OUTSET
-                      )
-                  )
-                : undefined
-        ),
+        overlayMaxViewportHeight: computed(() => {
+            if (!monitorHost.value) return undefined;
+            if (effectiveWindowMaximized.value) return visibleViewport.value.bottom;
+            return Math.max(
+                visibleViewport.value.top,
+                Math.min(
+                    panelBounds.value.bottom,
+                    visibleViewport.value.bottom - SEARCH_WINDOW_VISUAL_OUTSET
+                )
+            );
+        }),
         panelStyle,
         cardStyle,
         isSessionExpandAnimating: isSurfaceAnimating,

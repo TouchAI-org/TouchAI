@@ -19,8 +19,8 @@ function resolveRustArtifactsRoot(repoRoot) {
 function main() {
     const mode = process.argv[2];
 
-    if (mode !== 'check' && mode !== 'test') {
-        console.error('Usage: node scripts/run-rust-command.mjs <check|test>');
+    if (mode !== 'check' && mode !== 'test' && mode !== 'clippy') {
+        console.error('Usage: node scripts/run-rust-command.mjs <check|test|clippy>');
         process.exit(1);
     }
 
@@ -28,7 +28,8 @@ function main() {
     const repoRoot = resolveRepoRoot(cwd);
     const artifactsRoot = resolveRustArtifactsRoot(repoRoot);
     // CI 环境统一 target 目录，避免 check 和 test 重复编译
-    const sharedDir = process.env.CI ? 'ci-check' : mode;
+    // clippy 复用 check 的产物：两者都只做类型检查，换目录等于整包重编。
+    const sharedDir = process.env.CI ? 'ci-check' : mode === 'clippy' ? 'check' : mode;
     const targetDir = path.join(artifactsRoot, 'rust-target', sharedDir);
     const tempDir = path.join(artifactsRoot, 'rust-temp', sharedDir);
 
@@ -47,6 +48,11 @@ function main() {
     // CI 环境使用 ci-check profile（debug=1, codegen-units=256），加速编译并保留调试信息
     if (process.env.CI) {
         cargoArgs.push('--profile', 'ci-check');
+    }
+
+    // 先只拦 correctness 和 suspicious：其余 89 条 warning 分两周清完后整体 -D warnings。
+    if (mode === 'clippy') {
+        cargoArgs.push('--', '-D', 'clippy::correctness', '-D', 'clippy::suspicious');
     }
 
     const result = spawnSync('cargo', cargoArgs, {

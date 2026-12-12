@@ -225,6 +225,34 @@ describe('user opens the server list', () => {
 });
 
 describe('user adds a server from the list', () => {
+    it('user sees an add action after every saved server when opening a populated list', async () => {
+        saveServers([makeServer(1), makeServer(2)]);
+        await store.initialize();
+
+        const wrapper = mountList({ selectedServer: makeServer(1) });
+        await flushPromises();
+
+        const addButton = wrapper.get('[data-testid="settings-add-mcp-server-button"]');
+        expect(addButton.element.tagName).toBe('BUTTON');
+        expect(addButton.text()).toBe('添加服务器');
+        expect(card(wrapper, 2).element.nextElementSibling).toBe(addButton.element);
+        expect(addButton.element.parentElement?.lastElementChild).toBe(addButton.element);
+
+        await addButton.trigger('click');
+        expect(lastSelect(wrapper)).toMatchObject({ id: -1, transport_type: 'stdio' });
+    });
+
+    it('user opens a new server configuration when clicking add in an empty list', async () => {
+        await store.initialize();
+        const wrapper = mountList();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="settings-add-mcp-server-button"]').trigger('click');
+
+        expect(lastSelect(wrapper)).toMatchObject({ id: -1, name: '', enabled: 1 });
+        expect(wrapper.text()).toContain('新建服务器');
+    });
+
     it('user sees a placeholder row while the new server is unsaved', async () => {
         saveServers([]);
         await store.initialize();

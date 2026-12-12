@@ -9,7 +9,7 @@
         --hr-border-color: var(--color-border);
         --table-border: var(--color-border);
         --touchai-markdown-body-size: 15px;
-        --touchai-markdown-body-leading: 2.05;
+        --touchai-markdown-body-leading: 1.85;
         --touchai-flow-paragraph-y: 1.08rem;
         --touchai-flow-blockquote-y: 1.12rem;
         --touchai-flow-list-y: 1.02rem;
@@ -44,8 +44,8 @@
 
         font-family: var(--font-serif);
         font-size: 15px;
-        line-height: 2.05;
-        letter-spacing: 0.02em;
+        line-height: 1.85;
+        letter-spacing: 0.01em;
         color: var(--color-markdown-body);
     }
 
@@ -69,7 +69,7 @@
 
     .touchai-markdown .code-block-container {
         @apply overflow-hidden transition-colors;
-        border: 0.5px solid var(--color-code-border);
+        border: var(--stroke-hairline) solid var(--color-code-border);
         border-radius: var(--radius-card);
         background-color: var(--color-code-surface-strong);
         box-shadow: var(--shadow-card);
@@ -83,12 +83,12 @@
         border-bottom-color: transparent !important;
         color: var(--color-code-foreground) !important;
         min-height: 2.75rem;
-        padding-top: 0.55rem !important;
-        padding-bottom: 0.55rem !important;
+        padding-top: 0.5rem !important;
+        padding-bottom: 0.5rem !important;
     }
 
     /* Renderer borders use the same quiet edge as the shared code primitive. */
-    .touchai-markdown .code-block-container .border-gray-200,
+    .touchai-markdown .code-block-container [class*='border-'],
     .touchai-markdown .code-block-container .border-b,
     .touchai-markdown .code-block-container .border-t,
     .touchai-markdown .code-block-container .border {
@@ -128,7 +128,7 @@
 
     .touchai-markdown .code-action-btn {
         color: var(--color-text-secondary);
-        border-radius: var(--radius-xs);
+        border-radius: var(--radius-badge);
     }
 
     .touchai-markdown .code-action-btn:hover {
@@ -139,7 +139,7 @@
     /* File/Diff surfaces use Shadow DOM; pass theme tokens through the host. */
     .touchai-markdown .code-block-container diffs-container {
         /* markstream updates the parent style attribute during surface handoff. */
-        --diffs-font-family: Consolas, 'Courier New', monospace;
+        --diffs-font-family: var(--font-mono);
         --diffs-font-size: 14px;
         --diffs-line-height: 19px;
         --diffs-bg: var(--touchai-code-body-bg);
@@ -231,12 +231,7 @@
     }
 
     .touchai-markdown .markstream-vue .mermaid-block-header .font-mono {
-        font-size: 0;
-    }
-
-    .touchai-markdown .markstream-vue .mermaid-block-header .font-mono::after {
-        content: '流程图';
-        font-size: 0.875rem;
+        font-size: var(--text-compact);
         font-family: var(--font-serif);
     }
 
@@ -424,7 +419,7 @@
 .touchai-markdown .markdown-code-block,
 .touchai-markdown .markstream-vue .code-block-container {
     margin: var(--touchai-flow-codeblock-y) 0;
-    border: 0.5px solid var(--color-code-border);
+    border: var(--stroke-hairline) solid var(--color-code-border);
     border-radius: var(--radius-card);
     background-color: var(--color-code-surface-strong);
     box-shadow: var(--shadow-card);
@@ -443,14 +438,14 @@
 }
 
 .touchai-markdown .markstream-vue code:not(pre *, .code-block-container *) {
-    font-family: var(--font-serif);
-    font-size: 0.875em;
+    font-family: var(--font-mono);
+    font-size: 0.85em;
     font-weight: inherit;
     color: var(--color-code-foreground) !important;
     background-color: var(--color-card-sunken) !important;
     border-radius: var(--radius-xs);
-    padding: 0.125rem 0.375rem;
-    border: 0;
+    padding: 0.0625rem 0.375rem;
+    border: var(--stroke-hairline) solid var(--color-hairline);
     cursor: pointer;
     transition:
         background-color var(--duration-quick) var(--ease-smooth-out),

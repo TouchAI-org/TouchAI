@@ -90,7 +90,7 @@ describe('user reviews tool usage', () => {
         expect(wrapper.text()).not.toContain('未列出');
     });
 
-    it('user is told there were no tool calls instead of seeing an empty chart', () => {
+    it('user given no tool calls when viewing the loaded period then sees no tool section or empty message', async () => {
         const wrapper = mountStats({
             totalCount: 0,
             errorCount: 0,
@@ -99,7 +99,20 @@ describe('user reviews tool usage', () => {
             byTool: [],
         });
 
-        expect(wrapper.text()).toContain('这段时间没有工具调用');
+        expect(wrapper.find('section').exists()).toBe(false);
+        expect(wrapper.text()).toBe('');
+        await wrapper.setProps({ stats: summary });
+        expect(wrapper.text()).toContain('工具调用');
+    });
+
+    it('user given tool calls without duration records when viewing the period then sees calls without an empty time chart', () => {
+        const wrapper = mountStats({
+            ...summary,
+            meanDurationMs: null,
+            byTool: [tool('builtin__read', 60, null)],
+        });
+        expect(wrapper.text()).toContain('工具调用');
+        expect(wrapper.findAll('figure')).toHaveLength(1);
     });
 
     it('user sees a placeholder layout while the tool stats are still loading', () => {

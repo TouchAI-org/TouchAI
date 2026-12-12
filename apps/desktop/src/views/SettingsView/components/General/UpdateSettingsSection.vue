@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import CustomSelect from '@components/CustomSelect.vue';
     import SettingsRow from '@components/SettingsRow.vue';
+    import { Button } from '@components/ui/button';
     import { Switch } from '@components/ui/switch';
     import { computed, onMounted, ref } from 'vue';
 
@@ -21,6 +22,7 @@
     import { APP_UPDATE_CHANNELS, appUpdateChannelLabel } from '@/config/appUpdate';
     import { APP_PRODUCT_CONFIG, APP_VERSION } from '@/config/product';
     import { getLocale, t } from '@/i18n';
+    import { mapErrorToUserCategory } from '@/i18n/errorCategory';
     import { formatDateTime } from '@/i18n/format';
 
     import UpdateDetailsDialog from './UpdateDetailsDialog.vue';
@@ -98,8 +100,6 @@
     const isBusy = computed(() => isChecking.value || isDownloading.value || isInstalling.value);
     const canInstall = computed(() => Boolean(getInstallableAppUpdate(updateState.value)));
     const canUseInAppUpdate = computed(() => Boolean(getDownloadableAppUpdate(updateState.value)));
-    const actionButtonClass =
-        'inline-flex h-9 min-w-22 items-center justify-center rounded-control border border-transparent bg-surface-sunken px-3 text-dense font-normal text-text-primary transition-colors hover:bg-surface-active disabled:cursor-not-allowed disabled:opacity-50';
     const statusTitle = computed(() => {
         if (isChecking.value) {
             return t('settings.general.update.status.checking');
@@ -329,33 +329,34 @@
                 <template #description>
                     <div
                         v-if="statusDescription"
-                        class="mt-0.5 text-[12px] leading-5 text-text-tertiary"
+                        class="mt-0.5 text-dense leading-5 text-text-tertiary"
                     >
                         {{ statusDescription }}
                     </div>
-                    <div
-                        v-if="updateState.status === 'failed' && updateState.error"
-                        class="mt-0.5 text-[12px] leading-5 text-status-danger"
-                    >
-                        {{ updateState.error }}
-                    </div>
                 </template>
                 <div class="flex items-center justify-end gap-2">
-                    <button
+                    <Button
                         v-if="hasCurrentReleaseNotes"
-                        type="button"
-                        :class="actionButtonClass"
+                        variant="outline"
+                        size="sm"
                         data-testid="settings-update-release-notes-action"
                         :disabled="isBusy"
                         @click="detailsOpen = true"
                     >
                         {{ t('settings.update.releaseNotes') }}
-                    </button>
-                    <button
-                        type="button"
-                        :class="actionButtonClass"
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
                         data-testid="settings-update-primary-action"
                         :disabled="isChecking || isInstalling"
+                        :loading="isChecking || isInstalling"
+                        :failed="updateState.status === 'failed'"
+                        :error-hint="
+                            updateState.status === 'failed' && updateState.error
+                                ? mapErrorToUserCategory(updateState.error).message
+                                : undefined
+                        "
                         @click="handlePrimaryAction"
                     >
                         {{
@@ -365,7 +366,7 @@
                                     : 'settings.general.update.action.check'
                             )
                         }}
-                    </button>
+                    </Button>
                 </div>
             </SettingsRow>
         </div>

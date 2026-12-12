@@ -1,6 +1,8 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { ListAddRow } from '@components/ui/list-row';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, ref } from 'vue';
 
     import type { McpServerEntity } from '@/app/api/tools/mcpAdministration';
@@ -27,6 +29,8 @@
     const servers = computed(() => mcpStore.servers);
     const loading = computed(() => mcpStore.loading);
     const newServer = ref<Partial<McpServerEntity> | null>(null);
+    const listRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(listRef);
 
     const selectFirstServerIfNeeded = () => {
         if (servers.value.length > 0 && !props.selectedServer && !newServer.value) {
@@ -122,7 +126,12 @@
 </script>
 
 <template>
-    <div class="settings-scrollbar flex-1 space-y-2 overflow-y-auto p-4">
+    <div
+        ref="listRef"
+        class="settings-scrollbar flex-1 space-y-2 overflow-y-auto p-4"
+        data-scroll-fade
+        :style="scrollFadeStyle"
+    >
         <div v-if="loading" class="space-y-2">
             <div
                 v-for="i in 3"
@@ -153,6 +162,11 @@
                 @toggle-enabled="handleToggleEnabled"
                 @delete="handleDelete(server.id)"
                 @context-menu="handleContextMenu(server.id, $event)"
+            />
+            <ListAddRow
+                :label="t('settings.mcp.servers.addButton')"
+                data-testid="settings-add-mcp-server-button"
+                @click="addNewServer"
             />
         </div>
     </div>

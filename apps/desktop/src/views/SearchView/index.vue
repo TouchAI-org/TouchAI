@@ -125,7 +125,7 @@
         resolveSearchWindowRegionGeometry,
         validateSearchSurfacePreparationUpdate,
     } from './searchWindowRegions';
-    import { initializeSearchViewForFirstPaint } from './startup';
+    import { initializeSearchViewForFirstPaint, startSearchView } from './startup';
     import type {
         ModelDropdownData,
         ModelDropdownItem,
@@ -3150,7 +3150,7 @@
         window.open(normalizedUrl, '_blank');
     }
 
-    async function initialize(): Promise<boolean> {
+    async function initializeFirstPaint(): Promise<boolean> {
         await initializeSearchViewForFirstPaint({
             initializeSettings: () => settingsStore.initialize(),
             initializeMcpStore: () => mcpStore.initialize(),
@@ -3170,8 +3170,7 @@
         if (!viewReady.value || searchViewListenersDisposed) return false;
 
         await nextTick();
-        if (searchViewListenersDisposed) return false;
-        return searchSurfacePreparationController.start();
+        return !searchViewListenersDisposed;
     }
 
     watch(
@@ -3390,15 +3389,18 @@
         widgetBridgeWindow.sendPrompt = handleWidgetSendPrompt;
         widgetBridgeWindow.openLink = handleWidgetOpenLink;
         window.addEventListener('resize', handleSearchWindowResize);
-        void initialize()
-            .then((initialCommitSucceeded) => {
-                if (!initialCommitSucceeded || searchViewListenersDisposed) return;
-                return installE2eBridge();
-            })
-            .catch((error) => {
-                viewReady.value = false;
-                log.error('[SearchView] Failed to unlock the native search window:', error);
-            });
+        void startSearchView({
+            initializeFirstPaint,
+            installE2eBridge,
+            prepareSurface: () => searchSurfacePreparationController.start(),
+            isDisposed: () => searchViewListenersDisposed,
+            logError: (message, error) => {
+                log.error(message, error);
+            },
+        }).catch((error) => {
+            viewReady.value = false;
+            log.error('[SearchView] Failed to unlock the native search window:', error);
+        });
     });
 
     onUnmounted(() => {

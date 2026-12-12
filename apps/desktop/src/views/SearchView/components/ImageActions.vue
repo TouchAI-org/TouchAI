@@ -88,13 +88,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    [data-image-overlay-scrim='top'] {
-        background: linear-gradient(to bottom, var(--color-image-thumbnail-overlay), transparent);
-    }
-
-    [data-image-overlay-scrim='bottom'] {
-        background: linear-gradient(to top, var(--color-image-thumbnail-overlay), transparent);
-    }
-</style>

@@ -1,0 +1,73 @@
+name: Classify changes
+description: Runs tooling/ci/classify.mjs against the pull request, push or merge queue file list.
+
+# The classifier lives in the repository (tooling/ci/classify.mjs) rather than in this
+# file for one reason: it is the decision every gate is built on, so it has to be testable
+# by importing it. Four workflows used to carry their own copy of the same 100-200 lines,
+# and they drifted.
+#
+# A workflow using this action must check the repository out first. Do not pin the
+# checkout to `github.event.pull_request.base.sha`: the pull request that introduces this
+# action has no copy on its base branch, so the action would be missing from the
+# workspace and the job would fail before classification. The checkout is the commit the
+# workflow file itself came from, and the classification is not an authorisation
+# decision — it only decides which jobs run, and a pull request that weakens it still
+# cannot produce the required contexts it skipped.
+
+inputs:
+    domains:
+        description: Comma-separated outputs to produce (docs, desktop-ci, desktop-e2e, rust, site, release-notes, ui).
+        required: true
+    events:
+        description: Comma-separated events worth classifying. Any other event is treated as "assume everything changed".
+        required: false
+        default: 'pull_request,push,merge_group'
+
+outputs:
+    docs_only:
+        description: Every changed file is prose.
+        value: ${{ steps.classify.outputs.docs_only }}
+    desktop_changed:
+        description: The desktop workspace (or the app runtime) changed.
+        value: ${{ steps.classify.outputs.desktop_changed }}
+    rust_changed:
+        description: Rust has to compile again.
+        value: ${{ steps.classify.outputs.rust_changed }}
+    site_changed:
+        description: The marketing site build is affected.
+        value: ${{ steps.classify.outputs.site_changed }}
+    release_notes_changed:
+        description: A release-notes entry changed.
+        value: ${{ steps.classify.outputs.release_notes_changed }}
+    ui_changed:
+        description: Component visuals can differ.
+        value: ${{ steps.classify.outputs.ui_changed }}
+
+runs:
+    using: composite
+    steps:
+        - name: Classify the changed files
+          id: classify
+          uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+          with:
+              script: |
+                  const path = require('node:path');
+                  const { pathToFileURL } = require('node:url');
+
+                  const moduleUrl = pathToFileURL(
+                    path.join(process.env.GITHUB_WORKSPACE, 'tooling/ci/classify.mjs')
+                  ).href;
+                  const { runClassification } = await import(moduleUrl);
+                  const list = (value) =>
+                    String(value)
+                      .split(',')
+                      .map((entry) => entry.trim())
+                      .filter(Boolean);
+
+                  await runClassification({
+                    domains: list('${{ inputs.domains }}'),
+                    events: list('${{ inputs.events }}'),
+                    context,
+                    github,
+                    core,
+                  });

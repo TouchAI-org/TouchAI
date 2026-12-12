@@ -82,78 +82,64 @@
 </script>
 
 <template>
-    <div class="usage-filters flex shrink-0 items-center gap-1.5">
+    <div class="flex shrink-0 items-center gap-1.5">
         <!-- 时间范围的选项文字最长（「近 24 小时」），给得宽一点避免截断 -->
-        <div class="w-[98px]">
+        <div class="w-25">
             <CustomSelect
                 :model-value="preset"
                 :options="rangeOptions"
                 :disabled="loading"
+                size="sm"
                 trigger-test-id="settings-usage-range-trigger"
                 @update:model-value="emit('update:preset', $event as UsageRangePreset)"
             />
         </div>
 
-        <div class="w-[86px]">
+        <div class="w-22">
             <CustomSelect
                 :model-value="status"
                 :options="statusOptions"
                 :disabled="loading"
+                size="sm"
                 trigger-test-id="settings-usage-status-trigger"
                 @update:model-value="emit('update:status', $event as StatusValue)"
             />
         </div>
 
-        <div class="w-[96px]">
+        <div class="w-24">
             <CustomSelect
                 :model-value="providerId ?? 0"
                 :options="providerOptions"
                 :disabled="loading"
+                size="sm"
                 protect-option-text
                 trigger-test-id="settings-usage-provider-trigger"
                 @update:model-value="handleProviderChange"
             />
         </div>
 
-        <div class="w-[100px]">
+        <div class="w-25">
             <CustomSelect
                 :model-value="modelId ?? 0"
                 :options="modelOptions"
                 :disabled="loading"
+                size="sm"
                 protect-option-text
                 trigger-test-id="settings-usage-model-trigger"
                 @update:model-value="handleModelChange"
             />
         </div>
 
-        <div class="relative w-[150px]">
+        <div class="relative w-38">
             <SearchField
                 :model-value="search"
                 variant="filled"
+                size="sm"
                 type="text"
                 :placeholder="t('settings.usage.filter.search')"
-                class="w-full px-2 py-1"
+                class="w-full"
                 @update:model-value="emit('update:search', $event)"
             />
         </div>
     </div>
 </template>
-
-<style scoped>
-    /*
-     * CustomSelect hardcodes its sizing in static classes (h-9 px-3 py-2 text-sm).
-     * Passing utility classes from the call site only ties with them, so which
-     * one wins depends on Tailwind's output order. A parent-plus-element selector
-     * raises specificity and makes the override deterministic.
-     *
-     * h-9 is a fixed height, so padding alone cannot shrink it. The dropdown is
-     * portalled to body and falls outside this selector, so option text keeps
-     * its normal size.
-     */
-    .usage-filters :deep(button) {
-        height: auto;
-        padding: 4px 8px;
-        font-size: 12px;
-        line-height: 1rem;
-    }
-</style>

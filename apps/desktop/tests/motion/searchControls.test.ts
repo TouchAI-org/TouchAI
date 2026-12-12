@@ -101,11 +101,11 @@ describe('given search controls share the window motion preferences', () => {
             expect(Number.parseFloat(logo.style.width)).toBe(72);
             editing.value = true;
             await nextTick();
-            await paint(40);
+            await paint(30);
             const width = Number.parseFloat(logo.style.width);
             if (speed === 'faster') expect(width).toBe(28);
             else expect(width).toBeGreaterThan(28);
-            await paint(30);
+            await paint(20);
             expect(Number.parseFloat(logo.style.width)).toBe(28);
         }
     );
@@ -132,13 +132,13 @@ describe('given search controls share the window motion preferences', () => {
             await paint(4);
             value.value = 'url';
             await nextTick();
-            await paint(22);
+            await paint(18);
             const indicator = wrapper.get('span').element;
             const position = () =>
                 Number(indicator.style.transform.match(/translateX\(([-\d.]+)px\)/)?.[1] ?? 0);
             if (speed === 'faster') expect(position()).toBe(30);
             else expect(position()).toBeLessThan(30);
-            await paint(10);
+            await paint(12);
             expect(position()).toBe(30);
         }
     );

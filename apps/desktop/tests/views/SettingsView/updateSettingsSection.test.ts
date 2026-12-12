@@ -120,7 +120,6 @@ vi.mock('@/views/SettingsView/components/General/UpdateDetailsDialog.vue', () =>
     },
 }));
 
-enableAutoUnmount(afterEach);
 // The service mock is module state shared with every other settings file, so it is
 // fully reset here instead of relying on each test to tidy up after itself.
 afterEach(async () => {
@@ -130,6 +129,7 @@ afterEach(async () => {
     await updatesBoundary.dispose();
     document.body.innerHTML = '';
 });
+enableAutoUnmount(afterEach);
 
 /** The update the service reports as available for this platform. */
 function update(overrides: Partial<AppUpdateInfo> = {}): AppUpdateInfo {
@@ -269,7 +269,10 @@ describe('user reads what the updater is doing', () => {
         const wrapper = await mountSection({ status: 'failed', error: 'network down' });
 
         expect(statusTitle(wrapper)).toContain('失败');
-        expect(wrapper.text()).toContain('network down');
+        const primary = wrapper.get('[data-testid="settings-update-primary-action"]');
+        expect(primary.attributes('data-action-state')).toBe('failed');
+        expect(primary.attributes('aria-description')).toBe('网络异常');
+        expect(wrapper.text()).not.toContain('network down');
     });
 
     it('user is told the platform cannot update itself', async () => {

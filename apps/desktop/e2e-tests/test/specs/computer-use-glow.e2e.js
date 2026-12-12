@@ -101,16 +101,33 @@ describe('user runs computer control with activity feedback', () => {
                 { timeoutMsg: 'Computer-control status and pointer did not render.' }
             );
             const appearance = await browser.execute(readComputerUseFeedbackAppearance);
-            for (const color of [
-                appearance.statusColor,
-                appearance.stopKeyColor,
-                appearance.pointerLabelColor,
-            ]) {
-                assertVisible(
-                    color === 'rgb(255, 255, 255)',
-                    `Expected white feedback text, got ${color}.`
-                );
-            }
+            const expected = await browser.execute(() => {
+                const probe = document.createElement('span');
+                probe.style.cssText = 'position:absolute;visibility:hidden';
+                document.body.appendChild(probe);
+                const resolve = (token) => {
+                    probe.style.color = `var(${token})`;
+                    return getComputedStyle(probe).color;
+                };
+                const colors = {
+                    inverse: resolve('--color-text-inverse'),
+                    keycapForeground: resolve('--color-keycap-foreground'),
+                };
+                probe.remove();
+                return colors;
+            });
+            assertVisible(
+                appearance.statusColor === expected.inverse,
+                `Expected status feedback to use the inverse text token, got ${appearance.statusColor}.`
+            );
+            assertVisible(
+                appearance.pointerLabelColor === expected.inverse,
+                `Expected the pointer label to use the inverse text token, got ${appearance.pointerLabelColor}.`
+            );
+            assertVisible(
+                appearance.stopKeyColor === expected.keycapForeground,
+                `Expected the stop key to use the keycap foreground token, got ${appearance.stopKeyColor}.`
+            );
             assertVisible(appearance.pointerShadow !== 'none', 'The pointer shadow disappeared.');
         } finally {
             await browser.switchToWindow(mainWindow);

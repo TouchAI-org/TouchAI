@@ -323,6 +323,9 @@ importers:
       '@wdio/mocha-framework':
         specifier: ^10.2.0
         version: 10.2.0(yauzl@2.10.0)
+      '@wdio/reporter':
+        specifier: 10.2.0
+        version: 10.2.0
       '@wdio/spec-reporter':
         specifier: ^10.2.0
         version: 10.2.0

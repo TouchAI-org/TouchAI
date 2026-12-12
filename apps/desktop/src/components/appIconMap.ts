@@ -17,6 +17,7 @@ import IconChevronDown from '~icons/lucide/chevron-down';
 import IconChevronRight from '~icons/lucide/chevron-right';
 import IconChevronUp from '~icons/lucide/chevron-up';
 import IconCircle from '~icons/lucide/circle';
+import IconAlertCircle from '~icons/lucide/circle-alert';
 import IconCheckCircle from '~icons/lucide/circle-check';
 import IconXCircle from '~icons/lucide/circle-x';
 import IconCopy from '~icons/lucide/copy';
@@ -66,8 +67,10 @@ import IconPlay from '~icons/lucide/play';
 import IconPlus from '~icons/lucide/plus';
 import IconPresentation from '~icons/lucide/presentation';
 import IconRefresh from '~icons/lucide/refresh-cw';
+import IconRotateCcw from '~icons/lucide/rotate-ccw';
 import IconSearch from '~icons/lucide/search';
 import IconCog from '~icons/lucide/settings';
+import IconShieldAlert from '~icons/lucide/shield-alert';
 import IconShieldCheck from '~icons/lucide/shield-check';
 import IconStop from '~icons/lucide/square';
 import IconNewSession from '~icons/lucide/square-pen';
@@ -77,6 +80,7 @@ import IconError from '~icons/lucide/triangle-alert';
 import IconType from '~icons/lucide/type';
 import IconUndo from '~icons/lucide/undo';
 import IconWandSparkles from '~icons/lucide/wand-sparkles';
+import IconWifiOff from '~icons/lucide/wifi-off';
 import IconWrench from '~icons/lucide/wrench';
 import IconX from '~icons/lucide/x';
 
@@ -90,6 +94,7 @@ export const appIconMap = {
     'arrow-up': IconArrowUp,
     'arrow-up-right': IconArrowUpRight,
     brush: IconBrush,
+    'alert-circle': IconAlertCircle,
     'check-circle': IconCheckCircle,
     check: IconCheck,
     chart: IconChartColumn,
@@ -153,7 +158,9 @@ export const appIconMap = {
     plus: IconPlus,
     presentation: IconPresentation,
     refresh: IconRefresh,
+    'rotate-ccw': IconRotateCcw,
     search: IconSearch,
+    'shield-alert': IconShieldAlert,
     'shield-check': IconShieldCheck,
     settings: IconCog,
     skill: IconSkill,
@@ -164,6 +171,7 @@ export const appIconMap = {
     type: IconType,
     undo: IconUndo,
     'wand-sparkles': IconWandSparkles,
+    'wifi-off': IconWifiOff,
     bug: IconBug,
     wrench: IconWrench,
     x: IconX,

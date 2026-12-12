@@ -386,36 +386,3 @@
         </div>
     </ResultPanel>
 </template>
-
-<style scoped>
-    [data-image-choice-window] {
-        -webkit-mask-image: linear-gradient(
-            to right,
-            transparent 0%,
-            #000 24%,
-            #000 76%,
-            transparent 100%
-        );
-        mask-image: linear-gradient(to right, transparent 0%, #000 24%, #000 76%, transparent 100%);
-        -webkit-mask-repeat: no-repeat;
-        mask-repeat: no-repeat;
-        -webkit-mask-size: 100% 100%;
-        mask-size: 100% 100%;
-    }
-
-    [data-image-choice-item] {
-        transition:
-            transform var(--duration-quick) var(--ease-smooth-out),
-            opacity var(--duration-quick) var(--ease-smooth-out),
-            filter var(--duration-quick) var(--ease-smooth-out);
-        will-change: transform, opacity, filter;
-    }
-
-    [data-image-choice-item] :deep([role='radio']) {
-        font-size: var(--wheel-item-font-size);
-    }
-
-    [data-image-choice-echo] {
-        font-size: var(--wheel-item-font-size);
-    }
-</style>

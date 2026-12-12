@@ -46,7 +46,7 @@
             :class="
                 cn(
                     inSettingsShell || surface ? 'absolute' : 'fixed',
-                    'pointer-events-auto inset-0 z-50 bg-overlay backdrop-blur-sm',
+                    'pointer-events-auto inset-0 z-modal bg-overlay backdrop-blur-sm',
                     't-overlay',
                     props.overlayClass
                 )
@@ -64,8 +64,8 @@
                      * scroll container has to live at this level.
                      */
                     inSettingsShell || surface ? 'absolute' : 'fixed',
-                    'pointer-events-auto inset-x-0 top-1/2 z-50 mx-auto grid max-h-[calc(100dvh-4rem)] w-full -translate-y-1/2 overflow-y-auto',
-                    'hairline rounded-panel bg-popover p-6 text-popover-foreground shadow-popover',
+                    'pointer-events-auto inset-x-0 top-1/2 z-modal mx-auto grid max-h-dialog w-full -translate-y-1/2 overflow-y-auto',
+                    'rounded-panel bg-popover p-6 text-popover-foreground shadow-popover',
                     't-modal',
                     props.class
                 )

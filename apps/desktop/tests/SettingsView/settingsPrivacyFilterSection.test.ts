@@ -20,6 +20,21 @@ import PrivacyFilterSection from '@/views/SettingsView/components/PrivacyFilter/
 import { createSettingsWindowFixture } from '../utils/settingsWindow';
 import { getTauriInvokeCalls, interceptTauriInvoke, mockTauriCommand } from '../utils/tauri';
 
+const alertMock = vi.hoisted(() => ({
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    loading: vi.fn(),
+    undo: vi.fn(),
+    errorFrom: vi.fn(),
+    dismiss: vi.fn(),
+}));
+
+vi.mock('@composables/useAlert', () => ({
+    useAlert: () => alertMock,
+}));
+
 enableAutoUnmount(afterEach);
 
 const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
@@ -1118,13 +1133,12 @@ describe('given privacy protection is off', () => {
                     throw new Error('Disk unavailable');
                 return next();
             });
+            alertMock.error.mockClear();
             const wrapper = await mountSection();
             await wrapper.get('[data-testid="privacy-filter-enabled-toggle"]').trigger('click');
             await flushPromises();
             expect(useSettingsStore().privacyFilterSettings.enabled).toBe(false);
-            expect(wrapper.get('[data-testid="privacy-filter-activation-error"]').text()).toContain(
-                '未启用'
-            );
+            expect(alertMock.error).toHaveBeenCalledWith(expect.stringContaining('未启用'), 4000);
             expect(
                 wrapper.get('[data-testid="privacy-filter-enabled-toggle"]').attributes('disabled')
             ).toBeUndefined();
@@ -1173,21 +1187,19 @@ describe('given privacy protection is off', () => {
                 if (failure === 'verification') throw new Error('Invalid model');
                 return undefined;
             });
+            alertMock.error.mockClear();
             const wrapper = await mountSection();
             await wrapper.get('[data-testid="privacy-filter-enabled-toggle"]').trigger('click');
             await flushPromises();
             expect(useSettingsStore().privacyFilterSettings.enabled).toBe(false);
-            expect(wrapper.get('[data-testid="privacy-filter-activation-error"]').text()).toContain(
-                '未启用'
-            );
+            expect(alertMock.error).toHaveBeenCalledWith(expect.stringContaining('未启用'), 4000);
+            alertMock.error.mockClear();
             mockTauriCommand('privacy_filter_model_status', modelStatus({ installed: true }));
             mockTauriCommand('privacy_filter_detect', [[]]);
             await wrapper.get('[data-testid="privacy-filter-enabled-toggle"]').trigger('click');
             await flushPromises();
             expect(useSettingsStore().privacyFilterSettings.enabled).toBe(true);
-            expect(wrapper.find('[data-testid="privacy-filter-activation-error"]').exists()).toBe(
-                false
-            );
+            expect(alertMock.error).not.toHaveBeenCalled();
         }
     );
 });

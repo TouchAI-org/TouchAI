@@ -6,6 +6,7 @@ import type { ShowWidgetPayload } from '@/app/api/tools/widgets';
 import { isShowWidgetResourceUrlAllowed } from '@/app/api/tools/widgets';
 import { SHOW_WIDGET_DRAFT_MIN_INTERVAL_MS } from '@/app/api/tools/widgets';
 import scrollbarStyles from '@/components/ui/scroll-area/scrollbars.css?inline';
+import { MOTION_EASING_CSS } from '@/config/motion';
 import focusStyles from '@/styles/focus.css?inline';
 
 import {
@@ -177,7 +178,7 @@ export function createShowWidgetBaseStyles(hostSelector: string): string {
         `${hostSelector} .node:hover { opacity: 0.88; }`,
         `${hostSelector} .arr { fill: none; stroke: var(--color-border-primary); stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arrow); }`,
         `${hostSelector} .leader { fill: none; stroke: var(--color-border-tertiary); stroke-width: 0.5px; stroke-dasharray: 4 4; }`,
-        `${hostSelector} { --p: var(--color-text-primary); --s: var(--color-text-secondary); --t: var(--color-text-tertiary); --bg2: var(--color-background-secondary); --b: var(--color-border-tertiary); --touchai-widget-duration-quick: 150ms; --touchai-widget-duration-fast: 250ms; --touchai-widget-ease: cubic-bezier(0.22, 1, 0.36, 1); }`,
+        `${hostSelector} { --p: var(--color-text-primary); --s: var(--color-text-secondary); --t: var(--color-text-tertiary); --bg2: var(--color-background-secondary); --b: var(--color-border-tertiary); --touchai-widget-duration-quick: 150ms; --touchai-widget-duration-fast: 200ms; --touchai-widget-ease: ${MOTION_EASING_CSS.enter}; }`,
         `${hostSelector} [data-touchai-widget-added="true"] { animation: ${SHOW_WIDGET_FADE_IN_ANIMATION}; }`,
         `@keyframes touchai-widget-fade-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }`,
         `@media (prefers-reduced-motion: reduce) { ${hostSelector} *, ${hostSelector} *::before, ${hostSelector} *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }`,

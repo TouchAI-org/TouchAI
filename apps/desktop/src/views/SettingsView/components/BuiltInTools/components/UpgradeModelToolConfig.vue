@@ -505,18 +505,18 @@
                     <div class="flex min-w-0 items-center gap-3">
                         <button
                             type="button"
-                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
+                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control-sm border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
                             :class="
                                 loading || chainRows.length < 2
                                     ? 'cursor-default opacity-50'
                                     : 'cursor-grab active:cursor-grabbing'
                             "
                         >
-                            <span class="grid grid-cols-2 gap-[2px]">
+                            <span class="grid grid-cols-2 gap-0.5">
                                 <span
                                     v-for="dot in 6"
                                     :key="dot"
-                                    class="h-[3px] w-[3px] rounded-full bg-current"
+                                    class="size-0.75 rounded-full bg-current"
                                 />
                             </span>
                         </button>

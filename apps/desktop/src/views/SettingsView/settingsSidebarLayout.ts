@@ -17,9 +17,9 @@ const SETTINGS_WINDOW_SHELL_SELECTOR = '[data-testid="settings-window-shell"]';
 export function readSettingsWindowContentWidth(): number {
     const shell = document.querySelector(SETTINGS_WINDOW_SHELL_SELECTOR);
     if (shell instanceof HTMLElement) {
-        const rectWidth = shell.getBoundingClientRect().width;
-        if (Number.isFinite(rectWidth) && rectWidth > 0) {
-            return rectWidth;
+        const layoutWidth = shell.offsetWidth;
+        if (Number.isFinite(layoutWidth) && layoutWidth > 0) {
+            return layoutWidth;
         }
     }
 

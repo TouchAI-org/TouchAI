@@ -53,7 +53,7 @@
             </label>
             <button
                 type="button"
-                class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control text-text-secondary hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
+                class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-badge text-text-secondary hover:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50"
                 :disabled="disabled"
                 :aria-label="label"
                 :aria-expanded="expanded ? 'true' : 'false'"

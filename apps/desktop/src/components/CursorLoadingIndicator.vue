@@ -50,41 +50,8 @@
                 :d="outline"
                 :stroke="`url(#${gradientId})`"
                 pathLength="1"
-                class="cursor-loading-stroke"
+                class="t-cursor-draw"
             />
         </g>
     </svg>
 </template>
-
-<style scoped>
-    .cursor-loading-stroke {
-        stroke-dasharray: 1;
-        animation: cursor-loading-draw 2600ms cubic-bezier(0.42, 0, 0.58, 1) infinite;
-    }
-
-    @keyframes cursor-loading-draw {
-        0% {
-            stroke-dashoffset: 1;
-            opacity: 0.3;
-        }
-
-        45%,
-        75% {
-            stroke-dashoffset: 0;
-            opacity: 1;
-        }
-
-        100% {
-            stroke-dashoffset: -1;
-            opacity: 0.3;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .cursor-loading-stroke {
-            animation: none;
-            stroke: var(--color-text-tertiary);
-            stroke-dasharray: none;
-        }
-    }
-</style>

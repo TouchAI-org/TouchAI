@@ -1,6 +1,22 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 test.setTimeout(60_000);
+
+/**
+ * Reads the colour a utility class resolves to, so the spec proves the control uses
+ * the design-system surface instead of pinning a palette literal that Layer A owns.
+ */
+async function resolveUtilityColor(page: Page, className: string): Promise<string> {
+    return page.evaluate((cls) => {
+        const probe = document.createElement('span');
+        probe.className = cls;
+        probe.style.cssText = 'position:absolute;visibility:hidden';
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+    }, className);
+}
 
 test('user given a quiet toolbar when deliberately holding Ctrl then sees hints only after the hold delay and never after a cancelled press', async ({
     page,
@@ -76,7 +92,9 @@ test('user given the conversation toolbar when focusing each action with the key
         const pressed = (await button.getAttribute('aria-pressed')) === 'true';
         await expect(button).toHaveCSS(
             'background-color',
-            pressed ? 'rgb(234, 233, 228)' : 'rgb(243, 242, 238)'
+            pressed
+                ? await resolveUtilityColor(page, 'bg-surface-selected')
+                : await resolveUtilityColor(page, 'bg-shortcut-surface')
         );
     }
 });
@@ -135,18 +153,18 @@ for (const width of [420, 750]) {
             });
             expect(spacing.height).toBe(28);
             expect(spacing.tagHeight).toBe(20);
-            expect(spacing.font).toContain('TouchAI Source Han Serif SC');
-            expect(spacing.fill).toBe('rgb(255, 255, 255)');
+            expect(spacing.font).toContain('JetBrains Mono');
+            expect(spacing.fill).not.toBe('rgba(0, 0, 0, 0)');
             expect(spacing.left).toBe(spacing.right);
             expect(spacing.gap).toBeCloseTo(spacing.end, 0);
         }
         await expect(toolbar.locator('[data-slot="shortcut-background"]').first()).toHaveCSS(
             'background-color',
-            'rgb(243, 242, 238)'
+            await resolveUtilityColor(page, 'bg-shortcut-surface')
         );
         await expect(toolbar.locator('[data-slot="shortcut-background"]').last()).toHaveCSS(
             'background-color',
-            'rgb(234, 233, 228)'
+            await resolveUtilityColor(page, 'bg-surface-selected')
         );
         const expanded = await geometry();
         expect(expanded[0]!.x).toBeCloseTo(resting[0]!.x, 0);

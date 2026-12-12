@@ -17,6 +17,7 @@
         type ImageMargins,
     } from '@/components/ui/image-generation/region';
     import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
+    import { StatusPill } from '@/components/ui/status-pill';
     import { t } from '@/i18n';
 
     export type RegionEditMode = 'replace' | 'remove' | 'expand' | 'annotate';
@@ -851,24 +852,8 @@
             </div>
         </div>
         <span :id="brushKeysId" class="sr-only">{{ t('imageEdit.brushKeys') }}</span>
-        <p v-if="error" role="alert" class="text-sm text-text-danger">{{ error }}</p>
+        <div v-if="error" role="status" aria-live="polite" class="flex">
+            <StatusPill tone="danger" appearance="pill">{{ error }}</StatusPill>
+        </div>
     </div>
 </template>
-
-<style scoped>
-    [data-annotation-text-editor] {
-        text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
-    }
-
-    [data-annotation-text-editor][data-dark-text] {
-        text-shadow: 0 1px 2px rgb(255 255 255 / 0.7);
-    }
-
-    [data-annotation-text-input] {
-        text-shadow: inherit;
-    }
-
-    [data-annotation-text-input]::selection {
-        background: rgb(59 130 246 / 0.28);
-    }
-</style>

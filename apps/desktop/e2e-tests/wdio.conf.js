@@ -5,6 +5,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { provisionFontForAppRoot } from './e2e-font.js';
+import SpecTimingsReporter from './reporters/spec-timings.js';
+import { readShardPlan, selectShard } from './shard.js';
 import { createAgentFixture } from './test/support/agent-fixture.js';
 import { useIsolatedGlobalShortcut, waitForE2eBridge } from './test/support/desktop.js';
 import { SKILL_FIXTURE_CONTENT, SKILL_FIXTURE_NAME } from './test/support/fixtures.js';
@@ -23,6 +25,27 @@ const runtimeRoot = resolveE2eRuntimeDirectory(repoRoot);
 const visualBaselineRoot = path.resolve(__dirname, '__snapshots__');
 const visualRuntimeRoot = path.resolve(runtimeRoot, 'visual');
 const updateVisualBaselines = process.env.UPDATE_VISUAL_BASELINE === '1';
+
+/**
+ * Which specifications this run owns. CI passes `TOUCHAI_E2E_SHARD=n/m`; without it the
+ * whole plan runs, still as one shared session plus one session per isolated spec, which
+ * is what a local `pnpm test:e2e` has always done.
+ */
+const selectedSpecs = (() => {
+    const selection = selectShard(readShardPlan(), process.env.TOUCHAI_E2E_SHARD);
+    const specPath = (name) => path.join(__dirname, 'test/specs', name);
+    const groups = [];
+
+    if (selection.shared.length > 0) {
+        groups.push(selection.shared.map(specPath));
+    }
+
+    for (const name of selection.isolated) {
+        groups.push(specPath(name));
+    }
+
+    return groups;
+})();
 
 let tauriDriver;
 let exitRequested = false;
@@ -180,34 +203,10 @@ registerShutdownCleanup(() => {
 
 export const config = {
     hostname: E2E_DRIVER_HOST,
-    specs: [
-        [
-            path.join(__dirname, 'test/specs/app-start.e2e.js'),
-            path.join(__dirname, 'test/specs/computer-use-glow.e2e.js'),
-            path.join(__dirname, 'test/specs/product-font.e2e.js'),
-            path.join(__dirname, 'test/specs/main-window-visual.e2e.js'),
-            path.join(__dirname, 'test/specs/conversation-scroll.e2e.js'),
-            path.join(__dirname, 'test/specs/search-smoke.e2e.js'),
-            path.join(__dirname, 'test/specs/file-reference.e2e.js'),
-            path.join(__dirname, 'test/specs/attachment-preview.e2e.js'),
-            path.join(__dirname, 'test/specs/search-text-layout.e2e.js'),
-            path.join(__dirname, 'test/specs/settings-smoke.e2e.js'),
-            path.join(__dirname, 'test/specs/privacy-hover.e2e.js'),
-            path.join(__dirname, 'test/specs/prompt-compose.e2e.js'),
-            path.join(__dirname, 'test/specs/window-size.e2e.js'),
-            path.join(__dirname, 'test/specs/clipboard-paste.e2e.js'),
-            path.join(__dirname, 'test/specs/path-reference.e2e.js'),
-            path.join(__dirname, 'test/specs/queue-steer.e2e.js'),
-            path.join(__dirname, 'test/specs/queue-recovery.e2e.js'),
-        ],
-        path.join(__dirname, 'test/specs/agent-core.e2e.js'),
-        path.join(__dirname, 'test/specs/agent-tools.e2e.js'),
-        path.join(__dirname, 'test/specs/model-setup.e2e.js'),
-        path.join(__dirname, 'test/specs/data-management.e2e.js'),
-        path.join(__dirname, 'test/specs/data-management-integrity.e2e.js'),
-        path.join(__dirname, 'test/specs/data-management-interactions.e2e.js'),
-    ],
-    bail: 1,
+    specs: selectedSpecs,
+    // Stopping at the first failure hid the rest of the suite behind one failing spec, so
+    // a reviewer learned one defect per push. The shards make the extra report cheap.
+    bail: 0,
     maxInstances: 1,
     waitforTimeout: 15000,
     connectionRetryTimeout: 120000,
@@ -249,7 +248,12 @@ export const config = {
             },
         },
     ],
-    reporters: ['spec'],
+    // The timings reporter only writes when the workflow gives it a file to write, and
+    // the shard plan is rebalanced from exactly that file.
+    reporters: [
+        'spec',
+        [SpecTimingsReporter, { outputFile: process.env.TOUCHAI_E2E_TIMINGS_FILE }],
+    ],
     framework: 'mocha',
     mochaOpts: {
         ui: 'bdd',

@@ -1,5 +1,8 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { Button } from '@components/ui/button';
+    import { EmptyState } from '@components/ui/empty-state';
+    import { ProgressBar } from '@components/ui/progress-bar';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -11,6 +14,7 @@
     import { getAppUpdateRequirementReasonText } from '@/app/api/updates/requirementText';
     import { APP_PRODUCT_CONFIG } from '@/config/product';
     import { getLocale, t } from '@/i18n';
+    import { mapErrorToUserCategory } from '@/i18n/errorCategory';
 
     const updates = useUpdatesApi();
 
@@ -168,19 +172,19 @@
 <template>
     <div
         v-if="shouldBlock"
-        class="fixed inset-0 z-[9999] flex items-center justify-center bg-overlay px-4 py-6 backdrop-blur-sm"
+        class="fixed inset-0 z-lightbox flex items-center justify-center bg-overlay px-4 py-6 backdrop-blur-sm"
         data-testid="app-update-required-gate"
         role="dialog"
         aria-modal="true"
         aria-labelledby="app-update-required-title"
     >
         <section
-            class="t-modal hairline w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover"
+            class="t-modal w-full max-w-xl rounded-panel bg-popover p-6 shadow-popover"
             data-state="open"
         >
             <div class="flex items-start gap-4">
                 <div
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-panel bg-status-danger-surface text-status-danger"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-status-danger-surface text-status-danger"
                 >
                     <AppIcon name="exclamation-triangle" class="h-6 w-6" />
                 </div>
@@ -199,58 +203,52 @@
             </div>
 
             <div class="mt-5 space-y-3">
-                <div
+                <EmptyState
                     v-if="detailText"
-                    class="rounded-card border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
-                >
-                    {{ detailText }}
-                </div>
+                    type="error"
+                    size="inline"
+                    :title="detailText"
+                    class="hairline rounded-card bg-surface-sunken"
+                />
 
-                <div
+                <ProgressBar
                     v-if="isDownloading"
-                    class="h-2 overflow-hidden rounded-full bg-surface-sunken"
-                    :aria-label="t('settings.update.downloadProgress')"
-                >
-                    <div
-                        class="t-progress h-full rounded-full bg-control"
-                        :style="{ width: `${updateState.downloadProgress ?? 0}%` }"
-                    />
-                </div>
+                    :value="updateState.downloadProgress ?? 0"
+                    :label="t('settings.update.downloadProgress')"
+                />
 
                 <div
                     v-if="releaseNotes"
-                    class="max-h-44 overflow-auto rounded-card border border-border bg-surface-sunken p-4"
+                    class="hairline max-h-44 overflow-auto rounded-card bg-surface-sunken p-4"
                 >
-                    <div class="mb-2 font-serif text-sm font-medium text-text-heading">
+                    <div class="mb-2 text-sm font-medium text-text-heading">
                         {{ t('settings.update.releaseNotes') }}
                     </div>
-                    <pre
-                        class="font-serif text-xs leading-5 whitespace-pre-wrap text-text-secondary"
-                        >{{ releaseNotes }}</pre
-                    >
-                </div>
-
-                <div
-                    v-if="errorDetailText"
-                    class="rounded-card border border-border-danger bg-status-danger-surface px-4 py-3 font-serif text-sm text-status-danger"
-                >
-                    {{ errorDetailText }}
+                    <pre class="text-xs leading-5 whitespace-pre-wrap text-text-secondary">{{
+                        releaseNotes
+                    }}</pre>
                 </div>
             </div>
 
             <div class="mt-6 flex flex-wrap justify-end gap-2">
-                <button
-                    class="inline-flex items-center gap-2 rounded-control border border-border bg-surface-raised px-4 py-2 font-serif text-sm text-text-primary transition-colors hover:border-focus hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                <Button
+                    variant="outline"
                     :disabled="isBusy"
                     data-testid="app-update-required-check"
                     @click="checkAgain"
                 >
-                    <AppIcon name="refresh" class="h-4 w-4" />
+                    <AppIcon name="refresh" class="size-4" />
                     {{ t('settings.update.action.recheck') }}
-                </button>
-                <button
-                    class="inline-flex items-center gap-2 rounded-control bg-control px-4 py-2 font-serif text-sm text-text-inverse transition-colors hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50"
+                </Button>
+                <Button
+                    variant="strong"
                     :disabled="isBusy"
+                    :failed="Boolean(errorDetailText)"
+                    :error-hint="
+                        updateState.error
+                            ? mapErrorToUserCategory(updateState.error).message
+                            : undefined
+                    "
                     data-testid="app-update-required-primary"
                     @click="runPrimaryAction"
                 >
@@ -264,10 +262,10 @@
                                     ? 'arrow-down'
                                     : 'folder-open'
                         "
-                        class="h-4 w-4"
+                        class="size-4"
                     />
                     {{ primaryActionText }}
-                </button>
+                </Button>
             </div>
         </section>
     </div>
