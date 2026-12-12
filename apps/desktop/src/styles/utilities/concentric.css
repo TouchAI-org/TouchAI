@@ -1,0 +1,40 @@
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ */
+
+/*
+ * Named geometry utilities.
+ *
+ * These exist for values that are a computation over runtime custom properties.
+ * A concentric inner radius has to subtract the parent radius, the inset and the
+ * hairline stroke from each other, and a static utility class cannot express that
+ * without an arbitrary value - which the design system forbids precisely because
+ * the formula then lives in a class string where nothing can read it.
+ *
+ * Declaring the formula here keeps three properties at once: the component markup
+ * stays class-only, the value follows the tokens when they change, and the formula
+ * has exactly one place to be reviewed.
+ */
+
+/* Concentric item radius inside the 8px compact control track: 8 - 2 - 1 = 5px. */
+@utility t-radius-segment-inner {
+    border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - var(--stroke-hairline));
+}
+
+/* Concentric logo radius: the tile's own radius minus the inset that reveals it. */
+@utility t-radius-logo-inner {
+    border-radius: max(
+        0px,
+        calc(var(--search-provider-logo-radius) - var(--search-provider-logo-inset))
+    );
+}
+
+/* Inherit the parent radius for a child that fills its inset box. */
+@utility t-radius-inherit {
+    border-radius: inherit;
+}
+
+/* Hairline underline for annotated prose (DESIGN.md § 5.4). */
+@utility t-hairline-underline {
+    text-decoration-thickness: var(--stroke-hairline);
+}
