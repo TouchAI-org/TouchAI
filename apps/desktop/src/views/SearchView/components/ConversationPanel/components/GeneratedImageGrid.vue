@@ -41,7 +41,7 @@
 </script>
 
 <template>
-    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full pt-8">
+    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full">
         <!-- The deck stays where the finished grid will be instead of centring. -->
         <div class="relative">
             <div
@@ -72,9 +72,9 @@
                 :key="card.key"
                 :data-image-generation-stack-layer="card.index"
                 aria-hidden="true"
-                class="absolute inset-0 origin-top rounded-panel bg-card-sunken shadow-attachment"
+                class="absolute inset-0 rounded-panel bg-card-sunken shadow-attachment"
                 :style="{
-                    transform: `translateY(calc(var(--spacing) * -${card.index * 4})) scale(${1 - card.index * 0.05})`,
+                    transform: `translate(calc(var(--spacing) * ${card.index * 2.5}), calc(var(--spacing) * ${card.index * 2.5}))`,
                     opacity: 1 - card.index * 0.15,
                 }"
             />
@@ -82,7 +82,7 @@
         <p
             role="status"
             aria-live="polite"
-            class="mt-2 text-center font-serif text-caption text-message-muted"
+            class="mt-7 text-center font-serif text-caption text-message-muted"
         >
             <span class="t-text-shimmer">{{ pendingText }}</span>
         </p>
