@@ -48,6 +48,7 @@ function createFixtureProject(overrides: Record<string, string> = {}) {
                 },
                 layerB: {
                     counts: {},
+                    scopedRawValues: {},
                     scopedStyles: {},
                 },
             },
@@ -302,7 +303,7 @@ describe('user validates design-system contracts with the unified CLI', () => {
         const ruleIds = new Set(payload.errors.map((e: { ruleId: string }) => e.ruleId));
 
         expect(ruleIds.has('DS-CSS-FILE-BAN')).toBe(true);
-        expect(ruleIds.has('DS-SCOPED-STYLE-RATCHET')).toBe(true);
+        expect(ruleIds.has('DS-SCOPED-RAW-VALUE-RATCHET')).toBe(true);
         expect(ruleIds.has('DS-RAW-ELEMENT')).toBe(true);
         expect(ruleIds.has('DS-STANDALONE-ERROR-TEXT')).toBe(true);
         expect(ruleIds.has('DS-FAKE-HAIRLINE')).toBe(true);
@@ -354,6 +355,85 @@ describe('user validates design-system contracts with the unified CLI', () => {
         );
         const regressed = runCli(['check', '--root', dir, '--json']);
         expect(regressed.status).toBe(2);
+    });
+
+    it('user given a selector id or a gradient argument when counting style literals then sees only the declaration colour counted', () => {
+        const dir = createFixtureProject({
+            'apps/desktop/src/views/DeepView/Deep.vue': [
+                '<template>',
+                '    <div class="frame" />',
+                '</template>',
+                '<style scoped>',
+                '#abc:hover {',
+                '    color: var(--color-text-primary);',
+                '}',
+                '.frame {',
+                '    background-image: linear-gradient(#fff, var(--color-canvas));',
+                '}',
+                '</style>',
+                '',
+            ].join('\n'),
+        });
+
+        // One literal (`#fff`) lives in a declaration; the selector id and the `:hover`
+        // prelude are structure. The fixture baseline allows zero, so a single count blocks.
+        const result = runCli(['check', '--root', dir, '--json']);
+        expect(result.status).toBe(2);
+        const errors = JSON.parse(result.stdout).errors as Array<{
+            ruleId: string;
+            reason: string;
+        }>;
+        const ratchet = errors.find((e) => e.ruleId === 'DS-SCOPED-RAW-VALUE-RATCHET');
+        expect(ratchet?.reason).toContain('1 literal values');
+    });
+
+    it('user given structural scoped CSS without literals when running design check then sees no ratchet failure, while literal design values are blocked', () => {
+        const structural = createFixtureProject({
+            'apps/desktop/src/views/DeepView/Deep.vue': [
+                '<template>',
+                '    <div class="frame" />',
+                '</template>',
+                '<style scoped>',
+                '.frame :deep(.viewport) {',
+                '    padding-inline: max(var(--spacing), 10%);',
+                '}',
+                '.frame::before {',
+                "    content: '';",
+                '    border-radius: calc(var(--radius-card) - var(--stroke-hairline));',
+                '}',
+                '@media (prefers-contrast: more) {',
+                '    .frame { outline-color: var(--color-focus); }',
+                '}',
+                '</style>',
+                '',
+            ].join('\n'),
+        });
+
+        const structuralResult = runCli(['check', '--root', structural, '--json']);
+        expect(structuralResult.status).toBe(0);
+
+        const literal = createFixtureProject({
+            'apps/desktop/src/views/DeepView/Deep.vue': [
+                '<template>',
+                '    <div class="frame" />',
+                '</template>',
+                '<style scoped>',
+                '.frame {',
+                '    color: #ff0000;',
+                '    padding: 13px;',
+                '    transition: color 200ms;',
+                '}',
+                '</style>',
+                '',
+            ].join('\n'),
+        });
+
+        const literalResult = runCli(['check', '--root', literal, '--json']);
+        expect(literalResult.status).toBe(2);
+        const ruleIds = new Set(
+            JSON.parse(literalResult.stdout).errors.map((e: { ruleId: string }) => e.ruleId)
+        );
+        expect(ruleIds.has('DS-SCOPED-RAW-VALUE-RATCHET')).toBe(true);
     });
 
     it('user given stale generated token file when running sync --check then sees failure without modifying files', () => {

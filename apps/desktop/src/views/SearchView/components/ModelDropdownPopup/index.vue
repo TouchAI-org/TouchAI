@@ -86,13 +86,14 @@
                         </span>
                         <span v-else class="inline-flex items-baseline">
                             <span>{{ emptySettingsPrompt.prefix }}</span>
-                            <button
-                                type="button"
-                                class="cursor-pointer font-medium text-text-primary underline decoration-link-underline underline-offset-2 transition-colors hover:text-text-primary"
+                            <Button
+                                layout="bare"
+                                variant="link"
+                                class="h-auto cursor-pointer px-0 font-medium text-text-primary underline decoration-link-underline underline-offset-2 transition-colors hover:text-text-primary"
                                 @click="openSettingsFromEmptyState"
                             >
                                 {{ t('popup.modelDropdown.settingsCenter') }}
-                            </button>
+                            </Button>
                             <span>{{ emptySettingsPrompt.suffix }}</span>
                         </span>
                     </template>
@@ -109,6 +110,7 @@
     import ModelLogo from '@components/ModelLogo.vue';
     import ModelTypeIcons from '@components/ModelTypeIcons.vue';
     import { Badge } from '@components/ui/badge';
+    import { Button } from '@components/ui/button';
     import { ListRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
     import { useScrollFade } from '@composables/useScrollFade';
@@ -333,8 +335,8 @@
     /* A fixed 32px leading cell keeps every logo on the same optical centre. */
     .model-logo-cell {
         display: inline-flex;
-        width: 2rem;
-        height: 2rem;
+        width: calc(var(--spacing) * 8);
+        height: calc(var(--spacing) * 8);
         align-items: center;
         justify-content: center;
         align-self: center;

@@ -171,13 +171,13 @@
                 <span
                     v-if="logoHasBackground"
                     data-search-provider-logo-inner
-                    class="flex size-full items-center justify-center overflow-hidden"
+                    class="flex size-full items-center justify-center overflow-hidden t-radius-logo-inner"
                 >
                     <img
                         :src="logo"
                         alt=""
                         data-search-provider-logo-image
-                        class="size-full object-cover"
+                        class="size-full t-radius-inherit object-cover"
                     />
                 </span>
                 <motion.span
@@ -185,13 +185,13 @@
                     data-search-provider-logo-inner
                     :initial="false"
                     :transition="headerTransition"
-                    class="flex size-full items-center justify-center overflow-hidden bg-surface-floating"
+                    class="flex size-full items-center justify-center overflow-hidden t-radius-logo-inner bg-surface-floating"
                 >
                     <img
                         :src="logo"
                         alt=""
                         data-search-provider-logo-image
-                        class="size-full object-contain"
+                        class="size-full t-radius-inherit object-contain"
                     />
                 </motion.span>
             </motion.span>
@@ -366,16 +366,3 @@
         </div>
     </article>
 </template>
-
-<style scoped>
-    [data-search-provider-logo-inner] {
-        border-radius: max(
-            0px,
-            var(--search-provider-logo-radius) - var(--search-provider-logo-inset)
-        );
-    }
-
-    [data-search-provider-logo-image] {
-        border-radius: inherit;
-    }
-</style>

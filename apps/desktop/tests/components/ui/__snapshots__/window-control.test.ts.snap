@@ -1,0 +1,33 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`given a window control button > user given the close control when hovering then sees the danger tone instead of the neutral hover 1`] = `
+[
+  "focus-visible:bg-focus-surface",
+  "focus-visible:text-text-heading",
+  "grid",
+  "h-full",
+  "hover:bg-control-danger-hover",
+  "hover:text-text-inverse",
+  "outline-none",
+  "place-items-center",
+  "text-text-tertiary",
+  "transition-colors",
+  "w-11",
+]
+`;
+
+exports[`given a window control button > user given the default control when the title bar renders then sees the square chrome geometry that leaves the drag region 1`] = `
+[
+  "focus-visible:bg-focus-surface",
+  "focus-visible:text-text-heading",
+  "grid",
+  "h-full",
+  "hover:bg-surface-hover",
+  "hover:text-text-heading",
+  "outline-none",
+  "place-items-center",
+  "text-text-tertiary",
+  "transition-colors",
+  "w-11",
+]
+`;

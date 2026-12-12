@@ -165,6 +165,18 @@
      */
     --spacing-window-gutter: 24px;
     --stroke-hairline: 1px;
+    /*
+     * Device-pixel hairline for surfaces that draw their own stroke instead of the
+     * inset-shadow utilities: one device pixel at 1x, and the fractional equivalent above
+     * it. Declared in `:root` because a media query cannot live inside `@theme`.
+     */
+    --stroke-device-hairline: 1px;
+    /*
+     * A fixed CSS pixel: one unit of layout, never a device pixel. Sub-pixel geometry that
+     * was deliberately 1px (grid gaps, radius subtractions, underline thickness) must not
+     * follow the DPR hairline ladder above, or the layout shifts on high-density screens.
+     */
+    --stroke-css-pixel: 1px;
 
     /* ── Radius ──────────────────────────────────────────────────────────── */
     /*

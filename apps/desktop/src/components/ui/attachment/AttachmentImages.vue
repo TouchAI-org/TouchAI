@@ -54,14 +54,14 @@
         width: calc(var(--spacing) * 80);
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-auto-rows: calc(var(--spacing) * 24);
-        gap: 1px;
+        gap: var(--stroke-css-pixel);
         background: var(--color-hairline);
     }
     [data-attachment-kind='images']::after {
         position: absolute;
         inset: 0;
         border-radius: inherit;
-        box-shadow: inset 0 0 0 1px var(--color-hairline);
+        box-shadow: inset 0 0 0 var(--stroke-css-pixel) var(--color-hairline);
         content: '';
         pointer-events: none;
     }

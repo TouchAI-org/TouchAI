@@ -48,7 +48,7 @@
 
     const trackClasses = computed(() =>
         cn(
-            't-toggle-track relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full',
+            't-toggle-track group relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full',
             'data-[state=checked]:bg-control data-[state=unchecked]:bg-control-disabled',
             props.disabled && 'cursor-not-allowed opacity-60',
             props.class,
@@ -58,7 +58,7 @@
 
     const thumbClasses = computed(() =>
         cn(
-            't-toggle-thumb absolute top-0.5 left-0.5 size-4 rounded-full bg-control-foreground',
+            't-toggle-thumb absolute top-0.5 left-0.5 size-4 rounded-full bg-control-foreground group-focus-visible:bg-focus-surface',
             'data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0',
             props.thumbClass
         )
@@ -81,9 +81,3 @@
         <SwitchThumb :class="thumbClasses" />
     </SwitchRoot>
 </template>
-
-<style scoped>
-    :focus-visible .t-toggle-thumb {
-        background-color: var(--color-focus-surface);
-    }
-</style>

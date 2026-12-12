@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import SearchableSelect from '@/components/SearchableSelect.vue';
+import SearchableSelect from '@/components/ui/searchable-select';
 
 const wrappers: Array<{ unmount: () => void }> = [];
 

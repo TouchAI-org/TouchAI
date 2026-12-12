@@ -1,11 +1,11 @@
-<script setup>
+﻿<script setup>
     import { ref, onBeforeUnmount } from 'vue';
     import { EditorContent, useEditor } from '@tiptap/vue-3';
     import { CheckboxNode } from 'markstream-vue';
     import { StreamCode } from 'stream-diffs/vue';
     import codeSurfaceStyles from '../../src/styles/markdown-code-surface.css?inline';
     import CustomSelect from '../../src/components/CustomSelect.vue';
-    import SearchableSelect from '../../src/components/SearchableSelect.vue';
+    import SearchableSelect from '../../src/components/ui/searchable-select';
     import Button from '../../src/components/ui/button/Button.vue';
     import ShortcutButton from '../../src/components/ui/button/ShortcutButton.vue';
     import ConversationToolbar from '../../src/views/SearchView/components/ConversationPanel/components/ConversationToolbar.vue';

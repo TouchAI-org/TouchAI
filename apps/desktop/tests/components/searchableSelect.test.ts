@@ -1,6 +1,6 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 
-import SearchableSelect from '@components/SearchableSelect.vue';
+import SearchableSelect from '@components/ui/searchable-select';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 

@@ -468,7 +468,7 @@
     <div
         v-if="renderOverlay"
         ref="overlayElement"
-        class="fixed inline-block"
+        class="pointer-events-none fixed inline-block data-[motion-state=open]:pointer-events-auto"
         style="z-index: 10000"
         :style="overlayStyle"
         :data-motion-state="overlayMotionState"
@@ -484,9 +484,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    [data-search-overlay-host='true']:not([data-motion-state='open']) {
-        pointer-events: none;
-    }
-</style>

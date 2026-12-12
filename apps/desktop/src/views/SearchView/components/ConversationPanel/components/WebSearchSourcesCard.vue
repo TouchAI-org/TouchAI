@@ -1,14 +1,13 @@
-<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 <template>
     <div class="web-search-sources paragraph-node touchai-markdown touchai-markdown--default">
         <!--
           顶部沿用内置工具原本的日志行：verb + 语义内容 + 耗时。
           这里只负责在它下面追加可收缩的来源卡片，不改动任何既有文案。
         -->
-        <button
-            type="button"
+        <DisclosureRow
             class="web-search-sources__trigger"
-            :aria-expanded="isOpen"
+            :expanded="isOpen"
             @focus="handleProviderFocus"
             @blur="providerFocused = false"
             @click="toggle"
@@ -31,7 +30,7 @@
                     />
                 </template>
             </ToolActivityHeader>
-        </button>
+        </DisclosureRow>
 
         <MotionCollapse :open="isOpen && (sources.length > 0 || searching)">
             <!--
@@ -139,6 +138,7 @@
 <script setup lang="ts">
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { searchProviderLogo } from '@components/searchProviderLogos';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import RevealBadge from '@components/ui/reveal-badge/RevealBadge.vue';
     import { Tooltip } from '@components/ui/tooltip';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -480,8 +480,8 @@
         display: flex;
         margin: 0;
         /* 负边距给卡片 hover 的抬升留出空间，否则会被轨道裁掉。 */
-        padding: 0.62rem 2px 6px;
-        gap: 8px;
+        padding: calc(var(--spacing) * 2.48) calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
+        gap: calc(var(--spacing) * 2);
         overflow-x: auto;
         overflow-y: hidden;
         list-style: none;
@@ -534,17 +534,17 @@
         display: flex;
         min-width: 0;
         /* 固定卡宽而不是均分剩余空间，卡片数多于可视宽度时横向滚动。 */
-        flex: 0 0 176px;
+        flex: 0 0 calc(var(--spacing) * 44);
     }
 
     .web-search-sources__card {
         display: flex;
         width: 100%;
-        height: 84px;
+        height: calc(var(--spacing) * 21);
         flex-direction: column;
         justify-content: space-between;
-        padding: 10px;
-        border: 0.5px solid var(--color-hairline);
+        padding: var(--text-2xs);
+        border: var(--stroke-hairline) solid var(--color-hairline);
         border-radius: var(--radius-control);
         background: var(--ws-surface);
         color: inherit;
@@ -579,13 +579,13 @@
     .web-search-sources__skeleton-lines {
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        padding-top: 2px;
+        gap: calc(var(--spacing) * 1.5);
+        padding-top: calc(var(--spacing) * 0.5);
     }
 
     .web-search-sources__skeleton-bar {
         display: block;
-        height: 10px;
+        height: var(--text-2xs);
         border-radius: var(--radius-full);
         background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
     }
@@ -609,7 +609,7 @@
         display: -webkit-box;
         overflow: hidden;
         color: var(--ws-ink);
-        font-size: 12px;
+        font-size: var(--text-dense);
         font-weight: 500;
         line-height: 1.4;
         -webkit-box-orient: vertical;
@@ -620,14 +620,14 @@
         display: flex;
         min-width: 0;
         align-items: center;
-        gap: 6px;
+        gap: calc(var(--spacing) * 1.5);
     }
 
     .web-search-sources__card-site {
         flex: 1 1 auto;
         overflow: hidden;
         color: var(--ws-muted);
-        font-size: 11px;
+        font-size: var(--text-caption);
         font-weight: 500;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -635,7 +635,7 @@
 
     .web-search-sources__card-index {
         color: var(--ws-muted);
-        font-size: 11px;
+        font-size: var(--text-caption);
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         opacity: 0.65;

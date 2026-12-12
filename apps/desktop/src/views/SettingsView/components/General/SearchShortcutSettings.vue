@@ -1,6 +1,8 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import SettingsRow from '@components/SettingsRow.vue';
+    import { Button } from '@components/ui/button';
+    import { ShortcutCaptureField } from '@components/ui/shortcut-capture';
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
@@ -488,38 +490,33 @@
                             {{ row.displayValue }}
                         </div>
                     </Tooltip>
-                    <input
+                    <ShortcutCaptureField
                         v-else
-                        :value="row.displayValue"
+                        :display-value="row.displayValue"
                         :data-testid="`settings-search-shortcut-input-${row.id}`"
-                        type="text"
-                        readonly
+                        variant="field"
+                        :state="row.hasError ? 'error' : row.isCapturing ? 'capturing' : 'idle'"
+                        :disabled="isSaving"
+                        :placeholder="t('settings.general.shortcutPlaceholder')"
+                        tabindex="0"
                         :class="[
-                            'shortcut-capture-input w-full rounded-control border px-9 py-2 text-center text-xs shadow-none [box-shadow:none] transition-colors select-none focus:shadow-none focus:[box-shadow:none] focus:outline-none',
-                            row.hasError
-                                ? 'border-border-danger bg-status-danger-surface text-status-danger'
-                                : row.isCapturing
-                                  ? 'border-transparent bg-focus-surface text-text-heading'
-                                  : 'border-transparent bg-surface-sunken text-text-heading hover:bg-surface-active',
                             isSaving
                                 ? 'cursor-wait opacity-50'
                                 : row.shortcutAction
                                   ? 'cursor-pointer'
                                   : 'cursor-default',
                         ]"
-                        :disabled="isSaving"
-                        :placeholder="t('settings.general.shortcutPlaceholder')"
-                        tabindex="0"
                         @mousedown="focusSearchShortcutInput($event, row)"
                         @select="clearCaptureSelection"
                         @dragstart.prevent
                         @focus="startSearchShortcutCapture(row)"
                         @blur="stopSearchShortcutCapture(row)"
                     />
-                    <button
+                    <Button
                         v-if="row.shortcutAction"
-                        type="button"
-                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-badge text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
+                        variant="ghost-neutral"
+                        size="icon-xs"
+                        class="absolute top-1/2 right-2.5 -translate-y-1/2"
                         :disabled="isSaving"
                         :aria-label="row.shortcutActionLabel"
                         :data-testid="`settings-search-shortcut-action-${row.id}`"
@@ -531,7 +528,7 @@
                             :name="row.shortcutAction === 'clear' ? 'x' : 'undo'"
                             class="h-4 w-4"
                         />
-                    </button>
+                    </Button>
                 </div>
             </SettingsRow>
         </div>

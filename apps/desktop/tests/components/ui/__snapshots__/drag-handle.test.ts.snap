@@ -1,0 +1,41 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`given the drag handle > user given the plain grip when a settings row renders then sees the compact grip with the six dots 1`] = `
+[
+  "active:cursor-grabbing",
+  "cursor-grab",
+  "disabled:cursor-default",
+  "hover:bg-surface-hover",
+  "hover:text-text-secondary",
+  "inline-flex",
+  "items-center",
+  "justify-center",
+  "rounded-badge",
+  "shrink-0",
+  "size-6",
+  "text-text-tertiary",
+  "transition-colors",
+]
+`;
+
+exports[`given the drag handle > user given the raised grip when a chain card renders then sees the bordered surface with the smaller dots 1`] = `
+[
+  "active:cursor-grabbing",
+  "bg-surface-raised",
+  "border",
+  "border-border",
+  "cursor-grab",
+  "disabled:cursor-default",
+  "h-8",
+  "hover:border-border",
+  "hover:text-text-primary",
+  "inline-flex",
+  "items-center",
+  "justify-center",
+  "rounded-control-sm",
+  "shrink-0",
+  "text-text-tertiary",
+  "transition-colors",
+  "w-8",
+]
+`;

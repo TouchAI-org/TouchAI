@@ -58,9 +58,9 @@
 <style scoped>
     .search-panel-resize-handle--n,
     .search-panel-resize-handle--s {
-        right: 12px;
-        left: 12px;
-        height: 8px;
+        right: var(--text-dense);
+        left: var(--text-dense);
+        height: calc(var(--spacing) * 2);
     }
 
     .search-panel-resize-handle--n {
@@ -73,9 +73,9 @@
 
     .search-panel-resize-handle--e,
     .search-panel-resize-handle--w {
-        top: 12px;
-        bottom: 12px;
-        width: 8px;
+        top: var(--text-dense);
+        bottom: var(--text-dense);
+        width: calc(var(--spacing) * 2);
     }
 
     .search-panel-resize-handle--e {
@@ -91,8 +91,8 @@
     .search-panel-resize-handle--sw,
     .search-panel-resize-handle--nw {
         z-index: 1;
-        width: 12px;
-        height: 12px;
+        width: var(--text-dense);
+        height: var(--text-dense);
     }
 
     .search-panel-resize-handle--ne {

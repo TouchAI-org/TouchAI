@@ -5,8 +5,9 @@
     import EmptyState from '@components/EmptyState.vue';
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
-    import SearchableSelect from '@components/SearchableSelect.vue';
     import { Button } from '@components/ui/button';
+    import { DragHandle } from '@components/ui/drag-handle';
+    import SearchableSelect from '@components/ui/searchable-select';
     import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
     import type { SortableEvent } from 'vue-draggable-plus';
@@ -439,15 +440,15 @@
                     {{ t('settings.builtInTools.upgradeModel.title') }}
                 </h4>
 
-                <button
-                    type="button"
-                    class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                <Button
+                    variant="ghost-neutral"
+                    size="icon-sm"
                     :disabled="loading || !nextAppendEntry"
                     :aria-label="t('settings.builtInTools.upgradeModel.addModel')"
                     @click="addModel"
                 >
                     <AppIcon name="plus" class="h-5 w-5" />
-                </button>
+                </Button>
             </div>
 
             <div v-if="chainRows.length === 0" class="mt-4">
@@ -503,23 +504,16 @@
                     "
                 >
                     <div class="flex min-w-0 items-center gap-3">
-                        <button
-                            type="button"
-                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control-sm border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
+                        <DragHandle
+                            size="md"
+                            tone="raised"
+                            class="upgrade-model-drag-handle"
                             :class="
                                 loading || chainRows.length < 2
                                     ? 'cursor-default opacity-50'
                                     : 'cursor-grab active:cursor-grabbing'
                             "
-                        >
-                            <span class="grid grid-cols-2 gap-0.5">
-                                <span
-                                    v-for="dot in 6"
-                                    :key="dot"
-                                    class="size-0.75 rounded-full bg-current"
-                                />
-                            </span>
-                        </button>
+                        />
 
                         <div class="w-44 min-w-0 flex-shrink-0">
                             <SearchableSelect
@@ -690,14 +684,15 @@
                             </SearchableSelect>
                         </div>
 
-                        <button
-                            type="button"
-                            class="flex-shrink-0 text-text-tertiary transition-colors hover:text-status-danger"
+                        <Button
+                            variant="ghost-neutral"
+                            size="icon-sm"
+                            class="flex-shrink-0 enabled:hover:text-status-danger"
                             :aria-label="t('settings.builtInTools.upgradeModel.removeModel')"
                             @click="removeModel(row.uid)"
                         >
                             <AppIcon name="x" class="h-5 w-5" />
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </VueDraggable>

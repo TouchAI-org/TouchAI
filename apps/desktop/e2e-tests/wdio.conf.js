@@ -87,7 +87,7 @@ function assertBuiltAppExists() {
 function assertE2ePreflight() {
     const result = spawnSync(
         process.execPath,
-        ['--test', 'startup-failure.test.js', 'wdio.driver.test.js'],
+        ['--test', 'startup-failure.test.js', 'wdio.driver.test.js', 'desktop.diagnostics.test.js'],
         {
             cwd: __dirname,
             stdio: 'inherit',

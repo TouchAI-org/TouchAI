@@ -7,11 +7,10 @@
             :class="!isStreaming && canCollapse ? 'border-border-subtle/50' : 'border-transparent'"
             data-run-row
         >
-            <button
-                type="button"
+            <DisclosureRow
                 class="flex min-w-0 flex-1 cursor-pointer items-center gap-1 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong"
-                :aria-expanded="isExpanded"
-                :aria-controls="contentId"
+                :expanded="isExpanded"
+                :controls="contentId"
                 :aria-disabled="!canCollapse || undefined"
                 data-run-trigger
                 @click="toggleExpanded"
@@ -26,7 +25,7 @@
                     class="size-3.5 shrink-0 translate-y-px text-message-action transition-transform"
                     :class="{ 'rotate-90': isExpanded }"
                 />
-            </button>
+            </DisclosureRow>
             <span
                 class="ml-auto shrink-0 cursor-text pl-3 text-caption text-message-muted opacity-0 transition-opacity select-text group-hover/run:opacity-100 group-has-focus-visible/run:opacity-100"
                 data-run-time
@@ -52,6 +51,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { useVisibleClock } from '@composables/useVisibleClock';
     import { computed, ref, useId, watch } from 'vue';
 
