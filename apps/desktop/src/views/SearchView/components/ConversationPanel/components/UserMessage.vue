@@ -85,7 +85,7 @@
                     {{ t('conversation.pendingMessage.editing') }}
                 </span>
                 <Button
-                    variant="ghost"
+                    variant="quiet"
                     size="xs"
                     data-testid="pending-message-cancel-edit"
                     class="flex h-7 items-center px-1 text-message-queue-action transition-colors hover:text-text-primary"
@@ -96,7 +96,7 @@
             </template>
             <template v-else>
                 <Button
-                    variant="ghost"
+                    variant="quiet"
                     size="icon-sm"
                     data-testid="pending-message-send-now"
                     class="text-message-queue-action hover:text-text-primary disabled:text-message-queue-action disabled:opacity-40"
@@ -107,7 +107,7 @@
                     <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
                 </Button>
                 <Button
-                    variant="ghost"
+                    variant="quiet"
                     size="icon-sm"
                     data-testid="pending-message-edit"
                     class="text-message-queue-action hover:text-text-primary disabled:text-message-queue-action disabled:opacity-40"
@@ -118,7 +118,7 @@
                     <AppIcon name="edit" class="h-3.5 w-3.5" />
                 </Button>
                 <Button
-                    variant="ghost"
+                    variant="quiet"
                     size="icon-sm"
                     data-testid="pending-message-remove"
                     class="text-message-queue-action hover:text-text-primary disabled:text-message-queue-action disabled:opacity-40"
