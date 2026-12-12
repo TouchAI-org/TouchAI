@@ -161,7 +161,7 @@
         --attachment-inset: calc(var(--spacing) / 2);
         --attachment-inner-radius: max(
             0px,
-            calc(var(--radius-card) - var(--attachment-inset) - var(--stroke-css-pixel))
+            calc(var(--radius-card) - var(--attachment-inset) - var(--stroke-hairline))
         );
         width: auto;
         max-width: min(100%, calc(var(--spacing) * 64));

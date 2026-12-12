@@ -357,6 +357,36 @@ describe('user validates design-system contracts with the unified CLI', () => {
         expect(regressed.status).toBe(2);
     });
 
+    it('user given a selector id or a gradient argument when counting style literals then sees only the declaration colour counted', () => {
+        const dir = createFixtureProject({
+            'apps/desktop/src/views/DeepView/Deep.vue': [
+                '<template>',
+                '    <div class="frame" />',
+                '</template>',
+                '<style scoped>',
+                '#abc:hover {',
+                '    color: var(--color-text-primary);',
+                '}',
+                '.frame {',
+                '    background-image: linear-gradient(#fff, var(--color-canvas));',
+                '}',
+                '</style>',
+                '',
+            ].join('\n'),
+        });
+
+        // One literal (`#fff`) lives in a declaration; the selector id and the `:hover`
+        // prelude are structure. The fixture baseline allows zero, so a single count blocks.
+        const result = runCli(['check', '--root', dir, '--json']);
+        expect(result.status).toBe(2);
+        const errors = JSON.parse(result.stdout).errors as Array<{
+            ruleId: string;
+            reason: string;
+        }>;
+        const ratchet = errors.find((e) => e.ruleId === 'DS-SCOPED-RAW-VALUE-RATCHET');
+        expect(ratchet?.reason).toContain('1 literal values');
+    });
+
     it('user given structural scoped CSS without literals when running design check then sees no ratchet failure, while literal design values are blocked', () => {
         const structural = createFixtureProject({
             'apps/desktop/src/views/DeepView/Deep.vue': [

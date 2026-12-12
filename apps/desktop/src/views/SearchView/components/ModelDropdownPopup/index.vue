@@ -86,6 +86,7 @@
                         <span v-else class="inline-flex items-baseline">
                             <span>{{ emptySettingsPrompt.prefix }}</span>
                             <Button
+                                layout="bare"
                                 variant="link"
                                 class="h-auto cursor-pointer px-0 font-medium text-text-primary underline decoration-link-underline underline-offset-2 transition-colors hover:text-text-primary"
                                 @click="openSettingsFromEmptyState"

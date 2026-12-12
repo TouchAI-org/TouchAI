@@ -114,21 +114,18 @@ function hasConditionalDirective(element) {
 function countHardcodedStyleValues(cssBody) {
     const clean = cssBody.replace(/\/\*[\s\S]*?\*\//gu, ' ');
     /*
-     * A media query prelude cannot read a custom property - `@media (max-width: var(--x))` is
-     * simply invalid CSS - so those numbers are structural breakpoints rather than design
-     * values and are stripped before counting.
+     * Keep declaration bodies only: dropping every prelude removes selectors (`#abc:hover`),
+     * `@media` conditions (a custom property is not valid there) and keyframe steps, while
+     * keeping function arguments such as `linear-gradient(#fff, var(--x))`.
      */
-    const withoutMediaQueryPreludes = clean.replace(/@media[^{]*\{/gu, '@media {');
-    // `url(#abc)` and `#abc { ... }` are references and selectors, not design values.
-    const withoutUrls = withoutMediaQueryPreludes.replace(/url\([^)]*\)/gu, '');
-    const colors = withoutUrls.match(/(?<![\w-])#[0-9a-fA-F]{3,8}\b(?!\s*[{,])/gu) ?? [];
-    const colorFunctions = withoutUrls.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
+    const declarationsOnly = clean.replace(/[^{}]*\{/gu, '{').replace(/url\([^)]*\)/gu, '');
+    const colors = declarationsOnly.match(/(?<![\w-])#[0-9a-fA-F]{3,8}\b/gu) ?? [];
+    const colorFunctions = declarationsOnly.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
     // Absolute lengths and durations written out instead of read from a token, including the
     // ones hiding in a `var(...)` fallback. `em` is excluded because it scales with the
     // tokenized font size, zero lengths are absence rather than a value, and percentages are
     // geometry, not taste.
-    const lengths =
-        withoutMediaQueryPreludes.match(/(?<![\w.-])-?\d*\.?\d+(?:px|rem|ms|s)\b/gu) ?? [];
+    const lengths = declarationsOnly.match(/(?<![\w.-])-?\d*\.?\d+(?:px|rem|ms|s)\b/gu) ?? [];
     const nonZeroLengths = lengths.filter((value) => Number.parseFloat(value) !== 0);
     return colors.length + colorFunctions.length + nonZeroLengths.length;
 }
