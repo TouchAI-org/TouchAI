@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import LoadingState from '@components/LoadingState.vue';
@@ -611,7 +611,7 @@
     }
 
     :global(:root[data-window-maximized='true']) .settings-shell-clip {
-        --settings-shell-edge: 0;
+        --settings-shell-edge: 0px;
         border-radius: 0;
     }
 
