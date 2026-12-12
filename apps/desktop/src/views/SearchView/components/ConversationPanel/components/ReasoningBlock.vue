@@ -185,7 +185,7 @@
         align-items: center;
         margin-inline: -0.375rem;
         border-radius: var(--radius-xs);
-        padding: 0.25rem 0.375rem;
+        padding: var(--spacing) calc(var(--spacing) * 1.5);
         color: var(--color-text-secondary);
         font-family: var(--font-serif), serif;
         font-size: var(--text-message-meta);
@@ -213,7 +213,7 @@
         flex: 0 0 auto;
         min-width: 0;
         align-items: center;
-        gap: 0.25rem;
+        gap: var(--spacing);
     }
 
     .reasoning-label {
@@ -228,7 +228,7 @@
 
     .reasoning-preview {
         min-width: 0;
-        margin-left: 0.375rem;
+        margin-left: calc(var(--spacing) * 1.5);
         overflow: hidden;
         color: var(--color-text-tertiary);
         text-overflow: ellipsis;
@@ -242,7 +242,7 @@
 
     .reasoning-duration {
         flex: 0 0 auto;
-        margin-left: 0.375rem;
+        margin-left: calc(var(--spacing) * 1.5);
         color: var(--color-text-tertiary);
         white-space: nowrap;
     }
@@ -267,19 +267,20 @@
     }
 
     .reasoning-trace-inner {
-        margin-top: 0.68rem;
+        margin-top: calc(var(--spacing) * 2.75);
         margin-left: 0;
     }
 
     .reasoning-content {
-        max-height: 15rem;
+        max-height: calc(var(--spacing) * 60);
         overflow-y: auto;
         overflow-anchor: none;
         scrollbar-gutter: stable;
-        border-left: 0.5px solid var(--color-border-subtle);
-        padding: 0.25rem 0.5rem 0.5rem 1rem;
+        border-left: var(--stroke-hairline) solid var(--color-border-subtle);
+        padding: var(--spacing) calc(var(--spacing) * 2) calc(var(--spacing) * 2)
+            calc(var(--spacing) * 4);
         font-family: var(--font-serif), serif;
-        font-size: 14px;
+        font-size: var(--text-body);
         line-height: 1.8;
         color: var(--color-text-secondary);
     }
