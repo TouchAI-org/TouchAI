@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
@@ -267,7 +267,7 @@
     }
 
     .reasoning-trace-inner {
-        margin-top: calc(var(--spacing) * 2.75);
+        margin-top: calc(var(--spacing) * 2.72);
         margin-left: 0;
     }
 

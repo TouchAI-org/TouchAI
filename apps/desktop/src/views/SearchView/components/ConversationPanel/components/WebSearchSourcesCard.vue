@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 <template>
     <div class="web-search-sources paragraph-node touchai-markdown touchai-markdown--default">
         <!--
@@ -480,7 +480,7 @@
         display: flex;
         margin: 0;
         /* 负边距给卡片 hover 的抬升留出空间，否则会被轨道裁掉。 */
-        padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
+        padding: calc(var(--spacing) * 2.48) calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
         gap: calc(var(--spacing) * 2);
         overflow-x: auto;
         overflow-y: hidden;
