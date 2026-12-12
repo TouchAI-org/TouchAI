@@ -392,6 +392,11 @@ jobs:
 
             - name: Install Linux system dependencies
               run: |
+                  # ubuntu-26.04 images ship Microsoft's package repository. When that
+                  # mirror answers 403, apt refuses the whole update even though none of
+                  # the packages below come from it.
+                  sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+                    /etc/apt/sources.list.d/microsoft-prod.sources
                   sudo apt update
                   sudo apt install -y \
                     build-essential \
