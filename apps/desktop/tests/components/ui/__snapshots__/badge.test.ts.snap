@@ -1,5 +1,18 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`user sees a badge > user given a model type icon when reading a row then sees the shared circular icon badge 1`] = `
+[
+  "bg-badge-purple",
+  "inline-flex",
+  "items-center",
+  "justify-center",
+  "rounded-full",
+  "shrink-0",
+  "size-5",
+  "text-badge-purple-foreground",
+]
+`;
+
 exports[`user sees a badge > user given an input selection when viewing its tag then sees the shared filled compact presentation matching attachment tags 1`] = `
 [
   "bg-surface-active",
