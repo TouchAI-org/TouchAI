@@ -75,7 +75,10 @@
                 'icon-md': 'h-7 w-7 rounded-control-sm',
             },
         },
-        compoundVariants: [{ variant: 'floating', class: 'rounded-full' }],
+        compoundVariants: [
+            { variant: 'floating', class: 'rounded-full' },
+            { variant: 'overlay', class: 'rounded-full' },
+        ],
         defaultVariants: {
             layout: 'default',
             variant: 'default',
