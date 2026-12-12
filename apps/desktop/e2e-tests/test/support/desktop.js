@@ -78,10 +78,19 @@ export function collectRestartDiagnostics({ platform = process.platform, run = s
         return { error: String(result.error.message ?? result.error) };
     }
 
+    const stderr = String(result?.stderr ?? '').trim();
+    const status = result?.status;
+
+    // A command that failed wrote its reason to stderr, not stdout. Reading stdout first
+    // would report "no diagnostics" and hide the reason the query did not run.
+    if (typeof status === 'number' && status !== 0) {
+        return { exitCode: status, ...(stderr ? { stderr } : {}) };
+    }
+
     const raw = String(result?.stdout ?? '').trim();
 
     if (!raw) {
-        return null;
+        return stderr ? { stderr } : null;
     }
 
     try {

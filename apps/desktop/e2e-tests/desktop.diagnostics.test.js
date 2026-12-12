@@ -62,3 +62,21 @@ test('user gets nothing when the diagnostics command printed nothing', () => {
 
     assert.equal(diagnostics, null);
 });
+
+test('user sees the exit code and stderr when the diagnostics command failed', () => {
+    const diagnostics = collectRestartDiagnostics({
+        platform: 'win32',
+        run: () => ({ status: 1, stdout: '', stderr: 'Access is denied.' }),
+    });
+
+    assert.deepEqual(diagnostics, { exitCode: 1, stderr: 'Access is denied.' });
+});
+
+test('user sees stderr when the command succeeded but printed nothing on stdout', () => {
+    const diagnostics = collectRestartDiagnostics({
+        platform: 'win32',
+        run: () => ({ status: 0, stdout: '', stderr: 'Get-NetTCPConnection is unavailable.' }),
+    });
+
+    assert.deepEqual(diagnostics, { stderr: 'Get-NetTCPConnection is unavailable.' });
+});
