@@ -10,6 +10,7 @@
  * broke.
  */
 
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 import { SEARCH_FIXTURE_QUERY, SEARCH_FIXTURE_RESULTS } from './fixtures.js';
@@ -31,6 +32,62 @@ export const SETTINGS_WINDOW_DEFAULT_SIZE = [1168, 748];
 export function assertVisible(condition, message) {
     if (!condition) {
         throw new Error(message);
+    }
+}
+
+/**
+ * Process state captured when the bridge never appears.
+ *
+ * The failing run in CI answered WebDriver but never mounted, right after a
+ * `reloadSession()`. Two causes look identical from inside the renderer: the previous app
+ * process is still alive and `tauri-plugin-single-instance` makes the new one forward its
+ * arguments and exit, or the old process still owns the fixed debugging port and the new
+ * WebView2 starts without it. Listing TouchAI processes and the port's owner separates
+ * them, and only runs on the failure path.
+ *
+ * `run` is injectable so the composition can be tested without Windows.
+ */
+export const RESTART_DIAGNOSTICS_COMMAND = [
+    '$processes = @(Get-Process -Name TouchAI -ErrorAction SilentlyContinue | Select-Object Id, SessionId, StartTime)',
+    '$listeners = @(Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue | Select-Object OwningProcess, State)',
+    '[pscustomobject]@{ touchai = $processes; port9222 = $listeners } | ConvertTo-Json -Compress -Depth 4',
+].join('; ');
+
+export function collectRestartDiagnostics({ platform = process.platform, run = spawnSync } = {}) {
+    if (platform !== 'win32') {
+        return null;
+    }
+
+    let result;
+
+    try {
+        result = run(
+            'powershell',
+            ['-NoProfile', '-NonInteractive', '-Command', RESTART_DIAGNOSTICS_COMMAND],
+            {
+                encoding: 'utf8',
+                timeout: 5_000,
+                windowsHide: true,
+            }
+        );
+    } catch (error) {
+        return { error: String(error) };
+    }
+
+    if (result?.error) {
+        return { error: String(result.error.message ?? result.error) };
+    }
+
+    const raw = String(result?.stdout ?? '').trim();
+
+    if (!raw) {
+        return null;
+    }
+
+    try {
+        return JSON.parse(raw);
+    } catch {
+        return { raw };
     }
 }
 
@@ -93,9 +150,14 @@ export async function waitForE2eBridge(timeoutMs = DEFAULT_TIMEOUT_MS) {
                 };
             })
             .catch((failure) => ({ diagnosticsError: String(failure) }));
-        throw new Error(`${error.message}\nReadiness diagnostics: ${JSON.stringify(diagnostics)}`, {
-            cause: error,
-        });
+        const restart = collectRestartDiagnostics();
+        const restartLine =
+            restart === null ? '' : `\nRestart diagnostics: ${JSON.stringify(restart)}`;
+
+        throw new Error(
+            `${error.message}\nReadiness diagnostics: ${JSON.stringify(diagnostics)}${restartLine}`,
+            { cause: error }
+        );
     }
 }
 
