@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import { motion } from 'motion-v';
@@ -21,6 +21,7 @@
 <template>
     <Button
         variant="logo"
+        class="group"
         :class="{
             'hover:brightness-(--brightness-focus-image) focus-visible:bg-transparent focus-visible:brightness-(--brightness-focus-image)':
                 plain,
@@ -34,7 +35,7 @@
             v-if="!plain"
             data-slot="logo-surround"
             aria-hidden="true"
-            class="pointer-events-none absolute inset-0 rounded-full bg-model-logo-surround"
+            class="pointer-events-none absolute inset-0 rounded-full bg-model-logo-surround group-focus-visible:bg-linear-to-r group-focus-visible:from-focus-tint group-focus-visible:to-focus-tint"
             :initial="false"
             :animate="{ scale: expanded ? expandedScale : 1 }"
             :transition="transitions.quick"
@@ -42,9 +43,3 @@
         <span class="relative inline-flex size-8 items-center justify-center"><slot /></span>
     </Button>
 </template>
-
-<style scoped>
-    :focus-visible [data-slot='logo-surround'] {
-        background-image: linear-gradient(var(--color-focus-tint), var(--color-focus-tint));
-    }
-</style>

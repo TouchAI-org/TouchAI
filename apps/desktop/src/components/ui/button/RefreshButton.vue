@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Tooltip } from '@components/ui/tooltip';
     import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -89,22 +89,16 @@
                 <AppIcon
                     name="refresh"
                     data-refresh-glyph
-                    class="col-start-1 row-start-1 size-4"
+                    class="col-start-1 row-start-1 size-4 transition-opacity"
                     :class="loading ? 'opacity-0' : 'opacity-100'"
                 />
                 <AppIcon
                     name="loading"
                     data-refresh-glyph
-                    class="col-start-1 row-start-1 size-4"
+                    class="col-start-1 row-start-1 size-4 transition-opacity"
                     :class="loading ? 'opacity-100' : 'opacity-0'"
                 />
             </span>
         </Button>
     </Tooltip>
 </template>
-
-<style scoped>
-    [data-refresh-glyph] {
-        transition: opacity var(--duration-quick) var(--ease-smooth-out);
-    }
-</style>

@@ -5,6 +5,7 @@ exports[`user searches inside a popover > user sees a search field with the shar
   "flex",
   "font-serif",
   "gap-2",
+  "group",
   "items-center",
   "min-w-0",
   "px-3",

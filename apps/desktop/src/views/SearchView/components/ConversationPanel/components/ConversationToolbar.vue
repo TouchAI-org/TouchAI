@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
@@ -164,7 +164,7 @@
 
 <template>
     <div
-        class="toolbar-fade-overlay pointer-events-auto absolute inset-x-0 top-0 z-100 flex h-12 cursor-default items-start justify-between gap-4 px-4.5 pt-2.5"
+        class="toolbar-fade-overlay pointer-events-auto absolute inset-x-0 top-0 z-100 flex h-12 cursor-default items-start justify-between gap-4 bg-linear-to-b from-search-surface to-transparent px-4.5 pt-2.5"
         @mousedown="handleToolbarDragMouseDown"
         @wheel.passive="emit('wheel', $event.deltaY)"
     >
@@ -239,9 +239,3 @@
         </div>
     </div>
 </template>
-
-<style scoped>
-    .toolbar-fade-overlay {
-        background: linear-gradient(to bottom, var(--color-search-surface) 80%, transparent);
-    }
-</style>
