@@ -1,4 +1,4 @@
-// Copyright (c) 2026. 千诚. Licensed under GPL v3
+﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -61,7 +61,13 @@ function getChangedFiles(projectRoot) {
     return files;
 }
 
-function evaluateRatchet(layerAFindings, rawLayerBFindings, scopedStyles, baseline) {
+function evaluateRatchet(
+    layerAFindings,
+    rawLayerBFindings,
+    scopedRawValues,
+    scopedStyles,
+    baseline
+) {
     const errors = [];
     const warnings = [];
     const grandfathered = [];
@@ -93,31 +99,38 @@ function evaluateRatchet(layerAFindings, rawLayerBFindings, scopedStyles, baseli
         }
     }
 
-    const baseScoped = baseline?.layerB?.scopedStyles ?? {};
-    for (const [file, lines] of Object.entries(scopedStyles)) {
-        const allowedLines = Number(baseScoped[file] ?? 0);
-        if (lines > allowedLines) {
+    /*
+     * The ratchet counts design values written as literals inside a <style> block, because
+     * that is what actually bypasses the token layer. The line count is reported next to it
+     * only to order the migration work, so a file that legitimately needs structural CSS
+     * (pseudo elements, `:deep`, media queries, keyframes) is not treated as debt for being
+     * long.
+     */
+    const baseScoped = baseline?.layerB?.scopedRawValues ?? {};
+    for (const [file, rawValues] of Object.entries(scopedRawValues)) {
+        const allowedRawValues = Number(baseScoped[file] ?? 0);
+        if (rawValues > allowedRawValues) {
             errors.push({
                 layer: 'B',
-                ruleId: 'DS-SCOPED-STYLE-RATCHET',
+                ruleId: 'DS-SCOPED-RAW-VALUE-RATCHET',
                 severity: 'error',
                 file,
                 line: 1,
                 reason:
-                    allowedLines === 0
-                        ? `New <style> block added (${lines} non-empty lines)`
-                        : `<style> block grew from ${allowedLines} to ${lines} non-empty lines`,
-                fix: 'Replace local <style> rules with semantic Tailwind utilities and shared primitives in components/ui/',
+                    allowedRawValues === 0
+                        ? `New hard-coded design values in <style> (${rawValues} literal values)`
+                        : `<style> literals grew from ${allowedRawValues} to ${rawValues}`,
+                fix: 'Read the value from a token, or move the formula into a named @utility in apps/desktop/src/styles/utilities/',
             });
         } else {
             grandfathered.push({
                 layer: 'B',
-                ruleId: 'DS-SCOPED-STYLE-RATCHET',
+                ruleId: 'DS-SCOPED-RAW-VALUE-RATCHET',
                 severity: 'grandfathered',
                 file,
                 line: 1,
-                reason: `Grandfathered <style> block (${lines}/${allowedLines} lines)`,
-                fix: 'Drain local styles during Phases 2–4',
+                reason: `Grandfathered <style> literals (${rawValues}/${allowedRawValues} values)`,
+                fix: 'Drain local style literals into tokens, utilities or primitives',
             });
         }
     }
@@ -125,7 +138,7 @@ function evaluateRatchet(layerAFindings, rawLayerBFindings, scopedStyles, baseli
     return { errors, warnings, grandfathered };
 }
 
-function buildBaselineObject(layerA, rawLayerBFindings, scopedStyles) {
+function buildBaselineObject(layerA, rawLayerBFindings, scopedRawValues, scopedStyles) {
     const counts = {};
     for (const f of rawLayerBFindings) {
         const key = `${f.ruleId}::${f.file}`;
@@ -137,6 +150,9 @@ function buildBaselineObject(layerA, rawLayerBFindings, scopedStyles) {
     const sortedScoped = Object.fromEntries(
         Object.entries(scopedStyles).sort(([a], [b]) => a.localeCompare(b))
     );
+    const sortedRawValues = Object.fromEntries(
+        Object.entries(scopedRawValues).sort(([a], [b]) => a.localeCompare(b))
+    );
 
     return {
         version: 1,
@@ -146,6 +162,9 @@ function buildBaselineObject(layerA, rawLayerBFindings, scopedStyles) {
         },
         layerB: {
             counts: sortedCounts,
+            // Ratcheted debt: literal design values hidden inside a <style> block.
+            scopedRawValues: sortedRawValues,
+            // Informational: migration order, not debt. Structural CSS stays legitimate.
             scopedStyles: sortedScoped,
         },
     };
@@ -174,7 +193,7 @@ function runCheck(projectRoot, flags) {
     const baseline = readJson(path.join(projectRoot, BASELINE_REL), {
         version: 1,
         layerA: { weakContrastPairs: [], legacyShadows: [] },
-        layerB: { counts: {}, scopedStyles: {} },
+        layerB: { counts: {}, scopedRawValues: {}, scopedStyles: {} },
     });
 
     const changedFiles = flags.changed ? getChangedFiles(projectRoot) : null;
@@ -183,6 +202,7 @@ function runCheck(projectRoot, flags) {
     const { errors, warnings, grandfathered } = evaluateRatchet(
         layerA.findings,
         layerB.rawFindings,
+        layerB.scopedRawValues,
         layerB.scopedStyles,
         baseline
     );
@@ -220,12 +240,17 @@ function runDoctor(projectRoot, flags) {
     const emptyBaseline = {
         version: 1,
         layerA: { weakContrastPairs: [], legacyShadows: [] },
-        layerB: { counts: {}, scopedStyles: {} },
+        layerB: { counts: {}, scopedRawValues: {}, scopedStyles: {} },
     };
 
     const layerA = runLayerAChecks(projectRoot, emptyBaseline);
     const layerB = runLayerBStaticAudit(projectRoot, manifest);
-    const nextBaseline = buildBaselineObject(layerA, layerB.rawFindings, layerB.scopedStyles);
+    const nextBaseline = buildBaselineObject(
+        layerA,
+        layerB.rawFindings,
+        layerB.scopedRawValues,
+        layerB.scopedStyles
+    );
     const suppressions = countEslintSuppressions(projectRoot);
     const i18nCopyAudit = auditI18nCopy(projectRoot);
 
@@ -246,6 +271,7 @@ function runDoctor(projectRoot, flags) {
         legacyShadows: layerA.legacyShadowsReport,
         scopedStyleFiles: Object.keys(layerB.scopedStyles).length,
         scopedStyleLines: Object.values(layerB.scopedStyles).reduce((a, b) => a + b, 0),
+        scopedRawValues: Object.values(layerB.scopedRawValues).reduce((a, b) => a + b, 0),
         layerBRuleTotals: ruleTotals,
         i18nCopyAudit,
         baselineWritten: flags.writeBaseline,
@@ -260,6 +286,9 @@ function runDoctor(projectRoot, flags) {
         );
         process.stdout.write(
             `  Vue <style> debt    : ${report.scopedStyleLines} non-empty lines across ${report.scopedStyleFiles} files\n`
+        );
+        process.stdout.write(
+            `  <style> raw values  : ${report.scopedRawValues} ratcheted literal design values\n`
         );
         process.stdout.write(
             `  Weak AA pairs       : ${layerA.weakContrastReport.length} (weakest: ${layerA.weakContrastReport[0] ? `${layerA.weakContrastReport[0].pair} ${layerA.weakContrastReport[0].ratio}:1` : 'none'})\n`

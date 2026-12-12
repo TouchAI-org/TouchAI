@@ -111,6 +111,16 @@ function hasConditionalDirective(element) {
     );
 }
 
+function countHardcodedStyleValues(cssBody) {
+    const clean = cssBody.replace(/\/\*[\s\S]*?\*\//gu, ' ');
+    const colors = clean.match(/#[0-9a-fA-F]{3,8}\b/gu) ?? [];
+    const colorFunctions = clean.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
+    // Lengths and durations written out instead of read from a token, including the ones
+    // hiding in a `var(...)` fallback. Percentages and unitless zero are geometry, not taste.
+    const lengths = clean.match(/(?<![\w.-])\d*\.?\d+(?:px|rem|em|ms|s)\b/gu) ?? [];
+    return colors.length + colorFunctions.length + lengths.length;
+}
+
 function inspectStyleBlock(cssBody, baseLine, relFile, isMotionOwner, findings, palette22Re) {
     const clean = cssBody.replace(/\/\*[\s\S]*?\*\//gu, (m) => m.replace(/[^\n]/gu, ' '));
 
@@ -194,6 +204,12 @@ function inspectStyleBlock(cssBody, baseLine, relFile, isMotionOwner, findings, 
 export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = null } = {}) {
     const rawFindings = [];
     const scopedStyles = {};
+    /*
+     * Design values written as literals inside a `<style>` block. These are the real debt:
+     * they bypass the token layer, and the class-based guards cannot see them. The scoped
+     * line count is kept next to it only as a proxy for how hard a file is to migrate.
+     */
+    const scopedRawValues = {};
 
     const srcRoot = path.join(projectRoot, DESKTOP_SRC);
     const allowedCssDirs = manifest.allowedCssDirectories ?? ['apps/desktop/src/styles/'];
@@ -291,6 +307,7 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
 
         // Parse <style> blocks
         let totalStyleLines = 0;
+        let totalStyleRawValues = 0;
         for (const match of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style[^>]*>/giu)) {
             const body = match[1] ?? '';
             const lines = body
@@ -299,12 +316,16 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
                 .filter(Boolean).length;
             if (lines > 0) {
                 totalStyleLines += lines;
+                totalStyleRawValues += countHardcodedStyleValues(body);
                 const startLine = lineNumberAt(source, match.index);
                 inspectStyleBlock(body, startLine, relFile, false, rawFindings, palette22Re);
             }
         }
         if (totalStyleLines > 0) {
             scopedStyles[relFile] = totalStyleLines;
+        }
+        if (totalStyleRawValues > 0) {
+            scopedRawValues[relFile] = totalStyleRawValues;
         }
 
         // Parse template AST with vue-eslint-parser (strip <script>/<style> bodies while preserving exact line numbers for speed)
@@ -531,7 +552,7 @@ export function runLayerBStaticAudit(projectRoot, manifest, { changedFiles = nul
         });
     }
 
-    return { rawFindings, scopedStyles };
+    return { rawFindings, scopedStyles, scopedRawValues };
 }
 
 export function auditI18nCopy(projectRoot) {

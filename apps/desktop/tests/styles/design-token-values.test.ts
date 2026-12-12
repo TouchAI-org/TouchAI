@@ -448,21 +448,26 @@ describe('desktop window shell', () => {
         const segmentedControl = readAppFile(
             'src/components/ui/segmented-control/SegmentedControl.vue'
         );
+        const concentricUtilities = readAppFile('src/styles/utilities/concentric.css');
         const searchProviderCard = readAppFile(
             'src/views/SettingsView/components/Search/SearchProviderCard.vue'
         );
 
-        expect(segmentedControl).toContain(
-            'border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - 1px);'
+        // The formula lives once, in the named utility, and the control consumes it.
+        expect(concentricUtilities).toContain(
+            'border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - var(--stroke-hairline));'
         );
+        expect(concentricUtilities).toContain('t-radius-logo-inner');
+        expect(segmentedControl).toContain('t-radius-segment-inner');
+        expect(searchProviderCard).toContain('t-radius-logo-inner');
         expect(searchProviderCard).toContain("'--search-provider-logo-radius': editing");
         expect(searchProviderCard).toContain(
             "'--search-provider-logo-inset': editing ? '2px' : '8px'"
         );
-        expect(searchProviderCard).toContain(
+        expect(concentricUtilities).toContain(
             'var(--search-provider-logo-radius) - var(--search-provider-logo-inset)'
         );
-        expect(searchProviderCard).toContain('[data-search-provider-logo-image]');
+        expect(searchProviderCard).toContain('t-radius-inherit');
     });
 
     it('user sees product radii come from the semantic ladder rather than arbitrary aliases', () => {
