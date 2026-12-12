@@ -66,8 +66,16 @@
                     {{ message.content }}
                 </p>
 
-                <!-- Reserve the action row height while streaming so completion does not shift content up. -->
-                <div v-if="!isRequestStateMessage" class="mt-3 flex min-h-7 items-center gap-1">
+                <!--
+                    Reserve the action row height during image generation so the arriving
+                    picture does not shift when the actions appear. A text answer has no
+                    such jump, and reserving there opened a gap under the loading dots.
+                -->
+                <div
+                    v-if="showMessageActions || message.imageGeneration || hasPendingImage"
+                    class="mt-3 flex min-h-7 items-center gap-1"
+                    data-message-actions
+                >
                     <template v-if="showMessageActions">
                         <CopyButton
                             v-if="message.content"

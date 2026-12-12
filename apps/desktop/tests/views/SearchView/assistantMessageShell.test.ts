@@ -179,6 +179,22 @@ describe('user acts on a finished answer', () => {
         expect(actionButton(wrapper, 'refresh')).toBeUndefined();
     });
 
+    it('user waiting for the first reply sees no empty action row', () => {
+        const wrapper = render({ content: '', isStreaming: true });
+
+        expect(wrapper.find('[data-message-actions]').exists()).toBe(false);
+    });
+
+    it('user watching an image arrive keeps the action row height reserved', () => {
+        const wrapper = render({
+            content: '',
+            isStreaming: true,
+            imageGeneration: 'generating',
+        });
+
+        expect(wrapper.find('[data-message-actions]').exists()).toBe(true);
+    });
+
     it('user gets the whole answer copied without a system notification', async () => {
         const wrapper = render({ isStreaming: false, content: 'The full answer' });
 
