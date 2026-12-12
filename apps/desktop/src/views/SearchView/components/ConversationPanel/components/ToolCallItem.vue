@@ -484,21 +484,21 @@
     }
 
     .tool-call-terminal-args {
-        max-height: 10rem;
+        max-height: calc(var(--spacing) * 40);
         color: var(--color-code-foreground);
     }
 
     .tool-call-terminal-output {
-        margin-top: 0.45rem;
-        max-height: 16rem;
+        margin-top: calc(var(--spacing) * 1.8);
+        max-height: calc(var(--spacing) * 64);
         color: var(--color-text-secondary);
     }
 
     /* A state, not a payload: keep it in the interface font, not the mono block. */
     .tool-call-terminal-status {
-        margin: 0.45rem 0 0;
+        margin: calc(var(--spacing) * 1.8) 0 0;
         color: var(--color-text-tertiary);
-        font-size: 12px;
+        font-size: var(--text-dense);
         line-height: 1.5;
     }
 

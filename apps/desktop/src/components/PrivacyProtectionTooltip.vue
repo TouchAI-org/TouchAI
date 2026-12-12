@@ -66,7 +66,7 @@
             <span
                 tabindex="0"
                 role="button"
-                class="cursor-text underline decoration-text-tertiary/40 decoration-dashed underline-offset-4 focus-visible:decoration-text-secondary focus-visible:decoration-solid"
+                class="cursor-text underline decoration-text-tertiary/40 decoration-dashed t-hairline-underline underline-offset-4 focus-visible:decoration-text-secondary focus-visible:decoration-solid"
                 :aria-label="t('conversation.privacy.trigger')"
                 data-testid="privacy-protected-text"
                 data-privacy-protection="trigger"
@@ -139,9 +139,3 @@
         </TooltipContent>
     </Tooltip>
 </template>
-
-<style scoped>
-    [data-privacy-protection='trigger'] {
-        text-decoration-thickness: var(--stroke-hairline);
-    }
-</style>

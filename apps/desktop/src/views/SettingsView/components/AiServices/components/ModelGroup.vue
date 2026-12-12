@@ -4,6 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import { Button } from '@components/ui/button';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { useConfirm } from '@composables/useConfirm';
     import { useItemMotion } from '@composables/useContentMotion';
     import { ref, watch } from 'vue';
@@ -81,9 +82,9 @@
 <template>
     <div class="model-group py-2">
         <div class="flex items-center gap-2">
-            <button
+            <DisclosureRow
                 class="flex flex-1 items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-surface-hover"
-                :aria-expanded="isExpanded"
+                :expanded="isExpanded"
                 @click="toggleExpand"
             >
                 <AppIcon
@@ -100,7 +101,7 @@
                 </span>
 
                 <span class="text-xs text-text-tertiary">({{ group.models.length }})</span>
-            </button>
+            </DisclosureRow>
 
             <Button
                 variant="ghost"

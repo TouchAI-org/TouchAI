@@ -599,7 +599,7 @@
 
 <style scoped>
     .settings-shell-clip {
-        --settings-shell-edge: 1px;
+        --settings-shell-edge: var(--stroke-hairline);
         inset: var(--settings-shell-edge);
         border-radius: calc(var(--radius-window) - var(--settings-shell-edge));
         corner-shape: inherit;
@@ -616,34 +616,34 @@
     }
 
     [data-settings-resize-direction='North'] {
-        top: calc(var(--window-frame-gutter) - 4px);
+        top: calc(var(--window-frame-gutter) - var(--spacing));
         right: var(--window-frame-gutter);
         left: var(--window-frame-gutter);
-        height: 8px;
+        height: calc(var(--spacing) * 2);
         cursor: ns-resize;
     }
 
     [data-settings-resize-direction='South'] {
         right: var(--window-frame-gutter);
-        bottom: calc(var(--window-frame-gutter) - 4px);
+        bottom: calc(var(--window-frame-gutter) - var(--spacing));
         left: var(--window-frame-gutter);
-        height: 8px;
+        height: calc(var(--spacing) * 2);
         cursor: ns-resize;
     }
 
     [data-settings-resize-direction='West'] {
         top: var(--window-frame-gutter);
         bottom: var(--window-frame-gutter);
-        left: calc(var(--window-frame-gutter) - 4px);
-        width: 8px;
+        left: calc(var(--window-frame-gutter) - var(--spacing));
+        width: calc(var(--spacing) * 2);
         cursor: ew-resize;
     }
 
     [data-settings-resize-direction='East'] {
         top: var(--window-frame-gutter);
-        right: calc(var(--window-frame-gutter) - 4px);
+        right: calc(var(--window-frame-gutter) - var(--spacing));
         bottom: var(--window-frame-gutter);
-        width: 8px;
+        width: calc(var(--spacing) * 2);
         cursor: ew-resize;
     }
 
@@ -651,31 +651,31 @@
     [data-settings-resize-direction='NorthEast'],
     [data-settings-resize-direction='SouthWest'],
     [data-settings-resize-direction='SouthEast'] {
-        width: 14px;
-        height: 14px;
+        width: calc(var(--spacing) * 3.5);
+        height: calc(var(--spacing) * 3.5);
     }
 
     [data-settings-resize-direction='NorthWest'] {
-        top: calc(var(--window-frame-gutter) - 7px);
-        left: calc(var(--window-frame-gutter) - 7px);
+        top: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
+        left: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
         cursor: nwse-resize;
     }
 
     [data-settings-resize-direction='NorthEast'] {
-        top: calc(var(--window-frame-gutter) - 7px);
-        right: calc(var(--window-frame-gutter) - 7px);
+        top: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
+        right: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
         cursor: nesw-resize;
     }
 
     [data-settings-resize-direction='SouthWest'] {
-        bottom: calc(var(--window-frame-gutter) - 7px);
-        left: calc(var(--window-frame-gutter) - 7px);
+        bottom: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
+        left: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
         cursor: nesw-resize;
     }
 
     [data-settings-resize-direction='SouthEast'] {
-        right: calc(var(--window-frame-gutter) - 7px);
-        bottom: calc(var(--window-frame-gutter) - 7px);
+        right: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
+        bottom: calc(var(--window-frame-gutter) - var(--spacing) * 1.75);
         cursor: nwse-resize;
     }
 

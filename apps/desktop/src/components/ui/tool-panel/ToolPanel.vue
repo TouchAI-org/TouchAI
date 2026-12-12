@@ -134,7 +134,7 @@
         width: 100%;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: calc(var(--spacing) * 3);
         border: 0;
         background: transparent;
         padding: calc(var(--spacing) * 3);
@@ -152,7 +152,7 @@
         display: inline-flex;
         min-width: 0;
         align-items: center;
-        gap: 0.5rem;
+        gap: calc(var(--spacing) * 2);
     }
 
     .tool-panel__icon {
@@ -203,8 +203,8 @@
     }
 
     .tool-panel__arrow {
-        width: 0.875rem;
-        height: 0.875rem;
+        width: calc(var(--spacing) * 3.5);
+        height: calc(var(--spacing) * 3.5);
         flex-shrink: 0;
         color: var(--color-text-tertiary);
         transition:
@@ -221,7 +221,7 @@
     }
 
     .tool-panel__body {
-        padding: 0 0.8rem 0.8rem;
+        padding: 0 calc(var(--spacing) * 3.2) calc(var(--spacing) * 3.2);
     }
 
     .tool-panel__body--flush {

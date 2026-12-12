@@ -11,7 +11,7 @@
         :aria-label="label"
         data-slot="loading-dots"
         :data-animated="!reducedMotion && windowVisible"
-        class="flex h-6 items-center gap-1 text-message-muted"
+        class="group flex h-6 items-center gap-1 text-message-muted"
     >
         <span
             v-for="index in 3"
@@ -24,6 +24,10 @@
 </template>
 
 <style scoped>
+    /*
+     * `animation: none` has to beat `.t-status-pulse`, which is emitted from the motion layer
+     * after the utility layer, so the pulse is paused here rather than with a utility variant.
+     */
     [data-animated='false'] .t-status-pulse {
         animation: none;
     }

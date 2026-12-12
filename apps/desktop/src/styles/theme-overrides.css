@@ -86,3 +86,23 @@
         --color-hairline: rgb(242 241 236 / 0.095);
     }
 }
+
+/*
+ * Device-pixel hairline steps.
+ *
+ * @theme cannot hold a media query, so the fractional steps of the device hairline are
+ * overridden here: one device pixel at 1x, and its fractional equivalent above that. A
+ * surface that draws its own stroke reads --stroke-device-hairline instead of hard-coding
+ * the ladder in a component stylesheet.
+ */
+@media (min-resolution: 2dppx) {
+    :root {
+        --stroke-device-hairline: 0.5px;
+    }
+}
+
+@media (min-resolution: 3dppx) {
+    :root {
+        --stroke-device-hairline: calc(1px / 3);
+    }
+}

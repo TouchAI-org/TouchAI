@@ -4,6 +4,7 @@
     import { searchProviderLogos as providerLogos } from '@components/searchProviderLogos';
     import SettingsRow from '@components/SettingsRow.vue';
     import { Button } from '@components/ui/button';
+    import { DragHandle } from '@components/ui/drag-handle';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
     import { useAlert } from '@composables/useAlert';
@@ -719,11 +720,9 @@
                             class="flex items-center gap-3 border-b border-border-subtle px-3 py-2.5 last:border-b-0"
                             :class="providerConfig(providerId).enabled ? '' : 'opacity-50'"
                         >
-                            <button
-                                type="button"
-                                class="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-badge text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-secondary active:cursor-grabbing disabled:cursor-default"
+                            <DragHandle
                                 :disabled="!toolEnabled || priorityRows.length < 2"
-                                :aria-label="
+                                :label="
                                     t('settings.search.priority.drag', {
                                         name: t(providerMessages[providerId].label),
                                     })
@@ -732,15 +731,7 @@
                                 style="touch-action: none"
                                 @keydown.up.prevent.stop="movePriorityBy(providerId, -1)"
                                 @keydown.down.prevent.stop="movePriorityBy(providerId, 1)"
-                            >
-                                <span class="grid grid-cols-2 gap-0.5">
-                                    <span
-                                        v-for="dot in 6"
-                                        :key="dot"
-                                        class="size-1 rounded-full bg-current"
-                                    />
-                                </span>
-                            </button>
+                            />
                             <span class="w-5 shrink-0 text-caption text-text-tertiary tabular-nums">
                                 {{ index + 1 }}
                             </span>

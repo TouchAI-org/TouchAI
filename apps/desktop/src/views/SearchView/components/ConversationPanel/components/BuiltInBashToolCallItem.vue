@@ -2,10 +2,9 @@
 
 <template>
     <div :class="ROOT_CLASS">
-        <button
-            type="button"
+        <DisclosureRow
             class="tool-call-log-button cursor-pointer"
-            :aria-expanded="isExpanded"
+            :expanded="isExpanded"
             @click="handleSummaryClick"
         >
             <ToolActivityHeader
@@ -16,7 +15,7 @@
                 summary-is-payload
                 selectable
             />
-        </button>
+        </DisclosureRow>
 
         <MotionCollapse ref="detail" :open="isExpanded" lazy>
             <div class="mt-3">
@@ -59,9 +58,8 @@
                     </div>
 
                     <CodeBlock variant="flush">
-                        <button
-                            type="button"
-                            :aria-expanded="isCommandExpanded"
+                        <DisclosureRow
+                            :expanded="isCommandExpanded"
                             class="tool-call-bash-command-toggle"
                             @click.stop="handleCommandClick"
                         >
@@ -86,7 +84,7 @@
                                     </span>
                                 </template>
                             </code>
-                        </button>
+                        </DisclosureRow>
 
                         <div class="tool-call-bash-output-block">
                             <CodeSurface
@@ -117,6 +115,7 @@
     import { Card } from '@components/ui/card';
     import { CodeBlock } from '@components/ui/code-block';
     import { CodeSurface } from '@components/ui/code-surface';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { StatusPill } from '@components/ui/status-pill';
     import { useVisibleClock } from '@composables/useVisibleClock';
@@ -588,7 +587,7 @@
         padding: 0;
         overflow-x: auto;
         font-family: var(--font-mono);
-        font-size: 12px;
+        font-size: var(--text-dense);
         line-height: 1.65;
         white-space: pre-wrap;
         word-break: break-word;
@@ -643,12 +642,12 @@
     }
 
     .tool-call-bash-output-block {
-        margin-top: 0.45rem;
+        margin-top: calc(var(--spacing) * 1.8);
     }
 
     /* Layout only: ui/CodeSurface owns the mono treatment and scroll skin. */
     .tool-call-bash-output {
-        max-height: 14rem;
+        max-height: calc(var(--spacing) * 56);
         color: var(--color-text-secondary);
         cursor: text;
         user-select: text;

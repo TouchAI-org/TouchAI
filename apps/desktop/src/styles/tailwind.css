@@ -13,6 +13,7 @@
 @import './motion.css';
 @import './sonner.css';
 @import './focus.css';
+@import './utilities/concentric.css';
 @import '../components/ui/scroll-area/scrollbars.css';
 
 :root {

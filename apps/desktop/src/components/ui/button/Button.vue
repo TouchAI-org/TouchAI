@@ -34,6 +34,12 @@
                     'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium disabled:pointer-events-none disabled:cursor-not-allowed',
                 icon: 'flex h-7 w-7 items-center justify-center rounded-control-sm transition-colors disabled:cursor-not-allowed',
                 logo: 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:cursor-not-allowed',
+                /**
+                 * Bare: only the interaction contract. Used by cards and list rows that own
+                 * their own surface, padding and type, so the primitive never leaks a default
+                 * height, radius, font weight or gap into them.
+                 */
+                bare: 't-press outline-none focus-visible:bg-focus-surface disabled:cursor-not-allowed',
             },
             variant: {
                 primary:
@@ -51,6 +57,11 @@
                 filter: 'hairline bg-surface-floating text-text-heading enabled:hover:bg-surface-hover aria-pressed:bg-surface-selected disabled:bg-surface-sunken disabled:text-text-tertiary',
                 soft: 'bg-surface-neutral-soft text-text-primary enabled:hover:bg-surface-neutral focus-visible:bg-surface-neutral focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 ghost: 'text-text-secondary enabled:hover:bg-surface-hover disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
+                /**
+                 * Quiet: tint the ink on hover without painting a surface, for inline and
+                 * icon-only affordances inside a row that already owns its hover treatment.
+                 */
+                quiet: 'bg-transparent text-text-secondary enabled:hover:text-text-primary focus-visible:bg-focus-surface disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 'ghost-neutral':
                     'text-text-tertiary enabled:hover:bg-surface-hover enabled:hover:text-text-primary disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 chrome: 'text-search-control enabled:hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
@@ -97,6 +108,8 @@
     interface Props extends PrimitiveProps {
         variant?: ButtonVariant;
         size?: ButtonSize;
+        /** Overrides the layout the variant would otherwise resolve to. */
+        layout?: ButtonVariants['layout'];
         /** In-place zero-jitter loading spinner state. */
         loading?: boolean;
         /** Channel 1 Option A failed state: 240ms dampened shake + warm charcoal Retry (no red fill). */
@@ -140,6 +153,7 @@
         delete delegated.class;
         delete delegated.variant;
         delete delegated.size;
+        delete delegated.layout;
         delete delegated.loading;
         delete delegated.failed;
         delete delegated.retryLabel;
@@ -152,7 +166,7 @@
     });
 
     const resolvedClass = computed(() => {
-        const layout = resolveLayout(props.variant);
+        const layout = props.layout ?? resolveLayout(props.variant);
 
         return cn(
             buttonVariants({

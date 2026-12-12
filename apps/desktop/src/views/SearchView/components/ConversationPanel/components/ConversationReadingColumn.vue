@@ -212,7 +212,11 @@
     }
 
     [data-slot='reading-indicator'] {
-        top: clamp(min(50%, 2rem), var(--indicator-y), max(50%, 100% - 2rem));
+        top: clamp(
+            min(50%, calc(var(--spacing) * 8)),
+            var(--indicator-y),
+            max(50%, 100% - calc(var(--spacing) * 8))
+        );
         max-height: 100%;
     }
 </style>

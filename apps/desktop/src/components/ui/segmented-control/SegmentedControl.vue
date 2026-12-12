@@ -109,7 +109,7 @@
             :initial="false"
             :animate="{ x: indicator.x, width: indicator.width }"
             :transition="indicatorTransition"
-            class="pointer-events-none absolute top-0.5 bottom-0.5 left-0 bg-surface-elevated shadow-control"
+            class="pointer-events-none absolute top-0.5 bottom-0.5 left-0 t-radius-segment-inner bg-surface-elevated shadow-control"
         />
         <button
             v-for="option in options"
@@ -121,7 +121,7 @@
             :disabled="disabled || option.disabled"
             :class="
                 cn(
-                    'relative z-10 px-2 py-0.5 text-compact text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+                    'relative z-10 t-radius-segment-inner px-2 py-0.5 text-compact text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-60'
                 )
             "
             @click="select(option)"
@@ -130,15 +130,3 @@
         </button>
     </div>
 </template>
-
-<style scoped>
-    /*
-     * The 8px outer compact control includes its 1px border. Inside that border,
-     * the child is inset by 2px, so its concentric radius is
-     * 8px - 2px - 1px = 5px.
-     */
-    [data-segmented-control-indicator],
-    [data-segmented-control-item] {
-        border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - 1px);
-    }
-</style>

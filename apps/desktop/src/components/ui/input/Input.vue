@@ -21,6 +21,11 @@
                 variant: {
                     default: '',
                     filled: 'rounded-control border-transparent bg-surface-sunken px-3 py-2 text-compact text-text-primary',
+                    /*
+                     * Borderless field for an inline "other" answer: the surrounding grid cell owns
+                     * the geometry and the surface, so the primitive only keeps focus behaviour.
+                     */
+                    inline: 'h-auto border-0 bg-transparent px-0 py-0 text-inherit inset-shadow-none focus-visible:bg-transparent focus-visible:inset-shadow-none',
                 },
             },
             defaultVariants: {

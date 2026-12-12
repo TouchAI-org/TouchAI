@@ -20,7 +20,15 @@ const twMergeConfigured = extendTailwindMerge({
     extend: {
         classGroups: {
             'font-size': [{ text: [...CUSTOM_FONT_SIZES] }],
-            rounded: [{ rounded: [...CUSTOM_RADII] }],
+            rounded: [
+                { rounded: [...CUSTOM_RADII] },
+                // Concentric radius utilities from styles/utilities/concentric.css. Named
+                // rather than generated because they are formulas, not scale steps: a
+                // caller passing `rounded-*` next to one of them must still win.
+                't-radius-segment-inner',
+                't-radius-logo-inner',
+                't-radius-inherit',
+            ],
             z: [{ z: [...CUSTOM_Z_INDICES] }],
         },
         theme: {

@@ -1,9 +1,10 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
     import ActivityLabel from '@components/ui/activity-label/ActivityLabel.vue';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import { setScrollTopWithoutReveal } from '@components/ui/scroll-area/activity';
     import { useVisibleClock } from '@composables/useVisibleClock';
     import { computed, provide, ref, useId, useTemplateRef, watch } from 'vue';
@@ -119,12 +120,11 @@
 
 <template>
     <div class="reasoning-section w-full">
-        <button
-            type="button"
+        <DisclosureRow
             class="reasoning-trigger cursor-pointer"
             :class="{ 'reasoning-trigger-preview': !isExpanded && preview }"
-            :aria-expanded="isExpanded"
-            :aria-controls="contentId"
+            :expanded="isExpanded"
+            :controls="contentId"
             @click="toggleReading"
         >
             <span class="reasoning-heading">
@@ -147,7 +147,7 @@
             >
                 {{ `(${elapsedSeconds}s)` }}
             </span>
-        </button>
+        </DisclosureRow>
 
         <div
             :id="contentId"
@@ -183,9 +183,9 @@
         width: fit-content;
         max-width: 100%;
         align-items: center;
-        margin-inline: -0.375rem;
+        margin-inline: calc(var(--spacing) * -1.5);
         border-radius: var(--radius-xs);
-        padding: 0.25rem 0.375rem;
+        padding: var(--spacing) calc(var(--spacing) * 1.5);
         color: var(--color-text-secondary);
         font-family: var(--font-serif), serif;
         font-size: var(--text-message-meta);
@@ -213,7 +213,7 @@
         flex: 0 0 auto;
         min-width: 0;
         align-items: center;
-        gap: 0.25rem;
+        gap: var(--spacing);
     }
 
     .reasoning-label {
@@ -228,7 +228,7 @@
 
     .reasoning-preview {
         min-width: 0;
-        margin-left: 0.375rem;
+        margin-left: calc(var(--spacing) * 1.5);
         overflow: hidden;
         color: var(--color-text-tertiary);
         text-overflow: ellipsis;
@@ -242,7 +242,7 @@
 
     .reasoning-duration {
         flex: 0 0 auto;
-        margin-left: 0.375rem;
+        margin-left: calc(var(--spacing) * 1.5);
         color: var(--color-text-tertiary);
         white-space: nowrap;
     }
@@ -267,19 +267,20 @@
     }
 
     .reasoning-trace-inner {
-        margin-top: 0.68rem;
+        margin-top: calc(var(--spacing) * 2.72);
         margin-left: 0;
     }
 
     .reasoning-content {
-        max-height: 15rem;
+        max-height: calc(var(--spacing) * 60);
         overflow-y: auto;
         overflow-anchor: none;
         scrollbar-gutter: stable;
-        border-left: 0.5px solid var(--color-border-subtle);
-        padding: 0.25rem 0.5rem 0.5rem 1rem;
+        border-left: var(--stroke-hairline) solid var(--color-border-subtle);
+        padding: var(--spacing) calc(var(--spacing) * 2) calc(var(--spacing) * 2)
+            calc(var(--spacing) * 4);
         font-family: var(--font-serif), serif;
-        font-size: 14px;
+        font-size: var(--text-body);
         line-height: 1.8;
         color: var(--color-text-secondary);
     }

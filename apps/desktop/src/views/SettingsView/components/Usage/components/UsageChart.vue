@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import BarChart from '@components/ui/bar-chart/BarChart.vue';
+    import { Button } from '@components/ui/button';
     import { computed, ref } from 'vue';
 
     import type { UsageTrendPoint } from '@/app/api/usage/queries';
@@ -130,10 +131,12 @@
             </h2>
 
             <div class="flex items-center gap-1">
-                <button
+                <Button
                     v-for="option in ['model', 'provider'] as Dimension[]"
                     :key="option"
-                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="px-2.5 py-1 text-caption"
                     :class="[
                         'rounded-control-sm px-2.5 py-1 text-caption transition-colors',
                         dimension === option
@@ -144,14 +147,16 @@
                     @click="emit('update:dimension', option)"
                 >
                     {{ t(`settings.usage.breakdown.by.${option}`) }}
-                </button>
+                </Button>
 
                 <span class="mx-1 h-4 w-px bg-border" aria-hidden="true" />
 
-                <button
+                <Button
                     v-for="option in METRIC_OPTIONS"
                     :key="option"
-                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="px-2.5 py-1 text-caption"
                     :class="[
                         'rounded-control-sm px-2.5 py-1 text-caption transition-colors',
                         metric === option
@@ -162,7 +167,7 @@
                     @click="metric = option"
                 >
                     {{ t(`settings.usage.trend.metric.${option}`) }}
-                </button>
+                </Button>
             </div>
         </div>
 

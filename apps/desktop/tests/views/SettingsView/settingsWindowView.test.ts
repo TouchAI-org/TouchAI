@@ -211,6 +211,11 @@ const mountSettingsWindow = (suspenseTemplate = '<div><slot /></div>') =>
             stubs: {
                 NavigationSidebar: navigationSidebarStub,
                 SettingsWindowTitleBar: false,
+                /*
+                 * The window controls keep their accessible name on the primitive root, so a
+                 * shallow stub would hide the `aria-label` this test asserts.
+                 */
+                UiWindowControlButton: false,
                 KeepAlive: false,
                 Suspense: {
                     name: 'SuspenseStub',

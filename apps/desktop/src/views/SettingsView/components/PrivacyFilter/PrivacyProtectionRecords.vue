@@ -1,10 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
     import EmptyState from '@components/EmptyState.vue';
     import ModelLogo from '@components/ModelLogo.vue';
     import BarChart from '@components/ui/bar-chart/BarChart.vue';
     import { Button } from '@components/ui/button';
+    import { DisclosureRow } from '@components/ui/disclosure-row';
     import MetricCards from '@components/ui/metric-cards/MetricCards.vue';
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
@@ -580,12 +581,11 @@
                             :data-direction="record.direction ?? 'mask'"
                             class="min-w-0 rounded-card border border-border-subtle bg-settings-surface"
                         >
-                            <button
-                                type="button"
+                            <DisclosureRow
                                 class="flex min-h-12 w-full items-center gap-3 rounded-card px-4 py-3 text-left focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed"
                                 data-testid="privacy-protection-record-open"
-                                :aria-expanded="detailsAvailable(record) && isExpanded(record)"
-                                :aria-controls="
+                                :expanded="detailsAvailable(record) && isExpanded(record)"
+                                :controls="
                                     detailsAvailable(record)
                                         ? `privacy-protection-details-${record.id}`
                                         : undefined
@@ -669,7 +669,7 @@
                                         :class="isExpanded(record) && 'rotate-90'"
                                     />
                                 </span>
-                            </button>
+                            </DisclosureRow>
                             <AnimatePresence>
                                 <motion.div
                                     v-if="isExpanded(record)"

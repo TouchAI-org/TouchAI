@@ -243,10 +243,11 @@
                                 "
                             >
                                 <span class="inline-grid w-full">
-                                    <input
+                                    <Input
                                         ref="otherInputRef"
+                                        variant="inline"
                                         type="text"
-                                        :value="otherText"
+                                        :model-value="otherText"
                                         :placeholder="
                                             question?.otherPlaceholder ??
                                             t('askUser.questions.otherPlaceholder')
@@ -257,12 +258,7 @@
                                         "
                                         class="col-start-1 row-start-1 w-full bg-transparent text-compact leading-6 text-foreground outline-none placeholder:text-muted-foreground"
                                         :style="{ fontWeight: fontWeights.medium }"
-                                        @input="
-                                            (e) =>
-                                                handleOtherChange(
-                                                    (e.target as HTMLInputElement).value
-                                                )
-                                        "
+                                        @update:model-value="handleOtherChange"
                                         @focus="focusedIndex = otherIndex"
                                         @blur="
                                             () => {
@@ -271,7 +267,7 @@
                                             }
                                         "
                                         @keydown="
-                                            (e) => {
+                                            (e: KeyboardEvent) => {
                                                 if (
                                                     e.key === 'Enter' &&
                                                     !isMulti &&
@@ -393,6 +389,7 @@
     import { Button } from '@/components/ui/button';
     import { CodeSurface } from '@/components/ui/code-surface';
     import { IconTile } from '@/components/ui/icon-tile';
+    import { Input } from '@/components/ui/input';
     import { Keycap } from '@/components/ui/keycap';
     import { t } from '@/i18n';
 
@@ -535,7 +532,7 @@
 
     const rootRef = ref<HTMLDivElement | null>(null);
     const rowsContainerRef = ref<HTMLDivElement | null>(null);
-    const otherInputRef = ref<HTMLInputElement | null>(null);
+    const otherInputRef = ref<InstanceType<typeof Input> | null>(null);
     const contentMeasureRef = ref<HTMLDivElement | null>(null);
 
     const {
@@ -843,7 +840,7 @@
                 : document.activeElement;
         const field = target?.closest('input, textarea, select, [contenteditable="true"]');
         if (field) {
-            if (field === otherInputRef.value) {
+            if (field === otherInputRef.value?.el) {
                 if (!vertical && (!horizontal || otherText.value.length > 0)) return;
             } else if (
                 !field.matches('[data-composer-empty="true"]') ||

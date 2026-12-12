@@ -765,18 +765,18 @@
     }
 
     .history-session-title {
-        line-height: 1.125rem;
-        padding-block: 1px;
-        margin-block: -1px;
+        line-height: calc(var(--spacing) * 4.5);
+        padding-block: var(--stroke-css-pixel);
+        margin-block: calc(-1 * var(--stroke-css-pixel));
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
     .history-session-preview {
-        line-height: 1.125rem;
-        padding-block: 1px;
-        margin-block: -1px;
+        line-height: calc(var(--spacing) * 4.5);
+        padding-block: var(--stroke-css-pixel);
+        margin-block: calc(-1 * var(--stroke-css-pixel));
         display: -webkit-box;
         overflow: hidden;
         -webkit-box-orient: vertical;
@@ -787,14 +787,14 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 0.75rem;
-        height: 0.75rem;
+        min-width: calc(var(--spacing) * 3);
+        height: calc(var(--spacing) * 3);
     }
 
     .history-session-status-spinner {
-        height: 0.68rem;
-        width: 0.68rem;
-        border: 1.5px solid var(--color-status-running);
+        height: calc(var(--spacing) * 2.75);
+        width: calc(var(--spacing) * 2.75);
+        border: calc(var(--stroke-css-pixel) * 1.5) solid var(--color-status-running);
         border-right-color: transparent;
         border-radius: var(--radius-full);
         animation: t-spin-smooth var(--motion-spinner-cycle) var(--ease-linear) infinite;
@@ -802,23 +802,23 @@
 
     .history-session-status-dot {
         display: inline-flex;
-        width: 0.5rem;
-        height: 0.5rem;
+        width: calc(var(--spacing) * 2);
+        height: calc(var(--spacing) * 2);
         border-radius: var(--radius-full);
     }
 
     .history-session-status-dot--waiting {
         background: var(--color-status-warning);
-        box-shadow: 0 0 0 3px var(--color-status-warning-surface);
+        box-shadow: 0 0 0 calc(var(--spacing) * 0.75) var(--color-status-warning-surface);
     }
 
     .history-session-status-dot--completed {
         background: var(--color-status-success);
-        box-shadow: 0 0 0 3px var(--color-status-success-surface);
+        box-shadow: 0 0 0 calc(var(--spacing) * 0.75) var(--color-status-success-surface);
     }
 
     .history-session-status-dot--failed {
         background: var(--color-status-danger);
-        box-shadow: 0 0 0 3px var(--color-status-danger-surface);
+        box-shadow: 0 0 0 calc(var(--spacing) * 0.75) var(--color-status-danger-surface);
     }
 </style>

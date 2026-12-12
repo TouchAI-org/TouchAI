@@ -287,10 +287,11 @@
                                         : 'settings-item-unselected'
                                 "
                             >
-                                <button
-                                    type="button"
+                                <Button
+                                    layout="bare"
+                                    variant="quiet"
                                     data-focus-managed
-                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-card text-left focus-visible:bg-focus-surface"
+                                    class="flex h-auto min-w-0 flex-1 items-center justify-start gap-2.5 rounded-card px-0 text-left focus-visible:bg-focus-surface"
                                     :aria-pressed="selectedPath === skill.path"
                                     @click="selectSkill(skill)"
                                 >
@@ -311,7 +312,7 @@
                                             }}
                                         </span>
                                     </span>
-                                </button>
+                                </Button>
                                 <Switch
                                     v-if="!skill.builtIn"
                                     size="md"

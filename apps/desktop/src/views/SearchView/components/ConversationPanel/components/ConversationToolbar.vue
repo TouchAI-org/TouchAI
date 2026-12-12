@@ -239,8 +239,11 @@
         </div>
     </div>
 </template>
-
 <style scoped>
+    /*
+     * The fade keeps the search surface opaque through the first 80% of the toolbar and only
+     * then turns transparent, so the toolbar's own controls never sit on a half-faded edge.
+     */
     .toolbar-fade-overlay {
         background: linear-gradient(to bottom, var(--color-search-surface) 80%, transparent);
     }

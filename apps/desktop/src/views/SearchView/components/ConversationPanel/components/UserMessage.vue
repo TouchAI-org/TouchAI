@@ -84,46 +84,50 @@
                 <span data-testid="pending-message-edit-status" class="px-1">
                     {{ t('conversation.pendingMessage.editing') }}
                 </span>
-                <button
-                    type="button"
+                <Button
+                    variant="quiet"
+                    size="xs"
                     data-testid="pending-message-cancel-edit"
                     class="flex h-7 items-center px-1 text-message-queue-action transition-colors hover:text-text-primary"
                     @click="emit('cancelEdit', message.id)"
                 >
                     {{ t('conversation.pendingMessage.cancelEdit') }}
-                </button>
+                </Button>
             </template>
             <template v-else>
-                <button
-                    type="button"
+                <Button
+                    variant="quiet"
+                    size="icon-sm"
                     data-testid="pending-message-send-now"
-                    class="flex h-7 w-7 items-center justify-center rounded-control-sm text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="text-message-queue-action hover:text-text-primary disabled:text-message-queue-action disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.sendNow')"
                     @click="emit('sendNow', message.id)"
                 >
                     <AppIcon name="arrow-big-up" class="h-3.5 w-3.5" />
-                </button>
-                <button
-                    type="button"
+                </Button>
+                <Button
+                    variant="quiet"
+                    size="icon-sm"
                     data-testid="pending-message-edit"
-                    class="flex h-7 w-7 items-center justify-center rounded-control-sm text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="text-message-queue-action hover:text-text-primary disabled:text-message-queue-action disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.edit')"
                     @click="emit('edit', message.id)"
                 >
                     <AppIcon name="edit" class="h-3.5 w-3.5" />
-                </button>
-                <button
-                    type="button"
+                </Button>
+                <Button
+                    variant="quiet"
+                    size="icon-sm"
                     data-testid="pending-message-remove"
-                    class="flex h-7 w-7 items-center justify-center rounded-control-sm text-message-queue-action transition-colors hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                    class="text-message-queue-action hover:text-text-primary disabled:text-message-queue-action disabled:opacity-40"
                     :disabled="actionsDisabled"
                     :aria-label="t('conversation.pendingMessage.remove')"
                     @click="emit('remove', message.id)"
                 >
                     <AppIcon name="x" class="h-3.5 w-3.5" />
-                </button>
+                </Button>
             </template>
         </div>
 

@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Button } from '@components/ui/button';
     import { Switch } from '@components/ui/switch';
     import { useConfirm } from '@composables/useConfirm';
     import { computed } from 'vue';
@@ -99,7 +100,10 @@
 </script>
 
 <template>
-    <button
+    <Button
+        layout="bare"
+        variant="quiet"
+        class="block h-auto w-full text-left font-normal whitespace-normal"
         :class="[
             'w-full rounded-card border px-3 py-2.5 text-left transition-colors',
             selected ? 'settings-item-selected' : 'settings-item-unselected',
@@ -143,5 +147,5 @@
                 />
             </div>
         </div>
-    </button>
+    </Button>
 </template>

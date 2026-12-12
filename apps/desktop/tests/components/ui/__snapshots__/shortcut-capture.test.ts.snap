@@ -1,0 +1,86 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`given the shortcut capture field > user given the field variant when the capture state changes then sees the matching surface tone > capturing 1`] = `
+[
+  "[box-shadow:none]",
+  "bg-focus-surface",
+  "border",
+  "border-transparent",
+  "focus:[box-shadow:none]",
+  "focus:outline-none",
+  "focus:shadow-none",
+  "px-9",
+  "py-2",
+  "rounded-control",
+  "select-none",
+  "shadow-none",
+  "shortcut-capture-input",
+  "text-center",
+  "text-text-heading",
+  "text-xs",
+  "transition-colors",
+  "w-full",
+]
+`;
+
+exports[`given the shortcut capture field > user given the field variant when the capture state changes then sees the matching surface tone > error 1`] = `
+[
+  "[box-shadow:none]",
+  "bg-status-danger-surface",
+  "border",
+  "border-border-danger",
+  "focus:[box-shadow:none]",
+  "focus:outline-none",
+  "focus:shadow-none",
+  "px-9",
+  "py-2",
+  "rounded-control",
+  "select-none",
+  "shadow-none",
+  "shortcut-capture-input",
+  "text-center",
+  "text-status-danger",
+  "text-xs",
+  "transition-colors",
+  "w-full",
+]
+`;
+
+exports[`given the shortcut capture field > user given the field variant when the capture state changes then sees the matching surface tone > idle 1`] = `
+[
+  "[box-shadow:none]",
+  "bg-surface-sunken",
+  "border",
+  "border-transparent",
+  "focus:[box-shadow:none]",
+  "focus:outline-none",
+  "focus:shadow-none",
+  "hover:bg-surface-active",
+  "px-9",
+  "py-2",
+  "rounded-control",
+  "select-none",
+  "shadow-none",
+  "shortcut-capture-input",
+  "text-center",
+  "text-text-heading",
+  "text-xs",
+  "transition-colors",
+  "w-full",
+]
+`;
+
+exports[`given the shortcut capture field > user given the inline variant when the trigger renders then sees the inline capture layout and a readonly field 1`] = `
+[
+  "bg-transparent",
+  "cursor-pointer",
+  "disabled:cursor-wait",
+  "flex-1",
+  "min-w-0",
+  "outline-none",
+  "select-none",
+  "shortcut-capture-input",
+  "text-center",
+  "text-dense",
+]
+`;

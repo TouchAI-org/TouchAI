@@ -73,12 +73,13 @@
     <label
         data-slot="search-field"
         :data-variant="props.variant"
+        class="group"
         :class="cn(SEARCH_FIELD_BASE_CLASS, SEARCH_FIELD_SIZE_CLASSES[props.size], props.class)"
     >
         <AppIcon
             name="search"
             data-slot="search-field-icon"
-            class="size-3.5 shrink-0 text-text-tertiary"
+            class="size-3.5 shrink-0 text-text-tertiary group-focus-within:text-text-primary"
         />
         <input
             ref="inputElement"
@@ -99,10 +100,6 @@
 </template>
 
 <style scoped>
-    [data-slot='search-field']:focus-within > [data-slot='search-field-icon'] {
-        color: var(--color-text-primary);
-    }
-
     [data-slot='search-field'][data-variant='filled'] {
         background-color: var(--search-field-background, var(--color-surface-sunken));
     }
