@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import EmptyState from '@components/EmptyState.vue';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { Switch } from '@components/ui/switch';
     import { computed } from 'vue';
 
@@ -32,7 +33,7 @@
 </script>
 
 <template>
-    <div class="settings-scrollbar flex-1 space-y-1 overflow-y-auto p-4 pt-5">
+    <ScrollFade class="settings-scrollbar flex-1 space-y-1 p-4 pt-5">
         <EmptyState
             v-if="sortedTools.length === 0"
             :title="t('settings.builtInTools.list.empty')"
@@ -74,5 +75,5 @@
                 />
             </div>
         </div>
-    </div>
+    </ScrollFade>
 </template>

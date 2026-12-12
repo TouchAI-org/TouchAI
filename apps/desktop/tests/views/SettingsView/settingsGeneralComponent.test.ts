@@ -8,7 +8,6 @@ import { setLocale } from '@/i18n';
 import GeneralSection from '@/views/SettingsView/components/General/index.vue';
 
 const originalPlatform = navigator.platform;
-enableAutoUnmount(afterEach);
 
 function setPlatform(platform: string) {
     Object.defineProperty(window.navigator, 'platform', {
@@ -83,16 +82,8 @@ vi.mock('@/platform/native', () => ({
     native: nativeMock,
 }));
 
-vi.mock('@components/AlertMessage.vue', () => ({
-    default: {
-        name: 'AlertMessageStub',
-        template: '<div />',
-        methods: {
-            success: alertMessageMock.success,
-            error: alertMessageMock.error,
-            warning: alertMessageMock.warning,
-        },
-    },
+vi.mock('@composables/useAlert', () => ({
+    useAlert: () => alertMessageMock,
 }));
 
 vi.mock('@components/CustomSelect.vue', () => ({
@@ -154,6 +145,7 @@ describe('user changes general settings', () => {
         setPlatform(originalPlatform);
         document.body.innerHTML = '';
     });
+    enableAutoUnmount(afterEach);
     it('user sees the general settings groups and row controls', async () => {
         await updatesBoundary.synchronize();
         const wrapper = mount(GeneralSection, updatesBoundary.viewOptions);
@@ -404,10 +396,10 @@ describe('user changes general settings', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain('更新检查失败');
-        expect(wrapper.text()).toContain('Network error');
-        expect(wrapper.get('[data-testid="settings-update-primary-action"]').text()).toContain(
-            '检查更新'
-        );
+        expect(wrapper.text()).not.toContain('Network error');
+        const primaryAction = wrapper.get('[data-testid="settings-update-primary-action"]');
+        expect(primaryAction.attributes('data-action-state')).toBe('failed');
+        expect(primaryAction.text()).toContain('检查更新');
 
         await wrapper.get('[data-testid="settings-update-primary-action"]').trigger('click');
         await flushPromises();

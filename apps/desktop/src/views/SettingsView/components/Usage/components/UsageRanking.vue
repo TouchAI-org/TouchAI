@@ -1,6 +1,9 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Button } from '@components/ui/button';
+    import { ScrollFade } from '@components/ui/scroll-fade';
+    import { Skeleton } from '@components/ui/skeleton';
     import { Tooltip } from '@components/ui/tooltip';
     import { computed } from 'vue';
 
@@ -97,26 +100,31 @@
 </script>
 
 <template>
-    <section class="flex min-h-0 flex-col gap-3" :data-testid="`settings-usage-ranking-${metric}`">
+    <section
+        v-if="loading || items.length > 0"
+        class="flex min-h-0 flex-col gap-3"
+        :data-testid="`settings-usage-ranking-${metric}`"
+    >
         <div class="flex items-center justify-between gap-3">
             <h2 class="settings-section-title">{{ title }}</h2>
 
             <div class="flex items-center gap-1">
-                <button
+                <Button
                     v-for="option in metricOptions"
                     :key="option.value"
-                    type="button"
+                    variant="ghost"
+                    size="xs"
                     :class="[
-                        'rounded-control px-2.5 py-1 text-caption transition-colors',
+                        'px-2.5 text-caption font-normal',
                         metric === option.value
-                            ? 'bg-surface-selected text-text-heading'
-                            : 'bg-transparent text-text-secondary hover:bg-surface-hover',
+                            ? 'bg-surface-selected text-text-heading enabled:hover:bg-surface-selected'
+                            : 'text-text-secondary',
                     ]"
                     :aria-pressed="metric === option.value"
                     @click="emit('update:metric', option.value)"
                 >
                     {{ option.label }}
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -125,23 +133,17 @@
             <div v-if="loading && items.length === 0" class="space-y-2.5">
                 <div v-for="row in 5" :key="row" class="space-y-1">
                     <div class="flex items-baseline gap-2">
-                        <div class="h-3 flex-1 animate-pulse rounded-xs bg-surface-selected" />
-                        <div class="h-3 w-10 animate-pulse rounded-xs bg-surface-selected" />
+                        <Skeleton class="h-3 flex-1" />
+                        <Skeleton class="h-3 w-10" />
                     </div>
-                    <div class="h-[5px] animate-pulse rounded-full bg-surface-selected" />
+                    <Skeleton class="h-1.25 w-full rounded-full" />
                 </div>
             </div>
 
-            <div v-else-if="items.length === 0" class="py-8 text-center">
-                <span class="text-xs text-text-tertiary">
-                    {{ t('settings.usage.group.empty') }}
-                </span>
-            </div>
-
-            <div
+            <ScrollFade
                 v-else
                 :class="[
-                    'settings-scrollbar settings-scrollbar-start-aligned overflow-y-auto',
+                    'settings-scrollbar settings-scrollbar-start-aligned',
                     loading ? 'opacity-60' : '',
                 ]"
                 :style="{ height: boxHeight }"
@@ -165,7 +167,7 @@
                 >
                     <Tooltip as-child :text="item.name" when-truncated>
                         <span
-                            class="w-[42%] min-w-0 shrink-0 truncate text-[12.5px] text-text-heading"
+                            class="w-5/12 min-w-0 shrink-0 truncate text-compact text-text-heading"
                             data-ranking-name
                         >
                             {{ item.name }}
@@ -173,7 +175,7 @@
                     </Tooltip>
 
                     <div
-                        class="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-surface-selected"
+                        class="h-1.25 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-selected"
                     >
                         <div
                             class="h-full rounded-full bg-control"
@@ -182,12 +184,12 @@
                     </div>
 
                     <span
-                        class="w-14 shrink-0 text-right text-[12px] text-text-secondary tabular-nums"
+                        class="w-14 shrink-0 text-right text-dense text-text-secondary tabular-nums"
                     >
                         {{ valueText(item) }}
                     </span>
                 </button>
-            </div>
+            </ScrollFade>
         </div>
     </section>
 </template>

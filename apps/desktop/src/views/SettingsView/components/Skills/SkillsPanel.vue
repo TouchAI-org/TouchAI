@@ -5,10 +5,14 @@
     import SkillScopeBadge from '@components/SkillScopeBadge.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
+    import { EmptyState } from '@components/ui/empty-state';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { SearchField } from '@components/ui/search-field';
     import { Switch } from '@components/ui/switch';
+    import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
     import { useContentMotion } from '@composables/useContentMotion';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     import {
@@ -25,6 +29,7 @@
     import { useSettingsResizablePanel } from '../../composables/useSettingsResizablePanel';
 
     const panel = useSettingsResizablePanel();
+    const alert = useAlert();
     const vContentMotion = useContentMotion();
     const { confirm } = useConfirm();
     const skills = ref<SkillMetadata[]>([]);
@@ -38,6 +43,7 @@
     const contentError = ref('');
     const contentLoading = ref(false);
     const contentViewport = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle: contentScrollFadeStyle } = useScrollFade(contentViewport);
     let refreshChanges: Set<string> | null = null;
     let loadVersion = 0;
     let contentVersion = 0;
@@ -193,6 +199,12 @@
         }
     }
 
+    watch(error, (message) => {
+        if (message && skills.value.length > 0) {
+            alert.error(message, 4000);
+        }
+    });
+
     onMounted(refresh);
     onBeforeUnmount(() => {
         disposed = true;
@@ -238,14 +250,24 @@
                         {{ t('skills.refreshing') }}
                     </span>
                 </div>
-                <div
-                    class="settings-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4"
+                <ScrollFade
+                    class="settings-scrollbar min-h-0 flex-1 space-y-4 px-4 pb-4"
                     data-testid="settings-skills-list"
                 >
-                    <p
-                        v-if="skills.length && !filtered.length"
-                        class="px-2 py-8 text-center text-sm"
+                    <EmptyState
+                        v-if="!skills.length"
+                        :type="error ? 'error' : 'empty'"
+                        icon="tool"
+                        :title="error ? t('skills.loadFailed') : t('skills.empty')"
+                        :description="error ? undefined : t('skills.emptyHint')"
                     >
+                        <template #actions>
+                            <Button variant="outline" @click="refresh">
+                                {{ t('skills.retry') }}
+                            </Button>
+                        </template>
+                    </EmptyState>
+                    <p v-else-if="!filtered.length" class="px-2 py-8 text-center text-sm">
                         {{ t('skills.noMatches') }}
                     </p>
                     <section
@@ -258,7 +280,7 @@
                             <div
                                 v-for="skill in group.skills"
                                 :key="skill.path"
-                                class="flex items-center gap-2.5 rounded-control border px-3 py-2.5"
+                                class="flex items-center gap-2.5 rounded-card border px-3 py-2.5"
                                 :class="
                                     selectedPath === skill.path
                                         ? 'settings-item-selected'
@@ -268,7 +290,7 @@
                                 <button
                                     type="button"
                                     data-focus-managed
-                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left focus-visible:bg-focus-surface"
+                                    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-card text-left focus-visible:bg-focus-surface"
                                     :aria-pressed="selectedPath === skill.path"
                                     @click="selectSkill(skill)"
                                 >
@@ -311,7 +333,7 @@
                             </div>
                         </div>
                     </section>
-                </div>
+                </ScrollFade>
                 <div
                     class="settings-side-panel-resizer"
                     role="separator"
@@ -326,16 +348,19 @@
                 />
             </aside>
             <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-settings-surface">
-                <div
-                    v-if="error"
-                    class="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3 text-sm text-text-danger"
-                    role="alert"
+                <EmptyState
+                    v-if="error && !skills.length"
+                    type="error"
+                    size="default"
+                    :title="error"
+                    class="flex-1"
                 >
-                    <span>{{ error }}</span>
-                    <Button v-if="!skills.length" variant="ghost" @click="refresh">
-                        {{ t('skills.retry') }}
-                    </Button>
-                </div>
+                    <template #actions>
+                        <Button variant="outline" @click="refresh">
+                            {{ t('skills.retry') }}
+                        </Button>
+                    </template>
+                </EmptyState>
                 <section
                     v-if="selected"
                     class="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -384,6 +409,8 @@
                         ref="contentViewport"
                         class="settings-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto border-t border-border-subtle px-6 pt-6 pb-7"
                         data-testid="settings-skills-content"
+                        data-scroll-fade
+                        :style="contentScrollFadeStyle"
                         :aria-busy="contentLoading"
                     >
                         <LoadingState
@@ -392,12 +419,19 @@
                             fill="min"
                             :message="t('skills.contentLoading')"
                         />
-                        <div v-if="contentError" class="space-y-3" role="alert">
-                            <p class="text-sm text-text-danger">{{ contentError }}</p>
-                            <Button variant="outline-neutral" @click="loadContent(true)">
-                                {{ t('skills.retry') }}
-                            </Button>
-                        </div>
+                        <EmptyState
+                            v-if="contentError"
+                            type="error"
+                            size="inline"
+                            :title="contentError"
+                            class="hairline rounded-card bg-surface-sunken"
+                        >
+                            <template #actions>
+                                <Button variant="outline" size="sm" @click="loadContent(true)">
+                                    {{ t('skills.retry') }}
+                                </Button>
+                            </template>
+                        </EmptyState>
                         <pre
                             v-if="content !== null"
                             v-content-motion="selectedPath"

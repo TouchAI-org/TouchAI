@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { EmptyState } from '@components/ui/empty-state';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -79,7 +80,7 @@
         meanDurationMs: null,
         byTool: [],
     });
-    /** Tool stats arrived; empty data still renders an empty state, not a loader. */
+    /** Tool stats arrived; completed empty sections hide instead of retaining a loader. */
     const toolsReady = ref(false);
     /** Both rankings arrived. */
     const rankingsReady = ref(false);
@@ -229,7 +230,7 @@
     <div class="settings-page" data-testid="settings-usage-section">
         <div class="settings-section-stack">
             <!-- 标题与筛选同排，筛选靠右；不换行，避免筛选一变布局就跳 -->
-            <header class="settings-page-header !mb-6">
+            <header class="mb-6 w-full">
                 <div class="flex items-center justify-between gap-3">
                     <h1 class="settings-page-title shrink-0">
                         {{ t('settings.nav.usage.label') }}
@@ -251,9 +252,13 @@
                 </div>
             </header>
 
-            <div v-if="loadError" class="settings-card text-status-danger">
-                {{ t('settings.usage.loadFailed') }}
-            </div>
+            <EmptyState
+                v-if="loadError"
+                type="error"
+                size="compact"
+                :title="t('settings.usage.loadFailed')"
+                class="settings-card"
+            />
 
             <!-- 首屏骨架只覆盖仪表盘；下方各区块在组件内部各自处理加载态 -->
             <UsageDashboard

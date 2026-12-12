@@ -41,12 +41,8 @@
     );
 
     const model = defineModel<string>({ required: true });
-    const { duration } = useMotion();
-    const indicatorTransition = computed(() => ({
-        type: 'tween' as const,
-        duration: duration(400) / 1000,
-        ease: [0.4, 0, 0.2, 1] as const,
-    }));
+    const { choreography } = useMotion();
+    const indicatorTransition = computed(() => choreography.value.indicator);
     const rootRef = ref<HTMLDivElement | null>(null);
     const indicator = ref({ x: 0, width: 0 });
     const ready = ref(false);
@@ -102,7 +98,7 @@
         :aria-label="ariaLabel"
         :class="
             cn(
-                'relative inline-flex shrink-0 items-center overflow-hidden rounded-control border border-border-subtle bg-surface-sunken p-0.5',
+                'relative inline-flex shrink-0 items-center overflow-hidden rounded-control-sm bg-surface-track p-0.5',
                 props.class
             )
         "
@@ -113,7 +109,7 @@
             :initial="false"
             :animate="{ x: indicator.x, width: indicator.width }"
             :transition="indicatorTransition"
-            class="pointer-events-none absolute top-0.5 bottom-0.5 left-0 bg-surface-floating shadow-sm"
+            class="pointer-events-none absolute top-0.5 bottom-0.5 left-0 bg-surface-elevated shadow-control"
         />
         <button
             v-for="option in options"
@@ -125,7 +121,7 @@
             :disabled="disabled || option.disabled"
             :class="
                 cn(
-                    'relative z-10 px-1.5 py-0.5 text-2xs text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+                    'relative z-10 px-2 py-0.5 text-compact text-settings-text transition-colors disabled:cursor-not-allowed disabled:opacity-60'
                 )
             "
             @click="select(option)"
@@ -137,12 +133,12 @@
 
 <style scoped>
     /*
-     * The 10px outer control includes its 1px border. Inside that border,
+     * The 8px outer compact control includes its 1px border. Inside that border,
      * the child is inset by 2px, so its concentric radius is
-     * 10px - 2px - 1px = 7px.
+     * 8px - 2px - 1px = 5px.
      */
     [data-segmented-control-indicator],
     [data-segmented-control-item] {
-        border-radius: calc(var(--radius-control) - var(--spacing) / 2 - 1px);
+        border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - 1px);
     }
 </style>

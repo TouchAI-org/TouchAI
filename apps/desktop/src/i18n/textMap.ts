@@ -84,7 +84,7 @@ export const zhToEnTextMap = {
     '注册快捷键失败：{error}': 'Failed to register shortcut: {error}',
     注意: 'Note',
     '设置修改失败。': 'Setting update failed.',
-    '设置尚未就绪，请稍后再试。': 'Settings are not ready yet. Try again shortly.',
+    '设置尚未就绪。': 'Settings are not ready yet.',
     '设置结果未确认，请重新查看设置后再重试。':
         'The setting result is unconfirmed. Re-check settings before retrying.',
     '设置已保存，但同步到其他窗口失败。':

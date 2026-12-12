@@ -110,10 +110,15 @@
         }
         return slices;
     });
+    const hasTimeData = computed(() => timeData.value.some((slice) => slice.value > 0));
 </script>
 
 <template>
-    <section class="space-y-3" data-testid="settings-usage-tools">
+    <section
+        v-if="loading || stats.totalCount > 0"
+        class="space-y-3"
+        data-testid="settings-usage-tools"
+    >
         <div>
             <h2 class="settings-section-title">{{ t('settings.usage.tools.title') }}</h2>
         </div>
@@ -128,7 +133,7 @@
                 <div
                     v-for="index in 4"
                     :key="index"
-                    class="flex flex-col gap-1 rounded-control bg-metric-surface/80 px-4 py-3"
+                    class="flex flex-col gap-1 rounded-card bg-metric-surface/80 px-4 py-3"
                 >
                     <div class="h-3 w-14 animate-pulse rounded-xs bg-surface-selected" />
                     <div class="h-5 w-16 animate-pulse rounded-xs bg-surface-selected" />
@@ -152,17 +157,10 @@
             </div>
         </div>
 
-        <div
-            v-else-if="stats.totalCount === 0"
-            class="rounded-card bg-metric-surface/80 px-5 py-10 text-center"
-        >
-            <span class="text-xs text-text-tertiary">{{ t('settings.usage.tools.empty') }}</span>
-        </div>
-
         <template v-else>
             <!-- 指标：与首屏同样的独立浅底小卡，不套大卡壳 -->
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-card bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.total') }}
                     </span>
@@ -172,7 +170,7 @@
                         {{ formatInt(stats.totalCount) }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-card bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.distinct') }}
                     </span>
@@ -182,7 +180,7 @@
                         {{ formatInt(stats.distinctTools) }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-card bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.errorRate') }}
                     </span>
@@ -199,7 +197,7 @@
                         }}
                     </span>
                 </div>
-                <div class="flex flex-col gap-0.5 rounded-control bg-metric-surface/80 px-4 py-3">
+                <div class="flex flex-col gap-0.5 rounded-card bg-metric-surface/80 px-4 py-3">
                     <span class="text-caption text-text-tertiary">
                         {{ t('settings.usage.tools.meanDuration') }}
                     </span>
@@ -216,7 +214,7 @@
                 环图在左、图例在右，颜色按工具固定，左右两侧可以横向对照。
                 两张卡内部已经铺满内容，间距要比普通栅格大一些才不会读成一块。
             -->
-            <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <div class="grid grid-cols-1 gap-6" :class="{ 'xl:grid-cols-2': hasTimeData }">
                 <section class="space-y-3">
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.callsTitle') }}
@@ -232,7 +230,7 @@
                     </div>
                 </section>
 
-                <section class="space-y-3">
+                <section v-if="hasTimeData" class="space-y-3">
                     <h3 class="settings-section-title">
                         {{ t('settings.usage.tools.timeTitle') }}
                     </h3>

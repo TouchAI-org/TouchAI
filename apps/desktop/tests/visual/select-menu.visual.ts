@@ -103,6 +103,48 @@ test('user opens a menu near the window edge and can scroll to the last option w
     await expect(trigger).toHaveText('Ollama');
 });
 
+for (const { width, height } of [
+    { width: 750, height: 1000 },
+    { width: 420, height: 420 },
+]) {
+    test(`user given a ${height}px window when opening provider types then sees a bounded menu and can select its last option`, async ({
+        page,
+    }, testInfo) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width, height });
+        await page.goto('/iframe.html?id=views-settings-controls--provider-dialog&viewMode=story');
+        const dialog = page.getByRole('dialog');
+        const trigger = dialog.getByRole('combobox');
+        await trigger.press('Enter');
+        const menu = page.getByRole('listbox');
+        await expect(menu).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await menu.screenshot({
+            path: testInfo.outputPath(`provider-types-${height}.png`),
+            animations: 'disabled',
+        });
+        const bounds = (await menu.boundingBox())!;
+        expect(bounds.height).toBeLessThanOrEqual(320);
+        expect(bounds.y).toBeGreaterThanOrEqual(0);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+        const scrollport = menu.locator('[data-reka-select-viewport]');
+        expect(
+            await scrollport.evaluate((element) => element.scrollHeight > element.clientHeight)
+        ).toBe(true);
+        const last = menu.getByRole('option').last();
+        const label = (await last.textContent())!.trim();
+        await page.keyboard.press('End');
+        await expect(last).toBeFocused();
+        expect(await scrollport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        const lastBounds = (await last.boundingBox())!;
+        expect(lastBounds.y).toBeGreaterThanOrEqual(bounds.y);
+        expect(lastBounds.y + lastBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+        await page.keyboard.press('Enter');
+        await expect(menu).toBeHidden();
+        await expect(trigger).toHaveText(label);
+    });
+}
+
 for (const field of ['select', 'searchable'] as const) {
     test(`user reads a ${field} description in the same serif face with up to three lines`, async ({
         page,

@@ -43,7 +43,7 @@
     import { AppEvent, eventService } from '@/app/api/settings/events';
     import type { ModelSetupRequest } from '@/app/api/windows/contracts';
     import { locale, t } from '@/i18n';
-    import { formatDateTime } from '@/i18n/format';
+    import { formatMessageTime } from '@/i18n/format';
 
     defineOptions({
         name: 'SettingsAiServicesSection',
@@ -844,9 +844,9 @@
 
     const metadataUpdatedText = computed(() => {
         if (!metadataUpdatedAt.value) return t('settings.dataManagement.lastUpdatedNone');
-        const date = new Date(metadataUpdatedAt.value);
+        const formatted = formatMessageTime(metadataUpdatedAt.value);
         return t('settings.dataManagement.lastUpdated', {
-            time: Number.isNaN(date.getTime()) ? metadataUpdatedAt.value : formatDateTime(date),
+            time: formatted || metadataUpdatedAt.value,
         });
     });
 
@@ -964,7 +964,7 @@
                     <div
                         v-if="selectedProvider"
                         data-testid="settings-provider-header"
-                        class="flex min-h-[64px] flex-wrap items-center justify-between gap-6"
+                        class="flex min-h-16 flex-wrap items-center justify-between gap-6"
                     >
                         <div
                             data-testid="settings-provider-identity"
@@ -988,7 +988,7 @@
                                     <span
                                         v-if="selectedProvider.is_builtin !== 1"
                                         data-testid="settings-provider-driver-badge"
-                                        class="rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary ring-1 ring-border"
+                                        class="rounded-badge bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary ring-1 ring-border"
                                     >
                                         {{ selectedProviderDriverLabel }}
                                     </span>

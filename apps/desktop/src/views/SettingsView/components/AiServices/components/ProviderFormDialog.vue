@@ -9,6 +9,7 @@
     import DialogShell from '@components/DialogShell.vue';
     import PasswordInput from '@components/PasswordInput.vue';
     import { Button } from '@components/ui/button';
+    import { Checkbox } from '@components/ui/checkbox';
     import { Input } from '@components/ui/input';
     import { useAlert } from '@composables/useAlert';
     import { computed, ref, watch } from 'vue';
@@ -247,7 +248,7 @@
                     class="mt-1 text-xs break-all text-text-tertiary"
                 >
                     {{ t('settings.ai.providerBaseUrlPreview') }}
-                    <span class="font-mono">
+                    <span>
                         {{ generationApiPreview }}
                     </span>
                 </p>
@@ -258,24 +259,21 @@
                 class="mt-1 text-xs break-all text-text-tertiary"
             >
                 {{ t('settings.ai.providerBaseUrlPreview') }}
-                <span class="font-mono">
+                <span>
                     {{ generationApiPreview }}
                 </span>
             </p>
 
             <div v-if="mode === 'create'">
                 <label class="block text-sm font-medium text-text-primary">API Key</label>
-                <PasswordInput v-model="form.api_key" placeholder="sk-..." />
+                <PasswordInput v-model="form.api_key" placeholder="sk-..." class="mt-1.5" />
             </div>
 
             <div v-if="mode === 'create'" class="flex items-center">
-                <input
+                <Checkbox
                     id="enabled"
-                    v-model="form.enabled"
-                    type="checkbox"
-                    :true-value="1"
-                    :false-value="0"
-                    class="h-4 w-4 rounded-xs border-border text-text-heading"
+                    :model-value="form.enabled === 1"
+                    @update:model-value="form.enabled = $event ? 1 : 0"
                 />
                 <label for="enabled" class="ml-2 text-sm text-text-secondary">
                     {{ t('settings.ai.enableAfterCreate') }}

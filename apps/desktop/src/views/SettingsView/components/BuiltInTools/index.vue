@@ -1,10 +1,10 @@
 ﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AlertMessage from '@components/AlertMessage.vue';
     import EmptyState from '@components/EmptyState.vue';
     import LoadingState from '@components/LoadingState.vue';
     import MotionContent from '@components/MotionContent.vue';
+    import { useAlert } from '@composables/useAlert';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, onMounted, ref, watch } from 'vue';
 
@@ -30,7 +30,7 @@
 
     const queries = useToolsAdministrationApi();
 
-    const alertMessage = ref<InstanceType<typeof AlertMessage> | null>(null);
+    const alertMessage = useAlert();
     const {
         handleResizeKeyDown,
         handleResizePointerDown,
@@ -94,7 +94,7 @@
             }
         } catch (error) {
             log.error('[BuiltInToolsView] Failed to load tools:', error);
-            alertMessage.value?.error(t('settings.builtInTools.loadFailed'), 6000);
+            alertMessage.error(t('settings.builtInTools.loadFailed'), 6000);
             tools.value = [];
             selectedTool.value = null;
         } finally {
@@ -172,7 +172,7 @@
             }
         } catch (error) {
             log.error('[BuiltInToolsView] Failed to toggle tool enabled:', error);
-            alertMessage.value?.error(t('settings.builtInTools.updateEnabledFailed'), 6000);
+            alertMessage.error(t('settings.builtInTools.updateEnabledFailed'), 6000);
         } finally {
             updateTogglingToolIds(targetToolIds, false);
         }
@@ -206,7 +206,7 @@
             }
         } catch (error) {
             log.error('[BuiltInToolsView] Failed to update tool:', error);
-            alertMessage.value?.error(t('settings.builtInTools.saveConfigFailed'), 6000);
+            alertMessage.error(t('settings.builtInTools.saveConfigFailed'), 6000);
         } finally {
             saving.value = false;
 
@@ -224,8 +224,6 @@
 </script>
 
 <template>
-    <AlertMessage ref="alertMessage" />
-
     <div class="flex h-full bg-settings-surface">
         <div
             class="settings-side-panel"

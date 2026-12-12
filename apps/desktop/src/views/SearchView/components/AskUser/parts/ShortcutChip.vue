@@ -3,19 +3,13 @@
 -->
 
 <template>
-    <Badge
-        as="kbd"
-        variant="shortcut"
-        aria-hidden
-        class="min-w-7 rounded-control"
-        :class="tone === 'inverted' ? 'bg-keycap-inverse text-text-inverse' : 'bg-surface-neutral'"
-    >
+    <Keycap :tone="tone === 'inverted' ? 'inverted' : 'neutral'" size="md" aria-hidden="true">
         <slot />
-    </Badge>
+    </Keycap>
 </template>
 
 <script setup lang="ts">
-    import { Badge } from '@/components/ui/badge';
+    import { Keycap } from '@/components/ui/keycap';
 
     interface Props {
         tone?: 'muted' | 'inverted';

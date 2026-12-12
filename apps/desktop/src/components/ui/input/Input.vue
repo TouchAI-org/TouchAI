@@ -3,22 +3,19 @@
 <script setup lang="ts">
     defineOptions({
         name: 'UiInput',
-        // 不把 $attrs 自动继承到根节点，而是显式转发到原生 <input>。
-        // 否则 maxlength / aria-* / data-* / spellcheck 等属性会被丢在组件外层，
-        // 无法到达真正接收用户输入的元素。
         inheritAttrs: false,
     });
 
     import { cva, type VariantProps } from 'class-variance-authority';
     import type { HTMLAttributes, InputHTMLAttributes } from 'vue';
-    import { computed, ref, useAttrs } from 'vue';
+    import { computed, ref, useAttrs, useSlots } from 'vue';
 
     import { cn } from '@/lib/utils';
 
     // The primitive owns focus; the global native fallback must not add a second treatment.
     // t-control owns motion timing, and caller geometry merges through cn().
     const inputVariants = cva(
-        't-control flex h-9 w-full appearance-none rounded-control border border-border bg-surface-raised px-3 py-2 text-sm text-text-primary shadow-none outline-none [box-shadow:none] placeholder:text-text-tertiary focus-visible:bg-focus-surface focus:shadow-none focus:[box-shadow:none] disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
+        't-control hairline flex h-9 w-full appearance-none rounded-control bg-surface-raised px-3 py-2 font-serif text-sm text-text-primary shadow-none outline-none placeholder:text-text-tertiary focus-visible:bg-focus-surface disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-tertiary',
         {
             variants: {
                 variant: {
@@ -41,6 +38,8 @@
         type?: InputHTMLAttributes['type'];
         placeholder?: string;
         disabled?: boolean;
+        /** Channel 2A muted terracotta inset hairline (zero vertical shift). */
+        invalid?: boolean;
         id?: string;
         name?: string;
         autocomplete?: string;
@@ -59,6 +58,8 @@
         type: 'text',
         class: '',
         placeholder: '',
+        disabled: false,
+        invalid: false,
         id: undefined,
         name: undefined,
         autocomplete: undefined,
@@ -66,29 +67,31 @@
     });
 
     const emit = defineEmits<Emits>();
-
     const attrs = useAttrs();
-
+    const slots = useSlots();
     const inputRef = ref<HTMLInputElement | null>(null);
 
-    /*
-     * 向父组件暴露原生 input 的方法。
-     * 调用点常用 ref="inputRef" 后直接 inputRef.value?.focus()，
-     * 若组件不暴露这些方法，那类调用会在运行时报
-     * "inputRef.value?.focus is not a function"。
-     */
     defineExpose({
         focus: () => inputRef.value?.focus(),
         blur: () => inputRef.value?.blur(),
         select: () => inputRef.value?.select(),
-        /** 原生元素本身，供需要读 selectionStart 等属性的调用点使用 */
         el: inputRef,
     });
 
+    const hasAdornments = computed(() => Boolean(slots.prefix || slots.suffix));
     const value = computed(() => (props.modelValue == null ? '' : String(props.modelValue)));
 
     const resolvedClass = computed(() =>
-        cn(inputVariants({ variant: props.variant }), props.class)
+        cn(
+            inputVariants({ variant: props.variant }),
+            !props.invalid && 'focus-visible:inset-shadow-none',
+            props.variant === 'filled' && !props.invalid && 'inset-shadow-none',
+            props.invalid &&
+                't-field-invalid inset-shadow-field-invalid focus-visible:inset-shadow-field-invalid-focus',
+            Boolean(slots.prefix) && 'pl-9',
+            Boolean(slots.suffix) && 'pr-9',
+            props.class
+        )
     );
 
     const handleInput = (event: Event) => {
@@ -99,11 +102,44 @@
 </script>
 
 <template>
+    <div v-if="hasAdornments" class="relative flex w-full items-center">
+        <span
+            v-if="$slots.prefix"
+            class="pointer-events-none absolute left-3 inline-flex items-center text-text-tertiary"
+        >
+            <slot name="prefix" />
+        </span>
+        <input
+            v-bind="attrs"
+            :id="id"
+            ref="inputRef"
+            data-focus-managed
+            :aria-invalid="invalid || undefined"
+            :value="value"
+            :type="type"
+            :placeholder="placeholder"
+            :disabled="disabled"
+            :name="name"
+            :autocomplete="autocomplete"
+            :class="resolvedClass"
+            @input="handleInput"
+            @focus="$emit('focus', $event)"
+            @blur="$emit('blur', $event)"
+        />
+        <span
+            v-if="$slots.suffix"
+            class="absolute right-1.5 inline-flex items-center text-text-tertiary"
+        >
+            <slot name="suffix" />
+        </span>
+    </div>
     <input
+        v-else
         v-bind="attrs"
         :id="id"
         ref="inputRef"
         data-focus-managed
+        :aria-invalid="invalid || undefined"
         :value="value"
         :type="type"
         :placeholder="placeholder"

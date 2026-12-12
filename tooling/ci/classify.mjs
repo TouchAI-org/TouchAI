@@ -68,7 +68,9 @@ const APP_RUNTIME = [
 const DESKTOP_CI = [
     ...APP_RUNTIME,
     /^tooling\/architecture\//,
+    /^tooling\/design\//,
     /^tests\/ci\/architecture\//,
+    /^tests\/ci\/design-system\//,
     /^vitest\.ci\.config\.ts$/,
     /^eslint\.config\.js$/,
     /^\.prettierrc$/,

@@ -101,7 +101,7 @@
 <template>
     <AlertDialog :open="isOpen" @update:open="handleOpenChange">
         <AlertDialogContent
-            class="w-full max-w-sm rounded-panel border border-border bg-surface-floating p-6 font-serif shadow-xl"
+            class="w-full max-w-sm rounded-panel bg-surface-floating p-6 shadow-popover"
             @escape-key-down="handleCancel"
             @pointer-down-outside="handleCancel"
             @interact-outside="handleCancel"
@@ -115,7 +115,7 @@
             />
             <div class="mt-6 flex justify-center gap-2">
                 <AlertDialogCancel as-child @click.capture="handleCancel">
-                    <Button variant="outline-neutral">
+                    <Button variant="outline">
                         {{ cancelText || t('common.cancel') }}
                     </Button>
                 </AlertDialogCancel>

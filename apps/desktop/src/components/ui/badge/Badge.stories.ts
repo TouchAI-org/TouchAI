@@ -53,6 +53,7 @@ export const TonesAndSizes: Story = {
                         <Badge variant="source">App</Badge>
                         <Badge variant="source">Global</Badge>
                         <Badge variant="source">Built-in</Badge>
+                        <Badge variant="source">可选 Key</Badge>
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">

@@ -799,6 +799,7 @@ describe('user runs every repository CI check and moved UI preview elsewhere', (
             'pnpm test:ci:typecheck',
             'pnpm exec eslint tests/ci vitest.ci.config.ts',
             'pnpm check:architecture',
+            'pnpm design:check',
             'pnpm test:ci',
         ]);
     });

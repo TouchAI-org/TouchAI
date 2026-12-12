@@ -93,7 +93,7 @@ describe('user navigates the settings sections', () => {
         const versionBadge = brand.get('[data-testid="settings-sidebar-version"]');
         expect(versionBadge.text()).toBe(`V${desktopPackageJson.version}`);
         expect(versionBadge.classes()).toEqual(
-            expect.arrayContaining(['ml-auto', 'rounded-xs', 'bg-surface-selected'])
+            expect.arrayContaining(['ml-auto', 'rounded-badge', 'bg-surface-selected'])
         );
         expect(footer.find('[data-testid="settings-sidebar-version"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain(`TouchAI v${desktopPackageJson.version}`);
@@ -415,7 +415,10 @@ describe('user navigates the settings sections', () => {
         const shell = document.createElement('div');
         let visibleWidth = 1400;
         shell.dataset.testid = 'settings-window-shell';
-        shell.getBoundingClientRect = () => new DOMRect(0, 0, visibleWidth, 700);
+        Object.defineProperty(shell, 'offsetWidth', {
+            configurable: true,
+            get: () => visibleWidth,
+        });
         document.body.append(shell);
 
         Object.defineProperty(window, 'innerWidth', {

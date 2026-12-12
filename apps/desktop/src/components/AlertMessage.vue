@@ -1,28 +1,10 @@
 <!-- Copyright (c) 2025-2026. Qian Cheng. Licensed under GPL v3 -->
 
-<script lang="ts">
-    let sonnerOwnerUid: number | null = null;
-
-    const claimAlertSonnerOwner = (uid: number): boolean => {
-        if (sonnerOwnerUid === null) {
-            sonnerOwnerUid = uid;
-            return true;
-        }
-
-        return sonnerOwnerUid === uid;
-    };
-
-    const releaseAlertSonnerOwner = (uid: number): void => {
-        if (sonnerOwnerUid === uid) {
-            sonnerOwnerUid = null;
-        }
-    };
-</script>
-
 <script setup lang="ts">
     import { Sonner } from '@components/ui/sonner';
+    import { claimSonnerHost, releaseSonnerHost } from '@components/ui/sonner/hostRegistry';
     import ToastMessage from '@components/ui/sonner/ToastMessage.vue';
-    import { getCurrentInstance, markRaw, onUnmounted, ref } from 'vue';
+    import { markRaw, onUnmounted } from 'vue';
     import { toast } from 'vue-sonner';
 
     type AlertId = string | number;
@@ -35,31 +17,24 @@
     }
 
     const messageComponent = markRaw(ToastMessage);
-    const isSonnerOwner = ref(false);
-    const instanceUid = getCurrentInstance()?.uid;
-
-    if (instanceUid !== undefined) {
-        isSonnerOwner.value = claimAlertSonnerOwner(instanceUid);
-    }
+    const ownerToken = Symbol('alert-message-host');
+    const isSonnerOwner = claimSonnerHost(ownerToken);
 
     onUnmounted(() => {
-        if (instanceUid !== undefined && isSonnerOwner.value) {
-            releaseAlertSonnerOwner(instanceUid);
+        if (isSonnerOwner) {
+            releaseSonnerHost(ownerToken);
         }
     });
 
     const show = (type: AlertProps['type'], message: string, duration: number = 3000): AlertId => {
         const options = { duration, componentProps: { message } };
-        const id =
-            type === 'success'
-                ? toast.success(messageComponent, options)
-                : type === 'error'
-                  ? toast.error(messageComponent, options)
-                  : type === 'warning'
-                    ? toast.warning(messageComponent, options)
-                    : toast.info(messageComponent, options);
-
-        return id;
+        return type === 'success'
+            ? toast.success(messageComponent, options)
+            : type === 'error'
+              ? toast.error(messageComponent, options)
+              : type === 'warning'
+                ? toast.warning(messageComponent, options)
+                : toast.info(messageComponent, options);
     };
 
     const close = (id: AlertId) => {

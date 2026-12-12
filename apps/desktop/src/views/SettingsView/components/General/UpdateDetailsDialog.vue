@@ -1,13 +1,16 @@
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import MarkdownContent from '@components/MarkdownContent.vue';
     import { Button } from '@components/ui/button';
     import { Dialog, DialogContent, DialogTitle } from '@components/ui/dialog';
+    import { IconTile } from '@components/ui/icon-tile';
+    import { ProgressBar } from '@components/ui/progress-bar';
+    import { ScrollFade } from '@components/ui/scroll-fade';
     import { computed } from 'vue';
 
     import type { AppUpdateReleaseSection } from '@/app/api/updates/releaseNotes';
     import { getLocale, t } from '@/i18n';
+    import { mapErrorToUserCategory } from '@/i18n/errorCategory';
     import { formatShortDate } from '@/i18n/format';
 
     const props = defineProps<{
@@ -97,22 +100,17 @@
 <template>
     <Dialog :open="true" @update:open="(open) => !open && $emit('close')">
         <DialogContent
-            class="flex max-h-[calc(100dvh-64px)] w-[calc(100%-48px)] max-w-[480px] flex-col gap-0 overflow-hidden p-0 font-serif"
+            class="flex w-11/12 max-w-120 flex-col gap-0 overflow-hidden p-0 font-serif"
             data-testid="settings-update-details-dialog"
             :aria-describedby="undefined"
         >
             <header class="flex shrink-0 flex-col items-center px-7 pt-8 pb-7 text-center">
-                <div
-                    class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-sunken text-text-secondary"
-                    aria-hidden="true"
-                >
-                    <AppIcon name="refresh" class="h-5 w-5" />
-                </div>
-                <DialogTitle class="text-[18px] leading-7 font-medium text-text-heading">
+                <IconTile icon="refresh" size="lg" tone="muted" class="mb-4" />
+                <DialogTitle class="text-lg leading-7 font-medium text-text-heading">
                     {{ title }}
                 </DialogTitle>
                 <span
-                    class="mt-3 inline-flex items-center justify-center rounded-xs border border-border bg-surface-sunken px-2.5 py-1 text-[12px] leading-5 text-text-secondary"
+                    class="hairline mt-3 inline-flex items-center justify-center rounded-badge bg-surface-sunken px-2.5 py-1 text-dense leading-5 text-text-secondary"
                     data-testid="settings-update-dialog-version"
                 >
                     {{ versionLabel }}
@@ -120,9 +118,9 @@
             </header>
 
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-raised">
-                <div
+                <ScrollFade
                     v-if="hasUpdate || releaseSections.length > 0 || error"
-                    class="settings-scrollbar settings-scrollbar-start-aligned min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 py-6"
+                    class="settings-scrollbar settings-scrollbar-start-aligned min-h-0 flex-1 overscroll-contain px-7 py-6"
                     data-testid="settings-update-dialog-scroll"
                 >
                     <div
@@ -133,7 +131,7 @@
                             <section
                                 v-for="(section, index) in releaseSections"
                                 :key="section.version"
-                                :class="index > 0 ? 'mt-6 border-t border-border pt-6' : undefined"
+                                :class="index > 0 ? 'hairline-t mt-6 pt-6' : undefined"
                                 data-testid="settings-update-release-section"
                             >
                                 <h1
@@ -156,38 +154,17 @@
                         />
                     </div>
 
-                    <div
+                    <ProgressBar
                         v-if="isDownloading"
-                        class="mt-4 h-1 overflow-hidden rounded-full bg-surface-selected"
-                        role="progressbar"
-                        :aria-label="t('settings.update.downloadProgress')"
-                        :aria-valuenow="downloadProgress ?? undefined"
-                        :aria-valuemin="0"
-                        :aria-valuemax="100"
-                    >
-                        <div
-                            class="t-progress h-full rounded-full bg-control"
-                            :style="{ width: `${downloadProgress}%` }"
-                        />
-                    </div>
-                    <p
-                        v-if="error"
-                        class="mt-3 text-[12px] leading-5 text-status-danger"
-                        role="alert"
-                    >
-                        {{ error }}
-                    </p>
-                </div>
+                        :value="downloadProgress ?? 0"
+                        :label="t('settings.update.downloadProgress')"
+                        size="sm"
+                        class="mt-4"
+                    />
+                </ScrollFade>
 
-                <footer
-                    class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border px-7 py-5"
-                >
-                    <Button
-                        v-if="hasUpdate"
-                        variant="outline-neutral"
-                        class="inline-flex h-9 items-center justify-center px-4"
-                        @click="$emit('close')"
-                    >
+                <footer class="hairline-t flex shrink-0 flex-wrap justify-end gap-2 px-6 py-4">
+                    <Button v-if="hasUpdate" variant="outline" @click="$emit('close')">
                         {{
                             t(
                                 isDownloading
@@ -198,9 +175,10 @@
                     </Button>
                     <Button
                         variant="strong"
-                        class="inline-flex h-9 items-center justify-center px-4"
                         data-testid="settings-update-dialog-primary"
                         :disabled="hasUpdate && busy"
+                        :failed="Boolean(error)"
+                        :error-hint="error ? mapErrorToUserCategory(error).message : undefined"
                         @click="hasUpdate ? $emit('action') : $emit('close')"
                     >
                         {{ hasUpdate ? actionText : t('common.confirm') }}

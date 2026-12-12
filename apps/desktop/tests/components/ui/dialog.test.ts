@@ -135,16 +135,10 @@ describe('ui/Dialog presence hooks', () => {
 
         // Positioning is the primitive's job.
         expect(classes).toContain('fixed');
-        expect(classes).toContain('z-50');
+        expect(classes).toContain('z-modal');
         expect(classes).toContain('grid');
 
-        for (const expected of [
-            'hairline',
-            'rounded-panel',
-            'bg-popover',
-            'p-6',
-            'shadow-popover',
-        ]) {
+        for (const expected of ['rounded-panel', 'bg-popover', 'p-6', 'shadow-popover']) {
             expect(classes).toContain(expected);
         }
     });

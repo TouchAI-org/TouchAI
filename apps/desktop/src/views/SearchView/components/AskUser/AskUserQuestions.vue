@@ -30,16 +30,16 @@
                 data-scrollbar="hidden"
                 class="min-h-0 overflow-x-hidden overflow-y-auto"
             >
-                <div ref="contentMeasureRef" class="ask-content-x pt-5 pb-3">
+                <div ref="contentMeasureRef" class="px-6 pt-5 pb-3">
                     <div :key="qId" class="flex flex-col gap-4">
                         <div data-slot="ask-user-heading" class="flex items-start gap-3">
-                            <span
+                            <IconTile
                                 v-if="!submitOnSelect"
-                                class="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-neutral-soft text-text-secondary"
-                                aria-hidden="true"
-                            >
-                                <AppIcon name="message-circle-question" class="size-5" />
-                            </span>
+                                icon="message-circle-question"
+                                size="sm"
+                                tone="soft"
+                                icon-class="size-5"
+                            />
                             <div class="min-w-0 flex-1" :class="{ 'pt-1': !submitOnSelect }">
                                 <h3
                                     :id="`${uid}-${qId}-title`"
@@ -69,7 +69,7 @@
                             ref="rowsContainerRef"
                             :role="isMulti ? 'group' : 'radiogroup'"
                             :aria-labelledby="`${uid}-${qId}-title`"
-                            class="ask-rows-extend relative flex flex-col gap-2"
+                            class="relative flex flex-col gap-2"
                             @mouseenter="handlers.onMouseEnter"
                             @mousemove="handlers.onMouseMove"
                             @mouseleave="handlers.onMouseLeave"
@@ -295,11 +295,7 @@
             </motion.div>
 
             <!-- Footer -->
-            <div
-                v-if="showFooter"
-                data-slot="ask-user-footer"
-                class="ask-content-x shrink-0 pt-3 pb-5"
-            >
+            <div v-if="showFooter" data-slot="ask-user-footer" class="shrink-0 px-6 pt-3 pb-5">
                 <div class="flex items-center justify-between gap-2">
                     <div
                         class="flex shrink-0 items-center gap-1 text-compact font-medium text-text-tertiary tabular-nums"
@@ -349,9 +345,7 @@
                                     @click="handleSkip"
                                 >
                                     {{ props.skipLabel || t('askUser.questions.skip') }}
-                                    <kbd class="font-serif text-xs font-normal" aria-hidden="true">
-                                        Esc
-                                    </kbd>
+                                    <Keycap tone="subtle" size="sm" aria-hidden="true">Esc</Keycap>
                                 </Button>
                             </motion.div>
 
@@ -398,6 +392,8 @@
 
     import { Button } from '@/components/ui/button';
     import { CodeSurface } from '@/components/ui/code-surface';
+    import { IconTile } from '@/components/ui/icon-tile';
+    import { Keycap } from '@/components/ui/keycap';
     import { t } from '@/i18n';
 
     import { useProximityHover } from './composables/useProximityHover';

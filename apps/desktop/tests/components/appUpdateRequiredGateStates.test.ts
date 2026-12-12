@@ -362,10 +362,12 @@ describe('user takes the update the gate offers', () => {
 });
 
 describe('user sees a broken updater explained', () => {
-    it('user sees the failure reason in the detail block', async () => {
+    it('user sees the categorized failure reason on Channel 1 retry without leaking raw error text', async () => {
         const wrapper = await mountGate({ status: 'failed', error: 'download failed: 504' });
 
-        expect(wrapper.text()).toContain('download failed: 504');
+        expect(primary(wrapper).attributes('data-action-state')).toBe('failed');
+        expect(primary(wrapper).attributes('aria-description')).toBe('服务不可用');
+        expect(wrapper.text()).not.toContain('504');
     });
 
     it('user sees no failure block when the error is only whitespace', async () => {

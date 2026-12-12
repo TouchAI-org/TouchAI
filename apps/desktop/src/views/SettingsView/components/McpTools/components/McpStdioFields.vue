@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
 
     import { t } from '@/i18n';
@@ -70,12 +71,14 @@
                 <label class="block text-sm font-medium text-text-primary">
                     {{ t('common.parameters') }}
                 </label>
-                <button
-                    class="text-text-tertiary transition-colors hover:text-text-primary"
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    class="text-text-tertiary enabled:hover:text-text-primary"
                     @click="addArg"
                 >
                     <AppIcon name="plus" class="h-5 w-5" />
-                </button>
+                </Button>
             </div>
             <div v-if="args.length > 0" class="mt-2 space-y-2">
                 <div v-for="(arg, index) in args" :key="index" class="flex gap-2">
@@ -83,17 +86,19 @@
                         variant="filled"
                         :model-value="arg"
                         type="text"
-                        class="flex-1 px-4 py-2.5 font-mono"
+                        class="flex-1 font-mono"
                         :placeholder="t('settings.mcp.config.argPlaceholder')"
                         @input="updateArg(index, ($event.target as HTMLInputElement).value)"
                         @blur="emit('blur')"
                     />
-                    <button
-                        class="text-text-tertiary transition-colors hover:text-status-danger"
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        class="self-center text-text-tertiary enabled:hover:text-status-danger"
                         @click="removeArg(index)"
                     >
                         <AppIcon name="x" class="h-5 w-5" />
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>

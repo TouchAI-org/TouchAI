@@ -39,6 +39,14 @@
     --color-metric-card: var(--color-ui-50);
     --color-metric-surface: var(--color-ui-100);
     --color-surface-sunken: var(--color-ui-200);
+    /* Resting surround behind small icon-only triggers: one step lighter than sunken. */
+    --color-surface-chip: var(--color-ui-100);
+    /* Segmented-control and choice trays: one warm-grey step above the paper, with no
+     * border of their own, so the elevated plate is the only raised surface inside. */
+    --color-surface-track: var(--color-ui-100);
+    /* Secondary split-panel rail: one step greyer than the track, still lighter than a
+     * recessed control fill, so a list column reads as a rail beside paper content. */
+    --color-surface-panel: var(--color-ui-200);
     --color-surface-hover: var(--color-ui-300);
     --color-surface-hover-soft: var(--color-ui-100);
     --color-surface-active: var(--color-ui-300);
@@ -80,8 +88,8 @@
 
     /* ── Borders ─────────────────────────────────────────────────────────── */
 
-    --color-border: var(--color-ui-500);
-    --color-border-subtle: color-mix(in srgb, var(--color-ink-800) 12%, transparent);
+    --color-border: var(--color-hairline);
+    --color-border-subtle: color-mix(in srgb, var(--color-hairline) 70%, transparent);
     --color-border-strong: color-mix(in srgb, var(--color-ink-800) 28%, transparent);
     --color-window-border: var(--color-window-stroke);
     --color-window-rim-top: color-mix(in srgb, var(--color-white) 60%, transparent);
@@ -166,17 +174,26 @@
     --color-popover: var(--color-ui-50);
     --color-popover-foreground: var(--color-text-primary);
 
-    --color-notification: color-mix(in srgb, var(--color-popover) 80%, transparent);
-    --radius-notification: var(--radius-shell);
-    --blur-notification: calc(var(--spacing) * 4);
+    /* Solid matte Warm Paper surface so underlying text/icons never bleed through. */
+    --color-notification: var(--color-surface-elevated);
+    --radius-notification: var(--radius-panel);
+    --blur-notification: 0px;
     --container-notification: 32rem;
 
     --color-tooltip: var(--color-surface-floating);
     --color-tooltip-foreground: var(--color-text-heading);
     --color-tooltip-border: var(--color-border-subtle);
     --shadow-tooltip: var(--shadow-popover);
-    /* Above search overlays and the image viewer, within their native bounds. */
-    --z-tooltip: 11000;
+
+    /* Unified 8-step Z-Index ladder: popover (60) always outranks modal (50). */
+    --z-base: 0;
+    --z-sticky: 10;
+    --z-floating: 20;
+    --z-modal: 50;
+    --z-popover: 60;
+    --z-toast: 70;
+    --z-tooltip: 80;
+    --z-lightbox: 90;
 
     /* Interactive rows, shared by every list inside a panel. */
     --color-row-hover: var(--color-hover);
@@ -221,39 +238,57 @@
      */
     --color-status-running: var(--color-info-700);
     --color-status-running-surface: var(--color-info-50);
+    --color-status-running-border: color-mix(in srgb, var(--color-status-running) 22%, transparent);
     --color-status-success: var(--color-success-700);
     --color-status-success-surface: var(--color-success-50);
+    --color-status-success-border: color-mix(in srgb, var(--color-status-success) 22%, transparent);
     --color-status-warning: var(--color-warning-700);
     --color-status-warning-surface: var(--color-warning-50);
-    --color-status-danger: var(--color-error-700);
-    --color-status-danger-surface: var(--color-error-50);
+    --color-status-warning-border: color-mix(in srgb, var(--color-status-warning) 22%, transparent);
+    --color-status-danger: var(--color-danger-600);
+    --color-status-danger-surface: var(--color-danger-50);
+    --color-status-danger-border: color-mix(in srgb, var(--color-status-danger) 24%, transparent);
+    --color-status-danger-ring: color-mix(in srgb, var(--color-status-danger) 42%, transparent);
     --color-status-neutral: var(--color-text-secondary);
     --color-status-neutral-surface: var(--color-card-sunken);
 
-    /* Content stays on the page; only floating controls and panels cast a shadow. */
+    /* Content stays on the page; only floating controls and panels cast a Whisper Shadow. */
     --shadow-card: 0 0 transparent;
-    --shadow-attachment: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
+    --shadow-control:
+        0 1px 2px rgb(33 32 28 / 0.04), 0 0 0 var(--stroke-hairline) var(--color-hairline);
+    --shadow-control-soft: var(--shadow-control);
+    --shadow-control-warm: var(--shadow-control);
+    --shadow-preview-soft:
+        0 1px 2px rgb(33 32 28 / 0.03), 0 4px 12px -2px rgb(33 32 28 / 0.06),
+        0 0 0 var(--stroke-hairline) var(--color-hairline);
+    --shadow-preview-outlined: var(--shadow-control);
+    --shadow-attachment: var(--shadow-control);
     --shadow-card-hover: var(--shadow-card);
     --shadow-popover:
-        0 1px 3px color-mix(in srgb, var(--color-ink-800) 6%, transparent),
-        0 6px 16px -8px color-mix(in srgb, var(--color-ink-800) 18%, transparent);
+        0 1px 2px rgb(33 32 28 / 0.03), 0 4px 12px -2px rgb(33 32 28 / 0.06),
+        0 0 0 var(--stroke-hairline) var(--color-hairline);
     --shadow-composer-panel:
         0 -1px 3px color-mix(in srgb, var(--color-ink-800) 1.5%, transparent),
         0 -4px 14px -6px color-mix(in srgb, var(--color-ink-800) 3%, transparent),
         0 -10px 32px -12px color-mix(in srgb, var(--color-ink-800) 3.5%, transparent),
         0 -18px 56px -20px color-mix(in srgb, var(--color-ink-800) 4%, transparent);
-    --shadow-floating-control: 0 1px 2px color-mix(in srgb, var(--color-ink-800) 5%, transparent);
-    --shadow-hover-preview: var(--shadow-preview-soft);
-    --shadow-preview-compact: var(--shadow-preview-outlined);
+    --shadow-floating-control: var(--shadow-control);
+    --shadow-hover-preview: var(--shadow-popover);
+    --shadow-preview-compact: var(--shadow-control);
 
     /*
-     * Hairline separation. Content surfaces keep a 0.5px warm stroke so a tinted
-     * card on the cream canvas still has an edge, without reading as a boxed
-     * border. It is deliberately a real border, not an inset shadow: children
-     * that paint their own background would cover a shadow-drawn edge.
+     * Thin geometry and visible separation are independent: retain enough warm
+     * ink against paper, with a slight lift for 0.5px high-density edges.
      */
-    --color-hairline: color-mix(in srgb, var(--color-ink-800) 8%, transparent);
-    --shadow-hairline: inset 0 0 0 0.5px color-mix(in srgb, var(--color-hairline) 50%, transparent);
+    --color-hairline: rgb(33 32 28 / 0.055);
+    --shadow-hairline: inset 0 0 0 var(--stroke-hairline) var(--color-hairline);
+    --inset-shadow-hairline: var(--shadow-hairline);
+    --inset-shadow-hairline-t: inset 0 var(--stroke-hairline) var(--color-hairline);
+    --inset-shadow-hairline-b: inset 0 calc(-1 * var(--stroke-hairline)) var(--color-hairline);
+    --inset-shadow-hairline-l: inset var(--stroke-hairline) 0 var(--color-hairline);
+    --inset-shadow-hairline-r: inset calc(-1 * var(--stroke-hairline)) 0 var(--color-hairline);
+    --inset-shadow-field-invalid: inset 0 0 0 1px var(--color-status-danger-border);
+    --inset-shadow-field-invalid-focus: inset 0 0 0 1px var(--color-status-danger-ring);
 
     /* ── Chrome ──────────────────────────────────────────────────────────── */
 
@@ -333,8 +368,8 @@
     --shadow-window:
         var(--shadow-window-ring), var(--shadow-window-contact), var(--shadow-window-far);
 
-    --color-main-window-border: var(--color-main-window-stroke);
-    --shadow-main-window-stroke: inset 0 0 0 1px var(--color-main-window-border);
+    --color-main-window-border: var(--color-window-border);
+    --shadow-main-window-stroke: inset 0 0 0 var(--stroke-hairline) var(--color-main-window-border);
     --shadow-main-window-ambient: var(--shadow-main-window-lift);
 
     /* Data remains distinguishable; every chart shares the same categorical set. */
@@ -397,6 +432,7 @@
  * utilities, they are values the runtime reads and copies into the widget host.
  */
 :root {
+    color-scheme: light;
     --border-radius-md: var(--radius-control);
     --border-radius-lg: var(--radius-card);
     --border-radius-xl: var(--radius-panel);

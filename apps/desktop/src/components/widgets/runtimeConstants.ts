@@ -1,5 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import { MOTION_EASING_CSS } from '@/config/motion';
+
 export type ShowWidgetThemeVarName =
     | '--color-background-primary'
     | '--color-background-secondary'
@@ -44,8 +46,7 @@ export interface ColorRampStops {
     900: string;
 }
 
-export const SHOW_WIDGET_FADE_IN_ANIMATION =
-    'touchai-widget-fade-in var(--touchai-widget-duration-fast, 250ms) var(--touchai-widget-ease, cubic-bezier(0.22, 1, 0.36, 1))';
+export const SHOW_WIDGET_FADE_IN_ANIMATION = `touchai-widget-fade-in var(--touchai-widget-duration-fast, 200ms) var(--touchai-widget-ease, ${MOTION_EASING_CSS.enter})`;
 export const SHOW_WIDGET_MAX_WIDTH_PX = 680;
 /**
  * Last-resort values for the widget theme variables.
@@ -65,16 +66,16 @@ export const SHOW_WIDGET_THEME_FALLBACKS: Record<ShowWidgetThemeVarName, string>
     '--color-background-secondary': '#f3f2ee',
     '--color-background-tertiary': '#efeee9',
     '--color-background-info': '#eff6ff',
-    '--color-background-danger': '#fef2f2',
-    '--color-background-success': '#f0fdf4',
-    '--color-background-warning': '#fffbeb',
+    '--color-background-danger': '#fbf4f0',
+    '--color-background-success': '#f2f8f5',
+    '--color-background-warning': '#fbf6ef',
     '--color-text-primary': '#30302e',
     '--color-text-secondary': '#63635e',
-    '--color-text-tertiary': '#6b6a65',
+    '--color-text-tertiary': '#666560',
     '--color-text-info': '#1e40af',
-    '--color-text-danger': '#991b1b',
-    '--color-text-success': '#166534',
-    '--color-text-warning': '#92400e',
+    '--color-text-danger': '#7f2f1c',
+    '--color-text-success': '#215338',
+    '--color-text-warning': '#704112',
     '--color-border-primary': '#d6d5ce',
     '--color-border-secondary': '#e5e4df',
     '--color-border-tertiary': '#efeee9',
@@ -84,7 +85,7 @@ export const SHOW_WIDGET_THEME_FALLBACKS: Record<ShowWidgetThemeVarName, string>
     '--color-border-warning': 'rgba(99, 56, 6, 0.35)',
     '--color-scrollbar-thumb': 'rgba(99, 99, 94, 0.18)',
     '--color-scrollbar-thumb-hover': 'rgba(99, 99, 94, 0.38)',
-    '--color-focus': '#6b6a65',
+    '--color-focus': '#666560',
     '--color-focus-surface': '#eae9e4',
     '--color-focus-tint': 'color-mix(in srgb, var(--color-text-primary) 8%, transparent)',
     '--font-sans':

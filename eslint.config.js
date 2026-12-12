@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+
 import eslint_js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
@@ -35,55 +37,24 @@ import vue_parser from 'vue-eslint-parser'
  * fixing anything to drop the stale entries.
  */
 
-/** Classes declared in @layer components, which Tailwind does not emit as utilities. */
+const DESIGN_MANIFEST = JSON.parse(
+    fs.readFileSync(new URL('./tooling/design/manifest.json', import.meta.url), 'utf8')
+)
+
+/** Classes declared in @layer components, managed centrally in tooling/design/manifest.json. */
 const PROJECT_COMPONENT_CLASS_PATTERNS = [
-    '^settings-.*',
-    '^t-.*',
-    '^ask-.*',
-    '^ask-user.*',
-    '^conversation-.*',
-    '^quick-search.*',
-    '^search-view.*',
-    '^search-surface.*',
-    '^history-.*',
-    '^custom-scrollbar.*',
-    '^scroll-fade-overlay$',
-    '^toolbar-fade-overlay$',
-    '^tool-call-.*',
-    '^tool-panel.*',
-    '^code-block.*',
-    '^inline-link(?:__.*)?$',
-    '^popover-scrollport$',
-    '^popover-search-header$',
-    '^tool-approval-.*',
-    '^model-.*',
-    '^file-attachment.*',
-    '^image-attachment$',
-    '^user-text$',
-    '^search-tag-.*',
-    '^tag-remove$',
-    '^hairline$',
-    '^floating-card$',
-    '^composer-panel$',
-    '^composer-overlay$',
-    '^notification-stack$',
-    '^dot$',
-    '^web-search-sources__.*',
-    '^web-search-citation.*',
-    '^markdown-.*',
-    '^touchai-.*',
-    '^no-scrollbar$',
-    '^window-.*',
+    ...DESIGN_MANIFEST.componentClassWhitelist.core,
+    ...DESIGN_MANIFEST.componentClassWhitelist.legacy,
 ]
 
-/** Palette utilities that bypass the semantic roles. */
-const PALETTE_UTILITY =
-    String.raw`(?:bg|text|border|ring|fill|stroke|divide|from|to|via)-(?:white|black|neutral|gray|stone|slate|zinc)(?:-\d{2,3})?(?:\/\d{1,3})?`
+/** Palette utilities across all 22 Tailwind families that bypass semantic roles. */
+const PALETTE_FAMILIES = DESIGN_MANIFEST.tailwind22PaletteFamilies.join('|')
+const PALETTE_UTILITY = String.raw`(?:bg|text|border|ring|fill|stroke|divide|from|to|via)-(?:${PALETTE_FAMILIES})(?:-\d{2,3})?(?:\/\d{1,3})?`
 const PALETTE_CLASS_PATTERN = String.raw`(?<![\w-])${PALETTE_UTILITY}(?![\w-])`
 
 /** Arbitrary values, mirroring the Tailwind plugin's rule for script-side class strings. */
 const ARBITRARY_VALUE =
-    String.raw`(?:bg|text|font|border|ring|ring-offset|fill|stroke|from|to|via|divide|outline|decoration|accent|caret|placeholder|shadow|inset-ring|rounded(?:-[trblse])?|leading|tracking|p[trblxy]?|m[trblxy]?|gap(?:-[xy])?|space-[xy]|w|h|min-w|min-h|max-w|max-h|size|z|top|right|bottom|left|inset(?:-[xy])?|blur|opacity)-\[[^\]]+\]`
+    String.raw`(?:bg|text|font|border|ring|ring-offset|fill|stroke|from|to|via|divide|outline|decoration|accent|caret|placeholder|shadow|inset-ring|rounded(?:-[trblse])?|leading|tracking|p[trblxy]?|m[trblxy]?|gap(?:-[xy])?|space-[xy]|w|h|min-w|min-h|max-w|max-h|size|z|top|right|bottom|left|inset(?:-[xy])?|blur|opacity|duration|ease|delay|translate(?:-[xy])?|scale(?:-[xy])?|rotate|origin|aspect|basis)-\[[^\]]+\]`
 
 const SCRIPT_DESIGN_SYSTEM_SELECTORS = [
     {

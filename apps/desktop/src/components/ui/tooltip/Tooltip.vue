@@ -7,6 +7,7 @@
     });
 
     import {
+        injectTooltipProviderContext,
         Slot,
         type TooltipContentProps,
         TooltipProvider,
@@ -35,7 +36,7 @@
         whenTruncated?: true | string;
         /** content 的额外 class */
         contentClass?: string;
-        /** 展开延迟（毫秒） */
+        /** Optional per-instance hover delay override (inherits root 500ms / 400ms skip-delay by default). */
         delay?: number;
         /** Preferred side of the trigger. */
         side?: TooltipContentProps['side'];
@@ -45,13 +46,15 @@
         text: undefined,
         whenTruncated: undefined,
         contentClass: '',
-        delay: 300,
+        delay: undefined,
         ignoreNonKeyboardFocus: true,
         side: 'top',
     });
 
     const emits = defineEmits<TooltipRootEmits>();
     const { forwardRef } = useForwardExpose();
+    const hasAncestorProvider = injectTooltipProviderContext(null) !== null;
+    const needsLocalProvider = computed(() => !hasAncestorProvider || props.delay !== undefined);
 
     const delegatedProps = computed(() => {
         const delegated = { ...props } as Record<string, unknown>;
@@ -69,7 +72,11 @@
 </script>
 
 <template>
-    <TooltipProvider v-if="!asChild || text" :delay-duration="delay">
+    <TooltipProvider
+        v-if="(!asChild || text) && needsLocalProvider"
+        :delay-duration="delay ?? 500"
+        :skip-delay-duration="400"
+    >
         <TooltipRoot v-bind="forwarded">
             <TooltipLifecycle :when-truncated="whenTruncated">
                 <TooltipTrigger
@@ -89,5 +96,23 @@
             </TooltipLifecycle>
         </TooltipRoot>
     </TooltipProvider>
+    <TooltipRoot v-else-if="!asChild || text" v-bind="forwarded">
+        <TooltipLifecycle :when-truncated="whenTruncated">
+            <TooltipTrigger
+                v-if="asChild"
+                :ref="forwardRef"
+                as-child
+                v-bind="$attrs"
+                :aria-description="$attrs['aria-description'] ?? text"
+            >
+                <slot />
+            </TooltipTrigger>
+            <slot v-else />
+            <TooltipContent v-if="text" :side="side" :class="contentClass">
+                {{ text }}
+            </TooltipContent>
+            <slot v-else name="content" />
+        </TooltipLifecycle>
+    </TooltipRoot>
     <Slot v-else v-bind="$attrs"><slot /></Slot>
 </template>

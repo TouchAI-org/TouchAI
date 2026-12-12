@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 
 import { SEARCH_SURFACE_MOTION, SearchWindowHeightMode } from '@/config/searchWindow';
+import { calculateSearchOverlayPosition } from '@/views/SearchView/components/SearchOverlayHost/position';
 import { useSearchWindowResize } from '@/views/SearchView/composables/useSearchWindowResize';
 import { SEARCH_WINDOW_VISUAL_OUTSET } from '@/views/SearchView/searchWindowRegions';
 import { resolveAutoSessionPanelHeight } from '@/views/SearchView/windowSizing';
@@ -1271,6 +1272,58 @@ describe('useSearchWindowResize', () => {
 
         mounted.unmount();
     });
+
+    it.each([1, 1.5, 2])(
+        'user given a conversation at scale %s when maximizing and opening the model list then sees it next to the editor and restores the floating bounds',
+        async (scale) => {
+            vi.stubGlobal('devicePixelRatio', scale);
+            vi.stubGlobal('innerWidth', 1920 / scale);
+            vi.stubGlobal('innerHeight', 1080 / scale);
+            nativeMock.window.getSearchWindowState.mockResolvedValue(
+                createWindowState({ rendererScaleFactor: scale })
+            );
+            const { mounted } = await mount({ sessionCount: ref(1) });
+            await flushLifecycle();
+            const floatingLimit = mounted.result.overlayMaxViewportHeight.value;
+
+            try {
+                await mounted.result.toggleMaximize();
+                const panel = mounted.result.panelStyle.value;
+                const panelBottom = Number.parseFloat(panel.top) + Number.parseFloat(panel.height);
+                const editor = {
+                    left: Number.parseFloat(panel.left),
+                    right: Number.parseFloat(panel.left) + Number.parseFloat(panel.width),
+                    width: Number.parseFloat(panel.width),
+                    top: panelBottom - 60,
+                    bottom: panelBottom,
+                    height: 60,
+                };
+
+                for (const height of [376, 120]) {
+                    const position = calculateSearchOverlayPosition({
+                        anchor: editor,
+                        overlay: { width: 320, height },
+                        viewport: { width: window.innerWidth, height: window.innerHeight },
+                        preferredSide: 'bottom',
+                        allowFlip: false,
+                        gap: 5,
+                        maxViewportHeight: mounted.result.overlayMaxViewportHeight.value,
+                        minViewportTop: mounted.result.overlayMinViewportTop.value,
+                    });
+
+                    expect(position.side).toBe('top');
+                    expect(editor.top - (position.top + height)).toBeCloseTo(5);
+                    expect(position.top).toBeGreaterThanOrEqual(8);
+                    expect(position.top + height).toBeLessThanOrEqual(panelBottom - 8);
+                }
+
+                await mounted.result.toggleMaximize();
+                expect(mounted.result.overlayMaxViewportHeight.value).toBe(floatingLimit);
+            } finally {
+                mounted.unmount();
+            }
+        }
+    );
 
     it('user keeps the dragged panel centre on screen when the host DPI changes', async () => {
         const { mounted } = await mount();

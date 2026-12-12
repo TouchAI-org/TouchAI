@@ -69,7 +69,7 @@
     >
         <ImageNode v-bind="props" @load="onLoad" @error="loaded = false" />
     </span>
-    <Button v-else variant="outline-neutral" :title="node.src" @click="approvedSource = node.src">
+    <Button v-else variant="outline" :title="node.src" @click="approvedSource = node.src">
         {{ t('conversation.image.loadRemote') }}
         <span v-if="node.alt">({{ node.alt }})</span>
     </Button>

@@ -3,13 +3,10 @@
 <template>
     <div class="flex justify-start">
         <div class="w-full break-words">
-            <div class="text-reading leading-[1.8]">
+            <div class="text-reading leading-6.5">
                 <!-- 正常 AI 消息 -->
                 <template v-if="!isRequestStateMessage">
-                    <div
-                        v-if="showRunProcess || renderedParts.length > 0"
-                        class="assistant-message-parts"
-                    >
+                    <div v-if="showRunProcess || renderedParts.length > 0" class="grid gap-4">
                         <RunProcessBlock
                             v-if="showRunProcess"
                             :is-streaming="isStreaming"
@@ -46,7 +43,7 @@
 
                     <div
                         v-if="message.statusText && !message.isStreaming"
-                        class="mt-3 font-serif text-sm leading-[1.6] text-message-muted"
+                        class="mt-3 font-serif text-sm leading-relaxed text-message-muted"
                     >
                         {{ message.statusText }}
                     </div>
@@ -409,10 +406,3 @@
         emit('regenerate', props.message.id);
     }
 </script>
-
-<style scoped>
-    .assistant-message-parts {
-        display: grid;
-        gap: calc(var(--spacing) * 4);
-    }
-</style>

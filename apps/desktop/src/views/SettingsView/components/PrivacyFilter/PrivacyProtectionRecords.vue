@@ -438,7 +438,7 @@
             </div>
         </div>
         <MetricCards :cards="summaryCards" test-id-prefix="privacy-protection-summary-" />
-        <div class="rounded-control bg-metric-surface/80 p-4">
+        <div class="rounded-card bg-metric-surface/80 p-4">
             <h3 class="mb-2 text-xs text-muted-foreground">
                 {{ t('settings.privacyFilter.records.daily') }}
             </h3>
@@ -518,18 +518,25 @@
             </div>
         </div>
 
-        <p v-if="loadFailed" class="text-xs text-text-danger" role="alert">
-            {{ t('settings.privacyFilter.records.loadFailed') }}
-            <Button
-                variant="ghost"
-                size="sm"
-                data-testid="privacy-protection-records-retry"
-                :disabled="disabled || loading || clearing"
-                @click="refresh"
+        <div v-if="loadFailed" class="settings-row-group">
+            <EmptyState
+                type="error"
+                size="compact"
+                :title="t('settings.privacyFilter.records.loadFailed')"
             >
-                {{ t('common.retry') }}
-            </Button>
-        </p>
+                <template #actions>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid="privacy-protection-records-retry"
+                        :disabled="disabled || loading || clearing"
+                        @click="refresh"
+                    >
+                        {{ t('common.retry') }}
+                    </Button>
+                </template>
+            </EmptyState>
+        </div>
 
         <div v-if="!records.length && !loading && !loadFailed" class="settings-row-group">
             <EmptyState
@@ -552,11 +559,7 @@
                 :title="t('settings.privacyFilter.records.noMatches')"
             >
                 <template v-if="hasActiveFilters" #actions>
-                    <Button
-                        variant="outline-neutral"
-                        :disabled="disabled || loading"
-                        @click="resetFilters"
-                    >
+                    <Button variant="outline" :disabled="disabled || loading" @click="resetFilters">
                         {{ t('settings.privacyFilter.records.filter.reset') }}
                     </Button>
                 </template>
@@ -575,11 +578,11 @@
                             v-item-motion="addedIds.has(record.id) ? record.id : null"
                             data-testid="privacy-protection-record"
                             :data-direction="record.direction ?? 'mask'"
-                            class="min-w-0 rounded-panel border border-border-subtle bg-settings-surface"
+                            class="min-w-0 rounded-card border border-border-subtle bg-settings-surface"
                         >
                             <button
                                 type="button"
-                                class="flex min-h-12 w-full items-center gap-3 rounded-panel px-4 py-3 text-left focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed"
+                                class="flex min-h-12 w-full items-center gap-3 rounded-card px-4 py-3 text-left focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed"
                                 data-testid="privacy-protection-record-open"
                                 :aria-expanded="detailsAvailable(record) && isExpanded(record)"
                                 :aria-controls="
@@ -696,7 +699,7 @@
         </div>
         <div v-if="visibleLimit < filteredRecords.length" class="flex justify-center">
             <Button
-                variant="outline-neutral"
+                variant="outline"
                 data-testid="privacy-protection-records-more"
                 :disabled="disabled"
                 @click="showMore"

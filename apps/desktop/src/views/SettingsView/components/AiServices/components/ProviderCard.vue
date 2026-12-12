@@ -77,7 +77,7 @@
                 </h3>
                 <span
                     v-if="hasDefaultModel"
-                    class="shrink-0 rounded-full bg-surface-sunken px-2 py-0.5 text-xs whitespace-nowrap text-text-secondary ring-1 ring-border"
+                    class="shrink-0 rounded-badge bg-surface-sunken px-2 py-0.5 text-xs whitespace-nowrap text-text-secondary ring-1 ring-border"
                 >
                     {{ t('common.default') }}
                 </span>

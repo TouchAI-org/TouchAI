@@ -1,5 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import { MOTION_EASING, MOTION_EASING_CSS } from './motion';
+
 export const SearchWindowSizePreset = {
     small: { width: 420, height: 60 },
     normal: { width: 750, height: 60 },
@@ -36,13 +38,13 @@ export const SEARCH_SHORTCUT_REVEAL_DELAY_MS = 250;
 /** Shared timing for the card, native position track, and QuickSearch handoff. */
 export const SEARCH_SURFACE_MOTION = {
     durationMs: 320,
-    easing: [0.4, 0, 0.2, 1] as const,
+    easing: MOTION_EASING.morph,
     revealDurationMs: 380,
-    revealEasing: [0.22, 1, 0.36, 1] as const,
+    revealEasing: MOTION_EASING.enter,
 } as const;
 
-export const SEARCH_SURFACE_EASING = `cubic-bezier(${SEARCH_SURFACE_MOTION.easing.join(', ')})`;
-export const SEARCH_SURFACE_REVEAL_EASING = `cubic-bezier(${SEARCH_SURFACE_MOTION.revealEasing.join(', ')})`;
+export const SEARCH_SURFACE_EASING = MOTION_EASING_CSS.morph;
+export const SEARCH_SURFACE_REVEAL_EASING = MOTION_EASING_CSS.enter;
 
 export function resolveSearchWindowDefaultSize(
     preset: SearchWindowSizePreset

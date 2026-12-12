@@ -85,7 +85,7 @@ describe('user reads a settings row', () => {
                 'text-compact',
                 'leading-6',
                 'font-normal',
-                'text-neutral-900',
+                'text-text-heading',
             ]) {
                 expect(label.classes()).toContain(expected);
             }
@@ -104,7 +104,7 @@ describe('user reads a settings row', () => {
         it('user reads the description under the label', () => {
             const desc = mountRow({ description: '说明文字' }).get('.mt-1');
             expect(desc.classes()).toContain('text-xs');
-            expect(desc.classes()).toContain('text-neutral-500');
+            expect(desc.classes()).toContain('text-text-tertiary');
             expect(desc.text()).toBe('说明文字');
         });
     });

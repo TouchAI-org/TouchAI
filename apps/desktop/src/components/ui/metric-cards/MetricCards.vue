@@ -25,7 +25,7 @@
             <div
                 :data-testid="testIdPrefix && `${testIdPrefix}${card.key}`"
                 :data-value="card.counter?.value"
-                class="flex min-w-0 flex-col gap-1 rounded-control bg-metric-surface/80 px-4 py-3"
+                class="flex min-w-0 flex-col gap-1 rounded-card bg-metric-surface/80 px-4 py-3"
             >
                 <span class="truncate text-xs text-muted-foreground">{{ card.label }}</span>
                 <span

@@ -342,9 +342,9 @@ describe('given the real builtin configuration controls and a settings-only nati
         });
         expect(wrapper!.findAll('input').map((input) => input.element.value)).toEqual([
             'C:/work/project',
-            'C:/work/allowed',
             '120000',
             '20000',
+            'C:/work/allowed',
         ]);
         expect(wrapper!.get('[role="switch"]').attributes('aria-checked')).toBe('false');
     });

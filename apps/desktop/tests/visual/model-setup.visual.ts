@@ -30,11 +30,22 @@ for (const width of [420, 750]) {
                             button.getBoundingClientRect().right <= bounds.right &&
                             button.getBoundingClientRect().left >= bounds.left
                     ),
+                    buttonMetrics: [...element.querySelectorAll('button')].map((button) => ({
+                        height: button.getBoundingClientRect().height,
+                        fontSize: getComputedStyle(button).fontSize,
+                    })),
                 };
             });
             expect(geometry.ratio).toBeCloseTo(0.7, 2);
             expect(geometry.overflow).toBe(false);
             expect(geometry.buttonsContained).toBe(true);
+            if (geometry.buttonMetrics.length > 1) {
+                const [first, ...rest] = geometry.buttonMetrics;
+                for (const sibling of rest) {
+                    expect(Math.abs(sibling.height - first!.height)).toBeLessThanOrEqual(0.5);
+                    expect(sibling.fontSize).toBe(first!.fontSize);
+                }
+            }
             await expect(card.locator('[data-reply-empty] > p').first()).toHaveCSS(
                 'font-size',
                 bubbleFont

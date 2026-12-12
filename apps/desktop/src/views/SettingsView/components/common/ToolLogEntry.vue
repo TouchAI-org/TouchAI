@@ -4,6 +4,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import MotionCollapse from '@components/MotionCollapse.vue';
     import ToolLogContent from '@components/ToolLogContent.vue';
+    import { IconTile } from '@components/ui/icon-tile';
 
     import { formatDateTime } from '@/i18n/format';
     import { formatCompactDuration } from '@/utils/duration';
@@ -32,7 +33,7 @@
 </script>
 
 <template>
-    <article class="overflow-hidden rounded-control border border-border bg-surface-raised">
+    <article class="hairline overflow-hidden rounded-card bg-surface-raised">
         <button
             type="button"
             class="w-full px-5 py-4 text-left transition-colors hover:bg-surface-hover"
@@ -40,14 +41,9 @@
             @click="emit('toggle')"
         >
             <span class="flex min-w-0 flex-wrap items-center gap-2.5" data-testid="tool-log-header">
+                <IconTile :icon="isBash ? 'terminal' : 'tool'" size="xs" tone="subtle" />
                 <span
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-text-tertiary"
-                    aria-hidden="true"
-                >
-                    <AppIcon :name="isBash ? 'terminal' : 'tool'" class="h-4 w-4" />
-                </span>
-                <span
-                    class="min-w-0 text-[14px] font-medium break-words text-text-heading"
+                    class="min-w-0 text-sm font-medium break-words text-text-heading"
                     data-testid="tool-log-name"
                     data-no-i18n="true"
                     translate="no"
@@ -86,7 +82,7 @@
         </button>
 
         <MotionCollapse :open="expanded" lazy>
-            <div class="border-t border-border">
+            <div class="hairline-t">
                 <ToolLogContent
                     :input="input"
                     :output="output"

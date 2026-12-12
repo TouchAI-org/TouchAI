@@ -7,6 +7,7 @@
 
     import AppIcon from '@components/AppIcon.vue';
     import MotionList from '@components/MotionList.vue';
+    import { Button } from '@components/ui/button';
     import { Input } from '@components/ui/input';
     import { toRaw, watch } from 'vue';
 
@@ -118,12 +119,14 @@
             <label class="block text-sm font-medium text-text-primary">
                 {{ title }}
             </label>
-            <button
-                class="text-text-tertiary transition-colors hover:text-text-primary"
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                class="text-text-tertiary enabled:hover:text-text-primary"
                 @click="add"
             >
                 <AppIcon name="plus" class="h-5 w-5" />
-            </button>
+            </Button>
         </div>
         <MotionList v-slot="{ item: row, index }" :items="rows" :item-key="rowKey">
             <div class="flex gap-2">
@@ -131,7 +134,7 @@
                     variant="filled"
                     :model-value="row.key"
                     type="text"
-                    class="w-1/3 px-4 py-2.5 font-mono"
+                    class="w-1/3 font-mono"
                     :placeholder="keyPlaceholder"
                     :data-testid="rowTestId(index)"
                     @input="updateKey(index, ($event.target as HTMLInputElement).value)"
@@ -141,17 +144,19 @@
                     variant="filled"
                     :model-value="row.value"
                     type="text"
-                    class="flex-1 px-4 py-2.5 font-mono"
+                    class="flex-1 font-mono"
                     :placeholder="valuePlaceholder"
                     @input="updateValue(index, ($event.target as HTMLInputElement).value)"
                     @blur="emit('blur')"
                 />
-                <button
-                    class="text-text-tertiary transition-colors hover:text-status-danger"
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    class="self-center text-text-tertiary enabled:hover:text-status-danger"
                     @click="remove(index)"
                 >
                     <AppIcon name="x" class="h-5 w-5" />
-                </button>
+                </Button>
             </div>
         </MotionList>
     </div>

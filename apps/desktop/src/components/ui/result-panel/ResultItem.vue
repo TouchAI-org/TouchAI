@@ -34,16 +34,15 @@
                         :alt="label"
                         :loading="iconFit === 'cover' ? 'lazy' : 'eager'"
                         :decoding="iconFit === 'cover' ? 'async' : 'auto'"
-                        class="rounded-control"
                         :class="[
-                            compact ? 'h-5 w-5' : 'h-8 w-8',
+                            compact ? 'h-5 w-5 rounded-badge' : 'h-8 w-8 rounded-control-sm',
                             iconFit === 'cover' ? 'object-cover' : 'object-contain',
                         ]"
                     />
                     <span
                         v-else
-                        class="hairline rounded-control bg-card-sunken"
-                        :class="compact ? 'h-5 w-5' : 'h-8 w-8'"
+                        class="hairline bg-card-sunken"
+                        :class="compact ? 'h-5 w-5 rounded-badge' : 'h-8 w-8 rounded-control-sm'"
                     ></span>
                 </slot>
             </span>

@@ -37,19 +37,23 @@
     }
 
     const tokenData = computed(() =>
-        (props.composition?.tokens.segments ?? []).map((segment) => ({
-            key: segment.key,
-            label: labelOf(segment.key),
-            value: segment.value,
-        }))
+        (props.composition?.tokens.segments ?? [])
+            .filter((segment) => segment.value > 0)
+            .map((segment) => ({
+                key: segment.key,
+                label: labelOf(segment.key),
+                value: segment.value,
+            }))
     );
 
     const timingData = computed(() =>
-        (props.composition?.timing.segments ?? []).map((segment) => ({
-            key: segment.key,
-            label: labelOf(segment.key),
-            value: segment.value,
-        }))
+        (props.composition?.timing.segments ?? [])
+            .filter((segment) => segment.value > 0)
+            .map((segment) => ({
+                key: segment.key,
+                label: labelOf(segment.key),
+                value: segment.value,
+            }))
     );
 
     /** Keys of estimated segments, marked with a leading ≈ in the legend. */
@@ -58,13 +62,21 @@
             .filter((segment) => segment.estimated)
             .map((segment) => segment.key)
     );
+
+    const showTokens = computed(() => !props.composition || tokenData.value.length > 0);
+    const showTiming = computed(() => !props.composition || timingData.value.length > 0);
 </script>
 
 <template>
     <!-- 两张卡内部已铺满内容，间距要比普通栅格大一些才不会读成一块 -->
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2" data-testid="settings-usage-composition">
+    <div
+        v-if="showTokens || showTiming"
+        class="grid grid-cols-1 gap-6"
+        :class="{ 'xl:grid-cols-2': showTokens && showTiming }"
+        data-testid="settings-usage-composition"
+    >
         <!-- Token 构成 -->
-        <section class="space-y-3">
+        <section v-if="showTokens" class="space-y-3">
             <div class="flex items-baseline justify-between gap-2">
                 <h2 class="settings-section-title">
                     {{ t('settings.usage.composition.tokenTitle') }}
@@ -91,12 +103,6 @@
                         />
                     </div>
                 </div>
-                <div v-else-if="tokenData.length === 0" class="py-10 text-center">
-                    <span class="text-xs text-text-tertiary">
-                        {{ t('settings.usage.composition.empty') }}
-                    </span>
-                </div>
-
                 <DonutChart
                     v-else
                     :data="tokenData"
@@ -110,7 +116,7 @@
         </section>
 
         <!-- 耗时构成 -->
-        <section class="space-y-3">
+        <section v-if="showTiming" class="space-y-3">
             <div class="flex items-baseline justify-between gap-2">
                 <h2 class="settings-section-title">
                     {{ t('settings.usage.composition.timingTitle') }}
@@ -133,12 +139,6 @@
                         />
                     </div>
                 </div>
-                <div v-else-if="timingData.length === 0" class="py-10 text-center">
-                    <span class="text-xs text-text-tertiary">
-                        {{ t('settings.usage.composition.empty') }}
-                    </span>
-                </div>
-
                 <DonutChart
                     v-else
                     :data="timingData"

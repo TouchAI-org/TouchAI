@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import { useScrollFade } from '@composables/useScrollFade';
     import {
         DropdownMenuContent,
         type DropdownMenuContentEmits,
@@ -7,7 +8,7 @@
         useForwardPropsEmits,
     } from 'reka-ui';
     import type { HTMLAttributes } from 'vue';
-    import { computed, mergeProps, useAttrs } from 'vue';
+    import { computed, mergeProps, ref, useAttrs } from 'vue';
 
     import { cn } from '@/lib/utils';
 
@@ -25,6 +26,8 @@
         class: '',
     });
     const emits = defineEmits<DropdownMenuContentEmits>();
+    const listRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(listRef);
 
     const delegatedProps = computed(() => {
         const delegated = { ...props };
@@ -42,16 +45,23 @@
         <DropdownMenuContent
             v-bind="forwardedWithAttrs"
             :data-context-menu-id="props.dataContextMenuId"
-            data-dropdown-list
             :class="
                 cn(
-                    'hairline z-50 min-w-40 rounded-panel bg-popover py-1 text-popover-foreground shadow-popover',
+                    'z-popover flex min-w-40 flex-col overflow-hidden rounded-panel bg-popover py-1 text-popover-foreground shadow-popover',
                     't-dropdown',
                     props.class
                 )
             "
         >
-            <slot />
+            <div
+                ref="listRef"
+                class="min-h-0 overflow-y-auto"
+                data-dropdown-list
+                data-scroll-fade
+                :style="scrollFadeStyle"
+            >
+                <slot />
+            </div>
         </DropdownMenuContent>
     </DropdownMenuPortal>
 </template>

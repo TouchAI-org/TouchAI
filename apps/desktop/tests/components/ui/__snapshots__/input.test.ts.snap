@@ -2,19 +2,17 @@
 
 exports[`user sees an input > user sees the row keep its look > user sees the same default classes as before 1`] = `
 [
-  "[box-shadow:none]",
   "appearance-none",
   "bg-surface-raised",
-  "border",
-  "border-border",
   "disabled:bg-surface-sunken",
   "disabled:cursor-not-allowed",
   "disabled:text-text-tertiary",
   "flex",
   "focus-visible:bg-focus-surface",
-  "focus:[box-shadow:none]",
-  "focus:shadow-none",
+  "focus-visible:inset-shadow-none",
+  "font-serif",
   "h-9",
+  "hairline",
   "outline-none",
   "placeholder:text-text-tertiary",
   "px-3",

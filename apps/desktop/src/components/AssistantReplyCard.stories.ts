@@ -18,8 +18,8 @@ export const ModelSetup: StoryObj = {
         template: `<div class="space-y-4 p-6" data-reply-column>
             <div class="flex justify-end"><p class="rounded-message-bubble bg-message-bubble px-4 py-2 text-reading leading-relaxed" data-bubble-type>帮我整理一下今天的工作</p></div>
             <AssistantReplyCard icon="llm" title="暂无可用模型" description="消息已保留，设置好模型后可以点击继续"><template #actions><Button variant="outline">添加模型</Button></template></AssistantReplyCard>
-            <AssistantReplyCard icon="llm" title="暂无默认模型" description="可以设置默认模型后点击重试或手动选择模型"><template #actions><Button variant="outline">设置默认模型</Button><Button variant="outline-neutral">手动选择模型</Button></template></AssistantReplyCard>
-            <AssistantReplyCard icon="llm" title="已配置模型" description="点击重试，继续刚刚的问题"><template #actions><Button variant="outline-neutral">重试</Button></template></AssistantReplyCard>
+            <AssistantReplyCard icon="llm" title="暂无默认模型" description="可以设置默认模型后点击重试或手动选择模型"><template #actions><Button variant="outline">设置默认模型</Button><Button variant="outline">手动选择模型</Button></template></AssistantReplyCard>
+            <AssistantReplyCard icon="llm" title="已配置模型" description="点击重试，继续刚刚的问题"><template #actions><Button variant="outline">重试</Button></template></AssistantReplyCard>
         </div>`,
     }),
 };

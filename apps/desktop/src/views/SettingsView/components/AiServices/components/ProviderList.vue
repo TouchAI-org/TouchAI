@@ -1,11 +1,11 @@
 ﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
-    import AppIcon from '@components/AppIcon.vue';
-    import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
+    import { ListAddRow } from '@components/ui/list-row';
     import { SearchField } from '@components/ui/search-field';
     import { useItemMotion } from '@composables/useContentMotion';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, ref } from 'vue';
 
     import type { Provider } from '@/app/api/models/administration';
@@ -40,6 +40,8 @@
     const emit = defineEmits<Emits>();
     const vItemMotion = useItemMotion();
     const query = ref('');
+    const listRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(listRef);
     defineExpose({
         clearSearch: () => {
             query.value = '';
@@ -88,7 +90,12 @@
             />
         </div>
 
-        <div class="settings-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
+        <div
+            ref="listRef"
+            class="settings-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4"
+            data-scroll-fade
+            :style="scrollFadeStyle"
+        >
             <p
                 v-if="providers.length && !filteredProviders.length"
                 class="px-2 py-8 text-center text-sm text-text-secondary"
@@ -107,18 +114,11 @@
                 @validation-error="emit('validation-error', $event)"
                 @context-menu="emit('context-menu', provider.id, $event)"
             />
-        </div>
-
-        <div class="settings-side-panel-footer">
-            <Button
-                variant="strong"
-                class="flex w-full items-center justify-center gap-2 break-words whitespace-normal"
+            <ListAddRow
+                :label="t('settings.ai.addProvider.action')"
                 data-testid="settings-add-custom-provider-button"
                 @click="emit('add-custom')"
-            >
-                <AppIcon name="plus" class="h-4 w-4" />
-                {{ t('settings.ai.addProvider.title') }}
-            </Button>
+            />
         </div>
 
         <div

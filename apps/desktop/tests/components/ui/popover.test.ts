@@ -27,7 +27,7 @@ describe('user opens a popover', () => {
         expect(wrapper.get('[data-testid="trigger"]').element.tagName).toBe('BUTTON');
     });
 
-    it('user content 携带既有弹层卡片样式', async () => {
+    it('user given a popover when opening then sees the shared floating surface', async () => {
         mount(
             {
                 components: { Popover, PopoverContent, PopoverTrigger },
@@ -50,10 +50,9 @@ describe('user opens a popover', () => {
 
         const classes = Array.from(content?.classList ?? []);
         for (const expected of [
-            'z-50',
+            'z-popover',
             'overflow-hidden',
             'rounded-panel',
-            'hairline',
             'bg-popover',
             'shadow-popover',
         ]) {

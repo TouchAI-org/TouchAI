@@ -63,7 +63,7 @@ const singleQuestion: AskUserQuestion[] = [
 describe('when the user hovers over the option rows', () => {
     it('user sees a hover highlight appear while the pointer is inside the list', async () => {
         const wrapper = mountQuestions(singleQuestion);
-        const rows = wrapper.get('.ask-rows-extend');
+        const rows = wrapper.get('[role="radiogroup"]');
 
         await rows.trigger('mouseenter');
         await rows.trigger('mousemove', { clientX: 10, clientY: 10 });
@@ -78,7 +78,7 @@ describe('when the user hovers over the option rows', () => {
 
     it('user sees the highlight disappear when the pointer leaves the list', async () => {
         const wrapper = mountQuestions(singleQuestion);
-        const rows = wrapper.get('.ask-rows-extend');
+        const rows = wrapper.get('[role="radiogroup"]');
 
         await rows.trigger('mouseenter');
         await rows.trigger('mousemove', { clientX: 10, clientY: 10 });

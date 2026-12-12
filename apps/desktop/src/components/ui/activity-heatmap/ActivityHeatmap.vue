@@ -291,7 +291,7 @@
 </script>
 
 <template>
-    <figure class="m-0 min-w-0">
+    <figure class="min-w-0">
         <div ref="containerRef" class="relative">
             <svg
                 :viewBox="`0 0 ${naturalWidth} ${naturalHeight}`"

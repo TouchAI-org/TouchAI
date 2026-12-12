@@ -4,7 +4,22 @@ import { getTauriInvokeCalls, interceptTauriInvoke, mockTauriCommand } from '@te
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const alertMock = vi.hoisted(() => ({
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    loading: vi.fn(),
+    undo: vi.fn(),
+    errorFrom: vi.fn(),
+    dismiss: vi.fn(),
+}));
+
+vi.mock('@composables/useAlert', () => ({
+    useAlert: () => alertMock,
+}));
 
 import { setLocale } from '@/i18n';
 import SkillsPanel from '@/views/SettingsView/components/Skills/SkillsPanel.vue';
@@ -23,6 +38,7 @@ async function clickText(text: string) {
 }
 beforeEach(() => {
     setLocale('en-US');
+    alertMock.error.mockClear();
     installSkillCommands([skillFile('alpha'), skillFile('beta', true)]);
 });
 afterEach(() => {
@@ -31,6 +47,20 @@ afterEach(() => {
 });
 
 describe('given local skills are installed', () => {
+    it('user given no installed skills when opening the panel then sees the empty catalog hint instead of a blank column', async () => {
+        installSkillCommands([], []);
+        await open();
+
+        const list = wrapper.get('[data-testid="settings-skills-list"]');
+        expect(list.text()).toContain('No skills yet');
+        expect(list.text()).toContain('Install a skill, then refresh the list.');
+        expect(list.findAll('section')).toHaveLength(0);
+        // The blank column also has to offer a way out of it.
+        expect(list.findAll('button').some((button) => button.text().trim() === 'Retry')).toBe(
+            true
+        );
+    });
+
     it.each([
         ['en-US', 'Global', 'App', 'Built-in'],
         ['zh-CN', '全局', '应用', '内置'],
@@ -285,7 +315,10 @@ describe('given local skills are installed', () => {
         await open();
         await wrapper.get('[data-testid="settings-skills-toggle-disabled"]').trigger('click');
         await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain('Unable to update');
+        expect(alertMock.error).toHaveBeenCalledWith(
+            expect.stringContaining('Unable to update'),
+            4000
+        );
         expect(
             wrapper
                 .get('[data-testid="settings-skills-toggle-disabled"]')
@@ -369,7 +402,10 @@ describe('given local skills are installed', () => {
         await open();
         await wrapper.get('[data-testid="settings-skills-open-directory"]').trigger('click');
         await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain('Unable to open');
+        expect(alertMock.error).toHaveBeenCalledWith(
+            expect.stringContaining('Unable to open'),
+            4000
+        );
         expect(wrapper.get('[data-testid="settings-skills-detail"]').text()).toContain('alpha');
     });
     it('user confirms deletion of the selected folder and sees the next skill', async () => {
@@ -546,7 +582,10 @@ describe('given discovery takes time to finish', () => {
 
         reject(new Error('Denied'));
         await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain('Unable to load skills');
+        expect(alertMock.error).toHaveBeenCalledWith(
+            expect.stringContaining('Unable to load skills'),
+            4000
+        );
         expect(wrapper.find('[role="status"]').exists()).toBe(false);
         expect(
             wrapper.get<HTMLInputElement>('input[aria-label="Search skills"]').element.value

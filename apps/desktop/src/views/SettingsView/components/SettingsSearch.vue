@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { SearchField } from '@components/ui/search-field';
+    import { useScrollFade } from '@composables/useScrollFade';
     import { computed, nextTick, ref, useId, watch } from 'vue';
 
     import { t } from '@/i18n';
@@ -18,6 +19,7 @@
     const activeIndex = ref(0);
     const inputRef = ref<{ focus: () => void } | null>(null);
     const resultsRef = ref<HTMLElement | null>(null);
+    const { scrollFadeStyle } = useScrollFade(resultsRef);
     const privacy = usePrivacyStore();
     const results = computed(() =>
         searchSettings(query.value, privacy.privacyFilterSettings.useLocalModel)
@@ -80,7 +82,7 @@
         :aria-label="t('settings.sidebar.searchPlaceholder')"
         @click="focusInput"
     >
-        <AppIcon name="search" class="h-[17px] w-[17px]" />
+        <AppIcon name="search" class="size-4" />
     </button>
 
     <div
@@ -112,7 +114,7 @@
             <button
                 v-if="query"
                 type="button"
-                class="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-control text-text-tertiary hover:bg-surface-hover hover:text-text-primary"
+                class="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-badge text-text-tertiary hover:bg-surface-hover hover:text-text-primary"
                 :aria-label="t('common.clear')"
                 @click="clearSearch"
             >
@@ -129,6 +131,8 @@
                 :aria-label="t('settings.sidebar.searchResults')"
                 class="settings-scrollbar mt-2 min-h-0 space-y-1 overflow-y-auto p-1"
                 data-scrollbar="hidden"
+                data-scroll-fade
+                :style="scrollFadeStyle"
                 data-testid="settings-search-results"
             >
                 <button

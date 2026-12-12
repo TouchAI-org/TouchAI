@@ -70,16 +70,17 @@
         <Button
             v-if="!isDefault"
             ref="defaultButton"
-            variant="outline-neutral"
+            variant="outline"
+            size="xs"
             :style="guided ? { opacity: 1, pointerEvents: 'auto' } : undefined"
-            class="pointer-events-none mr-1 inline-flex h-7 items-center justify-center px-2 py-0 whitespace-nowrap opacity-0 group-hover/model:pointer-events-auto group-hover/model:opacity-100 group-has-[:focus-visible]/model:pointer-events-auto group-has-[:focus-visible]/model:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+            class="pointer-events-none mr-1 px-2 whitespace-nowrap opacity-0 group-hover/model:pointer-events-auto group-hover/model:opacity-100 group-has-[:focus-visible]/model:pointer-events-auto group-has-[:focus-visible]/model:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
             @click="emit('set-default')"
         >
             {{ t('settings.ai.setDefaultAction') }}
         </Button>
         <Button
             variant="ghost-neutral"
-            class="h-7 w-7 rounded-control"
+            class="h-7 w-7 rounded-control-sm"
             :aria-label="t('common.edit')"
             @click="emit('edit')"
         >
@@ -87,7 +88,7 @@
         </Button>
         <Button
             variant="ghost-neutral"
-            class="h-7 w-7 rounded-control"
+            class="h-7 w-7 rounded-control-sm"
             :aria-label="t('common.delete')"
             @click="emit('delete')"
         >

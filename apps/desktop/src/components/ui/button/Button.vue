@@ -3,88 +3,80 @@
 <script setup lang="ts">
     defineOptions({
         name: 'UiButton',
+        inheritAttrs: false,
     });
 
+    import AppIcon from '@components/AppIcon.vue';
+    import { Tooltip } from '@components/ui/tooltip';
     import { cva, type VariantProps } from 'class-variance-authority';
     import { Primitive, type PrimitiveProps } from 'reka-ui';
     import type { HTMLAttributes } from 'vue';
-    import { computed } from 'vue';
+    import { computed, useAttrs } from 'vue';
 
+    import { t } from '@/i18n';
     import { cn } from '@/lib/utils';
 
     /*
-     * layout 轴存在的理由：
+     * Unified Warm Paper Craft button primitive (DESIGN.md § 4.1, § 5, § 7).
      *
-     * 项目里有三族按钮，它们的「基础类」就不同，不只是颜色不同：
-     *   - default 族（ui/button 既有）：inline-flex / rounded-control / text-sm /
-     *     disabled:pointer-events-none
-     *   - settings 族（原 .settings-button-*）：rounded-control / text-dense /
-     *     px-3.5 py-1.5 / disabled:cursor-not-allowed
-     *   - icon 族（原 .settings-icon-button）：flex h-8 w-8 /
-     *     rounded-control / 无字号 / 无内边距
-     *
-     * 若把它们塞进同一个 base，会产生十几处声明冲突，且 disabled:pointer-events-none
-     * 会让 disabled:cursor-not-allowed 永久失效（光标由指针下方元素决定）。
-     * 因此把「布局与尺寸体系」抽成独立的 layout 轴，与颜色（variant）正交。
-     *
-     * layout 不对外暴露为业务概念：调用点只写 variant，由 resolveLayout 推导。
+     * - Full-family `.t-press` tactile feedback across all button layouts.
+     * - Unified geometry axis: `variant` owns surface/tone, `size` owns height/padding/text
+     *   so sibling action buttons (e.g. `outline` + `strong`/`danger`) always match in size.
+     * - Matte recessed disabled state (warm sunken surface + muted ink, never ghost opacity).
+     * - Zero-jitter `inline-grid` stacking for `loading` and Channel 1 `failed` Retry states
+     *   (240ms dampened horizontal shake + warm charcoal RotateCcw + Retry, zero red fill).
+     * - `icon-xs` keeps its 20px visual box while expanding its hit target to 28x28px.
      */
-    const buttonVariants = cva('outline-none focus-visible:bg-focus-surface', {
+    const buttonVariants = cva('t-press outline-none focus-visible:bg-focus-surface', {
         variants: {
             layout: {
                 default:
-                    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium t-press disabled:pointer-events-none disabled:opacity-50',
-                settings:
-                    'rounded-control px-3.5 py-1.5 text-dense font-medium shadow-none transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                icon: 'flex h-8 w-8 items-center justify-center rounded-control transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                logo: 'relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:opacity-50',
+                    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium disabled:pointer-events-none disabled:cursor-not-allowed',
+                icon: 'flex h-7 w-7 items-center justify-center rounded-control-sm transition-colors disabled:cursor-not-allowed',
+                logo: 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:cursor-not-allowed',
             },
             variant: {
                 primary:
-                    'bg-text-primary text-text-inverse hover:bg-text-heading focus-visible:bg-text-heading focus-visible:underline underline-offset-4',
+                    'bg-text-primary text-text-inverse enabled:hover:bg-text-heading focus-visible:bg-text-heading focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 default:
-                    'bg-control text-control-foreground hover:bg-control-hover focus-visible:bg-control-hover focus-visible:underline underline-offset-4',
-                strong: 'bg-control text-control-foreground hover:bg-control-hover focus-visible:bg-control-hover focus-visible:underline underline-offset-4',
+                    'bg-control text-control-foreground enabled:hover:bg-control-hover focus-visible:bg-control-hover focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
+                strong: 'bg-control text-control-foreground enabled:hover:bg-control-hover focus-visible:bg-control-hover focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 destructive:
-                    'bg-control-danger text-control-foreground hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4',
-                danger: 'bg-control-danger text-control-foreground hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4',
+                    'bg-control-danger text-control-foreground enabled:hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
+                danger: 'bg-control-danger text-control-foreground enabled:hover:bg-control-danger-hover focus-visible:bg-control-danger-hover focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 outline:
-                    'border border-border bg-surface-raised text-text-primary hover:bg-surface-hover',
-                'outline-neutral':
-                    'border border-border bg-surface-raised text-text-primary hover:bg-surface-hover',
-                secondary: 'bg-card text-text-primary hover:bg-card-hover',
-                filter: 'border border-border bg-surface-floating text-text-heading hover:bg-surface-hover aria-pressed:border-border-strong aria-pressed:bg-surface-selected',
-                soft: 'bg-surface-neutral-soft text-text-primary hover:bg-surface-neutral focus-visible:bg-surface-neutral focus-visible:underline underline-offset-4',
-                ghost: 'text-text-secondary hover:bg-surface-hover',
+                    'hairline bg-surface-raised text-text-primary enabled:hover:bg-surface-hover disabled:bg-surface-sunken disabled:text-text-tertiary',
+                secondary:
+                    'bg-card text-text-primary enabled:hover:bg-card-hover disabled:bg-surface-sunken disabled:text-text-tertiary',
+                filter: 'hairline bg-surface-floating text-text-heading enabled:hover:bg-surface-hover aria-pressed:bg-surface-selected disabled:bg-surface-sunken disabled:text-text-tertiary',
+                soft: 'bg-surface-neutral-soft text-text-primary enabled:hover:bg-surface-neutral focus-visible:bg-surface-neutral focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
+                ghost: 'text-text-secondary enabled:hover:bg-surface-hover disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 'ghost-neutral':
-                    'text-text-tertiary hover:bg-surface-hover hover:text-text-primary',
-                chrome: 'text-search-control hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text',
-                logo: 'bg-transparent text-search-control focus-visible:outline-none focus-visible:text-search-text',
+                    'text-text-tertiary enabled:hover:bg-surface-hover enabled:hover:text-text-primary disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
+                chrome: 'text-search-control enabled:hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
+                logo: 'bg-transparent text-search-control focus-visible:outline-none focus-visible:text-search-text disabled:opacity-60',
                 'tag-close':
-                    'shrink-0 cursor-pointer rounded-xs text-text-tertiary hover:bg-surface-hover hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px',
-                link: 'text-link underline-offset-4 hover:text-link-hover hover:underline',
+                    'shrink-0 cursor-pointer rounded-badge text-text-tertiary enabled:hover:bg-surface-hover enabled:hover:text-text-primary focus-visible:text-text-primary [&>svg]:translate-y-px disabled:opacity-60',
+                link: 'text-link underline-offset-4 enabled:hover:text-link-hover enabled:hover:underline disabled:text-text-tertiary disabled:opacity-60',
                 floating:
-                    'hairline rounded-full bg-popover text-text-secondary shadow-floating-control hover:bg-card hover:text-text-primary focus-visible:text-text-primary',
+                    'rounded-full bg-popover text-text-secondary shadow-floating-control enabled:hover:bg-card enabled:hover:text-text-primary focus-visible:text-text-primary disabled:bg-surface-sunken disabled:text-text-tertiary',
             },
             size: {
-                default: 'h-9 px-4 py-2',
-                xs: 'h-7 rounded-control px-1.5 text-dense',
-                sm: 'h-8 rounded-control px-3 text-xs',
-                lg: 'h-10 rounded-control px-8',
-                pill: 'h-8 rounded-full px-3',
-                icon: 'h-9 w-9',
-                'icon-sm': 'h-7 w-7',
-                'icon-xs': 'size-5',
-                'icon-md': 'h-8 w-8',
+                default: 'h-8 rounded-control-sm px-3 text-xs',
+                xs: 'h-7 rounded-control-sm px-1.5 text-dense',
+                sm: 'h-7 rounded-control-sm px-2 text-dense',
+                lg: 'h-9 rounded-control px-6',
+                pill: 'h-7 rounded-control-sm px-2.5',
+                icon: 'h-8 w-8 rounded-control-sm',
+                'icon-sm': 'h-7 w-7 rounded-control-sm',
+                'icon-xs': 't-hit-expand size-5 rounded-badge',
+                'icon-md': 'h-7 w-7 rounded-control-sm',
             },
         },
+        compoundVariants: [{ variant: 'floating', class: 'rounded-full' }],
         defaultVariants: {
             layout: 'default',
             variant: 'default',
-            // 故意不设 size 默认值：settings 族的尺寸已写在 layout 里，
-            // 若在此回填 'default'，cva 会加上 h-9 px-4 py-2，与 layout 的
-            // px-3.5 py-1.5 产生非同类属性冲突（h-9 与 py-1.5 同时生效）。
-            // 由 resolvedClass 按 layout 决定是否传入 size。
         },
     });
 
@@ -92,18 +84,10 @@
     type ButtonVariant = NonNullable<ButtonVariants['variant']>;
     type ButtonSize = NonNullable<ButtonVariants['size']>;
 
-    /**
-     * 从 variant 推导 layout。settings 族与 icon 族的尺寸自带在 layout 内，
-     * 不参与 size 轴，因此 size 对它们无意义。
-     */
-    const SETTINGS_VARIANTS = new Set<ButtonVariant>(['strong', 'outline-neutral', 'danger']);
     const ICON_VARIANTS = new Set<ButtonVariant>(['ghost-neutral']);
 
     const resolveLayout = (variant: ButtonVariant): ButtonVariants['layout'] => {
         if (variant === 'logo') return 'logo';
-        if (SETTINGS_VARIANTS.has(variant)) {
-            return 'settings';
-        }
         if (ICON_VARIANTS.has(variant)) {
             return 'icon';
         }
@@ -113,23 +97,54 @@
     interface Props extends PrimitiveProps {
         variant?: ButtonVariant;
         size?: ButtonSize;
+        /** In-place zero-jitter loading spinner state. */
+        loading?: boolean;
+        /** Channel 1 Option A failed state: 240ms dampened shake + warm charcoal Retry (no red fill). */
+        failed?: boolean;
+        /** Optional short label shown in Channel 1 failed state (defaults to i18n common.retry). */
+        retryLabel?: string;
+        /** Optional concise reason shown in a matte Warm Paper tooltip when failed. */
+        errorHint?: string;
+        disabled?: boolean;
         class?: HTMLAttributes['class'];
     }
 
     const props = withDefaults(defineProps<Props>(), {
         as: 'button',
         variant: 'default',
-        // size 不设默认值，原因见 defaultVariants 处的注释
+        size: undefined,
+        loading: undefined,
+        failed: undefined,
+        retryLabel: undefined,
+        errorHint: undefined,
+        disabled: undefined,
         class: '',
     });
+
+    const attrs = useAttrs();
+    const isStateful = computed(() => props.loading !== undefined || props.failed !== undefined);
+    const isLoading = computed(() => props.loading === true);
+    const isFailed = computed(() => props.failed === true && !isLoading.value);
+    const resolvedDisabled = computed(() => props.disabled || isLoading.value || undefined);
+    const resolvedAriaBusy = computed(() =>
+        props.loading !== undefined
+            ? isLoading.value || undefined
+            : (attrs['aria-busy'] as boolean | 'true' | 'false' | undefined)
+    );
+    const dataState = computed(() =>
+        isLoading.value ? 'loading' : isFailed.value ? 'failed' : undefined
+    );
+
     const delegatedProps = computed(() => {
         const delegated = { ...props } as Record<string, unknown>;
         delete delegated.class;
         delete delegated.variant;
         delete delegated.size;
-        // 原生 <button> 在表单内默认是 submit。本项目当前没有 <form>，
-        // 但迁移时原调用点多写有 type="button"，保持该语义以免将来引入表单时
-        // 意外提交。调用点显式传 type 时以调用点为准。
+        delete delegated.loading;
+        delete delegated.failed;
+        delete delegated.retryLabel;
+        delete delegated.errorHint;
+        delete delegated.disabled;
         if (delegated.as === 'button' && delegated.type === undefined) {
             delegated.type = 'button';
         }
@@ -143,18 +158,80 @@
             buttonVariants({
                 layout,
                 variant: props.variant,
-                // settings / icon 族的尺寸已包含在 layout 内，传 size 会与之冲突。
-                // default 族未传 size 时显式回落为 'default'，保证现有调用点
-                // （它们不传 size）仍然输出 h-9 px-4 py-2。
                 size: layout === 'default' ? (props.size ?? 'default') : undefined,
             }),
+            isFailed.value && 't-shake-damp',
             props.class
         );
     });
 </script>
 
 <template>
-    <Primitive v-bind="delegatedProps" data-focus-managed :class="resolvedClass">
-        <slot />
+    <Tooltip v-if="isFailed && errorHint" as-child :text="errorHint">
+        <Primitive
+            v-bind="{ ...attrs, ...delegatedProps }"
+            data-focus-managed
+            :data-action-state="dataState"
+            :aria-busy="resolvedAriaBusy"
+            :disabled="resolvedDisabled"
+            :class="resolvedClass"
+        >
+            <span v-if="isStateful" class="t-stack-grid">
+                <span
+                    class="t-stack-cell inline-flex items-center justify-center gap-2"
+                    :class="{ invisible: isLoading || isFailed }"
+                >
+                    <slot />
+                </span>
+                <span
+                    v-if="isFailed"
+                    class="t-stack-cell inline-flex items-center justify-center gap-1.5"
+                >
+                    <AppIcon name="rotate-ccw" class="size-3.5 shrink-0" />
+                    <span>{{ retryLabel || t('common.retry') }}</span>
+                </span>
+                <span
+                    v-if="isLoading"
+                    class="t-stack-cell inline-flex items-center justify-center"
+                    aria-hidden="true"
+                >
+                    <AppIcon name="loader" class="size-3.5 animate-spin" />
+                </span>
+            </span>
+            <slot v-else />
+        </Primitive>
+    </Tooltip>
+    <Primitive
+        v-else
+        v-bind="{ ...attrs, ...delegatedProps }"
+        data-focus-managed
+        :data-action-state="dataState"
+        :aria-busy="resolvedAriaBusy"
+        :disabled="resolvedDisabled"
+        :class="resolvedClass"
+    >
+        <span v-if="isStateful" class="t-stack-grid">
+            <span
+                class="t-stack-cell inline-flex items-center justify-center gap-2"
+                :class="{ invisible: isLoading || isFailed }"
+            >
+                <slot />
+            </span>
+            <span
+                v-if="isFailed"
+                class="t-stack-cell inline-flex items-center justify-center gap-1.5"
+            >
+                <AppIcon name="rotate-ccw" class="size-3.5 shrink-0" />
+                <span>{{ retryLabel || t('common.retry') }}</span>
+            </span>
+            <span
+                v-if="isLoading"
+                class="t-stack-cell inline-flex items-center justify-center"
+                aria-hidden="true"
+            >
+                <AppIcon name="loader" class="size-3.5 animate-spin" />
+            </span>
+        </span>
+        <slot v-else />
     </Primitive>
 </template>

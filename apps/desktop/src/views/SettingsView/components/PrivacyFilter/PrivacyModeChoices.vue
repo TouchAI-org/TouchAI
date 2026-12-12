@@ -1,5 +1,8 @@
+<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+
 <script setup lang="ts">
-    import { RadioGroupItem, RadioGroupRoot } from 'reka-ui';
+    import { VisualChoiceGroup } from '@components/ui/visual-choice-group';
+    import { computed } from 'vue';
 
     import modelScene from '@/assets/privacy/model.svg';
     import rulesScene from '@/assets/privacy/rules.svg';
@@ -7,39 +10,29 @@
 
     const mode = defineModel<'model' | 'rules'>({ required: true });
     defineProps<{ disabled: boolean }>();
-    const options = [
-        { value: 'model', image: modelScene },
-        { value: 'rules', image: rulesScene },
-    ] as const;
+
+    const options = computed(() => [
+        {
+            value: 'model' as const,
+            image: modelScene,
+            label: t('settings.privacyFilter.mode.model'),
+            testId: 'privacy-filter-mode-model',
+        },
+        {
+            value: 'rules' as const,
+            image: rulesScene,
+            label: t('settings.privacyFilter.mode.rules'),
+            testId: 'privacy-filter-mode-rules',
+        },
+    ]);
 </script>
 
 <template>
-    <RadioGroupRoot
+    <VisualChoiceGroup
         v-model="mode"
-        orientation="horizontal"
+        :options="options"
         :disabled="disabled"
         :aria-label="t('settings.privacyFilter.mode.label')"
-        class="flex flex-wrap items-center justify-end gap-2"
-    >
-        <RadioGroupItem
-            v-for="option in options"
-            :key="option.value"
-            data-focus-managed
-            :value="option.value"
-            :aria-label="t(`settings.privacyFilter.mode.${option.value}`)"
-            :data-testid="`privacy-filter-mode-${option.value}`"
-            class="group relative flex w-40 flex-col items-center gap-1.5 rounded-control border border-border bg-surface-floating p-1.5 text-center text-xs leading-5 text-text-secondary transition-colors focus-visible:bg-surface-hover focus-visible:underline focus-visible:underline-offset-4 enabled:cursor-pointer enabled:hover:border-border-strong enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50 aria-checked:bg-metric-card aria-checked:font-bold aria-checked:text-text-primary"
-        >
-            <span class="block w-full rounded-xs border border-border bg-surface-floating p-1">
-                <img
-                    :src="option.image"
-                    alt=""
-                    width="160"
-                    height="120"
-                    class="block h-auto w-full rounded-xs"
-                />
-            </span>
-            <span>{{ t(`settings.privacyFilter.mode.${option.value}`) }}</span>
-        </RadioGroupItem>
-    </RadioGroupRoot>
+        class="w-full"
+    />
 </template>

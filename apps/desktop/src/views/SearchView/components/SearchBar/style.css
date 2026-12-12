@@ -88,7 +88,7 @@
 :deep([data-search-tag]) {
     display: inline-block;
     box-sizing: border-box;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-badge);
     font-size: 0.75rem;
     font-family: var(--font-serif);
     line-height: 1.5rem;
@@ -112,12 +112,15 @@
 }
 
 :deep([data-search-tag-kind='model']) {
-    /* A positioned atom paints its background over the native caret at its edge. */
+    /* Blink paints the caret at an atom's border-box edge and ignores margin-right,
+     * so transparent padding-right inside the wrapper keeps the caret and text clear
+     * of the visible badge pill. */
     display: inline-flex;
     align-items: center;
     height: var(--search-input-line-height);
     max-width: 100%;
-    margin-right: var(--spacing);
+    margin-right: 0;
+    padding-right: calc(var(--spacing) * 1.5);
     border-radius: 0;
     background: transparent;
     box-shadow: none;
@@ -126,7 +129,7 @@
 :deep([data-search-tag-kind='skill']) {
     display: inline;
     margin-right: 0;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-badge);
     font-size: var(--text-base);
     line-height: inherit;
     vertical-align: baseline;

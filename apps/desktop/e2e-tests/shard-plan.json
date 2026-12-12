@@ -10,7 +10,8 @@
                 "window-size.e2e.js",
                 "prompt-compose.e2e.js",
                 "path-reference.e2e.js",
-                "settings-smoke.e2e.js"
+                "settings-smoke.e2e.js",
+                "settings-list-actions.e2e.js"
             ],
             "isolated": ["agent-core.e2e.js"]
         },

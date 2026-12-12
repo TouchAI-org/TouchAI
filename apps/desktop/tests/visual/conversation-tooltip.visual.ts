@@ -59,8 +59,13 @@ for (const width of [420, 750]) {
         const underlineThickness = await trigger.evaluate((element) =>
             Number.parseFloat(getComputedStyle(element).textDecorationThickness)
         );
+        const hairlineWidth = await page.evaluate(() =>
+            Number.parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue('--stroke-hairline')
+            )
+        );
         expect(underlineThickness).toBeGreaterThan(0);
-        expect(underlineThickness).toBeLessThan(1);
+        expect(underlineThickness).toBeCloseTo(hairlineWidth, 2);
         async function restoreReadingPosition() {
             await viewport.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
             await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);

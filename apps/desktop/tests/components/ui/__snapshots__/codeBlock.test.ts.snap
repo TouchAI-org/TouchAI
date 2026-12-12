@@ -3,7 +3,6 @@
 exports[`user sees a code area inside a tool card > user sees one full-width code surface 1`] = `
 [
   "bg-card",
-  "border-code-border",
   "code-block",
   "hairline",
   "min-w-0",

@@ -29,6 +29,20 @@ for (const width of [420, 750]) {
                 const stroke = getComputedStyle(element, '::after');
                 const colors = stroke.boxShadow.match(/rgba?\([^)]+\)/)?.[0] ?? '';
                 const [r = 0, g = 0, b = 0, a = 1] = colors.match(/[\d.]+/g)?.map(Number) ?? [];
+                /*
+                 * The expected values are read back from the tokens the component uses, not
+                 * hard-coded: Layer A already pins the token values (contrast, whisper shadow
+                 * ceiling), so this spec only has to prove the window still uses them.
+                 */
+                const probe = document.createElement('span');
+                probe.style.cssText = 'position:absolute;visibility:hidden';
+                document.body.appendChild(probe);
+                probe.style.boxShadow = '0 0 0 var(--stroke-hairline) var(--color-hairline)';
+                const expectedEdge =
+                    getComputedStyle(probe).boxShadow.match(/rgba?\([^)]+\)/)?.[0] ?? '';
+                probe.style.boxShadow = 'var(--shadow-main-window-ambient)';
+                const expectedShadow = getComputedStyle(probe).boxShadow;
+                probe.remove();
                 return {
                     width: element.getBoundingClientRect().width,
                     height: element.getBoundingClientRect().height,
@@ -37,10 +51,12 @@ for (const width of [420, 750]) {
                     fill: style.backgroundColor,
                     edgeContrast: Math.max((247 - r) * a, (246 - g) * a, (242 - b) * a),
                     edgeColor: colors,
+                    expectedEdge,
                     rim: rim.backgroundImage,
                     rimPointerEvents: rim.pointerEvents,
                     rimContent: rim.content,
                     shadow: style.boxShadow,
+                    expectedShadow,
                     cornerShape: style.getPropertyValue('corner-shape'),
                 };
             });
@@ -80,13 +96,9 @@ for (const width of [420, 750]) {
             expect.soft(appearance.edgeColor).not.toBe('');
             expect.soft(appearance.edgeContrast).toBeGreaterThan(5);
             expect.soft(appearance.edgeContrast).toBeLessThan(30);
-            expect.soft(appearance.edgeColor).toBe('rgb(226, 225, 222)');
+            expect.soft(appearance.edgeColor).toBe(appearance.expectedEdge);
             expect.soft(appearance.rimContent).toBe('none');
-            expect
-                .soft(appearance.shadow)
-                .toBe(
-                    'rgba(30, 25, 20, 0.05) 0px 1px 2px 0px, rgba(30, 25, 20, 0.1) 0px 18px 50px 0px'
-                );
+            expect.soft(appearance.shadow).toBe(appearance.expectedShadow);
 
             const conversation = page.locator('section').nth(3).locator(':scope > div');
             await conversation.evaluate((element, width) => {

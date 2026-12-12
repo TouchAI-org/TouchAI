@@ -30,21 +30,21 @@ export const Comparison: StoryObj = {
                                     <span>Bash</span><span class="text-text-tertiary">19:47</span>
                                 </div>
                                 <div class="flex justify-center py-2">
-                                    <Button variant="outline-neutral">{{ t('common.loadMore') }}</Button>
+                                    <Button variant="outline">{{ t('common.loadMore') }}</Button>
                                 </div>
                             </section>
                             <section class="space-y-3 border-t border-border-subtle pt-4">
                                 <h3 class="text-sm text-text-secondary">隐私保护记录</h3>
                                 <div class="rounded-card border border-border-subtle p-3 text-sm text-text-secondary">保护 3 条</div>
                                 <div class="flex justify-center py-2">
-                                    <Button :variant="proposed ? 'outline-neutral' : 'ghost'" size="sm">{{ t('settings.privacyFilter.records.more') }}</Button>
+                                    <Button :variant="proposed ? 'outline' : 'ghost'" size="sm">{{ t('settings.privacyFilter.records.more') }}</Button>
                                 </div>
                             </section>
                             <section class="space-y-3 border-t border-border-subtle pt-4">
                                 <h3 class="text-sm text-text-secondary">存储项目列表</h3>
                                 <div class="flex items-center justify-between text-sm text-text-secondary"><span>会话记录</span><span>12 KB</span></div>
                                 <div class="flex h-12 items-center justify-center">
-                                    <Button v-if="proposed" variant="outline-neutral">{{ t('settings.storage.items.more') }}</Button>
+                                    <Button v-if="proposed" variant="outline">{{ t('settings.storage.items.more') }}</Button>
                                     <Button v-else variant="link" size="sm" class="h-auto px-3 py-0 text-caption font-normal text-muted-foreground">{{ t('settings.storage.items.more') }}</Button>
                                 </div>
                             </section>

@@ -259,7 +259,7 @@
 </script>
 
 <template>
-    <figure class="m-0 min-w-0">
+    <figure class="min-w-0">
         <div
             v-if="showLegend"
             class="mb-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5"
@@ -455,7 +455,7 @@
                     </div>
                     <div
                         v-if="visible.length > 1"
-                        class="mt-1 flex items-center justify-between gap-2 border-t border-hairline pt-1 text-caption"
+                        class="hairline-t mt-1 flex items-center justify-between gap-2 pt-1 text-caption"
                     >
                         <span class="text-text-tertiary">
                             {{ t('settings.usage.chart.total') }}

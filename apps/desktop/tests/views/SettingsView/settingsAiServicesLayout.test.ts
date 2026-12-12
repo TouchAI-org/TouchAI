@@ -1,3 +1,4 @@
+import RefreshButton from '@components/ui/button/RefreshButton.vue';
 import { emit } from '@tauri-apps/api/event';
 import { network } from '@tests/utils/agentWindow';
 import { deferred, installProductAnalytics } from '@tests/utils/productAnalytics';
@@ -11,6 +12,7 @@ import { toast } from 'vue-sonner';
 import { getProviderDriverDefinition } from '@/app/api/models/catalog';
 import { AppEvent } from '@/app/api/settings/events';
 import { setLocale, t } from '@/i18n';
+import { formatMessageTime } from '@/i18n/format';
 import AiServicesSection from '@/views/SettingsView/components/AiServices/index.vue';
 
 let fixture: Awaited<ReturnType<typeof createSettingsPanelFixture>>;
@@ -201,6 +203,21 @@ describe('given the real AI settings panel connected to production main', () => 
         expect(wrapper.findAll('[data-settings-search-target="model-database"]')).toHaveLength(1);
         expect(wrapper.find('section[data-settings-search-target="model-database"]').exists()).toBe(
             false
+        );
+    });
+
+    it('user given a model catalog updated yesterday when hovering the refresh button then sees the action and semantic last updated time', async () => {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        yesterday.setHours(8, 10, 0, 0);
+        fixture.database
+            .prepare('INSERT INTO statistics (key, value) VALUES (?, ?)')
+            .run('model_metadata_last_updated_at', yesterday.toISOString());
+
+        const wrapper = await panel();
+        const refreshButton = wrapper.findComponent(RefreshButton);
+        expect(refreshButton.props('hint')).toBe(
+            `更新模型资料库（上次更新：${formatMessageTime(yesterday, new Date(), 'zh-CN')}）`
         );
     });
 
