@@ -794,7 +794,7 @@
     .history-session-status-spinner {
         height: calc(var(--spacing) * 2.75);
         width: calc(var(--spacing) * 2.75);
-        border: calc(var(--stroke-hairline) * 1.5) solid var(--color-status-running);
+        border: calc(var(--stroke-css-pixel) * 1.5) solid var(--color-status-running);
         border-right-color: transparent;
         border-radius: var(--radius-full);
         animation: t-spin-smooth var(--motion-spinner-cycle) var(--ease-linear) infinite;

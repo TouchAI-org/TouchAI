@@ -61,7 +61,7 @@
                  * Quiet: tint the ink on hover without painting a surface, for inline and
                  * icon-only affordances inside a row that already owns its hover treatment.
                  */
-                quiet: 'bg-transparent text-text-secondary enabled:hover:bg-transparent enabled:hover:text-text-primary focus-visible:bg-focus-surface disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
+                quiet: 'bg-transparent text-text-secondary enabled:hover:text-text-primary focus-visible:bg-focus-surface disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 'ghost-neutral':
                     'text-text-tertiary enabled:hover:bg-surface-hover enabled:hover:text-text-primary disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 chrome: 'text-search-control enabled:hover:bg-surface-hover aria-expanded:bg-surface-active aria-expanded:text-search-text aria-pressed:bg-surface-active aria-pressed:text-search-text focus-visible:outline-none focus-visible:bg-shortcut-surface focus-visible:text-search-text disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
