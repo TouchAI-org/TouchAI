@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite';
+﻿import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { provide, ref } from 'vue';
 
 import type { Provider } from '@/app/api/models/administration';
@@ -12,7 +12,7 @@ import { type SettingsWindowApi, settingsWindowApiKey } from '@/app/api/windows/
 import anysearch from '@/assets/logos/providers/anysearch.png';
 import semanticScholar from '@/assets/logos/providers/semantic-scholar.png';
 import CustomSelect from '@/components/CustomSelect.vue';
-import SearchableSelect from '@/components/SearchableSelect.vue';
+import SearchableSelect from '@/components/ui/searchable-select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { setLocale } from '@/i18n';
 import ProviderFormDialog from '@/views/SettingsView/components/AiServices/components/ProviderFormDialog.vue';

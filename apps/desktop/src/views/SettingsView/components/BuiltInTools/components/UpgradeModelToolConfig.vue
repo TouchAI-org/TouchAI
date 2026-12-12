@@ -1,11 +1,11 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
-    import SearchableSelect from '@components/SearchableSelect.vue';
+    import SearchableSelect from '@components/ui/searchable-select';
     import { Button } from '@components/ui/button';
     import { DragHandle } from '@components/ui/drag-handle';
     import { useMotion } from '@composables/useMotion';
