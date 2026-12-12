@@ -207,11 +207,15 @@ function createMeasuredElement(height: number) {
 function createAnimatedCard(height: number) {
     const measured = createMeasuredElement(height);
     const animations: { finish: () => void; cancel: ReturnType<typeof vi.fn> }[] = [];
-    measured.element.animate = vi.fn(() => {
+    measured.element.animate = vi.fn((keyframes: Keyframe[]) => {
+        const targetHeight = Number.parseFloat(String(keyframes[1]?.height ?? ''));
         let finish: () => void = () => undefined;
         let rejectAnimation: (error: Error) => void = () => undefined;
         const finished = new Promise<Animation>((resolve, reject) => {
-            finish = () => resolve(animation);
+            finish = () => {
+                if (Number.isFinite(targetHeight)) measured.setHeight(targetHeight);
+                resolve(animation);
+            };
             rejectAnimation = reject;
         });
         const cancel = vi.fn(() => rejectAnimation(new DOMException('Cancelled', 'AbortError')));
@@ -1075,6 +1079,67 @@ describe('useSearchWindowResize', () => {
         mounted.unmount();
     });
 
+    it('user given stale compact native height when the card is expanded then collapses the rendered card to idle', async () => {
+        const card = createAnimatedCard(60);
+        const { mounted } = await mount({ card: ref(card.element) });
+        await flushLifecycle();
+        await mounted.result.playSessionExpandAnimation(290);
+        card.animations[0]!.finish();
+        await flushLifecycle();
+        card.setHeight(290);
+
+        nativeMock.window.getSearchWindowState.mockResolvedValue(
+            createWindowState({ currentHeight: 60 })
+        );
+        await mounted.result.syncWindowState();
+        nativeMock.window.commitSearchPanelResize.mockClear();
+
+        const collapse = mounted.result.collapseSessionToIdle();
+        await flushLifecycle();
+
+        expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledWith(
+            expect.objectContaining({ to: { width: 750, height: 60 } })
+        );
+        card.animations[1]!.finish();
+        await collapse;
+        expect(mounted.result.currentHeight.value).toBe(60);
+        mounted.unmount();
+    });
+
+    it('user closing a conversation then delayed measurements stay folded until idle reset settles', async () => {
+        const card = createAnimatedCard(60);
+        const { mounted, target } = await mount({ card: ref(card.element) });
+        await flushLifecycle();
+        await mounted.result.playSessionExpandAnimation(290);
+        card.animations[0]!.finish();
+        await flushLifecycle();
+        card.setHeight(290);
+        nativeMock.window.commitSearchPanelResize.mockClear();
+
+        const collapse = mounted.result.collapseSessionToIdle();
+        await flushLifecycle();
+        const commitsBeforeMeasurement =
+            nativeMock.window.commitSearchPanelResize.mock.calls.length;
+
+        const staleContent = createMeasuredElement(290);
+        target.value = staleContent.element;
+        await flushLifecycle();
+        mounted.result.scheduleMeasurement(staleContent.element);
+        await advanceMeasurementTimers();
+
+        expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledTimes(
+            commitsBeforeMeasurement
+        );
+        card.animations[card.animations.length - 1]!.finish();
+        await collapse;
+        await advanceMeasurementTimers();
+        expect(nativeMock.window.commitSearchPanelResize).toHaveBeenCalledTimes(
+            commitsBeforeMeasurement
+        );
+        expect(mounted.result.currentHeight.value).toBe(60);
+        mounted.unmount();
+    });
+
     it('user waits for the growing window to reach its cap before finished output can fold', async () => {
         const card = createAnimatedCard(60);
         const { mounted } = await mount({ card: ref(card.element), sessionCount: ref(2) });
@@ -1724,14 +1789,57 @@ describe('useSearchWindowResize', () => {
         const { mounted } = await mount();
         await flushLifecycle();
         await mounted.result.toggleMaximize();
-        nativeMock.window.resetSearchWindowBounds.mockRejectedValueOnce(new Error('Host failed'));
+        nativeMock.window.resetSearchWindowBounds.mockClear();
+        nativeMock.window.resetSearchWindowBounds.mockRejectedValue(new Error('Host failed'));
 
         await mounted.result.resetSearchWindowBounds();
 
         expect(mounted.result.effectiveWindowMaximized.value).toBe(true);
+        expect(nativeMock.window.resetSearchWindowBounds).toHaveBeenCalledTimes(2);
         await mounted.result.toggleMaximize();
         expect(mounted.result.effectiveWindowMaximized.value).toBe(false);
         mounted.unmount();
+    });
+
+    it('user recovers when the first idle bounds reset is interrupted', async () => {
+        const { mounted } = await mount();
+        await flushLifecycle();
+        await mounted.result.playSessionExpandAnimation(290);
+        nativeMock.window.resetSearchWindowBounds.mockClear();
+        nativeMock.window.resetSearchWindowBounds.mockRejectedValueOnce(new Error('Host failed'));
+
+        expect(await mounted.result.resetSearchWindowBounds()).toBe(true);
+
+        expect(nativeMock.window.resetSearchWindowBounds).toHaveBeenCalledTimes(2);
+        expect(mounted.result.cardHeight.value).toBe(60);
+        mounted.unmount();
+    });
+
+    it('user given a delayed idle reset when dragging the panel then keeps the newer position', async () => {
+        const { mounted } = await mount();
+        await flushLifecycle();
+        let acknowledge!: () => void;
+        nativeMock.window.resetSearchWindowBounds.mockClear();
+        nativeMock.window.resetSearchWindowBounds.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (acknowledge = resolve))
+        );
+
+        try {
+            const reset = mounted.result.resetSearchWindowBounds();
+            await flushLifecycle();
+            await mounted.result.beginPanelDrag();
+            mounted.result.movePanelDrag(0, 150);
+            const draggedStyle = { ...mounted.result.panelStyle.value };
+            acknowledge();
+
+            expect(await reset).toBe(false);
+            expect(mounted.result.panelStyle.value).toEqual(draggedStyle);
+            expect(nativeMock.window.resetSearchWindowBounds).toHaveBeenCalledOnce();
+            await mounted.result.endPanelDrag(false);
+            expect(mounted.result.panelStyle.value).toEqual(draggedStyle);
+        } finally {
+            mounted.unmount();
+        }
     });
 
     it.each([60, 290])(
