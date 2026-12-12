@@ -39,6 +39,22 @@ export const Variants: Story = {
                     <Button variant="outline">Outline neutral</Button>
                     <Button variant="ghost-neutral">Ghost neutral</Button>
                 </div>
+                <div class="w-64">
+                    <Button variant="picker" layout="bare" aria-pressed="true">
+                        Model selection row
+                    </Button>
+                </div>
+                <div class="flex w-64 items-center gap-1">
+                    <Button variant="slider-step" layout="bare" aria-pressed="true">
+                        Low
+                    </Button>
+                    <Button variant="slider-step" layout="bare">
+                        Medium
+                    </Button>
+                    <Button variant="slider-step" layout="bare">
+                        High
+                    </Button>
+                </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <Button size="sm">Small</Button>
                     <Button size="lg">Large</Button>

@@ -5,6 +5,9 @@ import { setLocale } from '@/i18n';
 import ModelDropdownPopup from '@/views/SearchView/components/ModelDropdownPopup/index.vue';
 import type { ModelDropdownData } from '@/views/SearchView/types';
 
+const alertError = vi.hoisted(() => vi.fn());
+vi.mock('@/composables/useAlert', () => ({ useAlert: () => ({ error: alertError }) }));
+
 const data = {
     activeModelId: 'gpt-6',
     activeProviderId: 1,
@@ -86,6 +89,7 @@ function renderPicker(onModelSelect = vi.fn().mockResolvedValue(undefined)) {
 
 beforeEach(() => {
     setLocale('en-US');
+    alertError.mockClear();
     Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
@@ -114,26 +118,39 @@ describe('given models from two providers and different reasoning capabilities',
         );
     });
 
-    it('user uses the provider logo column as a list index without filtering', async () => {
+    it('user switches providers and sees only that provider’s models', async () => {
         const { wrapper } = renderPicker();
 
         expect(wrapper.get('nav').findAll('button')).toHaveLength(3);
         await wrapper.get('button[aria-label="Anthropic"]').trigger('click');
-        expect(wrapper.findAll('[role="option"]')).toHaveLength(3);
-        expect(wrapper.get('[data-model-id="20"]').attributes('data-highlighted')).toBe('true');
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(2);
+        expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
+    });
+
+    it('user changes providers with arrow keys and keeps the provider selection focused', async () => {
+        const { wrapper } = renderPicker();
+        const firstProvider = wrapper.get('[data-provider-index="1"]');
+        (firstProvider.element as HTMLElement).focus();
+
+        await firstProvider.trigger('keydown', { key: 'ArrowDown' });
+        await flushPromises();
+
+        expect(document.activeElement?.getAttribute('data-provider-index')).toBe('2');
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(2);
+        expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
     });
 
     it('user sorts the visible models by name, vendor, or provider and reverses the direction', async () => {
         const { wrapper } = renderPicker();
         const optionNames = () =>
             wrapper
-                .findAll('[role="option"]')
+                .findAll('[data-model-id]')
                 .map((row) => row.attributes('title')!.split(' · ')[0]);
 
         await openSortMenu(wrapper);
         await clickSortItem(wrapper, '[data-sort-field="name"]');
         expect(optionNames()).toEqual(['Claude Sonnet', 'GPT-6', 'Plain model']);
-        expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('20');
+        expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('10');
 
         await openSortMenu(wrapper);
         await clickSortItem(wrapper, '[data-sort-field="provider"]');
@@ -143,6 +160,30 @@ describe('given models from two providers and different reasoning capabilities',
         await clickSortItem(wrapper, '[data-sort-direction="true"]');
         expect(optionNames()).toEqual(['GPT-6', 'Plain model', 'Claude Sonnet']);
         expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('10');
+    });
+
+    it('user opens sorting and applies a model order using only the keyboard', async () => {
+        const { wrapper } = renderPicker();
+        const trigger = wrapper.get('[data-sort-trigger]');
+        (trigger.element as HTMLElement).focus();
+
+        await trigger.trigger('keydown', { key: 'ArrowDown' });
+        await flushPromises();
+
+        const nameOption = document.querySelector<HTMLElement>('[data-sort-field="name"]');
+        expect(nameOption).not.toBeNull();
+        expect(document.activeElement?.getAttribute('data-sort-field')).toBe('name');
+        await nameOption!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        );
+        await flushPromises();
+
+        expect(
+            wrapper
+                .findAll('[data-model-id]')
+                .map((row) => row.attributes('title')!.split(' · ')[0])
+        ).toEqual(['Claude Sonnet', 'GPT-6', 'Plain model']);
+        expect(trigger.attributes('aria-expanded')).toBe('false');
     });
 
     it('user chooses a visible model with its displayed numeric shortcut', async () => {
@@ -157,26 +198,29 @@ describe('given models from two providers and different reasoning capabilities',
 
     it('user sees only supported depths and commits the highlighted model with a chosen depth', async () => {
         const { wrapper, onModelSelect } = renderPicker();
-        await wrapper.findAll('[role="option"]')[1]!.trigger('pointermove', {
+        await wrapper.get('[data-model-id="20"]').trigger('pointermove', {
             clientX: 50,
             clientY: 100,
         });
+        expect(
+            wrapper.get('[data-reasoning-slider] [role="slider"]').attributes('aria-valuetext')
+        ).toBe('High');
         expect(wrapper.findAll('[data-reasoning-level]').map((row) => row.text())).toEqual([
             'Low',
-            expect.stringContaining('High'),
+            'High',
         ]);
         await wrapper.get('[data-reasoning-level="low"]').trigger('click');
         await flushPromises();
-        expect(onModelSelect).toHaveBeenCalledWith(20, 'low', false);
-        expect(wrapper.emitted('close')).toBeUndefined();
+        expect(onModelSelect).toHaveBeenCalledWith(20, 'low');
+        expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
     it('user sees the current depth on reopening and cannot choose a depth for a plain model', async () => {
         const { wrapper } = renderPicker();
-        expect(wrapper.get('[data-reasoning-level="high"]').attributes('aria-checked')).toBe(
+        expect(wrapper.get('[data-reasoning-level="high"]').attributes('aria-pressed')).toBe(
             'true'
         );
-        await wrapper.findAll('[role="option"]')[2]!.trigger('pointermove', {
+        await wrapper.get('[data-model-id="30"]').trigger('pointermove', {
             clientX: 50,
             clientY: 150,
         });
@@ -184,32 +228,36 @@ describe('given models from two providers and different reasoning capabilities',
         expect(wrapper.text()).toContain('Reasoning unavailable');
     });
 
-    it('user keeps the picker open with an error when selection fails and can retry', async () => {
+    it('user keeps the picker open when selection fails and can retry', async () => {
         const select = vi
             .fn()
             .mockRejectedValueOnce(new Error('Model unavailable'))
             .mockResolvedValue(undefined);
         const { wrapper } = renderPicker(select);
-        await wrapper.get('[role="option"]').trigger('click');
+        await wrapper.get('[data-model-id]').trigger('click');
         await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain('Could not select');
+        expect(alertError).toHaveBeenCalledWith('Could not complete. Please try again.');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         expect(wrapper.emitted('close')).toBeUndefined();
-        await wrapper.get('[role="option"]').trigger('click');
+        await wrapper.get('[data-model-id]').trigger('click');
         await flushPromises();
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
-    it('user can navigate model and depth columns without selecting during composition', async () => {
+    it('user changes a model effort with arrow keys and confirms it without a pointer', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         await wrapper.get('input').trigger('keydown', { key: 'Enter', isComposing: true });
         expect(onModelSelect).not.toHaveBeenCalled();
         await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
         await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
-        expect(document.activeElement?.getAttribute('data-reasoning-level')).toBe('high');
-        await wrapper.get('[data-reasoning-level="high"]').trigger('keydown', { key: 'ArrowUp' });
-        await wrapper.get('[data-reasoning-level="low"]').trigger('keydown', { key: 'Enter' });
+        expect(document.activeElement?.getAttribute('role')).toBe('slider');
+        const slider = wrapper.get('[data-reasoning-slider] [role="slider"]');
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        expect(slider.attributes('aria-valuetext')).toBe('Low');
+        expect(onModelSelect).not.toHaveBeenCalled();
+        await slider.trigger('keydown', { key: 'Enter' });
         await flushPromises();
-        expect(onModelSelect).toHaveBeenCalledWith(20, 'low', false);
-        expect(wrapper.emitted('close')).toBeUndefined();
+        expect(onModelSelect).toHaveBeenCalledWith(20, 'low');
+        expect(wrapper.emitted('close')).toHaveLength(1);
     });
 });

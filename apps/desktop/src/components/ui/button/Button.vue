@@ -55,6 +55,9 @@
                 secondary:
                     'bg-card text-text-primary enabled:hover:bg-card-hover disabled:bg-surface-sunken disabled:text-text-tertiary',
                 filter: 'hairline bg-surface-floating text-text-heading enabled:hover:bg-surface-hover aria-pressed:bg-surface-selected disabled:bg-surface-sunken disabled:text-text-tertiary',
+                picker: 'inline-flex h-8 w-full items-center justify-start gap-2 rounded-control-sm px-2 py-1.5 text-sm text-text-primary enabled:hover:bg-surface-hover aria-pressed:bg-surface-selected data-[highlighted=true]:bg-surface-hover focus-visible:bg-focus-surface',
+                'slider-step':
+                    'inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded-control-sm px-1 text-2xs text-text-tertiary enabled:hover:bg-surface-hover aria-pressed:bg-surface-selected aria-pressed:text-text-heading focus-visible:bg-focus-surface',
                 soft: 'bg-surface-neutral-soft text-text-primary enabled:hover:bg-surface-neutral focus-visible:bg-surface-neutral focus-visible:underline underline-offset-4 disabled:bg-surface-sunken disabled:text-text-tertiary',
                 ghost: 'text-text-secondary enabled:hover:bg-surface-hover disabled:bg-transparent disabled:text-text-tertiary disabled:opacity-60',
                 /**

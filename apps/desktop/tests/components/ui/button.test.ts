@@ -73,6 +73,31 @@ describe('user sees a button', () => {
         expect(withDefault).not.toContain('h-9');
     });
 
+    it('user given a model row when selecting then gets the shared picker surface and full-row target', () => {
+        const wrapper = mountButton({
+            variant: 'picker',
+            layout: 'bare',
+            'aria-pressed': 'true',
+            'data-highlighted': 'true',
+        });
+
+        expect(wrapper.classes()).toContain('w-full');
+        expect(wrapper.classes()).toContain('aria-pressed:bg-surface-selected');
+        expect(wrapper.attributes('aria-pressed')).toBe('true');
+    });
+
+    it('user given a slider stop when selecting then sees its pressed state without losing its hit target', () => {
+        const wrapper = mountButton({
+            variant: 'slider-step',
+            layout: 'bare',
+            'aria-pressed': 'true',
+        });
+
+        expect(wrapper.classes()).toContain('h-7');
+        expect(wrapper.classes()).toContain('aria-pressed:bg-surface-selected');
+        expect(wrapper.attributes('aria-pressed')).toBe('true');
+    });
+
     it('user given an icon-xs button when clicking then benefits from an expanded 28px hit target', () => {
         const classes = mountButton({ size: 'icon-xs' }).classes();
         expect(classes).toContain('size-5');
