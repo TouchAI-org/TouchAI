@@ -50,6 +50,16 @@ const PORTALLED_STORIES = new Set([
     'settings-scope-dialog-body--open',
 ]);
 
+/**
+ * Stories whose pixels are painted by a time-based canvas rather than by CSS.
+ *
+ * `animations: 'disabled'` fast-forwards CSS animations but not a `requestAnimationFrame`
+ * loop, so the dither field would be captured at whatever frame the run reached. Reduced
+ * motion makes the component draw its still pattern once, which is the render the
+ * baseline records.
+ */
+const STILL_CANVAS_STORIES = /^conversation-generating-images--/;
+
 test.describe('user reviews component primitives', () => {
     test('user sees every primitive story rendered consistently', async ({ page, request }) => {
         test.setTimeout(120_000);
@@ -78,6 +88,11 @@ test.describe('user reviews component primitives', () => {
                 async () => {
                     await page.setViewportSize(DEFAULT_VIEWPORT);
                     // Before `goto`, so the story's first render already sees the pinned clock.
+                    await page.emulateMedia({
+                        reducedMotion: STILL_CANVAS_STORIES.test(story.id)
+                            ? 'reduce'
+                            : 'no-preference',
+                    });
                     await page.clock.setFixedTime(FIXED_NOW);
                     await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
 
