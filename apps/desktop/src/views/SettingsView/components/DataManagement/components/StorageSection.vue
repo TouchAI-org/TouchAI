@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
     import StatusDialog from '@components/StatusDialog.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';

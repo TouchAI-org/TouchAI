@@ -1,4 +1,4 @@
-﻿<!--
+<!--
   Ported from https://www.fluidfunctionalism.com/r/ask-user-questions.json
   Upstream: registry/default/ask-user-questions.tsx
   Adaptations:

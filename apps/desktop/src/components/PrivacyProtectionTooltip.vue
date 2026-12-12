@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip';
     import { computed, ref } from 'vue';

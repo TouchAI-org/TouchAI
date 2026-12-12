@@ -1,4 +1,4 @@
-﻿import { emit } from '@tauri-apps/api/event';
+import { emit } from '@tauri-apps/api/event';
 import { createUpdateClientBoundary } from '@tests/utils/updateClient';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { config } from '@vue/test-utils';

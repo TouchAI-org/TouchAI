@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3
+// Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

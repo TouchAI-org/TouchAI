@@ -1,4 +1,4 @@
-﻿<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
+<!-- Copyright (c) 2026. Qian Cheng. Licensed under GPL v3 -->
 
 <script setup lang="ts">
     import { useStateMachine } from 'reka-ui';

@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
     import { useMotion } from '@/composables/useMotion';
 
     defineProps<{ label: string }>();
