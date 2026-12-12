@@ -65,7 +65,7 @@ for (const { count, id } of stories) {
             'the stack stays where the finished grid will be instead of centring'
         ).toBeLessThanOrEqual(1);
 
-        const badge = stack.locator('[data-slot="badge"]');
+        const badge = stack.locator('[data-image-generation-count]');
         if (count > 3) {
             await expect(badge).toHaveText(String(count));
         } else {

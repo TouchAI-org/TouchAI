@@ -2,7 +2,6 @@
     import { computed } from 'vue';
 
     import type { ModelAssetReference } from '@/app/api/models/operations';
-    import { Badge } from '@/components/ui/badge';
     import ImageGeneration from '@/components/ui/image-generation/ImageGeneration.vue';
     import { t } from '@/i18n';
 
@@ -42,7 +41,7 @@
 </script>
 
 <template>
-    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full pt-3">
+    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full pt-5">
         <!-- The deck stays where the finished grid will be instead of centring. -->
         <div class="relative">
             <div
@@ -59,14 +58,14 @@
                     retryable
                     @retry="emit('retryImage')"
                 />
-                <Badge
+                <span
                     v-if="hiddenCount > 0"
-                    variant="source"
+                    data-image-generation-count
                     aria-hidden="true"
-                    class="pointer-events-none absolute top-1.5 right-1.5"
+                    class="pointer-events-none absolute top-2 right-2 rounded-badge bg-background/80 px-2 py-0.5 font-mono text-caption text-muted-foreground tabular-nums"
                 >
                     {{ count }}
-                </Badge>
+                </span>
             </div>
             <div
                 v-for="card in backCards"
@@ -75,7 +74,8 @@
                 aria-hidden="true"
                 class="absolute inset-0 origin-top rounded-panel border border-border-subtle bg-card-sunken"
                 :style="{
-                    transform: `translateY(calc(var(--spacing) * -${card.index * 1.5})) scale(${1 - card.index * 0.02})`,
+                    transform: `translateY(calc(var(--spacing) * -${card.index * 2.5})) scale(${1 - card.index * 0.04})`,
+                    opacity: 1 - card.index * 0.2,
                 }"
             />
         </div>

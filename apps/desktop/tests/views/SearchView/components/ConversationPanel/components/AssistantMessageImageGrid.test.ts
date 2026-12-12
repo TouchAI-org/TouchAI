@@ -172,7 +172,7 @@ describe('given multiple generated images in one assistant reply', () => {
         }
         expect(stack.classes()).not.toContain('mx-auto');
         expect(stack.classes()).toContain('w-80');
-        expect(stack.text()).toContain('4');
+        expect(stack.get('[data-image-generation-count]').text()).toBe('4');
         expect(wrapper!.find('[data-generated-image-grid]').exists()).toBe(false);
         expect(wrapper!.text()).toContain(t('imageGeneration.generating'));
     });
