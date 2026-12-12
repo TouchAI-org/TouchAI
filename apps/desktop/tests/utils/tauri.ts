@@ -1,17 +1,14 @@
-import type { InvokeArgs } from '@tauri-apps/api/core';
+import type { InvokeArgs, InvokeOptions } from '@tauri-apps/api/core';
 import { clearMocks, mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
 export interface TauriInvokeCall {
     cmd: string;
     payload: InvokeArgs | undefined;
+    options?: InvokeOptions;
 }
 
 interface TauriInternals {
-    invoke: (
-        cmd: string,
-        payload?: InvokeArgs,
-        options?: Record<string, unknown>
-    ) => Promise<unknown>;
+    invoke: (cmd: string, payload?: InvokeArgs, options?: InvokeOptions) => Promise<unknown>;
     runCallback: (id: number, payload: unknown) => void;
 }
 
@@ -19,15 +16,11 @@ type TauriWindow = Window & {
     __TAURI_INTERNALS__?: TauriInternals;
 };
 
-type TauriCommandResponder = (payload?: InvokeArgs) => unknown;
+type TauriCommandResponder = (payload?: InvokeArgs, options?: InvokeOptions) => unknown;
 type TauriInvokeInterceptor = (
     call: TauriInvokeCall,
-    next: (
-        cmd?: string,
-        payload?: InvokeArgs,
-        options?: Record<string, unknown>
-    ) => Promise<unknown>,
-    options?: Record<string, unknown>
+    next: (cmd?: string, payload?: InvokeArgs, options?: InvokeOptions) => Promise<unknown>,
+    options?: InvokeOptions
 ) => Promise<unknown> | unknown;
 
 interface InstallTauriMocksOptions {
@@ -68,7 +61,7 @@ function normalizeRecordedPayload(payload?: InvokeArgs): InvokeArgs | undefined 
         return undefined;
     }
 
-    if (Array.isArray(payload)) {
+    if (Array.isArray(payload) || payload instanceof ArrayBuffer || ArrayBuffer.isView(payload)) {
         return payload;
     }
 
@@ -148,12 +141,23 @@ export function installTauriMocks(options: InstallTauriMocksOptions = {}) {
     const tauriInternals = getTauriInternals();
     const baseInvoke = tauriInternals.invoke.bind(tauriInternals);
     tauriInternals.invoke = async (cmd, payload, invokeOptions) => {
-        const call = { cmd, payload: normalizeRecordedPayload(payload) };
+        const call = {
+            cmd,
+            payload: normalizeRecordedPayload(payload),
+            ...(invokeOptions ? { options: invokeOptions } : {}),
+        };
         tauriInvokeCalls.push(call);
 
         const execute = (nextCmd = cmd, nextPayload = payload, nextOptions = invokeOptions) => {
             if (isEventPluginCommand(nextCmd)) {
                 return invokeEventPluginCommand(tauriInternals, nextCmd, nextPayload);
+            }
+
+            const responder = tauriCommandResponders.get(nextCmd);
+            if (responder) {
+                return Promise.resolve(
+                    nextOptions ? responder(nextPayload, nextOptions) : responder(nextPayload)
+                );
             }
 
             return baseInvoke(nextCmd, nextPayload, nextOptions);

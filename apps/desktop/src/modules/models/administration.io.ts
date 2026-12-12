@@ -25,6 +25,7 @@ import {
     providerDraftSchema,
     providerPatchSchema,
 } from './administration';
+import { withModelCatalogTypes } from './metadata/classification.io';
 import { persistRefreshedModels } from './metadata/refresh.io';
 import { modelMetadataPolicy } from './metadata/sync.io';
 
@@ -74,7 +75,8 @@ export function createModelAdministration() {
         findAllProvidersSorted: () => read(findAllProvidersSorted),
         findProviderById: (input) => read(() => findProviderById(input)),
         findDefaultModel: () => read(findDefaultModel),
-        findModelsWithProvider: (input) => read(() => findModelsWithProvider(input)),
+        findModelsWithProvider: (input) =>
+            read(async () => withModelCatalogTypes(await findModelsWithProvider(input))),
         createProvider: (data) => write(() => createProvider(providerDraftSchema.parse(data))),
         updateProvider: (input) =>
             write(async () => {

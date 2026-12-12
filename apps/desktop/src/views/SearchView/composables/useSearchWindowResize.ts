@@ -40,6 +40,7 @@ import {
 interface UseSearchWindowResizeOptions {
     askUserOpen?: Ref<boolean>;
     imagePreviewOpen?: Readonly<Ref<boolean>>;
+    imageSettingsOpen?: Readonly<Ref<boolean>>;
     target: Ref<HTMLElement | null>;
     inputArea?: Ref<HTMLElement | null>;
     picker?: Ref<HTMLElement | null>;
@@ -307,6 +308,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     const searchWindowHeightPolicy = computed(() =>
         resolveSearchWindowHeightPolicy({
             imagePreviewOpen: options.imagePreviewOpen?.value,
+            imageSettingsOpen: options.imageSettingsOpen?.value,
             askUserOpen: options.askUserOpen?.value ?? false,
             sessionCount: options.sessionCount.value,
             quickSearchOpen: options.quickSearchOpen.value,
@@ -1257,26 +1259,44 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
             maximizeFrame.value = to;
             return;
         }
+        // When an image preview is open, animating actual box geometry keeps the
+        // enlarged picture and region editor aspect-ratio locked instead of squashing
+        // them under a non-uniform scale transform.
+        const originX = hostOrigin.value.x / scaleFactor();
+        const originY = hostOrigin.value.y / scaleFactor();
+        const keyframes = options.imagePreviewOpen?.value
+            ? [
+                  {
+                      left: `${from.left - originX}px`,
+                      top: `${from.top - originY}px`,
+                      width: `${from.width}px`,
+                      height: `${from.height}px`,
+                  },
+                  {
+                      left: `${to.left - originX}px`,
+                      top: `${to.top - originY}px`,
+                      width: `${to.width}px`,
+                      height: `${to.height}px`,
+                  },
+              ]
+            : [
+                  {
+                      transformOrigin: 'top left',
+                      transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+                  },
+                  { transformOrigin: 'top left', transform: 'none' },
+              ];
         // Lay out the conversation once at its destination. Animating dimensions
         // rewraps Markdown and wakes its resize observers on every frame, especially
         // expensive before the first full-width text layout has been cached.
         maximizeFrame.value = to;
         await nextTick();
         if (!isCurrentGeometry(generation)) return;
-        const animation = element.animate(
-            [
-                {
-                    transformOrigin: 'top left',
-                    transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
-                },
-                { transformOrigin: 'top left', transform: 'none' },
-            ],
-            {
-                duration,
-                easing: SEARCH_SURFACE_EASING,
-                fill: 'both',
-            }
-        );
+        const animation = element.animate(keyframes, {
+            duration,
+            easing: SEARCH_SURFACE_EASING,
+            fill: 'both',
+        });
         maximizeAnimation = animation;
         try {
             await animation.finished;

@@ -3,6 +3,7 @@
     import { computed, nextTick, ref } from 'vue';
     import ConversationPanel from '../../src/views/SearchView/components/ConversationPanel/index.vue';
     import AskUserPanel from '../../src/views/SearchView/components/AskUser/AskUserPanel.vue';
+    import ImageSettingsPanel from '../../src/views/SearchView/components/ImageSettingsPanel.vue';
     import { useAskUserStore } from '../../src/stores/askUser';
     import SearchBar from 'probe:searchbar';
     import { useMotion } from '../../src/composables/useMotion';
@@ -21,6 +22,10 @@
         conversationContainer = ref(null),
         inputArea = ref(null),
         pickerContainer = ref(null);
+    const imageSettingsOpen = ref(false);
+    const imageSettingsPanel = ref(null);
+    const imageDraft = ref({});
+    const modelCapabilities = { imageControls: { size: true, quality: true, maxCount: 3 } };
     const viewReady = ref(false),
         conversationStartedCompact = ref(false),
         sessionHistory = ref([]),
@@ -63,6 +68,7 @@
         ...resize
     } = useSearchWindowResize({
         askUserOpen: computed(() => Boolean(askUserStore.current)),
+        imageSettingsOpen,
         target: pageContent,
         inputArea,
         picker: pickerContainer,
@@ -123,6 +129,16 @@
         };
     };
     window.probe = {
+        async setImageSettings(open) {
+            if (!viewReady.value) {
+                viewReady.value = true;
+                await nextTick();
+                await resize.syncWindowState();
+            }
+            imageSettingsOpen.value = open;
+            await nextTick();
+            scheduleContentMeasurement();
+        },
         async outputGrowth() {
             const thought = {
                 id: 'reasoning', type: 'reasoning', isStreaming: true,

@@ -1,12 +1,13 @@
 <script setup lang="ts">
     import { computed, ref } from 'vue';
 
+    import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
     import { useImagePreview } from '@/components/ui/image-preview/useImagePreview';
 
     import AttachmentCard from './AttachmentCard.vue';
 
     const props = defineProps<{
-        items: { id: string; name: string; preview?: string }[];
+        items: { id: string; name: string; preview?: string; regionStrokes?: RegionStroke[] }[];
     }>();
     const list = ref<HTMLElement | null>(null);
     const preview = useImagePreview();
@@ -20,6 +21,7 @@
             src: item.preview ?? '',
             name: item.name,
             element: thumbnails[imageIndex]?.querySelector('img') ?? undefined,
+            ...(item.regionStrokes?.length ? { initialStrokes: item.regionStrokes } : {}),
         }));
         void preview.open(images, index, event.currentTarget as HTMLElement);
     }
@@ -40,6 +42,7 @@
                 :thumbnail="layout === 'single' ? 'single' : 'tile'"
                 :name="item.name"
                 :preview="item.preview"
+                :region-strokes="item.regionStrokes"
                 @preview="showImage(index, $event)"
             />
         </li>

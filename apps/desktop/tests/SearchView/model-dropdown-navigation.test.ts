@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setLocale } from '@/i18n';
 import ModelDropdownPopup from '@/views/SearchView/components/ModelDropdownPopup/index.vue';
 import type { ModelDropdownData } from '@/views/SearchView/types';
 
@@ -52,6 +53,34 @@ afterEach(() => {
 });
 
 describe('user navigates a model list longer than the viewport', () => {
+    it('user opens mixed model choices then sees circular type icons after the names without a type filter', async () => {
+        setLocale('zh-CN');
+        const data = pickerData();
+        data.models = [
+            { ...data.models[0]!, types: ['chat'] },
+            { ...data.models[1]!, types: ['image'] },
+            { ...data.models[2]!, types: ['chat', 'image'] },
+            data.models[3]!,
+        ];
+        const wrapper = mount(ModelDropdownPopup, { props: { data } });
+        const rows = wrapper.findAll('.model-dropdown-row');
+        expect(
+            rows.map((row) =>
+                row.findAll('[role="img"]').map((icon) => icon.attributes('aria-label'))
+            )
+        ).toEqual([['聊天'], ['图片'], ['聊天', '图片'], ['未知类型']]);
+        for (const [index, row] of rows.entries()) {
+            const icon = row.get('[role="img"]');
+            expect(icon.classes()).toContain('rounded-full');
+            expect(icon.text()).toBe('');
+            expect(icon.element.parentElement?.previousElementSibling?.textContent?.trim()).toBe(
+                data.models[index]!.name
+            );
+        }
+        expect(wrapper.find('[role="combobox"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
     it('user keeps advancing beyond the first page when scrolling brings another row under a stationary pointer', async () => {
         const { wrapper, key, onModelSelect } = openPicker();
         for (let index = 0; index < 15; index += 1) {

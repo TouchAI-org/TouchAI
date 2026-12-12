@@ -1,4 +1,9 @@
-import type { AiProvider, AiRequestOptions, ModelInfo } from '@touchai/models/contracts';
+import type {
+    AiProvider,
+    AiRequestOptions,
+    ModelInfo,
+    ModelOperation,
+} from '@touchai/models/contracts';
 
 import { awaitAbortable } from '@/utils/abort';
 
@@ -8,6 +13,7 @@ import { ModelConfigurationError } from './errors';
 function sameConnection(left: ConnectionProfile, right: ConnectionProfile): boolean {
     return (
         left.driver === right.driver &&
+        left.providerAdapter === right.providerAdapter &&
         left.apiEndpoint === right.apiEndpoint &&
         left.apiKey === right.apiKey &&
         JSON.stringify(left.config) === JSON.stringify(right.config)
@@ -59,6 +65,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         try {
             provider = host.createProvider({
                 driver: profile.driver,
+                providerAdapter: profile.providerAdapter,
                 config: {
                     apiEndpoint: profile.apiEndpoint,
                     apiKey: profile.apiKey,
@@ -126,7 +133,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         async discoverModels(
             providerId: number,
             signal?: AbortSignal,
-            includeNonLanguage = false
+            operations?: readonly ModelOperation[]
         ): Promise<ModelInfo[]> {
             if (disposed) throw new Error('Models module disposed');
             const profile = await awaitAbortable(
@@ -141,7 +148,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
             signal?.addEventListener('abort', cancel, { once: true });
             try {
                 const models = await awaitAbortable(
-                    () => connection.provider.listModels({ includeNonLanguage }),
+                    () => connection.provider.listModels({ operations }),
                     signal
                 );
                 return host.classifyModels
@@ -174,9 +181,34 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                 if (released || disposed) throw new Error('MODEL_CONNECTION_DISPOSED');
             };
             const provider = owned.connection.provider;
+            const guarded = <Input, Output>(operation?: (input: Input) => Promise<Output>) =>
+                operation
+                    ? async (input: Input): Promise<Output> => {
+                          requireLive();
+                          const result = await operation(input);
+                          requireLive();
+                          return result;
+                      }
+                    : undefined;
             const leaseProvider: AiProvider = Object.freeze({
                 name: provider.name,
                 driver: provider.driver,
+                operations: provider.operations
+                    ? Object.freeze({
+                          language: provider.operations.language
+                              ? {
+                                    request: (options: AiRequestOptions) =>
+                                        leaseProvider.request(options),
+                                    stream: (options: AiRequestOptions) =>
+                                        leaseProvider.stream(options),
+                                }
+                              : undefined,
+                          decision: guarded(provider.operations.decision),
+                          embedding: guarded(provider.operations.embedding),
+                          rerank: guarded(provider.operations.rerank),
+                          image: guarded(provider.operations.image),
+                      })
+                    : undefined,
                 async request(options: AiRequestOptions) {
                     requireLive();
                     const response = await provider.request(options);

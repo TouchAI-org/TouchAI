@@ -84,7 +84,9 @@ export function createAssistantImageResolver(
                 throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
         };
         authorize();
-        await assistantProviderOptions(asset, profile, context.model);
+        if (profile.driver === 'google') {
+            await assistantProviderOptions(asset, profile, context.model);
+        }
         const bytes = await readOriginalImage(asset, context.signal);
         authorize();
         return bytes;

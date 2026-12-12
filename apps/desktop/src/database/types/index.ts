@@ -268,6 +268,7 @@ export type ModelUpdateData = Partial<ModelCreateData>;
  * 优先级：用户自定义 > 上游声明 > models.dev；字段缺省表示上游未声明，保留兜底值。
  */
 export interface UpstreamModelMetadataPatch {
+    operations?: string;
     context_limit?: number;
     output_limit?: number;
     modalities?: string;
@@ -323,6 +324,7 @@ export interface ModelWithProvider {
     api_key: string | null;
     provider_config_json: string | null;
     provider_enabled: number;
+    provider_is_builtin?: number;
     provider_logo: string;
 }
 

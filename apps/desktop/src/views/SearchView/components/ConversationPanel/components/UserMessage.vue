@@ -30,6 +30,7 @@
             :data-pending-delivery="message.pendingDelivery"
             :data-editing="isEditing ? 'true' : undefined"
             :data-queue-drag-handle="isQueued ? '' : undefined"
+            @mousedown="handleQueueMouseDown"
             @pointerenter="handlePointerEnter"
         >
             <div class="font-serif text-reading leading-relaxed">
@@ -201,6 +202,7 @@
         message: UserMessageData;
         editing?: boolean;
         actionsDisabled?: boolean;
+        sortable?: boolean;
     }
 
     const props = defineProps<Props>();
@@ -285,6 +287,12 @@
     const isQueued = computed(() => props.message.pendingDelivery === 'queue');
     const isEditing = computed(() => isQueued.value && props.editing === true);
     const isExpanded = ref(false);
+
+    function handleQueueMouseDown(event: MouseEvent) {
+        if (props.sortable && event.button === 0) {
+            event.preventDefault();
+        }
+    }
 
     /**
      * Start from the text shape so the control is correct on the first paint

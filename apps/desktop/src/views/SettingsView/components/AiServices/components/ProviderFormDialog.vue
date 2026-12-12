@@ -21,9 +21,9 @@
         ProviderPatch,
     } from '@/app/api/models/administration';
     import {
+        getConfigurableProviderDrivers,
         getProviderDriverDefinition,
         previewProviderEndpoints,
-        providerDriverDefinitions,
     } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
     import { providerLogos } from '@/views/SettingsView/utils/providerLogos';
@@ -60,11 +60,13 @@
 
     const alert = useAlert();
 
-    const driverOptions = providerDriverDefinitions.map((definition) => ({
-        label: definition.label,
-        value: definition.driver,
-        iconSrc: providerLogos[definition.logo] || '',
-    }));
+    const driverOptions = computed(() =>
+        getConfigurableProviderDrivers().map((definition) => ({
+            label: definition.label,
+            value: definition.driver,
+            iconSrc: providerLogos[definition.logo] || '',
+        }))
+    );
 
     interface ProviderForm {
         name: string;
@@ -145,7 +147,10 @@
         previewProviderEndpoints(
             form.value.driver || 'openai',
             previewEndpoint.value,
-            previewConfigJson.value
+            previewConfigJson.value,
+            props.mode === 'edit' && props.provider
+                ? { name: trimmedProviderName.value, is_builtin: props.provider.is_builtin }
+                : undefined
         )
     );
 

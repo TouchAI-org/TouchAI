@@ -3,6 +3,8 @@
 import { createOpenAI, openaiModelCapabilities } from '@ai-sdk/openai';
 
 import { toModelInfo } from '../catalog/modelList';
+import type { AiRequestOptions } from '../contracts/message';
+import type { ModelInfo } from '../contracts/model';
 import type { ModelDecisionRequest, ModelOperationCapabilities } from '../contracts/operations';
 import type {
     ReasoningLevelMap,
@@ -13,6 +15,16 @@ import { z } from '../encoding/json';
 import { getOpenAiReasoningLevelMap, isOpenAiGpt6SolOrLuna } from '../encoding/reasoning';
 import { AiSdkProviderBase } from './base';
 import { withEmbeddingIndexes } from './operations';
+
+export function openAIImageCapabilities(model: string) {
+    const capability = openaiModelCapabilities(model)?.endpoints.image?.capabilities;
+    if (!capability) return undefined;
+    return {
+        fileInput: capability.fileInput === true,
+        maskInput: capability.maskInput === true,
+        maxImagesPerCall: capability.maxImagesPerCall,
+    };
+}
 
 const openAiStyleModelsSchema = z.object({
     data: z.array(
@@ -57,6 +69,15 @@ export class OpenAIProviderAdapter extends AiSdkProviderBase {
         };
     }
 
+    protected override getStreamProviderOptions(options: AiRequestOptions) {
+        const providerOptions = super.getStreamProviderOptions(options);
+        if (this.getEffectiveFormat() !== 'openai-responses') return providerOptions;
+        return {
+            ...providerOptions,
+            openai: { ...providerOptions?.openai, store: false },
+        };
+    }
+
     protected getDiscoveryHeaders(): Record<string, string> {
         return {
             ...(this.apiKey
@@ -70,33 +91,34 @@ export class OpenAIProviderAdapter extends AiSdkProviderBase {
 
     protected parseModelList(payload: unknown) {
         const parsed = openAiStyleModelsSchema.parse(payload);
-        return parsed.data.map((model) => {
-            const info = toModelInfo(model, { id: model.id });
-            // Official catalog declarations do not establish support on a custom gateway.
-            const catalog =
-                this.getApiTargets().sdkBaseUrl === 'https://api.openai.com/v1'
-                    ? openaiModelCapabilities(model.id)
-                    : undefined;
-            if (!catalog) return info;
-            const { endpoints } = catalog;
-            const language =
-                this.getEffectiveFormat() === 'openai-responses'
-                    ? endpoints.responses
-                    : endpoints.chat;
-            const operations: ModelOperationCapabilities = {};
-            if (language) operations.language = {};
-            if (endpoints.embedding) operations.embedding = {};
-            if (endpoints.image) operations.image = {};
-            if (endpoints.decision) {
-                const { questionTypes } = endpoints.decision.capabilities;
-                operations.decision = {
-                    questionTypes: (['boolean', 'choice', 'score', 'box'] as const).filter(
-                        (type) => questionTypes[type] === true
-                    ),
-                };
-            }
-            return { ...info, capabilities: { ...info.capabilities, operations } };
-        });
+        return parsed.data.map((model) => this.normalizeDiscoveredModel(model));
+    }
+
+    protected normalizeDiscoveredModel(model: { id: string; [key: string]: unknown }): ModelInfo {
+        const info = toModelInfo(model, { id: model.id });
+        if (info.capabilities?.operations !== undefined) return info;
+        // Official catalog declarations do not establish support on a custom gateway.
+        const catalog =
+            this.getApiTargets().sdkBaseUrl === 'https://api.openai.com/v1'
+                ? openaiModelCapabilities(model.id)
+                : undefined;
+        if (!catalog) return info;
+        const { endpoints } = catalog;
+        const language =
+            this.getEffectiveFormat() === 'openai-responses' ? endpoints.responses : endpoints.chat;
+        const operations: ModelOperationCapabilities = {};
+        if (language) operations.language = {};
+        if (endpoints.embedding) operations.embedding = {};
+        if (endpoints.image) operations.image = {};
+        if (endpoints.decision) {
+            const { questionTypes } = endpoints.decision.capabilities;
+            operations.decision = {
+                questionTypes: (['boolean', 'choice', 'score', 'box'] as const).filter(
+                    (type) => questionTypes[type] === true
+                ),
+            };
+        }
+        return { ...info, capabilities: { ...info.capabilities, operations } };
     }
 
     protected override getReasoningProtocol(): ReasoningProtocol {

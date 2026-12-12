@@ -20,6 +20,7 @@
             :can-pin="messages.length > 0"
             :disabled="toolbarDisabled"
             :history-open="historyOpen"
+            :preview-open="previewOpen"
             :start-dragging="startDragging"
             :keybindings="searchKeybindings"
             @pin-change="emit('pinChange', $event)"
@@ -167,6 +168,10 @@
                             <MessageItem
                                 :message="message"
                                 :editing="message.id === editingPendingMessageId"
+                                :sortable="
+                                    queuedDisplayMessages.length > 1 &&
+                                    !Boolean(editingPendingMessageId)
+                                "
                                 :actions-disabled="
                                     Boolean(editingPendingMessageId) &&
                                     message.id !== editingPendingMessageId
@@ -264,6 +269,7 @@
         /** Folded content needed to fill the card; Infinity until the auto-sized window settles. */
         autoCollapseContentHeight?: number;
         historyOpen: boolean;
+        previewOpen?: boolean;
         toolbarDisabled?: boolean;
         startDragging: (event: MouseEvent) => Promise<void>;
     }
@@ -273,6 +279,7 @@
         pendingMessages: () => [],
         editingPendingMessageId: null,
         autoCollapseContentHeight: undefined,
+        previewOpen: false,
         toolbarDisabled: false,
         isMaximized: false,
     });

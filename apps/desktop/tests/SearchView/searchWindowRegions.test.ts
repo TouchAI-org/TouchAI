@@ -6,6 +6,7 @@ import {
     createSearchWindowRegionReporter,
     createSearchWindowRegionSignature,
     resolveSearchWindowDragRegion,
+    resolveSearchWindowRegionGeometry,
     resolveSearchWindowRegions,
     validateSearchSurfacePreparationUpdate,
 } from '@/views/SearchView/searchWindowRegions';
@@ -106,6 +107,20 @@ describe('resolveSearchWindowRegions', () => {
         expect(createSearchWindowRegionSignature(regions)).toBe(
             createSearchWindowRegionSignature([{ ...regions[0]! }])
         );
+    });
+
+    it('user opens image settings above the composer then the native region paints and accepts the floating panel', () => {
+        const { regions } = resolveSearchWindowRegionGeometry(
+            rect(200, 400, 750, 60),
+            null,
+            null,
+            rect(280, 288, 600, 112)
+        );
+
+        expect(regions).toEqual([
+            { x: 104, y: 304, width: 942, height: 252, cornerRadius: 104, inputInset: 96 },
+            { x: 256, y: 264, width: 648, height: 160, cornerRadius: 32, inputInset: 24 },
+        ]);
     });
 });
 

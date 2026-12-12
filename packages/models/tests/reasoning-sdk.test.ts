@@ -101,6 +101,18 @@ describe('given official SDK reasoning with explicit TouchAI cost limits', () =>
         });
     });
 
+    it.each(['https://api.openai.com/v1', 'https://gateway.example/v1'])(
+        'user keeps a non-reasoning Responses request stateless when using %s',
+        async (apiEndpoint) => {
+            const sent = await wire('openai', { apiEndpoint })({
+                model: 'gpt-6-sol',
+                supportsReasoning: false,
+            });
+            expect(sent).toHaveProperty('store', false);
+            expect(sent).not.toHaveProperty('reasoning');
+        }
+    );
+
     it('user keeps explicit gateway ultra and passthrough values instead of official clamping', async () => {
         const request = wire('openai', {
             apiEndpoint: 'https://gateway.example/v1',

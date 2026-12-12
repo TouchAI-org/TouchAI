@@ -29,8 +29,9 @@ export interface ModelOperationsApi {
     image(
         input: Input<ModelImageRequest>
     ): Promise<OperationResult & { images: ModelAssetReference[] }>;
-    preview(asset: ModelAssetReference): Promise<string>;
+    preview(asset: ModelAssetReference, variant?: 'bounded' | 'original'): Promise<string>;
     saveOriginal(asset: ModelAssetReference): Promise<boolean>;
+    copyOriginal(asset: ModelAssetReference): Promise<void>;
 }
 export const modelOperationsKey: InjectionKey<ModelOperationsApi> = Symbol(
     'touchai.models.operations'
@@ -40,9 +41,6 @@ export const modelPurposeSettingsKey: InjectionKey<ModelPurposeSettings> =
 export interface ModelPurposeAvailability {
     observe(purpose: ModelPurpose, changed: (configured: boolean) => void): () => void;
 }
-export const modelPurposeAvailabilityKey: InjectionKey<ModelPurposeAvailability> = Symbol(
-    'touchai.models.purposeAvailability'
-);
 export function useModelOperations() {
     const api = inject(modelOperationsKey);
     if (!api) throw new Error('MAIN_EXECUTION_HOST_REQUIRED');

@@ -53,6 +53,7 @@ export const modelWithProviderSelection = {
     api_key: sql<string | null>`${providers.api_key}`.as('api_key'),
     provider_config_json: sql<string | null>`${providers.config_json}`.as('provider_config_json'),
     provider_enabled: sql<number>`${providers.enabled}`.as('provider_enabled'),
+    provider_is_builtin: sql<number>`${providers.is_builtin}`.as('provider_is_builtin'),
     provider_logo: sql<string>`${providers.logo}`.as('provider_logo'),
 };
 

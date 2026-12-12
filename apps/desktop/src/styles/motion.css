@@ -182,6 +182,17 @@
     }
 }
 
+/* Slow turn for the generated-image dither mark while a picture is being made. */
+.t-dither-turn {
+    animation: t-dither-turn var(--motion-loading-cycle) var(--ease-in-out) infinite;
+}
+
+@keyframes t-dither-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 /* Keep presence mounted until its CSS exit finishes. Different names are
    intentional: Reka uses animation identity to detect closed surfaces. */
 .t-overlay[data-state='open'] {

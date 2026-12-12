@@ -346,6 +346,9 @@ export class SessionTaskProjection {
         // The retry text describes the wait, not the answer; the next attempt's output replaces it.
         assistantMessage.statusText = undefined;
 
+        if (chunk.imageGeneration) assistantMessage.imageGeneration = chunk.imageGeneration;
+        if (chunk.imageGenerationCount)
+            assistantMessage.imageGenerationCount = chunk.imageGenerationCount;
         if (chunk.asset) {
             // Split visible text at media without losing the provider's open-block phase.
             this.activeTextPartId = undefined;
@@ -535,7 +538,9 @@ export class SessionTaskProjection {
         if (assistantMessage) {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
-            const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
+            const shouldKeepAssistantMessage =
+                assistantMessage.imageGeneration ||
+                this.hasVisibleAssistantContent(assistantMessage);
             if (shouldKeepAssistantMessage) {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, statusText);
@@ -570,7 +575,9 @@ export class SessionTaskProjection {
         if (assistantMessage) {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
-            const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
+            const shouldKeepAssistantMessage =
+                assistantMessage.imageGeneration ||
+                this.hasVisibleAssistantContent(assistantMessage);
             if (!shouldKeepAssistantMessage) {
                 this.removeSessionMessageById(assistantMessage.id);
             } else {
@@ -934,6 +941,14 @@ export class SessionTaskProjection {
         }
 
         const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
+        if (assistantMessage.imageGeneration && !shouldKeepAssistantMessage) {
+            assistantMessage.imageGeneration = 'queued';
+            attachStatusText(assistantMessage, retryText);
+            this.snapshot.status = 'running';
+            this.touch();
+            this.publish();
+            return;
+        }
         if (shouldKeepAssistantMessage) {
             assistantMessage.isStreaming = false;
             assistantMessage.runStatus = 'interrupted';

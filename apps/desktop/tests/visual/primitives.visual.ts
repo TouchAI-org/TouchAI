@@ -50,9 +50,37 @@ const PORTALLED_STORIES = new Set([
     'settings-scope-dialog-body--open',
 ]);
 
+/**
+ * Stories whose pixels are painted by a time-based canvas rather than by CSS.
+ *
+ * `animations: 'disabled'` fast-forwards CSS animations but not a `requestAnimationFrame`
+ * loop, so the dither field would be captured at whatever frame the run reached. Reduced
+ * motion makes the component draw its still pattern once, which is the render the
+ * baseline records.
+ */
+const STILL_CANVAS_STORIES = /^conversation-generating-images--/;
+
 test.describe('user reviews component primitives', () => {
     test('user sees every primitive story rendered consistently', async ({ page, request }) => {
         test.setTimeout(120_000);
+
+        /*
+         * Image cards pick their loading pattern, seed and jitter from `Math.random`
+         * when they mount, so every real generation looks different. A baseline needs
+         * one fixed profile: seed the generator before the story scripts run, only for
+         * the stories whose pixels are painted by that profile.
+         */
+        await page.addInitScript(() => {
+            if (!location.search.includes('conversation-generating-images--')) return;
+            let state = 0x2f6e2b1;
+            Math.random = () => {
+                state = (state + 0x6d2b79f5) >>> 0;
+                let result = state;
+                result = Math.imul(result ^ (result >>> 15), result | 1);
+                result ^= result + Math.imul(result ^ (result >>> 7), result | 61);
+                return ((result ^ (result >>> 14)) >>> 0) / 4294967296;
+            };
+        });
 
         const index = await request.get('/index.json');
         expect(index.ok(), 'Storybook index.json must be reachable').toBe(true);
@@ -78,6 +106,11 @@ test.describe('user reviews component primitives', () => {
                 async () => {
                     await page.setViewportSize(DEFAULT_VIEWPORT);
                     // Before `goto`, so the story's first render already sees the pinned clock.
+                    await page.emulateMedia({
+                        reducedMotion: STILL_CANVAS_STORIES.test(story.id)
+                            ? 'reduce'
+                            : 'no-preference',
+                    });
                     await page.clock.setFixedTime(FIXED_NOW);
                     await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
 
@@ -128,6 +161,13 @@ test.describe('user reviews component primitives', () => {
                             '[data-markstream-code-block]:visible:not([data-markstream-enhanced="true"])'
                         )
                     ).toHaveCount(0);
+                    // The loading field joins after a short anti-flash delay; capture it
+                    // only once the canvas the pattern is painted into exists.
+                    if (STILL_CANVAS_STORIES.test(story.id)) {
+                        await page.waitForSelector('[data-image-generation-canvas] canvas', {
+                            state: 'visible',
+                        });
+                    }
                     const screenshotOptions = await prepareScreenshot(target);
                     // Soft, so one moved baseline does not abort the loop and hide every later
                     // story. `toHaveScreenshot` throws, and a plain `expect` here meant a pull

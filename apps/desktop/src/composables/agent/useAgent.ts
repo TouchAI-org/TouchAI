@@ -211,7 +211,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         inputSnapshot?: InputHistorySnapshot,
         modelId?: string,
         providerId?: number,
-        userMessageId?: string
+        userMessageId?: string,
+        image?: import('@/app/api/agent/contracts').StartSessionTaskOptions['image']
     ) {
         if (!prompt.trim() && attachments.length === 0 && !inputSnapshot?.skills?.length) {
             error.value = new Error(t('search.error.promptEmpty'));
@@ -233,6 +234,7 @@ export function useAgent(options: UseAiRequestOptions = {}) {
             const startedTask = await agent.startTask({
                 prompt,
                 userMessageId,
+                ...(image ? { image } : {}),
                 sessionId: currentSessionId.value ?? undefined,
                 modelId,
                 providerId,

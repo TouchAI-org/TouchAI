@@ -6,11 +6,11 @@ async fn user_given_generated_bytes_when_publishing_again_then_reuses_verified_i
     let (_root, database, storage) = fixture().await;
     let bytes = b"original bytes";
     let first = storage
-        .publish_encoded_bytes("image".into(), STANDARD.encode(bytes), None)
+        .publish_bytes("image".into(), bytes.to_vec(), None)
         .await
         .expect("publish");
     let second = storage
-        .publish_encoded_bytes("image".into(), STANDARD.encode(bytes), None)
+        .publish_bytes("image".into(), bytes.to_vec(), None)
         .await
         .expect("reuse");
     assert_eq!(first.path, second.path);
@@ -41,14 +41,14 @@ async fn user_given_a_corrupt_hash_target_when_publishing_bytes_then_keeps_the_f
     fs::write(&target, b"damaged").expect("corrupt fixture");
     assert_eq!(
         storage
-            .publish_encoded_bytes("image".into(), STANDARD.encode(bytes), None)
+            .publish_bytes("image".into(), bytes.to_vec(), None)
             .await
             .expect_err("corruption"),
         "storage_corrupt_attachment"
     );
     assert_eq!(fs::read(target).expect("preserved"), b"damaged");
     let valid = storage
-        .publish_encoded_bytes("file".into(), STANDARD.encode(b"different bytes"), None)
+        .publish_bytes("file".into(), b"different bytes".to_vec(), None)
         .await
         .expect("recovery");
     assert_eq!(fs::read(valid.path).expect("recovered"), b"different bytes");
@@ -62,11 +62,7 @@ async fn user_given_a_source_alias_when_publishing_normalized_bytes_then_does_no
     let source = root.path().join("original.png");
     fs::write(&source, b"external original").expect("source");
     let result = storage
-        .publish_encoded_bytes(
-            "image".into(),
-            STANDARD.encode(b"normalized"),
-            Some(source.clone()),
-        )
+        .publish_bytes("image".into(), b"normalized".to_vec(), Some(source.clone()))
         .await
         .expect("publish");
     assert_eq!(
@@ -89,7 +85,7 @@ async fn user_given_a_failed_destination_when_publishing_bytes_then_leaves_no_st
     fs::create_dir_all(target.parent().expect("shard").parent().expect("bucket")).expect("bucket");
     fs::write(target.parent().expect("shard"), b"not a directory").expect("blocked shard");
     assert!(storage
-        .publish_encoded_bytes("image".into(), STANDARD.encode(bytes), None)
+        .publish_bytes("image".into(), bytes.to_vec(), None)
         .await
         .is_err());
     let staging = storage.cache.join("attachments/.staging");
@@ -108,7 +104,7 @@ async fn user_given_a_redirected_staging_directory_when_publishing_then_cannot_w
     directory_link(&outside, &storage.cache.join("attachments/.staging"));
     assert_eq!(
         storage
-            .publish_encoded_bytes("image".into(), STANDARD.encode(b"original"), None)
+            .publish_bytes("image".into(), b"original".to_vec(), None)
             .await
             .expect_err("redirect rejected"),
         "storage_invalid_path"
@@ -128,14 +124,14 @@ async fn user_given_busy_publication_when_sending_another_original_then_gets_bac
         .expect("busy fixture");
     assert_eq!(
         storage
-            .publish_encoded_bytes("image".into(), STANDARD.encode(b"original"), None)
+            .publish_bytes("image".into(), b"original".to_vec(), None)
             .await
             .expect_err("bounded work"),
         "storage_busy"
     );
     drop(permits);
     let result = storage
-        .publish_encoded_bytes("image".into(), STANDARD.encode(b"original"), None)
+        .publish_bytes("image".into(), b"original".to_vec(), None)
         .await
         .expect("available");
     assert_eq!(fs::read(result.path).expect("original"), b"original");
@@ -146,11 +142,12 @@ async fn user_given_busy_publication_when_sending_another_original_then_gets_bac
 async fn user_given_four_images_when_publishing_together_then_keeps_every_original() {
     let (_root, database, storage) = fixture().await;
     let originals = [b"first", b"other", b"third", b"final"];
-    let results =
-        futures::future::join_all(originals.iter().map(|bytes| {
-            storage.publish_encoded_bytes("image".into(), STANDARD.encode(bytes), None)
-        }))
-        .await;
+    let results = futures::future::join_all(
+        originals
+            .iter()
+            .map(|bytes| storage.publish_bytes("image".into(), bytes.to_vec(), None)),
+    )
+    .await;
     for (result, original) in results.into_iter().zip(originals) {
         assert_eq!(
             fs::read(result.expect("published").path).expect("original"),
@@ -171,14 +168,14 @@ async fn user_given_full_publication_memory_when_sending_more_bytes_then_can_pub
         .expect("full byte budget");
     assert_eq!(
         storage
-            .publish_encoded_bytes("image".into(), STANDARD.encode(b"original"), None)
+            .publish_bytes("image".into(), b"original".to_vec(), None)
             .await
             .expect_err("bounded bytes"),
         "storage_busy"
     );
     drop(budget);
     let result = storage
-        .publish_encoded_bytes("image".into(), STANDARD.encode(b"original"), None)
+        .publish_bytes("image".into(), b"original".to_vec(), None)
         .await
         .expect("available");
     assert_eq!(fs::read(result.path).expect("original"), b"original");

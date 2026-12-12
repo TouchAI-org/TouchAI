@@ -3,8 +3,9 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { ShortcutButton } from '@components/ui/button';
-    import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 
+    import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
     import {
         createDefaultSearchKeybindings,
         type SearchKeybindingActionId,
@@ -22,6 +23,7 @@
         isPinned: boolean;
         isMaximized?: boolean;
         historyOpen: boolean;
+        previewOpen?: boolean;
         canPin?: boolean;
         disabled?: boolean;
         keybindings?: SearchKeybindings;
@@ -31,6 +33,7 @@
     const props = withDefaults(defineProps<Props>(), {
         canPin: true,
         disabled: false,
+        previewOpen: false,
         keybindings: createDefaultSearchKeybindings,
     });
 
@@ -47,6 +50,11 @@
     }>();
 
     const historyAnchorRef = ref<HTMLElement | null>(null);
+    const previewBoundary = inject(imagePreviewBoundaryKey, null);
+    const previewControlsTarget = computed(() => previewBoundary?.controlsTarget?.value ?? null);
+    const windowControlsVariant = computed(() =>
+        props.previewOpen && previewControlsTarget.value ? 'overlay' : 'chrome'
+    );
     const shortcutsRevealed = ref(false);
     let shortcutRevealTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -109,7 +117,7 @@
     }
 
     function handleNewSession() {
-        if (props.disabled) {
+        if (props.disabled || props.previewOpen) {
             return;
         }
 
@@ -117,7 +125,7 @@
     }
 
     function toggleHistory() {
-        if (props.disabled) {
+        if (props.disabled || props.previewOpen) {
             return;
         }
 
@@ -128,7 +136,7 @@
     }
 
     function handleHistoryPrefetch() {
-        if (props.disabled) {
+        if (props.disabled || props.previewOpen) {
             return;
         }
 
@@ -164,7 +172,9 @@
 
 <template>
     <div
-        class="toolbar-fade-overlay pointer-events-auto absolute inset-x-0 top-0 z-100 flex h-12 cursor-default items-start justify-between gap-4 px-4.5 pt-2.5"
+        class="toolbar-fade-overlay absolute inset-x-0 top-0 z-100 flex h-12 cursor-default items-start justify-between gap-4 px-4.5 pt-2.5"
+        :class="previewOpen ? 'pointer-events-none' : 'pointer-events-auto'"
+        :inert="previewOpen ? true : undefined"
         @mousedown="handleToolbarDragMouseDown"
         @wheel.passive="emit('wheel', $event.deltaY)"
     >
@@ -203,40 +213,47 @@
                 </ShortcutButton>
             </div>
         </div>
-        <div class="flex max-w-1/2 min-w-0 items-center gap-1">
-            <ShortcutButton
-                expand="left"
-                :revealed="shortcutsRevealed"
-                :shortcut="shortcutLabel('search.window.maximize')"
-                :disabled="disabled"
-                :aria-label="
-                    isMaximized
-                        ? t('conversation.toolbar.restoreWindow')
-                        : t('conversation.toolbar.maximizeWindow')
-                "
-                :aria-pressed="isMaximized"
-                data-drag-exclude="true"
-                @mousedown.stop
-                @click.stop="toggleMaximized"
-            >
-                <AppIcon :name="isMaximized ? 'restore' : 'maximize'" class="size-4" />
-            </ShortcutButton>
+        <Teleport
+            :to="previewControlsTarget ?? 'body'"
+            :disabled="!previewOpen || !previewControlsTarget"
+        >
+            <div class="ml-auto flex max-w-1/2 min-w-0 items-center gap-1">
+                <ShortcutButton
+                    expand="left"
+                    :variant="windowControlsVariant"
+                    :revealed="shortcutsRevealed"
+                    :shortcut="shortcutLabel('search.window.maximize')"
+                    :disabled="disabled"
+                    :aria-label="
+                        isMaximized
+                            ? t('conversation.toolbar.restoreWindow')
+                            : t('conversation.toolbar.maximizeWindow')
+                    "
+                    :aria-pressed="isMaximized"
+                    data-drag-exclude="true"
+                    @mousedown.stop
+                    @click.stop="toggleMaximized"
+                >
+                    <AppIcon :name="isMaximized ? 'restore' : 'maximize'" class="size-4" />
+                </ShortcutButton>
 
-            <ShortcutButton
-                v-if="canPin"
-                expand="left"
-                emphasize-pressed
-                :revealed="shortcutsRevealed"
-                :shortcut="shortcutLabel('search.window.pin')"
-                :aria-label="t('conversation.toolbar.pinWindow')"
-                :aria-pressed="isPinned"
-                data-drag-exclude="true"
-                @mousedown.stop
-                @click.stop="togglePinned"
-            >
-                <AppIcon name="pin" class="size-4" />
-            </ShortcutButton>
-        </div>
+                <ShortcutButton
+                    v-if="canPin"
+                    expand="left"
+                    emphasize-pressed
+                    :variant="windowControlsVariant"
+                    :revealed="shortcutsRevealed"
+                    :shortcut="shortcutLabel('search.window.pin')"
+                    :aria-label="t('conversation.toolbar.pinWindow')"
+                    :aria-pressed="isPinned"
+                    data-drag-exclude="true"
+                    @mousedown.stop
+                    @click.stop="togglePinned"
+                >
+                    <AppIcon name="pin" class="size-4" />
+                </ShortcutButton>
+            </div>
+        </Teleport>
     </div>
 </template>
 <style scoped>

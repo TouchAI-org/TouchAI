@@ -131,7 +131,7 @@ export function createOperationPrivacy(
                 }
             }
             authorize();
-            return { authorize, dispose };
+            return { authorize, dispose, signal: combined.signal };
         } catch (error) {
             dispose();
             throw error;

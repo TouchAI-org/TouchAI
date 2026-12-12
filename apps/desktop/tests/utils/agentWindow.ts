@@ -35,7 +35,11 @@ vi.mock('@tauri-apps/plugin-http', () => ({
             });
             if (network.respondToDiscovery) return network.respondToDiscovery(init.signal);
         } else {
-            network.requests.push(JSON.parse(String(init.body)));
+            network.requests.push(
+                init.body instanceof FormData
+                    ? Object.fromEntries(init.body.entries())
+                    : JSON.parse(String(init.body))
+            );
             for (const observer of network.requestObservers) observer();
             if (network.respondToGeneration) return network.respondToGeneration(url, init);
         }

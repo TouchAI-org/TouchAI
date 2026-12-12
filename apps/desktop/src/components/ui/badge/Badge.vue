@@ -23,6 +23,7 @@
                     'inline-flex h-5 shrink-0 items-center justify-center rounded-badge px-1.5 font-mono text-dense font-normal leading-normal whitespace-nowrap tabular-nums',
                 option: 'inline-flex size-6 shrink-0 items-center justify-center rounded-badge font-serif text-xs font-medium leading-normal',
                 input: 'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control-sm pr-1.5 pl-2.5 font-serif text-compact font-normal leading-5 whitespace-nowrap',
+                icon: 'inline-flex size-5 shrink-0 items-center justify-center rounded-full',
             },
             size: {
                 sm: 'max-w-23 px-1 py-0.5 text-2xs leading-normal',
@@ -99,6 +100,7 @@
                 : 'bg-surface-neutral-soft text-text-secondary';
         }
         if (props.variant === 'input') return 'bg-surface-active text-text-primary';
+        if (props.variant === 'icon') return tagTones[props.tone];
         if (props.variant === 'tag') {
             return `${tagTones[props.tone]} shadow-badge`;
         }

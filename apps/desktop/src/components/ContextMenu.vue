@@ -25,6 +25,7 @@
         items: ContextMenuItem[];
         menuId: string;
         boundary?: Element | null;
+        portalTarget?: HTMLElement;
     }>();
 
     const emit = defineEmits<{
@@ -92,6 +93,7 @@
             <div class="pointer-events-none fixed h-px w-px opacity-0" :style="menuStyle"></div>
         </DropdownMenuTrigger>
         <DropdownMenuContent
+            :portal-target="portalTarget"
             :side-offset="2"
             :collision-boundary="boundary ?? []"
             :collision-padding="8"

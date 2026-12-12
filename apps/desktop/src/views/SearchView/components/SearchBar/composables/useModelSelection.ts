@@ -10,6 +10,7 @@ import type { SearchModelDropdownContext } from '@/views/SearchView/types';
 import type { SearchModelOverride } from '../types';
 
 export interface ModelCapabilities {
+    imageControls?: ModelOption['imageControls'];
     supportsImages: boolean;
     supportsFiles: boolean;
 }
@@ -291,8 +292,10 @@ export function useModelSelection(
 
         const modalities = parseModalities(model.modalities);
         return {
-            supportsImages: Boolean(modalities.input?.includes('image')),
-            supportsFiles: model.attachment === 1,
+            ...(model.imageControls ? { imageControls: model.imageControls } : {}),
+            supportsImages:
+                model.imageControls?.edit ?? Boolean(modalities.input?.includes('image')),
+            supportsFiles: !model.imageControls && model.attachment === 1,
         };
     });
 

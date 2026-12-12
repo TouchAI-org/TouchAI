@@ -43,6 +43,7 @@ const PROMPT_SOURCE_ORDER: PromptFragmentSource[] = [
 ];
 
 interface ComposePromptSnapshotOptions {
+    operation?: 'language' | 'image';
     prompt: string;
     attachments?: AttachmentIndex[];
     inputSnapshot?: InputHistorySnapshot;
@@ -98,6 +99,16 @@ async function buildPromptAssembly(options: ComposePromptSnapshotOptions): Promi
     options.signal?.throwIfAborted();
     const executionMode = options.executionMode ?? 'foreground';
     const modelLanguageContext = getCurrentModelLanguageContext();
+    if (options.operation === 'image') {
+        return {
+            executionMode,
+            modelLanguageContext,
+            fragments: [],
+            userPrompt: options.prompt,
+            attachments: [],
+            skills: [],
+        };
+    }
     const platformFragments = [
         ...(options.platform ?? [TOUCHAI_BUILTIN_SYSTEM_PROMPT]),
         buildCurrentLanguageSystemPrompt(modelLanguageContext),
@@ -133,10 +144,18 @@ async function buildPromptAssembly(options: ComposePromptSnapshotOptions): Promi
 export async function composePromptSnapshot(
     options: ComposePromptSnapshotOptions
 ): Promise<PromptSnapshot> {
-    const loadedSkills = await awaitAbortable(
-        () => loadSelectedSkills(options.inputSnapshot?.skills ?? [], 'user_tag', options.signal),
-        options.signal
-    );
+    const loadedSkills =
+        options.operation === 'image'
+            ? []
+            : await awaitAbortable(
+                  () =>
+                      loadSelectedSkills(
+                          options.inputSnapshot?.skills ?? [],
+                          'user_tag',
+                          options.signal
+                      ),
+                  options.signal
+              );
     options.signal?.throwIfAborted();
     const skills = summarizeLoadedSkills(loadedSkills);
     const skillContextFragments = loadedSkills.map((skill) => skill.contextText);

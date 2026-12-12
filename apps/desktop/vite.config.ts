@@ -84,6 +84,7 @@ export default defineConfig({
       'mermaid',
       'pinia',
       'reka-ui',
+      'signature_pad',
       'vue',
       'vue-i18n',
       'vue-router',

@@ -24,8 +24,10 @@ import { notify } from '@/app/api/windows/notifications';
 import { t } from '@/i18n';
 
 import type { PendingRequest, SearchModelOverride, SubmitShortcutIntent } from '../types';
+import type { ImageDraft } from './imageComposer';
 
 interface UseSearchRequestFlowOptions {
+    imageDraft?: () => ImageDraft | undefined;
     modelOverride: Ref<SearchModelOverride>;
     clearDraft: (options?: { preserveModelTag?: boolean }) => void;
     getUnsupportedAttachmentMessage: () => string | null;
@@ -67,6 +69,7 @@ function findNearestPrecedingUserMessage(
  * @returns 请求流状态与页面事件处理函数。
  */
 export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
+    const getImageDraft = options.imageDraft;
     const {
         beginSearchInteraction,
         finishSearchInteraction,
@@ -490,6 +493,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         options?: { preserveComposerDraft?: boolean }
     ) {
         const inputSnapshot = inputSnapshotOverride ?? getCurrentInputSnapshot(query);
+        const image = getImageDraft?.();
         const unsupportedAttachmentMessage = getUnsupportedAttachmentMessageFor
             ? getUnsupportedAttachmentMessageFor(inputSnapshot.attachments)
             : getUnsupportedAttachmentMessage();
@@ -501,6 +505,10 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         // 上一轮刚结束、下一条排队任务尚未挂载时，待发列表仍非空；
         // 这段衔接期也必须继续排队，否则会误发起一个与自动续发冲突的新任务。
         if (isLoading.value || pendingUserMessages.value.length > 0) {
+            if (image) {
+                notify({ title: 'TouchAI', body: t('imageEdit.waitForTurn') });
+                return;
+            }
             const selectedModelId = modelOverride.value.modelId;
             const selectedProviderId = modelOverride.value.providerId;
             const pendingMessage = enqueueUserMessage(
@@ -533,13 +541,15 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             clearDraft({ preserveModelTag: true });
         }
 
-        await sendRequest(
+        const submission = [
             query,
             supportedAttachments,
             inputSnapshot,
             selectedModelId ?? undefined,
-            selectedProviderId ?? undefined
-        );
+            selectedProviderId ?? undefined,
+        ] as const;
+        if (image) await sendRequest(...submission, undefined, image);
+        else await sendRequest(...submission);
     }
 
     function cancelPendingRequest(): boolean {

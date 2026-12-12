@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 
 import { getProviderDriverDefinition } from '@/app/api/models/catalog';
+import { listModelOptions } from '@/app/api/models/selection';
 import { AppEvent } from '@/app/api/settings/events';
 import { setLocale, t } from '@/i18n';
 import { formatMessageTime } from '@/i18n/format';
@@ -70,8 +71,11 @@ beforeEach(async () => {
 afterEach(async () => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     await fixture?.dispose();
-    toast.dismiss();
     vi.useRealTimers();
+    toast.dismiss();
+    // Sonner removes a dismissed toast after its exit motion and schedules one final frame.
+    await vi.waitFor(() => expect(document.querySelector('[data-sonner-toast]')).toBeNull());
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     vi.unstubAllGlobals();
     if (originalScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll);
     else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
@@ -123,6 +127,46 @@ async function createProvider(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('given the real AI settings panel connected to production main', () => {
+    it('user changes an image model identity to an unclassified model then sees its type become unknown without reopening settings', async () => {
+        fixture.database
+            .prepare('UPDATE models SET upstream_metadata = ? WHERE id = 1')
+            .run(JSON.stringify({ operations: JSON.stringify({ image: {} }) }));
+        const wrapper = await panel();
+        expect(wrapper.find('[role="img"][aria-label="图片"]').exists()).toBe(true);
+        await wrapper.get('.settings-card button[aria-label="编辑"]').trigger('click');
+        await flushPromises();
+        const dialog = new DOMWrapper(document.querySelector('[role="dialog"]')!);
+        const fields = dialog.findAll('input[type="text"]');
+        await fields[1]!.setValue('unclassified-new-model');
+        const save = dialog.findAll('button').find((button) => button.text() === t('common.save'));
+        expect(save).toBeDefined();
+        await save!.trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[role="img"][aria-label="图片"]').exists()).toBe(false);
+        expect(wrapper.find('[role="img"][aria-label="未知类型"]').exists()).toBe(true);
+    });
+
+    it.each([
+        ['zh-CN', '模型用途'],
+        ['en-US', 'Models by purpose'],
+    ] as const)(
+        'user opens AI services in %s then sees providers and models without a model-purpose form',
+        async (locale, removedHeading) => {
+            setLocale(locale);
+            const wrapper = await panel();
+
+            expect(wrapper.get('[data-settings-search-target="provider-config"]').isVisible()).toBe(
+                true
+            );
+            expect(wrapper.get('[data-settings-search-target="models"]').isVisible()).toBe(true);
+            expect(wrapper.text()).toContain('Fixture');
+            expect(wrapper.text()).not.toContain(removedHeading);
+            expect(wrapper.find('[data-settings-search-target="model-purposes"]').exists()).toBe(
+                false
+            );
+        }
+    );
+
     it('user has no default when guided from a conversation then sees the first available provider and can set its first listed model as default', async () => {
         fixture.database.exec(`UPDATE models SET is_default = 0;
             UPDATE providers SET enabled = 0 WHERE id = 1;
@@ -236,7 +280,6 @@ describe('given the real AI settings panel connected to production main', () => 
         expect(refresh.attributes('aria-busy')).toBe('false');
         expect(defaultBadge(wrapper)).toContain('Fixture');
     });
-
     it('user given a builtin provider when opening settings then sees its name without custom edit controls', async () => {
         fixture.database.exec(
             "UPDATE providers SET name = '火山引擎', is_builtin = 1 WHERE id = 1"
@@ -322,6 +365,52 @@ describe('given the real AI settings panel connected to production main', () => 
         });
         expect(wrapper.text()).toContain('qianai/plain-model');
     });
+
+    it('user refreshes a provider with an image-only model then sees that model in its list', async () => {
+        fixture.database
+            .prepare('UPDATE providers SET driver = ?, api_endpoint = ? WHERE id = 1')
+            .run('openai', 'https://api.openai.com/v1');
+        discoveryModels = [{ id: 'gpt-image-1' }];
+        const wrapper = await panel();
+
+        await wrapper
+            .get(`button[aria-label="${t('settings.ai.refreshModelsTitle')}"]`)
+            .trigger('click');
+        await flushPromises();
+
+        expect(
+            fixture.database
+                .prepare('SELECT model_id FROM models WHERE provider_id = 1 AND model_id = ?')
+                .get('gpt-image-1')
+        ).toMatchObject({ model_id: 'gpt-image-1' });
+        expect(wrapper.text()).toContain('gpt-image-1');
+    });
+
+    it.each(['openai', 'openai-compatible'] as const)(
+        'user refreshes a %s gateway then sees every model in settings but only chat and image candidates in the conversation',
+        async (driver) => {
+            fixture.database.prepare('UPDATE providers SET driver = ? WHERE id = 1').run(driver);
+            discoveryModels = [
+                { id: 'gpt-image-1', operations: { image: {} } },
+                { id: 'chat', operations: { language: {} } },
+                { id: 'vectors', operations: { embedding: {} } },
+                { id: 'rank', operations: { rerank: {} } },
+            ];
+            const wrapper = await panel();
+            await wrapper
+                .get(`button[aria-label="${t('settings.ai.refreshModelsTitle')}"]`)
+                .trigger('click');
+            await flushPromises();
+
+            for (const { id } of discoveryModels as { id: string }[]) {
+                expect(wrapper.text()).toContain(id);
+            }
+            const choices = (await listModelOptions()).map(({ model_id }) => model_id);
+            expect(choices).toEqual(expect.arrayContaining(['chat', 'gpt-image-1']));
+            expect(choices).not.toContain('vectors');
+            expect(choices).not.toContain('rank');
+        }
+    );
 
     it('user given two enabled models when choosing a default then sees the committed default without replacing the list', async () => {
         const wrapper = await selection();
