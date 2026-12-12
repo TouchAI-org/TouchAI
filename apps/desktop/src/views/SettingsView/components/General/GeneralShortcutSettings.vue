@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import CustomSelect from '@components/CustomSelect.vue';
+    import { ShortcutCaptureField } from '@components/ui/shortcut-capture';
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
@@ -306,12 +307,9 @@
                                     @update:model-value="useSuggestedShortcut"
                                 >
                                     <template #trigger>
-                                        <input
-                                            v-model="displayShortcut"
+                                        <ShortcutCaptureField
+                                            :display-value="displayShortcut"
                                             data-testid="settings-global-shortcut-input"
-                                            type="text"
-                                            readonly
-                                            class="shortcut-capture-input min-w-0 flex-1 cursor-pointer bg-transparent text-center text-dense outline-none select-none disabled:cursor-wait"
                                             :disabled="isSaving"
                                             :placeholder="t('settings.general.shortcutPlaceholder')"
                                             @pointerdown.stop
