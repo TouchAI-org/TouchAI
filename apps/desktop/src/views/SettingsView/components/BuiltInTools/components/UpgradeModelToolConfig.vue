@@ -440,15 +440,15 @@
                     {{ t('settings.builtInTools.upgradeModel.title') }}
                 </h4>
 
-                <button
-                    type="button"
-                    class="text-text-tertiary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                <Button
+                    variant="ghost-neutral"
+                    size="icon-sm"
                     :disabled="loading || !nextAppendEntry"
                     :aria-label="t('settings.builtInTools.upgradeModel.addModel')"
                     @click="addModel"
                 >
                     <AppIcon name="plus" class="h-5 w-5" />
-                </button>
+                </Button>
             </div>
 
             <div v-if="chainRows.length === 0" class="mt-4">
@@ -684,14 +684,15 @@
                             </SearchableSelect>
                         </div>
 
-                        <button
-                            type="button"
-                            class="flex-shrink-0 text-text-tertiary transition-colors hover:text-status-danger"
+                        <Button
+                            variant="ghost-neutral"
+                            size="icon-sm"
+                            class="flex-shrink-0 hover:text-status-danger"
                             :aria-label="t('settings.builtInTools.upgradeModel.removeModel')"
                             @click="removeModel(row.uid)"
                         >
                             <AppIcon name="x" class="h-5 w-5" />
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </VueDraggable>

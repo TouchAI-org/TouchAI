@@ -1,5 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { Button } from '@components/ui/button';
     import { Tooltip } from '@components/ui/tooltip';
     import { useMotion } from '@composables/useMotion';
     import { useScrollFade } from '@composables/useScrollFade';
@@ -438,9 +439,10 @@
             >
                 {{ t('common.settings') }}
             </span>
-            <button
+            <Button
                 v-show="!isCollapsed"
-                type="button"
+                variant="soft"
+                size="pill"
                 data-testid="settings-sidebar-version"
                 :class="[
                     't-press ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-badge bg-surface-selected px-2 py-0.5 text-caption leading-4 text-text-tertiary transition-colors hover:bg-surface-active-strong hover:text-text-primary',
@@ -451,7 +453,7 @@
                 @click="showUpdateSettings"
             >
                 V{{ APP_VERSION }}
-            </button>
+            </Button>
         </div>
 
         <SettingsSearch
@@ -475,8 +477,8 @@
                 :text="item.label"
                 :when-truncated="isLabelVisible ? '.settings-sidebar-nav-label' : undefined"
             >
-                <button
-                    type="button"
+                <Button
+                    variant="ghost"
                     :data-testid="`settings-nav-${item.id}`"
                     data-focus-managed
                     :class="[
@@ -512,7 +514,7 @@
                     >
                         {{ item.label }}
                     </span>
-                </button>
+                </Button>
             </Tooltip>
         </nav>
 
@@ -522,9 +524,10 @@
         >
             <div class="flex items-center justify-center gap-1">
                 <Tooltip as-child :text="t('settings.sidebar.githubRepository')">
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
                         :aria-label="t('settings.sidebar.githubRepository')"
-                        type="button"
                         data-testid="settings-sidebar-github"
                         :class="[
                             't-press flex cursor-pointer items-center justify-center rounded-full text-text-tertiary hover:bg-surface-hover-soft hover:text-text-primary',
@@ -533,12 +536,13 @@
                         @click="openExternalLink(repositoryLinks.url)"
                     >
                         <AppIcon name="github" :class="isCollapsed ? 'size-4' : 'h-3.5 w-3.5'" />
-                    </button>
+                    </Button>
                 </Tooltip>
                 <Tooltip as-child :text="t('settings.sidebar.feedback')">
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
                         :aria-label="t('settings.sidebar.feedback')"
-                        type="button"
                         data-testid="settings-sidebar-issues"
                         :class="[
                             't-press flex h-7 cursor-pointer items-center justify-center overflow-hidden rounded-full text-text-tertiary hover:bg-surface-hover-soft hover:text-text-primary',
@@ -547,7 +551,7 @@
                         @click="openExternalLink(repositoryLinks.issuesUrl)"
                     >
                         <AppIcon name="bug" class="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                 </Tooltip>
             </div>
         </div>

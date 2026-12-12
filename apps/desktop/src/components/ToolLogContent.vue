@@ -1,6 +1,7 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts">
+    import { Button } from '@components/ui/button';
     import { CopyButton } from '@components/ui/copy-button';
     import { computed, ref } from 'vue';
 
@@ -83,15 +84,16 @@
                     {{ shell }}
                 </span>
                 <div class="ml-auto flex items-center gap-1">
-                    <button
+                    <Button
                         v-if="bashInput"
-                        type="button"
-                        class="rounded-control-sm px-2 py-1 text-caption text-text-tertiary hover:bg-surface-hover hover:text-text-heading"
+                        variant="ghost"
+                        size="xs"
+                        class="h-auto rounded-control-sm px-2 py-1 text-caption"
                         :aria-pressed="showRawInput"
                         @click="showRawInput = !showRawInput"
                     >
                         {{ showRawInput ? t('toolLog.showCommand') : t('toolLog.rawJson') }}
-                    </button>
+                    </Button>
                     <CopyButton
                         appearance="log"
                         :copy="() => copyText(formattedInput)"

@@ -1,5 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import { Button } from '@components/ui/button';
     import { SearchField } from '@components/ui/search-field';
     import { useScrollFade } from '@composables/useScrollFade';
     import { computed, nextTick, ref, useId, watch } from 'vue';
@@ -75,15 +76,16 @@
 </script>
 
 <template>
-    <button
+    <Button
         v-if="collapsed"
-        type="button"
-        class="mx-auto mb-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-surface-hover-soft"
+        variant="ghost"
+        size="icon"
+        class="mx-auto mb-4 h-10 w-10 shrink-0 hover:bg-surface-hover-soft"
         :aria-label="t('settings.sidebar.searchPlaceholder')"
         @click="focusInput"
     >
         <AppIcon name="search" class="size-4" />
-    </button>
+    </Button>
 
     <div
         v-else
@@ -111,15 +113,16 @@
                 data-testid="settings-search-input"
                 @keydown="handleKeydown"
             />
-            <button
+            <Button
                 v-if="query"
-                type="button"
-                class="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-badge text-text-tertiary hover:bg-surface-hover hover:text-text-primary"
+                variant="ghost-neutral"
+                size="icon-xs"
+                class="absolute top-1/2 right-2 -translate-y-1/2"
                 :aria-label="t('common.clear')"
                 @click="clearSearch"
             >
                 <AppIcon name="x" class="h-3.5 w-3.5" />
-            </button>
+            </Button>
         </div>
 
         <Transition name="t-panel">
@@ -135,15 +138,15 @@
                 :style="scrollFadeStyle"
                 data-testid="settings-search-results"
             >
-                <button
+                <Button
                     v-for="(result, index) in results"
                     :id="`${listId}-${index}`"
                     :key="result.id"
-                    type="button"
+                    variant="ghost"
                     role="option"
                     :aria-selected="activeIndex === index"
                     :class="[
-                        'flex w-full items-start gap-2.5 rounded-control px-3 py-2.5 text-left transition-colors',
+                        'flex w-full items-start justify-start gap-2.5 rounded-control px-3 py-2.5 text-left transition-colors',
                         activeIndex === index
                             ? 'bg-surface-selected text-text-heading'
                             : 'text-text-primary hover:bg-surface-hover-soft',
@@ -162,7 +165,7 @@
                             {{ result.sectionLabel }}
                         </span>
                     </span>
-                </button>
+                </Button>
                 <p
                     v-if="!results.length"
                     role="status"

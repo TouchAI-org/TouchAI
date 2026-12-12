@@ -1,6 +1,7 @@
-<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+﻿<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
 
 <script setup lang="ts" generic="T extends string">
+    import { Button } from '@components/ui/button';
     import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
     export interface SectionTabItem<TValue extends string = string> {
@@ -98,11 +99,12 @@
         style="padding-bottom: 1px; padding-top: 1px"
     >
         <div ref="tabListRef" class="relative flex gap-6">
-            <button
+            <Button
                 v-for="tab in tabs"
                 :key="tab.value"
                 :ref="(element) => setTabRef(tab.value, element as Element | null)"
-                type="button"
+                variant="ghost"
+                class="h-auto rounded-none px-1 py-4 text-sm font-medium"
                 :aria-current="modelValue === tab.value ? 'page' : undefined"
                 :class="[
                     'border-b-2 border-transparent px-1 py-4 text-sm font-medium transition-colors duration-(--duration-quick)',
@@ -113,7 +115,7 @@
                 @click="handleSelect(tab.value)"
             >
                 {{ tab.label }}
-            </button>
+            </Button>
             <span
                 v-if="indicatorVisible"
                 class="t-tabs-indicator"

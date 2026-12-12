@@ -1,6 +1,7 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import SettingsRow from '@components/SettingsRow.vue';
+    import { Button } from '@components/ui/button';
     import { ShortcutCaptureField } from '@components/ui/shortcut-capture';
     import { Tooltip } from '@components/ui/tooltip';
     import { useAlert } from '@composables/useAlert';
@@ -511,10 +512,11 @@
                         @focus="startSearchShortcutCapture(row)"
                         @blur="stopSearchShortcutCapture(row)"
                     />
-                    <button
+                    <Button
                         v-if="row.shortcutAction"
-                        type="button"
-                        class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-badge text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-heading disabled:cursor-not-allowed disabled:opacity-50"
+                        variant="ghost-neutral"
+                        size="icon-xs"
+                        class="absolute top-1/2 right-2.5 -translate-y-1/2"
                         :disabled="isSaving"
                         :aria-label="row.shortcutActionLabel"
                         :data-testid="`settings-search-shortcut-action-${row.id}`"
@@ -526,7 +528,7 @@
                             :name="row.shortcutAction === 'clear' ? 'x' : 'undo'"
                             class="h-4 w-4"
                         />
-                    </button>
+                    </Button>
                 </div>
             </SettingsRow>
         </div>
