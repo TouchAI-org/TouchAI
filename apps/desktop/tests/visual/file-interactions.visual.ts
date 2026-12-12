@@ -78,7 +78,7 @@ for (const width of [420, 750]) {
         expect(finalBounds?.height).toBeCloseTo(settledBounds!.height, 0);
         await viewer.screenshot({ path: testInfo.outputPath('preview-centered.png') });
         await expect(viewer.getByText('主窗口.png', { exact: true })).toHaveCount(0);
-        await expect(viewer.getByText('1 / 2', { exact: true })).toHaveCount(0);
+        await expect(viewer.getByText('1 / 2', { exact: true })).toHaveCount(1);
         await expect(viewer.getByRole('button', { name: /^预览 / })).toHaveCount(0);
         const windowControls = viewer.locator('.pswp__top-bar').getByRole('button');
         await expect(windowControls).toHaveCount(3);

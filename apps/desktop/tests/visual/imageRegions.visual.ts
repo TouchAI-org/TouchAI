@@ -12,12 +12,20 @@ async function openEditor(page: Page) {
     return dialog;
 }
 
+/**
+ * The editor paints on an interactive canvas and keeps a second, hidden canvas for
+ * compositing, so the selector has to name the one the user draws on.
+ */
+function regionCanvas(dialog: ReturnType<Page['getByRole']>) {
+    return dialog.locator('canvas[role="button"]');
+}
+
 test('user switches from a painted region to a two-edge extension then only the new borders are editable', async ({
     page,
 }) => {
     await page.goto(preview);
     const dialog = await openEditor(page);
-    const canvas = dialog.locator('canvas');
+    const canvas = regionCanvas(dialog);
     const apply = dialog.getByRole('button', { name: /用于本次修改|Use for this edit/ });
     await expect(canvas).toBeEnabled();
     await canvas.click();
@@ -39,7 +47,7 @@ test('user erases the last selected area then can undo the erasure and recover t
 }) => {
     await page.goto(preview);
     const dialog = await openEditor(page);
-    const canvas = dialog.locator('canvas');
+    const canvas = regionCanvas(dialog);
     const apply = dialog.getByRole('button', { name: /用于本次修改|Use for this edit/ });
     await expect(canvas).toBeEnabled();
     await canvas.click();
@@ -83,7 +91,7 @@ test('user moves the brush with the keyboard and selects away from the center th
 }) => {
     await page.goto(preview);
     const dialog = await openEditor(page);
-    const canvas = dialog.locator('canvas');
+    const canvas = regionCanvas(dialog);
     await expect(canvas).toBeEnabled();
     await canvas.focus();
     await expect(canvas).toBeFocused();
@@ -106,7 +114,7 @@ for (const width of [420, 750]) {
         await page.setViewportSize({ width, height: 650 });
         await page.goto(preview);
         const dialog = await openEditor(page);
-        const canvas = dialog.locator('canvas');
+        const canvas = regionCanvas(dialog);
         const apply = dialog.getByRole('button', { name: /用于本次修改|Use for this edit/ });
         await expect(apply).toBeDisabled();
         await expect(canvas).toBeEnabled();
