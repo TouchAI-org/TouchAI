@@ -7,6 +7,7 @@
     import ModelLogo from '@components/ModelLogo.vue';
     import SearchableSelect from '@components/SearchableSelect.vue';
     import { Button } from '@components/ui/button';
+    import { DragHandle } from '@components/ui/drag-handle';
     import { useMotion } from '@composables/useMotion';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
     import type { SortableEvent } from 'vue-draggable-plus';
@@ -503,23 +504,16 @@
                     "
                 >
                     <div class="flex min-w-0 items-center gap-3">
-                        <button
-                            type="button"
-                            class="upgrade-model-drag-handle inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control-sm border border-border bg-surface-raised text-text-tertiary transition-colors hover:border-border hover:text-text-primary"
+                        <DragHandle
+                            size="md"
+                            tone="raised"
+                            class="upgrade-model-drag-handle"
                             :class="
                                 loading || chainRows.length < 2
                                     ? 'cursor-default opacity-50'
                                     : 'cursor-grab active:cursor-grabbing'
                             "
-                        >
-                            <span class="grid grid-cols-2 gap-0.5">
-                                <span
-                                    v-for="dot in 6"
-                                    :key="dot"
-                                    class="size-0.75 rounded-full bg-current"
-                                />
-                            </span>
-                        </button>
+                        />
 
                         <div class="w-44 min-w-0 flex-shrink-0">
                             <SearchableSelect
