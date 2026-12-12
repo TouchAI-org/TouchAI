@@ -74,8 +74,7 @@
                 aria-hidden="true"
                 class="absolute inset-0 rounded-panel bg-card-sunken shadow-attachment"
                 :style="{
-                    transform: `translate(calc(var(--spacing) * ${card.index * 2.5}), calc(var(--spacing) * ${card.index * 2.5}))`,
-                    opacity: 1 - card.index * 0.15,
+                    transform: `translate(calc(var(--spacing) * ${card.index * 3}), calc(var(--spacing) * ${card.index * 3}))`,
                 }"
             />
         </div>
