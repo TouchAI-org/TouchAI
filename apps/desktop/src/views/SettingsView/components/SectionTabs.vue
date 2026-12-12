@@ -27,6 +27,17 @@
     const tabRefs = new Map<T, HTMLButtonElement>();
     let resizeObserver: ResizeObserver | null = null;
 
+    /**
+     * A template ref on a component yields its instance, not its root node, and the indicator
+     * measures the rendered tab element. Resolve through `$el` so a primitive button still
+     * reports the DOM node it draws.
+     */
+    function tabElement(element: unknown): Element | null {
+        if (element instanceof Element) return element;
+        const root = (element as { $el?: unknown } | null)?.$el;
+        return root instanceof Element ? root : null;
+    }
+
     function setTabRef(value: T, element: Element | null) {
         const previous = tabRefs.get(value);
         if (previous === element) return;
@@ -102,7 +113,7 @@
             <Button
                 v-for="tab in tabs"
                 :key="tab.value"
-                :ref="(element) => setTabRef(tab.value, element as Element | null)"
+                :ref="(element) => setTabRef(tab.value, tabElement(element))"
                 variant="ghost"
                 class="h-auto rounded-none px-1 py-4 text-sm font-medium"
                 :aria-current="modelValue === tab.value ? 'page' : undefined"
