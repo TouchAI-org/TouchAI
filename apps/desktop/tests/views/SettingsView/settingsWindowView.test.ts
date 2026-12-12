@@ -1,4 +1,4 @@
-import { emit } from '@tauri-apps/api/event';
+﻿import { emit } from '@tauri-apps/api/event';
 import { createUpdateClientBoundary } from '@tests/utils/updateClient';
 import { createTestWindowPresentation } from '@tests/utils/windowPresentation';
 import { config } from '@vue/test-utils';
@@ -211,6 +211,11 @@ const mountSettingsWindow = (suspenseTemplate = '<div><slot /></div>') =>
             stubs: {
                 NavigationSidebar: navigationSidebarStub,
                 SettingsWindowTitleBar: false,
+                /*
+                 * The window controls keep their accessible name on the primitive root, so a
+                 * shallow stub would hide the `aria-label` this test asserts.
+                 */
+                UiWindowControlButton: false,
                 KeepAlive: false,
                 Suspense: {
                     name: 'SuspenseStub',
