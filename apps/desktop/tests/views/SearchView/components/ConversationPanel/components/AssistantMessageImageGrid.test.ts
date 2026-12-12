@@ -139,7 +139,7 @@ describe('given multiple generated images in one assistant reply', () => {
         }
     });
 
-    it('user sees one animated placeholder per requested image, stacked in place', async () => {
+    it('user waiting for four images sees a three-card deck with the count on the front', async () => {
         await renderMessage({
             id: 'generating-images',
             role: 'assistant',
@@ -154,12 +154,17 @@ describe('given multiple generated images in one assistant reply', () => {
 
         const stack = wrapper!.get('[data-image-generation-stack]');
         const layers = stack.findAll('[data-image-generation-stack-layer]');
-        expect(layers).toHaveLength(4);
-        for (const layer of layers) {
+        expect(layers, 'the deck stops at three cards').toHaveLength(3);
+        expect(
+            layers[0]!.find('[data-slot="image-generation"][data-state="generating"]').exists(),
+            'the front card runs the loading animation'
+        ).toBe(true);
+        for (const layer of layers.slice(1)) {
             expect(
-                layer.find('[data-slot="image-generation"][data-state="generating"]').exists(),
-                'every card runs its own loading animation'
-            ).toBe(true);
+                layer.find('[data-slot="image-generation"]').exists(),
+                'a back card shows only its edge'
+            ).toBe(false);
+            expect(layer.attributes('style')).not.toContain('rotate');
         }
         expect(layers[0]!.attributes('aria-hidden')).toBeUndefined();
         for (const layer of layers.slice(1)) {
@@ -167,6 +172,7 @@ describe('given multiple generated images in one assistant reply', () => {
         }
         expect(stack.classes()).not.toContain('mx-auto');
         expect(stack.classes()).toContain('w-80');
+        expect(stack.text()).toContain('4');
         expect(wrapper!.find('[data-generated-image-grid]').exists()).toBe(false);
         expect(wrapper!.text()).toContain(t('imageGeneration.generating'));
     });

@@ -2,6 +2,7 @@
     import { computed } from 'vue';
 
     import type { ModelAssetReference } from '@/app/api/models/operations';
+    import { Badge } from '@/components/ui/badge';
     import ImageGeneration from '@/components/ui/image-generation/ImageGeneration.vue';
     import { t } from '@/i18n';
 
@@ -27,54 +28,61 @@
             pendingPart.value?.statusText ??
             t(`imageGeneration.${pendingStatus.value}` as 'imageGeneration.generating')
     );
-    /* One card per requested image, so the stack reads as "four are coming". */
+    /*
+     * A deck, not a pile: the front card carries the animation and the two behind it
+     * only show their edges, so the count stays readable without four canvases
+     * breathing over each other.
+     */
+    const MAX_STACK_LAYERS = 3;
     const stackCards = computed(() =>
-        props.parts.map((part, index) => ({
-            key: part.key,
-            index,
-            offset: index * 5,
-            rotation: index * 1.2,
-        }))
+        props.parts.slice(0, MAX_STACK_LAYERS).map((part, index) => ({ key: part.key, index }))
     );
+    const backCards = computed(() => stackCards.value.filter((card) => card.index > 0));
+    const hiddenCount = computed(() => count.value - stackCards.value.length);
 </script>
 
 <template>
-    <div v-if="allPending" data-image-generation-stack class="grid w-80 max-w-full pr-3 pb-3">
-        <!--
-            Every card stacks in the same cell and carries its own loading animation,
-            so the count stays readable and no card borrows another card's animation.
-            They stay where the finished grid will be instead of centring on the message.
-        -->
-        <div
-            v-for="card in stackCards"
-            :key="card.key"
-            :data-image-generation-stack-layer="card.index"
-            :aria-hidden="card.index > 0 || undefined"
-            class="col-start-1 row-start-1 overflow-hidden rounded-panel border border-border-subtle bg-card-sunken"
-            :class="card.index === 0 ? 'relative z-10' : ''"
-            :style="
-                card.index === 0
-                    ? undefined
-                    : {
-                          transform: `translate(${card.offset}px, ${card.offset}px) rotate(${card.rotation}deg)`,
-                      }
-            "
-        >
-            <ImageGeneration
-                :status="pendingStatus"
-                :status-text="pendingText"
-                :show-status="false"
-                :interactive="false"
-                size="fluid"
-                :label="pendingText"
-                :retryable="card.index === 0"
-                @retry="emit('retryImage')"
+    <div v-if="allPending" data-image-generation-stack class="w-80 max-w-full pt-3">
+        <!-- The deck stays where the finished grid will be instead of centring. -->
+        <div class="relative">
+            <div
+                data-image-generation-stack-layer="0"
+                class="relative z-10 overflow-hidden rounded-panel border border-border-subtle bg-card-sunken"
+            >
+                <ImageGeneration
+                    :status="pendingStatus"
+                    :status-text="pendingText"
+                    :show-status="false"
+                    :interactive="false"
+                    size="fluid"
+                    :label="pendingText"
+                    retryable
+                    @retry="emit('retryImage')"
+                />
+                <Badge
+                    v-if="hiddenCount > 0"
+                    variant="source"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute top-1.5 right-1.5"
+                >
+                    {{ count }}
+                </Badge>
+            </div>
+            <div
+                v-for="card in backCards"
+                :key="card.key"
+                :data-image-generation-stack-layer="card.index"
+                aria-hidden="true"
+                class="absolute inset-0 origin-top rounded-panel border border-border-subtle bg-card-sunken"
+                :style="{
+                    transform: `translateY(calc(var(--spacing) * -${card.index * 1.5})) scale(${1 - card.index * 0.02})`,
+                }"
             />
         </div>
         <p
             role="status"
             aria-live="polite"
-            class="col-start-1 row-start-2 mt-7 text-center font-serif text-caption text-message-muted"
+            class="mt-2 text-center font-serif text-caption text-message-muted"
         >
             <span class="t-text-shimmer">{{ pendingText }}</span>
         </p>
