@@ -687,7 +687,7 @@
                         <Button
                             variant="ghost-neutral"
                             size="icon-sm"
-                            class="flex-shrink-0 hover:text-status-danger"
+                            class="flex-shrink-0 enabled:hover:text-status-danger"
                             :aria-label="t('settings.builtInTools.upgradeModel.removeModel')"
                             @click="removeModel(row.uid)"
                         >

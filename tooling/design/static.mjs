@@ -119,14 +119,18 @@ function countHardcodedStyleValues(cssBody) {
      * values and are stripped before counting.
      */
     const withoutMediaQueryPreludes = clean.replace(/@media[^{]*\{/gu, '@media {');
-    const colors = withoutMediaQueryPreludes.match(/#[0-9a-fA-F]{3,8}\b/gu) ?? [];
-    const colorFunctions = withoutMediaQueryPreludes.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
+    // `url(#abc)` and `#abc { ... }` are references and selectors, not design values.
+    const withoutUrls = withoutMediaQueryPreludes.replace(/url\([^)]*\)/gu, '');
+    const colors = withoutUrls.match(/(?<![\w-])#[0-9a-fA-F]{3,8}\b(?!\s*[{,])/gu) ?? [];
+    const colorFunctions = withoutUrls.match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gu) ?? [];
     // Absolute lengths and durations written out instead of read from a token, including the
     // ones hiding in a `var(...)` fallback. `em` is excluded because it scales with the
-    // tokenized font size, and percentages and unitless zero are geometry, not taste.
+    // tokenized font size, zero lengths are absence rather than a value, and percentages are
+    // geometry, not taste.
     const lengths =
-        withoutMediaQueryPreludes.match(/(?<![\w.-])\d*\.?\d+(?:px|rem|ms|s)\b/gu) ?? [];
-    return colors.length + colorFunctions.length + lengths.length;
+        withoutMediaQueryPreludes.match(/(?<![\w.-])-?\d*\.?\d+(?:px|rem|ms|s)\b/gu) ?? [];
+    const nonZeroLengths = lengths.filter((value) => Number.parseFloat(value) !== 0);
+    return colors.length + colorFunctions.length + nonZeroLengths.length;
 }
 
 function inspectStyleBlock(cssBody, baseLine, relFile, isMotionOwner, findings, palette22Re) {

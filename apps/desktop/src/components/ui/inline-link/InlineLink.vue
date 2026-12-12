@@ -55,7 +55,7 @@
     .inline-link[data-preview-active],
     .inline-link:has(:deep(a:focus-visible)),
     .inline-link:has(:deep([data-state='open'])) {
-        background-size: 100% var(--stroke-hairline);
+        background-size: 100% var(--stroke-css-pixel);
     }
 
     .inline-link:hover :deep(a),

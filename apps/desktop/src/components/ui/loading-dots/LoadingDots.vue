@@ -17,8 +17,18 @@
             v-for="index in 3"
             :key="index"
             aria-hidden="true"
-            class="t-status-pulse size-0.75 rounded-full bg-current group-data-[animated=false]:animate-none"
+            class="t-status-pulse size-0.75 rounded-full bg-current"
             :style="{ animationDelay: `calc(var(--duration-quick) * ${index - 1})` }"
         />
     </div>
 </template>
+
+<style scoped>
+    /*
+     * `animation: none` has to beat `.t-status-pulse`, which is emitted from the motion layer
+     * after the utility layer, so the pulse is paused here rather than with a utility variant.
+     */
+    [data-animated='false'] .t-status-pulse {
+        animation: none;
+    }
+</style>

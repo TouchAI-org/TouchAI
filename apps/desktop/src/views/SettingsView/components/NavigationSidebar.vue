@@ -611,7 +611,7 @@
     .settings-sidebar-label--hidden {
         max-width: 0;
         opacity: 0;
-        transform: translateX(-4px);
+        transform: translateX(calc(var(--spacing) * -1));
     }
 
     .settings-sidebar-label--visible {

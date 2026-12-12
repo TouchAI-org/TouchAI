@@ -1,4 +1,4 @@
-// Copyright (c) 2026. 千诚. Licensed under GPL v3.
+﻿// Copyright (c) 2026. 千诚. Licensed under GPL v3.
 
 /**
  * Token 数值守卫。
@@ -455,7 +455,7 @@ describe('desktop window shell', () => {
 
         // The formula lives once, in the named utility, and the control consumes it.
         expect(concentricUtilities).toContain(
-            'border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - var(--stroke-hairline));'
+            'border-radius: calc(var(--radius-control-sm) - var(--spacing) / 2 - var(--stroke-css-pixel));'
         );
         expect(concentricUtilities).toContain('t-radius-logo-inner');
         expect(segmentedControl).toContain('t-radius-segment-inner');

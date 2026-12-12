@@ -146,7 +146,7 @@
                     role="option"
                     :aria-selected="activeIndex === index"
                     :class="[
-                        'flex w-full items-start justify-start gap-2.5 rounded-control px-3 py-2.5 text-left transition-colors',
+                        'flex h-auto w-full items-start justify-start gap-2.5 rounded-control px-3 py-2.5 text-left whitespace-normal transition-colors',
                         activeIndex === index
                             ? 'bg-surface-selected text-text-heading'
                             : 'text-text-primary hover:bg-surface-hover-soft',

@@ -102,7 +102,7 @@
 <template>
     <Button
         variant="outline"
-        class="block w-full text-left font-normal whitespace-normal"
+        class="block h-auto w-full text-left font-normal whitespace-normal"
         :class="[
             'w-full rounded-card border px-3 py-2.5 text-left transition-colors',
             selected ? 'settings-item-selected' : 'settings-item-unselected',

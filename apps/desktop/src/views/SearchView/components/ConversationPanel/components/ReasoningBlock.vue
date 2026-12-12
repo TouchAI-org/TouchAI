@@ -183,7 +183,7 @@
         width: fit-content;
         max-width: 100%;
         align-items: center;
-        margin-inline: -0.375rem;
+        margin-inline: calc(var(--spacing) * -1.5);
         border-radius: var(--radius-xs);
         padding: var(--spacing) calc(var(--spacing) * 1.5);
         color: var(--color-text-secondary);

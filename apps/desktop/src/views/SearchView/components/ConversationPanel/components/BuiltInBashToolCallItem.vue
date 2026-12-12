@@ -647,7 +647,7 @@
 
     /* Layout only: ui/CodeSurface owns the mono treatment and scroll skin. */
     .tool-call-bash-output {
-        max-height: calc(var(--spacing) * 14);
+        max-height: calc(var(--spacing) * 56);
         color: var(--color-text-secondary);
         cursor: text;
         user-select: text;

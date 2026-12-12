@@ -484,13 +484,13 @@
     }
 
     .tool-call-terminal-args {
-        max-height: calc(var(--spacing) * 10);
+        max-height: calc(var(--spacing) * 40);
         color: var(--color-code-foreground);
     }
 
     .tool-call-terminal-output {
         margin-top: calc(var(--spacing) * 1.8);
-        max-height: calc(var(--spacing) * 16);
+        max-height: calc(var(--spacing) * 64);
         color: var(--color-text-secondary);
     }
 

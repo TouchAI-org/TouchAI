@@ -185,7 +185,7 @@
                     data-search-provider-logo-inner
                     :initial="false"
                     :transition="headerTransition"
-                    class="flex size-full items-center justify-center overflow-hidden bg-surface-floating"
+                    class="flex size-full items-center justify-center overflow-hidden t-radius-logo-inner bg-surface-floating"
                 >
                     <img
                         :src="logo"

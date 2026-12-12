@@ -173,7 +173,7 @@
         padding: var(--spacing) calc(var(--spacing) * 2);
         color: var(--color-text-inverse);
         background: color-mix(in srgb, var(--pointer-color) 75%, var(--color-text-primary));
-        border: var(--stroke-hairline) solid
+        border: var(--stroke-css-pixel) solid
             color-mix(in srgb, var(--color-text-inverse) 45%, transparent);
         border-radius: var(--radius-control);
         font-size: var(--text-xs);

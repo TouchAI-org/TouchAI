@@ -42,7 +42,6 @@
     <button
         v-bind="$attrs"
         type="button"
-        data-focus-managed
         :aria-expanded="props.expanded"
         :aria-controls="props.controls"
         :disabled="props.disabled"

@@ -766,8 +766,8 @@
 
     .history-session-title {
         line-height: calc(var(--spacing) * 4.5);
-        padding-block: var(--stroke-hairline);
-        margin-block: -1px;
+        padding-block: var(--stroke-css-pixel);
+        margin-block: calc(-1 * var(--stroke-css-pixel));
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -775,8 +775,8 @@
 
     .history-session-preview {
         line-height: calc(var(--spacing) * 4.5);
-        padding-block: var(--stroke-hairline);
-        margin-block: -1px;
+        padding-block: var(--stroke-css-pixel);
+        margin-block: calc(-1 * var(--stroke-css-pixel));
         display: -webkit-box;
         overflow: hidden;
         -webkit-box-orient: vertical;
