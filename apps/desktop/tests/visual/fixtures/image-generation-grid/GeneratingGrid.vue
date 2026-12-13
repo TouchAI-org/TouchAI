@@ -5,10 +5,10 @@
     import GeneratedImageGrid from '@/views/SearchView/components/ConversationPanel/components/GeneratedImageGrid.vue';
 
     /*
-     * The generating stack is the state a message only shows while a request is in
+     * The generating grid is the state a message only shows while a request is in
      * flight, so no story reaches it through the assembled app. Rendering the grid
      * on its own keeps the fixture free of message plumbing while still covering the
-     * layout, the card edges and the per-card animation.
+     * final layout and the per-cell animation.
      */
     const props = withDefaults(defineProps<{ count?: number }>(), { count: 3 });
 

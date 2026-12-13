@@ -139,7 +139,7 @@ describe('given multiple generated images in one assistant reply', () => {
         }
     });
 
-    it('user waiting for four images sees a three-card deck with the count on the front', async () => {
+    it('user waiting for four images sees the same two-column grid they will arrive in', async () => {
         await renderMessage({
             id: 'generating-images',
             role: 'assistant',
@@ -152,28 +152,19 @@ describe('given multiple generated images in one assistant reply', () => {
             imageGenerationCount: 4,
         });
 
-        const stack = wrapper!.get('[data-image-generation-stack]');
-        const layers = stack.findAll('[data-image-generation-stack-layer]');
-        expect(layers, 'the deck stops at three cards').toHaveLength(3);
-        expect(
-            layers[0]!.find('[data-slot="image-generation"][data-state="generating"]').exists(),
-            'the front card runs the loading animation'
-        ).toBe(true);
-        for (const layer of layers.slice(1)) {
+        const grid = wrapper!.get('[data-generated-image-grid]');
+        expect(grid.attributes('data-count')).toBe('4');
+        expect(grid.attributes('data-columns')).toBe('2');
+        expect(grid.findAll(':scope > div'), 'every cell is reserved before arrival').toHaveLength(
+            4
+        );
+        for (const cell of grid.findAll(':scope > div')) {
             expect(
-                layer.find('[data-slot="image-generation"]').exists(),
-                'a back card shows only its edge'
-            ).toBe(false);
-            expect(layer.attributes('style')).not.toContain('rotate');
+                cell.find('[data-slot="image-generation"][data-state="generating"]').exists(),
+                'every cell runs the loading animation'
+            ).toBe(true);
         }
-        expect(layers[0]!.attributes('aria-hidden')).toBeUndefined();
-        for (const layer of layers.slice(1)) {
-            expect(layer.attributes('aria-hidden')).toBe('true');
-        }
-        expect(stack.classes()).not.toContain('mx-auto');
-        expect(stack.classes()).toContain('w-80');
-        expect(stack.get('[data-image-generation-count]').text()).toBe('4');
-        expect(wrapper!.find('[data-generated-image-grid]').exists()).toBe(false);
+        expect(wrapper!.find('[data-image-generation-stack]').exists()).toBe(false);
         expect(wrapper!.text()).toContain(t('imageGeneration.generating'));
     });
 
