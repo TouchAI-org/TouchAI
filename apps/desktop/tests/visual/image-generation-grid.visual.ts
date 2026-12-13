@@ -18,7 +18,7 @@ for (const { count, columns, id } of stories) {
         await expect(grid).toHaveAttribute('data-columns', String(columns));
         await expect(page.locator('[data-image-generation-stack]')).toHaveCount(0);
 
-        const cells = grid.locator(':scope > div');
+        const cells = grid.locator(':scope > figure');
         await expect(cells).toHaveCount(count);
         for (const cell of await cells.all()) {
             await expect(

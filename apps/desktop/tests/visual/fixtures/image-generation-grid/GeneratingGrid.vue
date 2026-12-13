@@ -1,6 +1,7 @@
 <script setup lang="ts">
-    import { computed } from 'vue';
+    import { computed, provide } from 'vue';
 
+    import { type ModelOperationsApi, modelOperationsKey } from '@/app/api/models/operations';
     import { t } from '@/i18n';
     import GeneratedImageGrid from '@/views/SearchView/components/ConversationPanel/components/GeneratedImageGrid.vue';
 
@@ -20,6 +21,19 @@
             statusText: t('imageGeneration.generating'),
         }))
     );
+
+    async function unavailable(): Promise<never> {
+        throw new Error('This fixture only shows pending images.');
+    }
+    provide(modelOperationsKey, {
+        decision: unavailable,
+        embedding: unavailable,
+        rerank: unavailable,
+        image: unavailable,
+        preview: unavailable,
+        saveOriginal: unavailable,
+        copyOriginal: unavailable,
+    } satisfies ModelOperationsApi);
 </script>
 
 <template>

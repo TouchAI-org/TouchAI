@@ -124,6 +124,12 @@
                 ? props.statusText
                 : undefined
     );
+    const label = computed(() =>
+        props.asset
+            ? t('imageGeneration.original')
+            : (props.statusText ??
+              t(`imageGeneration.${props.status ?? 'generating'}` as 'imageGeneration.generating'))
+    );
     let current = 0;
     async function load(event: Event) {
         const revision = current;
@@ -184,7 +190,7 @@
             :status-text="statusText"
             :show-status="false"
             :media-loading="mediaLoading"
-            :label="t('imageGeneration.original')"
+            :label="label"
             :size="inGrid ? 'fluid' : 'compact'"
             retryable
             @retry="retry"

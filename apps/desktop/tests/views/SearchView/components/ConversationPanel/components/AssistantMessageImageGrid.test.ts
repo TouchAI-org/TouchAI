@@ -155,10 +155,11 @@ describe('given multiple generated images in one assistant reply', () => {
         const grid = wrapper!.get('[data-generated-image-grid]');
         expect(grid.attributes('data-count')).toBe('4');
         expect(grid.attributes('data-columns')).toBe('2');
-        expect(grid.findAll(':scope > div'), 'every cell is reserved before arrival').toHaveLength(
-            4
-        );
-        for (const cell of grid.findAll(':scope > div')) {
+        expect(
+            grid.findAll('[data-image-grid-cell]'),
+            'every cell is reserved before arrival'
+        ).toHaveLength(4);
+        for (const cell of grid.findAll('[data-image-grid-cell]')) {
             expect(
                 cell.find('[data-slot="image-generation"][data-state="generating"]').exists(),
                 'every cell runs the loading animation'
@@ -182,7 +183,8 @@ describe('given multiple generated images in one assistant reply', () => {
         });
 
         expect(view.get('[data-generated-image-grid]').attributes('data-count')).toBe('3');
-        expect(view.findAll('[data-image-grid-cell]')).toHaveLength(1);
+        expect(view.findAll('[data-image-grid-cell]')).toHaveLength(3);
+        expect(view.findAll('[data-image-grid-cell] img')).toHaveLength(1);
         expect(view.findAll('[data-slot="image-generation"][data-state="generating"]').length).toBe(
             2
         );

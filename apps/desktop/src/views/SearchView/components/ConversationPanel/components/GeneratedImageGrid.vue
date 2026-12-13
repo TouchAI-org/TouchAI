@@ -2,7 +2,6 @@
     import { computed } from 'vue';
 
     import type { ModelAssetReference } from '@/app/api/models/operations';
-    import ImageGeneration from '@/components/ui/image-generation/ImageGeneration.vue';
     import { t } from '@/i18n';
 
     import GeneratedImage from '../../GeneratedImage.vue';
@@ -36,26 +35,18 @@
         class="grid w-full max-w-(--container-image-grid) gap-2"
         :class="columns === 3 ? 'grid-cols-3' : 'grid-cols-2'"
     >
-        <div v-for="part in parts" :key="part.key" class="min-w-0">
-            <GeneratedImage
-                v-if="part.asset"
-                :asset="part.asset"
-                :gallery="gallery"
-                :gallery-index="part.galleryIndex"
-                :live="isStreaming"
-                in-grid
-                @retry="emit('retryImage')"
-            />
-            <ImageGeneration
-                v-else
-                :status="part.status ?? 'generating'"
-                :status-text="part.statusText"
-                :show-status="false"
-                :interactive="false"
-                size="fluid"
-                :label="part.statusText ?? t('imageGeneration.generating')"
-            />
-        </div>
+        <GeneratedImage
+            v-for="part in parts"
+            :key="part.key"
+            :asset="part.asset"
+            :status="part.status ?? 'generating'"
+            :status-text="part.statusText"
+            :gallery="gallery"
+            :gallery-index="part.galleryIndex"
+            :live="isStreaming"
+            in-grid
+            @retry="emit('retryImage')"
+        />
     </div>
     <p
         v-if="pendingPart"
