@@ -243,6 +243,7 @@ describe('given image generation canvas effects and region export', () => {
             });
             expect(expanded.mask.byteLength).toBe(4);
             expect(expanded.base?.byteLength).toBe(4);
+            expect(expanded.expand).toEqual({ x: 20, y: 0, width: 100, height: 80 });
             expect(
                 expandedImageBounds(100, 80, { left: 20, top: 0, right: 0, bottom: 10 })
             ).toEqual({ x: 20, y: 0, width: 120, height: 90 });

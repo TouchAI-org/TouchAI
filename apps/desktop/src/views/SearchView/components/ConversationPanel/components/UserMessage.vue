@@ -207,7 +207,9 @@
 
     const props = defineProps<Props>();
     const settings = usePrivacyStore();
-    const displayText = computed(() => props.message.inputSnapshot?.text ?? props.message.content);
+    const displayText = computed(
+        () => props.message.content || props.message.inputSnapshot?.text || ''
+    );
     const privacyMessageId = computed(() => {
         if (props.message.sourceMessageId) return props.message.sourceMessageId;
         const stored = /^user-(\d+)$/.exec(props.message.id);

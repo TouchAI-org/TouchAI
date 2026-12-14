@@ -2,6 +2,7 @@ import { getCurrentInstance, inject, type InjectionKey, onScopeDispose, type Ref
 
 import { log } from '@/app/api/diagnostics';
 import { notify } from '@/app/api/windows/notifications';
+import type { RegionRect } from '@/components/ui/image-generation/region';
 import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
 import { useMotion } from '@/composables/useMotion';
 import { t } from '@/i18n';
@@ -15,7 +16,12 @@ export interface PreviewImage {
         reference?: () => void;
         /** Applies a painted region or baked annotation; the preview hosts the editor itself. */
         edit?: (
-            region: { mask?: Uint8Array; base?: Uint8Array; strokes?: RegionStroke[] },
+            region: {
+                mask?: Uint8Array;
+                base?: Uint8Array;
+                strokes?: RegionStroke[];
+                expand?: RegionRect;
+            },
             instruction: string
         ) => void;
     };

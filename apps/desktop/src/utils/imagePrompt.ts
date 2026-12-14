@@ -1,6 +1,11 @@
 import { IMAGE_SIZE_PRESETS } from '@touchai/models/catalog';
 
-import type { StartSessionTaskOptions } from '@/modules/agent/contracts';
+interface ImageSettingsInput {
+    size?: string;
+    quality?: 'low' | 'medium' | 'high';
+    count?: number;
+    region?: unknown;
+}
 
 const IMAGE_QUALITY_LABELS = {
     low: '低',
@@ -23,9 +28,7 @@ function imageSizeRatio(size: string): string {
     return `${width / divisor}:${height / divisor}`;
 }
 
-export function imageSettingsPrompt(
-    settings: StartSessionTaskOptions['image'] | undefined
-): string {
+export function imageSettingsPrompt(settings: ImageSettingsInput | undefined): string {
     if (!settings) return '';
     const details = [
         `比例${settings.size ? imageSizeRatio(settings.size) : '自动'}`,
@@ -38,20 +41,10 @@ export function imageSettingsPrompt(
 
 export function withImageSettingsPrompt(
     prompt: string,
-    settings: StartSessionTaskOptions['image'] | undefined
+    settings: ImageSettingsInput | undefined
 ): string {
     const settingsPrompt = imageSettingsPrompt(settings);
     return settingsPrompt && prompt.trim() && !prompt.includes(settingsPrompt)
         ? `${prompt}\n\n${settingsPrompt}`
         : prompt;
-}
-
-export function withoutImageSettingsPrompt(
-    prompt: string,
-    settings: StartSessionTaskOptions['image'] | undefined
-): string {
-    const settingsPrompt = imageSettingsPrompt(settings);
-    if (!settingsPrompt) return prompt;
-    const suffix = `\n\n${settingsPrompt}`;
-    return prompt.endsWith(suffix) ? prompt.slice(0, -suffix.length) : prompt;
 }

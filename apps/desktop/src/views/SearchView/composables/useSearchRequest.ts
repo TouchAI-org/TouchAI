@@ -16,12 +16,16 @@ import type { SessionListItem } from '@/app/api/agent/sessions';
 import { dismissSessionTerminalStatus, listSessions } from '@/app/api/agent/sessions';
 import { useProductAnalyticsApi } from '@/app/api/analytics/product';
 import { type SearchInteraction } from '@/app/api/analytics/product';
-import { type Index, isAttachmentSupported } from '@/app/api/attachments/presentation';
+import {
+    type Index,
+    isAttachmentSupported,
+    readAttachmentImageDimensions,
+} from '@/app/api/attachments/presentation';
 import { log } from '@/app/api/diagnostics';
 import { eventService } from '@/app/api/search/events';
 import { AppEvent } from '@/app/api/search/events';
 import { notify } from '@/app/api/windows/notifications';
-import { rasterizeRegionMask } from '@/components/ui/image-generation/regionStrokes';
+import { prepareRegionMask } from '@/components/ui/image-generation/region';
 import { t } from '@/i18n';
 
 import type { PendingRequest, SearchModelOverride, SubmitShortcutIntent } from '../types';
@@ -63,18 +67,75 @@ function findNearestPrecedingUserMessage(
     return null;
 }
 
+export type RetryImageSettingsResult =
+    | { ok: true; image?: ImageDraft }
+    | { ok: false; messageKey: 'imageEdit.regionUnavailable' };
+
+type RetryRegionSettings = NonNullable<NonNullable<SessionMessage['image']>['region']>;
+
+function hasStrongAttachmentIdentity(region: RetryRegionSettings) {
+    return region.attachmentRecordId !== undefined || Boolean(region.attachmentHash);
+}
+
+function matchesStrongAttachmentIdentity(
+    attachment: NonNullable<SessionMessage['attachments']>[number],
+    region: RetryRegionSettings
+) {
+    if (
+        region.attachmentRecordId !== undefined &&
+        attachment.attachmentId !== region.attachmentRecordId
+    )
+        return false;
+    if (region.attachmentHash && attachment.hash !== region.attachmentHash) return false;
+    return region.attachmentRecordId !== undefined || Boolean(region.attachmentHash);
+}
+
+function findRegionAttachment(
+    attachments: NonNullable<SessionMessage['attachments']>,
+    region: RetryRegionSettings
+) {
+    const strongIdentity = hasStrongAttachmentIdentity(region);
+    const regionIndex = region.attachmentIndex;
+    if (Number.isInteger(regionIndex) && regionIndex !== undefined && regionIndex >= 0) {
+        const indexed = attachments[regionIndex];
+        if (
+            indexed?.type === 'image' &&
+            (strongIdentity
+                ? matchesStrongAttachmentIdentity(indexed, region)
+                : indexed.originPath === region.attachmentOriginPath)
+        ) {
+            return indexed;
+        }
+    }
+    if (strongIdentity) {
+        const identityMatches = attachments.filter(
+            (attachment) =>
+                attachment.type === 'image' && matchesStrongAttachmentIdentity(attachment, region)
+        );
+        return identityMatches.length === 1 ? identityMatches[0] : undefined;
+    }
+    const originMatches = attachments.filter(
+        (attachment) =>
+            attachment.type === 'image' && attachment.originPath === region.attachmentOriginPath
+    );
+    return originMatches.length === 1 ? originMatches[0] : undefined;
+}
+
 /**
  * Rebuilds the image request a user message originally carried. Mask bytes are
- * not stored; the normalised strokes are, so the same mask is rasterised again.
+ * not stored; the normalised strokes or expansion bounds are rebuilt at the
+ * persisted attachment's actual dimensions.
  */
-async function retryImageSettings(message: SessionMessage): Promise<ImageDraft | undefined> {
+export async function retryImageSettings(
+    message: SessionMessage
+): Promise<RetryImageSettingsResult> {
     if (message.operation !== 'image') {
-        return undefined;
+        return { ok: true };
     }
 
     const settings = message.image;
     if (!settings) {
-        return {};
+        return { ok: true, image: {} };
     }
 
     const image: ImageDraft = {
@@ -84,25 +145,41 @@ async function retryImageSettings(message: SessionMessage): Promise<ImageDraft |
     };
     const region = settings.region;
     if (!region) {
-        return image;
+        return { ok: true, image };
     }
 
-    const attachment = (message.attachments ?? []).find(
-        (candidate) => candidate.originPath === region.attachmentOriginPath
-    );
-    if (!attachment?.regionStrokes?.length) {
-        return image;
+    const attachment = findRegionAttachment(message.attachments ?? [], region);
+    if (!attachment || (!attachment.regionStrokes?.length && !region.expand)) {
+        return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
     }
-
-    return {
-        ...image,
-        region: {
-            attachmentId: attachment.id,
-            mask: await rasterizeRegionMask(attachment.regionStrokes, region.width, region.height),
-            width: region.width,
-            height: region.height,
-        },
-    };
+    if (region.expand && (!(region.width > 0) || !(region.height > 0))) {
+        return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
+    }
+    try {
+        const size = await readAttachmentImageDimensions(attachment);
+        const prepared = await prepareRegionMask({
+            width: size.width,
+            height: size.height,
+            strokes: attachment.regionStrokes,
+            expand: region.expand,
+            sourceSize: region.expand ? { width: region.width, height: region.height } : undefined,
+        });
+        return {
+            ok: true,
+            image: {
+                ...image,
+                region: {
+                    attachmentId: attachment.id,
+                    mask: prepared.mask,
+                    width: prepared.width,
+                    height: prepared.height,
+                    ...(prepared.expand ? { expand: prepared.expand } : {}),
+                },
+            },
+        };
+    } catch {
+        return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
+    }
 }
 
 /**
@@ -722,7 +799,12 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             excludeFromHistory: true,
         });
 
-        const image = await retryImageSettings(userMessage);
+        const retried = await retryImageSettings(userMessage);
+        if (!retried.ok) {
+            notify({ title: 'TouchAI', body: t(retried.messageKey) });
+            return;
+        }
+        const image = retried.image;
         if (image && canGenerateImage && !canGenerateImage()) {
             notify({ title: 'TouchAI', body: t('imageEdit.retryNeedsImageModel') });
             return;

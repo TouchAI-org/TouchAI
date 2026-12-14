@@ -7,6 +7,7 @@ import {
 } from '@/app/workflows/agent/language';
 import { createPromptInputSnapshot } from '@/modules/agent';
 import type {
+    AttachmentReference,
     InputHistorySnapshot,
     PersistedImageSettings,
     PromptAssembly,
@@ -69,14 +70,17 @@ interface ComposePromptSnapshotOptions {
     diagnostics?: { error(message: string, error: unknown): void };
 }
 
-function summarizeImageSettings(
+export function summarizeImageSettings(
     image: StartSessionTaskOptions['image'] | undefined,
-    attachments: AttachmentIndex[]
+    attachments: ReadonlyArray<
+        Pick<AttachmentReference, 'id' | 'originPath' | 'attachmentId' | 'hash'>
+    >
 ): PersistedImageSettings | undefined {
     const region = image?.region;
-    const regionAttachment = region
-        ? attachments.find((attachment) => attachment.id === region.attachmentId)
-        : undefined;
+    const attachmentIndex = region
+        ? attachments.findIndex((attachment) => attachment.id === region.attachmentId)
+        : -1;
+    const regionAttachment = attachmentIndex >= 0 ? attachments[attachmentIndex] : undefined;
     return {
         count: image?.count ?? 1,
         ...(image?.size ? { size: image.size } : {}),
@@ -87,6 +91,12 @@ function summarizeImageSettings(
                       attachmentOriginPath: regionAttachment.originPath,
                       width: region.width,
                       height: region.height,
+                      attachmentIndex,
+                      ...(regionAttachment.attachmentId !== undefined
+                          ? { attachmentRecordId: regionAttachment.attachmentId }
+                          : {}),
+                      ...(regionAttachment.hash ? { attachmentHash: regionAttachment.hash } : {}),
+                      ...(region.expand ? { expand: region.expand } : {}),
                   },
               }
             : {}),

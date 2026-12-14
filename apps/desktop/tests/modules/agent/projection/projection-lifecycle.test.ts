@@ -91,6 +91,32 @@ describe('user starts a task', () => {
         expect(snapshot.sessionHistory[0]).toMatchObject({ content: 'Earlier' });
         expect(snapshot.sessionHistory).toHaveLength(3);
     });
+
+    it('user gets the resolved image settings on the live prompt without changing its raw input snapshot', () => {
+        const { snapshot, projection } = createProjection();
+        projection.bootstrap(
+            [],
+            'Draw a kite',
+            [],
+            { text: 'Draw a kite', attachments: [] },
+            'live-user',
+            'Draw a kite'
+        );
+
+        projection.updateInitialUserMessage({
+            content: 'Draw a kite\n\n比例16:9，质量高，数量2张。',
+            operation: 'image',
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+        });
+
+        expect(snapshot.sessionHistory[0]).toMatchObject({
+            id: 'live-user',
+            content: 'Draw a kite\n\n比例16:9，质量高，数量2张。',
+            operation: 'image',
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+            inputSnapshot: { text: 'Draw a kite' },
+        });
+    });
 });
 
 describe('user watches the answer stream in', () => {

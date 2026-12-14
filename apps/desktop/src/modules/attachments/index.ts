@@ -20,6 +20,7 @@ export {
     copyOriginalImage,
     previewOriginalImage,
     publishOriginalImage,
+    readAttachmentImageDimensions,
     readBoundedPreviewImage,
     readImageReference,
     readOriginalImage,

@@ -53,6 +53,7 @@ const zhCNMessages = {
     'imageEdit.high': '高',
     'imageEdit.waitForTurn': '本次改图草稿已保留，请在当前回复结束后发送。',
     'imageEdit.retryNeedsImageModel': '请先切换回生图模型，再重新生成这张图片。',
+    'imageEdit.regionUnavailable': '无法恢复这张图的编辑区域，请重新选择图片再试。',
     'imageEdit.copy': '复制图片',
     'imageEdit.export': '导出原图',
     'imageEdit.saveFailed': '未能导出原图，请重试。',
@@ -1677,6 +1678,8 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'imageEdit.high': 'High',
     'imageEdit.waitForTurn': 'Your image draft is ready. Send it when the current reply finishes.',
     'imageEdit.retryNeedsImageModel': 'Switch back to an image model to regenerate this image.',
+    'imageEdit.regionUnavailable':
+        'The edited region could not be restored. Choose the image again and retry.',
     'imageEdit.copy': 'Copy image',
     'imageEdit.export': 'Export original',
     'imageEdit.saveFailed': 'Could not export the original image. Try again.',

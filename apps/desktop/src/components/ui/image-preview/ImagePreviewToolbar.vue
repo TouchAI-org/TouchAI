@@ -6,7 +6,7 @@
     import type { AppIconName } from '@/components/appIconMap';
     import { Button } from '@/components/ui/button';
     import { CopyButton } from '@/components/ui/copy-button';
-    import type { ImageMargins } from '@/components/ui/image-generation/region';
+    import type { ImageMargins, RegionRect } from '@/components/ui/image-generation/region';
     import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
     import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
     import { MOTION_DURATIONS, MOTION_EASING_CSS } from '@/config/motion';
@@ -55,7 +55,12 @@
         closePreview: [];
         editorReady: [];
         applyEdit: [
-            result: { mask?: Uint8Array; base?: Uint8Array; strokes?: RegionStroke[] },
+            result: {
+                mask?: Uint8Array;
+                base?: Uint8Array;
+                strokes?: RegionStroke[];
+                expand?: RegionRect;
+            },
             instruction: string,
         ];
     }>();

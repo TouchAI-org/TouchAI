@@ -15,6 +15,7 @@ import type {
     ToolApprovalInfo,
 } from '../contracts/history';
 import { cloneInputHistorySnapshot, createInputHistorySnapshot } from '../contracts/history';
+import type { AgentInitialUserMessageMetadata } from '../contracts/host';
 import type { ProjectionTaskEvent } from '../contracts/observation';
 import type {
     AgentPresentationChunk,
@@ -74,6 +75,7 @@ export class SessionTaskProjection {
     private activeTextPartId?: string;
     private textBlockOpen = false;
     private readonly runMessageIds = new Set<string>();
+    private initialUserMessageId: string | null = null;
 
     private readonly widgets: ProjectionWidgets;
     private readonly userPrompts = new ProjectionUserPrompts();
@@ -98,21 +100,24 @@ export class SessionTaskProjection {
         prompt: string,
         attachments: StartSessionTaskOptions['attachments'],
         inputSnapshot?: StartSessionTaskOptions['inputSnapshot'],
-        userMessageId?: string
+        userMessageId?: string,
+        inputText?: string
     ): void {
         this.runStartedAt = Date.now();
         this.runMessageIds.clear();
         this.snapshot.sessionHistory = cloneValue(history);
         const snapshotAttachments = inputSnapshot?.attachments ?? attachments ?? [];
         const userInputSnapshot = createInputHistorySnapshot({
-            text: prompt,
+            text: inputText ?? inputSnapshot?.text ?? prompt,
             attachments: snapshotAttachments,
             skills: inputSnapshot?.skills ?? [],
             editorDoc: inputSnapshot?.editorDoc,
             excludeFromHistory: inputSnapshot?.excludeFromHistory,
         });
+        const messageId = userMessageId ?? crypto.randomUUID();
+        this.initialUserMessageId = messageId;
         this.snapshot.sessionHistory.push({
-            id: userMessageId ?? crypto.randomUUID(),
+            id: messageId,
             role: 'user',
             content: prompt,
             attachments: snapshotAttachments.length ? cloneValue(snapshotAttachments) : undefined,
@@ -124,6 +129,18 @@ export class SessionTaskProjection {
         this.createStreamingAssistantMessage();
         this.snapshot.status = 'running';
         this.syncPendingApprovalState();
+        this.touch();
+        this.publish();
+    }
+
+    updateInitialUserMessage(metadata: AgentInitialUserMessageMetadata): void {
+        const message = this.snapshot.sessionHistory.find(
+            (entry) => entry.id === this.initialUserMessageId && entry.role === 'user'
+        );
+        if (!message) return;
+        message.content = metadata.content;
+        if (metadata.operation) message.operation = metadata.operation;
+        if (metadata.image) message.image = metadata.image;
         this.touch();
         this.publish();
     }

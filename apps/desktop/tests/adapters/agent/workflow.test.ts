@@ -143,6 +143,7 @@ async function fixture(
     return {
         database,
         requests,
+        workflow,
         sessions: assembly.sessions,
         async dispose() {
             await assembly.dispose();
@@ -396,6 +397,17 @@ describe('given main connects the actual Core, provider driver, controlled tools
         expect(input.database.prepare(`SELECT count(*) AS count FROM session_turns`).get()).toEqual(
             { count: 0 }
         );
+    });
+
+    it('user abandons a staged request before preparation then its initial message settles without metadata', async () => {
+        const input = await fixture([]);
+        try {
+            const staged = input.workflow.stage({ prompt: 'fixture request' });
+            input.workflow.releaseStaged(staged);
+            await expect(staged.initialUserMessage).resolves.toBeUndefined();
+        } finally {
+            await input.dispose();
+        }
     });
 
     for (const target of ['models', 'built_in_tools']) {

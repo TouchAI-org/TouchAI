@@ -327,16 +327,30 @@ fn preview_path(cache: &Path, hash: &str) -> Result<PathBuf, String> {
         .join(format!("{}.png", &hash[..32])))
 }
 
+const PREVIEW_WRITE_ATTEMPTS: usize = 3;
+
 fn cached_preview(path: &Path) -> Result<bool, String> {
     files::validate_path(path)?;
-    match fs::symlink_metadata(path) {
-        Ok(metadata) => Ok(metadata.is_file() && metadata.len() > 0),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(_) => Err("storage_io_failed".into()),
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err("storage_io_failed".into()),
+    };
+    if !metadata.is_file()
+        || metadata.len() == 0
+        || metadata.len() > preview::MAX_PREVIEW_CACHE_BYTES
+    {
+        return Ok(false);
     }
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err("storage_io_failed".into()),
+    };
+    Ok(preview::is_valid_preview(&bytes))
 }
 
-fn write_preview(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn write_preview(cache: &Path, path: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = path.parent().ok_or("storage_invalid_path")?;
     files::validate_path(path)?;
     fs::create_dir_all(parent).map_err(|_| "storage_io_failed")?;
@@ -351,11 +365,26 @@ fn write_preview(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .as_file()
         .sync_all()
         .map_err(|_| "storage_io_failed")?;
-    match temporary.persist_noclobber(path) {
-        Ok(_) => Ok(()),
-        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-        Err(_) => Err("storage_io_failed".into()),
+    for attempt in 0..PREVIEW_WRITE_ATTEMPTS {
+        match temporary.persist_noclobber(path) {
+            Ok(_) => return Ok(()),
+            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                temporary = error.file;
+                if cached_preview(path)? {
+                    return Ok(());
+                }
+                if attempt + 1 == PREVIEW_WRITE_ATTEMPTS {
+                    break;
+                }
+                let identity = files::physical_file(path)?
+                    .identity
+                    .ok_or("storage_io_failed")?;
+                files::remove_owned(cache, path, &identity)?;
+            }
+            Err(_) => return Err("storage_io_failed".into()),
+        }
     }
+    Err("storage_io_failed".into())
 }
 
 fn read_original_image(cache: &Path, hash: &str) -> Result<Vec<u8>, String> {
@@ -422,7 +451,7 @@ impl StorageRuntime {
             }
             let bytes = read_original_image(&cache, &hash)?;
             let encoded = preview::image_preview_png(&bytes)?;
-            write_preview(&target, &encoded)?;
+            write_preview(&cache, &target, &encoded)?;
             Ok(target.to_string_lossy().into_owned())
         })
         .await

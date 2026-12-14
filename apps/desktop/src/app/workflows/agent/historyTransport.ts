@@ -84,7 +84,6 @@ export async function findUnsupportedSessionAttachmentTypes(options: {
     );
     options.signal?.throwIfAborted();
     const transportAttachmentRows = rows.flatMap((row) => {
-        if (row.role === 'tool_call') return row.attachments;
         if (row.role !== 'user') return [];
         // Historical images are replayed only when the selected model accepts them.
         // Otherwise transport drops them instead of blocking the whole conversation.

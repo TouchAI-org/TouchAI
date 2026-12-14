@@ -223,7 +223,7 @@ test('user given one generated image sees the same scrim toolbar as a grid image
     await expect(toolbar).toHaveCSS('opacity', '0');
     await image.hover();
     await expect(toolbar).toHaveCSS('opacity', '1');
-    await expect(image.locator('[data-image-resolution]')).toHaveText('512 × 512');
+    await expect(image.locator('[data-image-resolution]')).toHaveText('1024 × 1024');
 
     const actions = image.locator('[data-image-overlay-actions] button');
     await expect(actions).toHaveCount(2);

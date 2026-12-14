@@ -9,6 +9,7 @@ import type {
     WidgetPayload,
 } from './presentation';
 import type { PersistedImageSettings } from './task';
+import { cloneTaskValue } from './task';
 
 /** A Desktop resource reference, never a neutral provider input or a database row. */
 export interface AttachmentReference {
@@ -268,7 +269,7 @@ export function cloneInputHistorySnapshot(
 
     const attachments = snapshot.attachments
         .filter(isValidInputHistoryAttachment)
-        .map((attachment) => ({ ...attachment }));
+        .map((attachment) => cloneTaskValue(attachment));
 
     return {
         text: snapshot.text,

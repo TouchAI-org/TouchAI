@@ -25,6 +25,7 @@
     import { useClipboardDraftApi } from '@/app/api/attachments/drafts';
     import {
         createPersistedAttachmentFromData,
+        readAttachmentImageDimensions,
         readOriginalImage,
     } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
@@ -46,6 +47,7 @@
     import { useMainToolsStartupApi } from '@/app/api/tools/startup';
     import { notify } from '@/app/api/windows/notifications';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
+    import { prepareRegionMask } from '@/components/ui/image-generation/region';
     import { readPngPixelSize } from '@/components/ui/image-generation/regionStrokes';
     import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
@@ -56,7 +58,11 @@
     } from '@/config/searchWindow';
 
     import ImageSettingsPanel from './components/ImageSettingsPanel.vue';
-    import { imageComposerKey, type ImageDraft } from './composables/imageComposer';
+    import {
+        imageComposerKey,
+        type ImageDraft,
+        sanitizeImageDraft,
+    } from './composables/imageComposer';
     const privacyApi = usePrivacyApi();
     const { publishPrivacyReview, clearPrivacyReview } = privacyApi;
     import { type AppLocale, t } from '@/i18n';
@@ -628,6 +634,30 @@
         imageDraft.value = {};
         clearDraft(options);
     };
+    watch(
+        [
+            modelCapabilities,
+            () =>
+                attachments.value
+                    .map((attachment) => `${attachment.type}:${attachment.id}`)
+                    .join('|'),
+        ],
+        ([capabilities]) => {
+            const sanitized = sanitizeImageDraft(
+                imageDraft.value,
+                capabilities.imageControls,
+                attachments.value
+            );
+            if (
+                sanitized.count !== imageDraft.value.count ||
+                sanitized.size !== imageDraft.value.size ||
+                sanitized.quality !== imageDraft.value.quality ||
+                sanitized.region !== imageDraft.value.region
+            ) {
+                imageDraft.value = sanitized;
+            }
+        }
+    );
     provide(imageComposerKey, {
         controls: computed(() => modelCapabilities.value.imageControls),
         async reference(asset, region, instruction) {
@@ -635,16 +665,31 @@
             // removal and the same request path as a pasted image.
             const attachment = await attachGeneratedImage(asset, region?.base, region?.strokes);
             if (!attachment) return;
-            if (region?.mask) {
-                const size = readPngPixelSize(region.mask);
-                imageDraft.value = {
-                    ...imageDraft.value,
-                    region: {
-                        attachmentId: attachment.id,
+            if (region?.mask || region?.strokes?.length || region?.expand) {
+                try {
+                    const size = await readAttachmentImageDimensions(attachment);
+                    const prepared = await prepareRegionMask({
+                        width: size.width,
+                        height: size.height,
                         mask: region.mask,
-                        ...(size ? { width: size.width, height: size.height } : {}),
-                    },
-                };
+                        strokes: attachment.regionStrokes,
+                        expand: region.expand,
+                        sourceSize: region.mask ? readPngPixelSize(region.mask) : undefined,
+                    });
+                    imageDraft.value = {
+                        ...imageDraft.value,
+                        region: {
+                            attachmentId: attachment.id,
+                            mask: prepared.mask,
+                            width: prepared.width,
+                            height: prepared.height,
+                            ...(prepared.expand ? { expand: prepared.expand } : {}),
+                        },
+                    };
+                } catch (error) {
+                    log.error('[SearchView] Failed to prepare the region mask:', error);
+                    notify({ title: 'TouchAI', body: t('imageEdit.exportFailed') });
+                }
             }
             if (instruction && !queryText.value.trim())
                 applyInputHistorySnapshot(

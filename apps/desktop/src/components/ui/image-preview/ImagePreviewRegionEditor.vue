@@ -15,6 +15,7 @@
         createRegionEdit,
         expandedImageBounds,
         type ImageMargins,
+        type RegionRect,
     } from '@/components/ui/image-generation/region';
     import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
     import { StatusPill } from '@/components/ui/status-pill';
@@ -46,7 +47,12 @@
         closePreview: [];
         ready: [];
         apply: [
-            result: { mask?: Uint8Array; base?: Uint8Array; strokes?: RegionStroke[] },
+            result: {
+                mask?: Uint8Array;
+                base?: Uint8Array;
+                strokes?: RegionStroke[];
+                expand?: RegionRect;
+            },
             instruction: string,
         ];
     }>();

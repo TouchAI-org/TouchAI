@@ -4,7 +4,7 @@ export type {
     ClipboardPayload,
     ClipboardPayloadFragment,
 } from './clipboard';
-export { readOriginalImage } from './originals.io';
+export { readAttachmentImageDimensions, readOriginalImage } from './originals.io';
 export { buildAttachmentPromptMetas } from './prompt';
 export { createPersistedAttachmentFromData } from './storage.io';
 export type { AttachmentCapabilities } from './support';

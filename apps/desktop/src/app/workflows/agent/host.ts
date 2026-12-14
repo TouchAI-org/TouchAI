@@ -18,12 +18,14 @@ import { createCorePersistenceAdapter } from '@/adapters/agent/persistence';
 import { createCoreToolsAdapter } from '@/adapters/agent/tools';
 import type { PrivacyApi } from '@/app/api/privacy';
 import type { PersistenceProjector } from '@/modules/agent';
+import { cloneTaskValue } from '@/modules/agent';
 import {
     createSessionReadModel,
     readLatestTurnOperation,
     summarizePromptSnapshot,
 } from '@/modules/agent';
 import type {
+    AgentInitialUserMessageMetadata,
     AgentPendingDelivery,
     AgentPresentationChunk,
     AgentSessionHost,
@@ -41,7 +43,7 @@ import type { PrivacyRestoredSpan } from '@/modules/privacy/public';
 import type { ToolEvent, ToolModelReference, ToolsModule } from '@/modules/tools';
 import { createPublicWidgetStream, createToolAudit, createWidgetDrafts } from '@/modules/tools';
 import { awaitAbortable } from '@/utils/abort';
-import { withImageSettingsPrompt, withoutImageSettingsPrompt } from '@/utils/imagePrompt';
+import { withImageSettingsPrompt } from '@/utils/imagePrompt';
 import { collapseWhitespace, truncateText } from '@/utils/text';
 
 import { assistantProviderOptions, publishAssistantImage } from './assistantMedia';
@@ -55,7 +57,7 @@ import {
 } from './pending';
 import { createTaskPersistence } from './persistence';
 import { createDesktopPrivacyStream } from './privacy';
-import { composePromptSnapshot, IMAGE_TO_CHAT_MEMORY } from './prompt';
+import { composePromptSnapshot, IMAGE_TO_CHAT_MEMORY, summarizeImageSettings } from './prompt';
 import { buildPromptTransportMessages } from './transport';
 
 export interface MainTaskObservations {
@@ -172,7 +174,13 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
     const disposeModels = input.disposeModels.bind(input);
     const staged = new Map<
         string,
-        { options: StartSessionTaskOptions; pendingDelivery?: AgentPendingDelivery }
+        {
+            options: StartSessionTaskOptions;
+            pendingDelivery?: AgentPendingDelivery;
+            resolveInitialUserMessage?: (
+                metadata: AgentInitialUserMessageMetadata | undefined
+            ) => void;
+        }
     >();
     const resources = new Map<string, TaskResources>();
     const outputs = new Map<string, MainTaskObservations>();
@@ -260,6 +268,9 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
             let reference: ToolModelReference | undefined;
             let options: StartSessionTaskOptions | undefined;
             let pendingDelivery: AgentPendingDelivery | undefined;
+            let resolveInitialUserMessage:
+                | ((metadata: AgentInitialUserMessageMetadata | undefined) => void)
+                | undefined;
             if (scope.previousModelKey !== undefined) {
                 if (!record || record.signal !== scope.signal || !request.modelKey)
                     throw new Error('MODEL_BINDING_NOT_FOUND');
@@ -269,6 +280,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     : undefined;
                 options = stagedRequest?.options;
                 pendingDelivery = stagedRequest?.pendingDelivery;
+                resolveInitialUserMessage = stagedRequest?.resolveInitialUserMessage;
                 if (!options || record) throw new Error('AGENT_REQUEST_NOT_FOUND');
                 staged.delete(request.requestKey!);
                 outputs.set(
@@ -284,17 +296,32 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     )
                 );
                 const selected = { providerId: options.providerId, modelId: options.modelId };
-                reference = await awaitAbortable(
-                    () => bindings.start(scope.taskId, selected),
-                    scope.signal
-                );
-                scope.signal.throwIfAborted();
+                try {
+                    reference = await awaitAbortable(
+                        () => bindings.start(scope.taskId, selected),
+                        scope.signal
+                    );
+                    scope.signal.throwIfAborted();
+                } catch (error) {
+                    resolveInitialUserMessage?.(undefined);
+                    throw error;
+                }
             }
             const modelKey = request.modelKey ?? reference!.key;
-            const lease = await awaitAbortable(
-                () => bindings.acquire(scope.taskId, modelKey),
-                scope.signal
-            );
+            let lease: Awaited<ReturnType<typeof bindings.acquire>>;
+            try {
+                lease = await awaitAbortable(
+                    () => bindings.acquire(scope.taskId, modelKey),
+                    scope.signal
+                );
+            } catch (error) {
+                resolveInitialUserMessage?.(undefined);
+                throw error;
+            }
+            const settleInitialUserMessage = (metadata?: AgentInitialUserMessageMetadata) => {
+                resolveInitialUserMessage?.(metadata);
+                resolveInitialUserMessage = undefined;
+            };
             try {
                 scope.signal.throwIfAborted();
                 const configured = lease.model;
@@ -305,10 +332,17 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     const userPrompt = image
                         ? withImageSettingsPrompt(options.prompt, options.image ?? {})
                         : options.prompt;
-                    const apiPrompt = image
-                        ? withoutImageSettingsPrompt(options.prompt, options.image ?? {})
-                        : options.prompt;
+                    const apiPrompt = options.prompt;
                     const attachments = options.attachments ?? [];
+                    const initialImage =
+                        image || options.image
+                            ? summarizeImageSettings(options.image, attachments)
+                            : undefined;
+                    settleInitialUserMessage({
+                        content: userPrompt,
+                        operation: configured.capabilities.operation,
+                        ...(initialImage ? { image: initialImage } : {}),
+                    });
                     if (
                         (!image && options.image) ||
                         (image &&
@@ -365,10 +399,13 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     scope.signal.throwIfAborted();
                     const liveSnapshot = await composePromptSnapshot({
                         operation: configured.capabilities.operation,
-                        prompt: userPrompt,
+                        prompt: apiPrompt,
                         image: options.image,
                         attachments,
-                        inputSnapshot: options.inputSnapshot,
+                        inputSnapshot: options.inputSnapshot ?? {
+                            text: options.prompt,
+                            attachments: [],
+                        },
                         executionMode: options.executionMode ?? 'foreground',
                         sessionMemory:
                             previousOperation === 'image' ? [IMAGE_TO_CHAT_MEMORY] : undefined,
@@ -466,6 +503,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 record.modelKey = modelKey;
                 return { ...prepared, messages };
             } catch (error) {
+                settleInitialUserMessage();
                 lease.release();
                 throw error;
             }
@@ -758,19 +796,30 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
         stage(
             options: StartSessionTaskOptions,
             pendingDelivery?: AgentPendingDelivery
-        ): AgentStartInput {
+        ): AgentStartInput & {
+            initialUserMessage?: Promise<AgentInitialUserMessageMetadata | undefined>;
+        } {
             if (disposed) throw new Error('AGENT_DISPOSED');
             const requestKey = crypto.randomUUID();
+            let resolveInitialUserMessage:
+                | ((metadata: AgentInitialUserMessageMetadata | undefined) => void)
+                | undefined;
+            const initialUserMessage = new Promise<AgentInitialUserMessageMetadata | undefined>(
+                (resolve) => {
+                    resolveInitialUserMessage = resolve;
+                }
+            );
             staged.set(requestKey, {
                 pendingDelivery,
+                resolveInitialUserMessage,
                 options: {
                     ...options,
-                    image: options.image ? structuredClone(options.image) : undefined,
+                    image: options.image ? cloneTaskValue(options.image) : undefined,
                     attachments: options.attachments
-                        ? structuredClone(options.attachments)
+                        ? cloneTaskValue(options.attachments)
                         : undefined,
                     inputSnapshot: options.inputSnapshot
-                        ? structuredClone(options.inputSnapshot)
+                        ? cloneTaskValue(options.inputSnapshot)
                         : undefined,
                 },
             });
@@ -783,10 +832,14 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 mode: options.executionMode,
                 conversationKey:
                     options.sessionId === undefined ? undefined : `session:${options.sessionId}`,
+                initialUserMessage,
             };
         },
         releaseStaged(request: AgentStartInput) {
-            if (request.requestKey) staged.delete(request.requestKey);
+            if (!request.requestKey) return;
+            const stagedRequest = staged.get(request.requestKey);
+            stagedRequest?.resolveInitialUserMessage?.(undefined);
+            staged.delete(request.requestKey);
         },
         observe(event: AgentEvent) {
             observe(event.taskId, (output) => output.event(event));
@@ -833,6 +886,9 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
         async dispose() {
             if (disposed) return;
             disposed = true;
+            for (const request of staged.values()) {
+                request.resolveInitialUserMessage?.(undefined);
+            }
             staged.clear();
             const results = await Promise.allSettled(
                 [...new Set([...resources.keys(), ...outputs.keys()])].map(releaseTask)

@@ -1,5 +1,6 @@
-export function createReadFileFixture(contents: string, perRead = Infinity) {
-    const bytes = new TextEncoder().encode(contents);
+export function createReadFileFixture(contents: string | Uint8Array, perRead = Infinity) {
+    const bytes =
+        typeof contents === 'string' ? new TextEncoder().encode(contents) : contents.slice();
     let offset = 0;
     let closed = false;
 

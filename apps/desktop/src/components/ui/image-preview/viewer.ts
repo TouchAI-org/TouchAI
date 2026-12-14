@@ -7,6 +7,7 @@ import { type AppContext, h, nextTick, render } from 'vue';
 import AppIcon from '@/components/AppIcon.vue';
 import type { AppIconName } from '@/components/appIconMap';
 import ContextMenu from '@/components/ContextMenu.vue';
+import type { RegionRect } from '@/components/ui/image-generation/region';
 import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
 import { t } from '@/i18n';
 
@@ -598,7 +599,12 @@ export function createImagePreview(options: {
         setEditing(true);
     }
     function applyRegion(
-        region: { mask?: Uint8Array; base?: Uint8Array; strokes?: RegionStroke[] },
+        region: {
+            mask?: Uint8Array;
+            base?: Uint8Array;
+            strokes?: RegionStroke[];
+            expand?: RegionRect;
+        },
         instruction: string
     ) {
         const action = images[viewer.currIndex]?.actions?.edit;

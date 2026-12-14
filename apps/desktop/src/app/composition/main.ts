@@ -19,6 +19,7 @@ import { createOperationPrivacy } from '@/app/workflows/agent/operationPrivacy';
 import { tt } from '@/i18n';
 import { createAgentSessions } from '@/modules/agent';
 import type {
+    AgentInitialUserMessageMetadata,
     AgentPendingDelivery,
     AgentSessionHost,
     StartSessionTaskOptions,
@@ -53,7 +54,9 @@ export interface MainAgentAssembly {
     stage(
         options: StartSessionTaskOptions,
         pendingDelivery?: AgentPendingDelivery
-    ): AgentStartInput;
+    ): AgentStartInput & {
+        initialUserMessage?: Promise<AgentInitialUserMessageMetadata | undefined>;
+    };
     releaseStaged(input: AgentStartInput): void;
     observe(event: AgentEvent): void;
     releaseTask(taskId: string): Promise<void>;
@@ -76,9 +79,10 @@ export function assembleAgentHost(input: MainAgentAssembly) {
         execution: {
             start(options, pendingDelivery) {
                 const staged = stage(options, pendingDelivery);
+                const { initialUserMessage, ...coreInput } = staged;
                 let task: ReturnType<typeof core.start>;
                 try {
-                    task = core.start(staged);
+                    task = core.start(coreInput);
                 } catch (error) {
                     releaseStaged(staged);
                     throw error;
@@ -97,7 +101,12 @@ export function assembleAgentHost(input: MainAgentAssembly) {
                         }
                     }
                 });
-                return { taskId: task.taskId, completion, prompt: staged.prompt };
+                return {
+                    taskId: task.taskId,
+                    completion,
+                    prompt: staged.prompt,
+                    ...(initialUserMessage ? { initialUserMessage } : {}),
+                };
             },
             subscribe: core.subscribe,
             cancel: core.cancel,

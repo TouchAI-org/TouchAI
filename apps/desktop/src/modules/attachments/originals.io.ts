@@ -47,6 +47,20 @@ export async function readImageReference(attachment: AttachmentIndex, signal: Ab
     return data;
 }
 
+export async function readAttachmentImageDimensions(
+    attachment: AttachmentIndex,
+    signal?: AbortSignal
+): Promise<{ width: number; height: number }> {
+    signal?.throwIfAborted();
+    if (attachment.type !== 'image') throw invalid();
+    const data = new Uint8Array(await readAttachmentBuffer(attachment.path, signal));
+    signal?.throwIfAborted();
+    if (!data.byteLength || data.byteLength > MAX_IMAGE_SOURCE_BYTES) throw invalid();
+    const { width, height } = imageSize(data);
+    if (!width || !height || width * height > 40_000_000) throw invalid();
+    return { width, height };
+}
+
 export function validateRegionMask(mask: Uint8Array, source: Uint8Array) {
     validateRaster({ data: mask, mediaType: 'image/png' });
     const actual = imageSize(mask);

@@ -37,6 +37,24 @@ vi.mock('@tauri-apps/plugin-fs', async (importOriginal) => ({
         if (!bytes) throw new Error('source unavailable');
         system.files.set(to, bytes.slice());
     },
+    open: async (path: string) => {
+        const bytes = system.files.get(path);
+        if (!bytes) throw new Error('source unavailable');
+        let offset = 0;
+        let closed = false;
+        return {
+            async read(buffer: Uint8Array) {
+                if (closed) throw new Error('File is closed');
+                const chunk = bytes.subarray(offset, offset + buffer.length);
+                buffer.set(chunk);
+                offset += chunk.length;
+                return chunk.length || null;
+            },
+            async close() {
+                closed = true;
+            },
+        };
+    },
     writeFile: async (path: string, bytes: Uint8Array) => {
         if (path.split('/').some((segment) => segment.startsWith('.')))
             throw new Error('forbidden path');

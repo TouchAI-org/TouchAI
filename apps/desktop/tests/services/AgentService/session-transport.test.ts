@@ -128,6 +128,55 @@ describe('a saved conversation is replayed to the model', () => {
         ]);
     });
 
+    it('user switches to a model without image input after a tool screenshot then the history still loads', async () => {
+        const hash = 'b'.repeat(64);
+        const name = 'image-12345678-1234-4123-8123-123456789abc.png';
+        database.exec(`INSERT INTO attachments(id, hash, type, original_name, origin_path, mime_type, size)
+            VALUES (1, '${hash}', 'image', '${name}', '${name}', 'image/png', 10)`);
+        storeRows([
+            createMessageRow({ id: 10, content: 'take a screenshot' }),
+            createMessageRow({
+                id: 11,
+                role: 'tool_call',
+                parts: [
+                    callPart(1, 'builtin', 'call_1', 'screenshot captured'),
+                    createMessagePart({
+                        id: 2,
+                        message_id: 11,
+                        type: 'attachment',
+                        data: JSON.stringify({
+                            attachmentId: 1,
+                            toolCallId: 'call_1',
+                            toolKind: 'builtin',
+                        }),
+                        sort_order: 2,
+                    }),
+                ],
+            }),
+        ]);
+
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: false, supportsFiles: false },
+            })
+        ).toEqual([]);
+        expect(
+            await loadSessionTransportMessages({
+                sessionId: 1,
+                attachmentCapabilities: { supportsImages: false, supportsFiles: false },
+            })
+        ).toMatchObject([
+            { role: 'user', content: 'take a screenshot' },
+            {
+                role: 'assistant',
+                content: [],
+                tool_calls: [{ id: 'call_1', name: 'builtin__bash', arguments: '{}' }],
+            },
+            { role: 'tool', tool_call_id: 'call_1', content: 'screenshot captured' },
+        ]);
+    });
+
     it('user sees reasoning and text kept on a tool-call message beside its call parts', async () => {
         storeRows([
             createMessageRow({

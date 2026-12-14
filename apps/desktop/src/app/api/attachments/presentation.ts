@@ -11,6 +11,7 @@ export {
     buildAttachmentPromptMetas,
     createPersistedAttachmentFromData,
     isAttachmentSupported,
+    readAttachmentImageDimensions,
     readOriginalImage,
 } from '@/modules/attachments/public';
 export { convertFileSrc as attachmentPreviewUrl } from '@/platform/files';

@@ -68,6 +68,17 @@ describe('given a file is attached before submission', () => {
         expect(index.preview).toBe('asset:///original/photo.JPG');
     });
 
+    it('user attaches an extensionless image then its MIME type comes from the file signature', async () => {
+        const png = new Uint8Array(32);
+        png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+        system.files.set('/original/photo', png);
+
+        const index = await createAttachment('image', '/original/photo');
+
+        expect(index.mimeType).toBe('image/png');
+        expect(index.preview).toBe('asset:///original/photo');
+    });
+
     it('user attaches a directory by reference without copying its contents', async () => {
         system.directories.add('/documents');
         const index = await createAttachment('file', '/documents');

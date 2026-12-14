@@ -35,6 +35,13 @@ export interface TaskResult {
     turn: TaskTurnSummary | null;
 }
 
+export interface ImageRegionExpand {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
 export interface StartSessionTaskOptions {
     prompt: string;
     image?: {
@@ -47,6 +54,7 @@ export interface StartSessionTaskOptions {
             mask: Uint8Array;
             width?: number;
             height?: number;
+            expand?: ImageRegionExpand;
         };
     };
     userMessageId?: string;
@@ -70,6 +78,10 @@ export interface PersistedImageSettings {
         attachmentOriginPath: string;
         width: number;
         height: number;
+        attachmentIndex?: number;
+        attachmentRecordId?: number;
+        attachmentHash?: string;
+        expand?: ImageRegionExpand;
     };
 }
 
@@ -175,10 +187,75 @@ export interface StartedSessionTask {
 }
 export type TaskSnapshotListener = (snapshot: TaskViewSnapshot) => void;
 
+function cloneFallback<T>(value: T, seen = new WeakMap<object, unknown>()): T {
+    if (value === null || typeof value !== 'object') {
+        return value;
+    }
+    const object = value as object;
+    const existing = seen.get(object);
+    if (existing !== undefined) {
+        return existing as T;
+    }
+    if (value instanceof Date) {
+        return new Date(value.getTime()) as T;
+    }
+    if (value instanceof RegExp) {
+        return new RegExp(value.source, value.flags) as T;
+    }
+    if (value instanceof ArrayBuffer) {
+        return value.slice(0) as T;
+    }
+    if (ArrayBuffer.isView(value)) {
+        const view = value as unknown as {
+            buffer: ArrayBufferLike;
+            byteOffset: number;
+            byteLength: number;
+        };
+        const copy = new Uint8Array(view.byteLength);
+        copy.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+        if (value instanceof DataView) {
+            return new DataView(copy.buffer) as T;
+        }
+        const constructor = (value as unknown as { constructor: new (buffer: ArrayBuffer) => T })
+            .constructor;
+        return new constructor(copy.buffer);
+    }
+    if (value instanceof Map) {
+        const clone = new Map<unknown, unknown>();
+        seen.set(object, clone);
+        for (const [key, entry] of value) {
+            clone.set(cloneFallback(key, seen), cloneFallback(entry, seen));
+        }
+        return clone as T;
+    }
+    if (value instanceof Set) {
+        const clone = new Set<unknown>();
+        seen.set(object, clone);
+        for (const entry of value) {
+            clone.add(cloneFallback(entry, seen));
+        }
+        return clone as T;
+    }
+    if (Array.isArray(value)) {
+        const clone: unknown[] = [];
+        seen.set(object, clone);
+        for (const entry of value) {
+            clone.push(cloneFallback(entry, seen));
+        }
+        return clone as T;
+    }
+    const clone: Record<string, unknown> = {};
+    seen.set(object, clone);
+    for (const key of Object.keys(value as Record<string, unknown>)) {
+        clone[key] = cloneFallback((value as Record<string, unknown>)[key], seen);
+    }
+    return clone as T;
+}
+
 export function cloneTaskValue<T>(value: T): T {
     try {
         return structuredClone(value);
     } catch {
-        return JSON.parse(JSON.stringify(value)) as T;
+        return cloneFallback(value);
     }
 }

@@ -8,6 +8,7 @@ const PREVIEW_MAX_EDGE: u32 = 512;
 const MAX_SOURCE_EDGE: u32 = 40_000;
 const MAX_SOURCE_PIXELS: u64 = 40_000_000;
 const MAX_DECODE_BYTES: u64 = 256 * 1024 * 1024;
+pub(super) const MAX_PREVIEW_CACHE_BYTES: u64 = 8 * 1024 * 1024;
 
 pub(super) fn decode_original(bytes: &[u8]) -> Result<DynamicImage, String> {
     let (width, height) = image_reader(bytes)?
@@ -38,6 +39,29 @@ pub(super) fn image_preview_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
         .write_to(&mut Cursor::new(&mut encoded), ImageFormat::Png)
         .map_err(|_| "storage_io_failed".to_string())?;
     Ok(encoded)
+}
+
+pub(super) fn is_valid_preview(bytes: &[u8]) -> bool {
+    if !matches!(image::guess_format(bytes), Ok(ImageFormat::Png)) {
+        return false;
+    }
+    let Ok(reader) = image_reader(bytes) else {
+        return false;
+    };
+    let Ok((width, height)) = reader.into_dimensions() else {
+        return false;
+    };
+    if width == 0 || height == 0 || width.max(height) > PREVIEW_MAX_EDGE {
+        return false;
+    }
+    image_reader(bytes)
+        .and_then(|reader| {
+            reader
+                .decode()
+                .map(|_| ())
+                .map_err(|_| "storage_io_failed".to_string())
+        })
+        .is_ok()
 }
 
 fn image_reader(bytes: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>, String> {
@@ -92,5 +116,17 @@ mod tests {
             image_preview_png(b"not an image"),
             Err("storage_io_failed".into())
         );
+    }
+
+    #[test]
+    fn user_given_cached_preview_bytes_when_validating_then_accepts_only_bounded_png_images() {
+        let preview = image_preview_png(&png(2048, 1024)).expect("preview");
+        assert!(is_valid_preview(&preview));
+        assert!(!is_valid_preview(&[]));
+        assert!(!is_valid_preview(b"not an image"));
+        let mut truncated = preview.clone();
+        truncated.truncate(preview.len() / 2);
+        assert!(!is_valid_preview(&truncated));
+        assert!(!is_valid_preview(&png(1024, 10)));
     }
 }

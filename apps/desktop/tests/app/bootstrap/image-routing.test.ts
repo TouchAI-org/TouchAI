@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPersistedAttachmentFromData, readOriginalImage } from '@/modules/attachments';
 import { persistRefreshedModels } from '@/modules/models/metadata/refresh.io';
+import { retryImageSettings } from '@/views/SearchView/composables/useSearchRequest';
 
 const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aE1sAAAAASUVORK5CYII=';
@@ -174,6 +175,40 @@ describe('given an image model selected in the ordinary conversation', () => {
                 .flatMap((message) => message.parts)
                 .filter((part) => part.type === 'image')
         ).toHaveLength(2);
+    });
+
+    it('user fails an image request then the live and reopened user messages keep the settings and raw prompt for retry', async () => {
+        fixture.database.exec("UPDATE providers SET is_builtin = 1, name = 'Magpie' WHERE id = 1");
+        network.respondToGeneration = async () =>
+            new Response(JSON.stringify({ error: { message: 'fixture image failure' } }), {
+                status: 401,
+                headers: { 'content-type': 'application/json' },
+            });
+        const task = await fixture.window.api.startTask({
+            prompt: 'A paper kite',
+            providerId: 1,
+            modelId: imageModel,
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+        });
+        await expect(task.completion).rejects.toThrow();
+        const snapshot = fixture.window.api.getTaskSnapshot(task.taskId)!;
+        const expected = {
+            content: 'A paper kite\n\n比例3:2，质量高，数量2张。',
+            operation: 'image',
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+            inputSnapshot: { text: 'A paper kite' },
+        };
+        const user = snapshot.sessionHistory.find((message) => message.role === 'user');
+        expect(user).toMatchObject(expected);
+        expect(await retryImageSettings(user!)).toMatchObject({
+            ok: true,
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+        });
+        const sessionId = snapshot.sessionId!;
+        const reopened = (await fixture.window.api.loadSession(sessionId)).history.find(
+            (message) => message.role === 'user'
+        );
+        expect(reopened).toMatchObject(expected);
     });
 
     it('user selects the reported image model after chat then sends only the new image prompt and reopens the saved original', async () => {

@@ -18,8 +18,9 @@ import {
 } from '@/platform/files';
 import { native } from '@/platform/native';
 import { withStorageActivity } from '@/platform/native/storageActivity';
+import { detectImageMimeType } from '@/utils/imageSignature';
 
-import { bytesToArrayBuffer, readAttachmentBuffer } from './content.io';
+import { bytesToArrayBuffer, readAttachmentBuffer, readAttachmentHead } from './content.io';
 import { normalizeImageBytes } from './image.io';
 import { type AttachmentIndex, DIRECTORY_MIME_TYPE, type RegionStroke } from './types';
 
@@ -50,7 +51,13 @@ async function resolveMimeType(
 ): Promise<string | undefined> {
     if (type !== 'image') return undefined;
     const extension = normalizeExtension(path.split('.').pop());
-    return imageMimeMap[extension] || 'image/png';
+    if (imageMimeMap[extension]) return imageMimeMap[extension];
+    try {
+        const head = await readAttachmentHead(path, 32);
+        return detectImageMimeType(head.bytes) ?? 'image/png';
+    } catch {
+        return 'image/png';
+    }
 }
 
 async function buildPreview(

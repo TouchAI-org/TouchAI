@@ -4,6 +4,7 @@ export function createPromptInputSnapshot(
     input?: PromptInputSnapshot
 ): PromptInputSnapshot | undefined {
     const snapshot: PromptInputSnapshot = {
+        ...(input?.text !== undefined ? { text: input.text } : {}),
         ...(input?.skills?.length
             ? { skills: input.skills.map((skill) => ({ name: skill.name, path: skill.path })) }
             : {}),

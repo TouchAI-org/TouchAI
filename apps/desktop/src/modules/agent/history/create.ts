@@ -610,7 +610,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
                     content,
                     attachments: entry.attachments?.length ? entry.attachments : undefined,
                     inputSnapshot: createInputHistorySnapshot({
-                        text: content,
+                        text: inputSnapshot?.text ?? content,
                         attachments: entry.attachments ?? [],
                         skills: inputSnapshot?.skills ?? [],
                         editorDoc: inputSnapshot?.editorDoc,

@@ -1,6 +1,5 @@
 mod common;
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use common::{
     build_test_app, invoke_command_err, invoke_command_raw_err, invoke_command_raw_ok,
     TestAppOptions,
@@ -133,9 +132,8 @@ fn user_given_a_large_original_when_requesting_its_preview_then_gets_a_bounded_i
         "storage_image_preview",
         json!({ "hash": hash }),
     );
-    let encoded = preview.split_once(',').expect("data URL").1;
-    let decoded =
-        image::load_from_memory(&STANDARD.decode(encoded).expect("base64")).expect("preview");
+    let decoded = image::load_from_memory(&std::fs::read(&preview).expect("cached preview"))
+        .expect("preview");
 
     assert_eq!((decoded.width(), decoded.height()), (512, 256));
     assert_eq!(std::fs::read(path).expect("original bytes"), original);

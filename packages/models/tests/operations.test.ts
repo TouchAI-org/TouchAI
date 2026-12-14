@@ -896,6 +896,56 @@ describe('user invokes a typed model operation', () => {
         expect(sent[0]?.match(/data:image\/png;base64,AQID/g)).toHaveLength(16);
     });
 
+    it('user reuses the same assistant image across history then still gets only sixteen inline previews', async () => {
+        const sent: string[] = [];
+        const paths: string[] = [];
+        let inlineCalls = 0;
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            {
+                ...host(async (_url, init) => {
+                    sent.push(String(init?.body));
+                    return new Response('rejected', { status: 400 });
+                }),
+                resolveAssistantImage: async () => {
+                    inlineCalls++;
+                    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' };
+                },
+                resolveAssistantImagePath: async (asset) => {
+                    paths.push(asset.key);
+                    return `/tmp/${asset.name}`;
+                },
+            }
+        );
+        const asset = {
+            key: 'shared-key',
+            name: 'shared.png',
+            mediaType: 'image/png',
+            size: 3,
+        };
+        const messages = Array.from({ length: 17 }, (_, index) => ({
+            role: 'assistant' as const,
+            content: [
+                { type: 'asset' as const, asset },
+                { type: 'text' as const, text: `repeat ${index}` },
+            ],
+        }));
+
+        await expect(
+            provider.request({
+                model: 'model',
+                messages: [...messages, { role: 'user', content: 'summarize' }],
+            })
+        ).rejects.toThrow();
+
+        expect(inlineCalls).toBe(16);
+        expect(paths).toEqual(['shared-key']);
+        expect(sent[0]?.match(/data:image\/png;base64,AQID/g)).toHaveLength(16);
+        expect(
+            sent[0]?.match(/\[Historical generated image not inlined: shared\.png/g)
+        ).toHaveLength(1);
+    });
+
     it('user receives native image bytes and a replay signature between streamed Gemini text parts', async () => {
         const provider = new GoogleProviderAdapter(
             { apiEndpoint: 'https://fixture.invalid', apiKey: 'fixture' },
