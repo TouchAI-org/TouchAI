@@ -1,6 +1,6 @@
 import type { AgentEvent, AgentResult } from '@touchai/agent-core/contracts';
 
-import type { SessionMessage } from './history';
+import type { LoadedSessionInfo, SessionMessage } from './history';
 import type {
     AgentPresentationChunk,
     AgentPresentationMessages,
@@ -68,7 +68,11 @@ export interface AgentSessionHost {
     };
     pendingMessages?: PendingMessageStore;
     beforeStart(): Promise<void>;
-    loadHistory(sessionId: number): Promise<SessionMessage[]>;
+    loadHistory(
+        sessionId: number
+    ): Promise<
+        Pick<LoadedSessionInfo, 'permissionMode' | 'speedMode'> & { history: SessionMessage[] }
+    >;
     modelSummary(taskId: string, key: string): TaskModelSummary | null;
     runDurationMs?(taskId: string): number | undefined;
     subscribePresentation(

@@ -9,7 +9,6 @@
     import { FormField } from '@components/ui/form-field';
     import { Input } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
-    import { VisualChoiceGroup, type VisualChoiceOption } from '@components/ui/visual-choice-group';
     import { computed, onMounted, onUnmounted, ref } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
@@ -17,7 +16,7 @@
     import { t } from '@/i18n';
     import { detectDesktopPlatform } from '@/utils/platform';
 
-    import type { BashApprovalMode, BashToolConfig } from '../types';
+    import type { BashToolConfig } from '../types';
     interface Props {
         modelValue: BashToolConfig;
         disabled?: boolean;
@@ -96,26 +95,6 @@
             }
         }
     }
-
-    const approvalModeOptions = computed<VisualChoiceOption<BashApprovalMode>[]>(() => [
-        {
-            value: 'high_risk',
-            label: t('settings.builtInTools.bash.approvalMode.auto'),
-        },
-        {
-            value: 'always',
-            label: t('settings.builtInTools.bash.approvalMode.askEachTime'),
-        },
-        {
-            value: 'never',
-            label: t('settings.builtInTools.bash.approvalMode.fullAccess'),
-        },
-    ]);
-
-    const approvalMode = computed<BashApprovalMode>({
-        get: () => props.modelValue.approvalMode,
-        set: (value) => patch({ approvalMode: value }),
-    });
 
     function patch(next: Partial<BashToolConfig>) {
         if (disposed || props.disabled) return;
@@ -205,22 +184,6 @@
 <template>
     <div class="space-y-5">
         <div class="space-y-5">
-            <div class="flex items-start justify-between gap-4">
-                <div>
-                    <h4 class="text-sm font-semibold text-text-heading">
-                        {{ t('settings.builtInTools.bash.executionAndApproval') }}
-                    </h4>
-                </div>
-            </div>
-
-            <VisualChoiceGroup
-                v-model="approvalMode"
-                :options="approvalModeOptions"
-                :disabled="disabled"
-                :aria-label="t('settings.builtInTools.bash.executionAndApproval')"
-                class="mt-4"
-            />
-
             <div class="mt-5 space-y-4">
                 <FormField
                     :label="t('settings.builtInTools.bash.defaultShell')"

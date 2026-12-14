@@ -1,0 +1,1 @@
+ALTER TABLE `sessions` ADD `speed_mode` text DEFAULT 'standard' NOT NULL;

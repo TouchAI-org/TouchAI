@@ -24,7 +24,6 @@ describe('user approves a shell command in their own language', () => {
             },
             {
                 ...DEFAULT_BASH_TOOL_CONFIG,
-                approvalMode: 'always',
                 defaultWorkingDirectory: 'E:\\codex-worktrees\\TouchAI',
             }
         );
@@ -33,7 +32,7 @@ describe('user approves a shell command in their own language', () => {
             title: 'Confirm command execution',
             description: 'Show the current greeting.',
             command: 'Write-Output hello',
-            reason: 'Current configuration requires approval before every Bash command.',
+            reason: 'This permission mode requires confirmation before commands run.',
             approveLabel: 'Approve',
             rejectLabel: 'Reject',
         });

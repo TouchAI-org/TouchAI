@@ -37,6 +37,7 @@
         /** Whether the overlay may move to the opposite side of its anchor. */
         allowFlip?: boolean;
         maxViewportHeight?: number;
+        minimumContentHeight?: number;
         compactWorkAreaMidpoint?: number;
         minViewportTop?: number;
         minViewportLeft?: number;
@@ -72,6 +73,7 @@
         viewportPadding: 8,
         allowFlip: false,
         maxViewportHeight: undefined,
+        minimumContentHeight: undefined,
         compactWorkAreaMidpoint: undefined,
     });
 
@@ -154,6 +156,7 @@
             gap: props.gap,
             allowFlip: props.allowFlip,
             maxViewportHeight: props.maxViewportHeight,
+            minimumContentHeight: props.minimumContentHeight,
             compactWorkAreaMidpoint: props.compactWorkAreaMidpoint,
             minViewportTop: props.minViewportTop,
             minViewportLeft: props.minViewportLeft,
@@ -423,6 +426,7 @@
             props.gap,
             props.viewportPadding,
             props.maxViewportHeight,
+            props.minimumContentHeight,
             props.compactWorkAreaMidpoint,
             props.minViewportTop,
             props.minViewportLeft,

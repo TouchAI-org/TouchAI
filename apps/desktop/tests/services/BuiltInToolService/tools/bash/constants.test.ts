@@ -25,7 +25,6 @@ describe('user runs shell commands with a documented tool contract', () => {
 describe('user sees the shell tool defaults', () => {
     it('user sees output compaction enabled in the default settings', () => {
         expect(DEFAULT_BASH_TOOL_CONFIG).toEqual({
-            approvalMode: 'high_risk',
             defaultWorkingDirectory: '',
             allowedWorkingDirectories: [],
             // 与参考实现一致：前台命令默认 2 分钟上限。
@@ -88,7 +87,7 @@ describe('user sees the shell tool config validated', () => {
         }
     });
 
-    it('user sees other config fields preserved beside output compaction', () => {
+    it('user sees functional config fields preserved while legacy approval settings are ignored', () => {
         const result = bashToolConfigSchema.safeParse({
             compactOutput: true,
             approvalMode: 'always',
@@ -97,8 +96,8 @@ describe('user sees the shell tool config validated', () => {
         expect(result.success).toBe(true);
         if (result.success) {
             expect(result.data.compactOutput).toBe(true);
-            expect(result.data.approvalMode).toBe('always');
             expect(result.data.timeoutMs).toBe(30000);
+            expect(result.data).not.toHaveProperty('approvalMode');
         }
     });
 

@@ -114,8 +114,8 @@ describe('given browser configuration is edited through production main and a se
             panel.get('[data-testid="browser-default-homepage-input"]').attributes('placeholder')
         ).toBe('https://touch-ai.org');
         expect(panel.find('[data-testid="browser-save-button"]').exists()).toBe(false);
-        expect(panel.text()).toContain('Permissions');
-        expect(panel.text()).toContain('Allowlist domains');
+        expect(panel.text()).not.toContain('Permissions');
+        expect(panel.text()).not.toContain('Allowlist domains');
         expect(panel.text()).toContain('Blocklist domains');
         expect(panel.text()).toContain('Advanced');
         expect(
@@ -207,27 +207,18 @@ describe('given browser configuration is edited through production main and a se
         expect(saved().defaultHomepage).toBe('https://example.test/recovered');
     });
 
-    it('user sees detailed permissions only in automatic mode and saves the chosen profile', async () => {
+    it('user sees only the browser function toggle instead of per-action permission controls', async () => {
         const panel = await openPanel();
+        expect(panel.find('[data-settings-search-target="browser-permission-mode"]').exists()).toBe(
+            false
+        );
         expect(
-            panel.find('[data-settings-search-target="browser-permission-navigate"]').exists()
-        ).toBe(true);
-        expect(
-            panel
-                .find('[data-settings-search-target="browser-permission-connectExisting"]')
-                .exists()
-        ).toBe(true);
-        await chooseSettingsOption(select(panel, 'permission-mode'), 'Always allow');
-        await settleSave();
-        expect(saved().permissionMode).toBe('allow');
+            panel.find('[data-settings-search-target="browser-existing-session"]').exists()
+        ).toBe(false);
         expect(
             panel.find('[data-settings-search-target="browser-permission-navigate"]').exists()
         ).toBe(false);
-        expect(
-            panel
-                .find('[data-settings-search-target="browser-permission-connectExisting"]')
-                .exists()
-        ).toBe(false);
+        expect(panel.find('[data-testid="browser-enabled-toggle"]').exists()).toBe(true);
     });
 
     it('user disables browser controls and that choice is committed by main', async () => {
@@ -245,7 +236,7 @@ describe('given browser configuration is edited through production main and a se
         expect(saved().enabled).toBe(false);
     });
 
-    it.each(['blocked', 'allowed'] as const)(
+    it.each(['blocked'] as const)(
         'user closes a blank %s domain draft on blur without changing saved rules',
         async (kind) => {
             const panel = await openPanel();
@@ -263,7 +254,7 @@ describe('given browser configuration is edited through production main and a se
         }
     );
 
-    it.each(['blocked', 'allowed'] as const)(
+    it.each(['blocked'] as const)(
         'user keeps an unsubmitted %s domain on blur until cancelling the draft',
         async (kind) => {
             const panel = await openPanel();
@@ -284,7 +275,7 @@ describe('given browser configuration is edited through production main and a se
         }
     );
 
-    it.each(['blocked', 'allowed'] as const)(
+    it.each(['blocked'] as const)(
         'user saves a normalized %s domain on Enter and can remove the committed rule',
         async (kind) => {
             const panel = await openPanel();
@@ -302,17 +293,16 @@ describe('given browser configuration is edited through production main and a se
         }
     );
 
-    it('user sees Chinese browser copy and its localized permission choices', async () => {
+    it('user sees Chinese browser copy without duplicate permission controls', async () => {
         const panel = await openPanel({}, 'zh-CN');
         expect(panel.get('[data-testid="browser-settings-title"]').text()).toContain('浏览器控制');
         expect(panel.text()).toContain('管理 TouchAI 控制浏览器的行为。');
-        expect(panel.text()).toContain('白名单域名');
+        expect(panel.text()).not.toContain('白名单域名');
         expect(panel.text()).toContain('黑名单域名');
         expect(panel.text()).toContain('高级');
         expect(panel.text()).toContain('指纹模拟');
         expect(panel.text()).not.toContain('Browser Control');
-        const options = await openSettingsSelect(select(panel, 'permission-mode'));
-        expect(options.map((option) => option.text())).toEqual(['始终允许', '自动', '拒绝']);
+        expect(panel.text()).not.toContain('始终允许');
     });
 
     it('user sees runtime defaults without materializing them into saved configuration', async () => {
@@ -397,14 +387,6 @@ describe('given browser configuration is edited through production main and a se
             expect.arrayContaining([expect.stringContaining(firefox.path)])
         );
         expect(getTauriInvokeCalls('browser_discover_installed')).toHaveLength(2);
-    });
-
-    it('user sees the existing-session policy and main saves a change to denial', async () => {
-        const panel = await openPanel({ existingSessionPolicy: 'ask' });
-        expect(select(panel, 'existing-session').text()).toContain('Ask');
-        await chooseSettingsOption(select(panel, 'existing-session'), 'Deny');
-        await settleSave();
-        expect(saved().existingSessionPolicy).toBe('deny');
     });
 
     it('user switches to a custom path without writing a discovered default and then saves the entered path', async () => {

@@ -7,6 +7,7 @@ import { CONVERSATION_WIDTH, normalizeConversationWidth } from '@/config/convers
 import { type AppLocale, normalizeLocale, resolveFirstLaunchLocale } from '@/config/locales';
 import { normalizeAnimationSpeed } from '@/config/motion';
 import { OUTPUT_SCROLL_BEHAVIORS } from '@/config/outputScrolling';
+import { isToolPermissionMode } from '@/config/permissions';
 import {
     DEFAULT_SEARCH_WINDOW_SIZE_PRESET,
     resolveSearchWindowDefaultSize,
@@ -83,7 +84,34 @@ function retentionDaysFromString(value: unknown, fallback: number): number {
         : fallback;
 }
 
+function favoriteModelIds(value: unknown): number[] {
+    if (typeof value === 'string') {
+        try {
+            value = JSON.parse(value);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter((id) => Number.isSafeInteger(id) && id > 0))];
+}
+
 export const GENERAL_SCALAR_SETTING_SPECS = [
+    {
+        key: 'favorite_model_ids',
+        stateKey: 'favoriteModelIds',
+        defaultValue: [],
+        parsePersisted: favoriteModelIds,
+        parseUpdate: favoriteModelIds,
+        serializeValue: (value) => JSON.stringify(value),
+        eventValue: favoriteModelIds,
+        persistBeforeApply: true,
+        store: {
+            computedName: 'favoriteModelIds',
+            updaterName: 'updateFavoriteModelIds',
+            normalizeUpdate: favoriteModelIds,
+        },
+    },
     {
         key: 'animation_speed',
         stateKey: 'animationSpeed',
@@ -266,6 +294,18 @@ export const GENERAL_SCALAR_SETTING_SPECS = [
             computedName: 'usageDetailRetentionDays',
             updaterName: 'updateUsageDetailRetentionDays',
             normalizeUpdate: Number,
+        },
+    },
+    {
+        key: 'default_permission_mode',
+        stateKey: 'defaultPermissionMode',
+        defaultValue: 'ask',
+        parsePersisted: (raw) => (isToolPermissionMode(raw) ? raw : 'ask'),
+        parseUpdate: (value) => (isToolPermissionMode(value) ? value : 'ask'),
+        store: {
+            computedName: 'defaultPermissionMode',
+            updaterName: 'updateDefaultPermissionMode',
+            normalizeUpdate: (value) => (isToolPermissionMode(value) ? value : 'ask'),
         },
     },
 ] as const satisfies readonly ScalarSettingDefinitionOptions[];

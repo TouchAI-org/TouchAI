@@ -102,6 +102,29 @@ describe('given ordinary preferences have public normalization and projection co
         expect(fixture.preferences.conversationContentWidth).toBe(1200);
     });
 
+    it('user changes the default permission mode and another window receives it in its snapshot', async () => {
+        fixture = await createSettingsPanelFixture({
+            values: { language: 'en-US', default_permission_mode: 'full-access' },
+        });
+
+        expect(fixture.client.settings.getSnapshot().defaultPermissionMode).toBe('full-access');
+        await fixture.preferences.updateDefaultPermissionMode('accept-edits');
+
+        expect(fixture.saved('default_permission_mode')).toBe('accept-edits');
+        expect(fixture.client.settings.getSnapshot().defaultPermissionMode).toBe('accept-edits');
+        expect(fixture.window.settings.getSnapshot().defaultPermissionMode).toBe('accept-edits');
+    });
+
+    it('user stars models and other windows receive the same favorites after saving', async () => {
+        fixture = await createSettingsPanelFixture({
+            values: { language: 'en-US', favorite_model_ids: '[10,10,-2,"invalid"]' },
+        });
+        expect(fixture.client.settings.getSnapshot().favoriteModelIds).toEqual([10]);
+        await fixture.preferences.updateFavoriteModelIds([10, 20]);
+        expect(fixture.saved('favorite_model_ids')).toBe('[10,20]');
+        expect(fixture.window.settings.getSnapshot().favoriteModelIds).toEqual([10, 20]);
+    });
+
     it('user opens preferences without receiving browser or search business configuration', () => {
         const settings = createDefaultGeneralSettings();
         expect(settings).not.toHaveProperty('browserSettings');

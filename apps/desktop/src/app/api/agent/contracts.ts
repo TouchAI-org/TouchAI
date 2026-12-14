@@ -1,3 +1,6 @@
+import type { ModelSpeedMode } from '@touchai/models/contracts';
+
+import type { ToolPermissionMode } from '@/config/permissions';
 import type {
     AskUserAnswer,
     PendingMessageCommands,
@@ -44,6 +47,8 @@ export interface SessionInformation {
     title: string;
     modelId: string | null;
     providerId: number | null;
+    permissionMode: ToolPermissionMode | null;
+    speedMode: ModelSpeedMode;
 }
 
 export interface AgentCommands extends PendingMessageCommands {

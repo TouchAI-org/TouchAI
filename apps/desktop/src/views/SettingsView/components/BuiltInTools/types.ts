@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-export type { BashApprovalMode, BashToolConfig } from '@/app/api/tools/configuration';
+export type { BashToolConfig } from '@/app/api/tools/configuration';
 export { DEFAULT_BASH_TOOL_CONFIG, parseBashToolConfig } from '@/app/api/tools/configuration';
 export {
     type BrowserAutomationMode,

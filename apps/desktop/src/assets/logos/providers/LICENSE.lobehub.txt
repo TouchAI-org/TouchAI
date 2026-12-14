@@ -1,4 +1,4 @@
-The Exa, Firecrawl and Yuanbao SVG icons in this directory are from
+The Claude, Exa, Firecrawl and Yuanbao SVG icons in this directory are from
 @lobehub/icons-static-svg 1.102.0, https://github.com/lobehub/lobe-icons.
 Brand trademarks remain with their respective owners.
 

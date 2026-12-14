@@ -86,6 +86,7 @@ for (const width of [420, 750]) {
         await page.goto('/iframe.html?id=ui-hairline-surfaces--surfaces&viewMode=story');
         const modelRows = page.locator('.model-dropdown-row');
         await expect(modelRows.first()).toBeVisible();
+        await modelRows.first().hover();
         await page.evaluate(() => document.fonts.ready);
         await page
             .getByTestId('edge-surfaces')

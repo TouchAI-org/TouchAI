@@ -3,7 +3,7 @@
 
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
-    import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+    import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
     import { storeToRefs } from 'pinia';
     import { useStateMachine } from 'reka-ui';
     import {
@@ -22,6 +22,7 @@
     } from 'vue';
 
     import type { PendingUserMessage, SessionTaskStatus } from '@/app/api/agent/contracts';
+    import { updateSessionPermissionMode, updateSessionSpeedMode } from '@/app/api/agent/sessions';
     import type { ClipboardPayload } from '@/app/api/attachments/drafts';
     import { useClipboardDraftApi } from '@/app/api/attachments/drafts';
     import {
@@ -51,6 +52,7 @@
     import { prepareRegionMask } from '@/components/ui/image-generation/region';
     import { readPngPixelSize } from '@/components/ui/image-generation/regionStrokes';
     import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
+    import type { ToolPermissionMode } from '@/config/permissions';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
     import {
         SEARCH_SURFACE_EASING,
@@ -182,6 +184,8 @@
     const settingsDismissed = ref(false);
     let imageSettingsComposing = false;
     const reasoningLevel = ref<SelectableReasoningLevel>();
+    const permissionMode = ref<ToolPermissionMode>('ask');
+    const speedMode = ref<ModelSpeedMode>('standard');
     const cursorContext = ref<SearchCursorContext>({
         isMultiLine: false,
         cursorAtStart: true,
@@ -264,6 +268,8 @@
     let overlayIntentEpoch = 0;
     let pendingModelOpenEpoch: number | null = null;
     const availableReasoningLevels = ref<Record<number, SelectableReasoningLevel[]>>({});
+    const lastModelEffort = ref<Record<number, SelectableReasoningLevel>>({});
+    const availableSpeedModes = ref<Record<number, ModelSpeedMode[]>>({});
     let toolAvailabilityRefreshSequence = 0;
     const modelDropdownQuery = ref('');
     const quickSearchOpen = ref(false);
@@ -428,7 +434,8 @@
     const mcpStore = useMcpStore();
     const toolsStartup = useMainToolsStartupApi();
     const settingsStore = useSettingsStore();
-    const { searchWindowDefaultSize, searchKeybindings } = storeToRefs(settingsStore);
+    const { searchWindowDefaultSize, searchKeybindings, defaultPermissionMode } =
+        storeToRefs(settingsStore);
     const { sessionStatuses, refreshAllStatuses: refreshSessionStatuses } = useSessionStatus();
     const {
         isPinned,
@@ -736,6 +743,9 @@
                 : undefined,
         canGenerateImage: () => Boolean(modelCapabilities.value.imageControls),
         reasoningLevel,
+        permissionMode,
+        speedMode,
+        defaultPermissionMode,
         clearDraft: requestDraftClear,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
@@ -847,6 +857,68 @@
             imagePreviewOpen.value = false;
         },
     });
+
+    watch(
+        defaultPermissionMode,
+        (mode) => {
+            if (currentSessionId.value === null) permissionMode.value = mode;
+        },
+        { immediate: true }
+    );
+
+    let permissionModeWrite = Promise.resolve();
+    let speedModeWrite = Promise.resolve();
+
+    async function handlePermissionModeSelect(mode: ToolPermissionMode): Promise<void> {
+        const previousMode = permissionMode.value;
+        if (mode === previousMode) return;
+        const sessionId = currentSessionId.value;
+        permissionMode.value = mode;
+        if (sessionId === null) return;
+
+        const write = permissionModeWrite
+            .catch(() => undefined)
+            .then(() => updateSessionPermissionMode(sessionId, mode));
+        permissionModeWrite = write;
+        try {
+            await write;
+        } catch (error) {
+            if (currentSessionId.value === sessionId && permissionMode.value === mode) {
+                permissionMode.value = previousMode;
+            }
+            log.error('[SearchView] Failed to save session permission mode:', error);
+            notify({
+                title: 'TouchAI',
+                body: t('settings.general.saveSettingsFailed'),
+            });
+        }
+    }
+
+    async function handleSpeedModeSelect(mode: ModelSpeedMode): Promise<void> {
+        const previousMode = speedMode.value;
+        if (mode === previousMode) return;
+        const sessionId = currentSessionId.value;
+        speedMode.value = mode;
+        if (sessionId === null) return;
+
+        const write = speedModeWrite
+            .catch(() => undefined)
+            .then(() => updateSessionSpeedMode(sessionId, mode));
+        speedModeWrite = write;
+        try {
+            await write;
+        } catch (error) {
+            if (currentSessionId.value === sessionId && speedMode.value === mode) {
+                speedMode.value = previousMode;
+            }
+            log.error('[SearchView] Failed to save session speed mode:', error);
+            notify({
+                title: 'TouchAI',
+                body: t('settings.general.saveSettingsFailed'),
+            });
+            throw error;
+        }
+    }
 
     interface PendingMessageEdit {
         messageId: string;
@@ -985,6 +1057,7 @@
     }
 
     watch(currentSessionId, () => {
+        lastModelEffort.value = {};
         finishPendingMessageEdit(false);
     });
 
@@ -1404,7 +1477,9 @@
                 providerName: model.provider_name,
                 providerDriver: model.provider_driver,
                 providerLogo: model.provider_logo,
+                reasoningLevel: lastModelEffort.value[model.id],
                 reasoningLevels: availableReasoningLevels.value[model.id] ?? [],
+                speedModes: availableSpeedModes.value[model.id] ?? ['standard'],
                 reasoning: model.reasoning,
                 tool_call: model.tool_call,
                 modalities: model.modalities,
@@ -1422,6 +1497,9 @@
             selectedProviderId: context.selectedProviderId,
             searchQuery: modelDropdownQuery.value,
             toggleShortcut: searchKeybindings.value['search.model.toggle'],
+            favoriteModelIds: settingsStore.favoriteModelIds,
+            permissionMode: permissionMode.value,
+            speedMode: speedMode.value,
             reasoningLevel: reasoningLevel.value,
             reservedShortcuts: Object.values(searchKeybindings.value),
             models: modelDropdownItems.value,
@@ -1534,15 +1612,17 @@
     async function refreshEnabledToolAvailability() {
         const sequence = ++toolAvailabilityRefreshSequence;
         try {
-            const levels = await modelReasoning.read();
+            const { levels, speedModes } = await modelReasoning.read();
             if (sequence === toolAvailabilityRefreshSequence) {
                 availableReasoningLevels.value = levels;
+                availableSpeedModes.value = speedModes;
             }
         } catch (error) {
             if (sequence === toolAvailabilityRefreshSequence) {
                 availableReasoningLevels.value = {};
+                availableSpeedModes.value = {};
             }
-            log.error('[SearchView] Failed to resolve model reasoning levels:', error);
+            log.error('[SearchView] Failed to resolve model capabilities:', error);
         }
     }
 
@@ -2692,15 +2772,18 @@
     async function handleModelSelect(
         modelDbId: number,
         level?: SelectableReasoningLevel,
-        close = true
+        close = true,
+        selectedSpeedMode?: ModelSpeedMode
     ) {
         const resumeMessageId = close ? pendingModelSetupSelection : null;
         if (close) pendingModelSetupSelection = null;
         const intentEpoch = beginOverlayIntent();
+        if (selectedSpeedMode !== undefined) await handleSpeedModeSelect(selectedSpeedMode);
         const selectedModel = await controller.selectModelFromDropdown(modelDbId);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         modelOverride.value = selectedModel;
         reasoningLevel.value = level;
+        if (level) lastModelEffort.value[modelDbId] = level;
         if (!close) return;
         await closeModelDropdownForIntent(intentEpoch, true);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
@@ -3979,6 +4062,7 @@
             preferred-side="bottom"
             :allow-flip="false"
             :max-viewport-height="overlayMaxViewportHeight"
+            :minimum-content-height="renderedOverlay === 'model-dropdown' ? 324 : undefined"
             :compact-work-area-midpoint="compactWorkAreaMidpoint"
             :min-viewport-top="overlayMinViewportTop"
             :min-viewport-left="overlayMinViewportLeft"
@@ -4001,6 +4085,8 @@
                 ref="modelDropdownOverlay"
                 :data="getModelDropdownData()"
                 :on-model-select="handleModelSelect"
+                :on-favorites-change="settingsStore.updateFavoriteModelIds"
+                :on-permission-mode-select="handlePermissionModeSelect"
                 :on-search-query-change="handleModelSearchQueryChange"
                 @close="closeModelDropdown()"
             />

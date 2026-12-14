@@ -200,7 +200,6 @@ describe('given built-in settings use the current owners and active locale', () 
             ...fixture.viewOptions,
             props: {
                 modelValue: {
-                    approvalMode: 'high_risk',
                     defaultWorkingDirectory: '',
                     allowedWorkingDirectories: [],
                     timeoutMs: 30000,
@@ -210,9 +209,8 @@ describe('given built-in settings use the current owners and active locale', () 
             },
         });
 
-        expect(wrapper.text()).toContain('Execution and approval');
-        expect(wrapper.text()).toContain('Automatic');
-        expect(wrapper.text()).toContain('Ask every time');
+        expect(wrapper.text()).not.toContain('Execution and approval');
+        expect(wrapper.text()).not.toContain('Ask every time');
         expect(wrapper.text()).toContain('Default working directory');
         expect(wrapper.text()).toContain('Allowed working directories');
         expect(wrapper.text()).not.toContain('默认工作目录');

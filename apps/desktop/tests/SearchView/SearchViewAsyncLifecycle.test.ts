@@ -1,4 +1,5 @@
 import { mockTauriCommand } from '@tests/utils/tauri';
+import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, type Ref, ref, watch } from 'vue';
@@ -36,6 +37,7 @@ const {
     resizeState,
     regionState,
     runtimeModeState,
+    sessionSpeedModeState,
     startupState,
     surfacePreparationState,
 } = vi.hoisted(() => ({
@@ -126,6 +128,9 @@ const {
     runtimeModeState: {
         isE2eTestMode: vi.fn(),
     },
+    sessionSpeedModeState: {
+        update: vi.fn().mockResolvedValue(undefined),
+    },
     startupState: {
         initialize: vi.fn(async (options: { onReady: (ready: boolean) => void }) =>
             options.onReady(true)
@@ -159,6 +164,14 @@ vi.mock('@/app/api/search/events', () => ({
 vi.mock('@/app/api/windows/notifications', () => ({
     notify: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock('@/app/api/agent/sessions', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/app/api/agent/sessions')>();
+    return {
+        ...actual,
+        updateSessionSpeedMode: sessionSpeedModeState.update,
+    };
+});
 
 vi.mock('@tauri-apps/api/window', () => ({
     getCurrentWindow: () => currentWindowMock,
@@ -486,7 +499,12 @@ interface SearchViewSetupState {
     handleQuickSearchOpenChange: (open: boolean) => void;
     clearSessionToIdle: () => Promise<void>;
     handleOpenSession: (id: number, origin: 'history') => Promise<void>;
-    handleModelSelect: (modelDbId: number) => Promise<void>;
+    handleModelSelect: (
+        modelDbId: number,
+        reasoningLevel?: SelectableReasoningLevel,
+        close?: boolean,
+        speedMode?: ModelSpeedMode
+    ) => Promise<void>;
     handleToggleModelDropdownRequest: () => Promise<void>;
     handleOverlayPositioned: (position: {
         left: number;
@@ -1691,6 +1709,16 @@ describe('SearchView async overlay and listener lifecycle', () => {
         expect(setup.activeOverlay).toBe('session-history');
         expect(setup.modelOverride).toEqual({ modelId: null, providerId: null });
         expect(controllerMock.focusSearchInput).not.toHaveBeenCalled();
+    });
+
+    it('user changes to Fast in the active conversation and persists that session setting', async () => {
+        const wrapper = mountSearchView();
+        const setup = getSetupState(wrapper);
+        requestFlowState.current!.currentSessionId.value = 17;
+
+        await setup.handleModelSelect(7, 'high', true, 'fast');
+
+        expect(sessionSpeedModeState.update).toHaveBeenCalledWith(17, 'fast');
     });
 
     it('invalidates an in-flight overlay intent when the view unmounts', async () => {

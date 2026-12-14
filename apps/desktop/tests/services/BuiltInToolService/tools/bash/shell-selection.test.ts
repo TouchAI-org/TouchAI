@@ -88,8 +88,9 @@ describe('given the preferred installed interpreter is resolved before command g
                 'builtin__bash',
                 { callId: 'test', iteration: 0 }
             );
+            expect(approval).not.toBeNull();
+            expect(approval?.command).toContain(command);
             if (shell === 'bash') expect(approval?.command).toContain('Git Bash');
-            else expect(approval).toBeNull();
             const result = await prepared.execute({ command }, config, {
                 callId: 'test',
                 iteration: 0,
@@ -224,8 +225,9 @@ describe('given the user has selected a default shell in settings', () => {
                 'builtin__bash',
                 { callId: 'selected', iteration: 0 }
             );
+            expect(approval).not.toBeNull();
+            expect(approval?.command).toContain(command);
             if (shell === 'bash') expect(approval?.command).toContain('Git Bash');
-            else expect(approval).toBeNull();
             mockTauriCommand('built_in_tools_execute_bash', (payload) => {
                 expect(payload).toMatchObject({ request: { command, shell } });
                 return {
@@ -361,10 +363,9 @@ describe.each([
                 { command: 'printf ready' },
                 {
                     ...unixConfig,
-                    approvalMode: 'never',
                 },
                 'builtin__bash',
-                { callId: 'full-access', iteration: 0 }
+                { callId: 'full-access', iteration: 0, permissionMode: 'full-access' }
             )
         ).toBeNull();
     });

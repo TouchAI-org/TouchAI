@@ -14,8 +14,6 @@
     import type { InstalledBrowser } from '@/app/api/settings/browser';
     import {
         type BrowserFingerprintProfile,
-        type BrowserPermissionMode,
-        type BrowserPermissionProfile,
         type BrowserSettingsConfig,
         DEFAULT_BROWSER_SETTINGS,
         getDefaultHomepageError,
@@ -23,7 +21,7 @@
         type ScreenshotAttachmentMode,
         serializeBrowserSettingsConfig,
     } from '@/app/api/settings/tools';
-    import { type MessageKey, t } from '@/i18n';
+    import { t } from '@/i18n';
     import { useToolSettingsStore } from '@/stores/toolSettings';
 
     import { hasSettingsDraftChanges, mergeSettingsDraft } from '../../settingsDraftSync';
@@ -38,9 +36,7 @@
     const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle');
     let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
     let isSyncingFromStore = false;
-    const allowedDomainDraft = ref('');
     const blockedDomainDraft = ref('');
-    const addingAllowedDomain = ref(false);
     const addingBlockedDomain = ref(false);
     const isEditingCustomBrowserExecutable = ref(false);
     const installedBrowsers = ref<InstalledBrowser[]>([]);
@@ -51,28 +47,6 @@
 
     const DEFAULT_BROWSER_VALUE = 'default';
     const CUSTOM_BROWSER_VALUE = 'custom';
-
-    const permissionOptions = computed<Array<{ value: BrowserPermissionMode; label: string }>>(
-        () => [
-            { value: 'ask', label: t('settings.browser.permission.ask') },
-            { value: 'allow', label: t('settings.browser.permission.allow') },
-            { value: 'deny', label: t('settings.browser.permission.deny') },
-        ]
-    );
-    const permissionModeOptions = computed<
-        Array<{ value: BrowserPermissionProfile; label: string }>
-    >(() => [
-        { value: 'allow', label: t('settings.browser.permissionMode.allow') },
-        { value: 'auto', label: t('settings.browser.permissionMode.auto') },
-        { value: 'deny', label: t('settings.browser.permissionMode.deny') },
-    ]);
-    const existingSessionOptions = computed<
-        Array<{ value: BrowserSettingsConfig['existingSessionPolicy']; label: string }>
-    >(() => [
-        { value: 'auto', label: t('settings.browser.existingSessionPolicy.auto') },
-        { value: 'ask', label: t('settings.browser.existingSessionPolicy.ask') },
-        { value: 'deny', label: t('settings.browser.existingSessionPolicy.deny') },
-    ]);
 
     const screenshotOptions = computed<Array<{ value: ScreenshotAttachmentMode; label: string }>>(
         () => [
@@ -93,66 +67,6 @@
             { value: 'visible', label: t('settings.browser.defaultMode.visible') },
             { value: 'headless', label: t('settings.browser.defaultMode.headless') },
         ]
-    );
-
-    const permissionRowDefinitions: Array<{
-        key: keyof BrowserSettingsConfig['permissions'];
-        labelKey: MessageKey;
-        descriptionKey: MessageKey;
-    }> = [
-        {
-            key: 'navigate',
-            labelKey: 'settings.browser.permission.navigate',
-            descriptionKey: 'settings.browser.permission.navigate.description',
-        },
-        {
-            key: 'connectExisting',
-            labelKey: 'settings.browser.permission.connectExisting',
-            descriptionKey: 'settings.browser.permission.connectExisting.description',
-        },
-        {
-            key: 'observeDom',
-            labelKey: 'settings.browser.permission.observeDom',
-            descriptionKey: 'settings.browser.permission.observeDom.description',
-        },
-        {
-            key: 'screenshot',
-            labelKey: 'settings.browser.permission.screenshot',
-            descriptionKey: 'settings.browser.permission.screenshot.description',
-        },
-        {
-            key: 'click',
-            labelKey: 'settings.browser.permission.click',
-            descriptionKey: 'settings.browser.permission.click.description',
-        },
-        {
-            key: 'type',
-            labelKey: 'settings.browser.permission.type',
-            descriptionKey: 'settings.browser.permission.type.description',
-        },
-        {
-            key: 'fillForm',
-            labelKey: 'settings.browser.permission.fillForm',
-            descriptionKey: 'settings.browser.permission.fillForm.description',
-        },
-        {
-            key: 'history',
-            labelKey: 'settings.browser.permission.history',
-            descriptionKey: 'settings.browser.permission.history.description',
-        },
-        {
-            key: 'diagnostics',
-            labelKey: 'settings.browser.permission.diagnostics',
-            descriptionKey: 'settings.browser.permission.diagnostics.description',
-        },
-    ];
-
-    const permissionRows = computed(() =>
-        permissionRowDefinitions.map((row) => ({
-            key: row.key,
-            label: t(row.labelKey),
-            description: t(row.descriptionKey),
-        }))
     );
 
     const homepageError = computed(() => getDefaultHomepageError(draft.value));
@@ -339,31 +253,25 @@
         return value.trim().toLowerCase();
     }
 
-    function addDomain(kind: 'allowed' | 'blocked') {
-        const source = kind === 'allowed' ? allowedDomainDraft : blockedDomainDraft;
-        const domain = normalizeDomain(source.value);
+    function addDomain() {
+        const domain = normalizeDomain(blockedDomainDraft.value);
         if (!domain) return;
 
-        const key = kind === 'allowed' ? 'allowedDomains' : 'blockedDomains';
-        if (!draft.value[key].some((rule) => rule.domain === domain)) {
-            draft.value[key] = [...draft.value[key], { domain }];
+        if (!draft.value.blockedDomains.some((rule) => rule.domain === domain)) {
+            draft.value.blockedDomains = [...draft.value.blockedDomains, { domain }];
         }
-        cancelAddingDomain(kind);
+        cancelAddingDomain();
     }
 
-    function cancelAddingDomain(kind: 'allowed' | 'blocked') {
-        if (kind === 'allowed') {
-            allowedDomainDraft.value = '';
-            addingAllowedDomain.value = false;
-        } else {
-            blockedDomainDraft.value = '';
-            addingBlockedDomain.value = false;
-        }
+    function cancelAddingDomain() {
+        blockedDomainDraft.value = '';
+        addingBlockedDomain.value = false;
     }
 
-    function removeDomain(kind: 'allowed' | 'blocked', domain: string) {
-        const key = kind === 'allowed' ? 'allowedDomains' : 'blockedDomains';
-        draft.value[key] = draft.value[key].filter((rule) => rule.domain !== domain);
+    function removeDomain(domain: string) {
+        draft.value.blockedDomains = draft.value.blockedDomains.filter(
+            (rule) => rule.domain !== domain
+        );
     }
 
     function scheduleAutoSave() {
@@ -616,56 +524,6 @@
                     </div>
                 </section>
 
-                <section class="mt-10 space-y-4">
-                    <h2 class="settings-section-title">
-                        {{ t('settings.browser.section.permissions') }}
-                    </h2>
-                    <div class="settings-row-group divide-y divide-border">
-                        <SettingsRow
-                            data-settings-search-target="browser-permission-mode"
-                            control-width="220"
-                            :label="t('settings.browser.permissionMode')"
-                            :description="t('settings.browser.permissionMode.description')"
-                        >
-                            <CustomSelect
-                                v-model="draft.permissionMode"
-                                data-testid="browser-permission-mode-select"
-                                :options="permissionModeOptions"
-                                :disabled="!draft.enabled"
-                            />
-                        </SettingsRow>
-                        <SettingsRow
-                            data-settings-search-target="browser-existing-session"
-                            control-width="220"
-                            :label="t('settings.browser.existingSessionPolicy')"
-                            :description="t('settings.browser.existingSessionPolicy.description')"
-                        >
-                            <CustomSelect
-                                v-model="draft.existingSessionPolicy"
-                                data-testid="browser-existing-session-policy-select"
-                                :options="existingSessionOptions"
-                                :disabled="!draft.enabled"
-                            />
-                        </SettingsRow>
-                        <template v-if="draft.permissionMode === 'auto'">
-                            <SettingsRow
-                                v-for="row in permissionRows"
-                                :key="row.key"
-                                :data-settings-search-target="`browser-permission-${row.key}`"
-                                control-width="220"
-                                :label="row.label"
-                                :description="row.description"
-                            >
-                                <CustomSelect
-                                    v-model="draft.permissions[row.key]"
-                                    :options="permissionOptions"
-                                    :disabled="!draft.enabled"
-                                />
-                            </SettingsRow>
-                        </template>
-                    </div>
-                </section>
-
                 <section class="mt-10 space-y-10">
                     <div data-settings-search-target="browser-blocked-domains">
                         <div class="mb-2 flex items-center justify-between">
@@ -693,8 +551,8 @@
                                 :disabled="!draft.enabled"
                                 :label="t('settings.browser.blockedDomains')"
                                 placeholder="example.com"
-                                @submit="addDomain('blocked')"
-                                @cancel="cancelAddingDomain('blocked')"
+                                @submit="addDomain"
+                                @cancel="cancelAddingDomain"
                             />
                         </MotionList>
                         <MotionList
@@ -718,7 +576,7 @@
                                     size="icon-sm"
                                     class="self-center text-text-tertiary enabled:hover:text-status-danger"
                                     :disabled="!draft.enabled"
-                                    @click="removeDomain('blocked', rule.domain)"
+                                    @click="removeDomain(rule.domain)"
                                 >
                                     <AppIcon name="x" class="h-5 w-5" />
                                 </Button>
@@ -731,76 +589,6 @@
                         >
                             <template v-if="draft.enabled" #actions>
                                 <Button variant="outline" @click="addingBlockedDomain = true">
-                                    {{ t('settings.browser.addDomainButton') }}
-                                </Button>
-                            </template>
-                        </EmptyState>
-                    </div>
-
-                    <div data-settings-search-target="browser-allowed-domains">
-                        <div class="mb-2 flex items-center justify-between">
-                            <h2 class="settings-section-title">
-                                {{ t('settings.browser.allowedDomains') }}
-                            </h2>
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                class="text-text-tertiary enabled:hover:text-text-primary"
-                                :disabled="!draft.enabled"
-                                @click="draft.enabled && (addingAllowedDomain = true)"
-                            >
-                                <AppIcon name="plus" class="h-5 w-5" />
-                            </Button>
-                        </div>
-                        <MotionList
-                            :items="addingAllowedDomain ? ['draft'] : []"
-                            :item-key="(item) => item"
-                            :gap="false"
-                        >
-                            <DomainRuleInput
-                                v-model="allowedDomainDraft"
-                                class="mb-2"
-                                :disabled="!draft.enabled"
-                                :label="t('settings.browser.allowedDomains')"
-                                placeholder="github.com"
-                                @submit="addDomain('allowed')"
-                                @cancel="cancelAddingDomain('allowed')"
-                            />
-                        </MotionList>
-                        <MotionList
-                            v-slot="{ item: rule }"
-                            :items="draft.allowedDomains"
-                            :item-key="(rule) => rule.domain"
-                            class="-mt-2"
-                        >
-                            <div class="flex gap-2">
-                                <Input
-                                    variant="filled"
-                                    :model-value="rule.domain"
-                                    :disabled="!draft.enabled"
-                                    readonly
-                                    type="text"
-                                    spellcheck="false"
-                                    class="flex-1 font-mono disabled:bg-surface-sunken"
-                                />
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    class="self-center text-text-tertiary enabled:hover:text-status-danger"
-                                    :disabled="!draft.enabled"
-                                    @click="removeDomain('allowed', rule.domain)"
-                                >
-                                    <AppIcon name="x" class="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </MotionList>
-                        <EmptyState
-                            v-if="!draft.allowedDomains.length && !addingAllowedDomain"
-                            :title="t('settings.browser.allowedDomains.emptyTitle')"
-                            :description="t('settings.browser.allowedDomains.empty')"
-                        >
-                            <template v-if="draft.enabled" #actions>
-                                <Button variant="outline" @click="addingAllowedDomain = true">
                                     {{ t('settings.browser.addDomainButton') }}
                                 </Button>
                             </template>

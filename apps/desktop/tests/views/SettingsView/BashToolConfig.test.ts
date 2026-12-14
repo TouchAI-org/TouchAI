@@ -20,7 +20,6 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openMock }));
 await import('@/app/composition/main');
 
 const baseConfig: BashToolConfig = {
-    approvalMode: 'high_risk',
     defaultWorkingDirectory: '',
     allowedWorkingDirectories: [],
     timeoutMs: 120_000,
@@ -257,13 +256,10 @@ describe('given the real builtin configuration controls and a settings-only nati
         );
     });
 
-    it('user changes approval mode and receives a complete configuration without changing other fields', async () => {
+    it('user does not see a per-tool approval mode in Bash settings', async () => {
         mountPanel();
-        await wrapper!
-            .findAll('button')
-            .find((button) => button.text() === 'Full access')!
-            .trigger('click');
-        expect(lastConfig()).toEqual({ ...baseConfig, approvalMode: 'never' });
+        expect(wrapper!.find('[data-testid="bash-approval-mode"]').exists()).toBe(false);
+        expect(wrapper!.text()).not.toContain('Full access');
     });
 
     it('user picks a default working directory and receives the selected path', async () => {

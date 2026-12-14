@@ -145,15 +145,19 @@ function fixture(
         },
         storage: options.storage,
         beforeStart: options.beforeStart ?? (async () => {}),
-        loadHistory: async () => [
-            {
-                id: 'past',
-                role: 'assistant',
-                content: 'committed history',
-                parts: [{ id: 'past-text', type: 'text', content: 'committed history' }],
-                timestamp: 1,
-            },
-        ],
+        loadHistory: async () => ({
+            permissionMode: null,
+            speedMode: 'standard',
+            history: [
+                {
+                    id: 'past',
+                    role: 'assistant',
+                    content: 'committed history',
+                    parts: [{ id: 'past-text', type: 'text', content: 'committed history' }],
+                    timestamp: 1,
+                },
+            ],
+        }),
         modelSummary: () => ({
             modelDbId: 1,
             providerId: 1,

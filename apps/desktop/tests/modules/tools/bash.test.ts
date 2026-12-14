@@ -74,7 +74,7 @@ async function fixture() {
     );
     await catalog.synchronize();
     database.exec(
-        `UPDATE built_in_tools SET config_json = '{"approvalMode":"always","timeoutMs":120000}' WHERE tool_id = 'bash'`
+        `UPDATE built_in_tools SET config_json = '{"timeoutMs":120000}' WHERE tool_id = 'bash'`
     );
     const tools = createTools({
         registrations: catalog.registrations,
@@ -89,7 +89,7 @@ describe('given shell effects use frozen configuration and controlled cancellati
         try {
             const snapshot = await tools.snapshot();
             database.exec(
-                `UPDATE built_in_tools SET config_json = '{"approvalMode":"never","timeoutMs":1000}' WHERE tool_id = 'bash'`
+                `UPDATE built_in_tools SET config_json = '{"timeoutMs":1000}' WHERE tool_id = 'bash'`
             );
             const result = await snapshot.execute(
                 {

@@ -27,7 +27,6 @@ function provideToolSettingsApi(): void {
 
 function createConfig(directories: string[] = []): BashToolConfigValue {
     return {
-        approvalMode: 'high_risk',
         defaultWorkingDirectory: 'D:\\Project',
         allowedWorkingDirectories: directories,
         timeoutMs: 30000,

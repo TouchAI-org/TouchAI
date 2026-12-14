@@ -12,7 +12,13 @@ import type { PersistenceCheckpoint } from '@/modules/agent';
 
 afterEach(closeTestDatabases);
 
-function fixture(options: { newSession?: boolean; beforeCommit?: () => void } = {}) {
+function fixture(
+    options: {
+        newSession?: boolean;
+        permissionMode?: 'ask' | 'accept-edits' | 'auto' | 'full-access';
+        beforeCommit?: () => void;
+    } = {}
+) {
     const database = openMigratedDatabase();
     routeQueriesTo(database, { beforeCommit: options.beforeCommit });
     database.exec(`
@@ -24,6 +30,7 @@ function fixture(options: { newSession?: boolean; beforeCommit?: () => void } = 
     `);
     if (options.newSession) database.exec('DELETE FROM sessions');
     const projector = createTaskPersistence({
+        permissionMode: options.permissionMode,
         sessionId: options.newSession ? undefined : 1,
         model: { id: 1, provider_id: 1, model_id: 'fixture-model' },
         taskId: 'fixture-task',
@@ -68,6 +75,19 @@ function state(database: DatabaseSync) {
 }
 
 describe('given an atomic Desktop persistence barrier rejects a storage write', () => {
+    it('user keeps the selected permissions when a new conversation is first saved', async () => {
+        const { database, projector, checkpoint } = fixture({
+            newSession: true,
+            permissionMode: 'accept-edits',
+        });
+
+        await projector.recordTurnStart(checkpoint);
+
+        expect(database.prepare('SELECT permission_mode FROM sessions').get()).toEqual({
+            permission_mode: 'accept-edits',
+        });
+    });
+
     it('user does not retain a newly created session identity after its start transaction fails to commit', async () => {
         let failCommit = true;
         const { database, projector, checkpoint } = fixture({

@@ -1,4 +1,6 @@
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
+
+import type { ToolPermissionMode } from '@/config/permissions';
 
 import type {
     AttachmentReference,
@@ -45,7 +47,9 @@ export interface ImageRegionExpand {
 }
 
 export interface StartSessionTaskOptions {
+    permissionMode?: ToolPermissionMode;
     reasoningLevel?: SelectableReasoningLevel;
+    speedMode?: ModelSpeedMode;
     prompt: string;
     image?: {
         count?: number;

@@ -1,4 +1,21 @@
-import type { ModelCatalogType, ProviderDriver } from '@touchai/models/contracts';
+import {
+    type ModelCatalogType,
+    type ModelSpeedMode,
+    normalizeModelSpeedModes,
+    type ProviderDriver,
+} from '@touchai/models/contracts';
+
+export function readDeclaredSpeedModes(upstreamMetadata: string | null): ModelSpeedMode[] {
+    if (!upstreamMetadata) return [];
+    try {
+        const parsed: unknown = JSON.parse(upstreamMetadata);
+        return parsed && typeof parsed === 'object' && 'speed_modes' in parsed
+            ? normalizeModelSpeedModes(parsed.speed_modes)
+            : [];
+    } catch {
+        return [];
+    }
+}
 
 /** Ordinary model metadata has no connection credentials or executable handles. */
 export interface ModelOption {

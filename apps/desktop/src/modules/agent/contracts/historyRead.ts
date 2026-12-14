@@ -45,6 +45,8 @@ export interface StoredSession {
     session_id: string;
     title: string;
     model: string | null;
+    permission_mode: string | null;
+    speed_mode: string | null;
     provider_id: number | null;
     created_at: string;
     updated_at: string;

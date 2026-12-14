@@ -31,6 +31,7 @@ const discoveryModels = z.array(
                 contextLimit: z.number().optional(),
                 outputLimit: z.number().optional(),
                 attachment: z.boolean().optional(),
+                speedModes: z.array(z.enum(['standard', 'fast'])).optional(),
                 reasoning: z.boolean().optional(),
                 toolCall: z.boolean().optional(),
                 modalities: z

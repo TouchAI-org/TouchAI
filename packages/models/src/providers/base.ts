@@ -460,6 +460,10 @@ export abstract class AiSdkProviderBase implements AiProvider {
             await options.onTransportResolved?.(transport);
             signal.throwIfAborted();
             const reasoning = this.resolveRequestReasoning(options);
+            const providerOptions = this.combineStreamProviderOptions(
+                reasoning.providerOptions,
+                this.getStreamSpeedProviderOptions(options)
+            );
             // Core owns replay and checkpoints; the SDK's default replay tee would retain
             // an unconsumed duplicate of every image-bearing stream.
             const result = streamTextLowMemory({
@@ -472,7 +476,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
                     request: options,
                     messages,
                     tools: buildToolSet(options.tools),
-                    providerOptions: reasoning.providerOptions,
+                    providerOptions,
                 }),
                 toolChoice: options.toolChoice,
                 abortSignal: signal,
@@ -658,6 +662,25 @@ export abstract class AiSdkProviderBase implements AiProvider {
                 request,
             }) ?? { reasoning: undefined, providerOptions: this.getStreamProviderOptions(request) }
         );
+    }
+
+    protected getStreamSpeedProviderOptions(
+        options: AiRequestOptions
+    ): Record<string, JsonObject> | undefined {
+        void options;
+        return undefined;
+    }
+
+    private combineStreamProviderOptions(
+        reasoningOptions: Record<string, JsonObject> | undefined,
+        speedOptions: Record<string, JsonObject> | undefined
+    ): Record<string, JsonObject> | undefined {
+        if (!reasoningOptions) return speedOptions;
+        if (!speedOptions) return reasoningOptions;
+        const combined = { ...reasoningOptions };
+        for (const [provider, values] of Object.entries(speedOptions))
+            combined[provider] = { ...combined[provider], ...values };
+        return combined;
     }
 
     /**

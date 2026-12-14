@@ -55,7 +55,7 @@ function fixture(): MainAgentAssembly {
         dispose: async () => {},
         sessions: {
             beforeStart: async () => {},
-            loadHistory: async () => [],
+            loadHistory: async () => ({ history: [], permissionMode: null, speedMode: 'standard' }),
             modelSummary: () => ({
                 modelDbId: 1,
                 providerId: 1,

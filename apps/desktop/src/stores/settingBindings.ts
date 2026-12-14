@@ -10,6 +10,7 @@ import {
 import type { AppUpdateChannel } from '@/config/appUpdate';
 import type { AppLocale } from '@/config/locales';
 import type { AnimationSpeed } from '@/config/motion';
+import type { ToolPermissionMode } from '@/config/permissions';
 import type { SearchKeybindings } from '@/config/searchKeybindings';
 import type { SearchWindowDefaultSize, SearchWindowSizePreset } from '@/config/searchWindow';
 
@@ -28,6 +29,8 @@ export interface GeneralSettingsComputedRefs {
     appUpdateAutoCheck: ComputedRef<boolean>;
     appUpdateLastCheckedAt: ComputedRef<string | null>;
     usageDetailRetentionDays: ComputedRef<number>;
+    defaultPermissionMode: ComputedRef<ToolPermissionMode>;
+    favoriteModelIds: ComputedRef<number[]>;
 }
 
 export function createGeneralSettingsComputedRefs(

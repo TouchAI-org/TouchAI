@@ -41,12 +41,14 @@ describe('user opens the model picker', () => {
         setLocale('zh-CN');
     });
 
-    it('user sees search placeholder and model badges in English without truncating badge text', () => {
+    it('user opens the English picker and sees the selected model and short search prompt', () => {
         setLocale('en-US');
 
         const wrapper = mount(ModelDropdownPopup, {
             props: {
                 data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
                     toggleShortcut: 'Mod+M',
                     activeModelId: 'gpt-4o',
                     activeProviderId: 1,
@@ -71,31 +73,25 @@ describe('user opens the model picker', () => {
             },
         });
 
-        expect(wrapper.get('input').attributes('placeholder')).toBe(
-            'Search model name, ID, or provider'
-        );
-
-        const badges = wrapper.findAll('.model-dropdown-state-badge');
-        expect(badges.map((badge) => badge.text())).toEqual(['Default']);
+        expect(wrapper.get('input').attributes('placeholder')).toBe('Search models...');
+        expect(wrapper.get('[data-provider-index="1"]').attributes('aria-label')).toBe('OpenAI');
         expect(wrapper.get('[role="option"]').attributes('aria-selected')).toBe('true');
-        expect(wrapper.find('[aria-label="Current"]').exists()).toBe(true);
-        for (const badge of badges) {
-            expect(badge.classes()).not.toContain('truncate');
-            expect(badge.classes().some((className) => className.startsWith('max-w-'))).toBe(false);
-            expect(badge.classes()).toContain('whitespace-nowrap');
-        }
+        expect(wrapper.get('[role="option"]').text()).toContain('GPT-4o');
     });
 
-    it('user sees the English reasoning name beside the Chinese label', () => {
+    it('user sees the reasoning level in the active locale', async () => {
         const wrapper = mount(ModelDropdownPopup, {
             props: {
                 data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
                     toggleShortcut: 'Mod+M',
                     activeModelId: 'gpt-4o',
                     activeProviderId: 1,
                     selectedModelId: 'gpt-4o',
                     selectedProviderId: 1,
                     searchQuery: '',
+                    reasoningLevel: 'high',
                     models: [
                         {
                             id: 10,
@@ -115,16 +111,20 @@ describe('user opens the model picker', () => {
             },
         });
 
-        expect(wrapper.get('[data-reasoning-level="high"]').text()).toContain('高');
-        expect(wrapper.get('[data-reasoning-level="high"]').text()).toContain('High');
+        expect(wrapper.get('[role="slider"]').attributes('aria-valuetext')).toBe('高');
+        setLocale('en-US');
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[role="slider"]').attributes('aria-valuetext')).toBe('High');
     });
 
-    it('user sees the empty setup prompt in natural English', () => {
+    it('user finds Settings when no models are available', () => {
         setLocale('en-US');
 
         const wrapper = mount(ModelDropdownPopup, {
             props: {
                 data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
                     toggleShortcut: 'Mod+M',
                     activeModelId: '',
                     activeProviderId: null,
@@ -138,14 +138,15 @@ describe('user opens the model picker', () => {
 
         const normalizedText = wrapper.text().replace(/\s+/g, ' ').trim();
         expect(normalizedText).toContain('No available models yet');
-        expect(normalizedText).toContain('Configure models in Settings first');
-        expect(normalizedText).not.toContain('Configure models inSettingsfirst');
+        expect(normalizedText).toContain('Settings');
     });
 
     it('user uses the configured toggle shortcut and ignores the old default', () => {
         const wrapper = mount(ModelDropdownPopup, {
             props: {
                 data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
                     activeModelId: '',
                     activeProviderId: null,
                     selectedModelId: '',
@@ -171,6 +172,8 @@ describe('user opens the model picker', () => {
         const wrapper = mount(ModelDropdownPopup, {
             props: {
                 data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
                     activeModelId: '',
                     activeProviderId: null,
                     selectedModelId: '',

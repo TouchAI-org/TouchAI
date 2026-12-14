@@ -1,6 +1,7 @@
 import type { AgentToolResult, AgentTools, AgentToolScope } from '@touchai/agent-core/contracts';
 import type { AiToolCall, JsonObject } from '@touchai/models/contracts';
 
+import type { ToolPermissionMode } from '@/config/permissions';
 import type { AttachmentContentPart } from '@/modules/attachments';
 import type { ToolAttachment, ToolEvent, ToolModelReference, ToolSnapshot } from '@/modules/tools';
 
@@ -8,6 +9,7 @@ import type { AgentMessageAdapter } from './messages';
 
 export interface CoreToolsAdapterOptions {
     snapshot: ToolSnapshot;
+    permissionMode?: ToolPermissionMode;
     messages: AgentMessageAdapter;
     model: ToolModelReference;
     historyTarget(messageKey: string): { sessionId: number; messageId: number };
@@ -55,6 +57,7 @@ export function createCoreToolsAdapter(options: CoreToolsAdapterOptions): AgentT
             const cancelTask = scope.cancelTask.bind(scope);
             const outcome = await execute(call, {
                 iteration,
+                permissionMode: options.permissionMode ?? 'ask',
                 restriction,
                 signal,
                 requestApproval: (callId, approval) =>

@@ -22,6 +22,8 @@ function openPicker() {
             last_message_preview: 'Preview',
             model: '',
             provider_id: null,
+            permission_mode: null,
+            speed_mode: 'standard',
             message_count: 1,
             status_badge_dismissed_turn_id: null,
             pending_terminal_status: null,

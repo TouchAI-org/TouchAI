@@ -1213,6 +1213,8 @@ export function createSearchKeydownHandler(
         }
 
         const eventTarget = event.target;
+        if (eventTarget instanceof Element && eventTarget.closest('[data-permission-mode-options]'))
+            return;
         const isInlineOverlayInput =
             (eventTarget instanceof HTMLInputElement ||
                 eventTarget instanceof HTMLTextAreaElement) &&

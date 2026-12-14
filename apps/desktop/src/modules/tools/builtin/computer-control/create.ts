@@ -1,5 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import { resolveToolPermissionDecision } from '@/config/permissions';
 import { truncateText } from '@/utils/text';
 
 import type {
@@ -30,8 +31,6 @@ export function createComputerUseTools(input: {
     const computerUseService = input.control;
     const tt = input.messages.tt.bind(input.messages);
     const log = { warn: input.warn.bind(input) };
-    const targetKey = (pid?: unknown, windowId?: unknown) =>
-        `${String(pid ?? '-')}:${String(windowId ?? '-')}`;
     type ComputerAction =
         | 'observe'
         | 'desktop_state'
@@ -867,7 +866,7 @@ export function createComputerUseTools(input: {
                 : 'Foreground access is disabled. For browser_prepare use allow_launch:false and omit foreground delivery; do not retry focus or foreground input without a settings change.';
             return {
                 ...definition,
-                description: `${definition.description}\nPermission mode: ${settings.approval}. ${foreground}\nEnabled native tools: ${tools.map((tool) => tool.name).join(', ') || 'Driver not loaded; install it in Computer use settings.'}`,
+                description: `${definition.description}\n${foreground}\nEnabled native tools: ${tools.map((tool) => tool.name).join(', ') || 'Driver not loaded; install it in Computer use settings.'}`,
                 input_schema: {
                     ...this.inputSchema,
                     properties: {
@@ -916,7 +915,9 @@ export function createComputerUseTools(input: {
 
         override async buildApprovalRequest(
             args: Record<string, unknown>,
-            _config: ComputerUseConfig
+            _config: ComputerUseConfig,
+            _name: string,
+            context: BaseBuiltInToolExecutionContext
         ): Promise<ToolApprovalRequest | null> {
             void _config;
             try {
@@ -929,47 +930,39 @@ export function createComputerUseTools(input: {
                 args.action === 'run_steps' ||
                 args.action === 'run_script'
             ) {
-                return computerUseService.loadSettings().then((settings) =>
-                    settings.approval === 'full-access'
-                        ? null
-                        : {
-                              title: tt('电脑操作确认'),
-                              description: tt('将对这个桌面目标执行一次操作'),
-                              command: `${String(args.tool ?? args.action)} ${JSON.stringify(args.arguments ?? {})}`,
-                              riskLabel: '',
-                              reason: tt('桌面操作会真实影响你的应用'),
-                              commandLabel: '',
-                              approveLabel: tt('批准'),
-                              rejectLabel: tt('拒绝'),
-                              enterHint: 'Enter',
-                              escHint: 'Esc',
-                          }
-                );
+                if (
+                    resolveToolPermissionDecision(context.permissionMode ?? 'ask', 'external') ===
+                    'allow'
+                )
+                    return null;
+                return {
+                    title: tt('电脑操作确认'),
+                    description: tt('将对这个桌面目标执行一次操作'),
+                    command: `${String(args.tool ?? args.action)} ${JSON.stringify(args.arguments ?? {})}`,
+                    riskLabel: '',
+                    reason: tt('桌面操作会真实影响你的应用'),
+                    commandLabel: '',
+                    approveLabel: tt('批准'),
+                    rejectLabel: tt('拒绝'),
+                    enterHint: 'Enter',
+                    escHint: 'Esc',
+                };
             }
             const action = normalizeAction(args.action);
             if (!action || !REQUIRES_APPROVAL.has(action)) return null;
 
-            const key = targetKey(args.pid, args.window_id);
-            const targeted = isTargeted(args);
             const wantsForeground = requiresForeground(action, args);
 
             return computerUseService.loadSettings().then((settings) => {
                 if (wantsForeground && !isForegroundAllowed(settings)) {
                     return null;
                 }
-                if (settings.approval === 'full-access') {
-                    return null;
-                }
                 if (
-                    !wantsForeground &&
-                    action !== 'launch' &&
-                    targeted &&
-                    settings.approval === 'session-window' &&
-                    computerUseService.isAllowedForSession(key)
+                    resolveToolPermissionDecision(context.permissionMode ?? 'ask', 'external') ===
+                    'allow'
                 ) {
                     return null;
                 }
-
                 const target =
                     typeof args.pid === 'number'
                         ? `pid ${args.pid}`
@@ -1100,7 +1093,8 @@ export function createComputerUseTools(input: {
                     effectiveArgs.allow_launch = false;
                 }
                 if (['run_script', 'replay_trajectory'].includes(nativeTool)) {
-                    if (settings.approval !== 'full-access') return failure('full_access_required');
+                    if (context.permissionMode !== 'full-access')
+                        return failure('full_access_required');
                     if (settings.allowedApps.length > 0)
                         return failure('app_scope_cannot_be_enforced_for_script_or_replay');
                     if (!settings.allowForeground) return failure('foreground_not_allowed');
@@ -1123,13 +1117,13 @@ export function createComputerUseTools(input: {
                     effectiveArgs.delivery_mode === undefined
                 ) {
                     effectiveArgs.delivery_mode =
-                        settings.approval === 'full-access' && settings.allowForeground
+                        context.permissionMode === 'full-access' && settings.allowForeground
                             ? 'foreground'
                             : 'background';
                 }
             }
             if (
-                settings.approval === 'full-access' &&
+                context.permissionMode === 'full-access' &&
                 settings.allowForeground &&
                 effectiveArgs.foreground === undefined &&
                 (action === 'type' || action === 'key' || action === 'scroll')
@@ -1156,7 +1150,6 @@ export function createComputerUseTools(input: {
                 };
             }
 
-            const key = targetKey(effectiveArgs.pid, effectiveArgs.window_id);
             const hasTarget = isTargeted(effectiveArgs);
             const driverTool =
                 action === 'observe' && !hasTarget
@@ -1189,8 +1182,20 @@ export function createComputerUseTools(input: {
             }
 
             let invocation = context.signal
-                ? computerUseService.execute(driverTool, driverArgs, context.signal, taskSignal)
-                : computerUseService.execute(driverTool, driverArgs, undefined, taskSignal);
+                ? computerUseService.execute(
+                      driverTool,
+                      driverArgs,
+                      context.signal,
+                      taskSignal,
+                      context.permissionMode
+                  )
+                : computerUseService.execute(
+                      driverTool,
+                      driverArgs,
+                      undefined,
+                      taskSignal,
+                      context.permissionMode
+                  );
 
             let aborted = false;
             const onAbort = (): void => {
@@ -1318,7 +1323,8 @@ export function createComputerUseTools(input: {
                                     timeout_ms: 3000,
                                 },
                                 context.signal,
-                                taskSignal
+                                taskSignal,
+                                context.permissionMode
                             );
                             const observation = await invocation.result;
                             if (observation['isError'] === true) {
@@ -1384,17 +1390,6 @@ export function createComputerUseTools(input: {
                         text += `\nCapture metadata: ${JSON.stringify(metadata)}`;
                 }
                 if (aborted) throw new Error('computer use cancelled');
-                if (
-                    driverSucceeded &&
-                    !effectUnconfirmed &&
-                    MUTATING.has(action) &&
-                    action !== 'launch' &&
-                    !nativeCall &&
-                    hasTarget &&
-                    settings.approval === 'session-window'
-                ) {
-                    computerUseService.allowForSession(key);
-                }
                 return {
                     result: text,
                     attachments,

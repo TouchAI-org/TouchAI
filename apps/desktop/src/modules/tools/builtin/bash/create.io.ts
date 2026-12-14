@@ -1,5 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import { resolveToolPermissionDecision } from '@/config/permissions';
 import {
     type BuiltInBashExecutionRequest,
     type BuiltInBashExecutionResponse,
@@ -260,7 +261,8 @@ export function createBashTools(input: {
      */
     function createBashApprovalRequest(
         args: Record<string, unknown>,
-        config: BashToolConfig
+        config: BashToolConfig,
+        permissionMode: BaseBuiltInToolExecutionContext['permissionMode'] = 'ask'
     ): Promise<ToolApprovalRequest | null> {
         const parsedApprovalPayload = parseToolArguments(
             BASH_TOOL_NAME,
@@ -270,23 +272,20 @@ export function createBashTools(input: {
         return resolveCommandContext(args, config).then((commandContext) => {
             const requestedReason =
                 parsedApprovalPayload.reason ?? parsedApprovalPayload.description ?? '';
-            if (config.approvalMode === 'never') {
+            if (resolveToolPermissionDecision(permissionMode ?? 'ask', 'command') === 'allow') {
                 return null;
             }
 
             const riskReason = HIGH_RISK_RULES.find((rule) =>
                 rule.pattern.test(commandContext.command)
             )?.reason;
-            const approvalReason =
-                config.approvalMode === 'always'
-                    ? tt('当前配置要求所有 Bash 命令都必须先批准。')
-                    : isPosixShell(commandContext.shell)
-                      ? platform === 'windows' && commandContext.shell === 'bash'
-                          ? t('builtInTools.bash.gitBashApproval')
-                          : t('builtInTools.bash.shellApproval', {
-                                shell: bashShellName(commandContext.shell!, platform),
-                            })
-                      : riskReason && tt(riskReason);
+            const approvalReason = isPosixShell(commandContext.shell)
+                ? platform === 'windows' && commandContext.shell === 'bash'
+                    ? t('builtInTools.bash.gitBashApproval')
+                    : t('builtInTools.bash.shellApproval', {
+                          shell: bashShellName(commandContext.shell!, platform),
+                      })
+                : (riskReason && tt(riskReason)) || t('builtInTools.bash.permissionRequired');
 
             if (!approvalReason) {
                 return null;
@@ -498,8 +497,13 @@ export function createBashTools(input: {
             return parseBashToolConfig(configJson);
         }
 
-        override buildApprovalRequest(args: Record<string, unknown>, config: BashToolConfig) {
-            return createBashApprovalRequest(args, config);
+        override buildApprovalRequest(
+            args: Record<string, unknown>,
+            config: BashToolConfig,
+            _name: string,
+            context: BaseBuiltInToolExecutionContext
+        ) {
+            return createBashApprovalRequest(args, config, context.permissionMode);
         }
 
         override buildConversationSemantic(args: Record<string, unknown>) {

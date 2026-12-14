@@ -17,6 +17,7 @@ import { createTaskModelBindings } from '@/app/workflows/agent/modelBindings';
 import { createTaskStatusPublisher } from '@/app/workflows/agent/notifications';
 import { createMainTaskObservations } from '@/app/workflows/agent/observations';
 import { createOperationPrivacy } from '@/app/workflows/agent/operationPrivacy';
+import { isToolPermissionMode } from '@/config/permissions';
 import { tt } from '@/i18n';
 import { createAgentSessions } from '@/modules/agent';
 import type {
@@ -216,6 +217,11 @@ export function assembleDesktopMainAgent(input: {
     const notifications = createTaskStatusPublisher();
     const analytics = createAgentAnalytics(input.analytics);
     const workflow = createMainAgentWorkflow({
+        async resolveDefaultPermissionMode() {
+            await settings.initialize();
+            const permissionMode = await settings.readEffectiveValue('default_permission_mode');
+            return isToolPermissionMode(permissionMode) ? permissionMode : 'ask';
+        },
         privacy: input.privacy,
         models: bindings,
         disposeModels: bindings.dispose,
@@ -223,7 +229,7 @@ export function assembleDesktopMainAgent(input: {
         sessions: {
             storage: { acquire: acquireStorageActivity, retain: retainStoragePaths },
             beforeStart: input.beforeStart,
-            loadHistory: async (sessionId) => (await queries.loadSession(sessionId)).history,
+            loadHistory: queries.loadSession,
             messages: {
                 tt,
                 errorText: (code) =>
@@ -285,7 +291,7 @@ export function assembleDesktopMainAgent(input: {
                     tools.hasEnabledTools(),
                 ]);
                 lifetime.signal.throwIfAborted();
-                return connections.getReasoningLevels(models, hasTools);
+                return connections.getPickerCapabilities(models, hasTools);
             },
         }),
         discoverModels: connections.discoverModels,

@@ -48,6 +48,8 @@
             (fileQuery.value !== null || (!props.conversation && queryText.value.trim().length > 0))
     );
     const modelData = computed<ModelDropdownData>(() => ({
+        permissionMode: 'ask',
+        speedMode: 'standard',
         activeModelId: 'claude-sonnet-4-5',
         activeProviderId: 1,
         selectedModelId: modelOverride.value.modelId ?? '',

@@ -197,7 +197,7 @@ describe('given actual computer settings controls connected to the production ma
             expect(wrapper.get('header p').text()).toBe(t('settings.nav.computerUse.description'));
             expect(wrapper.findAll('h2').map((node) => node.text())).toEqual([
                 t('settings.computerUse.group.basic'),
-                t('settings.computerUse.group.permission'),
+                t('settings.computerUse.capabilities'),
             ]);
             expect(wrapper.text()).not.toContain('ABI');
             expect(wrapper.text()).not.toContain('driver.dll');
@@ -295,7 +295,7 @@ describe('given actual computer settings controls connected to the production ma
             document.querySelector('[data-testid="computer-use-driver-options"]')!.textContent
         ).not.toContain('MB');
     });
-    it.each(['computer-use-foreground-toggle', 'computer-use-cursor-toggle'])(
+    it.each(['computer-use-cursor-toggle', 'computer-use-recording-toggle'])(
         'user given a pending %s write when changing another preference then only the pending control is disabled and both values commit',
         async (id) => {
             let release!: () => void;
@@ -320,21 +320,16 @@ describe('given actual computer settings controls connected to the production ma
             blockWrite = undefined;
             release();
             await flushPromises();
-            expect(wrapper.get(`[data-testid="${id}"]`).attributes('aria-checked')).toBe('false');
+            expect(wrapper.get(`[data-testid="${id}"]`).attributes('aria-checked')).toBe(
+                id === 'computer-use-recording-toggle' ? 'true' : 'false'
+            );
         }
     );
-    it('user given overlapping preference writes when saving then both choices remain visible and persisted', async () => {
+    it('user sees permission controls centralized outside computer settings', async () => {
         const wrapper = await mountPage();
-        await wrapper.get('[data-testid="computer-use-foreground-toggle"]').trigger('click');
-        await wrapper.get('[data-testid="computer-use-cursor-toggle"]').trigger('click');
-        await flushPromises();
-        expect(await settings()).toMatchObject({ allowForeground: false, cursorVisible: false });
-        expect(
-            wrapper.get('[data-testid="computer-use-foreground-toggle"]').attributes('aria-checked')
-        ).toBe('false');
-        expect(
-            wrapper.get('[data-testid="computer-use-cursor-toggle"]').attributes('aria-checked')
-        ).toBe('false');
+        expect(wrapper.find('[data-testid="computer-use-foreground-toggle"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="computer-use-approval-mode"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="computer-use-cursor-toggle"]').exists()).toBe(true);
     });
     it('user given an enabled master switch when disabling then saves it and disables preferences without changing groups', async () => {
         const wrapper = await mountPage();
@@ -354,21 +349,6 @@ describe('given actual computer settings controls connected to the production ma
             runtime: true,
         });
     });
-    it.each(['session-window', 'full-access'] as const)(
-        'user given approval choices when selecting %s then persists the chosen existing policy',
-        async (label) => {
-            const wrapper = await mountPage();
-            await chooseSettingsOption(
-                wrapper.get('[data-testid="computer-use-approval-mode"]'),
-                t(
-                    label === 'full-access'
-                        ? 'settings.computerUse.approval.fullAccess'
-                        : 'settings.computerUse.approval.session'
-                )
-            );
-            expect((await settings()).approval).toBe(label);
-        }
-    );
     it('user given screenshot choices when choosing a larger edge then persists and applies it to the driver', async () => {
         const wrapper = await mountPage();
         await chooseSettingsOption(
@@ -508,7 +488,7 @@ describe('given actual computer settings controls connected to the production ma
         }
     );
     it('user given two installed drivers when switching then sees only the selected driver supported preferences', async () => {
-        await setSaved({ recordingEnabled: true, approval: 'session-window' });
+        await setSaved({ recordingEnabled: true });
         const wrapper = await mountPage();
         await chooseSettingsOption(
             wrapper.get('[data-testid="computer-use-driver-select"]'),

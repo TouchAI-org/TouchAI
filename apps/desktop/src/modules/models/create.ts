@@ -3,6 +3,7 @@ import type {
     AiRequestOptions,
     ModelInfo,
     ModelOperation,
+    ModelSpeedMode,
     ProviderReasoningInput,
     SelectableReasoningLevel,
 } from '@touchai/models/contracts';
@@ -11,7 +12,7 @@ import { parseReasoningOptions } from '@touchai/models/contracts';
 import { awaitAbortable } from '@/utils/abort';
 
 import type { ConfiguredModelConnection, ConnectionProfile, ModelsModuleHost } from './contracts';
-import type { ModelOption } from './display';
+import { type ModelOption, readDeclaredSpeedModes } from './display';
 import { ModelConfigurationError } from './errors';
 
 function sameConnection(left: ConnectionProfile, right: ConnectionProfile): boolean {
@@ -143,8 +144,9 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
     }
     return Object.freeze({
         createConnection,
-        async getReasoningLevels(models: readonly ModelOption[], hasTools: boolean) {
+        async getPickerCapabilities(models: readonly ModelOption[], hasTools: boolean) {
             const levels: Record<number, SelectableReasoningLevel[]> = {};
+            const speedModes: Record<number, ModelSpeedMode[]> = {};
             const grouped = new Map<number, ModelOption[]>();
             for (const model of models) {
                 if (model.provider_enabled !== 1) continue;
@@ -168,13 +170,17 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                                     ),
                                     hasTools: model.tool_call === 1 && hasTools,
                                 }) ?? [];
+                            speedModes[model.id] = connection.provider.getSpeedModes?.({
+                                model: model.model_id,
+                                speedModes: readDeclaredSpeedModes(model.upstream_metadata),
+                            }) ?? ['standard'];
                         }
                     } finally {
                         connection.dispose();
                     }
                 })
             );
-            return levels;
+            return { levels, speedModes };
         },
         async discoverModels(
             providerId: number,

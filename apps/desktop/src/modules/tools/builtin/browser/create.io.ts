@@ -151,7 +151,12 @@ export function createBrowserTools(
     ): Promise<void> {
         throwIfBrowserCancelled(context?.signal);
         for (const settings of [config, await loadLiveBrowserSettings()]) {
-            const decision = evaluateBrowserPermission(settings, operation, metadata);
+            const decision = evaluateBrowserPermission(
+                settings,
+                operation,
+                metadata,
+                context?.permissionMode ?? 'ask'
+            );
             if (decision.decision === 'deny')
                 throw new Error(`Browser permission denied: ${decision.reason}`);
             if (decision.decision === 'ask' && context?.approvalGranted !== true) {
@@ -213,7 +218,13 @@ export function createBrowserTools(
         description: string
     ): Promise<{ session: BrowserExistingSession; confirmed: boolean }> {
         throwIfBrowserCancelled(context.signal);
-        const preflight = evaluateBrowserPermission(settings, 'connect_existing');
+        const permissionMode = context.permissionMode ?? 'ask';
+        const preflight = evaluateBrowserPermission(
+            settings,
+            'connect_existing',
+            {},
+            permissionMode
+        );
         if (preflight.decision === 'deny') {
             throw new Error(`Browser permission denied: ${preflight.reason}`);
         }
@@ -222,7 +233,12 @@ export function createBrowserTools(
         }
 
         throwIfBrowserCancelled(context.signal);
-        const live = evaluateBrowserPermission(await loadLiveBrowserSettings(), 'connect_existing');
+        const live = evaluateBrowserPermission(
+            await loadLiveBrowserSettings(),
+            'connect_existing',
+            {},
+            permissionMode
+        );
         if (live.decision === 'deny') throw new Error(`Browser permission denied: ${live.reason}`);
         const sessions = await native.browser.discoverExisting();
         throwIfBrowserCancelled(context.signal);
@@ -232,13 +248,16 @@ export function createBrowserTools(
             );
         }
 
-        const decision = evaluateBrowserPermission(settings, 'connect_existing', {
-            availableSessionCount: sessions.length,
-        });
+        const decision = evaluateBrowserPermission(
+            settings,
+            'connect_existing',
+            { availableSessionCount: sessions.length },
+            permissionMode
+        );
         if (decision.decision === 'deny') {
             throw new Error(`Browser permission denied: ${decision.reason}`);
         }
-        if (decision.decision === 'allow' && settings.existingSessionPolicy === 'auto') {
+        if (decision.decision === 'allow') {
             throwIfBrowserCancelled(context.signal);
             return { session: sessions[0] as BrowserExistingSession, confirmed: false };
         }
@@ -658,9 +677,16 @@ export function createBrowserTools(
         }
 
         override buildApprovalRequest(
-            args: Record<string, unknown>
+            args: Record<string, unknown>,
+            _config: BrowserToolConfig,
+            _name: string,
+            context: BaseBuiltInToolExecutionContext
         ): Promise<ToolApprovalRequest | null> {
-            return createBrowserApprovalRequest(this.id as BrowserToolId, args);
+            return createBrowserApprovalRequest(
+                this.id as BrowserToolId,
+                args,
+                context.permissionMode ?? 'ask'
+            );
         }
     }
 

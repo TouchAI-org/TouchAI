@@ -15,6 +15,7 @@ import { AiError, AiErrorCode, parseReasoningOptions } from '@touchai/models/con
 
 import { readConnectionState } from './connections.io';
 import type { ConfiguredModel, ProviderConnectionState } from './contracts';
+import { readDeclaredSpeedModes } from './display';
 import { ModelConfigurationError } from './errors';
 import { composerImageControls } from './imageControls.io';
 import { withModelCatalogTypes } from './metadata/classification.io';
@@ -61,6 +62,9 @@ async function modelSnapshot(
             preserveReasoningCache:
                 operation === 'language' &&
                 (driver === 'anthropic' || driver === 'anthropic-compatible'),
+            ...(operation === 'language'
+                ? { speedModes: readDeclaredSpeedModes(model.upstream_metadata) }
+                : {}),
         },
     };
 }

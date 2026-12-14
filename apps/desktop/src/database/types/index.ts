@@ -40,6 +40,8 @@ export interface SessionEntity {
     session_id: string;
     title: string;
     model: string;
+    permission_mode: string | null;
+    speed_mode: string;
     provider_id: number | null;
     last_message_preview: string | null;
     last_message_at: string | null;
@@ -56,6 +58,8 @@ export interface SessionCreateData {
     session_id: string;
     title: string;
     model: string;
+    permission_mode?: string | null;
+    speed_mode?: string;
     provider_id?: number | null;
     last_message_preview?: string | null;
     last_message_at?: string | null;
@@ -278,6 +282,7 @@ export interface UpstreamModelMetadataPatch {
     output_limit?: number;
     modalities?: string;
     attachment?: number;
+    speed_modes?: string;
     reasoning?: number;
     reasoning_options?: string;
     tool_call?: number;

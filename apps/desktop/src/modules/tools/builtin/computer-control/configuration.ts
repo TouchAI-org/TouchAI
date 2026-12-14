@@ -3,7 +3,6 @@ import type { ComputerUseSettings } from './types';
 export const DEFAULT_SETTINGS: ComputerUseSettings = {
     allowForeground: true,
     allowedApps: [],
-    approval: 'each',
     cursorVisible: true,
     enabled: false,
     maxImageDimension: 1568,
@@ -17,10 +16,6 @@ export function normalizeSettings(raw: unknown): ComputerUseSettings {
     return {
         allowForeground: value.allowForeground ?? DEFAULT_SETTINGS.allowForeground,
         allowedApps: Array.isArray(value.allowedApps) ? value.allowedApps : [],
-        approval:
-            value.approval === 'session-window' || value.approval === 'full-access'
-                ? value.approval
-                : 'each',
         cursorVisible: value.cursorVisible ?? DEFAULT_SETTINGS.cursorVisible,
         enabled: value.enabled ?? DEFAULT_SETTINGS.enabled,
         maxImageDimension:

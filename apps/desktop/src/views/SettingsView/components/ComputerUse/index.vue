@@ -14,7 +14,6 @@
     import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 
     import {
-        type ComputerUseApproval,
         type ComputerUseDriverId,
         type ComputerUseSettings,
         type ComputerUseStatus,
@@ -103,32 +102,6 @@
         }
         return details.join(' ') || undefined;
     }
-
-    const approvalOptions = computed(() =>
-        [
-            {
-                value: 'each' as const,
-                label: t('settings.computerUse.approval.each'),
-            },
-            {
-                value: 'session-window' as const,
-                label: t('settings.computerUse.approval.session'),
-            },
-            {
-                value: 'full-access' as const,
-                label: t('settings.computerUse.approval.fullAccess'),
-            },
-        ].filter(
-            (option) =>
-                selectedDriver.value !== 'agent-desktop' || option.value !== 'session-window'
-        )
-    );
-
-    const approvalValue = computed(() =>
-        selectedDriver.value === 'agent-desktop' && settings.value.approval === 'session-window'
-            ? 'each'
-            : settings.value.approval
-    );
 
     function capabilityLabel(group: ComputerUseGroup): string {
         if (
@@ -493,10 +466,6 @@
         }
     }
 
-    function setApproval(approval: ComputerUseApproval): void {
-        void update('approval', approval);
-    }
-
     function setMaxImageDimension(value: number | string): void {
         const dimension = Number(value);
         if (!Number.isFinite(dimension) || dimension <= 0) return;
@@ -765,43 +734,11 @@
                     </div>
                 </section>
 
-                <section class="space-y-4" aria-labelledby="computer-use-permission-heading">
-                    <h2 id="computer-use-permission-heading" class="settings-section-title">
-                        {{ t('settings.computerUse.group.permission') }}
+                <section class="space-y-4" aria-labelledby="computer-use-capability-heading">
+                    <h2 id="computer-use-capability-heading" class="settings-section-title">
+                        {{ t('settings.computerUse.capabilities') }}
                     </h2>
                     <div class="settings-row-group divide-y divide-border/70">
-                        <SettingsRow
-                            data-settings-search-target="computer-use-approval-mode"
-                            control-width="320"
-                            :label="t('settings.computerUse.field.approval')"
-                        >
-                            <CustomSelect
-                                trigger-test-id="computer-use-approval-mode"
-                                :aria-label="t('settings.computerUse.field.approval')"
-                                :model-value="approvalValue"
-                                :options="approvalOptions"
-                                :disabled="preferencesDisabled || saving.has('approval')"
-                                @update:model-value="setApproval"
-                            />
-                        </SettingsRow>
-                        <SettingsRow
-                            data-settings-search-target="computer-use-foreground"
-                            control-width="auto"
-                            :label="t('settings.computerUse.field.foreground')"
-                            :description="t('settings.computerUse.hint.foreground')"
-                        >
-                            <Switch
-                                data-testid="computer-use-foreground-toggle"
-                                size="lg"
-                                :aria-label="t('settings.computerUse.field.foreground')"
-                                :model-value="settings.allowForeground"
-                                :disabled="preferencesDisabled || saving.has('allowForeground')"
-                                @update:model-value="
-                                    (value: boolean) => update('allowForeground', value)
-                                "
-                            />
-                        </SettingsRow>
-
                         <div
                             data-settings-search-target="computer-use-capabilities"
                             class="divide-y divide-border/70"

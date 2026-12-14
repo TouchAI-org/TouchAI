@@ -71,6 +71,51 @@ describe('user opens general settings', () => {
         expect(row.get('button[aria-label="Decrease"]').attributes('disabled')).toBeDefined();
     });
 
+    it('user changes the default permissions with keyboard and saves the shared setting', async () => {
+        setLocale('en-US');
+
+        const wrapper = mount(GeneralSection, fixture.viewOptions);
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const trigger = wrapper.get(
+            '[data-settings-search-target="default-permission-mode"] button'
+        );
+        expect(trigger.attributes('id')).toBe('settings-default-permission-mode');
+        await trigger.trigger('keydown', { key: 'ArrowDown' });
+        await flushPromises();
+        const options = document.querySelector<HTMLElement>('[data-permission-mode-options]');
+        expect(options).not.toBeNull();
+        expect((document.activeElement as HTMLElement).dataset.permissionMode).toBe('ask');
+        await (document.activeElement as HTMLElement).dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })
+        );
+        await flushPromises();
+        expect((document.activeElement as HTMLElement).dataset.permissionMode).toBe('accept-edits');
+        await (document.activeElement as HTMLElement).dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        );
+        await flushPromises();
+
+        expect(fixture.preferences.defaultPermissionMode).toBe('accept-edits');
+        expect(fixture.saved('default_permission_mode')).toBe('accept-edits');
+    });
+
+    it('user manages foreground access from general permissions and persists the change', async () => {
+        setLocale('en-US');
+
+        const wrapper = mount(GeneralSection, fixture.viewOptions);
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const toggle = wrapper.get('[data-testid="computer-use-foreground-toggle"]');
+        expect(toggle.attributes('aria-checked')).toBe('true');
+        await toggle.trigger('click');
+        await flushPromises();
+
+        expect((await fixture.client.computer.loadSettings()).allowForeground).toBe(false);
+    });
+
     it('user sees the shortcut capture prompt from source text', () => {
         setLocale('en-US');
 

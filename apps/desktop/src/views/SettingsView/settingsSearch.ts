@@ -79,6 +79,14 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
         },
         { labelKey: 'settings.general.conversationFontSize', targetId: 'conversation-font-size' },
         { labelKey: 'settings.general.outputScrollBehavior', targetId: 'output-scroll' },
+        {
+            labelKey: 'settings.general.defaultPermissionMode',
+            targetId: 'default-permission-mode',
+        },
+        {
+            labelKey: 'settings.computerUse.field.foreground',
+            targetId: 'computer-use-foreground',
+        },
         { labelKey: 'settings.general.motion.speed', targetId: 'animation-speed' },
         {
             labelKey: 'settings.general.motion.automatic',
@@ -165,13 +173,7 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
         { labelKey: 'settings.browser.defaultHomepage', targetId: 'browser-homepage' },
         { labelKey: 'settings.browser.defaultMode', targetId: 'browser-mode' },
         { labelKey: 'settings.browser.screenshotAttachment', targetId: 'browser-screenshot' },
-        { labelKey: 'settings.browser.permissionMode', targetId: 'browser-permission-mode' },
-        {
-            labelKey: 'settings.browser.existingSessionPolicy',
-            targetId: 'browser-existing-session',
-        },
         { labelKey: 'settings.browser.blockedDomains', targetId: 'browser-blocked-domains' },
-        { labelKey: 'settings.browser.allowedDomains', targetId: 'browser-allowed-domains' },
         { labelKey: 'settings.browser.fingerprintProfile', targetId: 'browser-fingerprint' },
         { labelKey: 'settings.browser.localeTimezone', targetId: 'browser-locale-timezone' },
         {
@@ -190,12 +192,6 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
         },
         { labelKey: 'settings.computerUse.field.cursor', targetId: 'computer-use-cursor' },
         { labelKey: 'settings.computerUse.field.maxImage', targetId: 'computer-use-max-image' },
-        { labelKey: 'settings.computerUse.field.approval', targetId: 'computer-use-approval-mode' },
-        {
-            labelKey: 'settings.computerUse.field.foreground',
-            descriptionKey: 'settings.computerUse.hint.foreground',
-            targetId: 'computer-use-foreground',
-        },
         {
             labelKey: 'settings.computerUse.field.recording',
             targetId: 'computer-use-recording',

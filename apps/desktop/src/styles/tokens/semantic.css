@@ -14,6 +14,19 @@
 
 @theme {
     --color-skill-start: var(--color-ui-500);
+    --color-brand-claude: var(--color-claude-mark);
+    --color-effort-low: color-mix(in srgb, var(--color-pierre-blue) 65%, var(--color-text-heading));
+    --color-effort-high: color-mix(
+        in srgb,
+        var(--color-pierre-indigo) 75%,
+        var(--color-text-heading)
+    );
+    --color-effort-xhigh: color-mix(
+        in srgb,
+        var(--color-pierre-purple) 75%,
+        var(--color-text-heading)
+    );
+    --color-effort-max: color-mix(in srgb, var(--color-pierre-pink) 75%, var(--color-text-heading));
     --color-skill-end: var(--color-ui-800);
     --color-skill-reference: var(--color-text-primary);
     /* ── Canvas ──────────────────────────────────────────────────────────── */

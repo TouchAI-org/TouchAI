@@ -46,6 +46,7 @@ export interface ConfiguredModel {
         supportsTools: boolean;
         supportsReasoning: boolean;
         reasoningOptions: AiRequestOptions['reasoningOptions'];
+        speedModes: NonNullable<AiRequestOptions['speedModes']>;
         preserveReasoningCache: boolean;
     };
 }

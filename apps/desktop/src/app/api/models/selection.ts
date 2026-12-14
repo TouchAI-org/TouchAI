@@ -1,4 +1,4 @@
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
 import { inject, type InjectionKey } from 'vue';
 
 import { createWindowEvent } from '@/platform/windows/events';
@@ -13,7 +13,10 @@ const changed = createWindowEvent<{ sourceId?: string; updatedAt: number }>(
 export const onModelOptionsChanged = changed.on;
 
 export interface ModelReasoningApi {
-    read(): Promise<Record<number, SelectableReasoningLevel[]>>;
+    read(): Promise<{
+        levels: Record<number, SelectableReasoningLevel[]>;
+        speedModes: Record<number, ModelSpeedMode[]>;
+    }>;
 }
 
 export const modelReasoningKey: InjectionKey<ModelReasoningApi> = Symbol(

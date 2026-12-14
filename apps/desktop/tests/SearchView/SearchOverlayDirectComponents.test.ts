@@ -23,6 +23,8 @@ vi.mock('@/platform/native', () => ({
 }));
 
 const modelData = {
+    permissionMode: 'ask' as const,
+    speedMode: 'standard' as const,
     toggleShortcut: 'Mod+M',
     activeModelId: '',
     activeProviderId: null,
@@ -74,6 +76,8 @@ const historyData = {
             last_message_at: null,
             status_badge_dismissed_turn_id: null,
             pending_terminal_status: null,
+            permission_mode: null,
+            speed_mode: 'standard',
             pinned_at: null,
             archived_at: null,
             displayStatus: null,
@@ -91,6 +95,8 @@ const historyData = {
             last_message_at: null,
             status_badge_dismissed_turn_id: null,
             pending_terminal_status: null,
+            permission_mode: null,
+            speed_mode: 'standard',
             pinned_at: null,
             archived_at: null,
             displayStatus: null,

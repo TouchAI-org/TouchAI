@@ -18,7 +18,6 @@ import {
 const settings = {
     allowForeground: false,
     allowedApps: [] as string[],
-    approval: 'each' as 'each' | 'session-window' | 'full-access',
     cursorVisible: true,
     enabled: true,
     maxImageDimension: 1568,
@@ -103,6 +102,7 @@ let database: ReturnType<typeof openMigratedDatabase>;
 let control: ReturnType<typeof createComputerControl>;
 let descriptor: ReturnType<typeof createComputerUseTools>[number];
 const cancellations = new Map<string, () => unknown>();
+let permissionMode: NonNullable<BaseBuiltInToolExecutionContext['permissionMode']> = 'ask';
 
 function saveFixtureConfiguration() {
     database
@@ -145,6 +145,7 @@ function context(signal?: AbortSignal): BaseBuiltInToolExecutionContext {
     return {
         callId: 'call-1',
         iteration: 1,
+        permissionMode,
         signal,
     };
 }
@@ -164,7 +165,7 @@ beforeEach(async () => {
     pulseGlow.mockReset();
     mcpResultFiles.clear();
     cancellations.clear();
-    settings.approval = 'each';
+    permissionMode = 'ask';
     settings.allowForeground = false;
     settings.cursorVisible = true;
     settings.allowedApps = [];
@@ -234,7 +235,6 @@ afterEach(async () => {
     await control.dispose();
     closeTestDatabases();
 });
-
 describe('computer use tool', () => {
     it('user given no stored tool configuration when loading it then uses the foreground-enabled default', () => {
         expect(tool.defaultConfig).toEqual({ allowForeground: true });
@@ -308,7 +308,7 @@ describe('computer use tool', () => {
 
     it('user given a partially failed native batch when it returns then sees failure and keeps completed results', async () => {
         selectedDriver = 'agent-desktop';
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         execute.mockReturnValue({
             cancel,
@@ -349,7 +349,7 @@ describe('computer use tool', () => {
 
     it('user given a disabled clipboard group when an agent desktop batch reads it then is refused before execution', async () => {
         selectedDriver = 'agent-desktop';
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         groupValues = { clipboard: false };
         const result = await tool.execute(
@@ -369,7 +369,7 @@ describe('computer use tool', () => {
 
     it('user given a native element reference when clicking then keeps the driver argument unchanged', async () => {
         selectedDriver = 'agent-desktop';
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         const result = await tool.execute(
             { action: 'desktop_click', arguments: { ref_id: '@s123:e2' } },
@@ -432,7 +432,7 @@ describe('computer use tool', () => {
     );
 
     it('user given an explicit background native key when executing in full access then keeps background delivery', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         execute.mockImplementation((driver: string, args: Record<string, unknown>) => ({
             cancel,
@@ -560,7 +560,7 @@ describe('computer use tool', () => {
     ])(
         'user given native key input %j when executing then receives supported foreground delivery',
         async (input) => {
-            settings.approval = 'full-access';
+            permissionMode = 'full-access';
             settings.allowForeground = true;
             execute.mockImplementation((driver: string, args: Record<string, unknown>) => ({
                 cancel,
@@ -590,7 +590,7 @@ describe('computer use tool', () => {
         expect(execute).not.toHaveBeenCalled();
     });
     it('user given batch fields at the top level when executing then gets the same ordered input as nested arguments', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         execute.mockImplementation((driver: string, args: Record<string, unknown>) => ({
             cancel,
@@ -906,7 +906,7 @@ describe('computer use tool', () => {
     });
 
     it('user given full access when invoking a native tool then preserves all native arguments', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         const result = await tool.execute(
             { action: 'call', tool: 'kill_app', arguments: { pid: 42, session: 'task' } },
@@ -930,7 +930,7 @@ describe('computer use tool', () => {
     });
 
     it('user given disabled input tools when using a batch or script then cannot bypass that group', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         groupValues = { input: false };
         for (const action of ['run_steps', 'run_script']) {
@@ -951,7 +951,7 @@ describe('computer use tool', () => {
     });
 
     it('user given a batch with a failed step when execution returns then sees partial progress and fresh capture metadata', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         execute.mockReturnValueOnce({
             cancel,
@@ -1009,7 +1009,7 @@ describe('computer use tool', () => {
     ])(
         'user in full access delivers $action without a refused background attempt',
         async (input) => {
-            settings.approval = 'full-access';
+            permissionMode = 'full-access';
             settings.allowForeground = true;
             await tool.execute({ ...input, pid: 12, window_id: 34 }, tool.defaultConfig, context());
             expect(execute).toHaveBeenCalledWith(
@@ -1020,7 +1020,7 @@ describe('computer use tool', () => {
     );
 
     it('user keeps explicitly requested background text input in full access', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
         await tool.execute(
             { action: 'type', text: 'test', foreground: false, pid: 12, window_id: 34 },
@@ -1356,8 +1356,8 @@ describe('computer use tool', () => {
         expect(request?.approveLabel).toBe('批准');
     });
 
-    it('user is not asked again for the same action on an allowed window', async () => {
-        settings.approval = 'session-window';
+    it('user still uses the selected conversation permission mode after a legacy window grant', async () => {
+        permissionMode = 'ask';
         control.allowForSession('12:34');
 
         await expect(
@@ -1365,11 +1365,11 @@ describe('computer use tool', () => {
                 { action: 'click', pid: 12, window_id: 34 },
                 tool.defaultConfig
             )
-        ).resolves.toBeNull();
+        ).resolves.toMatchObject({ command: 'click pid 12' });
     });
 
     it('user in full access is not asked to approve mutating actions', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
 
         const requests = [
             { action: 'click', element_token: 's1:2', pid: 12, window_id: 34 },
@@ -1382,7 +1382,7 @@ describe('computer use tool', () => {
     });
 
     it('user in full access is not asked to approve a foreground action when enabled', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
         settings.allowForeground = true;
 
         await expect(
@@ -1394,7 +1394,7 @@ describe('computer use tool', () => {
     });
 
     it('user in full access still cannot use the foreground when it is disabled', async () => {
-        settings.approval = 'full-access';
+        permissionMode = 'full-access';
 
         const result = await tool.execute(
             { action: 'click', foreground: true, pid: 12, window_id: 34 },
@@ -1408,7 +1408,7 @@ describe('computer use tool', () => {
     });
 
     it('user still confirms a foreground escalation on an allowed window', async () => {
-        settings.approval = 'session-window';
+        permissionMode = 'ask';
         settings.allowForeground = true;
         control.allowForSession('12:34');
 
@@ -1558,7 +1558,7 @@ describe('computer use tool', () => {
     });
 
     it('user always confirms a launch even after an empty session key was allowed', async () => {
-        settings.approval = 'session-window';
+        permissionMode = 'ask';
         control.allowForSession('-:-');
 
         const request = await tool.buildApprovalRequest(
@@ -1571,7 +1571,7 @@ describe('computer use tool', () => {
     });
 
     it('user does not grant a session approval to a launch without a target', async () => {
-        settings.approval = 'session-window';
+        permissionMode = 'ask';
 
         await tool.execute(
             { action: 'launch', path: 'C:\\Windows\\System32\\notepad.exe' },
@@ -1584,7 +1584,7 @@ describe('computer use tool', () => {
 
     it('user gets a modified key sent through the foreground only when allowed', async () => {
         settings.allowForeground = true;
-        settings.approval = 'session-window';
+        permissionMode = 'ask';
         control.allowForSession('12:34');
 
         const request = await tool.buildApprovalRequest(
@@ -1677,8 +1677,8 @@ describe('computer use tool', () => {
         expect(result.errorMessage).toBe('app_not_allowed');
     });
 
-    it('user gets a session grant reused by another action on the same window', async () => {
-        settings.approval = 'session-window';
+    it('user still requires approval for another action after a legacy window grant', async () => {
+        permissionMode = 'ask';
         control.allowForSession('12:34');
 
         await expect(
@@ -1686,7 +1686,7 @@ describe('computer use tool', () => {
                 { action: 'type', pid: 12, text: 'hello', window_id: 34 },
                 tool.defaultConfig
             )
-        ).resolves.toBeNull();
+        ).resolves.toMatchObject({ command: 'type pid 12 hello' });
     });
 
     it('user sees a driver error reported as a failed action', async () => {
@@ -2056,7 +2056,7 @@ describe('computer use tool', () => {
     });
 
     it('user is asked before clipboard text can be read even in a session mode', async () => {
-        settings.approval = 'session-window';
+        permissionMode = 'ask';
 
         const request = await Promise.resolve(
             tool.buildApprovalRequest(

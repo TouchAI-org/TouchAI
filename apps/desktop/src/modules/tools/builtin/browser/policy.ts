@@ -1,4 +1,6 @@
-import type { BrowserPermissionMode, BrowserSettingsConfig } from './configuration';
+import { resolveToolPermissionDecision, type ToolPermissionMode } from '@/config/permissions';
+
+import type { BrowserSettingsConfig } from './configuration';
 
 export type BrowserToolOperation =
     | 'status'
@@ -27,7 +29,7 @@ export interface BrowserPermissionMetadata {
 }
 
 export interface BrowserPermissionDecision {
-    decision: BrowserPermissionMode;
+    decision: 'allow' | 'ask' | 'deny';
     reason: string;
 }
 
@@ -54,40 +56,30 @@ export function normalizeBrowserDescription(value: unknown): string | null {
     return normalized ? normalized : null;
 }
 
-function permissionForOperation(
-    config: BrowserSettingsConfig,
-    operation: BrowserToolOperation
-): BrowserPermissionMode {
+function intentForOperation(operation: BrowserToolOperation) {
     switch (operation) {
-        case 'navigate':
-            return config.permissions.navigate;
-        case 'connect_existing':
-            return config.permissions.connectExisting;
-        case 'screenshot':
-            return config.permissions.screenshot;
         case 'dom':
         case 'current':
         case 'tabs':
-            return config.permissions.observeDom;
+        case 'screenshot':
+        case 'status':
+        case 'wait':
+            return 'read' as const;
+        case 'type':
+        case 'fill':
+        case 'fill_form':
+            return 'edit' as const;
+        case 'start':
+        case 'stop':
+        case 'navigate':
+        case 'connect_existing':
         case 'click':
         case 'press_key':
         case 'scroll':
-        case 'wait':
-            return config.permissions.click;
-        case 'type':
-            return config.permissions.type;
-        case 'fill':
-            return config.permissions.fillForm;
-        case 'fill_form':
-            return config.permissions.fillForm;
         case 'back':
         case 'forward':
         case 'reload':
-            return config.permissions.history;
-        case 'start':
-        case 'stop':
-        case 'status':
-            return config.permissions.diagnostics;
+            return 'external' as const;
     }
 }
 
@@ -116,33 +108,11 @@ function hasDomainMatch(hostname: string | null, rules: Array<{ domain: string }
     return Boolean(hostname && rules.some((rule) => domainMatches(hostname, rule.domain)));
 }
 
-function existingSessionDecision(
-    config: BrowserSettingsConfig,
-    metadata: BrowserPermissionMetadata
-): BrowserPermissionDecision | null {
-    const count = metadata.availableSessionCount ?? 0;
-    if (count > 1) {
-        return {
-            decision: 'ask',
-            reason: 'multiple-existing-browser-sessions-require-user-selection',
-        };
-    }
-
-    if (config.existingSessionPolicy === 'deny') {
-        return { decision: 'deny', reason: 'existing-browser-session-policy-deny' };
-    }
-
-    if (config.existingSessionPolicy === 'ask') {
-        return { decision: 'ask', reason: 'existing-browser-session-policy-ask' };
-    }
-
-    return null;
-}
-
 export function evaluateBrowserPermission(
     config: BrowserSettingsConfig,
     operation: BrowserToolOperation,
-    metadata: BrowserPermissionMetadata = {}
+    metadata: BrowserPermissionMetadata = {},
+    permissionMode: ToolPermissionMode = 'ask'
 ): BrowserPermissionDecision {
     if (!config.enabled) {
         return { decision: 'deny', reason: 'browser-automation-disabled' };
@@ -160,30 +130,7 @@ export function evaluateBrowserPermission(
         return { decision: 'deny', reason: 'domain-blocked' };
     }
 
-    if (operation === 'connect_existing') {
-        const sessionDecision = existingSessionDecision(config, metadata);
-        if (sessionDecision) {
-            return sessionDecision;
-        }
-    }
-
-    if (config.permissionMode === 'allow') {
-        return { decision: 'allow', reason: 'permission-mode-allow' };
-    }
-
-    if (config.permissionMode === 'deny') {
-        return { decision: 'deny', reason: 'permission-mode-deny' };
-    }
-
-    const operationPermission = permissionForOperation(config, operation);
-
-    if (
-        operation === 'navigate' &&
-        operationPermission === 'ask' &&
-        hasDomainMatch(hostname, config.allowedDomains)
-    ) {
-        return { decision: 'allow', reason: 'domain-allowed' };
-    }
-
-    return { decision: operationPermission, reason: `operation-${operationPermission}` };
+    const intent = intentForOperation(operation);
+    const decision = resolveToolPermissionDecision(permissionMode, intent);
+    return { decision, reason: `permission-mode-${permissionMode}-${intent}` };
 }

@@ -21,6 +21,27 @@ export interface ModelModalities {
     output: string[];
 }
 
+export const MODEL_SPEED_MODES = ['standard', 'fast'] as const;
+export type ModelSpeedMode = (typeof MODEL_SPEED_MODES)[number];
+
+export function isModelSpeedMode(value: unknown): value is ModelSpeedMode {
+    return typeof value === 'string' && MODEL_SPEED_MODES.includes(value as ModelSpeedMode);
+}
+
+export function normalizeModelSpeedModes(value: unknown): ModelSpeedMode[] {
+    if (typeof value === 'string') {
+        try {
+            return normalizeModelSpeedModes(JSON.parse(value));
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(value)) return [];
+    const modes = new Set(value.filter(isModelSpeedMode));
+    if (modes.has('fast')) modes.add('standard');
+    return MODEL_SPEED_MODES.filter((mode) => modes.has(mode));
+}
+
 import type { AiError } from './errors';
 import type { AiRequestOptions, AiResponse, AiStreamChunk } from './message';
 import type { MediaTransportMode } from './message';
@@ -39,6 +60,11 @@ export interface ProviderReasoningInput {
     hasTools?: boolean;
 }
 
+export interface ProviderSpeedInput {
+    model: string;
+    speedModes?: ModelSpeedMode[];
+}
+
 /**
  * 上游 `/models` 自己声明的模型能力，领域形状。
  *
@@ -53,6 +79,7 @@ export interface ModelCapabilities {
     modalities?: ModelModalities;
     /** 上游声明支持附件；声明了文件类输入模态时同样算支持。 */
     attachment?: boolean;
+    speedModes?: ModelSpeedMode[];
     reasoning?: boolean;
     reasoningOptions?: ReasoningOption[];
     toolCall?: boolean;
@@ -131,6 +158,7 @@ export interface AiProvider {
     getApiTargets(): ProviderApiTargets;
     dispose(): void;
     getReasoningLevels?(options: ProviderReasoningInput): SelectableReasoningLevel[];
+    getSpeedModes?(options: ProviderSpeedInput): ModelSpeedMode[];
     classifyError?(error: unknown): AiError | null;
 }
 

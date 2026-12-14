@@ -1,13 +1,10 @@
 import { z } from '@/utils/zod';
 
-export type BrowserPermissionMode = 'allow' | 'ask' | 'deny';
-export type BrowserPermissionProfile = 'allow' | 'auto' | 'deny';
-export type ExistingSessionPolicy = 'auto' | 'deny' | 'ask';
 export type ScreenshotAttachmentMode = 'always' | 'ask' | 'never';
 export type BrowserFingerprintMode = 'off' | 'balanced';
 export type BrowserFingerprintProfile = 'off' | 'basic' | 'enhanced';
 
-export const BROWSER_SETTINGS_VERSION = 1;
+export const BROWSER_SETTINGS_VERSION = 2;
 
 export interface BrowserDomainRule {
     domain: string;
@@ -21,7 +18,6 @@ export interface BrowserSettingsConfig {
     browserDataPath: string;
     defaultHomepage: string;
     screenshotAttachmentMode: ScreenshotAttachmentMode;
-    permissionMode: BrowserPermissionProfile;
     fingerprintProfile: BrowserFingerprintProfile;
     fingerprintMode: BrowserFingerprintMode;
     fingerprintLocale: string;
@@ -29,20 +25,7 @@ export interface BrowserSettingsConfig {
     fingerprintUserAgent: string;
     fingerprintWindowSize: string;
     fingerprintStealthScript: boolean;
-    existingSessionPolicy: ExistingSessionPolicy;
-    permissions: {
-        navigate: BrowserPermissionMode;
-        connectExisting: BrowserPermissionMode;
-        observeDom: BrowserPermissionMode;
-        screenshot: BrowserPermissionMode;
-        click: BrowserPermissionMode;
-        type: BrowserPermissionMode;
-        fillForm: BrowserPermissionMode;
-        history: BrowserPermissionMode;
-        diagnostics: BrowserPermissionMode;
-    };
     blockedDomains: BrowserDomainRule[];
-    allowedDomains: BrowserDomainRule[];
 }
 
 export const BROWSER_SETTINGS_KEY = 'browser_settings';
@@ -55,7 +38,6 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserSettingsConfig = {
     browserDataPath: '',
     defaultHomepage: 'https://touch-ai.org',
     screenshotAttachmentMode: 'ask',
-    permissionMode: 'auto',
     fingerprintProfile: 'off',
     fingerprintMode: 'off',
     fingerprintLocale: 'zh-CN',
@@ -63,25 +45,9 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserSettingsConfig = {
     fingerprintUserAgent: '',
     fingerprintWindowSize: '1366,768',
     fingerprintStealthScript: false,
-    existingSessionPolicy: 'ask',
-    permissions: {
-        navigate: 'ask',
-        connectExisting: 'ask',
-        observeDom: 'allow',
-        screenshot: 'ask',
-        click: 'ask',
-        type: 'ask',
-        fillForm: 'ask',
-        history: 'ask',
-        diagnostics: 'ask',
-    },
     blockedDomains: [],
-    allowedDomains: [],
 };
 
-const permissionModeSchema = z.enum(['allow', 'ask', 'deny']);
-const permissionProfileSchema = z.enum(['allow', 'auto', 'deny']);
-const existingSessionPolicySchema = z.enum(['auto', 'deny', 'ask']);
 const screenshotAttachmentModeSchema = z.enum(['always', 'ask', 'never']);
 const fingerprintModeSchema = z.enum(['off', 'balanced']);
 const fingerprintProfileSchema = z.enum(['off', 'basic', 'enhanced']);
@@ -95,7 +61,6 @@ const browserSettingsSchema = z
         browserDataPath: z.string().optional(),
         defaultHomepage: z.string().optional(),
         screenshotAttachmentMode: screenshotAttachmentModeSchema.optional(),
-        permissionMode: permissionProfileSchema.optional(),
         fingerprintProfile: fingerprintProfileSchema.optional(),
         fingerprintMode: fingerprintModeSchema.optional(),
         fingerprintLocale: z.string().optional(),
@@ -103,31 +68,14 @@ const browserSettingsSchema = z
         fingerprintUserAgent: z.string().optional(),
         fingerprintWindowSize: z.string().optional(),
         fingerprintStealthScript: z.boolean().optional(),
-        existingSessionPolicy: existingSessionPolicySchema.optional(),
-        permissions: z
-            .object({
-                navigate: permissionModeSchema.optional(),
-                connectExisting: permissionModeSchema.optional(),
-                observeDom: permissionModeSchema.optional(),
-                screenshot: permissionModeSchema.optional(),
-                click: permissionModeSchema.optional(),
-                type: permissionModeSchema.optional(),
-                fillForm: permissionModeSchema.optional(),
-                history: permissionModeSchema.optional(),
-                diagnostics: permissionModeSchema.optional(),
-            })
-            .optional(),
         blockedDomains: z.array(z.object({ domain: z.string() })).optional(),
-        allowedDomains: z.array(z.object({ domain: z.string() })).optional(),
     })
     .passthrough();
 
 function cloneDefaultBrowserSettings(): BrowserSettingsConfig {
     return {
         ...DEFAULT_BROWSER_SETTINGS,
-        permissions: { ...DEFAULT_BROWSER_SETTINGS.permissions },
         blockedDomains: [],
-        allowedDomains: [],
     };
 }
 
@@ -193,7 +141,6 @@ export function parseBrowserSettingsConfig(configJson: string | null): BrowserSe
                 data.defaultHomepage?.trim() ?? DEFAULT_BROWSER_SETTINGS.defaultHomepage,
             screenshotAttachmentMode:
                 data.screenshotAttachmentMode ?? DEFAULT_BROWSER_SETTINGS.screenshotAttachmentMode,
-            permissionMode: data.permissionMode ?? DEFAULT_BROWSER_SETTINGS.permissionMode,
             fingerprintProfile,
             fingerprintMode: fingerprintModeFromProfile(fingerprintProfile),
             fingerprintLocale:
@@ -205,14 +152,7 @@ export function parseBrowserSettingsConfig(configJson: string | null): BrowserSe
                 normalizeFingerprintWindowSize(data.fingerprintWindowSize) ??
                 DEFAULT_BROWSER_SETTINGS.fingerprintWindowSize,
             fingerprintStealthScript: fingerprintStealthScriptFromProfile(fingerprintProfile),
-            existingSessionPolicy:
-                data.existingSessionPolicy ?? DEFAULT_BROWSER_SETTINGS.existingSessionPolicy,
-            permissions: {
-                ...DEFAULT_BROWSER_SETTINGS.permissions,
-                ...(data.permissions ?? {}),
-            },
             blockedDomains: normalizeDomainRules(data.blockedDomains),
-            allowedDomains: normalizeDomainRules(data.allowedDomains),
         };
     } catch {
         return cloneDefaultBrowserSettings();
@@ -231,7 +171,6 @@ export function serializeBrowserSettingsConfig(config: BrowserSettingsConfig): s
         browserDataPath: config.browserDataPath.trim(),
         defaultHomepage: config.defaultHomepage.trim(),
         screenshotAttachmentMode: config.screenshotAttachmentMode,
-        permissionMode: config.permissionMode ?? DEFAULT_BROWSER_SETTINGS.permissionMode,
         fingerprintProfile,
         fingerprintMode: fingerprintModeFromProfile(fingerprintProfile),
         fingerprintLocale:
@@ -243,13 +182,7 @@ export function serializeBrowserSettingsConfig(config: BrowserSettingsConfig): s
             normalizeFingerprintWindowSize(config.fingerprintWindowSize) ??
             DEFAULT_BROWSER_SETTINGS.fingerprintWindowSize,
         fingerprintStealthScript: fingerprintStealthScriptFromProfile(fingerprintProfile),
-        existingSessionPolicy: config.existingSessionPolicy,
-        permissions: {
-            ...DEFAULT_BROWSER_SETTINGS.permissions,
-            ...config.permissions,
-        },
         blockedDomains: normalizeDomainRules(config.blockedDomains),
-        allowedDomains: normalizeDomainRules(config.allowedDomains),
     };
 
     return JSON.stringify(normalized);

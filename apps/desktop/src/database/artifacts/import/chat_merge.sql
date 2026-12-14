@@ -89,7 +89,7 @@ INNER JOIN main.mcp_servers AS target
     ON target.name = source.name;
 
 INSERT INTO main.sessions (
-    session_id, title, model, provider_id, last_message_preview, last_message_at,
+    session_id, title, model, provider_id, permission_mode, speed_mode, last_message_preview, last_message_at,
     message_count, status_badge_dismissed_turn_id, pinned_at, archived_at, created_at, updated_at
 )
 SELECT
@@ -97,6 +97,8 @@ SELECT
     source_sessions.title,
     source_sessions.model,
     provider_map.target_provider_id,
+    source_sessions.permission_mode,
+    source_sessions.speed_mode,
     source_sessions.last_message_preview,
     source_sessions.last_message_at,
     source_sessions.message_count,
@@ -113,6 +115,8 @@ ON CONFLICT(session_id) DO UPDATE SET
     title = excluded.title,
     model = excluded.model,
     provider_id = excluded.provider_id,
+    permission_mode = excluded.permission_mode,
+    speed_mode = excluded.speed_mode,
     last_message_preview = excluded.last_message_preview,
     last_message_at = excluded.last_message_at,
     message_count = excluded.message_count,

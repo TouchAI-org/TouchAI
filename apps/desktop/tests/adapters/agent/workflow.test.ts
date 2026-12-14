@@ -125,7 +125,7 @@ async function fixture(
         tools,
         sessions: {
             beforeStart: async () => {},
-            loadHistory: loadSessionHistory,
+            loadHistory: historyQueries.loadSession,
             messages: { tt, errorText: (code) => code, retryText: (attempt) => `Retry ${attempt}` },
             tools: presentation,
         },
@@ -154,6 +154,41 @@ async function fixture(
 }
 
 describe('given main connects the actual Core, provider driver, controlled tools and atomic history writer', () => {
+    it('user queues a follow-up then reopens the conversation with the same permission and speed', async () => {
+        const input = await fixture([() => response({}), () => response({})]);
+        try {
+            const first = await input.sessions.startTask({
+                prompt: 'first turn',
+                permissionMode: 'accept-edits',
+                speedMode: 'fast',
+            });
+            expect(
+                input.sessions.enqueueTaskUserMessage(
+                    first.taskId,
+                    { prompt: 'follow-up' },
+                    'queue'
+                )
+            ).not.toBeNull();
+            const sessionId = (await first.completion).turn?.sessionId;
+            if (sessionId == null) throw new Error('Missing saved conversation');
+            await expect
+                .poll(() =>
+                    input.database
+                        .prepare(
+                            "SELECT count(*) AS count FROM session_turns WHERE status = 'completed'"
+                        )
+                        .get()
+                )
+                .toEqual({ count: 2 });
+            await expect(historyQueries.getSession(sessionId)).resolves.toMatchObject({
+                permissionMode: 'accept-edits',
+                speedMode: 'fast',
+            });
+        } finally {
+            await input.dispose();
+        }
+    });
+
     it.each(['completed', 'failed', 'cancelled'] as const)(
         'user reopens a %s turn after slow preparation and terminal storage then retains its whole-turn duration',
         async (status) => {

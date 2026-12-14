@@ -1,5 +1,5 @@
 export { parseBashToolConfig } from './builtin/bash/configuration';
-export type { BashApprovalMode, BashToolConfig } from './builtin/bash/constants';
+export type { BashToolConfig } from './builtin/bash/constants';
 export { DEFAULT_BASH_TOOL_CONFIG } from './builtin/bash/constants';
 export type { ParsedBashToolResult } from './builtin/bash/presentation';
 export { isEmptyBashOutputText, parseBashToolResult } from './builtin/bash/presentation';
@@ -20,10 +20,7 @@ export type {
     BrowserDomainRule,
     BrowserFingerprintMode,
     BrowserFingerprintProfile,
-    BrowserPermissionMode,
-    BrowserPermissionProfile,
     BrowserSettingsConfig,
-    ExistingSessionPolicy,
     ScreenshotAttachmentMode,
 } from './builtin/browser/configuration';
 export {
@@ -47,7 +44,6 @@ export { DEFAULT_SETTINGS as DEFAULT_COMPUTER_USE_SETTINGS } from './builtin/com
 export { buildComputerUsePresentation } from './builtin/computer-control/presentation';
 export type {
     ComputerAdministration,
-    ComputerUseApproval,
     ComputerUseDriverId,
     ComputerUseGroup,
     ComputerUseGroups,

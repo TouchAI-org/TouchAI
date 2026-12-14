@@ -20,6 +20,7 @@ export interface AgentModel {
     supportsReasoning: boolean;
     supportsTools: boolean;
     reasoningOptions?: AiRequestOptions['reasoningOptions'];
+    speedModes?: AiRequestOptions['speedModes'];
     preserveReasoningCache?: boolean;
 }
 
@@ -106,6 +107,7 @@ export interface AgentStartInput {
 
 export interface AgentPreparedTurn {
     reasoningLevel?: AiRequestOptions['reasoningLevel'];
+    speedMode?: AiRequestOptions['speedMode'];
     model: AgentModel;
     messages: AgentMessage[];
     tools: AgentTools;

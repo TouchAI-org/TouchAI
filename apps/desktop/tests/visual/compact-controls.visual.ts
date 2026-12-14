@@ -296,6 +296,7 @@ for (const width of [420, 750]) {
         await editor.waitFor();
         await page.evaluate(() => document.fonts.ready);
         await field.locator('.logo-container').click();
+        await page.locator('[data-model-dropdown-popover] input').fill('Gemini');
         await page.locator('.model-dropdown-row').filter({ hasText: 'Gemini 3 Pro' }).click();
         await expect(editor.locator('[data-model-tag]')).toBeVisible();
         await expect(page.locator('.model-dropdown-row')).toHaveCount(0);

@@ -1,5 +1,8 @@
+import { isModelSpeedMode } from '@touchai/models/contracts';
+
 import type { AgentQueries } from '@/app/api/agent/contracts';
 import { AiError } from '@/app/api/agent/errors';
+import { isToolPermissionMode } from '@/config/permissions';
 import { createSessionHistory, readSessionHistoryData } from '@/modules/agent';
 import type { AgentPresentationTools } from '@/modules/agent/contracts';
 import { hydratePersistedAttachments } from '@/modules/attachments';
@@ -34,6 +37,12 @@ export function createAgentHistoryQueries(input: {
                 title: data.session.title,
                 modelId: model?.modelId ?? data.session.model,
                 providerId: model?.providerId ?? data.session.provider_id,
+                permissionMode: isToolPermissionMode(data.session.permission_mode)
+                    ? data.session.permission_mode
+                    : null,
+                speedMode: isModelSpeedMode(data.session.speed_mode)
+                    ? data.session.speed_mode
+                    : 'standard',
             },
         };
     };

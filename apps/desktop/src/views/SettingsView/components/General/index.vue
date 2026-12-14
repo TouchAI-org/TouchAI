@@ -2,13 +2,19 @@
     import CustomSelect from '@components/CustomSelect.vue';
     import SettingsRow from '@components/SettingsRow.vue';
     import { NumberInput } from '@components/ui/input';
+    import PermissionModePicker from '@components/ui/permission-mode-picker/PermissionModePicker.vue';
     import { Switch } from '@components/ui/switch';
     import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
     import { computed, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
+    import {
+        type ComputerUseSettings,
+        useComputerAdministrationApi,
+    } from '@/app/api/tools/computer';
     import { CONVERSATION_FONT_SIZE } from '@/config/conversationFontSize';
+    import type { ToolPermissionMode } from '@/config/permissions';
     import { type SearchWindowSizePreset } from '@/config/searchWindow';
     import { type AppLocale, LOCALE_LABELS, SUPPORTED_LOCALES, t } from '@/i18n';
     import { type OutputScrollBehavior, useSettingsStore } from '@/stores/settings';
@@ -27,7 +33,10 @@
     }>();
 
     const settingsStore = useSettingsStore();
+    const computerAdministration = useComputerAdministrationApi();
     const { settings } = storeToRefs(settingsStore);
+    const computerSettings = ref<ComputerUseSettings | null>(null);
+    const isSavingForegroundAccess = ref(false);
 
     const outputScrollBehaviorOptions = computed(
         (): Array<{
@@ -113,6 +122,7 @@
         try {
             await settingsStore.initialize();
             await settingsStore.refreshStartOnBoot();
+            computerSettings.value = await computerAdministration.loadSettings();
         } catch (error) {
             log.error('Failed to load settings:', error);
             alertMessage.error(t('settings.general.loadSettingsFailed'), 3000);
@@ -209,6 +219,35 @@
             log.error('Failed to save language setting:', error);
             alertMessage.error(t('settings.general.saveLanguageFailed'), 3000);
             pendingLanguage.value = settings.value.language;
+        }
+    };
+
+    const saveDefaultPermissionMode = async (mode: ToolPermissionMode) => {
+        try {
+            await settingsStore.updateDefaultPermissionMode(mode);
+            alertMessage.success(t('common.saved'), 2000);
+        } catch (error) {
+            log.error('Failed to save default permission mode:', error);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
+        }
+    };
+
+    const saveForegroundAccess = async (enabled: boolean) => {
+        const previous = computerSettings.value;
+        if (!previous || isSavingForegroundAccess.value) return;
+
+        computerSettings.value = { ...previous, allowForeground: enabled };
+        isSavingForegroundAccess.value = true;
+        try {
+            computerSettings.value = await computerAdministration.saveSettings({
+                allowForeground: enabled,
+            });
+        } catch (error) {
+            computerSettings.value = previous;
+            log.error('Failed to save foreground access:', error);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
+        } finally {
+            isSavingForegroundAccess.value = false;
         }
     };
 
@@ -352,6 +391,46 @@
                             v-model="settings.outputScrollBehavior"
                             :options="outputScrollBehaviorOptions"
                             @update:model-value="saveOutputScrollBehavior"
+                        />
+                    </SettingsRow>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <h2 class="settings-section-title">
+                    {{ t('settings.general.permissions') }}
+                </h2>
+
+                <div class="settings-row-group">
+                    <SettingsRow
+                        data-settings-search-target="default-permission-mode"
+                        control-width="320"
+                        label-as="label"
+                        label-class="block"
+                        :label="t('settings.general.defaultPermissionMode')"
+                        :label-attrs="{ for: 'settings-default-permission-mode' }"
+                        control-class="ml-auto w-full max-w-80"
+                    >
+                        <PermissionModePicker
+                            id="settings-default-permission-mode"
+                            v-model="settings.defaultPermissionMode"
+                            data-testid="settings-default-permission-mode"
+                            @update:model-value="saveDefaultPermissionMode"
+                        />
+                    </SettingsRow>
+                    <SettingsRow
+                        v-if="computerSettings"
+                        data-settings-search-target="computer-use-foreground"
+                        control-width="auto"
+                        :label="t('settings.computerUse.field.foreground')"
+                    >
+                        <Switch
+                            data-testid="computer-use-foreground-toggle"
+                            size="lg"
+                            :aria-label="t('settings.computerUse.field.foreground')"
+                            :model-value="computerSettings.allowForeground"
+                            :disabled="isSavingForegroundAccess"
+                            @update:model-value="saveForegroundAccess"
                         />
                     </SettingsRow>
                 </div>

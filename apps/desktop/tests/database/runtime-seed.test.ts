@@ -45,11 +45,12 @@ describe('when the app starts for the first time', () => {
         expect(seedSql).not.toContain("SELECT 'browser_act'");
     });
 
-    it('user can run shell commands but is asked first for risky ones', async () => {
+    it('user gets shell execution settings without storing a per-tool permission mode', async () => {
         const seedSql = await readFile(runtimeSeedPath, 'utf8');
 
         expect(seedSql).toMatch(/SELECT\s+'bash',\s+'Bash',[\s\S]*?,\s+1,\s+'high'/);
-        expect(seedSql).toContain('"approvalMode":"high_risk"');
+        expect(seedSql).toContain('"timeoutMs":120000');
+        expect(seedSql).toContain('\'{"timeoutMs":120000,"maxOutputChars":12000}\'');
     });
 });
 

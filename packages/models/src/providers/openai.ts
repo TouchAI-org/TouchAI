@@ -8,7 +8,13 @@ import {
 
 import { toModelInfo } from '../catalog/modelList';
 import type { AiRequestOptions } from '../contracts/message';
-import type { ModelInfo, ProviderReasoningInput } from '../contracts/model';
+import {
+    type ModelInfo,
+    type ModelSpeedMode,
+    normalizeModelSpeedModes,
+    type ProviderReasoningInput,
+    type ProviderSpeedInput,
+} from '../contracts/model';
 import type { ModelDecisionRequest, ModelOperationCapabilities } from '../contracts/operations';
 import {
     deriveReasoningLevelMap,
@@ -142,7 +148,42 @@ export class OpenAIProviderAdapter extends AiSdkProviderBase {
                 ),
             };
         }
-        return { ...info, capabilities: { ...info.capabilities, operations } };
+        const speedModes = this.getSpeedModes({
+            model: model.id,
+            speedModes: info.capabilities?.speedModes,
+        });
+        return {
+            ...info,
+            capabilities: {
+                ...info.capabilities,
+                operations,
+                ...(language ? { speedModes } : {}),
+            },
+        };
+    }
+
+    getSpeedModes(options: ProviderSpeedInput): ModelSpeedMode[] {
+        if (this.getApiTargets().sdkBaseUrl === 'https://api.openai.com/v1') {
+            const catalog = openaiModelCapabilities(options.model);
+            const endpoint =
+                this.getEffectiveFormat() === 'openai-responses' ? 'responses' : 'chat';
+            const priority = catalog?.endpoints[endpoint]?.capabilities.serviceTiers.priority;
+            if (priority !== undefined) return priority ? ['standard', 'fast'] : ['standard'];
+        }
+        const declared = normalizeModelSpeedModes(options.speedModes);
+        return declared.length > 0 ? declared : ['standard'];
+    }
+
+    protected override getStreamSpeedProviderOptions(options: AiRequestOptions) {
+        if (
+            !this.getSpeedModes({ model: options.model, speedModes: options.speedModes }).includes(
+                'fast'
+            )
+        )
+            return undefined;
+        return {
+            openai: { serviceTier: options.speedMode === 'fast' ? 'priority' : 'default' },
+        };
     }
 
     protected override getReasoningProtocol(): ReasoningProtocol {

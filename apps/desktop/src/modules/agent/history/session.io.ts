@@ -1,9 +1,13 @@
+import type { ModelSpeedMode } from '@touchai/models/contracts';
+
+import type { ToolPermissionMode } from '@/config/permissions';
 import { findMessagesBySessionId } from '@/database/queries/messages';
 import {
     createSession as insertSession,
     dismissSessionTerminalStatus as dismissStatus,
     findSessionById,
     listSessions as selectSessions,
+    updateSession as patchSession,
 } from '@/database/queries/sessions';
 import { findSessionTurnAttemptsBySessionId } from '@/database/queries/sessionTurnAttempts';
 import {
@@ -31,6 +35,8 @@ export async function readSessionHistoryData(sessionId: number): Promise<Session
             session_id: session.session_id,
             title: session.title,
             model: session.model,
+            permission_mode: session.permission_mode,
+            speed_mode: session.speed_mode,
             provider_id: session.provider_id,
             created_at: session.created_at,
             updated_at: session.updated_at,
@@ -44,12 +50,16 @@ export async function readSessionHistoryData(sessionId: number): Promise<Session
 export async function createSession(
     title: string,
     model: string,
-    providerId?: number | null
+    providerId?: number | null,
+    permissionMode?: string | null,
+    speedMode: ModelSpeedMode = 'standard'
 ): Promise<number> {
     const session = await insertSession({
         session_id: crypto.randomUUID(),
         title,
         model,
+        permission_mode: permissionMode ?? null,
+        speed_mode: speedMode,
         provider_id: providerId ?? null,
     });
     return session.id;
@@ -61,3 +71,9 @@ export const readLatestTurnOperation = (sessionId: number) =>
 export const listSessions = (options: SessionListOptions = {}): Promise<SessionListItem[]> =>
     selectSessions(options);
 export const dismissSessionTerminalStatus = (sessionId: number) => dismissStatus(sessionId);
+export const updateSessionPermissionMode = (
+    sessionId: number,
+    permissionMode: ToolPermissionMode
+) => patchSession({ id: sessionId, sessionPatch: { permission_mode: permissionMode } });
+export const updateSessionSpeedMode = (sessionId: number, speedMode: ModelSpeedMode) =>
+    patchSession({ id: sessionId, sessionPatch: { speed_mode: speedMode } });
