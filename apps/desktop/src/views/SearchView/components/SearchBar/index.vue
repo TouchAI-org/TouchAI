@@ -85,6 +85,7 @@
     import { type ModelCapabilities, useSearchInput } from './composables/useSearchLogic';
     import type { SkillPickerState } from './composables/useSkillAutocomplete';
     import { insertAttachmentTag } from './tags/attachment';
+    import { MODEL_TAG_ACTIVATE_EVENT } from './tags/model/events';
     import type { FilePickerContext, SearchCursorContext, SearchModelOverride } from './types';
     import {
         insertPlainTextAtSelection,
@@ -435,9 +436,17 @@
     onMounted(() => {
         initEditor();
         editor.value?.setEditable(!disabled.value);
+        editorHostRef.value?.addEventListener(
+            MODEL_TAG_ACTIVATE_EVENT,
+            handleModelDropdownToggleRequest
+        );
     });
 
     onUnmounted(() => {
+        editorHostRef.value?.removeEventListener(
+            MODEL_TAG_ACTIVATE_EVENT,
+            handleModelDropdownToggleRequest
+        );
         clearEditorSelectionDragState();
         destroyEditor();
     });

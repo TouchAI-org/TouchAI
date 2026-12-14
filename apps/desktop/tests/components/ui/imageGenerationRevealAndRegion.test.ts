@@ -162,6 +162,54 @@ describe('given image generation canvas effects and region export', () => {
             cancelSpy.mockRestore();
         }
     });
+    it('user sees the dither grid centered inside the image box', async () => {
+        const ctx = createCanvas2dStub();
+        const getContextSpy = vi
+            .spyOn(HTMLCanvasElement.prototype, 'getContext')
+            .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+        const rectSpy = vi
+            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockReturnValue({ left: 0, top: 0, width: 160, height: 120 } as DOMRect);
+        const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+        const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+        try {
+            const wrapper = mount(DitherField, {
+                props: {
+                    interactive: false,
+                    paused: true,
+                    profile: {
+                        ...createImageEffectProfile(731),
+                        pattern: 'static-grain',
+                        pitch: 17.5,
+                        dotSize: 0.145,
+                    },
+                },
+                attachTo: document.body,
+            });
+            await vi.waitFor(() => expect(ctx.arc.mock.calls.length).toBeGreaterThan(0));
+            const centers = ctx.arc.mock.calls.map(([x, y]) => [Number(x), Number(y)] as const);
+            expect(centers.length).toBeGreaterThan(0);
+            const xs = centers.map(([x]) => x);
+            const ys = centers.map(([, y]) => y);
+            const minX = Math.min(...xs);
+            const maxX = Math.max(...xs);
+            const minY = Math.min(...ys);
+            const maxY = Math.max(...ys);
+
+            expect(minX).toBeGreaterThanOrEqual(0);
+            expect(maxX).toBeLessThanOrEqual(160);
+            expect(minY).toBeGreaterThanOrEqual(0);
+            expect(maxY).toBeLessThanOrEqual(120);
+            expect(Math.abs(minX + maxX - 160)).toBeLessThan(0.001);
+            expect(Math.abs(minY + maxY - 120)).toBeLessThan(0.001);
+            wrapper.unmount();
+        } finally {
+            rectSpy.mockRestore();
+            getContextSpy.mockRestore();
+            rafSpy.mockRestore();
+            cancelSpy.mockRestore();
+        }
+    });
     it('user exports a painted mask and an extended base from createRegionEdit', async () => {
         const ctx = createCanvas2dStub();
         const getContextSpy = vi

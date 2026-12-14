@@ -76,6 +76,8 @@
             mask: true,
             quality: true,
             size: true,
+            sizes: undefined,
+            customSizes: false,
             maxCount: 4,
         })),
         async reference(_, region?: ImageReferenceRegion) {

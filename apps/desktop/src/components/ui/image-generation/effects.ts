@@ -154,6 +154,11 @@ export const imagePatternDefaults: Record<ImageLoadingPattern, ImagePatternDefau
     },
 };
 
+const unifiedGrid = {
+    pitch: 15.5,
+    dotSize: 0.22,
+} as const;
+
 function generator(seed: number) {
     let value = seed >>> 0;
     return () => {
@@ -174,22 +179,24 @@ export function createImageEffectProfile(
         patternOverride ??
         imageLoadingPatterns[Math.floor(random() * imageLoadingPatterns.length)]!;
     const defaults = imagePatternDefaults[pattern];
-    const between = (value: number, spread: number, minimum: number, maximum: number) =>
-        Math.max(minimum, Math.min(maximum, value + (random() * 2 - 1) * spread));
+    const jitter = (spread: number) => (random() * 2 - 1) * spread;
+    const bounded = (value: number, minimum: number, maximum: number) =>
+        Math.max(minimum, Math.min(maximum, value));
+    const blend = (baseline: number, patternValue: number) => baseline * 0.75 + patternValue * 0.25;
 
     return {
         pattern,
         reveal: imageRevealEffects[Math.floor(random() * imageRevealEffects.length)]!,
         seed: Math.floor(random() * 0x7fffffff),
-        pitch: between(defaults.pitch, 1, 12, 36),
-        dotSize: between(defaults.dotSize, 0.01, 0.05, 0.3),
-        noiseScale: between(defaults.noiseScale, 10, 80, 360),
-        breathing: between(defaults.breathing, 0.04, 0.4, 3),
-        duration: between(defaults.duration, 80, 400, 3000),
-        zoom: between(defaults.zoom, 0.01, 1, 1.3),
-        blur: between(defaults.blur, 0.2, 0, 6),
-        bend: between(defaults.bend, 0.5, 0, 20),
-        dispersion: between(defaults.dispersion, 0.02, 0, 1),
+        pitch: bounded(blend(unifiedGrid.pitch, defaults.pitch) + jitter(0.2), 12, 36),
+        dotSize: bounded(blend(unifiedGrid.dotSize, defaults.dotSize) + jitter(0.002), 0.05, 0.3),
+        noiseScale: bounded(defaults.noiseScale * (1 + jitter(0.03)), 80, 360),
+        breathing: bounded(defaults.breathing + jitter(0.03), 0.4, 3),
+        duration: bounded(defaults.duration + jitter(60), 400, 3000),
+        zoom: bounded(defaults.zoom + jitter(0.005), 1, 1.3),
+        blur: bounded(defaults.blur + jitter(0.2), 0, 6),
+        bend: bounded(defaults.bend + jitter(0.4), 0, 20),
+        dispersion: bounded(defaults.dispersion + jitter(0.02), 0, 1),
     };
 }
 

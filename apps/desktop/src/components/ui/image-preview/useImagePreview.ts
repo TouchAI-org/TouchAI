@@ -24,6 +24,12 @@ export interface PreviewImage {
     focusTarget?: () => HTMLElement | undefined;
     src: string;
     name: string;
+    /** Original file name when it differs from the localized display name. */
+    fileName?: string;
+    /** Original file size in bytes. */
+    fileSize?: number;
+    /** Original MIME type. */
+    mediaType?: string;
     resolution?: string;
     element?: HTMLImageElement;
     width?: number;
@@ -95,9 +101,7 @@ export function useImagePreview() {
                           ...image,
                           width: original.naturalWidth,
                           height: original.naturalHeight,
-                          resolution: image.resolution
-                              ? `${original.naturalWidth} × ${original.naturalHeight}`
-                              : undefined,
+                          resolution: `${original.naturalWidth} × ${original.naturalHeight}`,
                       }
                     : image
             );

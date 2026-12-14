@@ -2,7 +2,10 @@
     import { computed } from 'vue';
 
     import type { ModelAssetReference } from '@/app/api/models/operations';
-    import { t } from '@/i18n';
+    import {
+        type ImageLoadingPattern,
+        imageLoadingPatterns,
+    } from '@/components/ui/image-generation/effects';
 
     import GeneratedImage from '../../GeneratedImage.vue';
     import type { RenderedMessagePart } from './messageParts';
@@ -18,13 +21,30 @@
 
     const count = computed(() => props.parts.length);
     const columns = computed(() => (count.value === 3 || count.value >= 5 ? 3 : 2));
-    const pendingPart = computed(() => props.parts.find((part) => !part.asset));
-    const pendingStatus = computed(() => pendingPart.value?.status ?? 'generating');
-    const pendingText = computed(
-        () =>
-            pendingPart.value?.statusText ??
-            t(`imageGeneration.${pendingStatus.value}` as 'imageGeneration.generating')
-    );
+    const assignedPatterns = new Map<string, ImageLoadingPattern>();
+    function nextPattern(): ImageLoadingPattern {
+        const active = new Set(assignedPatterns.values());
+        for (let attempt = 0; attempt < imageLoadingPatterns.length; attempt++) {
+            const pattern =
+                imageLoadingPatterns[Math.floor(Math.random() * imageLoadingPatterns.length)]!;
+            if (!active.has(pattern)) return pattern;
+        }
+        return imageLoadingPatterns[Math.floor(Math.random() * imageLoadingPatterns.length)]!;
+    }
+    const patterns = computed(() => {
+        const keys = new Set(props.parts.map((part) => part.key));
+        for (const key of assignedPatterns.keys()) {
+            if (!keys.has(key)) assignedPatterns.delete(key);
+        }
+        return props.parts.map((part) => {
+            let pattern = assignedPatterns.get(part.key);
+            if (!pattern) {
+                pattern = nextPattern();
+                assignedPatterns.set(part.key, pattern);
+            }
+            return pattern;
+        });
+    });
 </script>
 
 <template>
@@ -36,11 +56,12 @@
         :class="columns === 3 ? 'grid-cols-3' : 'grid-cols-2'"
     >
         <GeneratedImage
-            v-for="part in parts"
+            v-for="(part, index) in parts"
             :key="part.key"
             :asset="part.asset"
             :status="part.status ?? 'generating'"
             :status-text="part.statusText"
+            :effect-pattern="patterns[index]"
             :gallery="gallery"
             :gallery-index="part.galleryIndex"
             :live="isStreaming"
@@ -48,12 +69,4 @@
             @retry="emit('retryImage')"
         />
     </div>
-    <p
-        v-if="pendingPart"
-        role="status"
-        aria-live="polite"
-        class="mt-2 text-center font-serif text-caption text-message-muted"
-    >
-        <span class="t-text-shimmer">{{ pendingText }}</span>
-    </p>
 </template>

@@ -240,7 +240,7 @@ describe('assistant original publication and authorized replay', () => {
         expect(records()).toHaveLength(1);
         await expect(readOriginalImage(asset, signal)).resolves.toEqual(bytes);
         await expect(previewOriginalImage(asset)).resolves.toBe(
-            `data:image/png;base64,${digest(bytes).slice(0, 8)}`
+            `asset:///cache/thumbnails/${digest(bytes).slice(0, 32)}.png`
         );
         await expect(previewOriginalImage(asset, 'original')).resolves.toBe(
             `asset://${targetPath('image', digest(bytes))}`
@@ -303,18 +303,23 @@ describe('assistant original publication and authorized replay', () => {
             initialize: async () => {},
             getPrivacyFilterSettings: () => ({ ...DEFAULT_PRIVACY_FILTER_SETTINGS, enabled }),
         });
-        await expect(resolve(profile, one, { model: 'image-model', signal })).resolves.toEqual(
-            bytes
-        );
+        await expect(resolve(profile, one, { model: 'image-model', signal })).resolves.toEqual({
+            data: bytes,
+            mediaType: 'image/png',
+        });
         enabled = true;
         await expect(resolve(profile, two, { model: 'image-model', signal })).rejects.toMatchObject(
             { code: 'UNSUPPORTED_INPUT' }
         );
     });
 
-    it('user reads a generated image for a non-Google model without a Google continuation signature', async () => {
-        const { publishAssistantImage, createAssistantImageResolver } =
-            await import('@/app/workflows/agent/assistantMedia');
+    it('user reads a generated image preview for a non-Google model without a Google continuation signature', async () => {
+        const {
+            assistantProviderOptions,
+            publishAssistantImage,
+            createAssistantImagePathResolver,
+            createAssistantImageResolver,
+        } = await import('@/app/workflows/agent/assistantMedia');
         database.exec(
             "INSERT INTO providers(id,name,driver,api_endpoint,logo) VALUES(45,'Chat','openai-compatible','https://fixture.test','')"
         );
@@ -346,9 +351,29 @@ describe('assistant original publication and authorized replay', () => {
             initialize: async () => {},
             getPrivacyFilterSettings: () => DEFAULT_PRIVACY_FILTER_SETTINGS,
         });
+        const previewBytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII=',
+                'base64'
+            )
+        );
+        system.files.set(`/cache/thumbnails/${digest(bytes).slice(0, 32)}.png`, previewBytes);
 
         await expect(
+            assistantProviderOptions(asset, profile, 'deepseek-v4.1-flash')
+        ).resolves.toBeUndefined();
+        await expect(
             resolve(profile, asset, { model: 'deepseek-v4.1-flash', signal })
-        ).resolves.toEqual(bytes);
+        ).resolves.toEqual({
+            data: previewBytes,
+            mediaType: 'image/png',
+        });
+        const resolvePath = createAssistantImagePathResolver({
+            initialize: async () => {},
+            getPrivacyFilterSettings: () => DEFAULT_PRIVACY_FILTER_SETTINGS,
+        });
+        await expect(resolvePath(profile, asset, { signal })).resolves.toBe(
+            targetPath('image', digest(bytes))
+        );
     });
 });

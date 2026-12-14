@@ -138,7 +138,7 @@ function rightClick(image: Element) {
 }
 
 describe('given two generated images in an assistant message', () => {
-    it('user enlarges an image without editing support then sees only copy and export actions', async () => {
+    it('user enlarges an image without editing support then sees copy, export, and about actions', async () => {
         const { thumbnails } = await renderMessage();
         const preview = await openPreview(thumbnails[0]!.element);
         const buttons = Array.from(
@@ -148,6 +148,7 @@ describe('given two generated images in an assistant message', () => {
         expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
             t('imageEdit.copy'),
             t('imageEdit.export'),
+            t('imagePreview.info'),
         ]);
     });
 
@@ -315,6 +316,7 @@ describe('given editable generated images in an assistant message', () => {
             t('imageEdit.export'),
             t('imageEdit.useReference'),
             t('imageEdit.title'),
+            t('imagePreview.info'),
         ]);
         buttons[2]!.click();
 
@@ -390,6 +392,8 @@ describe('given two generated results with the same bytes and different filename
         ]);
         const preview = await openPreview(thumbnails[0]!.element);
         key(preview, 'ArrowRight');
+        // The bounded copy falls back to the original before becoming unavailable.
+        await thumbnails[1]!.get('img').trigger('error');
         await thumbnails[1]!.get('img').trigger('error');
         key(preview, 'Escape');
         await vi.waitFor(() => expect(dialog()).toBeNull());

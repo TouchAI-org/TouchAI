@@ -55,7 +55,8 @@ describe('given Desktop owns user model selection and connection configuration',
             mask: true,
             size: true,
             quality: true,
-            maxCount: 4,
+            customSizes: true,
+            maxCount: 10,
         });
     });
 

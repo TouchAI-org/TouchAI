@@ -8,6 +8,7 @@ import type {
     ToolExecutionSource,
     WidgetPayload,
 } from './presentation';
+import type { PersistedImageSettings } from './task';
 
 /** A Desktop resource reference, never a neutral provider input or a database row. */
 export interface AttachmentReference {
@@ -147,6 +148,8 @@ export interface UserMessageData {
     content: string;
     attachments?: AttachmentReference[];
     inputSnapshot?: InputHistorySnapshot;
+    operation?: 'language' | 'image';
+    image?: PersistedImageSettings;
     timestamp: number;
     pendingDelivery?: 'queue' | 'priority';
 }

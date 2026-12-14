@@ -220,10 +220,26 @@ for (const width of [420, 750]) {
         const motion = await overlay.evaluateHandle((element) => {
             const dimensions = element.querySelector('[data-image-resolution]')!;
             const actions = element.querySelector('[data-image-overlay-actions]')!;
+            const canvas = element.closest<HTMLElement>('[data-image-generation-canvas]')!;
+            const tile = element.closest<HTMLElement>('[data-image-grid-cell]')!;
+            const box = (node: Element) => {
+                const bounds = node.getBoundingClientRect();
+                return {
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                };
+            };
             const measure = () => ({
                 top: dimensions.getBoundingClientRect().bottom,
                 bottom: actions.getBoundingClientRect().top,
                 opacity: Number(getComputedStyle(element).opacity),
+                canvas: box(canvas),
+                tile: box(tile),
+                scrollHeight: canvas.scrollHeight,
+                clientHeight: canvas.clientHeight,
+                scrollTop: canvas.scrollTop,
             });
             const frames: Record<'enter' | 'exit', ReturnType<typeof measure>[]> = {
                 enter: [],
@@ -240,7 +256,6 @@ for (const width of [420, 750]) {
                 }
                 requestAnimationFrame(record);
             };
-            const tile = element.closest('[data-image-grid-cell]')!;
             tile.addEventListener('pointerenter', () => sample('enter', 1), { once: true });
             tile.addEventListener('pointerleave', () => sample('exit', 0), { once: true });
             return { frames, measure };
@@ -250,15 +265,36 @@ for (const width of [420, 750]) {
         const hidden = await motion.evaluate(({ measure }) => measure());
         expect.soft(hidden.top).toBeLessThanOrEqual(bounds.y);
         expect.soft(hidden.bottom).toBeGreaterThanOrEqual(bounds.y + bounds.height);
+        expect.soft(hidden.scrollHeight).toBe(hidden.clientHeight);
 
         await cell.hover();
         await expect(overlay).toHaveCSS('opacity', '1');
         const shown = await motion.evaluate(({ measure }) => measure());
+        expect.soft(shown.scrollHeight).toBe(shown.clientHeight);
+        expect.soft(shown.canvas).toEqual(hidden.canvas);
+        expect.soft(shown.tile).toEqual(hidden.tile);
         await page.mouse.move(0, 0);
         await expect(overlay).toHaveCSS('opacity', '0');
         expect(await motion.evaluate(({ measure }) => measure())).toEqual(hidden);
         const frames = await motion.evaluate(({ frames }) => frames);
         for (const phase of ['enter', 'exit'] as const) {
+            for (const frame of frames[phase]) {
+                expect
+                    .soft(frame.canvas, `the image box stays put during ${phase}`)
+                    .toEqual(hidden.canvas);
+                expect
+                    .soft(frame.tile, `the grid cell stays put during ${phase}`)
+                    .toEqual(hidden.tile);
+                expect
+                    .soft(
+                        frame.scrollHeight,
+                        `the thumbnail does not grow scrollable overflow during ${phase}`
+                    )
+                    .toBe(frame.clientHeight);
+                expect
+                    .soft(frame.scrollTop, `the thumbnail never scrolls internally during ${phase}`)
+                    .toBe(0);
+            }
             expect
                 .soft(
                     frames[phase].some(
@@ -570,7 +606,8 @@ for (const width of [420, 750]) {
                 });
                 if (input === 'buttons') await (direction > 0 ? next : previous).click();
                 else await page.keyboard.press(direction > 0 ? 'ArrowRight' : 'ArrowLeft');
-                await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText(
+                await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+                    'data-resolution',
                     resolution
                 );
                 const frames = await recording.evaluate((recorder) => recorder.stop());
@@ -601,13 +638,14 @@ for (const width of [420, 750]) {
                 expect(
                     Math.abs(bounds.y + bounds.height / 2 - (surface.y + surface.height / 2))
                 ).toBeLessThanOrEqual(1);
-                await expect(viewer.locator('[data-image-preview-toolbar] button')).toHaveCount(2);
+                await expect(viewer.locator('[data-image-preview-toolbar] button')).toHaveCount(3);
                 await expect(viewer.locator('.pswp__top-bar button')).toHaveCount(3);
                 if (resolution === '1024 × 768') await expect(next).toBeDisabled();
             }
             await expect(previous).toBeDisabled();
             await page.keyboard.press('ArrowLeft');
-            await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText(
+            await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+                'data-resolution',
                 '1024 × 1024'
             );
             await page.keyboard.press('Escape');
@@ -653,7 +691,8 @@ for (const width of [420, 750]) {
                 await expect
                     .poll(async () => Math.abs((await image!.boundingBox())!.x - startX))
                     .toBeLessThanOrEqual(1);
-                await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText(
+                await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+                    'data-resolution',
                     '1024 × 1024'
                 );
             }
@@ -665,7 +704,10 @@ for (const width of [420, 750]) {
         }
         await thumbnails.nth(1).click();
         await expect(viewer).toBeFocused();
-        await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText('768 × 1024');
+        await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+            'data-resolution',
+            '768 × 1024'
+        );
         await page.keyboard.press('Escape');
         await expect(viewer).toHaveCount(0);
         await expect(thumbnails.nth(1)).toBeFocused();
@@ -702,9 +744,15 @@ test('user given reduced motion opens and closes the image without toolbar trave
         return startX - outgoing.getBoundingClientRect().x;
     });
     expect(displacement).toBeCloseTo((await viewer.boundingBox())!.width * 1.1, 0);
-    await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText('768 × 1024');
+    await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+        'data-resolution',
+        '768 × 1024'
+    );
     await viewer.getByRole('button', { name: /^(上一张|Previous image)$/ }).click();
-    await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText('1024 × 1024');
+    await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+        'data-resolution',
+        '1024 × 1024'
+    );
     await viewer.getByRole('button', { name: /关闭预览|Close preview/ }).click();
     await expect(viewer).toHaveCount(0);
     await expect(thumbnail).toBeFocused();

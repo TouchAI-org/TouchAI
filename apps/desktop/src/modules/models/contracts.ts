@@ -2,6 +2,7 @@ import type {
     AiProvider,
     AiProviderConfig,
     AiRequestOptions,
+    AssistantImageProjection,
     ModelDiagnostic,
     ModelInfo,
     ModelsHost,
@@ -83,7 +84,12 @@ export interface ModelsModuleHost {
         profile: ConnectionProfile,
         asset: Parameters<NonNullable<ModelsHost['resolveAssistantImage']>>[0],
         context: { model: string; signal: AbortSignal }
-    ): Promise<Uint8Array>;
+    ): Promise<AssistantImageProjection>;
+    resolveAssistantImagePath?(
+        profile: ConnectionProfile,
+        asset: Parameters<NonNullable<ModelsHost['resolveAssistantImagePath']>>[0],
+        context: { signal: AbortSignal }
+    ): Promise<string>;
     diagnostics?(event: ModelDiagnostic): void;
 }
 

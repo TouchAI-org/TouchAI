@@ -472,6 +472,17 @@ export function createImagePreview(options: {
             !image.naturalWidth
         )
             return;
+        const selected = images[slide.index];
+        if (!selected) return;
+        const resolution = `${image.naturalWidth} × ${image.naturalHeight}`;
+        const metadataChanged =
+            selected.width !== image.naturalWidth ||
+            selected.height !== image.naturalHeight ||
+            selected.resolution !== resolution;
+        selected.width = image.naturalWidth;
+        selected.height = image.naturalHeight;
+        selected.resolution = resolution;
+        if (metadataChanged && slide.index === viewer.currIndex) renderToolbar();
         if (content.width === image.naturalWidth && content.height === image.naturalHeight) return;
         content.width = slide.width = image.naturalWidth;
         content.height = slide.height = image.naturalHeight;
@@ -479,11 +490,6 @@ export function createImagePreview(options: {
             width: image.naturalWidth,
             height: image.naturalHeight,
         });
-        const selected = images[slide.index];
-        if (selected?.resolution) {
-            selected.resolution = `${image.naturalWidth} × ${image.naturalHeight}`;
-            if (slide.index === viewer.currIndex) renderToolbar();
-        }
         slide.resize();
     });
     const observer = surface ? new ResizeObserver(recenter) : null;
@@ -506,6 +512,8 @@ export function createImagePreview(options: {
         const slide = viewer.currSlide;
         const item = dataSource[viewer.currIndex];
         const actions = selected?.actions;
+        const width = selected?.width || selected?.element?.naturalWidth || undefined;
+        const height = selected?.height || selected?.element?.naturalHeight || undefined;
         const toolbar = h(ImagePreviewToolbar, {
             imageKey: viewer.currIndex,
             actions: actions
@@ -523,8 +531,17 @@ export function createImagePreview(options: {
                   }
                 : undefined,
             edit: actions?.edit ? startEditing : undefined,
-            resolution: selected?.resolution,
-            position: images.length > 1 ? `${viewer.currIndex + 1} / ${images.length}` : undefined,
+            resolution:
+                selected?.resolution ?? (width && height ? `${width} × ${height}` : undefined),
+            fileName: selected?.fileName ?? selected?.name,
+            fileSize: selected?.fileSize,
+            mediaType: selected?.mediaType,
+            width,
+            height,
+            position:
+                images.length > 1
+                    ? { index: viewer.currIndex + 1, total: images.length }
+                    : undefined,
             editing: editing && Boolean(selected),
             toolbarEditing: (editing || pendingInitialEdit) && Boolean(selected),
             image: selected

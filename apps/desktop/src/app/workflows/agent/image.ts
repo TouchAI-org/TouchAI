@@ -1,3 +1,4 @@
+import { isImageSizeAllowed } from '@touchai/models/catalog';
 import type { AiRequestOptions, AiStreamChunk } from '@touchai/models/contracts';
 import {
     AiError,
@@ -54,7 +55,7 @@ export async function* streamImageModel(
         !Number.isInteger(count) ||
         count < 1 ||
         count > (controls?.maxCount ?? 1) ||
-        (size && (!controls?.size || !['1024x1024', '1536x1024', '1024x1536'].includes(size))) ||
+        (size && (!controls?.size || !isImageSizeAllowed(size, controls))) ||
         (quality && (!controls?.quality || !['low', 'medium', 'high'].includes(quality)))
     )
         throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);

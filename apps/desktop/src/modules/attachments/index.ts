@@ -20,8 +20,10 @@ export {
     copyOriginalImage,
     previewOriginalImage,
     publishOriginalImage,
+    readBoundedPreviewImage,
     readImageReference,
     readOriginalImage,
+    resolveOriginalImagePath,
     saveOriginalImage,
     validateRegionMask,
 } from './originals.io';

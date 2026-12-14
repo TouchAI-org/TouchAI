@@ -1,5 +1,18 @@
 use super::*;
+use image::{DynamicImage, ImageFormat, RgbaImage};
 use sha2::Digest;
+use std::io::Cursor;
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let image = RgbaImage::from_fn(width, height, |x, y| {
+        image::Rgba([(x % 251) as u8, (y % 241) as u8, ((x + y) % 239) as u8, 255])
+    });
+    let mut encoded = Vec::new();
+    DynamicImage::ImageRgba8(image)
+        .write_to(&mut Cursor::new(&mut encoded), ImageFormat::Png)
+        .expect("fixture PNG");
+    encoded
+}
 
 #[tokio::test]
 async fn user_given_generated_bytes_when_publishing_again_then_reuses_verified_immutable_content() {
@@ -27,6 +40,38 @@ async fn user_given_generated_bytes_when_publishing_again_then_reuses_verified_i
             .count(),
         0
     );
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_a_published_image_when_previewing_then_reuses_a_bounded_cache_file() {
+    let (_root, database, storage) = fixture().await;
+    let published = storage
+        .publish_bytes("image".into(), png(2048, 1024), None)
+        .await
+        .expect("publish");
+    let first = storage
+        .image_preview(&published.hash)
+        .await
+        .expect("first preview");
+    let path = PathBuf::from(&first);
+    assert!(
+        path.starts_with(storage.cache.join("thumbnails")),
+        "{}",
+        &first[..first.len().min(64)]
+    );
+    let preview =
+        image::load_from_memory(&fs::read(&path).expect("cached preview")).expect("preview image");
+    assert_eq!((preview.width(), preview.height()), (512, 256));
+
+    let original = PathBuf::from(&published.path);
+    files::make_writable(&original).expect("writable original");
+    fs::remove_file(&original).expect("remove original");
+    let second = storage
+        .image_preview(&published.hash)
+        .await
+        .expect("cached preview without the original");
+    assert_eq!(second, first);
     database.pool().close().await;
 }
 

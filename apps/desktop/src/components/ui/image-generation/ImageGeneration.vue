@@ -11,6 +11,7 @@
     import {
         createImageEffectProfile,
         type ImageEffectProfile,
+        type ImageLoadingPattern,
         randomImageEffectSeed,
     } from './effects';
     import ImageRevealCanvas from './ImageRevealCanvas.vue';
@@ -25,6 +26,7 @@
             size?: 'compact' | 'fluid';
             interactive?: boolean;
             statusText?: string;
+            effectPattern?: ImageLoadingPattern;
             showStatus?: boolean;
             activityInCanvas?: boolean;
             mediaLoading?: boolean;
@@ -41,6 +43,7 @@
             interactive: true,
             showStatus: true,
             mediaLoading: false,
+            effectPattern: undefined,
         }
     );
     const emit = defineEmits<{ retry: [] }>();
@@ -51,7 +54,7 @@
     const showDither = shallowRef(false);
     const revealActive = shallowRef(false);
     const effectProfile = shallowRef<ImageEffectProfile>(
-        createImageEffectProfile(randomImageEffectSeed())
+        createImageEffectProfile(randomImageEffectSeed(), props.effectPattern)
     );
     const fastCompletion = shallowRef(false);
     let startedAt: number | null = null;
@@ -75,7 +78,10 @@
             if (status === 'queued' && !wasActive) {
                 clearTimers();
                 if (previous && previous !== 'queued')
-                    effectProfile.value = createImageEffectProfile(randomImageEffectSeed());
+                    effectProfile.value = createImageEffectProfile(
+                        randomImageEffectSeed(),
+                        props.effectPattern
+                    );
                 startedAt = null;
                 showDither.value = false;
                 revealActive.value = false;
@@ -86,7 +92,10 @@
             if (isGenerating && !wasGenerating) {
                 clearTimers();
                 if (previous && previous !== 'queued')
-                    effectProfile.value = createImageEffectProfile(randomImageEffectSeed());
+                    effectProfile.value = createImageEffectProfile(
+                        randomImageEffectSeed(),
+                        props.effectPattern
+                    );
                 startedAt = performance.now();
                 showDither.value = false;
                 revealActive.value = false;

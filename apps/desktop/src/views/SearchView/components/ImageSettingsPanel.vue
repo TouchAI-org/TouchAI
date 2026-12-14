@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import { DEFAULT_IMAGE_SIZES, IMAGE_SIZE_PRESETS } from '@touchai/models/catalog';
     import { computed, type CSSProperties, ref, watch } from 'vue';
 
     import type { ModelOption } from '@/app/api/models/selection';
@@ -44,15 +45,21 @@
     const rows = ref<HTMLElement>();
     const activeRow = ref<number | null>(null);
     const qualities = ['low', 'medium', 'high'] as const;
-    const sizes = [
-        ['1:1', '1024x1024'],
-        ['3:2', '1536x1024'],
-        ['2:3', '1024x1536'],
-    ] as const;
+    const sizePresets = computed<Array<{ label: string; size: string }>>(() => {
+        if (!props.controls.size) return [];
+        if (props.controls.customSizes) return [...IMAGE_SIZE_PRESETS];
+        const sizes = props.controls.sizes?.length
+            ? props.controls.sizes
+            : [...DEFAULT_IMAGE_SIZES];
+        return sizes.map((size) => ({
+            label: IMAGE_SIZE_PRESETS.find((preset) => preset.size === size)?.label ?? size,
+            size,
+        }));
+    });
     const wheelSpacing = computed(() => (props.compact ? 32 : 36));
     const sizeChoices = computed<Choice[]>(() => [
         { value: 'auto', label: t('imageEdit.auto') },
-        ...sizes.map(([label, size]) => ({ value: size, label })),
+        ...sizePresets.value.map(({ label, size }) => ({ value: size, label })),
     ]);
     const qualityChoices = computed<Choice[]>(() => [
         { value: 'auto', label: t('imageEdit.auto') },
@@ -112,7 +119,10 @@
     });
 
     function setSize(value: string | number) {
-        draft.value = { ...draft.value, size: sizes.find(([, size]) => size === value)?.[1] };
+        draft.value = {
+            ...draft.value,
+            size: String(value) === 'auto' ? undefined : (String(value) as ImageDraft['size']),
+        };
     }
 
     function setQuality(value: string | number) {

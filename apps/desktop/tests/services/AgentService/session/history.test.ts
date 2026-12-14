@@ -554,6 +554,47 @@ describe('user reopens a conversation whose turn was cancelled', () => {
         expect(history[1]?.content).toContain('Provider returned 500');
     });
 
+    it('user reopens a failed image generation and sees the image placeholder with retry instead of a plain error line', async () => {
+        const history = await build(
+            [userRow(1, 'draw a cat')],
+            [
+                {
+                    id: 1,
+                    session_id: 1,
+                    task_id: 'task-1',
+                    execution_mode: 'foreground',
+                    prompt_snapshot_json: JSON.stringify({
+                        operation: 'image',
+                        image: { count: 4, size: '1024x1024', quality: 'high' },
+                    }),
+                    prompt_message_id: 1,
+                    response_message_id: null,
+                    status: 'failed',
+                    error_message: 'Provider returned 500',
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history).toHaveLength(2);
+        expect(history[0]).toMatchObject({
+            role: 'user',
+            operation: 'image',
+            image: { count: 4, size: '1024x1024', quality: 'high' },
+        });
+        expect(history[1]).toMatchObject({
+            role: 'assistant',
+            content: '',
+            parts: [],
+            imageGeneration: 'generating',
+            imageGenerationCount: 4,
+            runStatus: 'failed',
+        });
+        expect(history[1]?.statusText).toContain('Provider returned 500');
+        expect(history[1]?.isError).toBeUndefined();
+    });
+
     it('user does not see an error message for a turn that failed without a reason', async () => {
         const history = await build(
             [userRow(1, 'run it'), assistantRow(2, 'done')],

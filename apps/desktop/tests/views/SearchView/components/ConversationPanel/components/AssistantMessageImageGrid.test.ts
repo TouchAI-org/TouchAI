@@ -8,7 +8,7 @@ import {
     type ModelOperationsApi,
     modelOperationsKey,
 } from '@/app/api/models/operations';
-import { getLocale, setLocale, t } from '@/i18n';
+import { getLocale, setLocale } from '@/i18n';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
 
 useTestPrivacyWindow();
@@ -126,6 +126,20 @@ describe('given multiple generated images in one assistant reply', () => {
         expect(view.findAll('[data-image-grid-cell]')).toHaveLength(3);
     });
 
+    it('user sees a ten-image batch in a three-column grid', async () => {
+        const batch = Array.from({ length: 10 }, (_, index) => ({
+            key: `batch-${index}`,
+            name: `batch-${index}.png`,
+            mediaType: 'image/png',
+            size: 8,
+        }));
+        const view = await renderMessage(completedMessage(batch));
+
+        expect(view.get('[data-generated-image-grid]').attributes('data-count')).toBe('10');
+        expect(view.get('[data-generated-image-grid]').attributes('data-columns')).toBe('3');
+        expect(view.findAll('[data-image-grid-cell]')).toHaveLength(10);
+    });
+
     it('user sees separated images without grid rules between them', async () => {
         const view = await renderMessage(completedMessage(assets.slice(0, 2)));
 
@@ -166,7 +180,7 @@ describe('given multiple generated images in one assistant reply', () => {
             ).toBe(true);
         }
         expect(wrapper!.find('[data-image-generation-stack]').exists()).toBe(false);
-        expect(wrapper!.text()).toContain(t('imageGeneration.generating'));
+        expect(wrapper!.find('[data-generated-image-grid] + p').exists()).toBe(false);
     });
 
     it('user sees the grid reserve cells for images that have not arrived yet', async () => {
@@ -188,6 +202,27 @@ describe('given multiple generated images in one assistant reply', () => {
         expect(view.findAll('[data-slot="image-generation"][data-state="generating"]').length).toBe(
             2
         );
+    });
+
+    it('user reopens a failed image generation and sees the image box with retry instead of a plain error line', async () => {
+        const view = await renderMessage({
+            id: 'failed-image-generation',
+            role: 'assistant',
+            content: '',
+            timestamp: 1,
+            parts: [],
+            imageGeneration: 'generating',
+            imageGenerationCount: 4,
+            runStatus: 'failed',
+            statusText: 'Request failed: Provider returned 500',
+        });
+
+        expect(view.get('[data-slot="image-generation"]').attributes('data-state')).toBe('error');
+        expect(view.get('[data-slot="image-generation"]').text()).toContain(
+            'Request failed: Provider returned 500'
+        );
+        expect(view.find('button[aria-label="Retry"]').exists()).toBe(true);
+        expect(view.find('p.text-text-tertiary').exists()).toBe(false);
     });
 
     it('user sees image dimensions in the hover toolbar rather than a second badge', async () => {

@@ -10,6 +10,12 @@ export interface RemoteRefWrite extends RemoteRefRecord {
     mimeType: string;
 }
 
+/** The bytes and media type a host replays for a stored assistant image. */
+export interface AssistantImageProjection {
+    data: Uint8Array;
+    mediaType: string;
+}
+
 export type ModelDiagnostic =
     | {
           kind: 'upload-fallback';
@@ -33,7 +39,12 @@ export interface ModelsHost {
     resolveAssistantImage?(
         asset: ModelAssetReference,
         context: { model: string; signal: AbortSignal }
-    ): Promise<Uint8Array>;
+    ): Promise<AssistantImageProjection>;
+    /** Resolve a local path so the model can read an older image on demand. */
+    resolveAssistantImagePath?(
+        asset: ModelAssetReference,
+        context: { signal: AbortSignal }
+    ): Promise<string>;
     remoteRefs: {
         read(resourceKey: string): Promise<RemoteRefRecord | null>;
         touch(resourceKey: string): Promise<void>;

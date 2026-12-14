@@ -10,6 +10,7 @@
         type RegionStroke,
     } from '@/components/ui/image-generation/regionStrokes';
     import { t } from '@/i18n';
+    import { formatFileSize } from '@/utils/fileSize';
 
     defineOptions({ inheritAttrs: false });
 
@@ -82,13 +83,7 @@
     const canPreview = computed(() => Boolean(props.preview) && !failed.value);
     const previewError = computed(() => (failed.value ? t('imagePreview.loadError') : undefined));
     const thumbnailOnly = computed(() => Boolean(props.thumbnail) && canPreview.value);
-    const sizeLabel = computed(() => {
-        const size = props.size;
-        if (size === undefined || !Number.isFinite(size) || size < 0) return '';
-        if (size < 1024) return `${size} B`;
-        if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-        return `${(size / 1024 / 1024).toFixed(1)} MB`;
-    });
+    const sizeLabel = computed(() => formatFileSize(props.size));
 </script>
 
 <template>

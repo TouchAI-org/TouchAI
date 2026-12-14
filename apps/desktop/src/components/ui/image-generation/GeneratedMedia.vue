@@ -55,6 +55,7 @@
             v-release-source
             :src="src"
             :alt="name"
+            loading="lazy"
             decoding="async"
             class="size-full object-cover"
             @load="$emit('load', $event)"

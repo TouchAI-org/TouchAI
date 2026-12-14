@@ -2,6 +2,7 @@
     import { computed, inject, onScopeDispose, ref, watch } from 'vue';
 
     import { type ModelAssetReference, useModelOperations } from '@/app/api/models/operations';
+    import type { ImageLoadingPattern } from '@/components/ui/image-generation/effects';
     import GeneratedMedia from '@/components/ui/image-generation/GeneratedMedia.vue';
     import ImageGeneration from '@/components/ui/image-generation/ImageGeneration.vue';
     import {
@@ -21,17 +22,19 @@
             galleryIndex?: number;
             status?: 'queued' | 'generating' | 'error';
             statusText?: string;
+            effectPattern?: ImageLoadingPattern;
             live?: boolean;
             /** A grid cell stretches to its column; a lone image keeps its compact width. */
             inGrid?: boolean;
         }>(),
-        { galleryIndex: 0, live: false, inGrid: false }
+        { galleryIndex: 0, live: false, inGrid: false, effectPattern: undefined }
     );
     const emit = defineEmits<{ retry: [] }>();
     const operations = useModelOperations();
     const composer = inject(imageComposerKey, null);
     const imagePreview = useImagePreview();
     const figure = ref<HTMLElement | null>(null);
+    const STREAM_ORIGINAL_MAX_BYTES = 6 * 1024 * 1024;
 
     /** Editing happens on the enlarged preview, so ask the preview to open in that mode. */
     async function openPreviewInEditor() {
@@ -73,6 +76,9 @@
                 return {
                     src: await operations.preview(asset, 'original'),
                     name: t('imageGeneration.original'),
+                    fileName: asset.name,
+                    fileSize: asset.size,
+                    mediaType: asset.mediaType,
                     element: image ?? undefined,
                     actions: {
                         ...generatedImageActions(operations, asset),
@@ -103,6 +109,9 @@
     const loaded = ref(false);
     const animateArrival = ref(false);
     const resolution = ref('');
+    let sourceVariant: 'original' | 'bounded' = 'bounded';
+    let upgradeStarted = false;
+    let fallbackSrc = '';
     const mediaLoading = computed(
         () => Boolean(props.asset) && animateArrival.value && !loaded.value && !missing.value
     );
@@ -138,14 +147,48 @@
             try {
                 await image.decode();
             } catch {
-                if (revision === current) missing.value = true;
+                if (revision === current) fail();
                 return;
             }
         }
         if (revision !== current) return;
         loaded.value = true;
-        if (image.naturalWidth && image.naturalHeight)
+        if (!resolution.value && image.naturalWidth && image.naturalHeight)
             resolution.value = `${image.naturalWidth} × ${image.naturalHeight}`;
+        if (sourceVariant === 'original' && !animateArrival.value) void upgradePreview();
+    }
+    async function upgradePreview() {
+        if (upgradeStarted || !props.asset) return;
+        upgradeStarted = true;
+        const revision = current;
+        try {
+            const url = await operations.preview(props.asset, 'bounded');
+            if (revision !== current || missing.value || url === src.value) return;
+            const preload = new Image();
+            preload.src = url;
+            if (typeof preload.decode === 'function') {
+                try {
+                    await preload.decode();
+                } catch {
+                    return;
+                }
+            }
+            if (revision !== current || missing.value) return;
+            fallbackSrc = src.value;
+            sourceVariant = 'bounded';
+            src.value = url;
+        } catch {
+            return;
+        }
+    }
+    function fail() {
+        if (fallbackSrc && src.value !== fallbackSrc) {
+            src.value = fallbackSrc;
+            fallbackSrc = '';
+            sourceVariant = 'original';
+            return;
+        }
+        missing.value = true;
     }
     function retry() {
         if (props.asset) attempt.value++;
@@ -162,13 +205,32 @@
             loaded.value = false;
             animateArrival.value = Boolean(props.asset) && props.live;
             resolution.value = '';
+            sourceVariant = 'bounded';
+            upgradeStarted = false;
+            fallbackSrc = '';
             missing.value = false;
             if (!props.asset) return;
+            const variant = props.asset.size <= STREAM_ORIGINAL_MAX_BYTES ? 'original' : 'bounded';
             try {
-                const url = await operations.preview(props.asset);
-                if (revision === current) src.value = url;
+                const url = await operations.preview(props.asset, variant);
+                if (revision === current) {
+                    sourceVariant = variant;
+                    src.value = url;
+                }
             } catch {
-                if (revision === current) missing.value = true;
+                if (revision !== current) return;
+                try {
+                    const url = await operations.preview(
+                        props.asset,
+                        variant === 'original' ? 'bounded' : 'original'
+                    );
+                    if (revision === current) {
+                        sourceVariant = variant === 'original' ? 'bounded' : 'original';
+                        src.value = url;
+                    }
+                } catch {
+                    if (revision === current) missing.value = true;
+                }
             }
         },
         { immediate: true }
@@ -191,6 +253,7 @@
             :show-status="false"
             :media-loading="mediaLoading"
             :label="label"
+            :effect-pattern="effectPattern"
             :size="inGrid ? 'fluid' : 'compact'"
             retryable
             @retry="retry"
@@ -204,7 +267,7 @@
                 :gallery="previewImages"
                 :gallery-index="galleryIndex"
                 @load="load"
-                @error="missing = true"
+                @error="fail"
             />
             <template v-if="asset" #overlay>
                 <ImageActions :asset="asset" :resolution="resolution" @edit="openPreviewInEditor" />

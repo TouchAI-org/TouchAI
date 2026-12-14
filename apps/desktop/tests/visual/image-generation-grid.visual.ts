@@ -56,7 +56,7 @@ for (const { count, columns, id } of stories) {
         const gridBox = (await grid.boundingBox())!;
         expect(gridBox.x - column.x, 'the grid stays at the message edge').toBeLessThanOrEqual(1);
 
-        await expect(page.locator('p[role="status"]')).toHaveText(/\S/);
+        await expect(page.locator('p[role="status"]')).toHaveCount(0);
 
         const signature = () =>
             cells.first().evaluate((cell) => {

@@ -231,9 +231,11 @@ describe('given an image preview with copy and export actions', () => {
         );
         expect(copyButton).not.toBeNull();
         expect(saveButton).not.toBeNull();
-        expect(toolbar!.querySelector('[data-image-preview-resolution]')?.textContent?.trim()).toBe(
-            '1024 × 1024'
-        );
+        const infoButton = toolbar!.querySelector<HTMLButtonElement>('[data-image-preview-info]');
+        expect(infoButton).not.toBeNull();
+        expect(infoButton!.getAttribute('aria-label')).toBe(t('imagePreview.info'));
+        expect(infoButton!.getAttribute('data-resolution')).toBe('1024 × 1024');
+        expect(toolbar!.querySelector('[data-image-preview-resolution]')).toBeNull();
         expect(toolbar!.querySelector('[data-image-preview-position]')).toBeNull();
 
         copyButton!.click();
@@ -266,9 +268,14 @@ describe('given an enlarged preview of a gallery', () => {
 
         const toolbar = document.querySelector<HTMLElement>('[data-image-preview-toolbar]');
         expect(toolbar).not.toBeNull();
-        expect(toolbar!.querySelector('[data-image-preview-position]')?.textContent?.trim()).toBe(
-            '2 / 3'
-        );
+        const position = toolbar!.querySelector('[data-image-preview-position]');
+        expect(position?.getAttribute('aria-label')).toBe('2 / 3');
+        expect(position?.querySelectorAll('[data-image-preview-position-dot]')).toHaveLength(3);
+        expect(position?.querySelectorAll('[data-active]')).toHaveLength(1);
+        const surface = toolbar!.querySelector('[data-image-preview-toolbar-surface]');
+        expect(surface).not.toBeNull();
+        expect(surface!.querySelector('[data-image-preview-position]')).toBeNull();
+        expect(toolbar!.firstElementChild?.matches('[data-image-preview-position]')).toBe(true);
 
         document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
         await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());
@@ -287,9 +294,14 @@ describe('given an enlarged preview of a gallery', () => {
 
         const toolbar = document.querySelector<HTMLElement>('[data-image-preview-toolbar]');
         expect(toolbar).not.toBeNull();
-        expect(toolbar!.querySelector('[data-image-preview-position]')?.textContent?.trim()).toBe(
-            '2 / 3'
-        );
+        const position = toolbar!.querySelector('[data-image-preview-position]');
+        expect(position?.getAttribute('aria-label')).toBe('2 / 3');
+        expect(position?.querySelectorAll('[data-image-preview-position-dot]')).toHaveLength(3);
+        const surface = toolbar!.querySelector('[data-image-preview-toolbar-surface]');
+        expect(surface).not.toBeNull();
+        expect(surface!.querySelector('[data-image-preview-info]')).not.toBeNull();
+        expect(surface!.querySelector('[data-image-preview-position]')).toBeNull();
+        expect(position?.closest('[data-image-preview-toolbar-surface]')).toBeNull();
 
         document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
         await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());
@@ -439,11 +451,197 @@ describe('given an image preview with a floating action toolbar', () => {
         expect(surface!.classList.contains('rounded-full')).toBe(true);
 
         const controls = surface!.querySelectorAll<HTMLButtonElement>('button');
-        expect(controls).toHaveLength(2);
+        expect(controls).toHaveLength(3);
         for (const control of controls) {
             expect(control.classList.contains('rounded-full')).toBe(true);
             expect(control.classList.contains('rounded-control')).toBe(false);
         }
+
+        document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
+        await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());
+        wrapper.unmount();
+    });
+});
+
+describe('given an image preview with file details', () => {
+    it('user hovers the about button to read the file name, resolution, size, format, and aspect ratio', async () => {
+        const wrapper = mount(PreviewHost, { attachTo: document.body });
+        const trigger = wrapper.get('button').element;
+        const copy = vi.fn().mockResolvedValue(true);
+        const save = vi.fn().mockResolvedValue(true);
+
+        await wrapper.vm.open(
+            [
+                {
+                    src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+                    name: t('imageGeneration.original'),
+                    fileName: 'image-4a3f.png',
+                    fileSize: 1536,
+                    mediaType: 'image/png',
+                    resolution: '1024 × 1024',
+                    actions: { copy, save },
+                },
+            ],
+            0,
+            trigger
+        );
+
+        const toolbar = document.querySelector<HTMLElement>('[data-image-preview-toolbar]')!;
+        const infoButton = toolbar.querySelector<HTMLButtonElement>('[data-image-preview-info]')!;
+        expect(infoButton).not.toBeNull();
+        infoButton.dispatchEvent(
+            new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' })
+        );
+
+        await vi.waitFor(
+            () =>
+                expect(document.querySelector('[data-image-preview-info-tooltip]')).not.toBeNull(),
+            { timeout: 1500 }
+        );
+        const tooltip = document.querySelector<HTMLElement>('[data-image-preview-info-tooltip]')!;
+        expect(tooltip.closest('.pswp')).not.toBeNull();
+        expect(tooltip.querySelector('[data-image-preview-info-name]')?.textContent?.trim()).toBe(
+            'image-4a3f.png'
+        );
+        expect(tooltip.textContent).toContain(t('imagePreview.resolution'));
+        expect(tooltip.textContent).toContain('1024 × 1024');
+        expect(tooltip.textContent).toContain(t('imagePreview.fileSize'));
+        expect(tooltip.textContent).toContain('1.5 KB');
+        expect(tooltip.textContent).toContain(t('imagePreview.format'));
+        expect(tooltip.textContent).toContain('PNG');
+        expect(tooltip.textContent).toContain(t('imagePreview.aspectRatio'));
+        expect(tooltip.textContent).toContain('1:1');
+
+        document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
+        await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());
+        wrapper.unmount();
+    });
+
+    it('user clicks the about button to open the image details tooltip and keeps it open on another click', async () => {
+        const wrapper = mount(PreviewHost, { attachTo: document.body });
+        const trigger = wrapper.get('button').element;
+
+        await wrapper.vm.open(
+            [
+                {
+                    src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+                    name: t('imageGeneration.original'),
+                    fileName: 'clicked.png',
+                    fileSize: 2048,
+                    mediaType: 'image/png',
+                },
+            ],
+            0,
+            trigger
+        );
+
+        const infoButton = document.querySelector<HTMLButtonElement>('[data-image-preview-info]')!;
+        infoButton.click();
+        await vi.waitFor(
+            () =>
+                expect(document.querySelector('[data-image-preview-info-tooltip]')).not.toBeNull(),
+            { timeout: 1500 }
+        );
+        const tooltip = document.querySelector<HTMLElement>('[data-image-preview-info-tooltip]')!;
+        expect(tooltip.querySelector('[data-image-preview-info-name]')?.textContent?.trim()).toBe(
+            'clicked.png'
+        );
+        expect(tooltip.textContent).toContain('2.0 KB');
+
+        infoButton.focus();
+        infoButton.click();
+        await flushPromises();
+        expect(document.querySelector('[data-image-preview-info-tooltip]')).not.toBeNull();
+        expect(document.querySelector('.pswp')).not.toBeNull();
+
+        document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
+        await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());
+        wrapper.unmount();
+    });
+
+    it('user hovers the about button for an image without size or media type and sees only known details', async () => {
+        const wrapper = mount(PreviewHost, { attachTo: document.body });
+        const trigger = wrapper.get('button').element;
+
+        await wrapper.vm.open(
+            [
+                {
+                    src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+                    name: 'photo',
+                    fileName: 'photo.webp',
+                },
+            ],
+            0,
+            trigger
+        );
+
+        const infoButton = document.querySelector<HTMLButtonElement>('[data-image-preview-info]')!;
+        infoButton.dispatchEvent(
+            new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' })
+        );
+        await vi.waitFor(
+            () =>
+                expect(document.querySelector('[data-image-preview-info-tooltip]')).not.toBeNull(),
+            { timeout: 1500 }
+        );
+        const tooltip = document.querySelector<HTMLElement>('[data-image-preview-info-tooltip]')!;
+        const labels = Array.from(tooltip.querySelectorAll('dt'), (label) =>
+            label.textContent?.trim()
+        );
+        expect(labels).toEqual([
+            t('imagePreview.resolution'),
+            t('imagePreview.format'),
+            t('imagePreview.aspectRatio'),
+        ]);
+        expect(tooltip.textContent).toContain('1024 × 1024');
+        expect(tooltip.textContent).toContain('WebP');
+        expect(tooltip.textContent).toContain('1:1');
+        expect(tooltip.textContent).not.toContain(t('imagePreview.fileSize'));
+
+        document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
+        await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());
+        wrapper.unmount();
+    });
+
+    it('user sees the selected gallery image details in the about tooltip', async () => {
+        const wrapper = mount(PreviewHost, { attachTo: document.body });
+        const trigger = wrapper.get('button').element;
+        const gallery = [
+            {
+                src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+                name: 'first',
+                fileName: 'first.png',
+                fileSize: 1024,
+                mediaType: 'image/png',
+            },
+            {
+                src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+                name: 'second',
+                fileName: 'second.webp',
+                fileSize: 2048,
+                mediaType: 'image/webp',
+                resolution: '1024 × 1024',
+            },
+        ];
+
+        await wrapper.vm.open(gallery, 1, trigger);
+
+        const infoButton = document.querySelector<HTMLButtonElement>('[data-image-preview-info]')!;
+        expect(infoButton.getAttribute('data-resolution')).toBe('1024 × 1024');
+        infoButton.dispatchEvent(
+            new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' })
+        );
+        await vi.waitFor(
+            () =>
+                expect(document.querySelector('[data-image-preview-info-tooltip]')).not.toBeNull(),
+            { timeout: 1500 }
+        );
+        const tooltip = document.querySelector<HTMLElement>('[data-image-preview-info-tooltip]')!;
+        expect(tooltip.querySelector('[data-image-preview-info-name]')?.textContent?.trim()).toBe(
+            'second.webp'
+        );
+        expect(tooltip.textContent).toContain('2.0 KB');
+        expect(tooltip.textContent).toContain('WebP');
 
         document.querySelector<HTMLButtonElement>('.pswp__button--close')!.click();
         await vi.waitFor(() => expect(document.querySelector('.pswp')).toBeNull());

@@ -7,7 +7,14 @@
     import AttachmentCard from './AttachmentCard.vue';
 
     const props = defineProps<{
-        items: { id: string; name: string; preview?: string; regionStrokes?: RegionStroke[] }[];
+        items: {
+            id: string;
+            name: string;
+            preview?: string;
+            size?: number;
+            mimeType?: string;
+            regionStrokes?: RegionStroke[];
+        }[];
     }>();
     const list = ref<HTMLElement | null>(null);
     const preview = useImagePreview();
@@ -20,6 +27,9 @@
         const images = props.items.map((item, imageIndex) => ({
             src: item.preview ?? '',
             name: item.name,
+            fileName: item.name,
+            ...(item.size !== undefined ? { fileSize: item.size } : {}),
+            ...(item.mimeType ? { mediaType: item.mimeType } : {}),
             element: thumbnails[imageIndex]?.querySelector('img') ?? undefined,
             ...(item.regionStrokes?.length ? { initialStrokes: item.regionStrokes } : {}),
         }));

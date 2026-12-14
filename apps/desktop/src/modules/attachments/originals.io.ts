@@ -109,7 +109,7 @@ export const previewOriginalImage = (
         const original = await originalFile(asset);
         return variant === 'original'
             ? convertFileSrc(original.path)
-            : native.storage.imagePreview(original.hash);
+            : convertFileSrc(await native.storage.imagePreview(original.hash));
     });
 export const readOriginalImage = (asset: ModelAssetReference, signal: AbortSignal) =>
     withStorageActivity(async () => {
@@ -119,6 +119,28 @@ export const readOriginalImage = (asset: ModelAssetReference, signal: AbortSigna
         signal.throwIfAborted();
         validateRaster({ mediaType: asset.mediaType, data });
         return data;
+    });
+/**
+ * Read the cached 512px preview instead of the original bytes. Non-Google
+ * providers replay long image histories through the next user turn; keeping
+ * those replays bounded avoids sending tens of megabytes every turn.
+ */
+export const readBoundedPreviewImage = (asset: ModelAssetReference, signal: AbortSignal) =>
+    withStorageActivity(async () => {
+        const { hash } = await originalFile(asset);
+        signal.throwIfAborted();
+        const path = await native.storage.imagePreview(hash);
+        signal.throwIfAborted();
+        const data = new Uint8Array(await readAttachmentBuffer(path, signal));
+        signal.throwIfAborted();
+        validateRaster({ mediaType: 'image/png', data });
+        return data;
+    });
+export const resolveOriginalImagePath = (asset: ModelAssetReference, signal: AbortSignal) =>
+    withStorageActivity(async () => {
+        const { path } = await originalFile(asset);
+        signal.throwIfAborted();
+        return path;
     });
 export async function saveOriginalImage(asset: ModelAssetReference) {
     await originalFile(asset);

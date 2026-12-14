@@ -1,15 +1,19 @@
 <script setup lang="ts">
-    import { computed, ref } from 'vue';
+    import { computed, onMounted, ref } from 'vue';
 
     import ActionButton from '@/components/ActionButton.vue';
     import AppIcon from '@/components/AppIcon.vue';
     import type { AppIconName } from '@/components/appIconMap';
+    import { Button } from '@/components/ui/button';
     import { CopyButton } from '@/components/ui/copy-button';
     import type { ImageMargins } from '@/components/ui/image-generation/region';
     import type { RegionStroke } from '@/components/ui/image-generation/regionStrokes';
+    import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
     import { MOTION_DURATIONS, MOTION_EASING_CSS } from '@/config/motion';
     import { t } from '@/i18n';
+    import { formatFileSize } from '@/utils/fileSize';
 
+    import { formatAspectRatio, formatImageFormat } from './imageInfo';
     import ImagePreviewRegionEditor, {
         type AnnotationTool,
         type RegionEditMode,
@@ -25,8 +29,13 @@
         /** Opens region editing on the enlarged image. */
         edit?: () => void;
         resolution?: string;
-        /** Current image of the gallery, such as `1 / 4`; omitted for a single image. */
-        position?: string;
+        fileName?: string;
+        fileSize?: number;
+        mediaType?: string;
+        width?: number;
+        height?: number;
+        /** Current image of the gallery; omitted for a single image. */
+        position?: { index: number; total: number };
         /** Whether the enlarged image is currently in region-editing mode. */
         editing?: boolean;
         /** Whether the bottom pill should already show editing tools (e.g. during initial zoom-in). */
@@ -53,13 +62,64 @@
 
     const editor = ref<InstanceType<typeof ImagePreviewRegionEditor>>();
     const surface = ref<HTMLElement>();
+    const portalTarget = ref<HTMLElement>();
+    const infoTooltipOpen = ref(false);
     let previousSurfaceWidth = 0;
     let widthAnimation: Animation | undefined;
 
     const showEditingToolbar = computed(() => Boolean(props.editing || props.toolbarEditing));
-    const hasContent = computed(() =>
-        Boolean(showEditingToolbar.value || props.actions || props.resolution || props.position)
+    const displayName = computed(
+        () =>
+            (props.fileName || props.image?.name || '').trim() ||
+            t('conversation.attachment.unnamedImage')
     );
+    const resolvedResolution = computed(() => {
+        if (props.resolution) return props.resolution;
+        return props.width && props.height ? `${props.width} × ${props.height}` : undefined;
+    });
+    const formatLabel = computed(() => formatImageFormat(props.mediaType, displayName.value));
+    const aspectRatioLabel = computed(() => {
+        if (props.width && props.height) return formatAspectRatio(props.width, props.height);
+        const dimensions = /^(\d+)\s*[×x]\s*(\d+)$/i.exec(props.resolution ?? '');
+        return dimensions
+            ? formatAspectRatio(Number(dimensions[1]), Number(dimensions[2]))
+            : undefined;
+    });
+    const infoRows = computed(() => {
+        const rows: { key: string; label: string; value: string }[] = [];
+        if (resolvedResolution.value) {
+            rows.push({
+                key: 'resolution',
+                label: t('imagePreview.resolution'),
+                value: resolvedResolution.value,
+            });
+        }
+        const fileSize = formatFileSize(props.fileSize);
+        if (fileSize) {
+            rows.push({ key: 'fileSize', label: t('imagePreview.fileSize'), value: fileSize });
+        }
+        if (formatLabel.value) {
+            rows.push({
+                key: 'format',
+                label: t('imagePreview.format'),
+                value: formatLabel.value,
+            });
+        }
+        if (aspectRatioLabel.value) {
+            rows.push({
+                key: 'aspectRatio',
+                label: t('imagePreview.aspectRatio'),
+                value: aspectRatioLabel.value,
+            });
+        }
+        return rows;
+    });
+    const hasToolbar = computed(() =>
+        Boolean(
+            showEditingToolbar.value || props.actions || displayName.value || infoRows.value.length
+        )
+    );
+    const hasContent = computed(() => Boolean(hasToolbar.value || props.position));
 
     const modeItems: ReadonlyArray<{
         value: RegionEditMode;
@@ -108,6 +168,10 @@
         );
     }
 
+    onMounted(() => {
+        portalTarget.value = surface.value?.closest<HTMLElement>('.pswp') ?? undefined;
+    });
+
     function captureSurfaceWidth() {
         previousSurfaceWidth = surface.value?.offsetWidth ?? 0;
     }
@@ -138,6 +202,10 @@
         event.preventDefault();
         emit('cancelEdit');
     }
+
+    function openInfoTooltip() {
+        infoTooltipOpen.value = true;
+    }
 </script>
 
 <template>
@@ -158,10 +226,28 @@
     <div
         v-if="hasContent"
         data-image-preview-toolbar
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-center px-4 pt-16 pb-4"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-4 pt-16 pb-4"
         @keydown.esc="onToolbarEscape"
     >
         <div
+            v-if="position && position.total > 1 && !showEditingToolbar"
+            data-image-preview-position
+            role="img"
+            :aria-label="`${position.index} / ${position.total}`"
+            class="pointer-events-none flex max-w-64 flex-wrap items-center justify-center gap-1"
+        >
+            <span
+                v-for="dot in position.total"
+                :key="dot"
+                data-image-preview-position-dot
+                :data-active="dot === position.index ? '' : undefined"
+                aria-hidden="true"
+                class="size-1 rounded-full transition-colors"
+                :class="dot === position.index ? 'bg-text-inverse' : 'bg-text-inverse/30'"
+            />
+        </div>
+        <div
+            v-if="hasToolbar"
             ref="surface"
             data-image-preview-toolbar-surface
             class="pointer-events-auto flex max-w-full items-center justify-center overflow-hidden rounded-full p-1"
@@ -383,35 +469,58 @@
                             />
                         </div>
                     </template>
-                    <template v-if="resolution">
-                        <span
-                            v-if="actions"
-                            aria-hidden="true"
-                            class="mx-1 h-4 w-px bg-text-inverse/20"
-                        />
-                        <!-- The next divider already provides the gap when a position follows. -->
-                        <span
-                            data-image-preview-resolution
-                            class="font-mono text-caption text-text-inverse/80 tabular-nums"
-                            :class="[actions ? '' : 'pl-2', position ? 'pr-0' : 'pr-2']"
+                    <Tooltip v-model:open="infoTooltipOpen" :disable-closing-trigger="true">
+                        <TooltipTrigger as-child>
+                            <Button
+                                variant="overlay"
+                                size="icon-sm"
+                                data-image-preview-info
+                                :data-resolution="resolvedResolution"
+                                :aria-label="t('imagePreview.info')"
+                                @click.stop="openInfoTooltip"
+                                @pointerdown.stop="openInfoTooltip"
+                                @pointerup.stop
+                            >
+                                <AppIcon name="information-circle" class="size-3.5" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent
+                            side="top"
+                            :to="portalTarget"
+                            class="pointer-events-none w-64 p-3"
+                            data-image-preview-info-tooltip
                         >
-                            {{ resolution }}
-                        </span>
-                    </template>
-                    <template v-if="position">
-                        <span
-                            v-if="actions || resolution"
-                            aria-hidden="true"
-                            class="mx-1 h-4 w-px bg-text-inverse/20"
-                        />
-                        <span
-                            data-image-preview-position
-                            class="font-mono text-caption text-text-inverse/80 tabular-nums"
-                            :class="actions || resolution ? 'pr-2' : 'px-2'"
-                        >
-                            {{ position }}
-                        </span>
-                    </template>
+                            <div class="flex flex-col gap-2">
+                                <p
+                                    class="text-caption leading-4 font-medium break-all text-text-heading"
+                                    data-image-preview-info-name
+                                    data-no-i18n="true"
+                                    translate="no"
+                                >
+                                    {{ displayName }}
+                                </p>
+                                <dl
+                                    v-if="infoRows.length"
+                                    class="hairline-t flex flex-col gap-1 pt-2 text-caption leading-4"
+                                >
+                                    <div
+                                        v-for="row in infoRows"
+                                        :key="row.key"
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="shrink-0 text-text-tertiary">
+                                            {{ row.label }}
+                                        </dt>
+                                        <dd
+                                            class="min-w-0 truncate text-right text-text-heading tabular-nums"
+                                        >
+                                            {{ row.value }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </TooltipContent>
+                    </Tooltip>
                 </div>
             </Transition>
         </div>

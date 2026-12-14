@@ -28,6 +28,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         classifyModels: inputHost.classifyModels?.bind(inputHost),
         createResources: inputHost.createResources.bind(inputHost),
         resolveAssistantImage: inputHost.resolveAssistantImage?.bind(inputHost),
+        resolveAssistantImagePath: inputHost.resolveAssistantImagePath?.bind(inputHost),
         diagnostics: inputHost.diagnostics?.bind(inputHost),
     });
     const connections = new Set<ConfiguredModelConnection>();
@@ -94,6 +95,14 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                                   if (!(await isCurrentBinding()))
                                       throw new ModelConfigurationError('PROVIDER_BINDING_REVOKED');
                                   return host.resolveAssistantImage!(profile, asset, context);
+                              }
+                            : undefined,
+                    resolveAssistantImagePath:
+                        purpose === 'execution' && host.resolveAssistantImagePath
+                            ? async (asset, context) => {
+                                  if (!(await isCurrentBinding()))
+                                      throw new ModelConfigurationError('PROVIDER_BINDING_REVOKED');
+                                  return host.resolveAssistantImagePath!(profile, asset, context);
                               }
                             : undefined,
                     remoteRefs: resources.remoteRefs,

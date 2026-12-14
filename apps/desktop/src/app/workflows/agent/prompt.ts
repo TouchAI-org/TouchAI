@@ -8,10 +8,12 @@ import {
 import { createPromptInputSnapshot } from '@/modules/agent';
 import type {
     InputHistorySnapshot,
+    PersistedImageSettings,
     PromptAssembly,
     PromptFragment,
     PromptFragmentSource,
     PromptSnapshot,
+    StartSessionTaskOptions,
     TaskExecutionMode,
 } from '@/modules/agent/contracts';
 import { type AttachmentIndex, inspectAttachments } from '@/modules/attachments';
@@ -30,6 +32,11 @@ const BACKGROUND_MODE_PROMPT = [
     '除非用户主动取消，或工具审批明确被拒绝，否则应继续完成原始任务。',
 ].join('\n');
 
+export const IMAGE_TO_CHAT_MEMORY = [
+    '上一轮使用的是生图模型。',
+    '当前已切换到对话模型；历史中的生成图片属于前文上下文，不要声称它们是本轮由你生成的。',
+].join('\n');
+
 const PROMPT_SOURCE_ORDER: PromptFragmentSource[] = [
     'override',
     'platform',
@@ -45,6 +52,7 @@ const PROMPT_SOURCE_ORDER: PromptFragmentSource[] = [
 interface ComposePromptSnapshotOptions {
     operation?: 'language' | 'image';
     prompt: string;
+    image?: StartSessionTaskOptions['image'];
     attachments?: AttachmentIndex[];
     inputSnapshot?: InputHistorySnapshot;
     executionMode?: TaskExecutionMode;
@@ -59,6 +67,30 @@ interface ComposePromptSnapshotOptions {
     userAppend?: string[];
     signal?: AbortSignal;
     diagnostics?: { error(message: string, error: unknown): void };
+}
+
+function summarizeImageSettings(
+    image: StartSessionTaskOptions['image'] | undefined,
+    attachments: AttachmentIndex[]
+): PersistedImageSettings | undefined {
+    const region = image?.region;
+    const regionAttachment = region
+        ? attachments.find((attachment) => attachment.id === region.attachmentId)
+        : undefined;
+    return {
+        count: image?.count ?? 1,
+        ...(image?.size ? { size: image.size } : {}),
+        ...(image?.quality ? { quality: image.quality } : {}),
+        ...(regionAttachment && region?.width && region.height
+            ? {
+                  region: {
+                      attachmentOriginPath: regionAttachment.originPath,
+                      width: region.width,
+                      height: region.height,
+                  },
+              }
+            : {}),
+    };
 }
 
 function buildFragments(source: PromptFragmentSource, contents: string[]): PromptFragment[] {
@@ -166,11 +198,17 @@ export async function composePromptSnapshot(
     options.signal?.throwIfAborted();
 
     const inputSnapshot = createPromptInputSnapshot(options.inputSnapshot);
+    const image =
+        options.operation === 'image' || options.image
+            ? summarizeImageSettings(options.image, options.attachments ?? [])
+            : undefined;
     const snapshot = {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
         executionMode: assembly.executionMode,
         modelLanguageContext: assembly.modelLanguageContext,
+        ...(options.operation ? { operation: options.operation } : {}),
+        ...(image ? { image } : {}),
         fragments: assembly.fragments,
         userPrompt: assembly.userPrompt,
         attachments: assembly.attachments,

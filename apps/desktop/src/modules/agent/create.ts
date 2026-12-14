@@ -473,7 +473,7 @@ export function createAgentSessions(input: AgentSessionHost) {
         try {
             projection.bootstrap(
                 history,
-                options.prompt,
+                started.prompt ?? options.prompt,
                 options.attachments,
                 options.inputSnapshot,
                 options.userMessageId

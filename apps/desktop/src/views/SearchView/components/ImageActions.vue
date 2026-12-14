@@ -41,7 +41,7 @@
 </script>
 
 <template>
-    <div data-image-overlay-toolbar class="pointer-events-none absolute inset-0 z-10">
+    <div data-image-overlay-toolbar class="pointer-events-none absolute inset-0 z-10 overflow-clip">
         <div data-image-overlay-scrim="top" class="absolute inset-x-0 top-0 h-12">
             <span
                 v-if="resolution"

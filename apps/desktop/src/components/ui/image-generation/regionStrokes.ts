@@ -2,6 +2,17 @@ import type { RegionStroke, RegionStrokePoint } from '@/app/api/attachments/pres
 
 export type { RegionStroke, RegionStrokePoint };
 
+/** Read pixel dimensions from a PNG header without decoding the image. */
+export function readPngPixelSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+    if (bytes.byteLength < 24) return undefined;
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (!signature.every((value, index) => bytes[index] === value)) return undefined;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint32(16);
+    const height = view.getUint32(20);
+    return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
 export function drawRegionStrokes(
     ctx: CanvasRenderingContext2D,
     strokes: readonly RegionStroke[],

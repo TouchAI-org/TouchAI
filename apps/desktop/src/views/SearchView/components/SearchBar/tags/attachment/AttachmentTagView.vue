@@ -55,6 +55,7 @@
                 {
                     src: props.node.attrs.preview,
                     name: fileName.value,
+                    fileName: fileName.value,
                     element: trigger.querySelector('img') ?? undefined,
                 },
             ],

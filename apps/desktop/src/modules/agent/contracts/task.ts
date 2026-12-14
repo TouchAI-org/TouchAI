@@ -42,7 +42,12 @@ export interface StartSessionTaskOptions {
         size?: `${number}x${number}`;
         quality?: 'low' | 'medium' | 'high';
         /** The mask belongs to one of the image attachments, named by its id. */
-        region?: { attachmentId: string; mask: Uint8Array };
+        region?: {
+            attachmentId: string;
+            mask: Uint8Array;
+            width?: number;
+            height?: number;
+        };
     };
     userMessageId?: string;
     pendingMessageId?: string;
@@ -54,6 +59,18 @@ export interface StartSessionTaskOptions {
     executionMode?: TaskExecutionMode;
     signal?: AbortSignal;
     pendingUserMessages?: PendingUserMessage[];
+}
+
+/** Image request settings that survive a turn and can be replayed on retry. */
+export interface PersistedImageSettings {
+    count?: number;
+    size?: `${number}x${number}`;
+    quality?: 'low' | 'medium' | 'high';
+    region?: {
+        attachmentOriginPath: string;
+        width: number;
+        height: number;
+    };
 }
 
 export type PendingUserMessageDelivery = 'queue' | 'priority';

@@ -440,6 +440,10 @@ export function createSessionHistory(host: SessionHistoryHost) {
     function convertEntriesToSessionHistory(
         entries: PersistedHistoryEntry[],
         inputSnapshotsByMessageId: Map<number, PromptInputSnapshot>,
+        turnSettingsByMessageId: Map<
+            number,
+            { operation?: 'language' | 'image'; image?: UserMessageData['image'] }
+        >,
         turns: SessionTurnHistoryRow[]
     ): SessionHistoryBuildResult {
         const history: SessionMessage[] = [];
@@ -598,6 +602,7 @@ export function createSessionHistory(host: SessionHistoryHost) {
             if (entry.role === 'user') {
                 const promptTurn = turnsByPromptId.get(entry.id);
                 const inputSnapshot = inputSnapshotsByMessageId.get(entry.id);
+                const turnSettings = turnSettingsByMessageId.get(entry.id);
                 const content = getMessageText(entry.parts);
                 const user: UserMessageData = {
                     id: `user-${entry.id}`,
@@ -611,6 +616,8 @@ export function createSessionHistory(host: SessionHistoryHost) {
                         editorDoc: inputSnapshot?.editorDoc,
                         excludeFromHistory: inputSnapshot?.excludeFromHistory,
                     }),
+                    ...(turnSettings?.operation ? { operation: turnSettings.operation } : {}),
+                    ...(turnSettings?.image ? { image: turnSettings.image } : {}),
                     timestamp: parseDbDateTimestamp(entry.created_at),
                 };
                 // A new prompt is authoritative even when two turns share a timestamp.
@@ -716,6 +723,26 @@ export function createSessionHistory(host: SessionHistoryHost) {
         };
     }
 
+    function createDerivedImageErrorMessage(
+        turn: SessionTurnHistoryRow,
+        statusText: string,
+        imageGenerationCount?: number
+    ): SessionMessage {
+        return {
+            id: `turn-image-error-${turn.id}`,
+            role: 'assistant',
+            content: '',
+            parts: [],
+            timestamp: parseDbDateTimestamp(turn.updated_at || turn.created_at),
+            statusText,
+            imageGeneration: 'generating',
+            ...(imageGenerationCount !== undefined ? { imageGenerationCount } : {}),
+            runStartedAt: parseDbDateTimestamp(turn.created_at),
+            runDurationMs: turnDurationMs(turn),
+            runStatus: 'failed',
+        };
+    }
+
     function createDerivedCancelledMessage(turn: SessionTurnHistoryRow): SessionMessage {
         const content = tt('请求已取消');
 
@@ -747,8 +774,12 @@ export function createSessionHistory(host: SessionHistoryHost) {
         });
     }
 
-    function attachStatusText(message: SessionMessage, statusText: string): boolean {
-        if (!hasVisibleAssistantContent(message)) {
+    function attachStatusText(
+        message: SessionMessage,
+        statusText: string,
+        allowEmpty = false
+    ): boolean {
+        if (!allowEmpty && !hasVisibleAssistantContent(message)) {
             return false;
         }
 
@@ -943,7 +974,8 @@ export function createSessionHistory(host: SessionHistoryHost) {
     function injectDerivedRequestStatuses(
         buildResult: SessionHistoryBuildResult,
         turns: SessionTurnHistoryRow[],
-        attempts: SessionTurnAttemptHistoryRow[]
+        attempts: SessionTurnAttemptHistoryRow[],
+        turnImageSettingsById: Map<number, NonNullable<UserMessageData['image']>>
     ): SessionMessage[] {
         const attemptsByTurnId = new Map<number, SessionTurnAttemptHistoryRow[]>();
         for (const attempt of attempts) {
@@ -994,15 +1026,30 @@ export function createSessionHistory(host: SessionHistoryHost) {
                     buildResult.historyIndexByPersistedMessageId
                 );
                 const anchorMessage = buildResult.history[anchorIndex];
-                if (
-                    anchorMessage &&
-                    attachStatusText(
-                        anchorMessage,
-                        tt('请求失败: {error}', {
-                            error: messages.displayError(turn.error_message),
-                        })
-                    )
-                ) {
+                const failureText = tt('请求失败: {error}', {
+                    error: messages.displayError(turn.error_message),
+                });
+                const imageSettings = turnImageSettingsById.get(turn.id);
+                if (imageSettings) {
+                    if (anchorMessage?.role === 'assistant') {
+                        anchorMessage.isStreaming = false;
+                        anchorMessage.imageGeneration = 'generating';
+                        if (imageSettings.count !== undefined) {
+                            anchorMessage.imageGenerationCount = imageSettings.count;
+                        }
+                        anchorMessage.runStatus = 'failed';
+                        attachStatusText(anchorMessage, failureText, true);
+                    } else {
+                        pushAnchoredMessage(
+                            collections,
+                            createDerivedImageErrorMessage(turn, failureText, imageSettings.count),
+                            'after',
+                            anchorIndex
+                        );
+                    }
+                    continue;
+                }
+                if (anchorMessage && attachStatusText(anchorMessage, failureText)) {
                     continue;
                 }
 
@@ -1070,14 +1117,30 @@ export function createSessionHistory(host: SessionHistoryHost) {
     ): Promise<SessionMessage[]> {
         const { messages, turns, attempts, resolveServerName } = options;
         const inputSnapshotsByMessageId = new Map<number, PromptInputSnapshot>();
+        const turnSettingsByMessageId = new Map<
+            number,
+            { operation?: 'language' | 'image'; image?: UserMessageData['image'] }
+        >();
+        const turnImageSettingsById = new Map<number, NonNullable<UserMessageData['image']>>();
         for (const turn of turns) {
             try {
                 const promptSnapshot = JSON.parse(turn.prompt_snapshot_json) as PromptSnapshot;
+                if (promptSnapshot.operation === 'image' || promptSnapshot.image) {
+                    turnImageSettingsById.set(turn.id, promptSnapshot.image ?? {});
+                }
                 if (turn.prompt_message_id !== null) {
                     inputSnapshotsByMessageId.set(turn.prompt_message_id, {
                         ...promptSnapshot.inputSnapshot,
                         skills: getPromptSnapshotInputSkills(promptSnapshot),
                     });
+                    if (promptSnapshot.operation || promptSnapshot.image) {
+                        turnSettingsByMessageId.set(turn.prompt_message_id, {
+                            ...(promptSnapshot.operation
+                                ? { operation: promptSnapshot.operation }
+                                : {}),
+                            ...(promptSnapshot.image ? { image: promptSnapshot.image } : {}),
+                        });
+                    }
                 }
                 for (const [messageId, input] of Object.entries(
                     promptSnapshot.messageInputSnapshots ?? {}
@@ -1106,10 +1169,11 @@ export function createSessionHistory(host: SessionHistoryHost) {
         const buildResult = convertEntriesToSessionHistory(
             await buildPersistedEntries(messages, resolveServerName),
             inputSnapshotsByMessageId,
+            turnSettingsByMessageId,
             turns
         );
         attachTurnRunState(buildResult, turns);
-        return injectDerivedRequestStatuses(buildResult, turns, attempts);
+        return injectDerivedRequestStatuses(buildResult, turns, attempts, turnImageSettingsById);
     }
 
     return Object.freeze({ build: buildSessionHistory });

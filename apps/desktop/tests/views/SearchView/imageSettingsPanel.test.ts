@@ -1,3 +1,4 @@
+import { IMAGE_SIZE_PRESETS } from '@touchai/models/catalog';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
@@ -227,6 +228,54 @@ describe('given the image parameter panel has several rows', () => {
         expect(slot(2, 0)!.attributes('style')).toContain('opacity: 1');
         expect(slot(2, -1)!.attributes('style')).toContain('opacity: 0.62');
         expect(slot(2, -2)!.attributes('style')).toContain('opacity: 0.18');
+    });
+
+    it('user sees every mainstream ratio when the selected model supports custom sizes', () => {
+        wrapper = mount(
+            {
+                components: { ImageSettingsPanel },
+                setup() {
+                    const draft = ref({});
+                    return { controls: { ...controls, customSizes: true }, draft };
+                },
+                template: `
+                    <ImageSettingsPanel
+                        v-model="draft"
+                        :controls="controls"
+                        :max-height="320"
+                    />
+                `,
+            },
+            { attachTo: document.body }
+        );
+
+        const ratioOptions = groups()[0]!.findAll('[role="radio"]');
+        expect(ratioOptions).toHaveLength(IMAGE_SIZE_PRESETS.length + 1);
+        expect(ratioOptions.slice(1).map((option) => option.attributes('aria-label'))).toEqual(
+            IMAGE_SIZE_PRESETS.map(({ label }) => label)
+        );
+    });
+
+    it('user sees ten count choices when the selected model supports a ten-image batch', () => {
+        wrapper = mount(
+            {
+                components: { ImageSettingsPanel },
+                setup() {
+                    const draft = ref({});
+                    return { controls: { ...controls, maxCount: 10 }, draft };
+                },
+                template: `
+                    <ImageSettingsPanel
+                        v-model="draft"
+                        :controls="controls"
+                        :max-height="320"
+                    />
+                `,
+            },
+            { attachTo: document.body }
+        );
+
+        expect(groups()[2]!.findAll('[role="radio"]')).toHaveLength(10);
     });
 
     it('user moves between parameter rows with the up and down keys', async () => {

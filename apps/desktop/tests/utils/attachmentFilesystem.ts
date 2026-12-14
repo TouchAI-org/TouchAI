@@ -93,7 +93,7 @@ export function installAttachmentFilesystem() {
     mockTauriCommand(
         'storage_image_preview',
         (payload: unknown) =>
-            `data:image/png;base64,${(payload as { hash: string }).hash.slice(0, 8)}`
+            `/cache/thumbnails/${(payload as { hash: string }).hash.slice(0, 32)}.png`
     );
     vi.stubGlobal(
         'fetch',

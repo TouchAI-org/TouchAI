@@ -37,7 +37,7 @@ describe('given a generated image in the conversation', () => {
 
         const reopened = mount(GeneratedImage, { ...options(host), props: { asset: first } });
         await flushPromises();
-        expect(reopened.get('img').attributes('src')).toBe('/preview/first.png');
+        expect(reopened.get('img').attributes('src')).toBe('/original/first.png');
         expect(reopened.find('[data-testid="save-original"]').exists()).toBe(false);
         reopened.unmount();
     });
@@ -52,9 +52,9 @@ describe('given a generated image in the conversation', () => {
         await wrapper.setProps({ asset: second });
         expect(image.hasAttribute('src')).toBe(false);
         expect(wrapper.find('img').exists()).toBe(false);
-        pending.resolve('/preview/second.png');
+        pending.resolve('/original/second.png');
         await flushPromises();
-        expect(wrapper.get('img').attributes('src')).toBe('/preview/second.png');
+        expect(wrapper.get('img').attributes('src')).toBe('/original/second.png');
         wrapper.unmount();
     });
 
@@ -67,7 +67,7 @@ describe('given a generated image in the conversation', () => {
         expect(image.element.hasAttribute('src')).toBe(false);
         await wrapper.get(`button[aria-label="${t('common.retry')}"]`).trigger('click');
         await flushPromises();
-        expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
+        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
         wrapper.unmount();
     });
 
@@ -160,7 +160,9 @@ describe('given a generated image in the conversation', () => {
     it('user retries an unavailable original then receives the preview without exposing private path details', async () => {
         setLocale('en-US');
         const host = api();
-        host.preview.mockRejectedValueOnce(new Error('local path'));
+        host.preview
+            .mockRejectedValueOnce(new Error('local path'))
+            .mockRejectedValueOnce(new Error('local path'));
         const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
         await flushPromises();
         expect(
@@ -172,6 +174,52 @@ describe('given a generated image in the conversation', () => {
         await wrapper.get(`button[aria-label="${t('common.retry')}"]`).trigger('click');
         await flushPromises();
         expect(wrapper.text()).not.toContain('local path');
+        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
+        wrapper.unmount();
+    });
+
+    it('user sees a large saved image through the bounded cache instead of the original', async () => {
+        const host = api();
+        const large = { ...first, size: 7 * 1024 * 1024 };
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: large } });
+        await flushPromises();
+        expect(host.preview).toHaveBeenCalledWith(large, 'bounded');
+        expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
+        wrapper.unmount();
+    });
+
+    it('user sees a saved image immediately then receives its cached smaller copy', async () => {
+        const host = api();
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
+        await wrapper.get('img').trigger('load');
+        await flushPromises();
+        expect(host.preview).toHaveBeenLastCalledWith(first, 'bounded');
+        expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
+        wrapper.unmount();
+    });
+
+    it('user keeps the original when its cached smaller copy fails to load', async () => {
+        const host = api();
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        await wrapper.get('img').trigger('load');
+        await flushPromises();
+        expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
+        await wrapper.get('img').trigger('error');
+        await flushPromises();
+        expect(wrapper.get('img').attributes('src')).toBe('/original/first.png');
+        wrapper.unmount();
+    });
+
+    it('user still sees an image when its preferred source is unavailable', async () => {
+        const host = api();
+        host.preview.mockRejectedValueOnce(new Error('source unavailable'));
+        const wrapper = mount(GeneratedImage, { ...options(host), props: { asset: first } });
+        await flushPromises();
+        expect(host.preview).toHaveBeenNthCalledWith(1, first, 'original');
+        expect(host.preview).toHaveBeenNthCalledWith(2, first, 'bounded');
         expect(wrapper.get('img').attributes('src')).toBe('/preview/first.png');
         wrapper.unmount();
     });

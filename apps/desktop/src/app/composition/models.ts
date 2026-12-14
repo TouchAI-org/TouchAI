@@ -14,7 +14,8 @@ import { createProviderRegistry } from './providers';
 
 export function assembleModels(
     userAgent = APP_USER_AGENT,
-    resolveAssistantImage?: ModelsModuleHost['resolveAssistantImage']
+    resolveAssistantImage?: ModelsModuleHost['resolveAssistantImage'],
+    resolveAssistantImagePath?: ModelsModuleHost['resolveAssistantImagePath']
 ) {
     const registry = createProviderRegistry();
     const fetch = createTauriFetch(userAgent);
@@ -26,6 +27,7 @@ export function assembleModels(
         createProvider: registry.createConnection,
         fetch,
         resolveAssistantImage,
+        resolveAssistantImagePath,
         readConnectionState,
         classifyModels: metadata.classify,
         createResources: (options) =>

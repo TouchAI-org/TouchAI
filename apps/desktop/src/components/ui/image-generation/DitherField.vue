@@ -72,7 +72,7 @@
         let weight = 0;
         for (let octave = 0; octave < 4; octave++) {
             total +=
-                noise(x + time * 0.11 * (octave + 1), y - time * 0.07, seed + octave * 1013) *
+                noise(x + time * 0.2 * (octave + 1), y - time * 0.12, seed + octave * 1013) *
                 amplitude;
             weight += amplitude;
             x *= 2;
@@ -150,8 +150,10 @@
                 const wave = 0.5 + 0.5 * Math.sin((radius * 5.2 * Math.PI) / 2 - 2.6 * time);
                 return smoothstep(0.15, 0.85, mix(n, wave, 0.6) * (0.55 + 0.6 * n));
             }
-            case 'fbm-breath':
-                return smoothstep(0.28, 0.74, n);
+            case 'fbm-breath': {
+                const breath = 0.82 + 0.18 * Math.sin(time * 1.7 + n * 4.5);
+                return clamp(smoothstep(0.28, 0.74, n) * breath);
+            }
             case 'double-helix': {
                 const unit = height / 306;
                 const phase = x / 44 - 1.8 * time;
@@ -160,7 +162,9 @@
                 const upperY = height / 2 + upper;
                 const lowerY = height / 2 + lower;
                 const distance = Math.min(Math.abs(y - upperY), Math.abs(y - lowerY));
-                const strand = Math.exp(-0.5 * (distance / (10 * unit)) ** 2);
+                const strand = Math.exp(
+                    -0.5 * (distance / Math.max(10 * unit, profile.pitch * 0.8)) ** 2
+                );
                 const betweenStrands =
                     y >= Math.min(upperY, lowerY) && y <= Math.max(upperY, lowerY);
                 const basePair = column % 2 === 0 && betweenStrands ? 0.72 : 0;
@@ -211,7 +215,7 @@
             case 'light-band': {
                 const progress = mod(time / 3.3, 1);
                 const band = 1 - smoothstep(0.08, 0.24, Math.abs((qx + qy + 1.5) / 3 - progress));
-                return clamp(n * 0.5 + band * 0.5);
+                return smoothstep(0.12, 0.82, n * 0.42 + band * 0.58);
             }
             case 'snowflakes': {
                 let flake = 0;
@@ -240,7 +244,7 @@
                 const snowY = mod(hash(column, row, seed + 311) * height + time * 42, height);
                 const snowDistance = Math.hypot(x - snowX, y - snowY);
                 const dust = (1 - smoothstep(0, profile.pitch * 0.2, snowDistance)) * 0.48;
-                return clamp(Math.max(n * 0.12, flake, dust));
+                return clamp(Math.max(n * 0.16, flake, dust));
             }
         }
     }
@@ -268,8 +272,8 @@
             const fadeIn = reduce ? 1 : smoothstep(0, 500, elapsed);
             context.clearRect(0, 0, width, height);
             const pitch = profile.pitch;
-            const columns = Math.ceil(width / pitch) + 1;
-            const rows = Math.ceil(height / pitch) + 1;
+            const columns = Math.max(1, Math.floor(width / pitch));
+            const rows = Math.max(1, Math.floor(height / pitch));
             const offsetX = (width - (columns - 1) * pitch) / 2;
             const offsetY = (height - (rows - 1) * pitch) / 2;
             const pointerRadius = Math.min(width, height) * 0.38;
@@ -289,6 +293,14 @@
                         time,
                         profile
                     );
+                    value = clamp(0.5 + (value - 0.5) * 1.7);
+                    const distanceFromCenter = Math.hypot(
+                        anchorX - width / 2,
+                        anchorY - height / 2
+                    );
+                    const wave = Math.sin(time * 2.1 - distanceFromCenter * 0.03);
+                    const pulse = 0.5 + 0.5 * wave;
+                    value = Math.max(value, 0.05 + 0.05 * pulse);
                     if (interactive && pointer.inside && pointerRadius > 0) {
                         const distance = Math.hypot(anchorX - pointer.x, anchorY - pointer.y);
                         const proximity = Math.max(0, 1 - distance / pointerRadius);
@@ -300,9 +312,10 @@
                         width - anchorX,
                         height - anchorY
                     );
-                    const vignette = 0.45 + 0.55 * smoothstep(8, 72, edgeDistance);
-                    const dotRadius = mix(0.55, pitch * profile.dotSize, value);
-                    context.globalAlpha = fadeIn * (0.1 + 0.9 * value) * vignette;
+                    const vignette = 0.65 + 0.35 * smoothstep(8, 72, edgeDistance);
+                    const breath = 0.9 + 0.1 * wave;
+                    const dotRadius = mix(0.85, pitch * profile.dotSize, value) * breath;
+                    context.globalAlpha = fadeIn * (0.12 + 0.88 * value) * vignette;
                     context.beginPath();
                     context.arc(anchorX, anchorY, dotRadius, 0, Math.PI * 2);
                     context.fill();

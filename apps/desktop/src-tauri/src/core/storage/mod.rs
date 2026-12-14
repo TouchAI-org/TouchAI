@@ -18,7 +18,7 @@ pub use progress::{StorageScanObserver, StorageScanProgress};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    io::Read,
+    io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -318,6 +318,63 @@ fn path_key(path: &Path) -> String {
     }
 }
 
+fn preview_path(cache: &Path, hash: &str) -> Result<PathBuf, String> {
+    if !files::is_hash(hash, 64) {
+        return Err("storage_invalid_path".into());
+    }
+    Ok(cache
+        .join("thumbnails")
+        .join(format!("{}.png", &hash[..32])))
+}
+
+fn cached_preview(path: &Path) -> Result<bool, String> {
+    files::validate_path(path)?;
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => Ok(metadata.is_file() && metadata.len() > 0),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(_) => Err("storage_io_failed".into()),
+    }
+}
+
+fn write_preview(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or("storage_invalid_path")?;
+    files::validate_path(path)?;
+    fs::create_dir_all(parent).map_err(|_| "storage_io_failed")?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix("preview-")
+        .tempfile_in(parent)
+        .map_err(|_| "storage_io_failed")?;
+    temporary
+        .write_all(bytes)
+        .map_err(|_| "storage_io_failed")?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(|_| "storage_io_failed")?;
+    match temporary.persist_noclobber(path) {
+        Ok(_) => Ok(()),
+        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(_) => Err("storage_io_failed".into()),
+    }
+}
+
+fn read_original_image(cache: &Path, hash: &str) -> Result<Vec<u8>, String> {
+    let path = files::attachment_path(cache, "image", hash)?;
+    let input = files::open_owned(cache, &path)?;
+    let mut bytes = Vec::new();
+    input
+        .take(MAX_ATTACHMENT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "storage_io_failed".to_string())?;
+    if bytes.len() > MAX_ATTACHMENT_BYTES {
+        return Err("storage_payload_too_large".into());
+    }
+    if files::hex_digest(&Sha256::digest(&bytes)) != hash {
+        return Err("storage_corrupt_attachment".into());
+    }
+    Ok(bytes)
+}
+
 impl StorageRuntime {
     pub fn new(database: DatabaseRuntime, cache: PathBuf) -> Self {
         Self {
@@ -344,8 +401,32 @@ impl StorageRuntime {
     }
 
     pub async fn image_preview(&self, hash: &str) -> Result<String, String> {
-        self.with_original_image(hash, preview::image_preview_data_url)
+        let cache = self.physical_cache_root().await?;
+        let target = preview_path(&cache, hash)?;
+        let check = target.clone();
+        if tokio::task::spawn_blocking(move || cached_preview(&check))
             .await
+            .map_err(|_| "storage_io_failed".to_string())??
+        {
+            return Ok(target.to_string_lossy().into_owned());
+        }
+        let hash = hash.to_owned();
+        let _permit = self
+            .preview_workers
+            .acquire()
+            .await
+            .map_err(|_| "storage_io_failed".to_string())?;
+        tokio::task::spawn_blocking(move || {
+            if cached_preview(&target)? {
+                return Ok(target.to_string_lossy().into_owned());
+            }
+            let bytes = read_original_image(&cache, &hash)?;
+            let encoded = preview::image_preview_png(&bytes)?;
+            write_preview(&target, &encoded)?;
+            Ok(target.to_string_lossy().into_owned())
+        })
+        .await
+        .map_err(|_| "storage_io_failed".to_string())?
     }
 
     pub async fn copy_original_image(
@@ -375,19 +456,7 @@ impl StorageRuntime {
             .await
             .map_err(|_| "storage_io_failed".to_string())?;
         tokio::task::spawn_blocking(move || {
-            let path = files::attachment_path(&cache, "image", &hash)?;
-            let input = files::open_owned(&cache, &path)?;
-            let mut bytes = Vec::new();
-            input
-                .take(MAX_ATTACHMENT_BYTES as u64 + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|_| "storage_io_failed".to_string())?;
-            if bytes.len() > MAX_ATTACHMENT_BYTES {
-                return Err("storage_payload_too_large".into());
-            }
-            if files::hex_digest(&Sha256::digest(&bytes)) != hash {
-                return Err("storage_corrupt_attachment".into());
-            }
+            let bytes = read_original_image(&cache, &hash)?;
             use_bytes(&bytes)
         })
         .await
@@ -1143,6 +1212,7 @@ impl StorageRuntime {
             (cache.join("originals"), StorageCategory::Attachments),
             (cache.join("clipboard"), StorageCategory::Clipboard),
             (cache.join("icons"), StorageCategory::Thumbnails),
+            (cache.join("thumbnails"), StorageCategory::Thumbnails),
             (cache.join("temporary"), StorageCategory::Temporary),
             (
                 cache.join("computer-use-trajectories"),

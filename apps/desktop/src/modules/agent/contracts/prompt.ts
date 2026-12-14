@@ -1,5 +1,5 @@
 import type { InputHistorySnapshot } from './history';
-import type { TaskExecutionMode } from './task';
+import type { PersistedImageSettings, TaskExecutionMode } from './task';
 
 export type PromptFragmentSource =
     | 'override'
@@ -57,6 +57,8 @@ export interface PromptSnapshot extends PromptAssembly {
     id: string;
     createdAt: string;
     systemPrompt: string;
+    operation?: 'language' | 'image';
+    image?: PersistedImageSettings;
     inputSnapshot?: PromptInputSnapshot;
     messageInputSnapshots?: Record<string, PromptInputSnapshot>;
 }

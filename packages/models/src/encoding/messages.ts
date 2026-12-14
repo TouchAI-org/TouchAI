@@ -372,11 +372,51 @@ type AssistantMappedPart =
     | { type: 'reasoning'; text: string; providerOptions?: Record<string, JsonObject> };
 
 const ASSISTANT_IMAGE_NOTICE = '[Previous assistant image]';
+const MAX_INLINE_HISTORICAL_IMAGES = 16;
+const MAX_INLINE_CURRENT_IMAGES = 32;
+type TransferredAssistantPart = FilePart | { type: 'text'; text: string };
+
+function historicalImageNotice(name: string, mediaType: string, path: string): string {
+    return `[Historical generated image not inlined: ${name} (${mediaType}). Local path: ${path}. Use the Read tool with this path when the content is needed.]`;
+}
+
+/**
+ * Keep the newest image batch whole, then cap older history to a small
+ * number of inline previews. Older images travel as local paths so the
+ * model can read them on demand instead of resending tens of megabytes.
+ */
+function selectInlineAssistantImages(messages: AiMessage[]): ReadonlySet<string> {
+    const keys: string[] = [];
+    let lastBatch: string[] = [];
+    for (const message of messages) {
+        if (message.role !== 'assistant' || !Array.isArray(message.content)) continue;
+        const batch: string[] = [];
+        for (const part of message.content) {
+            if (part.type === 'asset' && part.asset.mediaType.startsWith('image/')) {
+                batch.push(part.asset.key);
+            }
+        }
+        if (batch.length > 0) {
+            keys.push(...batch);
+            lastBatch = batch;
+        }
+    }
+    if (keys.length === 0) return new Set();
+    const inlineCount = Math.min(
+        keys.length,
+        Math.max(
+            MAX_INLINE_HISTORICAL_IMAGES,
+            Math.min(lastBatch.length, MAX_INLINE_CURRENT_IMAGES)
+        )
+    );
+    return new Set(keys.slice(-inlineCount));
+}
 
 async function mapAssistantContentParts(
     content: AiMessage['content'],
     context: ProviderAttachmentRequestContext | undefined,
-    transferredImages: FilePart[]
+    inlineImageKeys: ReadonlySet<string>,
+    transferred: TransferredAssistantPart[]
 ): Promise<AssistantMappedPart[]> {
     if (!Array.isArray(content)) {
         return content ? [{ type: 'text', text: content }] : [];
@@ -388,17 +428,30 @@ async function mapAssistantContentParts(
         if (part.type === 'asset') {
             if (!context?.host.resolveAssistantImage || !part.asset.mediaType.startsWith('image/'))
                 continue;
+            if (context.driver !== 'google' && !inlineImageKeys.has(part.asset.key)) {
+                const path = await context.host.resolveAssistantImagePath?.(part.asset, {
+                    signal: context.signal,
+                });
+                context.signal.throwIfAborted();
+                if (path) {
+                    transferred.push({
+                        type: 'text',
+                        text: historicalImageNotice(part.asset.name, part.asset.mediaType, path),
+                    });
+                    continue;
+                }
+            }
             context.signal.throwIfAborted();
-            const data = await context.host.resolveAssistantImage(part.asset, {
+            const image = await context.host.resolveAssistantImage(part.asset, {
                 model: context.modelId,
                 signal: context.signal,
             });
             context.signal.throwIfAborted();
-            if (!data.byteLength) continue;
+            if (!image.data.byteLength) continue;
             const file: FilePart = {
                 type: 'file',
-                mediaType: part.asset.mediaType,
-                data,
+                mediaType: image.mediaType,
+                data: image.data,
                 providerOptions: part.providerOptions,
             };
             if (context.driver === 'google') {
@@ -407,7 +460,7 @@ async function mapAssistantContentParts(
                 // OpenAI-compatible providers do not accept assistant image parts.
                 // Carry the image into the next user turn so the model can still
                 // answer questions about the generated result.
-                transferredImages.push(file);
+                transferred.push(file);
             }
             continue;
         }
@@ -438,10 +491,13 @@ async function mapAssistantContentParts(
     return parts;
 }
 
-function attachTransferredImages(content: UserContent, images: FilePart[]): UserContent {
-    if (!images.length) return content;
+function attachTransferredImages(
+    content: UserContent,
+    transferred: TransferredAssistantPart[]
+): UserContent {
+    if (!transferred.length) return content;
     const parts: UserContent = Array.isArray(content) ? content : [{ type: 'text', text: content }];
-    return [{ type: 'text', text: ASSISTANT_IMAGE_NOTICE }, ...images.splice(0), ...parts];
+    return [{ type: 'text', text: ASSISTANT_IMAGE_NOTICE }, ...transferred.splice(0), ...parts];
 }
 
 function buildToolResultHoistNotice(message: Pick<AiMessage, 'name' | 'tool_call_id'>): string {
@@ -614,8 +670,9 @@ export async function buildModelMessages(
 ): Promise<BuildModelMessagesResult> {
     const mappedMessages: ModelMessage[] = [];
     const pendingHoistedToolAttachmentMessages: ModelMessage[] = [];
-    const transferredImages: FilePart[] = [];
+    const transferredImages: TransferredAssistantPart[] = [];
     const manifestEntries: MediaTransportObservation[] = [];
+    const inlineImageKeys = selectInlineAssistantImages(options.messages);
     const deliveryPlan = planAttachmentDeliveryForMessages({
         messages: options.messages,
         providerDriver: options.providerDriver,
@@ -693,6 +750,7 @@ export async function buildModelMessages(
         const contentParts = await mapAssistantContentParts(
             message.content,
             options.attachmentContext,
+            inlineImageKeys,
             transferredImages
         );
         const toolCallParts: ToolCallPart[] =

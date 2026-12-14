@@ -759,7 +759,7 @@ describe('user invokes a typed model operation', () => {
                 resolveAssistantImage: async (reference, { model }) => {
                     expect(reference).toEqual(asset);
                     expect(model).toBe('gemini');
-                    return new Uint8Array([1, 2, 3]);
+                    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' };
                 },
             }
         );
@@ -802,7 +802,7 @@ describe('user invokes a typed model operation', () => {
         expect(sent[0]).not.toContain('private-key');
     });
 
-    it('user replays a historical assistant image through the next user turn for a non-Google model', async () => {
+    it('user replays a historical assistant image as a normalized preview through the next user turn for a non-Google model', async () => {
         const sent: string[] = [];
         const provider = new OpenAIProviderAdapter(
             { apiEndpoint: 'https://fixture.invalid' },
@@ -811,7 +811,10 @@ describe('user invokes a typed model operation', () => {
                     sent.push(String(init?.body));
                     return new Response('rejected', { status: 400 });
                 }),
-                resolveAssistantImage: async () => new Uint8Array([1, 2, 3]),
+                resolveAssistantImage: async () => ({
+                    data: new Uint8Array([1, 2, 3]),
+                    mediaType: 'image/png',
+                }),
             }
         );
         await expect(
@@ -825,8 +828,8 @@ describe('user invokes a typed model operation', () => {
                                 type: 'asset',
                                 asset: {
                                     key: 'key',
-                                    name: 'image',
-                                    mediaType: 'image/png',
+                                    name: 'image.jpg',
+                                    mediaType: 'image/jpeg',
                                     size: 3,
                                 },
                             },
@@ -840,6 +843,57 @@ describe('user invokes a typed model operation', () => {
         expect(sent[0]).toContain('data:image/png;base64,AQID');
         expect(sent[0]).toContain('what is in the image?');
         expect(sent[0]).toContain('[Previous assistant image]');
+    });
+
+    it('user keeps recent historical images inline and sends older ones as Read paths', async () => {
+        const sent: string[] = [];
+        const paths: string[] = [];
+        let inlineCalls = 0;
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            {
+                ...host(async (_url, init) => {
+                    sent.push(String(init?.body));
+                    return new Response('rejected', { status: 400 });
+                }),
+                resolveAssistantImage: async () => {
+                    inlineCalls++;
+                    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' };
+                },
+                resolveAssistantImagePath: async (asset) => {
+                    paths.push(asset.key);
+                    return `/tmp/${asset.name}`;
+                },
+            }
+        );
+        const messages = Array.from({ length: 17 }, (_, index) => ({
+            role: 'assistant' as const,
+            content: [
+                {
+                    type: 'asset' as const,
+                    asset: {
+                        key: `key-${index}`,
+                        name: `image-${index}.png`,
+                        mediaType: 'image/png',
+                        size: 3,
+                    },
+                },
+                { type: 'text' as const, text: `draft ${index}` },
+            ],
+        }));
+        await expect(
+            provider.request({
+                model: 'model',
+                messages: [...messages, { role: 'user', content: 'what did I generate?' }],
+            })
+        ).rejects.toThrow();
+
+        expect(inlineCalls).toBe(16);
+        expect(paths).toEqual(['key-0']);
+        expect(sent[0]).toContain(
+            '[Historical generated image not inlined: image-0.png (image/png). Local path: /tmp/image-0.png.'
+        );
+        expect(sent[0]?.match(/data:image\/png;base64,AQID/g)).toHaveLength(16);
     });
 
     it('user receives native image bytes and a replay signature between streamed Gemini text parts', async () => {

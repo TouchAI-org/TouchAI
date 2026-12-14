@@ -218,7 +218,7 @@ describe('given the production main window owns remote model operations', () => 
         const result = await operations.image({ prompt: 'One pixel' });
         const asset = result.images[0]!;
         const bounded = await operations.preview(asset);
-        expect(bounded).toMatch(/^data:image\/png;base64,/);
+        expect(bounded).toMatch(/^asset:\/\/\/cache\/thumbnails\/[0-9a-f]{32}\.png$/);
         const original = await operations.preview(asset, 'original');
         expect(original).toMatch(/^asset:/);
         expect(new Uint8Array(await (await fetch(original)).arrayBuffer())).toEqual(bytes);
@@ -234,7 +234,7 @@ describe('given the production main window owns remote model operations', () => 
     it('user receives text and an image in order and can continue a reloaded Google conversation with its original signature', async () => {
         mockWindows('main');
         fixture.database.exec(
-            "UPDATE providers SET driver='google',api_endpoint='https://gemini.invalid' WHERE id=1; UPDATE models SET model_id='gemini-2.5-flash',attachment=1 WHERE id=1"
+            'UPDATE providers SET driver=\'google\',api_endpoint=\'https://gemini.invalid\' WHERE id=1; UPDATE models SET model_id=\'gemini-2.5-flash\',attachment=1,modalities=\'{"input":["text","image"],"output":["text"]}\' WHERE id=1'
         );
         network.replies.push(
             googleReply([

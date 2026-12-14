@@ -19,10 +19,18 @@ import { withEmbeddingIndexes } from './operations';
 export function openAIImageCapabilities(model: string) {
     const capability = openaiModelCapabilities(model)?.endpoints.image?.capabilities;
     if (!capability) return undefined;
+    const sizes = capability.sizes;
     return {
         fileInput: capability.fileInput === true,
         maskInput: capability.maskInput === true,
         maxImagesPerCall: capability.maxImagesPerCall,
+        sizes: Array.isArray(sizes) ? [...sizes] : undefined,
+        customSizes:
+            !Array.isArray(sizes) &&
+            typeof sizes === 'object' &&
+            sizes !== null &&
+            'description' in sizes &&
+            String(sizes.description).includes('custom'),
     };
 }
 

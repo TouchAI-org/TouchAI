@@ -180,7 +180,7 @@ describe('given the ordinary composer can select an image model', () => {
         await vi.waitFor(() => expect(heightLimit()).toMatchObject({ size: { maxHeight: 60 } }));
     });
 
-    it('user sees the image parameters above the composer while no conversation is open', async () => {
+    it('user sees the image parameters below the composer while no conversation is open', async () => {
         await openComposer();
         await chooseImageModel();
         await typeDraft('Draw a kitten');
@@ -193,10 +193,16 @@ describe('given the ordinary composer can select an image model', () => {
         expect(card.classes()).toContain('search-view-container');
         expect(card.classes()).toContain('search-surface-elevated');
         expect(composer.classes()).not.toContain('search-view-composer-surface');
-        expect(overlay.attributes('data-placement')).toBe('above');
-        expect(panel.classes()).toContain('composer-panel');
+        expect(overlay.attributes('data-placement')).toBe('below');
+        expect(
+            composer.element.compareDocumentPosition(overlay.element) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(panel.classes()).not.toContain('composer-panel');
+        expect(panel.classes()).toContain('flex-1');
         expect(panel.classes()).not.toContain('mt-1.5');
-        expect(panel.find('[data-slot="result-panel-footer"]').exists()).toBe(false);
+        expect(panel.find('[data-slot="result-panel-footer"]').exists()).toBe(true);
+        expect(wrapper.get('[data-slot="result-item"]').classes()).toContain('h-12');
     });
 
     it('user enters the parameters with Tab and returns to the same prompt with Escape', async () => {
@@ -348,7 +354,16 @@ describe('given the ordinary composer can select an image model', () => {
         expect(wrapper.get('[data-testid="search-view-card"]').classes()).toContain(
             'search-surface-elevated'
         );
+        expect(wrapper.get('[data-image-settings-overlay]').attributes('data-placement')).toBe(
+            'above'
+        );
         expect(wrapper.get('[data-testid="result-panel"]').classes()).toContain('composer-panel');
+        expect(
+            wrapper
+                .get('[data-testid="result-panel"]')
+                .find('[data-slot="result-panel-footer"]')
+                .exists()
+        ).toBe(false);
     });
 
     it('user submits the prompt and chosen count with plain Enter from the editor', async () => {
@@ -360,11 +375,16 @@ describe('given the ordinary composer can select an image model', () => {
 
         await press(editor.element, 'Enter');
 
-        await vi.waitFor(() =>
+        await vi.waitFor(() => {
             expect(network.requests).toEqual([
-                expect.objectContaining({ model: imageModel, prompt: 'Draw a kitten', n: 2 }),
-            ])
-        );
+                expect.objectContaining({ model: imageModel, n: 2 }),
+            ]);
+            expect(network.requests[0]?.prompt).toBe('Draw a kitten');
+            expect(network.requests[0]?.prompt).not.toContain('[Image settings');
+            expect(wrapper.get('[data-testid="user-message-bubble"]').text()).toContain(
+                '比例自动，质量自动，数量2张。'
+            );
+        });
     });
 
     it('user keeps Chinese composition in the editor when pressing Tab, Escape or Enter during composition', async () => {

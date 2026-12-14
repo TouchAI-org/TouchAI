@@ -2,7 +2,6 @@
 
 use std::io::Cursor;
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 
 const PREVIEW_MAX_EDGE: u32 = 512;
@@ -26,7 +25,7 @@ pub(super) fn decode_original(bytes: &[u8]) -> Result<DynamicImage, String> {
         .map_err(|_| "storage_io_failed".to_string())
 }
 
-pub(super) fn image_preview_data_url(bytes: &[u8]) -> Result<String, String> {
+pub(super) fn image_preview_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let image = decode_original(bytes)?;
     let preview = if image.width().max(image.height()) > PREVIEW_MAX_EDGE {
         image.thumbnail(PREVIEW_MAX_EDGE, PREVIEW_MAX_EDGE)
@@ -38,10 +37,7 @@ pub(super) fn image_preview_data_url(bytes: &[u8]) -> Result<String, String> {
     preview
         .write_to(&mut Cursor::new(&mut encoded), ImageFormat::Png)
         .map_err(|_| "storage_io_failed".to_string())?;
-    Ok(format!(
-        "data:image/png;base64,{}",
-        STANDARD.encode(encoded)
-    ))
+    Ok(encoded)
 }
 
 fn image_reader(bytes: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>, String> {
@@ -72,29 +68,28 @@ mod tests {
         encoded
     }
 
-    fn decode_data_url(data_url: &str) -> DynamicImage {
-        let (_, encoded) = data_url.split_once(',').expect("data URL");
-        image::load_from_memory(&STANDARD.decode(encoded).expect("base64 image")).expect("image")
+    fn decode_preview(bytes: &[u8]) -> DynamicImage {
+        image::load_from_memory(bytes).expect("preview image")
     }
 
     #[test]
     fn user_given_a_large_generated_image_when_previewing_then_gets_a_bounded_image() {
-        let preview = image_preview_data_url(&png(2048, 1024)).expect("preview");
-        let decoded = decode_data_url(&preview);
+        let preview = image_preview_png(&png(2048, 1024)).expect("preview");
+        let decoded = decode_preview(&preview);
         assert_eq!((decoded.width(), decoded.height()), (512, 256));
     }
 
     #[test]
     fn user_given_a_small_generated_image_when_previewing_then_keeps_its_dimensions() {
-        let preview = image_preview_data_url(&png(100, 50)).expect("preview");
-        let decoded = decode_data_url(&preview);
+        let preview = image_preview_png(&png(100, 50)).expect("preview");
+        let decoded = decode_preview(&preview);
         assert_eq!((decoded.width(), decoded.height()), (100, 50));
     }
 
     #[test]
     fn user_given_corrupt_image_bytes_when_previewing_then_gets_an_error() {
         assert_eq!(
-            image_preview_data_url(b"not an image"),
+            image_preview_png(b"not an image"),
             Err("storage_io_failed".into())
         );
     }

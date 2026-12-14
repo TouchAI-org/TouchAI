@@ -18,7 +18,11 @@ import { createCorePersistenceAdapter } from '@/adapters/agent/persistence';
 import { createCoreToolsAdapter } from '@/adapters/agent/tools';
 import type { PrivacyApi } from '@/app/api/privacy';
 import type { PersistenceProjector } from '@/modules/agent';
-import { createSessionReadModel, summarizePromptSnapshot } from '@/modules/agent';
+import {
+    createSessionReadModel,
+    readLatestTurnOperation,
+    summarizePromptSnapshot,
+} from '@/modules/agent';
 import type {
     AgentPendingDelivery,
     AgentPresentationChunk,
@@ -37,6 +41,7 @@ import type { PrivacyRestoredSpan } from '@/modules/privacy/public';
 import type { ToolEvent, ToolModelReference, ToolsModule } from '@/modules/tools';
 import { createPublicWidgetStream, createToolAudit, createWidgetDrafts } from '@/modules/tools';
 import { awaitAbortable } from '@/utils/abort';
+import { withImageSettingsPrompt, withoutImageSettingsPrompt } from '@/utils/imagePrompt';
 import { collapseWhitespace, truncateText } from '@/utils/text';
 
 import { assistantProviderOptions, publishAssistantImage } from './assistantMedia';
@@ -50,7 +55,7 @@ import {
 } from './pending';
 import { createTaskPersistence } from './persistence';
 import { createDesktopPrivacyStream } from './privacy';
-import { composePromptSnapshot } from './prompt';
+import { composePromptSnapshot, IMAGE_TO_CHAT_MEMORY } from './prompt';
 import { buildPromptTransportMessages } from './transport';
 
 export interface MainTaskObservations {
@@ -297,6 +302,12 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 let messages: AgentPreparedTurn['messages'] = [];
                 if (!record) {
                     if (!options) throw new Error('AGENT_REQUEST_NOT_FOUND');
+                    const userPrompt = image
+                        ? withImageSettingsPrompt(options.prompt, options.image ?? {})
+                        : options.prompt;
+                    const apiPrompt = image
+                        ? withoutImageSettingsPrompt(options.prompt, options.image ?? {})
+                        : options.prompt;
                     const attachments = options.attachments ?? [];
                     if (
                         (!image && options.image) ||
@@ -347,12 +358,20 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                         );
                     }
                     scope.signal.throwIfAborted();
+                    const previousOperation =
+                        !image && options.sessionId
+                            ? await readLatestTurnOperation(options.sessionId)
+                            : undefined;
+                    scope.signal.throwIfAborted();
                     const liveSnapshot = await composePromptSnapshot({
                         operation: configured.capabilities.operation,
-                        prompt: options.prompt,
+                        prompt: userPrompt,
+                        image: options.image,
                         attachments,
                         inputSnapshot: options.inputSnapshot,
                         executionMode: options.executionMode ?? 'foreground',
+                        sessionMemory:
+                            previousOperation === 'image' ? [IMAGE_TO_CHAT_MEMORY] : undefined,
                         signal: scope.signal,
                         diagnostics,
                     });
@@ -372,7 +391,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                         messages = messageAdapter.toCore(desktopMessages);
                         const executed = new Set<string>();
                         const projector = createTaskPersistence({
-                            prompt: options.prompt,
+                            prompt: userPrompt,
                             pendingMessageId: options.pendingMessageId,
                             attachments,
                             model: {
@@ -387,8 +406,10 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                             executionMode: options.executionMode ?? 'foreground',
                             promptSnapshot: snapshot,
                             maxRetries: 5,
-                            buildSessionTitle: (prompt) => {
-                                const normalized = collapseWhitespace(prompt);
+                            buildSessionTitle: () => {
+                                const normalized = collapseWhitespace(
+                                    options.inputSnapshot?.text ?? options.prompt
+                                );
                                 return normalized
                                     ? truncateText(normalized, 40)
                                     : sessions.messages.tt('新会话');
@@ -408,7 +429,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                             ...(image
                                 ? {
                                       imageInput: {
-                                          prompt: options.prompt,
+                                          prompt: apiPrompt,
                                           image: options.image,
                                           attachments,
                                       },
@@ -754,7 +775,9 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 },
             });
             return {
-                prompt: options.prompt,
+                prompt: options.image
+                    ? withImageSettingsPrompt(options.prompt, options.image)
+                    : options.prompt,
                 requestKey,
                 signal: options.signal,
                 mode: options.executionMode,

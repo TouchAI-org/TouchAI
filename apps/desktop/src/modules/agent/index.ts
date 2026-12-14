@@ -9,6 +9,7 @@ export {
     createSession,
     dismissSessionTerminalStatus,
     listSessions,
+    readLatestTurnOperation,
     readSessionHistoryData,
 } from './history/session.io';
 export { createHistoryMaintenance } from './maintenance.io';

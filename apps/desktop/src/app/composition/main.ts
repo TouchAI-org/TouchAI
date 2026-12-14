@@ -6,7 +6,10 @@ import type { ModelOperationsApi } from '@/app/api/models/operations';
 import type { PrivacyApi } from '@/app/api/privacy';
 import type { ToolSettingsApi } from '@/app/api/settings/tools';
 import { createAgentAnalytics } from '@/app/workflows/agent/analytics';
-import { createAssistantImageResolver } from '@/app/workflows/agent/assistantMedia';
+import {
+    createAssistantImagePathResolver,
+    createAssistantImageResolver,
+} from '@/app/workflows/agent/assistantMedia';
 import { createAgentHistoryQueries } from '@/app/workflows/agent/history';
 import { createMainAgentWorkflow } from '@/app/workflows/agent/host';
 import { createTaskModelBindings } from '@/app/workflows/agent/modelBindings';
@@ -94,7 +97,7 @@ export function assembleAgentHost(input: MainAgentAssembly) {
                         }
                     }
                 });
-                return { taskId: task.taskId, completion };
+                return { taskId: task.taskId, completion, prompt: staged.prompt };
             },
             subscribe: core.subscribe,
             cancel: core.cancel,
@@ -130,7 +133,11 @@ export function assembleDesktopMainAgent(input: {
     toolSettings: Pick<ToolSettingsApi, 'getBashShellPreference'>;
 }) {
     requireMainExecutionHost();
-    const connections = assembleModels(undefined, createAssistantImageResolver(input.privacy));
+    const connections = assembleModels(
+        undefined,
+        createAssistantImageResolver(input.privacy),
+        createAssistantImagePathResolver(input.privacy)
+    );
     const lifetime = new AbortController();
     const runner = createOperationRunner({
         models: connections,

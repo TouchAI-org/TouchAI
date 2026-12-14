@@ -46,6 +46,7 @@
     import { useMainToolsStartupApi } from '@/app/api/tools/startup';
     import { notify } from '@/app/api/windows/notifications';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
+    import { readPngPixelSize } from '@/components/ui/image-generation/regionStrokes';
     import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
     import {
@@ -634,11 +635,17 @@
             // removal and the same request path as a pasted image.
             const attachment = await attachGeneratedImage(asset, region?.base, region?.strokes);
             if (!attachment) return;
-            if (region?.mask)
+            if (region?.mask) {
+                const size = readPngPixelSize(region.mask);
                 imageDraft.value = {
                     ...imageDraft.value,
-                    region: { attachmentId: attachment.id, mask: region.mask },
+                    region: {
+                        attachmentId: attachment.id,
+                        mask: region.mask,
+                        ...(size ? { width: size.width, height: size.height } : {}),
+                    },
                 };
+            }
             if (instruction && !queryText.value.trim())
                 applyInputHistorySnapshot(
                     createInputHistorySnapshot({
@@ -695,10 +702,10 @@
     } = useSearchRequestFlow({
         modelOverride,
         imageDraft: () =>
-            imageDraft.value.region ||
-            (modelCapabilities.value.imageControls && Object.keys(imageDraft.value).length)
+            modelCapabilities.value.imageControls || imageDraft.value.region
                 ? imageDraft.value
                 : undefined,
+        canGenerateImage: () => Boolean(modelCapabilities.value.imageControls),
         clearDraft: requestDraftClear,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
@@ -3608,9 +3615,13 @@
                                                 (sessionHistory.length === 0 ||
                                                     quickSearchHandoff ||
                                                     fileAutocompleteQuery !== null ||
-                                                    skillPicker)
+                                                    skillPicker ||
+                                                    imageSettingsOpen ||
+                                                    Boolean(modelCapabilities.imageControls))
                                             "
-                                            v-show="quickSearchOpen || skillPicker"
+                                            v-show="
+                                                quickSearchOpen || skillPicker || imageSettingsOpen
+                                            "
                                             ref="pickerContainer"
                                             :class="
                                                 floatingPicker
@@ -3717,45 +3728,58 @@
                                                 @select="selectSkill"
                                                 @content-resize="scheduleContentMeasurement()"
                                             />
+                                            <div
+                                                v-if="
+                                                    searchViewContentReady &&
+                                                    modelCapabilities.imageControls
+                                                "
+                                                v-show="imageSettingsOpen"
+                                                ref="imageSettingsRegionElement"
+                                                data-image-settings-overlay
+                                                :data-placement="floatingPicker ? 'above' : 'below'"
+                                                :class="
+                                                    floatingPicker
+                                                        ? 'w-full'
+                                                        : 'quick-search-handoff-slot'
+                                                "
+                                                :aria-hidden="!imageSettingsOpen"
+                                                :inert="!imageSettingsOpen"
+                                            >
+                                                <div
+                                                    class="quick-search-handoff-shell"
+                                                    :class="{
+                                                        'quick-search-handoff-shell--open':
+                                                            imageSettingsShellOpen,
+                                                    }"
+                                                >
+                                                    <div
+                                                        class="quick-search-handoff-shell__content flex min-h-0 flex-col justify-end overflow-hidden"
+                                                    >
+                                                        <ImageSettingsPanel
+                                                            ref="imageSettingsPanel"
+                                                            v-model="imageDraft"
+                                                            :compact="floatingPicker"
+                                                            :controls="
+                                                                modelCapabilities.imageControls
+                                                            "
+                                                            :max-height="skillPickerMaxHeight"
+                                                            :exit-direction="
+                                                                imageSettingsConversationOpen
+                                                                    ? 1
+                                                                    : -1
+                                                            "
+                                                            @close="dismissImageSettings"
+                                                            @leave="leaveImageSettings"
+                                                            @content-resize="
+                                                                handleImageSettingsContentResize()
+                                                            "
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </template>
                                 </SearchBar>
-                                <div
-                                    v-if="searchViewContentReady && modelCapabilities.imageControls"
-                                    v-show="imageSettingsOpen"
-                                    ref="imageSettingsRegionElement"
-                                    data-image-settings-overlay
-                                    data-placement="above"
-                                    class="composer-overlay"
-                                    :aria-hidden="!imageSettingsOpen"
-                                    :inert="!imageSettingsOpen"
-                                >
-                                    <div
-                                        class="quick-search-handoff-shell"
-                                        :class="{
-                                            'quick-search-handoff-shell--open':
-                                                imageSettingsShellOpen,
-                                        }"
-                                    >
-                                        <div
-                                            class="quick-search-handoff-shell__content flex min-h-0 flex-col justify-end overflow-hidden"
-                                        >
-                                            <ImageSettingsPanel
-                                                ref="imageSettingsPanel"
-                                                v-model="imageDraft"
-                                                compact
-                                                :controls="modelCapabilities.imageControls"
-                                                :max-height="skillPickerMaxHeight"
-                                                :exit-direction="
-                                                    imageSettingsConversationOpen ? 1 : -1
-                                                "
-                                                @close="dismissImageSettings"
-                                                @leave="leaveImageSettings"
-                                                @content-resize="handleImageSettingsContentResize()"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
                                 <div
                                     v-if="
                                         searchViewContentReady &&

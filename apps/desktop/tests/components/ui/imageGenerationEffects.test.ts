@@ -55,8 +55,6 @@ describe('given generated images use randomized animation profiles', () => {
                 expect(profile.pattern).toBe(pattern);
                 expect(profile.pitch).toBeGreaterThanOrEqual(defaults.pitch * 0.8);
                 expect(profile.pitch).toBeLessThanOrEqual(defaults.pitch * 1.2);
-                expect(profile.dotSize).toBeGreaterThanOrEqual(defaults.dotSize * 0.8);
-                expect(profile.dotSize).toBeLessThanOrEqual(defaults.dotSize * 1.2);
                 expect(profile.noiseScale).toBeGreaterThanOrEqual(defaults.noiseScale * 0.8);
                 expect(profile.noiseScale).toBeLessThanOrEqual(defaults.noiseScale * 1.2);
                 expect(profile.breathing).toBeGreaterThanOrEqual(defaults.breathing * 0.8);
@@ -72,6 +70,19 @@ describe('given generated images use randomized animation profiles', () => {
                 expect(profile.dispersion).toBeGreaterThanOrEqual(defaults.dispersion * 0.8);
                 expect(profile.dispersion).toBeLessThanOrEqual(defaults.dispersion * 1.2);
             }
+        }
+    });
+
+    it('user sees a consistent dot grid across every randomized loading style', () => {
+        const profiles = Array.from({ length: 256 }, (_, index) =>
+            createImageEffectProfile(index + 1)
+        );
+
+        for (const profile of profiles) {
+            expect(profile.pitch).toBeGreaterThanOrEqual(15.1);
+            expect(profile.pitch).toBeLessThanOrEqual(16.9);
+            expect(profile.dotSize).toBeGreaterThanOrEqual(0.193);
+            expect(profile.dotSize).toBeLessThanOrEqual(0.207);
         }
     });
 

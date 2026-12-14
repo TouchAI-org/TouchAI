@@ -21,6 +21,7 @@ import { log } from '@/app/api/diagnostics';
 import { eventService } from '@/app/api/search/events';
 import { AppEvent } from '@/app/api/search/events';
 import { notify } from '@/app/api/windows/notifications';
+import { rasterizeRegionMask } from '@/components/ui/image-generation/regionStrokes';
 import { t } from '@/i18n';
 
 import type { PendingRequest, SearchModelOverride, SubmitShortcutIntent } from '../types';
@@ -28,6 +29,7 @@ import type { ImageDraft } from './imageComposer';
 
 interface UseSearchRequestFlowOptions {
     imageDraft?: () => ImageDraft | undefined;
+    canGenerateImage?: () => boolean;
     modelOverride: Ref<SearchModelOverride>;
     clearDraft: (options?: { preserveModelTag?: boolean }) => void;
     getUnsupportedAttachmentMessage: () => string | null;
@@ -62,6 +64,48 @@ function findNearestPrecedingUserMessage(
 }
 
 /**
+ * Rebuilds the image request a user message originally carried. Mask bytes are
+ * not stored; the normalised strokes are, so the same mask is rasterised again.
+ */
+async function retryImageSettings(message: SessionMessage): Promise<ImageDraft | undefined> {
+    if (message.operation !== 'image') {
+        return undefined;
+    }
+
+    const settings = message.image;
+    if (!settings) {
+        return {};
+    }
+
+    const image: ImageDraft = {
+        ...(settings.count !== undefined ? { count: settings.count } : {}),
+        ...(settings.size ? { size: settings.size } : {}),
+        ...(settings.quality ? { quality: settings.quality } : {}),
+    };
+    const region = settings.region;
+    if (!region) {
+        return image;
+    }
+
+    const attachment = (message.attachments ?? []).find(
+        (candidate) => candidate.originPath === region.attachmentOriginPath
+    );
+    if (!attachment?.regionStrokes?.length) {
+        return image;
+    }
+
+    return {
+        ...image,
+        region: {
+            attachmentId: attachment.id,
+            mask: await rasterizeRegionMask(attachment.regionStrokes, region.width, region.height),
+            width: region.width,
+            height: region.height,
+        },
+    };
+}
+
+/**
  * 搜索页请求流。
  * 负责 AI 请求排队、提交校验、历史会话切换和会话目录操作。
  *
@@ -70,6 +114,7 @@ function findNearestPrecedingUserMessage(
  */
 export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     const getImageDraft = options.imageDraft;
+    const canGenerateImage = options.canGenerateImage;
     const {
         beginSearchInteraction,
         finishSearchInteraction,
@@ -677,13 +722,29 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             excludeFromHistory: true,
         });
 
-        await sendRequest(
-            inputSnapshot.text,
-            supportedAttachments,
-            inputSnapshot,
-            selectedModelId ?? undefined,
-            selectedProviderId ?? undefined
-        );
+        const image = await retryImageSettings(userMessage);
+        if (image && canGenerateImage && !canGenerateImage()) {
+            notify({ title: 'TouchAI', body: t('imageEdit.retryNeedsImageModel') });
+            return;
+        }
+        if (image)
+            await sendRequest(
+                inputSnapshot.text,
+                supportedAttachments,
+                inputSnapshot,
+                selectedModelId ?? undefined,
+                selectedProviderId ?? undefined,
+                undefined,
+                image
+            );
+        else
+            await sendRequest(
+                inputSnapshot.text,
+                supportedAttachments,
+                inputSnapshot,
+                selectedModelId ?? undefined,
+                selectedProviderId ?? undefined
+            );
     }
 
     return {

@@ -36,7 +36,7 @@ for (const width of [420, 750]) {
         await expect(viewer).toBeFocused();
         const previewActions = viewer.locator('[data-image-preview-toolbar] button');
         const windowControls = viewer.locator('.pswp__top-bar button');
-        await expect(previewActions).toHaveCount(2);
+        await expect(previewActions).toHaveCount(3);
         await expect(windowControls).toHaveCount(3);
         for (const button of [...(await previewActions.all()), ...(await windowControls.all())]) {
             await button.hover();
@@ -143,7 +143,10 @@ for (const width of [420, 750]) {
                 ).previewSnapshots
         );
         expect(snapshots.length).toBeGreaterThan(0);
-        await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText('1024 × 1024');
+        await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+            'data-resolution',
+            '1024 × 1024'
+        );
         const viewport = (await viewer.boundingBox())!;
         const expectedSize = Math.min(viewport.width - 96, viewport.height - 96);
         for (const snapshot of snapshots) {
@@ -182,15 +185,24 @@ test('user given a gallery sees which image the enlarged view shows while slidin
     await expect(viewer).toBeFocused();
     await expect(viewer.locator('.pswp__top-bar')).toHaveCSS('opacity', '1');
     const position = viewer.locator('[data-image-preview-position]');
-    await expect(position).toHaveText('1 / 3');
-    await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText('1024 × 1024');
+    await expect(position).toHaveAttribute('aria-label', '1 / 3');
+    await expect(position.locator('[data-image-preview-position-dot]')).toHaveCount(3);
+    await expect(position.locator('[data-active]')).toHaveCount(1);
+    await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+        'data-resolution',
+        '1024 × 1024'
+    );
 
     await page.keyboard.press('ArrowRight');
-    await expect(position).toHaveText('2 / 3');
-    await expect(viewer.locator('[data-image-preview-resolution]')).toHaveText('768 × 1024');
+    await expect(position).toHaveAttribute('aria-label', '2 / 3');
+    await expect(position.locator('[data-active]')).toHaveCount(1);
+    await expect(viewer.locator('[data-image-preview-info]')).toHaveAttribute(
+        'data-resolution',
+        '768 × 1024'
+    );
 
     await page.keyboard.press('ArrowLeft');
-    await expect(position).toHaveText('1 / 3');
+    await expect(position).toHaveAttribute('aria-label', '1 / 3');
 
     await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
@@ -217,6 +229,41 @@ test('user given one generated image sees the same scrim toolbar as a grid image
     await expect(actions).toHaveCount(2);
     await actions.first().click();
     await expect(image.locator('[data-copy-state="copied"]')).toBeVisible();
+});
+
+test('user hovers the about button in the enlarged preview to see the image file details', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 798, height: 708 });
+    await page.goto('/iframe.html?id=conversation-generated-preview--single&viewMode=story');
+    const thumbnail = page.locator('button[aria-haspopup="dialog"]').first();
+    await expect(thumbnail).toBeEnabled();
+    await thumbnail.click();
+    const viewer = page.getByRole('dialog');
+    await expect(viewer).toBeVisible();
+
+    const info = viewer.locator('[data-image-preview-info]');
+    await expect(info).toHaveAttribute('aria-label', /^(关于|About)$/);
+    await expect(info).toHaveAttribute('data-resolution', '1024 × 1024');
+    await info.hover();
+
+    const tooltip = viewer.locator('[data-image-preview-info-tooltip]');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.locator('[data-image-preview-info-name]')).toHaveText('square.png');
+    await expect(tooltip).toContainText('1024 × 1024');
+    await expect(tooltip).toContainText('1 B');
+    await expect(tooltip).toContainText('PNG');
+    await expect(tooltip).toContainText('1:1');
+
+    const infoBox = (await info.boundingBox())!;
+    const tooltipBox = (await tooltip.boundingBox())!;
+    const viewerBox = (await viewer.boundingBox())!;
+    expect(tooltipBox.y + tooltipBox.height).toBeLessThanOrEqual(infoBox.y + 1);
+    expect(tooltipBox.x).toBeGreaterThanOrEqual(viewerBox.x - 1);
+    expect(tooltipBox.x + tooltipBox.width).toBeLessThanOrEqual(viewerBox.x + viewerBox.width + 1);
+
+    await page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
 });
 
 test('user given an enlarged image keeps its zoom when the preview surface changes size', async ({
