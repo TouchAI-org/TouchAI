@@ -99,6 +99,7 @@
                                 :data-no-i18n="hasBashOutput ? 'true' : undefined"
                                 :translate="hasBashOutput ? 'no' : undefined"
                                 :text="bashOutputText"
+                                :streaming="isStreamingOutput"
                                 @scroll="handleOutputScroll"
                             />
                         </div>
@@ -276,6 +277,9 @@
         return t('conversation.toolCall.noOutput');
     });
     const hasBashOutput = computed(() => Boolean(bashOutputValue.value));
+    const isStreamingOutput = computed(
+        () => props.live && props.toolCall.status === 'executing' && hasBashOutput.value
+    );
     const bashCommandTokens = computed(() => tokenizeBashCommand(bashCommandText.value));
     const bashStatusClass = computed(() => `tool-call-bash-status--${statusType.value}`);
     const bashStatusText = computed(() => {

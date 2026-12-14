@@ -163,6 +163,7 @@
                             <MarkdownContent
                                 :content="content"
                                 :final="!isStreaming"
+                                :streaming="isStreaming"
                                 variant="reasoning"
                             />
                         </div>

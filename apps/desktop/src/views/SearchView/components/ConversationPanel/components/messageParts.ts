@@ -35,6 +35,7 @@ export type RenderedMessagePart =
           type: 'text';
           content: string;
           privacyAnnotations: PrivacyReviewAnnotation[];
+          isStreaming: boolean;
       }
     | {
           key: string;

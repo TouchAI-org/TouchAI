@@ -235,6 +235,9 @@
                         key: `text:${textIndex++}`,
                         type: 'text',
                         content: normalizeContent(part.content),
+                        isStreaming: Boolean(
+                            props.message.isStreaming && latestTextPart.value?.id === part.id
+                        ),
                         privacyAnnotations: privacy.privacyFilterSettings.enabled
                             ? privacy
                                   .selectRestoredPrivacyAnnotations(part.id, part.content)
