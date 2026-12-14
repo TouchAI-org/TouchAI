@@ -20,6 +20,7 @@ import type {
 import { type AttachmentIndex, inspectAttachments } from '@/modules/attachments';
 import { loadSelectedSkills, summarizeLoadedSkills } from '@/modules/skills';
 import { awaitAbortable } from '@/utils/abort';
+import { readPngPixelSize } from '@/utils/imageSignature';
 
 const TOOL_DISCIPLINE_SYSTEM_PROMPT = [
     '你可以使用本轮请求提供的工具。',
@@ -81,21 +82,25 @@ export function summarizeImageSettings(
         ? attachments.findIndex((attachment) => attachment.id === region.attachmentId)
         : -1;
     const regionAttachment = attachmentIndex >= 0 ? attachments[attachmentIndex] : undefined;
+    const maskSize = region ? readPngPixelSize(region.mask) : undefined;
+    const regionWidth = region?.width && region.width > 0 ? region.width : maskSize?.width;
+    const regionHeight = region?.height && region.height > 0 ? region.height : maskSize?.height;
     return {
         count: image?.count ?? 1,
         ...(image?.size ? { size: image.size } : {}),
         ...(image?.quality ? { quality: image.quality } : {}),
-        ...(regionAttachment && region?.width && region.height
+        ...(region
             ? {
                   region: {
-                      attachmentOriginPath: regionAttachment.originPath,
-                      width: region.width,
-                      height: region.height,
-                      attachmentIndex,
-                      ...(regionAttachment.attachmentId !== undefined
+                      attachmentOriginPath: regionAttachment?.originPath ?? '',
+                      ...(regionWidth && regionHeight
+                          ? { width: regionWidth, height: regionHeight }
+                          : {}),
+                      ...(regionAttachment ? { attachmentIndex } : {}),
+                      ...(regionAttachment?.attachmentId !== undefined
                           ? { attachmentRecordId: regionAttachment.attachmentId }
                           : {}),
-                      ...(regionAttachment.hash ? { attachmentHash: regionAttachment.hash } : {}),
+                      ...(regionAttachment?.hash ? { attachmentHash: regionAttachment.hash } : {}),
                       ...(region.expand ? { expand: region.expand } : {}),
                   },
               }
@@ -207,7 +212,9 @@ export async function composePromptSnapshot(
     });
     options.signal?.throwIfAborted();
 
-    const inputSnapshot = createPromptInputSnapshot(options.inputSnapshot);
+    const inputSnapshot = createPromptInputSnapshot(options.inputSnapshot, {
+        includeText: options.operation === 'image' || Boolean(options.image),
+    });
     const image =
         options.operation === 'image' || options.image
             ? summarizeImageSettings(options.image, options.attachments ?? [])

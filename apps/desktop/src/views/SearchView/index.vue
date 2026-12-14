@@ -30,7 +30,6 @@
     } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
     import { getModelTypes } from '@/app/api/models/catalog';
-    import type { ModelAssetReference } from '@/app/api/models/operations';
     import {
         type PrivacyFilterSettings,
         type PrivacyReviewAnnotation,
@@ -97,6 +96,7 @@
     import type { SearchOverlayPosition } from './components/SearchOverlayHost/position';
     import SearchPanelResizeHandles from './components/SearchPanelResizeHandles/index.vue';
     import SessionHistoryPopover from './components/SessionHistoryPopover/index.vue';
+    import { applyGeneratedImageReference } from './composables/generatedImageReference';
     import {
         createSearchEntryPolicy,
         createSearchInteractionContext,
@@ -175,6 +175,7 @@
     const attachments = toRef(draft, 'attachments');
     const modelOverride = toRef(draft, 'modelOverride');
     const imageDraft = shallowRef<ImageDraft>({});
+    let composerReferenceEpoch = 0;
     const imageSettingsPanel = ref<InstanceType<typeof ImageSettingsPanel>>();
     const settingsDismissed = ref(false);
     let imageSettingsComposing = false;
@@ -563,6 +564,7 @@
     }
 
     function applyInputHistorySnapshot(snapshot: InputHistorySnapshot) {
+        composerReferenceEpoch += 1;
         const normalizedSnapshot = createInputHistorySnapshot(snapshot);
         const restoreVersion = inputHistoryRestoreVersion.value + 1;
         inputHistoryRestoreVersion.value = restoreVersion;
@@ -618,7 +620,7 @@
             (inputHistoryBrowseState.value.draftBeforeBrowse?.attachments.length ?? 0) > 0,
     });
 
-    const { clearDraft, importClipboardPayload } = useSearchDraftController({
+    const { clearDraft: resetDraft, importClipboardPayload } = useSearchDraftController({
         queryText,
         attachments,
         modelOverride,
@@ -629,6 +631,11 @@
                 createInputHistorySnapshot({ text: '', attachments: [] })
             ),
     });
+
+    function clearDraft(options?: { preserveModelTag?: boolean }) {
+        composerReferenceEpoch += 1;
+        resetDraft(options);
+    }
 
     const requestDraftClear = (options?: { preserveModelTag?: boolean }) => {
         imageDraft.value = {};
@@ -658,50 +665,6 @@
             }
         }
     );
-    provide(imageComposerKey, {
-        controls: computed(() => modelCapabilities.value.imageControls),
-        async reference(asset, region, instruction) {
-            // The reference is an ordinary image attachment: same inline tag, same
-            // removal and the same request path as a pasted image.
-            const attachment = await attachGeneratedImage(asset, region?.base, region?.strokes);
-            if (!attachment) return;
-            if (region?.mask || region?.strokes?.length || region?.expand) {
-                try {
-                    const size = await readAttachmentImageDimensions(attachment);
-                    const prepared = await prepareRegionMask({
-                        width: size.width,
-                        height: size.height,
-                        mask: region.mask,
-                        strokes: attachment.regionStrokes,
-                        expand: region.expand,
-                        sourceSize: region.mask ? readPngPixelSize(region.mask) : undefined,
-                    });
-                    imageDraft.value = {
-                        ...imageDraft.value,
-                        region: {
-                            attachmentId: attachment.id,
-                            mask: prepared.mask,
-                            width: prepared.width,
-                            height: prepared.height,
-                            ...(prepared.expand ? { expand: prepared.expand } : {}),
-                        },
-                    };
-                } catch (error) {
-                    log.error('[SearchView] Failed to prepare the region mask:', error);
-                    notify({ title: 'TouchAI', body: t('imageEdit.exportFailed') });
-                }
-            }
-            if (instruction && !queryText.value.trim())
-                applyInputHistorySnapshot(
-                    createInputHistorySnapshot({
-                        text: instruction,
-                        attachments: attachments.value,
-                    })
-                );
-            void controller.focusSearchInput();
-        },
-    });
-
     const {
         pendingRequest,
         pendingUserMessages,
@@ -755,6 +718,96 @@
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
         getCurrentInputSnapshot: buildCurrentInputHistorySnapshot,
+    });
+    provide(imageComposerKey, {
+        controls: computed(() => modelCapabilities.value.imageControls),
+        async reference(asset, region, instruction) {
+            // The reference is an ordinary image attachment: same inline tag, same
+            // removal and the same request path as a pasted image. Preparation stays
+            // local until every asynchronous step succeeds against the same draft.
+            const startCapabilities = modelCapabilities.value;
+            const startSessionId = currentSessionId.value;
+            const startModelId = modelOverride.value.modelId;
+            const startProviderId = modelOverride.value.providerId;
+            const startEpoch = composerReferenceEpoch;
+            const startAttachmentIds = attachments.value.map((attachment) => attachment.id);
+            const isCurrent = () =>
+                composerReferenceEpoch === startEpoch &&
+                currentSessionId.value === startSessionId &&
+                modelCapabilities.value === startCapabilities &&
+                modelOverride.value.modelId === startModelId &&
+                modelOverride.value.providerId === startProviderId &&
+                attachments.value.length === startAttachmentIds.length &&
+                attachments.value.every(
+                    (attachment, index) => attachment.id === startAttachmentIds[index]
+                );
+
+            await applyGeneratedImageReference({
+                readBytes: async () =>
+                    region?.base ?? (await readOriginalImage(asset, new AbortController().signal)),
+                region,
+                instruction,
+                persistAttachment: (bytes) =>
+                    createPersistedAttachmentFromData({
+                        type: 'image',
+                        name: `${t('imageEdit.reference')}.${asset.name.split('.').pop() ?? 'png'}`,
+                        originPath: `generated:${asset.key}`,
+                        mimeType: asset.mediaType,
+                        size: bytes.byteLength,
+                        data: bytes,
+                    }),
+                prepareRegion: async (attachment, nextRegion) => {
+                    const size = await readAttachmentImageDimensions(attachment);
+                    return prepareRegionMask({
+                        width: size.width,
+                        height: size.height,
+                        mask: nextRegion.mask,
+                        strokes: nextRegion.strokes,
+                        expand: nextRegion.expand,
+                        sourceSize: nextRegion.mask ? readPngPixelSize(nextRegion.mask) : undefined,
+                    });
+                },
+                isCurrent,
+                commit: ({ attachment, region: prepared, instruction: nextInstruction }) => {
+                    if (region?.strokes?.length) attachment.regionStrokes = region.strokes;
+                    attachments.value.push(attachment);
+                    searchBar.value?.insertAttachmentAtCursor(
+                        attachment.id,
+                        attachment.name || t('conversation.attachment.unnamedImage'),
+                        'image',
+                        attachment.preview
+                    );
+                    if (prepared) {
+                        imageDraft.value = {
+                            ...imageDraft.value,
+                            region: {
+                                attachmentId: attachment.id,
+                                mask: prepared.mask,
+                                width: prepared.width,
+                                height: prepared.height,
+                                ...(prepared.expand ? { expand: prepared.expand } : {}),
+                            },
+                        };
+                    }
+                    if (nextInstruction && !queryText.value.trim())
+                        applyInputHistorySnapshot(
+                            createInputHistorySnapshot({
+                                text: nextInstruction,
+                                attachments: attachments.value,
+                            })
+                        );
+                    void controller.focusSearchInput();
+                },
+                onAttachmentError: (error) => {
+                    log.error('[SearchView] Failed to attach the generated image:', error);
+                    notify({ title: 'TouchAI', body: t('imageGeneration.unavailable') });
+                },
+                onRegionError: (error) => {
+                    log.error('[SearchView] Failed to prepare the region mask:', error);
+                    notify({ title: 'TouchAI', body: t('imageEdit.exportFailed') });
+                },
+            });
+        },
     });
     const imagePreviewTopInset = computed(() => (sessionHistory.value.length > 0 ? 48 : 0));
     provide(imagePreviewBoundaryKey, {
@@ -2232,44 +2285,6 @@
 
         for (const { path, type } of attachmentsToInsert) {
             await insertAttachmentAtCursor(type, path);
-        }
-    }
-
-    /**
-     * A generated result enters the composer the way a pasted image does: one
-     * persisted attachment and its normal inline tag. The region editor passes the
-     * extended source it painted on, so the mask matches the attachment bytes.
-     * Its stored name is a machine id, so the tag borrows the human label instead.
-     */
-    async function attachGeneratedImage(
-        asset: ModelAssetReference,
-        bytes?: Uint8Array,
-        regionStrokes?: import('@/components/ui/image-generation/regionStrokes').RegionStroke[]
-    ) {
-        const signal = new AbortController().signal;
-        try {
-            const data = bytes ?? (await readOriginalImage(asset, signal));
-            const attachment = await createPersistedAttachmentFromData({
-                type: 'image',
-                name: `${t('imageEdit.reference')}.${asset.name.split('.').pop() ?? 'png'}`,
-                originPath: `generated:${asset.key}`,
-                mimeType: asset.mediaType,
-                size: data.byteLength,
-                data,
-            });
-            if (regionStrokes?.length) attachment.regionStrokes = regionStrokes;
-            attachments.value.push(attachment);
-            searchBar.value?.insertAttachmentAtCursor(
-                attachment.id,
-                attachment.name || t('conversation.attachment.unnamedImage'),
-                'image',
-                attachment.preview
-            );
-            return attachment;
-        } catch (error) {
-            log.error('[SearchView] Failed to attach the generated image:', error);
-            notify({ title: 'TouchAI', body: t('imageGeneration.unavailable') });
-            return undefined;
         }
     }
 

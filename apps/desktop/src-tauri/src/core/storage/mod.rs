@@ -270,6 +270,7 @@ pub struct StorageRuntime {
     publication_bytes: Arc<Semaphore>,
     publication_workers: Arc<Semaphore>,
     preview_workers: Arc<Semaphore>,
+    preview_locks: Arc<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>>,
 }
 
 struct AttachmentRow {
@@ -422,11 +423,24 @@ impl StorageRuntime {
             publication_bytes: Arc::new(Semaphore::new(2 * MAX_ATTACHMENT_BYTES)),
             publication_workers: Arc::new(Semaphore::new(2)),
             preview_workers: Arc::new(Semaphore::new(2)),
+            preview_locks: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     pub fn cache_root(&self) -> &Path {
         &self.cache
+    }
+
+    async fn lock_preview(&self, path: &Path) -> OwnedMutexGuard<()> {
+        let lock = {
+            let mut locks = self.preview_locks.lock().await;
+            Arc::clone(
+                locks
+                    .entry(path.to_path_buf())
+                    .or_insert_with(|| Arc::new(Mutex::new(()))),
+            )
+        };
+        lock.lock_owned().await
     }
 
     pub async fn image_preview(&self, hash: &str) -> Result<String, String> {
@@ -439,6 +453,7 @@ impl StorageRuntime {
         {
             return Ok(target.to_string_lossy().into_owned());
         }
+        let _preview_guard = self.lock_preview(&target).await;
         let hash = hash.to_owned();
         let _permit = self
             .preview_workers

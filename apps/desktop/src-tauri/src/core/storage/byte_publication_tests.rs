@@ -104,6 +104,36 @@ async fn user_given_a_damaged_preview_cache_when_previewing_then_rebuilds_a_boun
 }
 
 #[tokio::test]
+async fn user_given_a_damaged_preview_cache_when_previewing_concurrently_then_every_request_returns_the_repaired_image(
+) {
+    let (_root, database, storage) = fixture().await;
+    let published = storage
+        .publish_bytes("image".into(), png(2048, 1024), None)
+        .await
+        .expect("publish");
+    let first = storage
+        .image_preview(&published.hash)
+        .await
+        .expect("first preview");
+    let path = PathBuf::from(&first);
+    fs::write(&path, b"not a preview").expect("damage preview cache");
+
+    let previews = futures::future::join_all((0..4).map(|_| {
+        let storage = storage.clone();
+        let hash = published.hash.clone();
+        async move { storage.image_preview(&hash).await }
+    }))
+    .await;
+    for preview in previews {
+        assert_eq!(preview.expect("repaired preview"), first);
+    }
+    let preview =
+        image::load_from_memory(&fs::read(&path).expect("repaired cache")).expect("preview");
+    assert_eq!((preview.width(), preview.height()), (512, 256));
+    database.pool().close().await;
+}
+
+#[tokio::test]
 async fn user_given_a_corrupt_hash_target_when_publishing_bytes_then_keeps_the_file_and_can_publish_other_content(
 ) {
     let (_root, database, storage) = fixture().await;

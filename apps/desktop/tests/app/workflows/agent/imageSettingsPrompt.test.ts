@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { imageSettingsPrompt } from '@/utils/imagePrompt';
+import { imageSettingsPrompt, withoutImageSettingsPrompt } from '@/utils/imagePrompt';
 
 describe('given image generation settings', () => {
     it('user sees the ratio, quality and count in the image prompt', () => {
@@ -39,5 +39,14 @@ describe('given image generation settings', () => {
 
     it('user sees no image settings suffix for a language turn', () => {
         expect(imageSettingsPrompt(undefined)).toBe('');
+    });
+
+    it('user reopens an older image prompt then the generated settings suffix is removed exactly once', () => {
+        const settings = { size: '1536x864' as const, quality: 'high' as const, count: 4 };
+        const prompt = 'A paper kite\n\n比例16:9，质量高，数量4张。';
+        expect(withoutImageSettingsPrompt(prompt, settings)).toBe('A paper kite');
+        expect(withoutImageSettingsPrompt('A paper kite\n\nKeep this', settings)).toBe(
+            'A paper kite\n\nKeep this'
+        );
     });
 });

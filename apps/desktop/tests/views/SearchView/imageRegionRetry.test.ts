@@ -252,4 +252,42 @@ describe('given a failed image edit is regenerated', () => {
 
         expect(result).toEqual({ ok: false, messageKey: 'imageEdit.regionUnavailable' });
     });
+
+    it('user retries an imported masked edit after attachment record ids changed then restores the edit by its content hash', async () => {
+        const { canvasSpy } = createCanvasStub();
+        try {
+            const imported = attachment('imported', '/cache/attachments/images/imported', {
+                attachmentId: 42,
+                hash: '9'.repeat(64),
+                regionStrokes: [{ size: 0.1, points: [{ x: 0.25, y: 0.25 }] }],
+            });
+            system.files.set(imported.path, pngHeader(320, 240));
+
+            const result = await retryImageSettings(
+                imageMessage([imported], {
+                    region: {
+                        attachmentOriginPath: imported.originPath,
+                        attachmentIndex: 0,
+                        attachmentRecordId: 4,
+                        attachmentHash: imported.hash,
+                        width: 320,
+                        height: 240,
+                    },
+                })
+            );
+
+            expect(result).toMatchObject({
+                ok: true,
+                image: {
+                    region: {
+                        attachmentId: 'imported',
+                        width: 320,
+                        height: 240,
+                    },
+                },
+            });
+        } finally {
+            canvasSpy.mockRestore();
+        }
+    });
 });

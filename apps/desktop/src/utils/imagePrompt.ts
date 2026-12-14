@@ -48,3 +48,13 @@ export function withImageSettingsPrompt(
         ? `${prompt}\n\n${settingsPrompt}`
         : prompt;
 }
+
+export function withoutImageSettingsPrompt(
+    prompt: string,
+    settings: ImageSettingsInput | undefined
+): string {
+    const settingsPrompt = imageSettingsPrompt(settings);
+    if (!settingsPrompt) return prompt;
+    const suffix = `\n\n${settingsPrompt}`;
+    return prompt.endsWith(suffix) ? prompt.slice(0, -suffix.length) : prompt;
+}

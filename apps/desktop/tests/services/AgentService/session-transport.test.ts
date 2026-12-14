@@ -177,6 +177,60 @@ describe('a saved conversation is replayed to the model', () => {
         ]);
     });
 
+    it('user switches to a model without file input after a tool read a PDF then the history reports the unsupported file', async () => {
+        const hash = 'c'.repeat(64);
+        database.exec(`INSERT INTO attachments(id, hash, type, original_name, origin_path, mime_type, size)
+            VALUES (1, '${hash}', 'file', 'report.pdf', '/report.pdf', 'application/pdf', 10)`);
+        storeRows([
+            createMessageRow({ id: 10, content: 'read the report' }),
+            createMessageRow({
+                id: 11,
+                role: 'tool_call',
+                parts: [
+                    callPart(1, 'builtin', 'call_1', 'report.pdf attached'),
+                    createMessagePart({
+                        id: 2,
+                        message_id: 11,
+                        type: 'attachment',
+                        data: JSON.stringify({
+                            attachmentId: 1,
+                            toolCallId: 'call_1',
+                            toolKind: 'builtin',
+                        }),
+                        sort_order: 2,
+                    }),
+                ],
+            }),
+        ]);
+
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: true, supportsFiles: false },
+            })
+        ).toEqual(['file']);
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: true, supportsFiles: true },
+            })
+        ).toEqual([]);
+        expect(
+            await loadSessionTransportMessages({
+                sessionId: 1,
+                attachmentCapabilities: { supportsImages: true, supportsFiles: false },
+            })
+        ).toMatchObject([
+            { role: 'user', content: 'read the report' },
+            {
+                role: 'assistant',
+                content: [],
+                tool_calls: [{ id: 'call_1', name: 'builtin__bash', arguments: '{}' }],
+            },
+            { role: 'tool', tool_call_id: 'call_1', content: 'report.pdf attached' },
+        ]);
+    });
+
     it('user sees reasoning and text kept on a tool-call message beside its call parts', async () => {
         storeRows([
             createMessageRow({

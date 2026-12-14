@@ -101,6 +101,16 @@ describe('given an image model selected in the ordinary conversation', () => {
         }
         for (const name of ['messages', 'instructions', 'tools', 'system'])
             expect(submitted!.has(name)).toBe(false);
+        const reopened = await fixture.window.api.loadSession(snapshot.sessionId!);
+        const editPrompt = reopened.history.find(
+            (message) =>
+                message.role === 'user' && message.operation === 'image' && message.image?.region
+        );
+        expect(editPrompt?.image?.region).toMatchObject({ width: 1, height: 1 });
+        expect(await retryImageSettings(editPrompt!)).toEqual({
+            ok: false,
+            messageKey: 'imageEdit.regionUnavailable',
+        });
     });
 
     it('user declines sending an edit then neither the original nor the mask leaves the device', async () => {

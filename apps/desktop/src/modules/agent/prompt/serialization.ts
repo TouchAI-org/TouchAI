@@ -1,10 +1,11 @@
 import type { PromptInputSnapshot, PromptSnapshot } from '../contracts/prompt';
 
 export function createPromptInputSnapshot(
-    input?: PromptInputSnapshot
+    input?: PromptInputSnapshot,
+    options: { includeText?: boolean } = {}
 ): PromptInputSnapshot | undefined {
     const snapshot: PromptInputSnapshot = {
-        ...(input?.text !== undefined ? { text: input.text } : {}),
+        ...(options.includeText && input?.text !== undefined ? { text: input.text } : {}),
         ...(input?.skills?.length
             ? { skills: input.skills.map((skill) => ({ name: skill.name, path: skill.path })) }
             : {}),

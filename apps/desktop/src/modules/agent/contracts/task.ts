@@ -76,8 +76,8 @@ export interface PersistedImageSettings {
     quality?: 'low' | 'medium' | 'high';
     region?: {
         attachmentOriginPath: string;
-        width: number;
-        height: number;
+        width?: number;
+        height?: number;
         attachmentIndex?: number;
         attachmentRecordId?: number;
         attachmentHash?: string;

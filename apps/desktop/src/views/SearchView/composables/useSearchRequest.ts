@@ -81,13 +81,11 @@ function matchesStrongAttachmentIdentity(
     attachment: NonNullable<SessionMessage['attachments']>[number],
     region: RetryRegionSettings
 ) {
-    if (
-        region.attachmentRecordId !== undefined &&
-        attachment.attachmentId !== region.attachmentRecordId
-    )
-        return false;
-    if (region.attachmentHash && attachment.hash !== region.attachmentHash) return false;
-    return region.attachmentRecordId !== undefined || Boolean(region.attachmentHash);
+    if (region.attachmentHash) return attachment.hash === region.attachmentHash;
+    if (region.attachmentRecordId !== undefined) {
+        return attachment.attachmentId === region.attachmentRecordId;
+    }
+    return false;
 }
 
 function findRegionAttachment(
@@ -112,7 +110,11 @@ function findRegionAttachment(
             (attachment) =>
                 attachment.type === 'image' && matchesStrongAttachmentIdentity(attachment, region)
         );
-        return identityMatches.length === 1 ? identityMatches[0] : undefined;
+        if (identityMatches.length === 1) return identityMatches[0];
+        const sameOrigin = identityMatches.filter(
+            (attachment) => attachment.originPath === region.attachmentOriginPath
+        );
+        return sameOrigin.length === 1 ? sameOrigin[0] : undefined;
     }
     const originMatches = attachments.filter(
         (attachment) =>
@@ -152,7 +154,10 @@ export async function retryImageSettings(
     if (!attachment || (!attachment.regionStrokes?.length && !region.expand)) {
         return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
     }
-    if (region.expand && (!(region.width > 0) || !(region.height > 0))) {
+    if (
+        region.expand &&
+        (!(region.width && region.width > 0) || !(region.height && region.height > 0))
+    ) {
         return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
     }
     try {
@@ -162,7 +167,10 @@ export async function retryImageSettings(
             height: size.height,
             strokes: attachment.regionStrokes,
             expand: region.expand,
-            sourceSize: region.expand ? { width: region.width, height: region.height } : undefined,
+            sourceSize:
+                region.expand && region.width && region.height
+                    ? { width: region.width, height: region.height }
+                    : undefined,
         });
         return {
             ok: true,
@@ -218,6 +226,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     let sessionListInFlightKey: string | null = null;
     let sessionListResolvedKey: string | null = null;
     let stopSessionStatusListener: (() => void) | null = null;
+    let regenerationGeneration = 0;
     const sessionStatusLifecycle = useStateMachine('pending', {
         pending: { ready: 'active', failed: 'failed', dispose: 'disposed' },
         active: { dispose: 'disposed' },
@@ -476,6 +485,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         });
 
     onUnmounted(() => {
+        regenerationGeneration += 1;
         cancelScheduledSessionSearch();
         invalidateSessionListRequest();
         sessionStatusLifecycle.dispatch('dispose');
@@ -495,6 +505,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     });
 
     function clearSessionState() {
+        regenerationGeneration += 1;
         if (currentSessionId.value !== null) {
             lastClosedSessionId.value = currentSessionId.value;
         }
@@ -749,6 +760,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             };
         }
 
+        regenerationGeneration += 1;
         let loadedSession: LoadedSessionInfo;
         try {
             loadedSession = await openStoredSession(sessionId);
@@ -790,6 +802,8 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
 
         const selectedModelId = modelOverride.value.modelId;
         const selectedProviderId = modelOverride.value.providerId;
+        const retryGeneration = ++regenerationGeneration;
+        const sessionIdAtStart = currentSessionId.value;
         const supportedAttachments = (userMessage.attachments || []).filter(isAttachmentSupported);
         const inputSnapshot = createInputHistorySnapshot({
             text: userMessage.inputSnapshot?.text ?? userMessage.content,
@@ -800,6 +814,14 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         });
 
         const retried = await retryImageSettings(userMessage);
+        if (
+            retryGeneration !== regenerationGeneration ||
+            currentSessionId.value !== sessionIdAtStart ||
+            modelOverride.value.modelId !== selectedModelId ||
+            modelOverride.value.providerId !== selectedProviderId
+        ) {
+            return;
+        }
         if (!retried.ok) {
             notify({ title: 'TouchAI', body: t(retried.messageKey) });
             return;

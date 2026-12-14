@@ -84,9 +84,10 @@ export async function findUnsupportedSessionAttachmentTypes(options: {
     );
     options.signal?.throwIfAborted();
     const transportAttachmentRows = rows.flatMap((row) => {
-        if (row.role !== 'user') return [];
+        if (row.role !== 'user' && row.role !== 'tool_call') return [];
         // Historical images are replayed only when the selected model accepts them.
         // Otherwise transport drops them instead of blocking the whole conversation.
+        // Files in tool results stay part of the model contract and cannot be dropped.
         return row.attachments.filter((attachment) => attachment.type !== 'image');
     });
 

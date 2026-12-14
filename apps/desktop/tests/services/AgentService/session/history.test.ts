@@ -704,6 +704,43 @@ describe('user reopens a conversation with pasted attachments', () => {
     });
 });
 
+describe('user reopens a pre-commit image turn', () => {
+    it('user reopens an older image prompt then keeps its display suffix while the raw prompt is restored for retry', async () => {
+        const content = 'A paper kite\n\n比例3:2，质量高，数量2张。';
+        const history = await build(
+            [createMessageRow({ id: 1, role: 'user', content })],
+            [
+                {
+                    id: 1,
+                    session_id: 1,
+                    task_id: 'task-image',
+                    execution_mode: 'foreground',
+                    prompt_snapshot_json: JSON.stringify({
+                        systemPrompt: '',
+                        userPrompt: 'A paper kite',
+                        operation: 'image',
+                        image: { count: 2, size: '1536x1024', quality: 'high' },
+                    }),
+                    prompt_message_id: 1,
+                    response_message_id: null,
+                    status: 'completed',
+                    error_message: null,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history[0]).toMatchObject({
+            role: 'user',
+            content,
+            operation: 'image',
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+            inputSnapshot: { text: 'A paper kite' },
+        });
+    });
+});
+
 describe('user reopens a conversation whose tool calls ended in different states', () => {
     it.each([
         ['rejected', 'rejected'],

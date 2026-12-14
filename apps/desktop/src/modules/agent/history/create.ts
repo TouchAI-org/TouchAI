@@ -1,4 +1,5 @@
 import { parseDbDateTimestamp } from '@/utils/date';
+import { withoutImageSettingsPrompt } from '@/utils/imagePrompt';
 import { normalizeString } from '@/utils/text';
 import { z } from '@/utils/zod';
 
@@ -604,13 +605,18 @@ export function createSessionHistory(host: SessionHistoryHost) {
                 const inputSnapshot = inputSnapshotsByMessageId.get(entry.id);
                 const turnSettings = turnSettingsByMessageId.get(entry.id);
                 const content = getMessageText(entry.parts);
+                const legacyRawText =
+                    inputSnapshot?.text === undefined &&
+                    (turnSettings?.operation === 'image' || turnSettings?.image)
+                        ? withoutImageSettingsPrompt(content, turnSettings?.image ?? {})
+                        : content;
                 const user: UserMessageData = {
                     id: `user-${entry.id}`,
                     sourceMessageId: entry.id,
                     content,
                     attachments: entry.attachments?.length ? entry.attachments : undefined,
                     inputSnapshot: createInputHistorySnapshot({
-                        text: inputSnapshot?.text ?? content,
+                        text: inputSnapshot?.text ?? legacyRawText,
                         attachments: entry.attachments ?? [],
                         skills: inputSnapshot?.skills ?? [],
                         editorDoc: inputSnapshot?.editorDoc,
@@ -1150,7 +1156,9 @@ export function createSessionHistory(host: SessionHistoryHost) {
                         continue;
                     }
                     try {
-                        const inputSnapshot = createPromptInputSnapshot(input);
+                        const inputSnapshot = createPromptInputSnapshot(input, {
+                            includeText: input.text !== undefined,
+                        });
                         if (inputSnapshot)
                             inputSnapshotsByMessageId.set(persistedMessageId, inputSnapshot);
                     } catch (error) {
