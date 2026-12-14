@@ -58,6 +58,57 @@ describe('given a conversation with configurable reasoning', () => {
         return fixture;
     }
 
+    it.each([
+        ['claude-opus-5-5', 'medium'],
+        ['anthropic/claude-sonnet-5-5', 'high'],
+        ['claude-opus-4-7', 'xhigh'],
+        ['gpt-6-astra', 'medium'],
+        ['gpt-6.3-astra', 'low'],
+        ['custom-claude-opus-5-5', 'max'],
+    ])(
+        'user given %s when sending without an effort selection then uses the picker default of %s',
+        async (modelId, expected) => {
+            const fixture = await configuredFixture();
+            try {
+                fixture.database
+                    .prepare('UPDATE models SET model_id = ?, reasoning_options = ?')
+                    .run(
+                        modelId,
+                        JSON.stringify([
+                            { type: 'effort', values: ['low', 'medium', 'high', 'xhigh', 'max'] },
+                        ])
+                    );
+                const { defaultLevels } = await fixture.window.modelReasoning!.read();
+                expect(defaultLevels[1]).toBe(expected);
+                network.replies.push(response('Default effort answer'));
+                const task = await fixture.window.api.startTask({ prompt: 'Use this model' });
+                await task.completion;
+                expect(network.requests[0]).toMatchObject({ reasoning_effort: expected });
+            } finally {
+                await fixture.window.dispose();
+            }
+        }
+    );
+
+    it('user given a model missing its usual effort when selecting another supported level then sends the explicit choice', async () => {
+        const fixture = await configuredFixture();
+        try {
+            fixture.database.prepare('UPDATE models SET model_id = ?').run('claude-opus-5-5');
+            const { defaultLevels, levels } = await fixture.window.modelReasoning!.read();
+            expect(levels[1]).toEqual(['low', 'high', 'max']);
+            expect(defaultLevels[1]).toBe('max');
+            network.replies.push(response('Explicit effort answer'));
+            const task = await fixture.window.api.startTask({
+                prompt: 'Use the selected effort',
+                reasoningLevel: 'low',
+            });
+            await task.completion;
+            expect(network.requests[0]).toMatchObject({ reasoning_effort: 'low' });
+        } finally {
+            await fixture.window.dispose();
+        }
+    });
+
     it('user selects a lower depth when submitting then that depth reaches the provider', async () => {
         const fixture = await configuredFixture();
         const mounted = await mountComposable(

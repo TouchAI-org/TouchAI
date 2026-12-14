@@ -205,8 +205,7 @@
             <Button
                 variant="quiet"
                 size="icon-sm"
-                class="shrink-0 transition-opacity group-focus-within/effort:opacity-100 group-hover/effort:opacity-100"
-                :class="{ 'opacity-0': !favorite }"
+                class="pointer-events-none shrink-0 opacity-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 group-has-focus-visible/effort:opacity-100 disabled:opacity-0"
                 :aria-label="t('popup.modelDropdown.favorite', { model: model.name })"
                 :aria-pressed="favorite"
                 :data-favorite-model="model.id"

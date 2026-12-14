@@ -39,7 +39,7 @@ import {
     ensurePersistedAttachmentIndex,
     getUnsupportedAttachmentTypes,
 } from '@/modules/attachments';
-import type { ModelSummary } from '@/modules/models';
+import { getModelReasoning, type ModelSummary } from '@/modules/models';
 import type { PrivacyRestoredSpan } from '@/modules/privacy/public';
 import type { ToolEvent, ToolModelReference, ToolsModule } from '@/modules/tools';
 import { createPublicWidgetStream, createToolAudit, createWidgetDrafts } from '@/modules/tools';
@@ -533,7 +533,6 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 return {
                     ...prepared,
                     messages,
-                    reasoningLevel: record.reasoningLevel,
                     speedMode: record.speedMode,
                 };
             } catch (error) {
@@ -659,6 +658,14 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
         return {
             model,
             tools,
+            reasoningLevel:
+                record.reasoningLevel ??
+                getModelReasoning(lease.connection.provider, {
+                    model: model.model,
+                    supportsReasoning: model.supportsReasoning,
+                    reasoningOptions: model.reasoningOptions,
+                    hasTools: tools.declarations.length > 0,
+                }).defaultLevel,
             messages: [],
             promptFragments: configured.capabilities.operation === 'image' ? [] : record.fragments,
             pendingMessages: record.pendingDelivery
