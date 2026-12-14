@@ -17,9 +17,10 @@
         id?: string;
         modelValue: ToolPermissionMode;
         disabled?: boolean;
-        inline?: boolean;
+        boundary?: HTMLElement | null;
         align?: 'start' | 'center' | 'end';
     }>();
+    const open = defineModel<boolean>('open', { default: false });
     const emit = defineEmits<{ 'update:modelValue': [value: ToolPermissionMode] }>();
     defineSlots<{
         trigger?(props: {
@@ -55,7 +56,7 @@
 </script>
 
 <template>
-    <DropdownMenu>
+    <DropdownMenu v-model:open="open">
         <DropdownMenuTrigger as-child>
             <slot
                 :id="id"
@@ -84,8 +85,9 @@
         </DropdownMenuTrigger>
         <DropdownMenuContent
             :align="align ?? 'start'"
-            :disable-portal="inline"
-            :side="inline ? 'top' : 'bottom'"
+            :disable-portal="Boolean(boundary)"
+            :collision-boundary="boundary ?? []"
+            :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
             class="w-72 p-1"
             data-permission-mode-options
         >

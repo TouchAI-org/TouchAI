@@ -169,40 +169,7 @@
     }
 }
 
-@utility text-effort {
-    color: var(--color-text-secondary);
-
-    [data-effort='low'] & {
-        color: var(--color-effort-low);
-    }
-
-    [data-effort='medium'] & {
-        color: var(--color-status-running);
-    }
-
-    [data-effort='high'] & {
-        color: var(--color-effort-high);
-    }
-
-    [data-effort='xhigh'] & {
-        color: var(--color-effort-xhigh);
-    }
-
-    [data-effort='max'] &,
-    [data-effort='ultra'] & {
-        color: var(--color-effort-max);
-    }
-}
-
 @layer components {
-    .t-speed-stripes {
-        background-image: repeating-linear-gradient(
-            115deg,
-            currentColor 0 calc(var(--spacing) * 2),
-            transparent calc(var(--spacing) * 2) calc(var(--spacing) * 4)
-        );
-    }
-
     .search-view-container {
         background-color: var(--color-search-surface);
     }

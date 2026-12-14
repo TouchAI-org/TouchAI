@@ -17,22 +17,27 @@
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
     import { Button } from '@/components/ui/button';
+    import { Keycap } from '@/components/ui/keycap';
     import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
     import { SearchField } from '@/components/ui/search-field';
     import { useAlert } from '@/composables/useAlert';
     import type { ToolPermissionMode } from '@/config/permissions';
     import { t } from '@/i18n';
-    import { matchShortcut, normalizeLocalShortcutString } from '@/utils/shortcuts';
+    import {
+        formatShortcutForDisplay,
+        isMacPlatform,
+        matchShortcut,
+        normalizeLocalShortcutString,
+    } from '@/utils/shortcuts';
+    import { providerLogos } from '@/views/SettingsView/utils/providerLogos';
 
     import type { ModelDropdownData, ModelDropdownItem } from '../../types';
     import { filterModelDropdownItems } from '../../utils/modelSearch';
     import ModelEffortRow from './ModelEffortRow.vue';
-    import PickerLogo from './PickerLogo.vue';
 
     defineOptions({ name: 'SearchModelDropdownOverlay' });
     const searchWindow = useSearchWindowApi();
     const alert = useAlert();
-    const collapsedCount = 4;
     const props = defineProps<{
         data: ModelDropdownData | null;
         onModelSelect?: (
@@ -62,7 +67,7 @@
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const selecting = ref(false);
     const savingFavorites = ref(false);
-    const showAllModels = ref(false);
+    const permissionOpen = ref(false);
     const draftLevel = ref<SelectableReasoningLevel>();
     const draftSpeed = ref<ModelSpeedMode>();
     const previewPosition = ref<{ left: string; top: string }>();
@@ -88,16 +93,6 @@
         if (selectedProviderId.value === null) return allModels.value;
         return allModels.value.filter((model) => model.providerId === selectedProviderId.value);
     });
-    const canShowMoreModels = computed(
-        () =>
-            !hasFilter.value &&
-            !showAllModels.value &&
-            models.value.length > collapsedCount &&
-            models.value.findIndex(isCurrent) < collapsedCount
-    );
-    const visibleModels = computed(() =>
-        canShowMoreModels.value ? models.value.slice(0, collapsedCount) : models.value
-    );
     const highlightedModel = computed(() => models.value[highlightedIndex.value]);
     const speedTarget = computed(() =>
         navigationMode.value === 'keyboard' || draftSpeed.value
@@ -143,23 +138,29 @@
         return clampReasoningLevel(available, requested);
     }
 
+    const reservedShortcuts = computed(
+        () =>
+            new Set(
+                [...(props.data?.reservedShortcuts ?? []), props.data?.toggleShortcut].map(
+                    normalizeLocalShortcutString
+                )
+            )
+    );
+    const actionModifier = isMacPlatform() ? 'Ctrl' : 'Alt';
+    const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
+    const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
     const rows = computed(() =>
-        visibleModels.value.map((model, index) => ({
+        models.value.map((model, index) => ({
             model,
             index,
             current: isCurrent(model),
             level: savedLevel(model),
-            shortcut: shortcutFor(index),
+            shortcut: index < 9 ? availableShortcut(`Mod+${index + 1}`) : null,
         }))
     );
 
-    function shortcutFor(index: number) {
-        if (index > 8) return null;
-        const shortcut = `Mod+${index + 1}`;
-        const reserved = [...(props.data?.reservedShortcuts ?? []), props.data?.toggleShortcut];
-        return reserved.some((value) => normalizeLocalShortcutString(value) === shortcut)
-            ? null
-            : shortcut;
+    function availableShortcut(shortcut: string) {
+        return reservedShortcuts.value.has(shortcut) ? null : shortcut;
     }
 
     function clearPreview() {
@@ -217,7 +218,7 @@
 
     function toggleSpeedMode() {
         const model = speedTarget.value;
-        if (!model || !supportsFast.value) return;
+        if (!model || !supportsFast.value || !props.onModelSelect) return;
         void handleSelect(
             model,
             model === highlightedModel.value ? draftLevel.value : undefined,
@@ -284,14 +285,6 @@
         if (hasFilter.value) void handleSearchInput('');
     }
 
-    function showMoreModels(event: MouseEvent) {
-        showAllModels.value = true;
-        if (event.detail === 0) {
-            highlight(collapsedCount, 'keyboard');
-            void scrollToHighlighted(true);
-        }
-    }
-
     function handleProviderNavigation(event: KeyboardEvent) {
         const nav = providerNavRef.value;
         if (!nav) return;
@@ -342,12 +335,10 @@
         if (index !== highlightedIndex.value || source !== navigationMode.value) clearPreview();
         navigationMode.value = source;
         highlightedIndex.value = index;
-        if (index >= collapsedCount) showAllModels.value = true;
     }
 
     function resetHighlight() {
         clearPreview();
-        showAllModels.value = false;
         highlightedIndex.value = hasFilter.value
             ? 0
             : Math.max(0, models.value.findIndex(isCurrent));
@@ -378,14 +369,28 @@
             emit('close');
             return;
         }
+        if (selecting.value) return;
+        const row = target?.closest<HTMLElement>('[data-model-index]');
+        const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
+        const toggleSpeed =
+            matchShortcut(speedShortcut.value, event) || (row && matchShortcut('F', event));
+        const openPermissions =
+            matchShortcut(permissionShortcut.value, event) || (row && matchShortcut('P', event));
+        if (toggleSpeed || openPermissions) {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (row) highlight(index, 'keyboard');
+            if (toggleSpeed) toggleSpeedMode();
+            else if (props.onPermissionModeSelect) permissionOpen.value = true;
+            return;
+        }
         if (
-            selecting.value ||
             target?.closest(
-                '[data-provider-nav], [data-permission-mode-trigger], [data-show-more], [data-favorite-model], [data-speed-toggle], [data-settings-action]'
+                '[data-provider-nav], [data-permission-mode-trigger], [data-favorite-model], [data-speed-toggle], [data-settings-action]'
             )
         )
             return;
-        const shortcut = rows.value.find((row) => matchShortcut(row.shortcut, event));
+        const shortcut = rows.value.slice(0, 9).find((item) => matchShortcut(item.shortcut, event));
         if (shortcut) {
             event.preventDefault();
             if (!event.repeat)
@@ -396,18 +401,12 @@
             return;
         }
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-        const row = target?.closest<HTMLElement>('[data-model-index]');
-        const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             if (!models.value.length) return;
             const next = index + (event.key === 'ArrowDown' ? 1 : -1);
             highlight(Math.min(models.value.length - 1, Math.max(0, next)), 'keyboard');
             void scrollToHighlighted(Boolean(row));
-        } else if (row && event.key.toLowerCase() === 'f') {
-            event.preventDefault();
-            highlight(index, 'keyboard');
-            if (!event.repeat) toggleSpeedMode();
         } else if (event.key === 'Enter' || (row && event.key === ' ')) {
             event.preventDefault();
             const model = models.value[index];
@@ -475,7 +474,7 @@
             data-search-controls="true"
             role="dialog"
             :aria-label="t('popup.modelDropdown.title')"
-            class="model-dropdown-popover search-surface-elevated flex h-114 w-105 flex-col overflow-hidden rounded-card font-sans text-text-primary"
+            class="model-dropdown-popover search-surface-elevated flex h-114 w-105 flex-col overflow-hidden rounded-card font-serif text-text-primary"
             :style="{
                 maxHeight: 'var(--search-overlay-max-height, 30rem)',
                 maxWidth: 'var(--search-overlay-max-width, 100%)',
@@ -498,7 +497,7 @@
                     >
                         <Button
                             variant="quiet"
-                            class="relative h-13 w-10 shrink-0 rounded-none text-text-heading inset-shadow-hairline-b"
+                            class="relative h-13 w-10 shrink-0 rounded-none px-0 text-text-heading inset-shadow-hairline-b"
                             data-provider-index="favorites"
                             :aria-label="t('popup.modelDropdown.favorites')"
                             :title="t('popup.modelDropdown.favorites')"
@@ -508,30 +507,42 @@
                             <AppIcon name="star" class="size-6 shrink-0 fill-icon" />
                             <span
                                 v-if="!hasFilter && selectedProviderId === 'favorites'"
-                                class="absolute right-0 h-6 w-1 rounded-full bg-status-running"
+                                class="absolute right-0 h-5 w-0.5 rounded-full bg-text-primary"
                             />
                         </Button>
                         <Button
                             v-for="provider in providers"
                             :key="provider.id"
                             variant="quiet"
-                            class="relative h-12 w-10 shrink-0"
+                            class="relative h-12 w-10 shrink-0 px-0"
                             :data-provider-index="provider.id"
                             :aria-label="provider.name"
                             :title="provider.name"
                             :aria-pressed="!hasFilter && selectedProviderId === provider.id"
                             @click="setProviderFilter(provider.id)"
                         >
-                            <PickerLogo :name="provider.name" :logo="provider.logo" />
+                            <img
+                                v-if="provider.logo && providerLogos[provider.logo]"
+                                :src="providerLogos[provider.logo]"
+                                alt=""
+                                class="size-6 shrink-0 rounded-full object-contain"
+                            />
+                            <span
+                                v-else
+                                aria-hidden="true"
+                                class="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-xs font-semibold"
+                            >
+                                {{ provider.name.charAt(0) }}
+                            </span>
                             <span
                                 v-if="!hasFilter && selectedProviderId === provider.id"
-                                class="absolute right-0 h-6 w-1 rounded-full bg-status-running"
+                                class="absolute right-0 h-5 w-0.5 rounded-full bg-text-primary"
                             />
                         </Button>
                     </div>
                     <Button
                         variant="quiet"
-                        class="h-13 w-10 shrink-0"
+                        class="h-13 w-10 shrink-0 px-0"
                         :aria-label="t('popup.modelDropdown.settingsCenter')"
                         :title="t('popup.modelDropdown.settingsCenter')"
                         @click="openSettingsFromEmptyState"
@@ -540,13 +551,10 @@
                     </Button>
                 </nav>
                 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-                    <header class="popover-search-header px-0.75 py-0">
+                    <header class="popover-search-header px-0.75">
                         <SearchField
                             ref="searchInputRef"
                             type="search"
-                            class="h-12 gap-1.5 rounded-none px-0 pt-3 font-sans inset-shadow-hairline-b"
-                            input-class="text-base"
-                            icon-class="size-4.5"
                             :model-value="localSearchQuery"
                             :placeholder="t('popup.modelDropdown.searchPlaceholder')"
                             :aria-label="t('popup.modelDropdown.searchPlaceholder')"
@@ -554,6 +562,74 @@
                             @update:model-value="handleSearchInput"
                         />
                     </header>
+                    <div
+                        class="flex shrink-0 items-center justify-between gap-1 px-3.5 pb-2 inset-shadow-hairline-b"
+                    >
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            class="shrink-0 gap-1.5 font-normal focus-visible:underline aria-pressed:bg-surface-selected aria-pressed:text-text-heading"
+                            data-speed-toggle
+                            :aria-label="t('popup.modelDropdown.speed.fast')"
+                            :aria-keyshortcuts="
+                                speedShortcut
+                                    ? `F ${speedShortcut.replace('Ctrl', 'Control')}`
+                                    : 'F'
+                            "
+                            :aria-pressed="speedMode === 'fast'"
+                            :disabled="!supportsFast || !onModelSelect"
+                            @click="toggleSpeedMode"
+                        >
+                            <AppIcon
+                                name="zap"
+                                class="size-4"
+                                :class="{ 'fill-icon text-status-warning': speedMode === 'fast' }"
+                            />
+                            {{ t('popup.modelDropdown.speed.fast') }}
+                            <Keycap
+                                v-if="speedShortcut && supportsFast"
+                                aria-hidden="true"
+                                tone="subtle"
+                            >
+                                {{ formatShortcutForDisplay(speedShortcut) }}
+                            </Keycap>
+                        </Button>
+                        <PermissionModePicker
+                            v-model:open="permissionOpen"
+                            :boundary="pickerRef"
+                            :model-value="data?.permissionMode ?? 'ask'"
+                            :disabled="selecting || !onPermissionModeSelect"
+                            align="end"
+                            @update:model-value="handlePermissionModeChange"
+                        >
+                            <template #trigger="{ disabled, icon, label }">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-w-0 gap-1.5 font-normal focus-visible:underline"
+                                    data-permission-mode-trigger
+                                    data-testid="model-picker-permission-mode"
+                                    :aria-keyshortcuts="
+                                        permissionShortcut
+                                            ? `P ${permissionShortcut.replace('Ctrl', 'Control')}`
+                                            : 'P'
+                                    "
+                                    :disabled="disabled"
+                                >
+                                    <AppIcon :name="icon" class="size-4 shrink-0" />
+                                    <span class="truncate">{{ label }}</span>
+                                    <AppIcon name="chevron-down" class="size-3.5 shrink-0" />
+                                    <Keycap
+                                        v-if="permissionShortcut"
+                                        aria-hidden="true"
+                                        tone="subtle"
+                                    >
+                                        {{ formatShortcutForDisplay(permissionShortcut) }}
+                                    </Keycap>
+                                </Button>
+                            </template>
+                        </PermissionModePicker>
+                    </div>
                     <div
                         :id="listId"
                         ref="modelListRef"
@@ -592,16 +668,6 @@
                             "
                             @favorite="toggleFavorite(row.model.id)"
                         />
-                        <Button
-                            v-if="canShowMoreModels"
-                            variant="quiet"
-                            class="h-8 w-full shrink-0 justify-start px-2.5 text-base font-normal text-text-tertiary"
-                            data-show-more
-                            :aria-controls="listId"
-                            @click="showMoreModels"
-                        >
-                            {{ t('popup.modelDropdown.showMore') }}
-                        </Button>
                         <EmptyState
                             v-if="!rows.length"
                             :title="emptyTitle"
@@ -638,7 +704,7 @@
                 :style="previewPosition"
             >
                 <template v-if="draftLevel">
-                    <span class="size-2 rounded-full bg-current text-effort" />
+                    <span class="size-2 rounded-full bg-text-secondary" />
                     <span data-current-reasoning-level>
                         {{ t(`popup.modelDropdown.level.${draftLevel}`) }}
                     </span>
@@ -652,49 +718,6 @@
                     {{ t(`popup.modelDropdown.speed.${draftSpeed}`) }}
                 </span>
             </div>
-            <footer
-                class="flex h-13 shrink-0 items-center justify-between gap-3 px-3.5 inset-shadow-hairline-t"
-                data-model-picker-footer
-            >
-                <Button
-                    variant="soft"
-                    class="h-8 min-w-25 shrink-0 gap-1.5 px-3 text-sm font-normal"
-                    data-speed-toggle
-                    :aria-label="t('popup.modelDropdown.speed.fast')"
-                    aria-keyshortcuts="F"
-                    :aria-pressed="speedMode === 'fast'"
-                    :disabled="!supportsFast || selecting || !onModelSelect"
-                    @click="toggleSpeedMode"
-                >
-                    <AppIcon
-                        name="zap"
-                        class="size-3.5"
-                        :class="{ 'fill-icon text-status-warning': speedMode === 'fast' }"
-                    />
-                    {{ t(`popup.modelDropdown.speed.${speedMode}`) }}
-                </Button>
-                <PermissionModePicker
-                    inline
-                    :model-value="data?.permissionMode ?? 'ask'"
-                    :disabled="selecting || !onPermissionModeSelect"
-                    align="end"
-                    @update:model-value="handlePermissionModeChange"
-                >
-                    <template #trigger="{ disabled, icon, label }">
-                        <Button
-                            variant="quiet"
-                            class="h-8 min-w-0 gap-2 px-2.5 text-sm font-normal"
-                            data-permission-mode-trigger
-                            data-testid="model-picker-permission-mode"
-                            :disabled="disabled"
-                        >
-                            <AppIcon :name="icon" class="size-4 shrink-0" />
-                            <span class="truncate">{{ label }}</span>
-                            <AppIcon name="chevron-up" class="size-3.5 shrink-0" />
-                        </Button>
-                    </template>
-                </PermissionModePicker>
-            </footer>
         </div>
     </FocusScope>
 </template>

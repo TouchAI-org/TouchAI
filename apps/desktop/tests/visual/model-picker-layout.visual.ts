@@ -12,15 +12,12 @@ for (const width of [420, 750]) {
         const picker = page.locator('[data-model-dropdown-popover]');
         await expect(picker).toBeVisible();
         await expect(picker.locator('[data-provider-nav]')).toBeVisible();
-        await expect(picker.locator('[data-model-id]')).toHaveCount(4);
-        await expect(picker.locator('[data-effort-slider] [role="slider"]')).toHaveCount(4);
+        await expect(picker.locator('[data-model-id]')).toHaveCount(5);
+        await expect(picker.locator('[data-effort-slider] [role="slider"]')).toHaveCount(5);
         const popup = (await picker.boundingBox())!;
         expect(popup.width).toBe(Math.min(width - 32, 420));
         expect(popup.height).toBe(456);
         expect((await picker.locator('[data-provider-nav]').boundingBox())!.width).toBe(52);
-        const footer = (await picker.locator('footer').boundingBox())!;
-        expect(footer.width).toBeGreaterThanOrEqual(popup.width - 2);
-        expect(footer.height).toBe(52);
         const row = picker.locator('[data-model-id="1"]');
         const bounds = (await row.boundingBox())!;
         expect(bounds.height).toBe(38);
@@ -29,6 +26,23 @@ for (const width of [420, 750]) {
             (await row.locator('[data-effort-fill]').boundingBox())!.width / bounds.width
         ).toBeCloseTo(0.6);
         const fastToggle = picker.locator('[data-speed-toggle]');
+        const permission = picker.getByTestId('model-picker-permission-mode');
+        const search = picker.locator('input');
+        for (const control of [search, fastToggle, permission, row]) {
+            await expect(control).toHaveCSS('font-family', /TouchAI Source Han Serif SC/);
+        }
+        const logos = picker.locator('[data-provider-nav] img, [data-model-id] img');
+        await expect(logos).toHaveCount(7);
+        for (const logo of await logos.all()) {
+            await expect(logo).toHaveCSS('width', '24px');
+            await expect(logo).toHaveCSS('height', '24px');
+        }
+        const searchBounds = (await search.boundingBox())!;
+        for (const control of [fastToggle, permission]) {
+            const position = (await control.boundingBox())!;
+            expect(position.y).toBeGreaterThanOrEqual(searchBounds.y + searchBounds.height);
+            expect(position.y + position.height).toBeLessThanOrEqual(bounds.y);
+        }
         await expect(fastToggle).toBeVisible();
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
         await picker.screenshot({
@@ -51,21 +65,35 @@ for (const width of [420, 750]) {
         await expect(preview).toBeHidden();
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'true');
         await expect(row.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Max');
-        await expect(row.locator('.t-speed-stripes')).toBeVisible();
+        await expect(row.getByLabel('Fast')).toBeVisible();
+        await expect(row.locator('[data-effort-fill]')).toHaveCSS('background-image', 'none');
         await picker.screenshot({
             path: test.info().outputPath('fast.png'),
             animations: 'disabled',
         });
         await expect(picker).toHaveScreenshot(`model-picker-layout-fast-${width}.png`);
-        await fastToggle.press('Space');
+        await search.press('Tab');
+        await expect(fastToggle).toBeFocused();
+        await page.keyboard.press('Space');
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
-        const permission = picker.getByTestId('model-picker-permission-mode');
-        await permission.press('Enter');
+        await page.keyboard.press('Tab');
+        await expect(permission).toBeFocused();
+        await page.keyboard.press('Enter');
         await page.keyboard.press('Home');
         await page.keyboard.press('Enter');
         await expect(permission).toContainText('Needs approval');
         await expect(permission).toBeFocused();
-        await picker.locator('[data-show-more]').press('Enter');
+        await page.keyboard.press('Tab');
+        await expect(row.getByRole('slider')).toBeFocused();
+        await search.press('Alt+p');
+        await expect(picker.getByRole('menuitemradio').first()).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(permission).toBeFocused();
+        await search.focus();
+        for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Tab');
+        await expect(permission).toBeFocused();
+        await page.keyboard.press('Tab');
         await expect(picker.locator('[data-model-id="5"] [role="slider"]')).toBeFocused();
     });
 }

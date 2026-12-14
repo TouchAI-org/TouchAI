@@ -84,7 +84,8 @@ for (const width of [420, 750]) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.setViewportSize({ width: width + 48, height: 860 });
         await page.goto('/iframe.html?id=ui-hairline-surfaces--surfaces&viewMode=story');
-        const modelRows = page.locator('.model-dropdown-row');
+        const picker = page.locator('[data-model-dropdown-popover]');
+        const modelRows = picker.getByRole('option');
         await expect(modelRows.first()).toBeVisible();
         await modelRows.first().hover();
         await page.evaluate(() => document.fonts.ready);
@@ -92,7 +93,8 @@ for (const width of [420, 750]) {
             .getByTestId('edge-surfaces')
             .screenshot({ path: testInfo.outputPath(`surfaces-${width}.png`) });
         for (const state of ['active', 'selected']) {
-            const modelRow = page.locator(`.model-dropdown-row[data-state="${state}"]`);
+            const modelRow =
+                state === 'active' ? modelRows.first() : modelRows.filter({ hasText: 'GPT-5' });
             const session = page.getByTestId(`session-${state}`);
             const sessionFill = await session.evaluate(
                 (element) => getComputedStyle(element).backgroundColor

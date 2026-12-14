@@ -112,7 +112,6 @@ describe('user navigates a model list longer than the viewport', () => {
     it('user moves the pointer after keyboard navigation and can select the pointed row', async () => {
         const { wrapper, key, onModelSelect } = openPicker();
         key('ArrowDown');
-        await wrapper.get('[data-show-more]').trigger('click', { detail: 1 });
         await wrapper.vm.$nextTick();
         wrapper
             .findAll('.model-dropdown-row')[8]!
@@ -125,9 +124,10 @@ describe('user navigates a model list longer than the viewport', () => {
         wrapper.unmount();
     });
 
-    it('user reaches the fifth result with arrows then keeps all results visible on moving up', async () => {
+    it('user opens a long list and can reach every model without expanding it', async () => {
         const { wrapper, key } = openPicker();
-        expect(wrapper.findAll('[data-model-id]')).toHaveLength(4);
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(24);
+        expect(wrapper.get('[data-model-id="24"]').text()).toContain('Model 24');
         for (let index = 0; index < 4; index++) key('ArrowDown');
         await wrapper.vm.$nextTick();
         expect(wrapper.get('[data-highlighted="true"]').text()).toContain('Model 5');
@@ -137,13 +137,13 @@ describe('user navigates a model list longer than the viewport', () => {
         wrapper.unmount();
     });
 
-    it('user clears a search for a later model then sees the first four choices again', async () => {
+    it('user clears a search for a later model then sees the full list again', async () => {
         const { wrapper } = openPicker();
         const input = wrapper.get('input');
         await input.setValue('Model 24');
         expect(wrapper.get('[data-highlighted="true"]').text()).toContain('Model 24');
         await input.setValue('');
-        expect(wrapper.findAll('[data-model-id]')).toHaveLength(4);
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(24);
         expect(wrapper.get('[data-highlighted="true"]').text()).toContain('Model 1');
         wrapper.unmount();
     });
