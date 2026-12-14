@@ -47,7 +47,8 @@
         previewProviderEndpoints(
             props.provider.driver,
             trimmedApiEndpoint.value,
-            props.provider.config_json
+            props.provider.config_json,
+            props.provider
         )
     );
 

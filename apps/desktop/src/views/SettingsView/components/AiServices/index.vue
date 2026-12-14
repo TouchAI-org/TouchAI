@@ -37,7 +37,10 @@
         ModelAdministrationError,
         useModelAdministrationApi,
     } from '@/app/api/models/administration';
-    import { getProviderDriverDefinition } from '@/app/api/models/catalog';
+    import {
+        getProviderDriverDefinition,
+        isProviderDriver as isLanguageDriver,
+    } from '@/app/api/models/catalog';
     import { useModelDiscoveryApi } from '@/app/api/models/discovery';
     import { useModelMetadataApi } from '@/app/api/models/metadata';
     import { AppEvent, eventService } from '@/app/api/settings/events';
@@ -256,19 +259,6 @@
         );
     }
 
-    function toModelWithProvider(model: Model, provider: Provider): ModelWithProvider {
-        return {
-            ...model,
-            provider_name: provider.name,
-            provider_driver: provider.driver,
-            api_endpoint: provider.api_endpoint,
-            api_key: provider.api_key,
-            provider_config_json: provider.config_json,
-            provider_enabled: provider.enabled,
-            provider_logo: provider.logo,
-        };
-    }
-
     // 计算属性
     const selectedProvider = computed(
         () =>
@@ -440,6 +430,8 @@
         action?: 'disable' | 'delete'
     ) {
         if (error instanceof ModelAdministrationError) {
+            if (error.code === 'PROVIDER_HAS_DEFAULT_MODEL' && !action)
+                return t('modelPurpose.changeDefault');
             if (error.code === 'PROVIDER_HAS_DEFAULT_MODEL')
                 return t(
                     action === 'disable'
@@ -632,16 +624,7 @@
         try {
             const createdModel = await createModel(data);
             addedModelId.value = createdModel.id;
-            const provider = providers.value.find((item) => item.id === createdModel.provider_id);
-            if (provider) {
-                const providerModels = modelsCache.value.get(createdModel.provider_id) || [];
-                setCachedModels(createdModel.provider_id, [
-                    ...providerModels,
-                    toModelWithProvider(createdModel, provider),
-                ]);
-            } else if (selectedProviderId.value) {
-                await loadModelsForProvider(selectedProviderId.value, true);
-            }
+            await loadModelsForProvider(createdModel.provider_id, true);
             await nextTick();
             addedModelId.value = null;
             await broadcastModelsUpdated();
@@ -654,7 +637,12 @@
     const handleUpdateModel = async (id: number, data: ModelPatch) => {
         try {
             await updateModel({ id, modelPatch: data });
-            patchCachedModel(id, data);
+            const model = findCachedModel(id);
+            if (model && data.model_id !== undefined && data.model_id !== model.model_id) {
+                await loadModelsForProvider(model.provider_id, true);
+            } else {
+                patchCachedModel(id, data);
+            }
             await broadcastModelsUpdated();
             alert.success(t('common.saved'));
         } catch (err) {
@@ -764,7 +752,13 @@
     const handleRefreshModels = async (
         options: boolean | RefreshModelsNotificationOptions = {}
     ) => {
-        if (lifetime.signal.aborted || !selectedProviderId.value) return;
+        if (
+            lifetime.signal.aborted ||
+            !selectedProviderId.value ||
+            !selectedProvider.value ||
+            !isLanguageDriver(selectedProvider.value.driver)
+        )
+            return;
 
         const notifications = resolveRefreshModelsNotifications(options);
         const currentProviderId = selectedProviderId.value;
@@ -1020,7 +1014,7 @@
                             />
 
                             <ModelList
-                                v-if="selectedProvider"
+                                v-if="selectedProvider && isLanguageDriver(selectedProvider.driver)"
                                 ref="modelListRef"
                                 :provider-id="selectedProvider.id"
                                 :models="selectedProviderModels"

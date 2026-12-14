@@ -1,3 +1,4 @@
+import { modelOperationCapabilitiesSchema } from '@touchai/models/catalog';
 import { z } from 'zod';
 
 import type { ModelAdministration } from '@/modules/models/public';
@@ -26,6 +27,7 @@ const discoveryModels = z.array(
         name: z.string(),
         capabilities: z
             .object({
+                operations: modelOperationCapabilitiesSchema.optional(),
                 contextLimit: z.number().optional(),
                 outputLimit: z.number().optional(),
                 attachment: z.boolean().optional(),

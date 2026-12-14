@@ -35,7 +35,7 @@ describe('given a custom gateway discovered through the main-owned model service
         network.replies.push(
             Response.json({ data: [{ id: 'unknown' }, { id: 'text-embedding-3-small' }] })
         );
-        const models = await settings.models.listModels(1, { includeNonLanguage: true });
+        const models = await settings.models.listModels(1);
         expect(models[1]).toMatchObject({ id: 'text-embedding-3-small', catalogType: 'embedding' });
         expect(models[1]?.capabilities?.operations).toBeUndefined();
         expect(purposeModels(models, 'embedding')[0]?.id).toBe('text-embedding-3-small');
@@ -70,7 +70,7 @@ describe('given a custom gateway discovered through the main-owned model service
         const settings = initializeAgentWindow();
         windows.push(settings);
         network.replies.push(Response.json({ data: [{ id: 'text-embedding-3-small' }] }));
-        const models = await settings.models.listModels(1, { includeNonLanguage: true });
+        const models = await settings.models.listModels(1);
         expect(models[0]).toMatchObject({
             catalogType: 'image',
             capabilities: { operations: { embedding: {} } },

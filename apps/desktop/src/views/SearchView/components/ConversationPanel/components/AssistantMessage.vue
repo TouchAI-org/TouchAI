@@ -6,7 +6,11 @@
             <div class="text-reading leading-6.5">
                 <!-- 正常 AI 消息 -->
                 <template v-if="!isRequestStateMessage">
-                    <div v-if="showRunProcess || renderedParts.length > 0" class="grid gap-4">
+                    <div
+                        v-if="showRunProcess || renderedPartsWithPending.length > 0"
+                        class="grid gap-4"
+                        data-assistant-message-parts
+                    >
                         <RunProcessBlock
                             v-if="showRunProcess"
                             :is-streaming="isStreaming"
@@ -19,21 +23,31 @@
                             :timestamp="message.timestamp"
                         >
                             <div
-                                v-for="part in runSections.run"
-                                :key="part.key"
+                                v-for="group in runGroups"
+                                :key="group.key"
                                 class="min-w-0"
                                 data-message-part
                             >
-                                <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
+                                <AssistantMessagePart
+                                    :parts="group.parts"
+                                    :is-streaming="isStreaming"
+                                    :gallery="imageAssets"
+                                    @retry-image="handleRegenerate"
+                                />
                             </div>
                         </RunProcessBlock>
                         <div
-                            v-for="part in runSections.tail"
-                            :key="part.key"
+                            v-for="group in tailGroups"
+                            :key="group.key"
                             class="min-w-0"
                             data-message-part
                         >
-                            <AssistantMessagePart :part="part" :is-streaming="isStreaming" />
+                            <AssistantMessagePart
+                                :parts="group.parts"
+                                :is-streaming="isStreaming"
+                                :gallery="imageAssets"
+                                @retry-image="handleRegenerate"
+                            />
                         </div>
                         <LoadingDots
                             v-if="waitingForResponse"
@@ -42,7 +56,7 @@
                     </div>
 
                     <div
-                        v-if="message.statusText && !message.isStreaming"
+                        v-if="message.statusText && !message.isStreaming && !hasPendingImage"
                         class="mt-3 font-serif text-sm leading-relaxed text-message-muted"
                     >
                         {{ message.statusText }}
@@ -53,19 +67,31 @@
                     {{ message.content }}
                 </p>
 
-                <div v-if="showMessageActions" class="mt-3 flex items-center gap-1">
-                    <CopyButton
-                        appearance="message"
-                        :copy="handleCopy"
-                        :copy-label="t('assistant.action.copyMessage')"
-                        :copied-label="t('common.copied')"
-                        icon-class="size-3.5"
-                    />
-                    <ActionButton
-                        icon="refresh"
-                        :handler="handleRegenerate"
-                        :aria-label="t('assistant.action.regenerateResponse')"
-                    />
+                <!--
+                    Reserve the action row height during image generation so the arriving
+                    picture does not shift when the actions appear. A text answer has no
+                    such jump, and reserving there opened a gap under the loading dots.
+                -->
+                <div
+                    v-if="showMessageActions || message.imageGeneration || hasPendingImage"
+                    class="mt-3 flex min-h-7 items-center gap-1"
+                    data-message-actions
+                >
+                    <template v-if="showMessageActions">
+                        <CopyButton
+                            v-if="message.content"
+                            appearance="message"
+                            :copy="handleCopy"
+                            :copy-label="t('assistant.action.copyMessage')"
+                            :copied-label="t('common.copied')"
+                            icon-class="size-3.5"
+                        />
+                        <ActionButton
+                            icon="refresh"
+                            :handler="handleRegenerate"
+                            :aria-label="t('assistant.action.regenerateResponse')"
+                        />
+                    </template>
                 </div>
             </div>
         </div>
@@ -106,6 +132,9 @@
     }
 
     const props = defineProps<Props>();
+    const imageAssets = computed(() =>
+        props.message.parts.flatMap((part) => (part.type === 'image' ? [part.asset] : []))
+    );
 
     const emit = defineEmits<{
         regenerate: [messageId: string];
@@ -158,7 +187,10 @@
         const index = citationIndex.value;
         return normalizeWrappedCitations(content, (url) => index.has(url));
     }
-    function renderParts(source: SessionMessage['parts']): RenderedMessagePart[] {
+    function renderParts(
+        source: SessionMessage['parts'],
+        firstImageIndex = 0
+    ): RenderedMessagePart[] {
         const approvalMap = new Map(
             (props.message.approvals ?? []).map((approval) => [approval.callId, approval])
         );
@@ -173,6 +205,7 @@
         // tools, widgets and approvals already have identities shared with history.
         let textIndex = 0;
         let reasoningIndex = 0;
+        let imageIndex = firstImageIndex;
         for (const part of source) {
             if (part.type === 'user_message') {
                 parts.push({ ...part, key: `user:${part.sourceMessageId ?? part.id}` });
@@ -180,6 +213,11 @@
             }
             if (part.type === 'context_compaction') {
                 parts.push({ ...part, key: `compaction:${part.id}` });
+                continue;
+            }
+            if (part.type === 'image') {
+                const galleryIndex = imageIndex++;
+                parts.push({ ...part, key: `image:${galleryIndex}`, galleryIndex });
                 continue;
             }
             if (part.type === 'reasoning') {
@@ -257,10 +295,63 @@
         return parts;
     }
 
+    type ImagePart = Extract<RenderedMessagePart, { type: 'image' }>;
     const renderedParts = computed<RenderedMessagePart[]>(() => renderParts(props.message.parts));
+    const actualImageCount = computed(
+        () => props.message.parts.filter((part) => part.type === 'image').length
+    );
+    const pendingImageParts = computed<ImagePart[]>(() => {
+        const generation = props.message.imageGeneration;
+        if (!generation) return [];
+        const statusText =
+            props.message.runStatus === 'cancelled' || props.message.runStatus === 'interrupted'
+                ? t('imageGeneration.cancelled')
+                : props.message.statusText;
+        if (!props.message.isStreaming) {
+            return actualImageCount.value === 0
+                ? [
+                      {
+                          key: 'image:pending:error',
+                          type: 'image',
+                          status: 'error',
+                          statusText,
+                      },
+                  ]
+                : [];
+        }
+        const expected = Math.max(actualImageCount.value, props.message.imageGenerationCount ?? 1);
+        return Array.from({ length: expected - actualImageCount.value }, (_, index) => ({
+            key: `image:${actualImageCount.value + index}`,
+            type: 'image',
+            status: generation,
+            statusText,
+        }));
+    });
+    const renderedPartsWithPending = computed<RenderedMessagePart[]>(() => [
+        ...renderedParts.value,
+        ...pendingImageParts.value,
+    ]);
+    const hasPendingImage = computed(() => pendingImageParts.value.length > 0);
+    interface MessagePartGroup {
+        key: string;
+        parts: RenderedMessagePart[];
+    }
+    function groupParts(parts: RenderedMessagePart[]): MessagePartGroup[] {
+        const groups: MessagePartGroup[] = [];
+        for (const part of parts) {
+            const previous = groups[groups.length - 1];
+            if (part.type === 'image' && previous?.parts[0]?.type === 'image') {
+                previous.parts.push(part);
+                continue;
+            }
+            groups.push({ key: part.key, parts: [part] });
+        }
+        return groups;
+    }
     const canWaitForResponse = computed(
         () =>
             Boolean(props.message.isStreaming) &&
+            !props.message.imageGeneration &&
             (!props.message.runStatus || props.message.runStatus === 'running') &&
             !isRequestStateMessage.value &&
             !props.message.statusText &&
@@ -311,10 +402,13 @@
     const runSections = computed(() => {
         const split = runSplit.value;
         const run = renderParts(split.run);
-        const tail = renderParts(split.tail);
         if (!hasRunActivity(run)) {
-            return { run: [], tail: renderedParts.value };
+            return { run: [], tail: renderedPartsWithPending.value };
         }
+        const tail = [
+            ...renderParts(split.tail, run.filter((part) => part.type === 'image').length),
+            ...pendingImageParts.value,
+        ];
         const tailHasVisibleContent = tail.some(
             (part) => part.type !== 'text' || part.content.trim().length > 0
         );
@@ -324,12 +418,16 @@
             props.message.runStatus === 'completed' &&
             !run.some((part) => part.type === 'tool_call' || part.type === 'user_message')
         ) {
-            return { run: [], tail: renderedParts.value };
+            return { run: [], tail: renderedPartsWithPending.value };
         }
         return { run, tail };
     });
+    const runGroups = computed(() => groupParts(runSections.value.run));
+    const tailGroups = computed(() => groupParts(runSections.value.tail));
     const showRunProcess = computed(
-        () => Boolean(props.message.isStreaming) || runSections.value.run.length > 0
+        () =>
+            (Boolean(props.message.isStreaming) && !props.message.imageGeneration) ||
+            runSections.value.run.length > 0
     );
     const runTiming = computed(() => {
         const timing = measureRunTiming(runSections.value.run);
@@ -369,7 +467,8 @@
             isReadingStreamingAnswer.value ||
             (!isStreaming.value &&
                 props.message.runStatus === 'completed' &&
-                Boolean(answerTextPart.value))
+                (Boolean(answerTextPart.value) ||
+                    runSplit.value.tail.some((part) => part.type === 'image')))
     );
     const isAnswerStreaming = computed(
         () => isReadingStreamingAnswer.value && runSections.value.run.length > 0
@@ -388,7 +487,7 @@
         if (isReadingStreamingAnswer.value) emit('answerPhaseChange', props.message.id, true);
     });
     const showMessageActions = computed(() => {
-        return !props.message.isStreaming && !isRequestStateMessage.value;
+        return !props.message.isStreaming && !isRequestStateMessage.value && !hasPendingImage.value;
     });
 
     async function handleCopy(): Promise<boolean> {

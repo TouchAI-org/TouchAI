@@ -7,7 +7,7 @@
 <template>
     <NodeViewWrapper
         as="span"
-        class="search-tag-chip search-tag-chip--model"
+        class="search-tag-chip search-tag-chip--model cursor-pointer"
         :class="{
             'search-tag-range-selected': isRangeSelected,
         }"
@@ -16,6 +16,7 @@
         data-model-tag
         :data-model-id="node.attrs.modelId"
         contenteditable="false"
+        @click.stop="requestModelDropdown"
     >
         <Badge variant="input" :aria-description="node.attrs.modelName">
             <span class="truncate" data-no-i18n="true" translate="no">
@@ -48,10 +49,18 @@
     import { t } from '@/i18n';
 
     import { hasRangeSelectedDecoration } from '../utils';
+    import { MODEL_TAG_ACTIVATE_EVENT } from './events';
 
-    const props = defineProps<Pick<NodeViewProps, 'node' | 'deleteNode' | 'decorations'>>();
+    const props =
+        defineProps<Pick<NodeViewProps, 'node' | 'deleteNode' | 'decorations' | 'editor'>>();
 
     const isRangeSelected = computed(() => hasRangeSelectedDecoration(props.decorations));
+
+    function requestModelDropdown() {
+        props.editor.view.dom.dispatchEvent(
+            new CustomEvent(MODEL_TAG_ACTIVATE_EVENT, { bubbles: true })
+        );
+    }
 </script>
 
 <style scoped>

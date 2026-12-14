@@ -10,6 +10,7 @@ import { nextMessagePartSortOrder } from './messageParts';
 export interface MessageAttachmentRow extends AttachmentEntity {
     message_id: number;
     sort_order: number;
+    region_strokes?: string | null;
     /** 工具结果附件会带上所属工具调用；用户附件为 null。 */
     tool_call_id: string | null;
     tool_kind: string | null;
@@ -68,6 +69,7 @@ export async function createMessageAttachment(
             data: JSON.stringify({
                 attachmentId: data.attachment_id,
                 originPath: data.origin_path,
+                ...(data.region_strokes?.length ? { regionStrokes: data.region_strokes } : {}),
                 ...(data.tool_call_id ? { toolCallId: data.tool_call_id } : {}),
                 ...(data.tool_kind ? { toolKind: data.tool_kind } : {}),
             }),
@@ -109,6 +111,9 @@ export async function findAttachmentsByMessageIds(
             tool_kind: sql<string | null>`json_extract(${messageParts.data}, '$.toolKind')`.as(
                 'tool_kind'
             ),
+            region_strokes: sql<
+                string | null
+            >`json_extract(${messageParts.data}, '$.regionStrokes')`.as('region_strokes'),
             mime_type: attachments.mime_type,
             size: attachments.size,
             created_at: attachments.created_at,

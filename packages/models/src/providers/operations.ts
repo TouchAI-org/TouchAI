@@ -244,8 +244,8 @@ export function createSdkOperations(models: OperationModels, run: Run): ModelOpe
             run(request.signal, async (signal) => {
                 const count = request.count ?? 1;
                 requireInput(
-                    Number.isInteger(count) && count > 0 && count <= 4,
-                    'Image count must be between 1 and 4'
+                    Number.isInteger(count) && count > 0 && count <= 10,
+                    'Image count must be between 1 and 10'
                 );
                 requireInput(
                     !request.mask || Boolean(request.images?.length),

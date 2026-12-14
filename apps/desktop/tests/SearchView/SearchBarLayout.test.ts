@@ -1,5 +1,6 @@
 import { createTestSearchHost } from '@tests/utils/searchHost';
 import { mockTauriCommand } from '@tests/utils/tauri';
+import { EditorContent } from '@tiptap/vue-3';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { searchApiKey } from '@/app/api/search/queries';
 import { setLocale } from '@/i18n';
 import SearchBar from '@/views/SearchView/components/SearchBar/index.vue';
+import { insertModelTag } from '@/views/SearchView/components/SearchBar/tags/model';
 
 enableAutoUnmount(afterEach);
 const rangeDescriptors = ['getClientRects', 'getBoundingClientRect'].map((name) => ({
@@ -68,6 +70,17 @@ describe('given the main input displays a draft', () => {
         expect(wrapper.get('.ProseMirror').text()).toBe('Draft');
         expect(searchBar.classes()).toContain('items-center');
         expect(searchBar.classes()).not.toContain('items-start');
+    });
+
+    it('user clicks the model tag and sees the model picker request', async () => {
+        const wrapper = await mountSearchBar();
+        const editor = wrapper.getComponent(EditorContent).props('editor');
+        insertModelTag(editor, { modelId: 'gpt-5', modelName: 'GPT-5', providerId: 7 });
+        await flushPromises();
+
+        await wrapper.get('[data-model-tag]').trigger('click');
+
+        expect(wrapper.emitted('requestToggleModelDropdown')).toHaveLength(1);
     });
 
     it('user given an empty input when changing language and entering a conversation then sees the matching prompt', async () => {

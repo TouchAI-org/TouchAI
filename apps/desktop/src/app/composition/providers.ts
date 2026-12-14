@@ -5,6 +5,7 @@ import { AnthropicCompatibleProviderAdapter } from '@touchai/models/providers/an
 import { CohereProviderAdapter } from '@touchai/models/providers/cohere';
 import { DeepSeekProviderAdapter } from '@touchai/models/providers/deepseek';
 import { GoogleProviderAdapter } from '@touchai/models/providers/google';
+import { MagpieProviderAdapter } from '@touchai/models/providers/magpie';
 import { MiMoProviderAdapter } from '@touchai/models/providers/mimo';
 import { MiniMaxProviderAdapter } from '@touchai/models/providers/minimax';
 import { MoonshotProviderAdapter } from '@touchai/models/providers/moonshot';
@@ -40,5 +41,24 @@ export function createProviderRegistry() {
         { driver: 'zhipu', create: (config, host) => new ZhipuProviderAdapter(config, host) },
         { driver: 'mimo', create: (config, host) => new MiMoProviderAdapter(config, host) },
     ];
-    return createModels({ providers });
+    const registry = createModels({ providers });
+    const magpie = createModels({
+        providers: [
+            {
+                driver: 'openai',
+                create: (config, host) => new MagpieProviderAdapter(config, host),
+            },
+        ],
+    });
+    return Object.freeze({
+        createConnection(
+            options: Parameters<typeof registry.createConnection>[0] & {
+                providerAdapter?: 'magpie';
+            }
+        ) {
+            if (options.providerAdapter === 'magpie' && options.driver === 'openai-compatible')
+                return magpie.createConnection({ ...options, driver: 'openai' });
+            return registry.createConnection(options);
+        },
+    });
 }

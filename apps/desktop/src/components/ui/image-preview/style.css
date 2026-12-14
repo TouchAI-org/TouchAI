@@ -6,6 +6,9 @@
     --pswp-icon-stroke-color: transparent;
     --pswp-error-text-color: var(--color-text-inverse);
     font-family: var(--font-serif);
+}
+
+.touchai-image-preview .pswp__bg {
     backdrop-filter: blur(var(--blur-image-preview));
 }
 
@@ -15,9 +18,46 @@
 }
 
 .touchai-image-preview .pswp__top-bar {
+    z-index: 30;
+    box-sizing: border-box;
     align-items: center;
     gap: var(--spacing);
     padding: 0 calc(var(--spacing) * 3);
+    transform: translateY(-100%);
+}
+
+.touchai-image-preview [data-image-preview-toolbar] {
+    transform: translateY(100%);
+}
+
+.touchai-image-preview .pswp__top-bar,
+.touchai-image-preview [data-image-preview-toolbar] {
+    opacity: 0;
+    transition:
+        transform var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out),
+        opacity var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out);
+}
+
+.touchai-image-preview.pswp--ui-visible .pswp__top-bar,
+.touchai-image-preview.pswp--ui-visible [data-image-preview-toolbar] {
+    opacity: 1;
+    transform: none;
+}
+
+.touchai-image-preview:not(.pswp--ui-visible) .pswp__top-bar button,
+.touchai-image-preview:not(.pswp--ui-visible) [data-image-preview-toolbar-surface] {
+    pointer-events: none;
+}
+
+.touchai-image-preview .pswp__window-controls {
+    display: flex;
+    flex-shrink: 0;
+    order: 1;
+}
+
+.touchai-image-preview--toolbar-offset .pswp__top-bar {
+    height: calc(var(--spacing) * 12);
+    padding-inline: calc(var(--spacing) * 4.5);
 }
 
 .touchai-image-preview .pswp__button {
@@ -36,10 +76,67 @@
     .touchai-image-preview .pswp__button:hover {
         background: var(--color-image-preview-control-hover);
     }
+
+    .touchai-image-preview .pswp__window-controls button:hover {
+        background: var(--color-image-preview-control-hover);
+    }
 }
 
 .touchai-image-preview .pswp__button--close {
-    margin-right: 0;
+    margin: 0;
+    order: 2;
+    width: calc(var(--spacing) * 7);
+    height: calc(var(--spacing) * 7);
+}
+
+.touchai-image-preview--shared-toolbar {
+    --shortcut-overlay-foreground: var(--color-search-control);
+    --shortcut-overlay-active-foreground: var(--color-search-text);
+    --shortcut-overlay-color-duration: var(--pswp-transition-duration, var(--duration-slow));
+}
+
+.touchai-image-preview--shared-toolbar.pswp--ui-visible {
+    --shortcut-overlay-foreground: var(--color-text-inverse);
+    --shortcut-overlay-active-foreground: var(--color-text-inverse);
+}
+
+.touchai-image-preview--shared-toolbar .pswp__top-bar {
+    gap: 0;
+    opacity: 1;
+    transform: none;
+    transition: none;
+}
+
+.touchai-image-preview--shared-toolbar .pswp__window-controls {
+    flex: 1;
+    min-width: 0;
+}
+
+.touchai-image-preview--shared-toolbar .pswp__button--close {
+    flex-shrink: 0;
+    width: 0;
+    margin-left: 0;
+    opacity: 0;
+    color: var(--shortcut-overlay-foreground);
+    transform: translateX(100%);
+    transition:
+        width var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out),
+        margin-left var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out),
+        transform var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out),
+        opacity var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out),
+        color var(--pswp-transition-duration, var(--duration-slow)) var(--ease-smooth-out),
+        background-color var(--duration-quick) var(--ease-smooth-out);
+}
+
+.touchai-image-preview--shared-toolbar.pswp--ui-visible .pswp__button--close {
+    width: calc(var(--spacing) * 7);
+    margin-left: var(--spacing);
+    opacity: 1;
+    transform: none;
+}
+
+.touchai-image-preview--shared-toolbar:not(.pswp--ui-visible) .pswp__window-controls button {
+    pointer-events: auto;
 }
 
 .touchai-image-preview .pswp__button .app-icon {
@@ -50,6 +147,11 @@
     height: calc(var(--spacing) * 4.5);
     transform: translate(-50%, -50%);
     pointer-events: none;
+}
+
+.touchai-image-preview .pswp__button--close .app-icon {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
 }
 
 .touchai-image-preview .pswp__button--arrow {
@@ -64,6 +166,12 @@
     right: calc(var(--spacing) * 3);
 }
 
+/* Region editing paints on the enlarged image; slides must not move underneath. */
+.touchai-image-preview--editing .pswp__button--arrow--prev,
+.touchai-image-preview--editing .pswp__button--arrow--next {
+    display: none;
+}
+
 .touchai-image-preview .pswp__preloader {
     position: absolute;
     top: 50%;
@@ -76,7 +184,25 @@
     background: var(--color-image-preview-control-hover);
 }
 
+.touchai-image-preview .pswp__window-controls button:focus-visible {
+    background: var(--color-image-preview-control-hover);
+}
+
+:root[data-reduced-motion] .touchai-image-preview .pswp__top-bar,
+:root[data-reduced-motion] .touchai-image-preview [data-image-preview-toolbar],
+:root[data-reduced-motion] .touchai-image-preview--shared-toolbar .pswp__button--close {
+    transform: none;
+    transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .touchai-image-preview .pswp__top-bar,
+    .touchai-image-preview [data-image-preview-toolbar],
+    .touchai-image-preview--shared-toolbar .pswp__button--close {
+        transform: none;
+        transition: none;
+    }
+
     .touchai-image-preview .pswp__button {
         transition: none;
     }

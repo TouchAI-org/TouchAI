@@ -18,22 +18,21 @@ const summary = {
 };
 
 describe('user manages application storage', () => {
-    it('user publishes only the supplied byte view and retains a Unicode source alias across native IPC', async () => {
+    it('user publishes the supplied byte view without base64 encoding and retains a Unicode source alias', async () => {
         const bytes = new Uint8Array([99, 0, 128, 255, 98]).subarray(1, 4);
         const result = { hash: 'original-hash', path: '/cache/original', size: 3 };
-        mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
-            expect(payload).toEqual({
-                input: {
-                    attachmentType: 'image',
-                    aliasSourcePath: '/cache/截图.png',
-                    data: 'AID/',
-                },
-            });
-            return result;
-        });
+        mockTauriCommand('storage_publish_attachment_bytes', result);
         await expect(
             storage.publishAttachmentBytes('image', bytes, '/cache/截图.png')
         ).resolves.toEqual(result);
+        const call = getLastTauriInvokeCall('storage_publish_attachment_bytes');
+        expect(call?.payload).toBe(bytes);
+        expect(call?.options).toEqual({
+            headers: {
+                'x-touchai-attachment-type': 'image',
+                'x-touchai-alias-source-path': '%2Fcache%2F%E6%88%AA%E5%9B%BE.png',
+            },
+        });
     });
 
     it('user cannot publish bytes after native storage refuses and receives the original error', async () => {
@@ -53,15 +52,18 @@ describe('user manages application storage', () => {
     });
 
     it('user given an empty file when publishing then retains its empty contents', async () => {
-        mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
-            expect(payload).toEqual({
-                input: { attachmentType: 'file', data: '', aliasSourcePath: undefined },
-            });
+        mockTauriCommand('storage_publish_attachment_bytes', () => {
             return { hash: 'empty', path: '/cache/empty', size: 0 };
         });
         await expect(
             storage.publishAttachmentBytes('file', new Uint8Array())
         ).resolves.toMatchObject({ size: 0 });
+        const call = getLastTauriInvokeCall('storage_publish_attachment_bytes');
+        expect(call?.payload).toBeInstanceOf(Uint8Array);
+        expect((call?.payload as Uint8Array).byteLength).toBe(0);
+        expect(call?.options).toEqual({
+            headers: { 'x-touchai-attachment-type': 'file' },
+        });
     });
 
     it('user adjusts unused files then sends their compact scope and exclusions without expanding deletion to the whole category', async () => {

@@ -45,7 +45,7 @@
                     <ModelLogo :model-id="model.modelId" :name="model.name" size="sm" />
                 </span>
                 <div class="min-w-0 flex-1">
-                    <div class="flex min-w-0 items-baseline gap-2">
+                    <div class="flex min-w-0 items-center gap-2">
                         <span
                             class="min-w-0 truncate text-xs font-medium text-card-foreground"
                             data-no-i18n="true"
@@ -53,6 +53,7 @@
                         >
                             {{ model.name }}
                         </span>
+                        <ModelTypeIcons :types="model.types" />
                         <span
                             class="min-w-0 shrink-0 truncate text-caption text-text-tertiary"
                             style="max-width: 45%"
@@ -107,6 +108,7 @@
     import EmptyState from '@components/EmptyState.vue';
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
+    import ModelTypeIcons from '@components/ModelTypeIcons.vue';
     import { Badge } from '@components/ui/badge';
     import { Button } from '@components/ui/button';
     import { ListRow } from '@components/ui/list-row';

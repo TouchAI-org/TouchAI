@@ -9,7 +9,7 @@
         label?: string;
         disabled?: boolean;
         testId?: string;
-        variant?: 'default' | 'tags';
+        variant?: 'default' | 'tags' | 'wheel';
         class?: HTMLAttributes['class'];
     }>();
     const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>();
@@ -21,10 +21,14 @@
         :disabled="disabled"
         :aria-label="label"
         :data-testid="testId"
-        :orientation="variant === 'tags' ? 'horizontal' : undefined"
+        :orientation="variant === 'tags' || variant === 'wheel' ? 'horizontal' : undefined"
         :class="
             cn(
-                variant === 'tags' ? 'flex flex-wrap justify-start gap-1.5' : 'grid gap-0.5',
+                variant === 'tags'
+                    ? 'flex flex-wrap justify-start gap-1.5'
+                    : variant === 'wheel'
+                      ? 'relative h-full w-full'
+                      : 'grid gap-0.5',
                 props.class
             )
         "

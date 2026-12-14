@@ -6,7 +6,10 @@ import {
     listSessions as selectSessions,
 } from '@/database/queries/sessions';
 import { findSessionTurnAttemptsBySessionId } from '@/database/queries/sessionTurnAttempts';
-import { findSessionTurnsBySessionId } from '@/database/queries/sessionTurns';
+import {
+    findLatestTurnOperationBySessionId,
+    findSessionTurnsBySessionId,
+} from '@/database/queries/sessionTurns';
 
 import type {
     SessionHistoryData,
@@ -51,6 +54,9 @@ export async function createSession(
     });
     return session.id;
 }
+
+export const readLatestTurnOperation = (sessionId: number) =>
+    findLatestTurnOperationBySessionId(sessionId);
 
 export const listSessions = (options: SessionListOptions = {}): Promise<SessionListItem[]> =>
     selectSessions(options);

@@ -1,11 +1,12 @@
 <template>
     <Tooltip as-child :text="tooltipText" :when-truncated="tooltipTarget">
-        <button
+        <component
+            :is="as"
             ref="triggerElement"
-            type="button"
+            :type="as === 'button' ? 'button' : undefined"
             data-slot="result-item"
             data-focus-managed
-            :disabled="disabled"
+            :disabled="as === 'button' ? disabled : undefined"
             class="flex min-w-0 shrink-0 cursor-pointer items-center overflow-hidden rounded-control font-serif outline-none focus-visible:bg-focus-surface disabled:pointer-events-none disabled:opacity-50"
             :class="[
                 layout === 'grid'
@@ -15,7 +16,7 @@
                       : 'h-12 w-full gap-3 px-3',
                 highlighted ? 'bg-row-active' : 'hover:bg-row-hover',
             ]"
-            @click="emit('click')"
+            @click="emit('click', $event)"
             @contextmenu.prevent="emit('contextmenu', $event)"
             @mouseenter="hovered = true"
             @mouseleave="hovered = false"
@@ -96,10 +97,10 @@
                     </span>
                 </span>
             </span>
-            <span v-if="$slots.trailing" class="flex shrink-0 items-center">
+            <div v-if="$slots.trailing" class="flex shrink-0 items-center">
                 <slot name="trailing" />
-            </span>
-        </button>
+            </div>
+        </component>
     </Tooltip>
 </template>
 
@@ -125,6 +126,7 @@
             disabled?: boolean;
             compact?: boolean;
             showIcon?: boolean;
+            as?: 'button' | 'div';
         }>(),
         {
             description: '',
@@ -137,11 +139,12 @@
             disabled: false,
             compact: false,
             showIcon: true,
+            as: 'button',
         }
     );
 
     const emit = defineEmits<{
-        click: [];
+        click: [event: MouseEvent];
         contextmenu: [event: MouseEvent];
     }>();
 
@@ -155,7 +158,7 @@
     });
 
     const descriptionElement = ref<HTMLElement | null>(null);
-    const triggerElement = ref<HTMLButtonElement | null>(null);
+    const triggerElement = ref<HTMLElement | null>(null);
     const hovered = ref(false);
     const { reducedMotion, duration } = useMotion();
     const revealActive = computed(

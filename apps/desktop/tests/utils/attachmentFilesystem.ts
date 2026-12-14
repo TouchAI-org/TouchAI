@@ -37,6 +37,24 @@ vi.mock('@tauri-apps/plugin-fs', async (importOriginal) => ({
         if (!bytes) throw new Error('source unavailable');
         system.files.set(to, bytes.slice());
     },
+    open: async (path: string) => {
+        const bytes = system.files.get(path);
+        if (!bytes) throw new Error('source unavailable');
+        let offset = 0;
+        let closed = false;
+        return {
+            async read(buffer: Uint8Array) {
+                if (closed) throw new Error('File is closed');
+                const chunk = bytes.subarray(offset, offset + buffer.length);
+                buffer.set(chunk);
+                offset += chunk.length;
+                return chunk.length || null;
+            },
+            async close() {
+                closed = true;
+            },
+        };
+    },
     writeFile: async (path: string, bytes: Uint8Array) => {
         if (path.split('/').some((segment) => segment.startsWith('.')))
             throw new Error('forbidden path');
@@ -60,11 +78,12 @@ export function installAttachmentFilesystem() {
     mockTauriCommand('get_app_directory_path', '/cache');
     mockTauriCommand('storage_hold', 'fixture-activity');
     mockTauriCommand('storage_release', undefined);
-    mockTauriCommand('storage_publish_attachment_bytes', (payload) => {
-        const { attachmentType, data } = (
-            payload as { input: { attachmentType: string; data: string } }
-        ).input;
-        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+    mockTauriCommand('storage_publish_attachment_bytes', (payload, options) => {
+        const bytes = payload as Uint8Array;
+        const headers = new Headers(options?.headers);
+        const attachmentType = headers.get('x-touchai-attachment-type');
+        if (!(bytes instanceof Uint8Array) || !attachmentType)
+            throw new Error('storage_invalid_payload');
         const hash = digest(bytes);
         const path = targetPath(attachmentType, hash);
         const existing = system.files.get(path);
@@ -89,6 +108,11 @@ export function installAttachmentFilesystem() {
         if (sourcePath.includes('/.staging/')) system.files.delete(sourcePath);
         return { hash, path, size: bytes.byteLength };
     });
+    mockTauriCommand(
+        'storage_image_preview',
+        (payload: unknown) =>
+            `/cache/thumbnails/${(payload as { hash: string }).hash.slice(0, 32)}.png`
+    );
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {

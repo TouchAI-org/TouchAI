@@ -4,13 +4,13 @@ import { OpenTelemetry } from '@ai-sdk/otel';
 import {
     Experimental_DecisionRefusalError,
     Experimental_DecisionUnsupportedQuestionTypeError,
+    experimental_streamTextLowMemory as streamTextLowMemory,
     type FinishReason,
     InvalidArgumentError,
     InvalidResponseDataError,
     JSONParseError,
     type LanguageModel,
     NoSuchModelError,
-    streamText,
     TypeValidationError,
     UnsupportedFunctionalityError,
 } from 'ai';
@@ -24,6 +24,7 @@ import type {
     AiProvider,
     AiProviderConfig,
     ModelInfo,
+    ModelListOptions,
     ProviderApiTargets,
     ProviderConfigJson,
 } from '../contracts/model';
@@ -455,7 +456,9 @@ export abstract class AiSdkProviderBase implements AiProvider {
             await options.onTransportResolved?.(transport);
             signal.throwIfAborted();
             const reasoning = this.resolveRequestReasoning(options);
-            const result = streamText({
+            // Core owns replay and checkpoints; the SDK's default replay tee would retain
+            // an unconsumed duplicate of every image-bearing stream.
+            const result = streamTextLowMemory({
                 model: this.createLanguageModel(options.model),
                 reasoning: reasoning.reasoning,
                 // Existing messages are assembled by the trusted host, including cache boundaries.
@@ -516,7 +519,7 @@ export abstract class AiSdkProviderBase implements AiProvider {
         }
     }
 
-    async listModels(options: { includeNonLanguage?: boolean } = {}): Promise<ModelInfo[]> {
+    async listModels(options: ModelListOptions = {}): Promise<ModelInfo[]> {
         this.lifetime.signal.throwIfAborted();
         const { discoveryTarget } = this.getApiTargets();
         if (!discoveryTarget) {
@@ -530,11 +533,13 @@ export abstract class AiSdkProviderBase implements AiProvider {
         });
         const payload = await this.readJsonResponse(response);
         const models = this.parseModelList(payload);
-        return options.includeNonLanguage || !this.supportsLanguage
+        const { operations } = options;
+        return operations === undefined
             ? models
-            : models.filter(
-                  (model) =>
-                      !model.capabilities?.operations || !!model.capabilities.operations.language
+            : models.filter((model) =>
+                  operations.some(
+                      (operation) => model.capabilities?.operations?.[operation] !== undefined
+                  )
               );
     }
 

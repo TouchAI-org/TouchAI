@@ -473,11 +473,21 @@ export function createAgentSessions(input: AgentSessionHost) {
         try {
             projection.bootstrap(
                 history,
-                options.prompt,
+                started.prompt ?? options.prompt,
                 options.attachments,
                 options.inputSnapshot,
-                options.userMessageId
+                options.userMessageId,
+                options.inputSnapshot?.text ?? options.prompt
             );
+            if (started.initialUserMessage) {
+                void started.initialUserMessage
+                    .then((metadata) => {
+                        if (metadata && !disposed && !task.cancelRequested) {
+                            projection.updateInitialUserMessage(metadata);
+                        }
+                    })
+                    .catch(report);
+            }
             cleanups.add(
                 execution.subscribe(started.taskId, (event) => {
                     try {

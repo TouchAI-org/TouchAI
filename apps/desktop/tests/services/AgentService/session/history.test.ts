@@ -554,6 +554,47 @@ describe('user reopens a conversation whose turn was cancelled', () => {
         expect(history[1]?.content).toContain('Provider returned 500');
     });
 
+    it('user reopens a failed image generation and sees the image placeholder with retry instead of a plain error line', async () => {
+        const history = await build(
+            [userRow(1, 'draw a cat')],
+            [
+                {
+                    id: 1,
+                    session_id: 1,
+                    task_id: 'task-1',
+                    execution_mode: 'foreground',
+                    prompt_snapshot_json: JSON.stringify({
+                        operation: 'image',
+                        image: { count: 4, size: '1024x1024', quality: 'high' },
+                    }),
+                    prompt_message_id: 1,
+                    response_message_id: null,
+                    status: 'failed',
+                    error_message: 'Provider returned 500',
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history).toHaveLength(2);
+        expect(history[0]).toMatchObject({
+            role: 'user',
+            operation: 'image',
+            image: { count: 4, size: '1024x1024', quality: 'high' },
+        });
+        expect(history[1]).toMatchObject({
+            role: 'assistant',
+            content: '',
+            parts: [],
+            imageGeneration: 'generating',
+            imageGenerationCount: 4,
+            runStatus: 'failed',
+        });
+        expect(history[1]?.statusText).toContain('Provider returned 500');
+        expect(history[1]?.isError).toBeUndefined();
+    });
+
     it('user does not see an error message for a turn that failed without a reason', async () => {
         const history = await build(
             [userRow(1, 'run it'), assistantRow(2, 'done')],
@@ -660,6 +701,43 @@ describe('user reopens a conversation with pasted attachments', () => {
 
         expect(history[0]).toMatchObject({ role: 'user', content: 'hello' });
         expect(history[0]?.inputSnapshot?.text).toBe('hello');
+    });
+});
+
+describe('user reopens a pre-commit image turn', () => {
+    it('user reopens an older image prompt then keeps its display suffix while the raw prompt is restored for retry', async () => {
+        const content = 'A paper kite\n\n比例3:2，质量高，数量2张。';
+        const history = await build(
+            [createMessageRow({ id: 1, role: 'user', content })],
+            [
+                {
+                    id: 1,
+                    session_id: 1,
+                    task_id: 'task-image',
+                    execution_mode: 'foreground',
+                    prompt_snapshot_json: JSON.stringify({
+                        systemPrompt: '',
+                        userPrompt: 'A paper kite',
+                        operation: 'image',
+                        image: { count: 2, size: '1536x1024', quality: 'high' },
+                    }),
+                    prompt_message_id: 1,
+                    response_message_id: null,
+                    status: 'completed',
+                    error_message: null,
+                    created_at: BASE_TIME,
+                    updated_at: BASE_TIME,
+                } as SessionTurnHistoryRow,
+            ]
+        );
+
+        expect(history[0]).toMatchObject({
+            role: 'user',
+            content,
+            operation: 'image',
+            image: { count: 2, size: '1536x1024', quality: 'high' },
+            inputSnapshot: { text: 'A paper kite' },
+        });
     });
 });
 

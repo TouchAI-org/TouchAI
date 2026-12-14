@@ -10,10 +10,12 @@
 
     import { getWindowLabel } from '@/app/api/windows/runtime';
     import { provideMotionPreferences } from '@/composables/useMotion';
+    import { useOperationPrivacyApproval } from '@/composables/useOperationPrivacyApproval';
     import { useSettingsStore } from '@/stores/settings';
     import { installAutoHideScrollbars } from '@/utils/autoHideScrollbars';
 
     let stopAutoHideScrollbars: (() => void) | undefined;
+    if (getWindowLabel() === 'main') useOperationPrivacyApproval();
     onMounted(() => {
         stopAutoHideScrollbars = installAutoHideScrollbars(document);
     });

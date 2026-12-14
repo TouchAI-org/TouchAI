@@ -16,16 +16,24 @@ import type { SessionListItem } from '@/app/api/agent/sessions';
 import { dismissSessionTerminalStatus, listSessions } from '@/app/api/agent/sessions';
 import { useProductAnalyticsApi } from '@/app/api/analytics/product';
 import { type SearchInteraction } from '@/app/api/analytics/product';
-import { type Index, isAttachmentSupported } from '@/app/api/attachments/presentation';
+import {
+    type Index,
+    isAttachmentSupported,
+    readAttachmentImageDimensions,
+} from '@/app/api/attachments/presentation';
 import { log } from '@/app/api/diagnostics';
 import { eventService } from '@/app/api/search/events';
 import { AppEvent } from '@/app/api/search/events';
 import { notify } from '@/app/api/windows/notifications';
+import { prepareRegionMask } from '@/components/ui/image-generation/region';
 import { t } from '@/i18n';
 
 import type { PendingRequest, SearchModelOverride, SubmitShortcutIntent } from '../types';
+import type { ImageDraft } from './imageComposer';
 
 interface UseSearchRequestFlowOptions {
+    imageDraft?: () => ImageDraft | undefined;
+    canGenerateImage?: () => boolean;
     modelOverride: Ref<SearchModelOverride>;
     clearDraft: (options?: { preserveModelTag?: boolean }) => void;
     getUnsupportedAttachmentMessage: () => string | null;
@@ -59,6 +67,129 @@ function findNearestPrecedingUserMessage(
     return null;
 }
 
+export type RetryImageSettingsResult =
+    | { ok: true; image?: ImageDraft }
+    | { ok: false; messageKey: 'imageEdit.regionUnavailable' };
+
+type RetryRegionSettings = NonNullable<NonNullable<SessionMessage['image']>['region']>;
+
+function hasStrongAttachmentIdentity(region: RetryRegionSettings) {
+    return region.attachmentRecordId !== undefined || Boolean(region.attachmentHash);
+}
+
+function matchesStrongAttachmentIdentity(
+    attachment: NonNullable<SessionMessage['attachments']>[number],
+    region: RetryRegionSettings
+) {
+    if (region.attachmentHash) return attachment.hash === region.attachmentHash;
+    if (region.attachmentRecordId !== undefined) {
+        return attachment.attachmentId === region.attachmentRecordId;
+    }
+    return false;
+}
+
+function findRegionAttachment(
+    attachments: NonNullable<SessionMessage['attachments']>,
+    region: RetryRegionSettings
+) {
+    const strongIdentity = hasStrongAttachmentIdentity(region);
+    const regionIndex = region.attachmentIndex;
+    if (Number.isInteger(regionIndex) && regionIndex !== undefined && regionIndex >= 0) {
+        const indexed = attachments[regionIndex];
+        if (
+            indexed?.type === 'image' &&
+            (strongIdentity
+                ? matchesStrongAttachmentIdentity(indexed, region)
+                : indexed.originPath === region.attachmentOriginPath)
+        ) {
+            return indexed;
+        }
+    }
+    if (strongIdentity) {
+        const identityMatches = attachments.filter(
+            (attachment) =>
+                attachment.type === 'image' && matchesStrongAttachmentIdentity(attachment, region)
+        );
+        if (identityMatches.length === 1) return identityMatches[0];
+        const sameOrigin = identityMatches.filter(
+            (attachment) => attachment.originPath === region.attachmentOriginPath
+        );
+        return sameOrigin.length === 1 ? sameOrigin[0] : undefined;
+    }
+    const originMatches = attachments.filter(
+        (attachment) =>
+            attachment.type === 'image' && attachment.originPath === region.attachmentOriginPath
+    );
+    return originMatches.length === 1 ? originMatches[0] : undefined;
+}
+
+/**
+ * Rebuilds the image request a user message originally carried. Mask bytes are
+ * not stored; the normalised strokes or expansion bounds are rebuilt at the
+ * persisted attachment's actual dimensions.
+ */
+export async function retryImageSettings(
+    message: SessionMessage
+): Promise<RetryImageSettingsResult> {
+    if (message.operation !== 'image') {
+        return { ok: true };
+    }
+
+    const settings = message.image;
+    if (!settings) {
+        return { ok: true, image: {} };
+    }
+
+    const image: ImageDraft = {
+        ...(settings.count !== undefined ? { count: settings.count } : {}),
+        ...(settings.size ? { size: settings.size } : {}),
+        ...(settings.quality ? { quality: settings.quality } : {}),
+    };
+    const region = settings.region;
+    if (!region) {
+        return { ok: true, image };
+    }
+
+    const attachment = findRegionAttachment(message.attachments ?? [], region);
+    if (!attachment || (!attachment.regionStrokes?.length && !region.expand)) {
+        return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
+    }
+    if (
+        region.expand &&
+        (!(region.width && region.width > 0) || !(region.height && region.height > 0))
+    ) {
+        return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
+    }
+    try {
+        const size = await readAttachmentImageDimensions(attachment);
+        const prepared = await prepareRegionMask({
+            width: size.width,
+            height: size.height,
+            strokes: attachment.regionStrokes,
+            expand: region.expand,
+            sourceSize:
+                region.expand && region.width && region.height
+                    ? { width: region.width, height: region.height }
+                    : undefined,
+        });
+        return {
+            ok: true,
+            image: {
+                ...image,
+                region: {
+                    attachmentId: attachment.id,
+                    mask: prepared.mask,
+                    width: prepared.width,
+                    height: prepared.height,
+                    ...(prepared.expand ? { expand: prepared.expand } : {}),
+                },
+            },
+        };
+    } catch {
+        return { ok: false, messageKey: 'imageEdit.regionUnavailable' };
+    }
+}
+
 /**
  * 搜索页请求流。
  * 负责 AI 请求排队、提交校验、历史会话切换和会话目录操作。
@@ -67,6 +198,8 @@ function findNearestPrecedingUserMessage(
  * @returns 请求流状态与页面事件处理函数。
  */
 export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
+    const getImageDraft = options.imageDraft;
+    const canGenerateImage = options.canGenerateImage;
     const {
         beginSearchInteraction,
         finishSearchInteraction,
@@ -93,6 +226,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     let sessionListInFlightKey: string | null = null;
     let sessionListResolvedKey: string | null = null;
     let stopSessionStatusListener: (() => void) | null = null;
+    let regenerationGeneration = 0;
     const sessionStatusLifecycle = useStateMachine('pending', {
         pending: { ready: 'active', failed: 'failed', dispose: 'disposed' },
         active: { dispose: 'disposed' },
@@ -351,6 +485,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         });
 
     onUnmounted(() => {
+        regenerationGeneration += 1;
         cancelScheduledSessionSearch();
         invalidateSessionListRequest();
         sessionStatusLifecycle.dispatch('dispose');
@@ -370,6 +505,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     });
 
     function clearSessionState() {
+        regenerationGeneration += 1;
         if (currentSessionId.value !== null) {
             lastClosedSessionId.value = currentSessionId.value;
         }
@@ -490,6 +626,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         options?: { preserveComposerDraft?: boolean }
     ) {
         const inputSnapshot = inputSnapshotOverride ?? getCurrentInputSnapshot(query);
+        const image = getImageDraft?.();
         const unsupportedAttachmentMessage = getUnsupportedAttachmentMessageFor
             ? getUnsupportedAttachmentMessageFor(inputSnapshot.attachments)
             : getUnsupportedAttachmentMessage();
@@ -501,6 +638,10 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         // 上一轮刚结束、下一条排队任务尚未挂载时，待发列表仍非空；
         // 这段衔接期也必须继续排队，否则会误发起一个与自动续发冲突的新任务。
         if (isLoading.value || pendingUserMessages.value.length > 0) {
+            if (image) {
+                notify({ title: 'TouchAI', body: t('imageEdit.waitForTurn') });
+                return;
+            }
             const selectedModelId = modelOverride.value.modelId;
             const selectedProviderId = modelOverride.value.providerId;
             const pendingMessage = enqueueUserMessage(
@@ -533,13 +674,15 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             clearDraft({ preserveModelTag: true });
         }
 
-        await sendRequest(
+        const submission = [
             query,
             supportedAttachments,
             inputSnapshot,
             selectedModelId ?? undefined,
-            selectedProviderId ?? undefined
-        );
+            selectedProviderId ?? undefined,
+        ] as const;
+        if (image) await sendRequest(...submission, undefined, image);
+        else await sendRequest(...submission);
     }
 
     function cancelPendingRequest(): boolean {
@@ -617,6 +760,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             };
         }
 
+        regenerationGeneration += 1;
         let loadedSession: LoadedSessionInfo;
         try {
             loadedSession = await openStoredSession(sessionId);
@@ -658,6 +802,8 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
 
         const selectedModelId = modelOverride.value.modelId;
         const selectedProviderId = modelOverride.value.providerId;
+        const retryGeneration = ++regenerationGeneration;
+        const sessionIdAtStart = currentSessionId.value;
         const supportedAttachments = (userMessage.attachments || []).filter(isAttachmentSupported);
         const inputSnapshot = createInputHistorySnapshot({
             text: userMessage.inputSnapshot?.text ?? userMessage.content,
@@ -667,13 +813,42 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             excludeFromHistory: true,
         });
 
-        await sendRequest(
-            inputSnapshot.text,
-            supportedAttachments,
-            inputSnapshot,
-            selectedModelId ?? undefined,
-            selectedProviderId ?? undefined
-        );
+        const retried = await retryImageSettings(userMessage);
+        if (
+            retryGeneration !== regenerationGeneration ||
+            currentSessionId.value !== sessionIdAtStart ||
+            modelOverride.value.modelId !== selectedModelId ||
+            modelOverride.value.providerId !== selectedProviderId
+        ) {
+            return;
+        }
+        if (!retried.ok) {
+            notify({ title: 'TouchAI', body: t(retried.messageKey) });
+            return;
+        }
+        const image = retried.image;
+        if (image && canGenerateImage && !canGenerateImage()) {
+            notify({ title: 'TouchAI', body: t('imageEdit.retryNeedsImageModel') });
+            return;
+        }
+        if (image)
+            await sendRequest(
+                inputSnapshot.text,
+                supportedAttachments,
+                inputSnapshot,
+                selectedModelId ?? undefined,
+                selectedProviderId ?? undefined,
+                undefined,
+                image
+            );
+        else
+            await sendRequest(
+                inputSnapshot.text,
+                supportedAttachments,
+                inputSnapshot,
+                selectedModelId ?? undefined,
+                selectedProviderId ?? undefined
+            );
     }
 
     return {

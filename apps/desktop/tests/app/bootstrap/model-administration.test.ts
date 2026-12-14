@@ -4,6 +4,7 @@ import { deferred } from '@tests/utils/productAnalytics';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { getModelTypes } from '@/app/api/models/catalog';
 import { initializeAgentWindow } from '@/app/bootstrap/agent';
 
 const windows: ReturnType<typeof initializeAgentWindow>[] = [];
@@ -24,6 +25,22 @@ function settings() {
 }
 
 describe('given production model configuration ownership', () => {
+    it('user reads saved models in settings then receives exact catalog types and preserves upstream type precedence across windows', async () => {
+        const fixture = await main();
+        fixture.database
+            .exec(`INSERT INTO llm_metadata (model_id, name, model_type, modalities) VALUES
+            ('fixture-model', 'Catalog image', 'image', '{"input":["text"],"output":["image"]}');`);
+        const api = settings().modelAdministration!;
+        expect(getModelTypes((await api.findModelsWithProvider())[0]!)).toEqual(['image']);
+        fixture.database
+            .prepare('UPDATE models SET upstream_metadata = ? WHERE id = 1')
+            .run(JSON.stringify({ operations: JSON.stringify({ language: {}, embedding: {} }) }));
+        expect(getModelTypes((await api.findModelsWithProvider())[0]!)).toEqual([
+            'chat',
+            'embedding',
+        ]);
+    });
+
     it('user previews and saves restored model declarations through the settings owner boundary', async () => {
         const fixture = await main();
         fixture.database.exec(`UPDATE models SET is_custom_metadata = 1, reasoning = 1,

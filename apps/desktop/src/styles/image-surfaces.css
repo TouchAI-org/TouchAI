@@ -1,0 +1,295 @@
+/*
+ * Copyright (c) 2026. 千诚. Licensed under GPL v3.
+ *
+ * Surfaces that cannot be expressed as utilities: gradients, masks, pseudo-elements,
+ * descendant state that spans components, and keyframes. Each block is keyed by the
+ * `data-*` hook its component renders, so the rules stay as narrow as the scoped
+ * styles they replace.
+ */
+
+/* Shortcut capture overlay: the button's ink follows the overlay's own state. */
+[data-shortcut-overlay] {
+    color: var(--shortcut-overlay-foreground, var(--color-text-inverse));
+    transition:
+        color var(--shortcut-overlay-color-duration, var(--duration-quick)) var(--ease-smooth-out),
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        opacity var(--duration-quick) var(--ease-smooth-out),
+        scale var(--duration-quick) var(--ease-smooth-out);
+}
+
+[data-shortcut-overlay]:is([aria-expanded='true'], [aria-pressed='true'], :focus-visible) {
+    color: var(
+        --shortcut-overlay-active-foreground,
+        var(--shortcut-overlay-foreground, var(--color-text-inverse))
+    );
+}
+
+/* Generated media keeps its focus ring by brightening the picture instead of outlining it. */
+[data-generated-media-button]:focus-visible {
+    filter: brightness(var(--brightness-focus-image));
+}
+
+/* A revealing picture must not take the pointer away from the surfaces above it. */
+[data-image-generation-content][data-revealing='true'] img {
+    pointer-events: none;
+}
+
+/* Thumbnail overlays stay hidden until the picture is hovered or holds focus, so the
+ * actions never cover the image while it is only being read. */
+figure[data-image-controls] [data-image-overlay-toolbar] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+
+figure[data-image-controls] [data-image-overlay-actions] {
+    pointer-events: none;
+}
+
+figure[data-image-controls]
+    [data-image-generation-canvas]:is(:hover, :has(:focus-visible))
+    [data-image-overlay-toolbar] {
+    opacity: 1;
+}
+
+figure[data-image-controls]
+    [data-image-generation-canvas]:is(:hover, :has(:focus-visible))
+    [data-image-overlay-actions] {
+    pointer-events: auto;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    figure[data-image-controls] [data-image-overlay-scrim] {
+        transition: transform var(--duration-fast) var(--ease-smooth-out);
+    }
+
+    figure[data-image-controls] [data-image-overlay-scrim='top'] {
+        transform: translateY(-100%);
+    }
+
+    figure[data-image-controls] [data-image-overlay-scrim='bottom'] {
+        transform: translateY(100%);
+    }
+
+    figure[data-image-controls]
+        [data-image-generation-canvas]:is(:hover, :has(:focus-visible))
+        [data-image-overlay-scrim] {
+        transform: none;
+    }
+}
+
+@media (hover: none) {
+    figure[data-image-controls] [data-image-overlay-toolbar] {
+        opacity: 1;
+    }
+
+    figure[data-image-controls] [data-image-overlay-actions] {
+        pointer-events: auto;
+    }
+}
+
+/* The scrims fade the picture into the toolbar without a visible edge. */
+[data-image-overlay-scrim='top'] {
+    background: linear-gradient(to bottom, var(--color-image-thumbnail-overlay), transparent);
+}
+
+[data-image-overlay-scrim='bottom'] {
+    background: linear-gradient(to top, var(--color-image-thumbnail-overlay), transparent);
+}
+
+/* The settings wheel fades its outer choices instead of clipping them. */
+[data-image-choice-window] {
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        #000 24%,
+        #000 76%,
+        transparent 100%
+    );
+    mask-image: linear-gradient(to right, transparent 0%, #000 24%, #000 76%, transparent 100%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+}
+
+[data-image-choice-item] {
+    transition:
+        transform var(--duration-quick) var(--ease-smooth-out),
+        opacity var(--duration-quick) var(--ease-smooth-out),
+        filter var(--duration-quick) var(--ease-smooth-out);
+    will-change: transform, opacity, filter;
+}
+
+[data-image-choice-item] [role='radio'] {
+    font-size: var(--wheel-item-font-size);
+}
+
+[data-image-choice-echo] {
+    font-size: var(--wheel-item-font-size);
+}
+
+/* The preview toolbar sits on the picture, so its own ink is the inverse of the app. */
+[data-image-preview-toolbar] {
+    background: linear-gradient(to top, var(--color-image-preview-backdrop), transparent);
+}
+
+[data-image-preview-toolbar-surface] {
+    background: var(--color-image-preview-backdrop);
+    backdrop-filter: blur(var(--blur-image-preview));
+}
+
+[data-toolbar-icon-btn] {
+    display: flex;
+    width: calc(var(--spacing) * 7);
+    height: calc(var(--spacing) * 7);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    color: color-mix(in srgb, var(--color-text-inverse) 85%, transparent);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        color var(--duration-quick) var(--ease-smooth-out),
+        opacity var(--duration-quick) var(--ease-smooth-out);
+}
+
+[data-toolbar-icon-btn]:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-text-inverse) 15%, transparent);
+    color: var(--color-text-inverse);
+}
+
+[data-toolbar-icon-btn][aria-pressed='true'] {
+    background-color: var(--color-text-inverse);
+    color: var(--color-text-primary);
+}
+
+[data-toolbar-icon-btn][aria-pressed='true']:hover:not(:disabled) {
+    background-color: var(--color-text-inverse);
+    color: var(--color-text-primary);
+}
+
+[data-toolbar-icon-btn]:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+[data-toolbar-confirm-btn] {
+    display: flex;
+    width: calc(var(--spacing) * 7);
+    height: calc(var(--spacing) * 7);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    background-color: var(--color-text-inverse);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition:
+        background-color var(--duration-quick) var(--ease-smooth-out),
+        color var(--duration-quick) var(--ease-smooth-out),
+        opacity var(--duration-quick) var(--ease-smooth-out);
+}
+
+[data-toolbar-confirm-btn]:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-text-inverse) 90%, transparent);
+}
+
+[data-toolbar-confirm-btn]:disabled {
+    background-color: color-mix(in srgb, var(--color-text-inverse) 15%, transparent);
+    color: color-mix(in srgb, var(--color-text-inverse) 35%, transparent);
+    cursor: default;
+}
+
+[data-toolbar-color-dot] {
+    width: calc(var(--spacing) * 3.5);
+    height: calc(var(--spacing) * 3.5);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+    transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+
+[data-toolbar-color-dot][aria-pressed='true'] {
+    box-shadow:
+        0 0 0 1.5px var(--color-image-preview-backdrop),
+        0 0 0 3px var(--color-text-inverse);
+}
+
+/* A range input's track and thumb only accept pseudo-element styling. */
+[data-region-brush] {
+    height: calc(var(--spacing) * 4);
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+[data-region-brush]::-webkit-slider-runnable-track {
+    height: calc(var(--spacing) * 0.75);
+    border-radius: var(--radius-full);
+    background: linear-gradient(
+        to right,
+        var(--color-text-inverse) var(--brush-progress),
+        color-mix(in srgb, var(--color-text-inverse) 25%, transparent) var(--brush-progress)
+    );
+}
+
+[data-region-brush]::-webkit-slider-thumb {
+    width: calc(var(--spacing) * 3);
+    height: calc(var(--spacing) * 3);
+    margin-top: calc(var(--spacing) * -1.125);
+    appearance: none;
+    border-radius: var(--radius-full);
+    background: var(--color-text-inverse);
+    box-shadow: var(--shadow-floating-control);
+}
+
+[data-region-brush]:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.toolbar-tools-enter-active,
+.toolbar-tools-leave-active {
+    transition:
+        opacity var(--duration-quick) var(--ease-smooth-out),
+        transform var(--duration-quick) var(--ease-smooth-out);
+}
+
+.toolbar-tools-enter-from {
+    opacity: 0;
+    transform: scale(0.96);
+}
+
+.toolbar-tools-leave-to {
+    opacity: 0;
+    transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toolbar-tools-enter-active,
+    .toolbar-tools-leave-active {
+        transition: none;
+    }
+}
+
+:root[data-reduced-motion] .toolbar-tools-enter-active,
+:root[data-reduced-motion] .toolbar-tools-leave-active {
+    transition: none;
+}
+
+/* Annotation outlines stay legible over both light and dark pictures. */
+[data-annotation-text-editor] {
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+[data-annotation-text-editor][data-dark-text] {
+    text-shadow: 0 1px 2px rgb(255 255 255 / 0.7);
+}
+
+[data-annotation-text-input] {
+    text-shadow: inherit;
+}
+
+[data-annotation-text-input]::selection {
+    background: rgb(59 130 246 / 0.28);
+}

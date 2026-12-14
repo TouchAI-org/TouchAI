@@ -8,6 +8,7 @@ import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 import { modelAdministrationApiKey } from '@/app/api/models/administration';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { modelMetadataApiKey } from '@/app/api/models/metadata';
+import { modelPurposeSettingsKey } from '@/app/api/models/operations';
 import { privacyApiKey } from '@/app/api/privacy';
 import { dataManagementApiKey } from '@/app/api/settings/dataManagement';
 import { settingsApiKey } from '@/app/api/settings/preferences';
@@ -90,6 +91,7 @@ export async function createSettingsPanelFixture(
                     [modelAdministrationApiKey as symbol]: client.modelAdministration!,
                     [modelMetadataApiKey as symbol]: client.metadata,
                     [modelDiscoveryApiKey as symbol]: client.models,
+                    [modelPurposeSettingsKey as symbol]: client.modelPurposes!,
                     [toolSettingsApiKey as symbol]: client.toolSettings!,
                     [toolsAdministrationApiKey as symbol]: client.tools,
                     [computerAdministrationApiKey as symbol]: client.computer,

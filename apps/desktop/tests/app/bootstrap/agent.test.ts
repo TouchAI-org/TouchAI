@@ -355,6 +355,46 @@ describe('given the agent entry used by production window startup', () => {
         }
     });
 
+    it('user discovers every model from settings by default and can explicitly request image or language operations across windows', async () => {
+        const main = createAgentWindowFixture();
+        await main.window.ready;
+        mockWindows('settings');
+        const settings = initializeAgentWindow();
+        network.respondToDiscovery = async () =>
+            Response.json({
+                data: [
+                    { id: 'chat', operations: { language: {} } },
+                    { id: 'canvas', operations: { image: {} } },
+                    { id: 'vectors', operations: { embedding: {} } },
+                    { id: 'unknown' },
+                ],
+            });
+        try {
+            expect((await settings.models.listModels(1)).map(({ id }) => id)).toEqual([
+                'chat',
+                'canvas',
+                'vectors',
+                'unknown',
+            ]);
+            expect(
+                (await settings.models.listModels(1, { operations: ['language', 'image'] })).map(
+                    ({ id }) => id
+                )
+            ).toEqual(['chat', 'canvas']);
+            expect(
+                (await main.window.models.listModels(1, { operations: ['embedding'] })).map(
+                    ({ id }) => id
+                )
+            ).toEqual(['vectors']);
+            expect(await settings.models.listModels(1, { operations: [] })).toEqual([]);
+            expect(main.window.api.listActiveTasks()).toEqual([]);
+            expect(network.requests).toEqual([]);
+        } finally {
+            await settings.dispose();
+            await main.window.dispose();
+        }
+    });
+
     it('user receives a bounded unavailable-host failure in settings rather than a local Provider fallback', async () => {
         vi.useFakeTimers();
         const settings = createAgentWindowFixture('settings');

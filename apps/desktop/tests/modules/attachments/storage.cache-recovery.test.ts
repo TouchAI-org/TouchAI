@@ -108,11 +108,12 @@ beforeEach(async () => {
     mockTauriCommand('get_app_directory_path', cacheRoot);
     mockTauriCommand('storage_hold', 'cache-recovery-activity');
     mockTauriCommand('storage_release', undefined);
-    mockTauriCommand('storage_publish_attachment_bytes', async (payload) => {
-        const { attachmentType, data } = (
-            payload as { input: { attachmentType: string; data: string } }
-        ).input;
-        const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+    mockTauriCommand('storage_publish_attachment_bytes', async (payload, options) => {
+        const bytes = payload as Uint8Array;
+        const headers = new Headers(options?.headers);
+        const attachmentType = headers.get('x-touchai-attachment-type');
+        if (!(bytes instanceof Uint8Array) || !attachmentType)
+            throw new Error('storage_invalid_payload');
         const hash = createHash('sha256').update(bytes).digest('hex');
         const path = joinPath(
             cacheRoot,

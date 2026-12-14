@@ -20,6 +20,7 @@
             :can-pin="messages.length > 0"
             :disabled="toolbarDisabled"
             :history-open="historyOpen"
+            :preview-open="previewOpen"
             :start-dragging="startDragging"
             :keybindings="searchKeybindings"
             @pin-change="emit('pinChange', $event)"
@@ -87,6 +88,16 @@
                         :class="messageSpacingClass(item, index)"
                     >
                         <!-- Virtua measures the outer row's content box; keep spacing inside it. -->
+                        <StatusDivider
+                            v-if="operationTransitionByMessageId.get(item.id) === 'toChat'"
+                            icon="compress"
+                            :label="t('search.modelSwitch.toChat')"
+                        />
+                        <StatusDivider
+                            v-else-if="operationTransitionByMessageId.get(item.id) === 'toImage'"
+                            icon="image"
+                            :label="t('search.modelSwitch.toImage')"
+                        />
                         <ModelSetupCard
                             v-if="item.id === modelSetupMessageId"
                             :disabled="isLoading"
@@ -167,6 +178,10 @@
                             <MessageItem
                                 :message="message"
                                 :editing="message.id === editingPendingMessageId"
+                                :sortable="
+                                    queuedDisplayMessages.length > 1 &&
+                                    !Boolean(editingPendingMessageId)
+                                "
                                 :actions-disabled="
                                     Boolean(editingPendingMessageId) &&
                                     message.id !== editingPendingMessageId
@@ -205,6 +220,7 @@
     import AppIcon from '@components/AppIcon.vue';
     import { MARKDOWN_SCROLL_ROOT_KEY } from '@components/markdownScrollRoot';
     import { ShortcutButton } from '@components/ui/button';
+    import StatusDivider from '@components/ui/status-divider/StatusDivider.vue';
     import { useMotion } from '@composables/useMotion';
     import { storeToRefs } from 'pinia';
     import { Virtualizer, type VirtualizerHandle } from 'virtua/vue';
@@ -264,6 +280,7 @@
         /** Folded content needed to fill the card; Infinity until the auto-sized window settles. */
         autoCollapseContentHeight?: number;
         historyOpen: boolean;
+        previewOpen?: boolean;
         toolbarDisabled?: boolean;
         startDragging: (event: MouseEvent) => Promise<void>;
     }
@@ -273,6 +290,7 @@
         pendingMessages: () => [],
         editingPendingMessageId: null,
         autoCollapseContentHeight: undefined,
+        previewOpen: false,
         toolbarDisabled: false,
         isMaximized: false,
     });
@@ -310,6 +328,18 @@
     const conversationMessages = computed(() =>
         props.messages.filter((message) => !message.pendingDelivery)
     );
+    const operationTransitionByMessageId = computed<Map<string, 'toChat' | 'toImage'>>(() => {
+        const transitions = new Map<string, 'toChat' | 'toImage'>();
+        let previous: SessionMessage['operation'];
+        for (const message of conversationMessages.value) {
+            if (message.role !== 'user') continue;
+            if (message.operation && previous && message.operation !== previous) {
+                transitions.set(message.id, message.operation === 'image' ? 'toImage' : 'toChat');
+            }
+            previous = message.operation;
+        }
+        return transitions;
+    });
     const rowKeys = computed<Map<string, string>>((previous) =>
         conversationRowKeys(conversationMessages.value, previous)
     );

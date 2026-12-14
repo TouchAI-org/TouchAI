@@ -90,20 +90,27 @@ export function buildUserMessageInlineParts(
     inputSnapshot?: InputHistorySnapshot
 ): UserMessageInlinePart[] {
     const fallbackText = inputSnapshot?.text ?? messageText;
+    const suffix =
+        messageText.length > fallbackText.length && messageText.startsWith(fallbackText)
+            ? messageText.slice(fallbackText.length)
+            : '';
     if (inputSnapshot?.editorDoc) {
         const parts = buildPartsFromEditorDoc(inputSnapshot.editorDoc);
         const editorText = parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
         if (parts.length && editorText === fallbackText) {
+            if (suffix) pushText(parts, suffix);
             return parts;
         }
     }
 
     if (!inputSnapshot?.skills?.length) {
-        return fallbackText ? [{ type: 'text', text: fallbackText }] : [];
+        const text = `${fallbackText}${suffix}`;
+        return text ? [{ type: 'text', text }] : [];
     }
 
     const parts: UserMessageInlinePart[] = [];
     pushText(parts, fallbackText);
+    if (suffix) pushText(parts, suffix);
     for (const skill of inputSnapshot.skills) {
         parts.push({
             type: 'skill',

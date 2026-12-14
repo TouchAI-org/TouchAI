@@ -138,7 +138,8 @@
 
 :deep([data-attachment-tag]) {
     display: inline-grid;
-    max-width: 100%;
+    /* Match the inline card cap so the outer grid does not reserve extra space for truncated names. */
+    max-width: min(100%, calc(var(--spacing) * 66));
     align-items: center;
     font-size: inherit;
     font-family: inherit;

@@ -34,6 +34,18 @@ describe('user sees upstream capability declarations turned into model metadata'
         ).toEqual({ reasoning: 0, tool_call: 0, attachment: 0 });
     });
 
+    it('user keeps declared operations independently of ordinary capability columns', () => {
+        expect(
+            toUpstreamModelMetadataEntries([
+                { id: 'canvas', name: 'canvas', capabilities: { operations: { image: {} } } },
+                { id: 'none', name: 'none', capabilities: { operations: {} } },
+            ])
+        ).toEqual([
+            { model_id: 'canvas', metadata: { operations: '{"image":{}}' } },
+            { model_id: 'none', metadata: { operations: '{}' } },
+        ]);
+    });
+
     it('user sees patches without any declared field dropped', () => {
         expect(toUpstreamModelMetadataPatch({})).toBeUndefined();
         expect(toUpstreamModelMetadataPatch({ reasoningOptions: [] })).toBeUndefined();

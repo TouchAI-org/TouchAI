@@ -388,7 +388,7 @@ describe('user invokes a typed model operation', () => {
         expect(sent).toHaveLength(1);
     });
 
-    it('user discovers official OpenAI purposes without showing known non-language models in chat', async () => {
+    it('user discovers every official model by default and can request language or image operations explicitly', async () => {
         const provider = new OpenAIProviderAdapter(
             { apiEndpoint: 'https://api.openai.com', apiKey: 'fixture' },
             host(async () =>
@@ -402,7 +402,7 @@ describe('user invokes a typed model operation', () => {
                 })
             )
         );
-        const all = await provider.listModels({ includeNonLanguage: true });
+        const all = await provider.listModels();
         expect(all).toMatchObject([
             {
                 id: 'gpt-6-luna',
@@ -418,10 +418,13 @@ describe('user invokes a typed model operation', () => {
             { id: 'future-unlisted-model' },
         ]);
         expect(all[3]?.capabilities?.operations).toBeUndefined();
-        expect((await provider.listModels()).map(({ id }) => id)).toEqual([
-            'gpt-6-luna',
-            'future-unlisted-model',
-        ]);
+        expect(
+            (await provider.listModels({ operations: ['language', 'image'] })).map(({ id }) => id)
+        ).toEqual(['gpt-6-luna', 'gpt-image-1']);
+        expect(
+            (await provider.listModels({ operations: ['embedding'] })).map(({ id }) => id)
+        ).toEqual(['text-embedding-3-small']);
+        expect(await provider.listModels({ operations: [] })).toEqual([]);
     });
 
     it('user keeps custom gateway models unknown rather than inheriting official capabilities from their names', async () => {
@@ -436,10 +439,112 @@ describe('user invokes a typed model operation', () => {
                 })
             )
         );
-        expect(await provider.listModels({ includeNonLanguage: true })).toEqual([
+        expect(await provider.listModels()).toEqual([
             { id: 'gpt-6-luna', name: 'gpt-6-luna', capabilities: { contextLimit: 1000 } },
             { id: 'text-embedding-3-small', name: 'text-embedding-3-small' },
         ]);
+    });
+
+    it('user filters gateway models by explicit operations without guessing from names or image input modalities', async () => {
+        const provider = new OpenAICompatibleProviderAdapter(
+            { apiEndpoint: 'https://gateway.example/v1' },
+            host(async () =>
+                Response.json({
+                    data: [
+                        { id: 'chat', operations: { language: {} } },
+                        { id: 'canvas', operations: { image: { imageModes: ['generate'] } } },
+                        { id: 'vectors', operations: { embedding: { dimensions: [512] } } },
+                        { id: 'rank', operations: { rerank: {} } },
+                        { id: 'mixed', operations: { language: {}, embedding: {} } },
+                        {
+                            id: 'unknown',
+                            modalities: { input: ['text', 'image'], output: ['text'] },
+                        },
+                        { id: 'gpt-image-1' },
+                        { id: 'invalid', operations: { language: false } },
+                    ],
+                })
+            )
+        );
+        expect((await provider.listModels()).map(({ id }) => id)).toEqual([
+            'chat',
+            'canvas',
+            'vectors',
+            'rank',
+            'mixed',
+            'unknown',
+            'gpt-image-1',
+            'invalid',
+        ]);
+        expect(await provider.listModels({ operations: ['image'] })).toEqual([
+            {
+                id: 'canvas',
+                name: 'canvas',
+                capabilities: { operations: { image: { imageModes: ['generate'] } } },
+            },
+        ]);
+        expect(
+            (await provider.listModels({ operations: ['language', 'image'] })).map(({ id }) => id)
+        ).toEqual(['chat', 'canvas', 'mixed']);
+        expect(
+            (await provider.listModels({ operations: ['embedding', 'rerank'] })).map(({ id }) => id)
+        ).toEqual(['vectors', 'rank', 'mixed']);
+        expect(await provider.listModels({ operations: ['decision'] })).toEqual([]);
+    });
+
+    it('user keeps explicit operation declarations ahead of official catalog and generation-method defaults', async () => {
+        const openai = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://api.openai.com/v1' },
+            host(async () =>
+                Response.json({ data: [{ id: 'gpt-image-1', operations: { language: {} } }] })
+            )
+        );
+        const google = new GoogleProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () =>
+                Response.json({
+                    models: [
+                        {
+                            name: 'models/canvas',
+                            supportedGenerationMethods: ['predict'],
+                            operations: { image: {} },
+                        },
+                    ],
+                })
+            )
+        );
+        expect(await openai.listModels({ operations: ['language'] })).toMatchObject([
+            { id: 'gpt-image-1', capabilities: { operations: { language: {} } } },
+        ]);
+        expect(await google.listModels({ operations: ['image'] })).toMatchObject([
+            { id: 'canvas', capabilities: { operations: { image: {} } } },
+        ]);
+    });
+
+    it('user discovers all Cohere models by default instead of applying an implicit rerank filter', async () => {
+        const provider = new CohereProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            host(async () =>
+                Response.json({
+                    models: [
+                        { name: 'rank', endpoints: ['rerank'] },
+                        { name: 'vectors', endpoints: ['embed'] },
+                        { name: 'chat', endpoints: ['chat'] },
+                    ],
+                })
+            )
+        );
+        expect((await provider.listModels()).map(({ id }) => id)).toEqual([
+            'rank',
+            'vectors',
+            'chat',
+        ]);
+        expect((await provider.listModels({ operations: ['rerank'] })).map(({ id }) => id)).toEqual(
+            ['rank']
+        );
+        expect(
+            (await provider.listModels({ operations: ['embedding'] })).map(({ id }) => id)
+        ).toEqual(['vectors']);
     });
 
     it.each([0, -1, 1.5])(
@@ -571,7 +676,7 @@ describe('user invokes a typed model operation', () => {
                 })
             )
         );
-        expect(await provider.listModels({ includeNonLanguage: true })).toEqual([
+        expect(await provider.listModels()).toEqual([
             expect.objectContaining({
                 id: 'embed-fixture',
                 capabilities: expect.objectContaining({ operations: { embedding: {} } }),
@@ -595,9 +700,10 @@ describe('user invokes a typed model operation', () => {
                 });
             })
         );
-        expect(await provider.listModels({ includeNonLanguage: true })).toMatchObject([
+        expect(await provider.listModels()).toMatchObject([
             { id: 'jev-latest', capabilities: { operations: { decision: {} } } },
         ]);
+        expect(await provider.listModels({ operations: ['image'] })).toEqual([]);
     });
 
     it('user sees an unsupported question error before sending a box question to Jev 1.13', async () => {
@@ -653,7 +759,7 @@ describe('user invokes a typed model operation', () => {
                 resolveAssistantImage: async (reference, { model }) => {
                     expect(reference).toEqual(asset);
                     expect(model).toBe('gemini');
-                    return new Uint8Array([1, 2, 3]);
+                    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' };
                 },
             }
         );
@@ -696,14 +802,20 @@ describe('user invokes a typed model operation', () => {
         expect(sent[0]).not.toContain('private-key');
     });
 
-    it('user cannot silently drop a historical assistant image when its connection cannot replay it', async () => {
+    it('user replays a historical assistant image as a normalized preview through the next user turn for a non-Google model', async () => {
         const sent: string[] = [];
         const provider = new OpenAIProviderAdapter(
             { apiEndpoint: 'https://fixture.invalid' },
-            host(async (url) => {
-                sent.push(String(url));
-                return Response.json({});
-            })
+            {
+                ...host(async (_url, init) => {
+                    sent.push(String(init?.body));
+                    return new Response('rejected', { status: 400 });
+                }),
+                resolveAssistantImage: async () => ({
+                    data: new Uint8Array([1, 2, 3]),
+                    mediaType: 'image/png',
+                }),
+            }
         );
         await expect(
             provider.request({
@@ -716,17 +828,122 @@ describe('user invokes a typed model operation', () => {
                                 type: 'asset',
                                 asset: {
                                     key: 'key',
-                                    name: 'image',
-                                    mediaType: 'image/png',
+                                    name: 'image.jpg',
+                                    mediaType: 'image/jpeg',
                                     size: 3,
                                 },
                             },
                         ],
                     },
+                    { role: 'user', content: 'what is in the image?' },
                 ],
             })
-        ).rejects.toMatchObject({ code: 'UNSUPPORTED_INPUT' });
-        expect(sent).toEqual([]);
+        ).rejects.toThrow();
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toContain('data:image/png;base64,AQID');
+        expect(sent[0]).toContain('what is in the image?');
+        expect(sent[0]).toContain('[Previous assistant image]');
+    });
+
+    it('user keeps recent historical images inline and sends older ones as Read paths', async () => {
+        const sent: string[] = [];
+        const paths: string[] = [];
+        let inlineCalls = 0;
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            {
+                ...host(async (_url, init) => {
+                    sent.push(String(init?.body));
+                    return new Response('rejected', { status: 400 });
+                }),
+                resolveAssistantImage: async () => {
+                    inlineCalls++;
+                    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' };
+                },
+                resolveAssistantImagePath: async (asset) => {
+                    paths.push(asset.key);
+                    return `/tmp/${asset.name}`;
+                },
+            }
+        );
+        const messages = Array.from({ length: 17 }, (_, index) => ({
+            role: 'assistant' as const,
+            content: [
+                {
+                    type: 'asset' as const,
+                    asset: {
+                        key: `key-${index}`,
+                        name: `image-${index}.png`,
+                        mediaType: 'image/png',
+                        size: 3,
+                    },
+                },
+                { type: 'text' as const, text: `draft ${index}` },
+            ],
+        }));
+        await expect(
+            provider.request({
+                model: 'model',
+                messages: [...messages, { role: 'user', content: 'what did I generate?' }],
+            })
+        ).rejects.toThrow();
+
+        expect(inlineCalls).toBe(16);
+        expect(paths).toEqual(['key-0']);
+        expect(sent[0]).toContain(
+            '[Historical generated image not inlined: image-0.png (image/png). Local path: /tmp/image-0.png.'
+        );
+        expect(sent[0]?.match(/data:image\/png;base64,AQID/g)).toHaveLength(16);
+    });
+
+    it('user reuses the same assistant image across history then still gets only sixteen inline previews', async () => {
+        const sent: string[] = [];
+        const paths: string[] = [];
+        let inlineCalls = 0;
+        const provider = new OpenAIProviderAdapter(
+            { apiEndpoint: 'https://fixture.invalid' },
+            {
+                ...host(async (_url, init) => {
+                    sent.push(String(init?.body));
+                    return new Response('rejected', { status: 400 });
+                }),
+                resolveAssistantImage: async () => {
+                    inlineCalls++;
+                    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' };
+                },
+                resolveAssistantImagePath: async (asset) => {
+                    paths.push(asset.key);
+                    return `/tmp/${asset.name}`;
+                },
+            }
+        );
+        const asset = {
+            key: 'shared-key',
+            name: 'shared.png',
+            mediaType: 'image/png',
+            size: 3,
+        };
+        const messages = Array.from({ length: 17 }, (_, index) => ({
+            role: 'assistant' as const,
+            content: [
+                { type: 'asset' as const, asset },
+                { type: 'text' as const, text: `repeat ${index}` },
+            ],
+        }));
+
+        await expect(
+            provider.request({
+                model: 'model',
+                messages: [...messages, { role: 'user', content: 'summarize' }],
+            })
+        ).rejects.toThrow();
+
+        expect(inlineCalls).toBe(16);
+        expect(paths).toEqual(['shared-key']);
+        expect(sent[0]?.match(/data:image\/png;base64,AQID/g)).toHaveLength(16);
+        expect(
+            sent[0]?.match(/\[Historical generated image not inlined: shared\.png/g)
+        ).toHaveLength(1);
     });
 
     it('user receives native image bytes and a replay signature between streamed Gemini text parts', async () => {

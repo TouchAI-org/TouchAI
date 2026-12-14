@@ -11,14 +11,23 @@ import {
     parseModelModalities,
     parseProviderConfigJson,
 } from '@touchai/models/catalog';
-import { parseReasoningOptions } from '@touchai/models/contracts';
+import { AiError, AiErrorCode, parseReasoningOptions } from '@touchai/models/contracts';
 
 import { readConnectionState } from './connections.io';
-import type { ConfiguredModel } from './contracts';
+import type { ConfiguredModel, ProviderConnectionState } from './contracts';
 import { ModelConfigurationError } from './errors';
+import { composerImageControls } from './imageControls.io';
+import { withModelCatalogTypes } from './metadata/classification.io';
+import { composerOperation, type ModelTypeSource } from './modelTypes';
 
-function modelSnapshot(model: ModelWithProvider, updatedAt?: string | null): ConfiguredModel {
+async function modelSnapshot(
+    model: ModelWithProvider & ModelTypeSource,
+    state: ProviderConnectionState
+): Promise<ConfiguredModel> {
     const driver = parseLanguageProviderDriver(model.provider_driver);
+    const operation = composerOperation(model);
+    if (!operation) throw new AiError(AiErrorCode.UNSUPPORTED_OPERATION);
+    const imageControls = await composerImageControls(model);
     return {
         summary: {
             modelDbId: model.id,
@@ -30,20 +39,28 @@ function modelSnapshot(model: ModelWithProvider, updatedAt?: string | null): Con
         connection: {
             providerId: model.provider_id,
             driver,
+            providerAdapter: state.providerAdapter,
             apiEndpoint: model.api_endpoint,
             apiKey: model.api_key || undefined,
             config: parseProviderConfigJson(model.provider_config_json),
-            updatedAt,
+            updatedAt: state.updatedAt,
         },
         capabilities: {
-            contextLimit: model.context_limit,
-            outputLimit: model.output_limit,
-            supportsImages: parseModelModalities(model.modalities).input.includes('image'),
-            supportsFiles: model.attachment === 1,
-            supportsTools: model.tool_call === 1,
-            supportsReasoning: model.reasoning === 1,
-            reasoningOptions: parseReasoningOptions(model.reasoning_options),
-            preserveReasoningCache: driver === 'anthropic' || driver === 'anthropic-compatible',
+            operation,
+            ...(imageControls ? { imageControls } : {}),
+            contextLimit: operation === 'image' ? null : model.context_limit,
+            outputLimit: operation === 'image' ? null : model.output_limit,
+            supportsImages:
+                imageControls?.edit ??
+                parseModelModalities(model.modalities).input.includes('image'),
+            supportsFiles: operation === 'language' && model.attachment === 1,
+            supportsTools: operation === 'language' && model.tool_call === 1,
+            supportsReasoning: operation === 'language' && model.reasoning === 1,
+            reasoningOptions:
+                operation === 'image' ? undefined : parseReasoningOptions(model.reasoning_options),
+            preserveReasoningCache:
+                operation === 'language' &&
+                (driver === 'anthropic' || driver === 'anthropic-compatible'),
         },
     };
 }
@@ -65,13 +82,14 @@ export function createModelSelection() {
         if (model.provider_enabled === 0) throw new ModelConfigurationError('PROVIDER_DISABLED');
         const state = await readConnectionState(model.provider_id);
         if (!state?.enabled) throw new ModelConfigurationError('PROVIDER_DISABLED');
-        const snapshot = modelSnapshot(model, state.updatedAt);
+        const snapshot = await modelSnapshot((await withModelCatalogTypes([model]))[0]!, state);
         if (!sameProfile(snapshot, state))
             throw new ModelConfigurationError('PROVIDER_BINDING_REVOKED');
         return snapshot;
     }
     const sameProfile = (model: ConfiguredModel, connection: ConfiguredModel['connection']) =>
         model.connection.driver === connection.driver &&
+        model.connection.providerAdapter === connection.providerAdapter &&
         model.connection.apiEndpoint === connection.apiEndpoint &&
         model.connection.apiKey === connection.apiKey &&
         JSON.stringify(model.connection.config) === JSON.stringify(connection.config);
@@ -86,7 +104,11 @@ export function createModelSelection() {
                     modelId: snapshot.summary.modelId,
                 });
             } catch (error) {
-                if (error instanceof ModelConfigurationError) return false;
+                if (
+                    error instanceof ModelConfigurationError ||
+                    (error instanceof AiError && error.code === AiErrorCode.UNSUPPORTED_OPERATION)
+                )
+                    return false;
                 throw error;
             }
             return (

@@ -7,6 +7,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SessionMessage, ToolCallInfo, WidgetInfo } from '@/app/api/agent/history';
+import { modelOperationsKey } from '@/app/api/models/operations';
 import { setLocale } from '@/i18n';
 import { useAskUserStore } from '@/stores/askUser';
 import AssistantMessage from '@/views/SearchView/components/ConversationPanel/components/AssistantMessage.vue';
@@ -65,6 +66,7 @@ function render(message: Partial<SessionMessage>) {
             },
         },
         global: {
+            provide: { [modelOperationsKey as symbol]: { preview: async () => '/original.png' } },
             stubs: {
                 AppIcon: { props: ['name'], template: '<svg :data-icon="name" />' },
                 ActionButton: {
@@ -175,6 +177,22 @@ describe('user acts on a finished answer', () => {
 
         expect(actionButton(wrapper, 'copy')).toBeUndefined();
         expect(actionButton(wrapper, 'refresh')).toBeUndefined();
+    });
+
+    it('user waiting for the first reply sees no empty action row', () => {
+        const wrapper = render({ content: '', isStreaming: true });
+
+        expect(wrapper.find('[data-message-actions]').exists()).toBe(false);
+    });
+
+    it('user watching an image arrive keeps the action row height reserved', () => {
+        const wrapper = render({
+            content: '',
+            isStreaming: true,
+            imageGeneration: 'generating',
+        });
+
+        expect(wrapper.find('[data-message-actions]').exists()).toBe(true);
     });
 
     it('user gets the whole answer copied without a system notification', async () => {
@@ -458,6 +476,35 @@ function widget(callId: string): WidgetInfo {
 }
 
 describe('user sees an answer whose parts are backed by richer records', () => {
+    it.each([true, false])(
+        'user sees an inline image between the surrounding paragraphs when streaming is %s',
+        async (isStreaming) => {
+            const wrapper = render({
+                isStreaming,
+                parts: [
+                    { id: '1', type: 'text', content: 'Before' },
+                    {
+                        id: '2',
+                        type: 'image',
+                        asset: {
+                            key: 'receipt',
+                            name: 'original.png',
+                            size: 20,
+                            mediaType: 'image/png',
+                        },
+                    },
+                    { id: '3', type: 'text', content: 'After' },
+                ],
+            });
+            await flushPromises();
+            expect(
+                wrapper
+                    .findAll('.markdown, figure img')
+                    .map((node) => node.attributes('src') ?? node.text())
+            ).toEqual(['Before', '/original.png', 'After']);
+        }
+    );
+
     it('user sees the tool call when reopening a completed process', async () => {
         const wrapper = render({
             runStatus: 'completed',

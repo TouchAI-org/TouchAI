@@ -6,11 +6,17 @@ import type { UpstreamModelMetadataEntry, UpstreamModelMetadataPatch } from '@da
 import type { ModelCapabilities, ModelInfo } from '@touchai/models/contracts';
 import { serializeReasoningOptions } from '@touchai/models/contracts';
 
+export { readUpstreamModelOperations } from './upstreamOperations';
+
 /** 把上游声明的领域能力映射成 `models` 列形状；列名与 JSON 序列化只出现在这一层。 */
 export function toUpstreamModelMetadataPatch(
     capabilities: ModelCapabilities
 ): UpstreamModelMetadataPatch | undefined {
     const patch: UpstreamModelMetadataPatch = {};
+
+    if (capabilities.operations !== undefined) {
+        patch.operations = JSON.stringify(capabilities.operations);
+    }
 
     if (capabilities.contextLimit !== undefined) {
         patch.context_limit = capabilities.contextLimit;

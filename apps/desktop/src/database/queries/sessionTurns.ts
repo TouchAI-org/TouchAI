@@ -164,6 +164,28 @@ export const findLatestModelBySessionId = async ({
     return result as ModelWithProvider;
 };
 
+/** The operation of the most recent turn, used to describe a model switch. */
+export const findLatestTurnOperationBySessionId = async (
+    sessionId: number
+): Promise<'language' | 'image' | undefined> => {
+    const result = await db
+        .select({ prompt_snapshot_json: sessionTurns.prompt_snapshot_json })
+        .from(sessionTurns)
+        .where(eq(sessionTurns.session_id, sessionId))
+        .orderBy(desc(sessionTurns.created_at), desc(sessionTurns.id))
+        .limit(1)
+        .get();
+    if (!result) return undefined;
+    try {
+        const snapshot = JSON.parse(result.prompt_snapshot_json) as { operation?: unknown };
+        return snapshot.operation === 'image' || snapshot.operation === 'language'
+            ? snapshot.operation
+            : undefined;
+    } catch {
+        return undefined;
+    }
+};
+
 /**
  * 查询会话内所有轮次元数据，供历史回放还原 turn 级状态使用。
  */

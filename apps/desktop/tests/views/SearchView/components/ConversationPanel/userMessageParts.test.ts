@@ -222,4 +222,30 @@ describe('buildUserMessageInlineParts', () => {
             { type: 'skill', ...skill },
         ]);
     });
+
+    it('user sees image settings appended after the original prompt', () => {
+        expect(
+            buildUserMessageInlineParts(
+                'Draw a kitten\n\n比例自动，质量自动，数量2张。',
+                createInputHistorySnapshot({
+                    text: 'Draw a kitten',
+                    attachments: [],
+                    editorDoc: {
+                        type: 'doc',
+                        content: [
+                            {
+                                type: 'paragraph',
+                                content: [{ type: 'text', text: 'Draw a kitten' }],
+                            },
+                        ],
+                    },
+                })
+            )
+        ).toEqual([
+            {
+                type: 'text',
+                text: 'Draw a kitten\n\n比例自动，质量自动，数量2张。',
+            },
+        ]);
+    });
 });

@@ -2,6 +2,7 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
+    import CustomSelect from '@components/CustomSelect.vue';
     import EmptyState from '@components/EmptyState.vue';
     import { Button } from '@components/ui/button';
     import RefreshButton from '@components/ui/button/RefreshButton.vue';
@@ -11,6 +12,7 @@
     import { computed, onDeactivated, ref, watch } from 'vue';
 
     import type { Model, ModelPatch, NewModel, Provider } from '@/app/api/models/administration';
+    import { getModelTypes, type ModelType, modelTypes } from '@/app/api/models/catalog';
     import { t, tp } from '@/i18n';
 
     import ModelFormDialog from './ModelFormDialog.vue';
@@ -150,11 +152,18 @@
     const showEditDialog = ref(false);
     const editingModel = ref<Model | null>(null);
     const searchQuery = ref('');
+    const typeFilter = ref<ModelType | 'all' | 'unknown'>('all');
+    const typeOptions = computed(() => [
+        { value: 'all' as const, label: t('model.type.all') },
+        ...modelTypes.map((type) => ({ value: type, label: t(`model.type.${type}`) })),
+        { value: 'unknown' as const, label: t('model.type.unknown') },
+    ]);
     const defaultGuide = ref<{ modelId: number; sequence: number } | null>(null);
     watch(
         () => props.providerId,
         () => {
             defaultGuide.value = null;
+            typeFilter.value = 'all';
         }
     );
     onDeactivated(() => {
@@ -172,11 +181,20 @@
     // 计算分组后的模型
     const modelGroups = computed(() => {
         let filteredModels = props.models;
+        const selectedType = typeFilter.value;
+        if (selectedType !== 'all') {
+            filteredModels = filteredModels.filter((model) => {
+                const types = getModelTypes(model);
+                return selectedType === 'unknown'
+                    ? types.length === 0
+                    : types.includes(selectedType);
+            });
+        }
 
         // 如果有搜索关键词，过滤模型
         if (searchQuery.value.trim()) {
-            const query = searchQuery.value.toLowerCase();
-            filteredModels = props.models.filter(
+            const query = searchQuery.value.trim().toLowerCase();
+            filteredModels = filteredModels.filter(
                 (model) =>
                     model.name.toLowerCase().includes(query) ||
                     model.model_id.toLowerCase().includes(query)
@@ -203,11 +221,17 @@
 
     function guideFirstModel(sequence: number) {
         searchQuery.value = '';
+        typeFilter.value = 'all';
         const model = modelGroups.value[0]?.models[0];
         defaultGuide.value = model ? { modelId: model.id, sequence } : null;
     }
 
     defineExpose({ scrollToDefaultModel, guideFirstModel });
+
+    function clearFilters() {
+        searchQuery.value = '';
+        typeFilter.value = 'all';
+    }
 
     const startCreate = () => {
         isAddDialogMounted.value = true;
@@ -277,19 +301,9 @@
 <template>
     <div ref="listRootRef" class="scroll-mt-8 space-y-4 [overflow-anchor:none]">
         <div class="flex items-center justify-between gap-3">
-            <div class="flex min-w-0 flex-1 items-center gap-5">
-                <h2 class="flex-shrink-0 text-reading font-medium text-text-heading">
-                    {{ t('settings.ai.modelListTitle') }}
-                </h2>
-
-                <SearchField
-                    v-model="searchQuery"
-                    variant="filled"
-                    :placeholder="searchPlaceholder"
-                    :aria-label="searchPlaceholder"
-                    class="h-9 min-w-0 flex-1"
-                />
-            </div>
+            <h2 class="shrink-0 text-reading font-medium text-text-heading">
+                {{ t('settings.ai.modelListTitle') }}
+            </h2>
 
             <div class="flex flex-shrink-0 gap-1">
                 <RefreshButton
@@ -313,14 +327,31 @@
             </div>
         </div>
 
+        <div class="flex items-center gap-2">
+            <SearchField
+                v-model="searchQuery"
+                variant="filled"
+                :placeholder="searchPlaceholder"
+                :aria-label="searchPlaceholder"
+                class="h-9 min-w-0 flex-1"
+            />
+            <div class="w-36 shrink-0">
+                <CustomSelect
+                    v-model="typeFilter"
+                    :options="typeOptions"
+                    :aria-label="t('settings.ai.modelTypeFilter')"
+                />
+            </div>
+        </div>
+
         <div v-if="models.length > 0 && modelGroups.length === 0">
             <EmptyState :title="t('settings.ai.noMatchingModels')" icon="search">
-                <template #description>
+                <template v-if="searchQuery.trim()" #description>
                     {{ t('settings.ai.noMatchingModelsDescription', { query: searchQuery }) }}
                 </template>
                 <template #actions>
-                    <Button variant="outline" @click="searchQuery = ''">
-                        {{ t('common.clearSearch') }}
+                    <Button variant="outline" @click="clearFilters">
+                        {{ t(typeFilter === 'all' ? 'common.clearSearch' : 'common.clearFilters') }}
                     </Button>
                 </template>
             </EmptyState>

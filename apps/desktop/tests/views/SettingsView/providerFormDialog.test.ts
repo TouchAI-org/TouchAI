@@ -113,6 +113,19 @@ beforeEach(() => {
 });
 
 describe('user creates a provider', () => {
+    it.each(['typesafe', 'cohere'])(
+        'user can create a %s connection for a dedicated operation',
+        async (driver) => {
+            const wrapper = mountDialog();
+            await wrapper.get('[data-testid="driver-select"]').setValue(driver);
+            await nameInput(wrapper).setValue('Operations');
+            await endpointInput(wrapper).setValue('https://operations.example');
+            await buttons(wrapper)[0]!.trigger('click');
+            expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({ driver });
+            wrapper.unmount();
+        }
+    );
+
     it('user sees the create title and the create submit button', () => {
         const wrapper = mountDialog();
 
@@ -285,6 +298,28 @@ describe('user edits an existing provider', () => {
         const wrapper = mountDialog({ mode: 'edit', provider });
 
         expect(wrapper.text()).toContain('根地址预览');
+    });
+
+    it('user previews the Responses address while editing built-in Magpie and sees the compatible address when renaming it', async () => {
+        const wrapper = mountDialog({
+            mode: 'edit',
+            provider: {
+                ...provider,
+                name: 'Magpie',
+                driver: 'openai-compatible',
+                is_builtin: 1,
+                api_endpoint: 'https://magpie.fixture.invalid/v1',
+            },
+        });
+        try {
+            expect(wrapper.text()).toContain('https://magpie.fixture.invalid/v1/responses');
+
+            await nameInput(wrapper).setValue('Another provider');
+
+            expect(wrapper.text()).toContain('https://magpie.fixture.invalid/v1/chat/completions');
+        } finally {
+            wrapper.unmount();
+        }
     });
 
     it('user is told off when clearing the name of an existing provider', async () => {

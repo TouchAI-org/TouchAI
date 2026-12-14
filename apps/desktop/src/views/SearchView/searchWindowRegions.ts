@@ -122,7 +122,8 @@ export interface SearchWindowRegionGeometry {
 export function resolveSearchWindowRegionGeometry(
     surfaceRect: DOMRect,
     overlayRect: DOMRect | null,
-    interactionHost: { x?: number; y?: number; width: number; height: number } | null
+    interactionHost: { x?: number; y?: number; width: number; height: number } | null,
+    composerOverlayRect: DOMRect | null = null
 ): SearchWindowRegionGeometry {
     if (interactionHost) {
         return {
@@ -137,8 +138,12 @@ export function resolveSearchWindowRegionGeometry(
         };
     }
 
+    const regions = resolveSearchWindowRegions(surfaceRect, overlayRect);
+    const composerOverlay = composerOverlayRect
+        ? toRegion(composerOverlayRect, OVERLAY_CORNER_RADIUS, SEARCH_OVERLAY_REGION_OUTSET)
+        : null;
     return {
-        regions: resolveSearchWindowRegions(surfaceRect, overlayRect),
+        regions: composerOverlay ? [...regions, composerOverlay] : regions,
     };
 }
 

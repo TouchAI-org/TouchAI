@@ -16,10 +16,11 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
     .replace(/\/$/, '');
 const base = process.env.TOUCHAI_LAYOUT_OUTPUT;
 const outputGrowthOnly = process.argv.includes('--output-growth');
+const imageSettingsOnly = process.argv.includes('--image-settings');
 assert.ok(base, 'Set TOUCHAI_LAYOUT_OUTPUT to an external scratch directory');
 const require = createRequire(`${root}/package.json`);
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
-const { chromium } = require('@playwright/test');
+const { chromium, expect } = require('@playwright/test');
 const view = await readFile(`${root}/src/views/SearchView/index.vue`, 'utf8');
 const template = view.slice(view.indexOf('<template>'));
 const surfaceStyle = view.slice(
@@ -116,6 +117,7 @@ const result = await build({
             '@': `${root}/src`,
             '@composables': `${root}/src/composables`,
             '@components': `${root}/src/components`,
+            '@styles': `${root}/src/styles`,
         },
     },
     build: {
@@ -151,6 +153,8 @@ try {
         { width: 750, viewportHeight: 1000 },
     ]) {
         for (const reducedMotion of ['no-preference', 'reduce']) {
+            if (imageSettingsOnly && (viewportHeight !== 720 || reducedMotion !== 'reduce'))
+                continue;
             const page = await browser.newPage({
                 viewport: { width: width + 96, height: viewportHeight },
                 reducedMotion,
@@ -179,7 +183,7 @@ try {
             );
             await page.goto('https://layout.test/');
             await page.setContent(
-                `<style>${css} @font-face{font-family:'TouchAI Source Han Serif SC';src:url('https://layout.test/font.woff2') format('woff2-variations');font-weight:200 900;}</style><div id="probe"></div>`
+                `<style>${css} @font-face{font-family:'TouchAI Source Han Serif SC';src:url('https://layout.test/font.woff2') format('woff2');font-weight:200 900;}</style><div id="probe"></div>`
             );
             await page.evaluate(() => document.fonts.load('15px "TouchAI Source Han Serif SC"'));
             await page.addScriptTag({
@@ -187,6 +191,58 @@ try {
                 url: `https://layout.test/bundle/${entry.fileName}`,
             });
             assert.deepEqual(errors, [], 'the search window loads before measuring its layout');
+            if (imageSettingsOnly) {
+                for (const conversation of [false, true]) {
+                    if (conversation) await page.evaluate(() => window.probe.start());
+                    await page.evaluate(() => window.probe.setImageSettings(true));
+                    const panel = page.locator('[data-slot="result-panel"]').filter({
+                        has: page.locator('select, [role="radiogroup"]'),
+                    });
+                    await panel.waitFor({ state: 'visible' });
+                    const getBounds = () => {
+                        const card = document.querySelector('[data-testid="search-view-card"]');
+                        const input = document.querySelector('[data-testid="search-bar"]');
+                        const settings = document.querySelector(
+                            '[data-slot="result-panel"]:has(select, [role="radiogroup"])'
+                        );
+                        const [cardBox, inputBox, panelBox] = [card, input, settings].map(
+                            (element) => element.getBoundingClientRect()
+                        );
+                        return {
+                            fits:
+                                panelBox.top >= cardBox.top - 1 &&
+                                Math.max(panelBox.bottom, inputBox.bottom) <= cardBox.bottom + 1,
+                            gap: inputBox.top - panelBox.bottom,
+                            rows: Array.from(
+                                settings.querySelectorAll('select, [role="radiogroup"]'),
+                                (control) => control.getBoundingClientRect().top
+                            ),
+                        };
+                    };
+                    await expect.poll(() => page.evaluate(getBounds)).toMatchObject({ fits: true });
+                    const bounds = await page.evaluate(getBounds);
+                    await page.screenshot({
+                        path: `${base}/image-settings-${width}-${conversation ? 'conversation' : 'compact'}.png`,
+                    });
+                    results.push({ width, conversation, ...bounds });
+                    if (!conversation) {
+                        const count = panel.getByRole('radiogroup').last();
+                        await count.getByRole('radio', { checked: true }).focus();
+                        await page.keyboard.down('ArrowRight');
+                        try {
+                            await expect(
+                                count.getByRole('radio', { name: '2', exact: true })
+                            ).toBeChecked();
+                        } finally {
+                            await page.keyboard.up('ArrowRight');
+                        }
+                    }
+                    await page.evaluate(() => window.probe.setImageSettings(false));
+                }
+                assert.deepEqual(errors, [], 'user opens image settings without renderer failures');
+                await page.close();
+                continue;
+            }
             const start = await page.evaluate(() => window.probe.start());
             if (outputGrowthOnly) {
                 const growth = await page.evaluate(() => window.probe.outputGrowth());
@@ -383,10 +439,26 @@ try {
 } finally {
     await browser.close();
     await writeFile(
-        `${base}/${outputGrowthOnly ? 'output-growth' : 'height-layout'}-results.json`,
+        `${base}/${imageSettingsOnly ? 'image-settings' : outputGrowthOnly ? 'output-growth' : 'height-layout'}-results.json`,
         JSON.stringify(results, null, 2)
     );
 }
-console.log(
-    `PASS: ${results.length} viewport/width/motion combinations; ${outputGrowthOnly ? 'compact conversation output growth and folding' : 'approval bounds, cancellation, streaming and reopen geometry'}`
-);
+if (imageSettingsOnly) {
+    assert.equal(results.length, 4);
+    for (const result of results) {
+        assert.ok(
+            result.fits && result.gap >= -1.5 && result.gap <= 2,
+            `user opens image settings above the editor inside the card: ${JSON.stringify(result)}`
+        );
+        assert.equal(result.rows.length, 3);
+        assert.ok(
+            result.rows.every((top, index) => index === 0 || top > result.rows[index - 1] + 1),
+            `user sees a separate row for each image parameter: ${JSON.stringify(result)}`
+        );
+    }
+    console.log(`PASS: ${results.length} compact and conversation image settings layouts`);
+} else {
+    console.log(
+        `PASS: ${results.length} viewport/width/motion combinations; ${outputGrowthOnly ? 'compact conversation output growth and folding' : 'approval bounds, cancellation, streaming and reopen geometry'}`
+    );
+}

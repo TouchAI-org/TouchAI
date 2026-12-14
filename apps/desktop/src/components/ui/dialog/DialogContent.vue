@@ -19,6 +19,7 @@
     interface Props extends DialogContentProps {
         class?: HTMLAttributes['class'];
         overlayClass?: HTMLAttributes['class'];
+        surface?: HTMLElement;
     }
 
     const attrs = useAttrs();
@@ -30,6 +31,7 @@
         const delegated = { ...props };
         delete delegated.class;
         delete delegated.overlayClass;
+        delete delegated.surface;
         return delegated;
     });
 
@@ -39,11 +41,11 @@
 </script>
 
 <template>
-    <DialogPortal :to="portalTarget">
+    <DialogPortal :to="surface ?? portalTarget">
         <DialogOverlay
             :class="
                 cn(
-                    inSettingsShell ? 'absolute' : 'fixed',
+                    inSettingsShell || surface ? 'absolute' : 'fixed',
                     'pointer-events-auto inset-0 z-modal bg-overlay backdrop-blur-sm',
                     't-overlay',
                     props.overlayClass
@@ -61,7 +63,7 @@
                      * unreachable. `DialogShell` puts its slot here directly, so the
                      * scroll container has to live at this level.
                      */
-                    inSettingsShell ? 'absolute' : 'fixed',
+                    inSettingsShell || surface ? 'absolute' : 'fixed',
                     'pointer-events-auto inset-x-0 top-1/2 z-modal mx-auto grid max-h-dialog w-full -translate-y-1/2 overflow-y-auto',
                     'rounded-panel bg-popover p-6 text-popover-foreground shadow-popover',
                     't-modal',

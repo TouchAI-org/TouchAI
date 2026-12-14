@@ -4,10 +4,19 @@ import {
     openMigratedDatabase,
     routeQueriesTo,
 } from '@tests/database/sqliteHarness';
+import {
+    digest,
+    installAttachmentFilesystem,
+    system,
+    targetPath,
+} from '@tests/utils/attachmentFilesystem';
 import { createMessagePart, createMessageRow } from '@tests/utils/messages';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { loadSessionTransportMessages } from '@/app/workflows/agent/historyTransport';
+import {
+    findUnsupportedSessionAttachmentTypes,
+    loadSessionTransportMessages,
+} from '@/app/workflows/agent/historyTransport';
 
 let database: ReturnType<typeof openMigratedDatabase>;
 
@@ -116,6 +125,109 @@ describe('a saved conversation is replayed to the model', () => {
                 content: 'Missing historical tool result.',
             },
             { role: 'assistant', content: [{ type: 'text', text: 'request was interrupted' }] },
+        ]);
+    });
+
+    it('user switches to a model without image input after a tool screenshot then the history still loads', async () => {
+        const hash = 'b'.repeat(64);
+        const name = 'image-12345678-1234-4123-8123-123456789abc.png';
+        database.exec(`INSERT INTO attachments(id, hash, type, original_name, origin_path, mime_type, size)
+            VALUES (1, '${hash}', 'image', '${name}', '${name}', 'image/png', 10)`);
+        storeRows([
+            createMessageRow({ id: 10, content: 'take a screenshot' }),
+            createMessageRow({
+                id: 11,
+                role: 'tool_call',
+                parts: [
+                    callPart(1, 'builtin', 'call_1', 'screenshot captured'),
+                    createMessagePart({
+                        id: 2,
+                        message_id: 11,
+                        type: 'attachment',
+                        data: JSON.stringify({
+                            attachmentId: 1,
+                            toolCallId: 'call_1',
+                            toolKind: 'builtin',
+                        }),
+                        sort_order: 2,
+                    }),
+                ],
+            }),
+        ]);
+
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: false, supportsFiles: false },
+            })
+        ).toEqual([]);
+        expect(
+            await loadSessionTransportMessages({
+                sessionId: 1,
+                attachmentCapabilities: { supportsImages: false, supportsFiles: false },
+            })
+        ).toMatchObject([
+            { role: 'user', content: 'take a screenshot' },
+            {
+                role: 'assistant',
+                content: [],
+                tool_calls: [{ id: 'call_1', name: 'builtin__bash', arguments: '{}' }],
+            },
+            { role: 'tool', tool_call_id: 'call_1', content: 'screenshot captured' },
+        ]);
+    });
+
+    it('user switches to a model without file input after a tool read a PDF then the history reports the unsupported file', async () => {
+        const hash = 'c'.repeat(64);
+        database.exec(`INSERT INTO attachments(id, hash, type, original_name, origin_path, mime_type, size)
+            VALUES (1, '${hash}', 'file', 'report.pdf', '/report.pdf', 'application/pdf', 10)`);
+        storeRows([
+            createMessageRow({ id: 10, content: 'read the report' }),
+            createMessageRow({
+                id: 11,
+                role: 'tool_call',
+                parts: [
+                    callPart(1, 'builtin', 'call_1', 'report.pdf attached'),
+                    createMessagePart({
+                        id: 2,
+                        message_id: 11,
+                        type: 'attachment',
+                        data: JSON.stringify({
+                            attachmentId: 1,
+                            toolCallId: 'call_1',
+                            toolKind: 'builtin',
+                        }),
+                        sort_order: 2,
+                    }),
+                ],
+            }),
+        ]);
+
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: true, supportsFiles: false },
+            })
+        ).toEqual(['file']);
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: true, supportsFiles: true },
+            })
+        ).toEqual([]);
+        expect(
+            await loadSessionTransportMessages({
+                sessionId: 1,
+                attachmentCapabilities: { supportsImages: true, supportsFiles: false },
+            })
+        ).toMatchObject([
+            { role: 'user', content: 'read the report' },
+            {
+                role: 'assistant',
+                content: [],
+                tool_calls: [{ id: 'call_1', name: 'builtin__bash', arguments: '{}' }],
+            },
+            { role: 'tool', tool_call_id: 'call_1', content: 'report.pdf attached' },
         ]);
     });
 
@@ -303,6 +415,133 @@ describe('a saved conversation is replayed to the model', () => {
             { role: 'user', content: 'Question' },
             { role: 'assistant', content: [{ type: 'text', text: 'Answer' }] },
         ]);
+    });
+
+    it('user continues after a generated image and it is replayed with image-capable models', async () => {
+        const hash = 'b'.repeat(64);
+        const name = 'image-12345678-1234-4123-8123-123456789abc.png';
+        database.exec(`INSERT INTO attachments(id, hash, type, original_name, origin_path, mime_type, size)
+            VALUES (1, '${hash}', 'image', '${name}', '${name}', 'image/png', 10)`);
+        storeRows([
+            createMessageRow({ id: 10, content: 'draw a cat' }),
+            createMessageRow({
+                id: 11,
+                role: 'assistant',
+                parts: [
+                    createMessagePart({
+                        id: 1,
+                        message_id: 11,
+                        type: 'attachment',
+                        data: JSON.stringify({ attachmentId: 1, originPath: name }),
+                        sort_order: 0,
+                    }),
+                ],
+            }),
+            createMessageRow({ id: 12, content: 'what is on it' }),
+        ]);
+
+        expect(await loadSessionTransportMessages({ sessionId: 1 })).toMatchObject([
+            { role: 'user', content: 'draw a cat' },
+            {
+                role: 'assistant',
+                content: [
+                    {
+                        type: 'asset',
+                        asset: {
+                            key: `1:${hash}`,
+                            name,
+                            mediaType: 'image/png',
+                            size: 10,
+                        },
+                    },
+                ],
+            },
+            { role: 'user', content: 'what is on it' },
+        ]);
+        expect(
+            await loadSessionTransportMessages({
+                sessionId: 1,
+                attachmentCapabilities: { supportsImages: false, supportsFiles: true },
+            })
+        ).toMatchObject([
+            { role: 'user', content: 'draw a cat' },
+            { role: 'user', content: 'what is on it' },
+        ]);
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: false, supportsFiles: false },
+            })
+        ).toEqual([]);
+    });
+
+    it('user continues with an earlier pasted image when the selected model reads images', async () => {
+        installAttachmentFilesystem();
+        const bytes = Uint8Array.from([1, 2, 3, 4]);
+        const hash = digest(bytes);
+        system.files.set(targetPath('image', hash), bytes);
+        database
+            .prepare(
+                `INSERT INTO attachments(id, hash, type, original_name, origin_path, mime_type, size)
+                 VALUES (1, ?, 'image', 'pasted.png', '/pasted.png', 'image/png', ?)`
+            )
+            .run(hash, bytes.byteLength);
+        storeRows([
+            createMessageRow({
+                id: 10,
+                content: 'what is this',
+                parts: [
+                    createMessagePart({
+                        id: 1,
+                        message_id: 10,
+                        type: 'text',
+                        content: 'what is this',
+                        sort_order: 0,
+                    }),
+                    createMessagePart({
+                        id: 2,
+                        message_id: 10,
+                        type: 'attachment',
+                        data: '{"attachmentId":1}',
+                        sort_order: 1,
+                    }),
+                ],
+            }),
+            createMessageRow({ id: 11, role: 'assistant', content: 'a cat' }),
+            createMessageRow({ id: 12, content: 'make it blue' }),
+        ]);
+
+        const messages = await loadSessionTransportMessages({ sessionId: 1 });
+        expect(messages[0]).toMatchObject({ role: 'user' });
+        expect(messages.slice(1)).toMatchObject([
+            { role: 'assistant', content: [{ type: 'text', text: 'a cat' }] },
+            { role: 'user', content: 'make it blue' },
+        ]);
+        expect(messages[0]?.content).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    type: 'image',
+                    mimeType: 'image/png',
+                    data: Buffer.from(bytes).toString('base64'),
+                }),
+            ])
+        );
+        expect(
+            await loadSessionTransportMessages({
+                sessionId: 1,
+                attachmentCapabilities: { supportsImages: false, supportsFiles: true },
+            })
+        ).toMatchObject([
+            { role: 'user', content: 'what is this' },
+            { role: 'assistant', content: [{ type: 'text', text: 'a cat' }] },
+            { role: 'user', content: 'make it blue' },
+        ]);
+        expect(
+            await findUnsupportedSessionAttachmentTypes({
+                sessionId: 1,
+                capabilities: { supportsImages: false, supportsFiles: false },
+            })
+        ).toEqual([]);
     });
 
     it('user sees no history queried when there is no session', async () => {

@@ -2,9 +2,13 @@
 
 <template>
     <Button
-        variant="ghost"
+        :variant="appearance === 'overlay' ? 'overlay' : 'ghost'"
         size="icon-sm"
-        class="text-message-action hover:bg-message-action-surface hover:text-message-action-hover"
+        :class="
+            appearance === 'overlay'
+                ? ''
+                : 'text-message-action hover:bg-message-action-surface hover:text-message-action-hover'
+        "
         :aria-label="ariaLabel"
         @click.stop="handler"
     >
@@ -21,9 +25,11 @@
         icon: AppIconName;
         handler: () => void;
         ariaLabel?: string;
+        appearance?: 'default' | 'overlay';
     }
 
     withDefaults(defineProps<Props>(), {
         ariaLabel: '',
+        appearance: 'default',
     });
 </script>

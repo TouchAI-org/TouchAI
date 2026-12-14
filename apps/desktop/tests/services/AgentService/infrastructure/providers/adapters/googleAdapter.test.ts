@@ -108,7 +108,7 @@ describe('user lists the models a Gemini endpoint offers', () => {
         ).resolves.toEqual([{ id: 'gemini-pro', name: 'gemini-pro' }]);
     });
 
-    it('user does not get embedding-only models in the chat model picker', async () => {
+    it('user can request language models without receiving embedding-only models', async () => {
         tauriFetchMock.mockResolvedValue(
             modelsResponse([
                 { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] },
@@ -121,7 +121,7 @@ describe('user lists the models a Gemini endpoint offers', () => {
 
         const models = await adapter({
             apiEndpoint: 'https://generativelanguage.googleapis.com',
-        }).listModels();
+        }).listModels({ operations: ['language'] });
 
         expect(models.map((model) => model.id)).toEqual(['gemini-2.0-flash']);
     });

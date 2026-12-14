@@ -362,6 +362,31 @@ describe('user reads the provider and model settings', () => {
         expect(wrapper.text()).not.toContain('服务商配置');
     });
 
+    it('user sees the Responses address for built-in Magpie and the compatible address after its identity changes', async () => {
+        const provider = createProvider({
+            name: 'Magpie',
+            driver: 'openai-compatible',
+            is_builtin: 1,
+            api_endpoint: 'https://magpie.fixture.invalid/custom/v1',
+        });
+        const wrapper = mount(ProviderConfig, { props: { provider } });
+        try {
+            expect(wrapper.text()).toContain('https://magpie.fixture.invalid/custom/v1/responses');
+
+            await wrapper.findAll('input')[0]!.setValue('https');
+            expect(wrapper.text()).toContain('https/v1/responses');
+
+            await wrapper.findAll('input')[0]!.setValue(provider.api_endpoint);
+            await wrapper.setProps({ provider: { ...provider, is_builtin: 0 } });
+
+            expect(wrapper.text()).toContain(
+                'https://magpie.fixture.invalid/custom/v1/chat/completions'
+            );
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
     it('user gets one edit attempt and the final endpoint after successive changes', async () => {
         vi.useFakeTimers();
         const wrapper = mount(ProviderConfig, {

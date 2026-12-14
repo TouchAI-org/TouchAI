@@ -3,10 +3,12 @@
 <script setup lang="ts">
     import ModelCapabilityTags from '@components/ModelCapabilityTags.vue';
     import ModelLogo from '@components/ModelLogo.vue';
+    import ModelTypeIcons from '@components/ModelTypeIcons.vue';
     import { useAlert } from '@composables/useAlert';
     import { useConfirm } from '@composables/useConfirm';
 
     import type { Model, ModelPatch } from '@/app/api/models/administration';
+    import { getModelTypes } from '@/app/api/models/catalog';
     import { t } from '@/i18n';
 
     import ModelCardActions from './ModelCardActions.vue';
@@ -65,14 +67,16 @@
 
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h4
-                        class="min-w-0 text-sm font-medium wrap-anywhere text-text-heading"
-                        data-no-i18n="true"
-                        translate="no"
-                    >
-                        {{ model.name }}
-                    </h4>
-
+                    <div class="flex max-w-full min-w-0 items-center gap-2">
+                        <h4
+                            class="min-w-0 text-sm font-medium wrap-anywhere text-text-heading"
+                            data-no-i18n="true"
+                            translate="no"
+                        >
+                            {{ model.name }}
+                        </h4>
+                        <ModelTypeIcons :types="getModelTypes(model)" />
+                    </div>
                     <ModelCapabilityTags :model="model" />
                 </div>
             </div>

@@ -27,6 +27,7 @@ export interface OperationPrivacyContext {
     model: string;
 }
 export interface OperationPrivacyLease {
+    readonly signal?: AbortSignal;
     authorize(): void;
     dispose(): void;
 }

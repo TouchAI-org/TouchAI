@@ -8,6 +8,8 @@ import type {
     ToolExecutionSource,
     WidgetPayload,
 } from './presentation';
+import type { PersistedImageSettings } from './task';
+import { cloneTaskValue } from './task';
 
 /** A Desktop resource reference, never a neutral provider input or a database row. */
 export interface AttachmentReference {
@@ -23,6 +25,11 @@ export interface AttachmentReference {
     mimeType?: string;
     supportStatus?: 'supported' | 'unsupported-image' | 'unsupported-file';
     draftInsertionOffset?: number;
+    regionStrokes?: Array<{
+        size: number;
+        erase?: boolean;
+        points: Array<{ x: number; y: number }>;
+    }>;
 }
 
 export interface SelectedSkill {
@@ -142,6 +149,8 @@ export interface UserMessageData {
     content: string;
     attachments?: AttachmentReference[];
     inputSnapshot?: InputHistorySnapshot;
+    operation?: 'language' | 'image';
+    image?: PersistedImageSettings;
     timestamp: number;
     pendingDelivery?: 'queue' | 'priority';
 }
@@ -260,7 +269,7 @@ export function cloneInputHistorySnapshot(
 
     const attachments = snapshot.attachments
         .filter(isValidInputHistoryAttachment)
-        .map((attachment) => ({ ...attachment }));
+        .map((attachment) => cloneTaskValue(attachment));
 
     return {
         text: snapshot.text,
@@ -330,6 +339,8 @@ export function getInputHistorySnapshotKey(snapshot: InputHistorySnapshot): stri
 }
 
 export interface SessionMessage extends UserMessageData {
+    imageGeneration?: 'queued' | 'generating';
+    imageGenerationCount?: number;
     role: 'user' | 'assistant';
     reasoning?: string;
     /**

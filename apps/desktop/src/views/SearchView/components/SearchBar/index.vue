@@ -10,6 +10,7 @@
         class="search-bar-container relative flex min-h-15 w-full shrink-0 gap-2.5 py-2 pr-3 pl-3.5"
         :class="[
             conversation ? 'hairline-t bg-conversation-composer' : '',
+            surface ? 'search-view-composer-surface' : '',
             isMultiLine ? 'items-start' : 'items-center',
         ]"
         @mousedown="handleContainerMouseDown"
@@ -84,6 +85,7 @@
     import { type ModelCapabilities, useSearchInput } from './composables/useSearchLogic';
     import type { SkillPickerState } from './composables/useSkillAutocomplete';
     import { insertAttachmentTag } from './tags/attachment';
+    import { MODEL_TAG_ACTIVATE_EVENT } from './tags/model/events';
     import type { FilePickerContext, SearchCursorContext, SearchModelOverride } from './types';
     import {
         insertPlainTextAtSelection,
@@ -97,6 +99,7 @@
 
     interface Props {
         conversation?: boolean;
+        surface?: boolean;
         disabled?: boolean;
         stopRequestConfirmationActive?: boolean;
         queryText?: string;
@@ -112,6 +115,7 @@
 
     const props = withDefaults(defineProps<Props>(), {
         disabled: false,
+        surface: false,
         stopRequestConfirmationActive: false,
         autoSelectFirst: false,
         showEmptyResults: false,
@@ -243,6 +247,7 @@
             : null
     );
     defineSlots<{
+        actions?(): unknown;
         results(props: {
             skillPicker: SkillPickerState | null;
             selectSkill: (skill: SkillMetadata) => void;
@@ -431,9 +436,17 @@
     onMounted(() => {
         initEditor();
         editor.value?.setEditable(!disabled.value);
+        editorHostRef.value?.addEventListener(
+            MODEL_TAG_ACTIVATE_EVENT,
+            handleModelDropdownToggleRequest
+        );
     });
 
     onUnmounted(() => {
+        editorHostRef.value?.removeEventListener(
+            MODEL_TAG_ACTIVATE_EVENT,
+            handleModelDropdownToggleRequest
+        );
         clearEditorSelectionDragState();
         destroyEditor();
     });

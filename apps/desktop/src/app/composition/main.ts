@@ -6,7 +6,10 @@ import type { ModelOperationsApi } from '@/app/api/models/operations';
 import type { PrivacyApi } from '@/app/api/privacy';
 import type { ToolSettingsApi } from '@/app/api/settings/tools';
 import { createAgentAnalytics } from '@/app/workflows/agent/analytics';
-import { createAssistantImageResolver } from '@/app/workflows/agent/assistantMedia';
+import {
+    createAssistantImagePathResolver,
+    createAssistantImageResolver,
+} from '@/app/workflows/agent/assistantMedia';
 import { createAgentHistoryQueries } from '@/app/workflows/agent/history';
 import { createMainAgentWorkflow } from '@/app/workflows/agent/host';
 import { createTaskModelBindings } from '@/app/workflows/agent/modelBindings';
@@ -16,12 +19,14 @@ import { createOperationPrivacy } from '@/app/workflows/agent/operationPrivacy';
 import { tt } from '@/i18n';
 import { createAgentSessions } from '@/modules/agent';
 import type {
+    AgentInitialUserMessageMetadata,
     AgentPendingDelivery,
     AgentSessionHost,
     StartSessionTaskOptions,
 } from '@/modules/agent/contracts';
 import type { AnalyticsSink } from '@/modules/analytics';
 import {
+    copyOriginalImage,
     previewOriginalImage,
     publishOriginalImage,
     saveOriginalImage,
@@ -49,7 +54,9 @@ export interface MainAgentAssembly {
     stage(
         options: StartSessionTaskOptions,
         pendingDelivery?: AgentPendingDelivery
-    ): AgentStartInput;
+    ): AgentStartInput & {
+        initialUserMessage?: Promise<AgentInitialUserMessageMetadata | undefined>;
+    };
     releaseStaged(input: AgentStartInput): void;
     observe(event: AgentEvent): void;
     releaseTask(taskId: string): Promise<void>;
@@ -72,9 +79,10 @@ export function assembleAgentHost(input: MainAgentAssembly) {
         execution: {
             start(options, pendingDelivery) {
                 const staged = stage(options, pendingDelivery);
+                const { initialUserMessage, ...coreInput } = staged;
                 let task: ReturnType<typeof core.start>;
                 try {
-                    task = core.start(staged);
+                    task = core.start(coreInput);
                 } catch (error) {
                     releaseStaged(staged);
                     throw error;
@@ -93,7 +101,12 @@ export function assembleAgentHost(input: MainAgentAssembly) {
                         }
                     }
                 });
-                return { taskId: task.taskId, completion };
+                return {
+                    taskId: task.taskId,
+                    completion,
+                    prompt: staged.prompt,
+                    ...(initialUserMessage ? { initialUserMessage } : {}),
+                };
             },
             subscribe: core.subscribe,
             cancel: core.cancel,
@@ -129,7 +142,11 @@ export function assembleDesktopMainAgent(input: {
     toolSettings: Pick<ToolSettingsApi, 'getBashShellPreference'>;
 }) {
     requireMainExecutionHost();
-    const connections = assembleModels(undefined, createAssistantImageResolver(input.privacy));
+    const connections = assembleModels(
+        undefined,
+        createAssistantImageResolver(input.privacy),
+        createAssistantImagePathResolver(input.privacy)
+    );
     const lifetime = new AbortController();
     const runner = createOperationRunner({
         models: connections,
@@ -157,6 +174,7 @@ export function assembleDesktopMainAgent(input: {
             }
         },
         preview: previewOriginalImage,
+        copyOriginal: copyOriginalImage,
         saveOriginal: saveOriginalImage,
     });
     const bindings = createTaskModelBindings({ selection: createModelSelection(), connections });

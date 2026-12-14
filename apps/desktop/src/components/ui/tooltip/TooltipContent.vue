@@ -14,6 +14,7 @@
         type TooltipContentEmits,
         type TooltipContentProps,
         TooltipPortal,
+        type TooltipPortalProps,
         useForwardPropsEmits,
     } from 'reka-ui';
     import type { HTMLAttributes } from 'vue';
@@ -25,11 +26,14 @@
 
     interface Props extends TooltipContentProps {
         class?: HTMLAttributes['class'];
+        /** Portal target; defaults to the app's configured tooltip root (body). */
+        to?: TooltipPortalProps['to'];
     }
 
     const props = withDefaults(defineProps<Props>(), {
         ...tooltipPositioning,
         class: '',
+        to: undefined,
     });
 
     const emits = defineEmits<TooltipContentEmits>();
@@ -41,6 +45,7 @@
     const delegatedProps = computed(() => {
         const delegated = { ...props };
         Reflect.deleteProperty(delegated, 'class');
+        Reflect.deleteProperty(delegated, 'to');
         return delegated;
     });
 
@@ -48,7 +53,7 @@
 </script>
 
 <template>
-    <TooltipPortal>
+    <TooltipPortal :to="props.to">
         <TooltipContent
             v-bind="{ ...$attrs, ...forwarded }"
             :collision-boundary="presentation.collisionBoundary"

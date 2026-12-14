@@ -17,10 +17,16 @@ export { inspectAttachment, inspectAttachments } from './inspect.io';
 export * from './manifest';
 export { buildAttachmentParts, materializeAttachmentParts } from './materialize.io';
 export {
+    copyOriginalImage,
     previewOriginalImage,
     publishOriginalImage,
+    readAttachmentImageDimensions,
+    readBoundedPreviewImage,
+    readImageReference,
     readOriginalImage,
+    resolveOriginalImagePath,
     saveOriginalImage,
+    validateRegionMask,
 } from './originals.io';
 export * from './planner';
 export * from './prompt';

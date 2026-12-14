@@ -8,6 +8,7 @@ import {
     resolve as resolvePath,
 } from '@/platform/files';
 import { type DirEntry, open, readDir, stat } from '@/platform/files';
+import { detectImageMimeType } from '@/utils/imageSignature';
 import { normalizeOptionalString, truncateText } from '@/utils/text';
 
 import type {
@@ -35,6 +36,16 @@ import {
 } from './constants';
 
 const FILE_READ_CHUNK_BYTES = 64 * 1024;
+
+interface TextReadWindow {
+    offset: number;
+    raw: string[];
+    count: number;
+    more: boolean;
+    cut: boolean;
+}
+
+type ReadTextWindowOutcome = { kind: 'text'; window: TextReadWindow } | { kind: 'image' };
 
 export function createReadOperations(input: {
     messages: ToolMessages;
@@ -181,13 +192,7 @@ export function createReadOperations(input: {
         args: ReadToolArgs,
         fileSize: number,
         signal?: AbortSignal
-    ): Promise<{
-        offset: number;
-        raw: string[];
-        count: number;
-        more: boolean;
-        cut: boolean;
-    }> {
+    ): Promise<ReadTextWindowOutcome> {
         const offset = args.offset ?? DEFAULT_READ_OFFSET;
         const limit = args.limit ?? DEFAULT_READ_LIMIT;
         const raw: string[] = [];
@@ -201,7 +206,7 @@ export function createReadOperations(input: {
         };
 
         checkCancelled();
-        if (fileSize === 0) return { offset, raw, count, more, cut };
+        if (fileSize === 0) return { kind: 'text', window: { offset, raw, count, more, cut } };
 
         const decoder = new TextDecoder();
         const encoder = new TextEncoder();
@@ -236,8 +241,12 @@ export function createReadOperations(input: {
                 const read = await file.read(buffer);
                 checkCancelled();
                 const input = buffer.subarray(0, read ?? 0);
-                if (firstRead && isBinarySample(input.subarray(0, MAX_BINARY_SNIFF_BYTES))) {
-                    throw new Error(t('builtInTools.read.binaryUnsupported', { path }));
+                if (firstRead) {
+                    const sample = input.subarray(0, MAX_BINARY_SNIFF_BYTES);
+                    if (detectImageMimeType(sample)) return { kind: 'image' };
+                    if (isBinarySample(sample)) {
+                        throw new Error(t('builtInTools.read.binaryUnsupported', { path }));
+                    }
                 }
                 firstRead = false;
                 const text = decoder.decode(input, { stream: Boolean(read) });
@@ -267,13 +276,10 @@ export function createReadOperations(input: {
             await file.close();
         }
 
-        return { offset, raw, count, more, cut };
+        return { kind: 'text', window: { offset, raw, count, more, cut } };
     }
 
-    function formatTextReadResult(
-        path: string,
-        window: Awaited<ReturnType<typeof readTextWindow>>
-    ): string {
+    function formatTextReadResult(path: string, window: TextReadWindow): string {
         if (window.count < window.offset && !(window.count === 0 && window.offset === 1)) {
             throw new Error(
                 t('builtInTools.read.offsetOutOfRange', {
@@ -416,12 +422,9 @@ export function createReadOperations(input: {
             return buildMediaReadResult(path, kind);
         }
 
-        return {
-            result: formatTextReadResult(
-                path,
-                await readTextWindow(path, parsedArgs, info.size, context.signal)
-            ),
-        };
+        const outcome = await readTextWindow(path, parsedArgs, info.size, context.signal);
+        if (outcome.kind === 'image') return buildMediaReadResult(path, 'image');
+        return { result: formatTextReadResult(path, outcome.window) };
     }
 
     return Object.freeze({

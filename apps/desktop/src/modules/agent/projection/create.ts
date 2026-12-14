@@ -15,6 +15,7 @@ import type {
     ToolApprovalInfo,
 } from '../contracts/history';
 import { cloneInputHistorySnapshot, createInputHistorySnapshot } from '../contracts/history';
+import type { AgentInitialUserMessageMetadata } from '../contracts/host';
 import type { ProjectionTaskEvent } from '../contracts/observation';
 import type {
     AgentPresentationChunk,
@@ -74,6 +75,7 @@ export class SessionTaskProjection {
     private activeTextPartId?: string;
     private textBlockOpen = false;
     private readonly runMessageIds = new Set<string>();
+    private initialUserMessageId: string | null = null;
 
     private readonly widgets: ProjectionWidgets;
     private readonly userPrompts = new ProjectionUserPrompts();
@@ -98,21 +100,24 @@ export class SessionTaskProjection {
         prompt: string,
         attachments: StartSessionTaskOptions['attachments'],
         inputSnapshot?: StartSessionTaskOptions['inputSnapshot'],
-        userMessageId?: string
+        userMessageId?: string,
+        inputText?: string
     ): void {
         this.runStartedAt = Date.now();
         this.runMessageIds.clear();
         this.snapshot.sessionHistory = cloneValue(history);
         const snapshotAttachments = inputSnapshot?.attachments ?? attachments ?? [];
         const userInputSnapshot = createInputHistorySnapshot({
-            text: prompt,
+            text: inputText ?? inputSnapshot?.text ?? prompt,
             attachments: snapshotAttachments,
             skills: inputSnapshot?.skills ?? [],
             editorDoc: inputSnapshot?.editorDoc,
             excludeFromHistory: inputSnapshot?.excludeFromHistory,
         });
+        const messageId = userMessageId ?? crypto.randomUUID();
+        this.initialUserMessageId = messageId;
         this.snapshot.sessionHistory.push({
-            id: userMessageId ?? crypto.randomUUID(),
+            id: messageId,
             role: 'user',
             content: prompt,
             attachments: snapshotAttachments.length ? cloneValue(snapshotAttachments) : undefined,
@@ -124,6 +129,18 @@ export class SessionTaskProjection {
         this.createStreamingAssistantMessage();
         this.snapshot.status = 'running';
         this.syncPendingApprovalState();
+        this.touch();
+        this.publish();
+    }
+
+    updateInitialUserMessage(metadata: AgentInitialUserMessageMetadata): void {
+        const message = this.snapshot.sessionHistory.find(
+            (entry) => entry.id === this.initialUserMessageId && entry.role === 'user'
+        );
+        if (!message) return;
+        message.content = metadata.content;
+        if (metadata.operation) message.operation = metadata.operation;
+        if (metadata.image) message.image = metadata.image;
         this.touch();
         this.publish();
     }
@@ -346,6 +363,9 @@ export class SessionTaskProjection {
         // The retry text describes the wait, not the answer; the next attempt's output replaces it.
         assistantMessage.statusText = undefined;
 
+        if (chunk.imageGeneration) assistantMessage.imageGeneration = chunk.imageGeneration;
+        if (chunk.imageGenerationCount)
+            assistantMessage.imageGenerationCount = chunk.imageGenerationCount;
         if (chunk.asset) {
             // Split visible text at media without losing the provider's open-block phase.
             this.activeTextPartId = undefined;
@@ -535,7 +555,9 @@ export class SessionTaskProjection {
         if (assistantMessage) {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
-            const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
+            const shouldKeepAssistantMessage =
+                assistantMessage.imageGeneration ||
+                this.hasVisibleAssistantContent(assistantMessage);
             if (shouldKeepAssistantMessage) {
                 assistantMessage.isStreaming = false;
                 attachStatusText(assistantMessage, statusText);
@@ -570,7 +592,9 @@ export class SessionTaskProjection {
         if (assistantMessage) {
             this.clearPendingCompaction(assistantMessage);
             this.finishReasoningPart(assistantMessage);
-            const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
+            const shouldKeepAssistantMessage =
+                assistantMessage.imageGeneration ||
+                this.hasVisibleAssistantContent(assistantMessage);
             if (!shouldKeepAssistantMessage) {
                 this.removeSessionMessageById(assistantMessage.id);
             } else {
@@ -934,6 +958,14 @@ export class SessionTaskProjection {
         }
 
         const shouldKeepAssistantMessage = this.hasVisibleAssistantContent(assistantMessage);
+        if (assistantMessage.imageGeneration && !shouldKeepAssistantMessage) {
+            assistantMessage.imageGeneration = 'queued';
+            attachStatusText(assistantMessage, retryText);
+            this.snapshot.status = 'running';
+            this.touch();
+            this.publish();
+            return;
+        }
         if (shouldKeepAssistantMessage) {
             assistantMessage.isStreaming = false;
             assistantMessage.runStatus = 'interrupted';

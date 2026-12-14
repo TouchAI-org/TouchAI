@@ -26,6 +26,7 @@ export function useConfirm() {
         resolve: (value: boolean) => void;
         lifecycle: ReturnType<typeof useStateMachine<typeof CONFIRM_LIFECYCLE>>;
         cleanupTimer: ReturnType<typeof setTimeout> | null;
+        stopAbort?: () => void;
     };
 
     let active: ConfirmInstance | null = null;
@@ -33,6 +34,7 @@ export function useConfirm() {
     const dispose = (instance: ConfirmInstance) => {
         if (instance.lifecycle.state.value === 'disposed') return;
         instance.lifecycle.dispatch('dispose');
+        instance.stopAbort?.();
         if (instance.cleanupTimer !== null) {
             clearTimeout(instance.cleanupTimer);
             instance.cleanupTimer = null;
@@ -46,6 +48,7 @@ export function useConfirm() {
     const resolvePending = (instance: ConfirmInstance, result: boolean): boolean => {
         if (instance.lifecycle.state.value !== 'pending') return false;
         instance.lifecycle.dispatch('settle');
+        instance.stopAbort?.();
         instance.resolve(result);
         return true;
     };
@@ -58,7 +61,8 @@ export function useConfirm() {
         instance.cleanupTimer = setTimeout(() => dispose(instance), cleanupGraceMs);
     };
 
-    const confirm = (options: ConfirmOptions): Promise<boolean> => {
+    const confirm = (options: ConfirmOptions, signal?: AbortSignal): Promise<boolean> => {
+        if (signal?.aborted) return Promise.resolve(false);
         if (active) {
             // A second request replaces the first one. Never leave its Promise
             // pending, and do not let its late animation event dispose the new
@@ -79,6 +83,14 @@ export function useConfirm() {
                 cleanupTimer: null,
             };
             active = instance;
+            if (signal) {
+                const abort = () => {
+                    resolvePending(instance, false);
+                    dispose(instance);
+                };
+                signal.addEventListener('abort', abort, { once: true });
+                instance.stopAbort = () => signal.removeEventListener('abort', abort);
+            }
 
             instance.app = createApp(ConfirmDialogVue, {
                 title: options.title,

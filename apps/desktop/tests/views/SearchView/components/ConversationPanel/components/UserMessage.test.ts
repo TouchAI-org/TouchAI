@@ -367,6 +367,59 @@ describe('UserMessage queued editing style', () => {
     });
 });
 
+describe('user drags a queued message', () => {
+    it('user cannot start selecting its text while the queue can be reordered', () => {
+        const wrapper = mount(UserMessage, {
+            props: {
+                message: {
+                    id: 'user-sortable',
+                    role: 'user',
+                    content: 'Sort me',
+                    parts: [],
+                    timestamp: 1,
+                    pendingDelivery: 'queue',
+                } as SessionMessage,
+                sortable: true,
+            },
+        });
+
+        const event = new MouseEvent('mousedown', {
+            bubbles: true,
+            button: 0,
+            cancelable: true,
+        });
+        wrapper.get('.user-text').element.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('user can still select a lone queued message because it cannot be reordered', () => {
+        const wrapper = mount(UserMessage, {
+            props: {
+                message: {
+                    id: 'user-unsortable',
+                    role: 'user',
+                    content: 'Select me',
+                    parts: [],
+                    timestamp: 1,
+                    pendingDelivery: 'queue',
+                } as SessionMessage,
+            },
+        });
+
+        const event = new MouseEvent('mousedown', {
+            bubbles: true,
+            button: 0,
+            cancelable: true,
+        });
+        wrapper.get('.user-text').element.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(false);
+        wrapper.unmount();
+    });
+});
+
 describe('UserMessage long content', () => {
     it('user given a long message when toggling Show more then can read and collapse the full text', async () => {
         const content = Array.from({ length: 10 }, (_, index) => `line ${index + 1}`).join('\n');

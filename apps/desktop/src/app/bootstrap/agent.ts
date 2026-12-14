@@ -94,9 +94,9 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
         label,
         signal: lifetime.signal,
         discover: main
-            ? async (providerId, signal, includeNonLanguage) => {
+            ? async (providerId, signal, operations) => {
                   await awaitAbortable(() => ready, signal);
-                  return requireOwner().discoverModels(providerId, signal, includeNonLanguage);
+                  return requireOwner().discoverModels(providerId, signal, operations);
               }
             : undefined,
         warn: (code) => log.warn('[Bootstrap] Model discovery unavailable', { code }),
@@ -288,8 +288,9 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
               embedding: async (input) => (await operationsOwner(input.signal)).embedding(input),
               rerank: async (input) => (await operationsOwner(input.signal)).rerank(input),
               image: async (input) => (await operationsOwner(input.signal)).image(input),
-              preview: async (asset) => (await operationsOwner()).preview(asset),
+              preview: async (asset, variant) => (await operationsOwner()).preview(asset, variant),
               saveOriginal: async (asset) => (await operationsOwner()).saveOriginal(asset),
+              copyOriginal: async (asset) => (await operationsOwner()).copyOriginal(asset),
           })
         : undefined;
     let disposal: Promise<void> | undefined;

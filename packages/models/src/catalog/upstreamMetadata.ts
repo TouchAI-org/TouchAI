@@ -1,5 +1,7 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
+import { z } from 'zod';
+
 import type { ModelCapabilities } from '../contracts/model';
 import { normalizeReasoningOptions, type ReasoningOption } from '../contracts/reasoning';
 import {
@@ -7,6 +9,26 @@ import {
     modelModalitiesSchema,
     normalizePositiveLimitValue,
 } from './modalities';
+
+const operationCapabilitiesSchema = z.object({
+    input: z.array(z.string()).optional(),
+    output: z.array(z.string()).optional(),
+    contextLimit: z.number().optional(),
+    maxBatchSize: z.number().optional(),
+    dimensions: z.array(z.number()).optional(),
+    questionTypes: z.array(z.enum(['boolean', 'choice', 'score', 'box'])).optional(),
+    imageModes: z.array(z.enum(['generate', 'edit'])).optional(),
+});
+
+export const modelOperationCapabilitiesSchema = z.object({
+    language: operationCapabilitiesSchema.optional(),
+    decision: operationCapabilitiesSchema.optional(),
+    embedding: operationCapabilitiesSchema.optional(),
+    rerank: operationCapabilitiesSchema.optional(),
+    image: operationCapabilitiesSchema.optional(),
+});
+
+export const modelOperationSchema = modelOperationCapabilitiesSchema.keyof();
 
 /**
  * 上游 `/v1/models` 没有统一标准：OpenAI 只保证 `id`，中转站 / 网关会各自追加
@@ -149,6 +171,11 @@ export function normalizeUpstreamModelCapabilities(raw: unknown): ModelCapabilit
     }
 
     const capabilities: ModelCapabilities = {};
+
+    const operations = modelOperationCapabilitiesSchema.safeParse(raw.operations);
+    if (operations.success) {
+        capabilities.operations = operations.data;
+    }
 
     const contextLimit = firstPositiveLimit(raw, CONTEXT_LIMIT_KEYS);
     if (contextLimit !== undefined) {

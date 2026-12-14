@@ -7,16 +7,20 @@ import {
 } from '@/app/workflows/agent/language';
 import { createPromptInputSnapshot } from '@/modules/agent';
 import type {
+    AttachmentReference,
     InputHistorySnapshot,
+    PersistedImageSettings,
     PromptAssembly,
     PromptFragment,
     PromptFragmentSource,
     PromptSnapshot,
+    StartSessionTaskOptions,
     TaskExecutionMode,
 } from '@/modules/agent/contracts';
 import { type AttachmentIndex, inspectAttachments } from '@/modules/attachments';
 import { loadSelectedSkills, summarizeLoadedSkills } from '@/modules/skills';
 import { awaitAbortable } from '@/utils/abort';
+import { readPngPixelSize } from '@/utils/imageSignature';
 
 const TOOL_DISCIPLINE_SYSTEM_PROMPT = [
     '你可以使用本轮请求提供的工具。',
@@ -28,6 +32,11 @@ const TOOL_DISCIPLINE_SYSTEM_PROMPT = [
 const BACKGROUND_MODE_PROMPT = [
     '当前任务允许在前台页面失焦、隐藏或切换会话后继续运行。',
     '除非用户主动取消，或工具审批明确被拒绝，否则应继续完成原始任务。',
+].join('\n');
+
+export const IMAGE_TO_CHAT_MEMORY = [
+    '上一轮使用的是生图模型。',
+    '当前已切换到对话模型；历史中的生成图片属于前文上下文，不要声称它们是本轮由你生成的。',
 ].join('\n');
 
 const PROMPT_SOURCE_ORDER: PromptFragmentSource[] = [
@@ -43,7 +52,9 @@ const PROMPT_SOURCE_ORDER: PromptFragmentSource[] = [
 ];
 
 interface ComposePromptSnapshotOptions {
+    operation?: 'language' | 'image';
     prompt: string;
+    image?: StartSessionTaskOptions['image'];
     attachments?: AttachmentIndex[];
     inputSnapshot?: InputHistorySnapshot;
     executionMode?: TaskExecutionMode;
@@ -58,6 +69,43 @@ interface ComposePromptSnapshotOptions {
     userAppend?: string[];
     signal?: AbortSignal;
     diagnostics?: { error(message: string, error: unknown): void };
+}
+
+export function summarizeImageSettings(
+    image: StartSessionTaskOptions['image'] | undefined,
+    attachments: ReadonlyArray<
+        Pick<AttachmentReference, 'id' | 'originPath' | 'attachmentId' | 'hash'>
+    >
+): PersistedImageSettings | undefined {
+    const region = image?.region;
+    const attachmentIndex = region
+        ? attachments.findIndex((attachment) => attachment.id === region.attachmentId)
+        : -1;
+    const regionAttachment = attachmentIndex >= 0 ? attachments[attachmentIndex] : undefined;
+    const maskSize = region ? readPngPixelSize(region.mask) : undefined;
+    const regionWidth = region?.width && region.width > 0 ? region.width : maskSize?.width;
+    const regionHeight = region?.height && region.height > 0 ? region.height : maskSize?.height;
+    return {
+        count: image?.count ?? 1,
+        ...(image?.size ? { size: image.size } : {}),
+        ...(image?.quality ? { quality: image.quality } : {}),
+        ...(region
+            ? {
+                  region: {
+                      attachmentOriginPath: regionAttachment?.originPath ?? '',
+                      ...(regionWidth && regionHeight
+                          ? { width: regionWidth, height: regionHeight }
+                          : {}),
+                      ...(regionAttachment ? { attachmentIndex } : {}),
+                      ...(regionAttachment?.attachmentId !== undefined
+                          ? { attachmentRecordId: regionAttachment.attachmentId }
+                          : {}),
+                      ...(regionAttachment?.hash ? { attachmentHash: regionAttachment.hash } : {}),
+                      ...(region.expand ? { expand: region.expand } : {}),
+                  },
+              }
+            : {}),
+    };
 }
 
 function buildFragments(source: PromptFragmentSource, contents: string[]): PromptFragment[] {
@@ -98,6 +146,16 @@ async function buildPromptAssembly(options: ComposePromptSnapshotOptions): Promi
     options.signal?.throwIfAborted();
     const executionMode = options.executionMode ?? 'foreground';
     const modelLanguageContext = getCurrentModelLanguageContext();
+    if (options.operation === 'image') {
+        return {
+            executionMode,
+            modelLanguageContext,
+            fragments: [],
+            userPrompt: options.prompt,
+            attachments: [],
+            skills: [],
+        };
+    }
     const platformFragments = [
         ...(options.platform ?? [TOUCHAI_BUILTIN_SYSTEM_PROMPT]),
         buildCurrentLanguageSystemPrompt(modelLanguageContext),
@@ -133,10 +191,18 @@ async function buildPromptAssembly(options: ComposePromptSnapshotOptions): Promi
 export async function composePromptSnapshot(
     options: ComposePromptSnapshotOptions
 ): Promise<PromptSnapshot> {
-    const loadedSkills = await awaitAbortable(
-        () => loadSelectedSkills(options.inputSnapshot?.skills ?? [], 'user_tag', options.signal),
-        options.signal
-    );
+    const loadedSkills =
+        options.operation === 'image'
+            ? []
+            : await awaitAbortable(
+                  () =>
+                      loadSelectedSkills(
+                          options.inputSnapshot?.skills ?? [],
+                          'user_tag',
+                          options.signal
+                      ),
+                  options.signal
+              );
     options.signal?.throwIfAborted();
     const skills = summarizeLoadedSkills(loadedSkills);
     const skillContextFragments = loadedSkills.map((skill) => skill.contextText);
@@ -146,12 +212,20 @@ export async function composePromptSnapshot(
     });
     options.signal?.throwIfAborted();
 
-    const inputSnapshot = createPromptInputSnapshot(options.inputSnapshot);
+    const inputSnapshot = createPromptInputSnapshot(options.inputSnapshot, {
+        includeText: options.operation === 'image' || Boolean(options.image),
+    });
+    const image =
+        options.operation === 'image' || options.image
+            ? summarizeImageSettings(options.image, options.attachments ?? [])
+            : undefined;
     const snapshot = {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
         executionMode: assembly.executionMode,
         modelLanguageContext: assembly.modelLanguageContext,
+        ...(options.operation ? { operation: options.operation } : {}),
+        ...(image ? { image } : {}),
         fragments: assembly.fragments,
         userPrompt: assembly.userPrompt,
         attachments: assembly.attachments,

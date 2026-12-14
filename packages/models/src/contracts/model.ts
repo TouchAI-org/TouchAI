@@ -24,7 +24,7 @@ export interface ModelModalities {
 import type { AiError } from './errors';
 import type { AiRequestOptions, AiResponse, AiStreamChunk } from './message';
 import type { MediaTransportMode } from './message';
-import type { ModelOperationCapabilities, ModelOperations } from './operations';
+import type { ModelOperation, ModelOperationCapabilities, ModelOperations } from './operations';
 import type { ReasoningMode, ReasoningOption, ReasoningProtocol } from './reasoning';
 
 /**
@@ -66,6 +66,10 @@ export const modelCatalogTypes = [
     'realtime',
 ] as const;
 export type ModelCatalogType = (typeof modelCatalogTypes)[number];
+
+export interface ModelListOptions {
+    operations?: readonly ModelOperation[];
+}
 
 export interface ProviderReasoningConfig {
     /** 显式指定编码格式；缺省时由 driver 推断。 */
@@ -111,7 +115,7 @@ export interface AiProvider {
     request(options: AiRequestOptions): Promise<AiResponse>;
     stream(options: AiRequestOptions): AsyncGenerator<AiStreamChunk, void, unknown>;
     testConnection(): Promise<boolean>;
-    listModels(options?: { includeNonLanguage?: boolean }): Promise<ModelInfo[]>;
+    listModels(options?: ModelListOptions): Promise<ModelInfo[]>;
     getApiTargets(): ProviderApiTargets;
     dispose(): void;
     classifyError?(error: unknown): AiError | null;

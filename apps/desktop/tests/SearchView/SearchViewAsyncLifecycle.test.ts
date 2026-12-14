@@ -231,6 +231,7 @@ vi.mock('@/views/SearchView/composables/searchInteraction', async (importOrigina
 vi.mock('@/views/SearchView/composables/useSearchInput', () => ({
     useSearchAttachments: () => ({
         handleModelChange: vi.fn(),
+        modelCapabilities: ref({ supportsImages: true, supportsFiles: true }),
         createAttachmentFromClipboardPath: vi.fn(),
         removeAttachment: vi.fn(),
         clearAttachments: vi.fn(),

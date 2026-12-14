@@ -73,6 +73,23 @@ describe('user searches the settings in another language', () => {
         expect(searchSettings('   ')).toEqual([]);
     });
 
+    it.each([
+        '模型用途',
+        'Models by purpose',
+        '决策',
+        'Decision',
+        '向量嵌入',
+        'Embedding',
+        '重排',
+        'Rerank',
+        '图像生成',
+        'Image generation',
+    ])('user searches %s then finds no removed model-purpose setting', (query) => {
+        expect(searchSettings(query).filter((result) => result.section === 'ai-services')).toEqual(
+            []
+        );
+    });
+
     it('user finds local model management when searching in either interface language', () => {
         setLocale('zh-CN');
         const englishResult = searchSettings('model').find(

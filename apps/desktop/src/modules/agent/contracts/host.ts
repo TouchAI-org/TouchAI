@@ -10,10 +10,17 @@ import type {
 import type {
     DeliveredPendingUserMessage,
     PendingUserMessage,
+    PersistedImageSettings,
     StartSessionTaskOptions,
     TaskModelSummary,
     TaskViewSnapshot,
 } from './task';
+
+export interface AgentInitialUserMessageMetadata {
+    content: string;
+    operation?: 'language' | 'image';
+    image?: PersistedImageSettings;
+}
 
 export interface AgentPendingDelivery {
     claimPriority(): PendingUserMessage[];
@@ -42,7 +49,12 @@ export interface AgentSessionExecution {
     start(
         input: StartSessionTaskOptions,
         pendingDelivery?: AgentPendingDelivery
-    ): { taskId: string; completion: Promise<AgentResult> };
+    ): {
+        taskId: string;
+        completion: Promise<AgentResult>;
+        prompt?: string;
+        initialUserMessage?: Promise<AgentInitialUserMessageMetadata | undefined>;
+    };
     subscribe(taskId: string, listener: (event: AgentEvent) => void): () => void;
     cancel(taskId: string): boolean;
     reply(input: { taskId: string; decisionId: string; value: unknown }): boolean;

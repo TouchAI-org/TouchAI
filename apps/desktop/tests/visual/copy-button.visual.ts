@@ -1,5 +1,30 @@
 import { expect, test } from '@playwright/test';
 
+test('user copying a slow image sees a spinning loading icon before the check', async ({
+    page,
+}) => {
+    await page.goto('/iframe.html?id=primitives-copybutton--slow-copy&viewMode=story');
+
+    const button = page.locator('[data-copy-button]');
+    await expect(button).toBeVisible();
+    await button.click();
+
+    const loading = button.locator('[data-copy-state="copying"]');
+    await expect(loading).toBeVisible();
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(button.locator('[data-copy-state="copied"]')).toHaveCount(0);
+    expect(
+        await loading.locator('svg').evaluate((glyph) => glyph.getAnimations().length),
+        'the loading icon spins while the copy runs'
+    ).toBeGreaterThan(0);
+
+    const copied = button.locator('[data-copy-state="copied"]');
+    await expect(copied).toBeVisible({ timeout: 5000 });
+    await expect(loading).toHaveCount(0);
+    await expect(button).toHaveAttribute('aria-busy', 'false');
+    await expect(button).toHaveAttribute('aria-label', 'Copied');
+});
+
 test('user copying content sees the check morph in and the copy icon return after two seconds', async ({
     page,
 }, testInfo) => {

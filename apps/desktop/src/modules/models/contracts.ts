@@ -2,6 +2,7 @@ import type {
     AiProvider,
     AiProviderConfig,
     AiRequestOptions,
+    AssistantImageProjection,
     ModelDiagnostic,
     ModelInfo,
     ModelsHost,
@@ -11,6 +12,7 @@ import type {
 export interface ConnectionProfile {
     providerId?: number;
     driver: ProviderDriver;
+    providerAdapter?: 'magpie';
     apiEndpoint: string;
     apiKey?: string;
     config: AiProviderConfig['config'];
@@ -35,6 +37,8 @@ export interface ConfiguredModel {
     summary: ModelSummary;
     connection: ConnectionProfile;
     capabilities: {
+        operation?: 'language' | 'image';
+        imageControls?: ReturnType<typeof import('@touchai/models/catalog').imageControls>;
         contextLimit: number | null;
         outputLimit: number | null;
         supportsImages: boolean;
@@ -66,6 +70,7 @@ export interface ModelsModuleHost {
         driver: ProviderDriver;
         config: AiProviderConfig;
         host: ModelsHost;
+        providerAdapter?: ConnectionProfile['providerAdapter'];
     }): AiProvider;
     fetch: ModelsHost['fetch'];
     readConnectionState(providerId: number): Promise<ProviderConnectionState | null>;
@@ -79,7 +84,12 @@ export interface ModelsModuleHost {
         profile: ConnectionProfile,
         asset: Parameters<NonNullable<ModelsHost['resolveAssistantImage']>>[0],
         context: { model: string; signal: AbortSignal }
-    ): Promise<Uint8Array>;
+    ): Promise<AssistantImageProjection>;
+    resolveAssistantImagePath?(
+        profile: ConnectionProfile,
+        asset: Parameters<NonNullable<ModelsHost['resolveAssistantImagePath']>>[0],
+        context: { signal: AbortSignal }
+    ): Promise<string>;
     diagnostics?(event: ModelDiagnostic): void;
 }
 

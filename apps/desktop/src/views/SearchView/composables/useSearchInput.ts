@@ -217,6 +217,7 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
 
     return {
         attachments,
+        modelCapabilities,
         handleModelChange,
         syncAttachmentSupport,
         createAttachmentFromClipboardPath: createNormalizedAttachment,

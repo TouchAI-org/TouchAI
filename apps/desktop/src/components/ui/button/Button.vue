@@ -71,6 +71,8 @@
                 link: 'text-link underline-offset-4 enabled:hover:text-link-hover enabled:hover:underline disabled:text-text-tertiary disabled:opacity-60',
                 floating:
                     'rounded-full bg-popover text-text-secondary shadow-floating-control enabled:hover:bg-card enabled:hover:text-text-primary focus-visible:text-text-primary disabled:bg-surface-sunken disabled:text-text-tertiary',
+                overlay:
+                    'cursor-pointer rounded-full text-text-inverse hover:bg-text-inverse/15 hover:text-text-inverse aria-expanded:bg-text-inverse/15 aria-pressed:bg-text-inverse/20 focus-visible:bg-text-inverse/15 focus-visible:text-text-inverse',
             },
             size: {
                 default: 'h-8 rounded-control-sm px-3 text-xs',
@@ -84,7 +86,10 @@
                 'icon-md': 'h-7 w-7 rounded-control-sm',
             },
         },
-        compoundVariants: [{ variant: 'floating', class: 'rounded-full' }],
+        compoundVariants: [
+            { variant: 'floating', class: 'rounded-full' },
+            { variant: 'overlay', class: 'rounded-full' },
+        ],
         defaultVariants: {
             layout: 'default',
             variant: 'default',

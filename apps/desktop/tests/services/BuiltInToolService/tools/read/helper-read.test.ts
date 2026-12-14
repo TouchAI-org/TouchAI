@@ -497,6 +497,40 @@ describe('user asks the assistant to read a picture or a pdf', () => {
         expect(result.result).toContain('<type>file</type>');
         expect(result.result).toContain('body');
     });
+
+    it('user reads a cached image without a file extension then gets an image attachment with its detected MIME type', async () => {
+        const png = new Uint8Array(32);
+        png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+        const path = 'C:\\cache\\attachments\\images\\abc\\deadbeef';
+        statMock.mockResolvedValue({ isDirectory: false, size: png.byteLength });
+        openMock.mockImplementation(async () => createReadFileFixture(png));
+
+        const result = await executeReadFile({ filePath: path }, createExecutionContext());
+
+        expect(result.result).toContain('<type>image</type>');
+        expect(result.attachments).toEqual([
+            expect.objectContaining({
+                type: 'image',
+                originPath: path,
+                mimeType: 'image/png',
+            }),
+        ]);
+    });
+
+    it('user reads a text file without an extension then still gets its numbered lines', async () => {
+        const contents = 'plain body without an extension';
+        const handle = createReadFileFixture(contents);
+        statMock.mockResolvedValue({ isDirectory: false, size: handle.size });
+        openMock.mockResolvedValue(handle);
+
+        const result = await executeReadFile(
+            { filePath: 'C:\\tmp\\notes' },
+            createExecutionContext()
+        );
+
+        expect(result.result).toContain('<type>file</type>');
+        expect(result.result).toContain('1: plain body without an extension');
+    });
 });
 
 describe('user sees what the assistant is about to read', () => {

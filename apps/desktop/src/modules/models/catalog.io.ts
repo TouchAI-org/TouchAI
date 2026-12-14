@@ -4,12 +4,16 @@ import {
     findModelByProviderAndModelId,
     findModelsWithProvider,
 } from '@database/queries/models';
-import { isLanguageProviderDriver } from '@touchai/models/catalog';
 
 import type { ModelOption, ModelReference } from './display';
+import { composerImageControls } from './imageControls.io';
+import { withModelCatalogTypes } from './metadata/classification.io';
+import { composerOperation, type ModelTypeSource } from './modelTypes';
 
-function display(model: ModelWithProvider): ModelOption {
+async function display(model: ModelWithProvider & ModelTypeSource): Promise<ModelOption> {
+    const imageControls = await composerImageControls(model);
     return {
+        ...(imageControls ? { imageControls } : {}),
         id: model.id,
         created_at: model.created_at,
         updated_at: model.updated_at,
@@ -31,6 +35,7 @@ function display(model: ModelWithProvider): ModelOption {
         output_limit: model.output_limit,
         is_custom_metadata: model.is_custom_metadata,
         upstream_metadata: model.upstream_metadata,
+        ...(model.catalogType ? { catalogType: model.catalogType } : {}),
         provider_name: model.provider_name,
         provider_driver: model.provider_driver,
         provider_enabled: model.provider_enabled,
@@ -40,18 +45,24 @@ function display(model: ModelWithProvider): ModelOption {
 
 export async function getActiveModel(): Promise<ModelOption | null> {
     const model = await findDefaultModelWithProvider();
-    return model && isLanguageProviderDriver(model.provider_driver) ? display(model) : null;
+    if (!model) return null;
+    const classified = (await withModelCatalogTypes([model]))[0]!;
+    return composerOperation(classified) ? display(classified) : null;
 }
 
 export async function listModelOptions(
     options: { providerId?: number } = {}
 ): Promise<ModelOption[]> {
-    return (await findModelsWithProvider(options))
-        .filter((model) => isLanguageProviderDriver(model.provider_driver))
-        .map(display);
+    return Promise.all(
+        (await withModelCatalogTypes(await findModelsWithProvider(options)))
+            .filter((model) => composerOperation(model) !== null)
+            .map(display)
+    );
 }
 
 export async function findModelOption(reference: ModelReference): Promise<ModelOption | null> {
     const model = await findModelByProviderAndModelId(reference);
-    return model && isLanguageProviderDriver(model.provider_driver) ? display(model) : null;
+    if (!model) return null;
+    const classified = (await withModelCatalogTypes([model]))[0]!;
+    return composerOperation(classified) ? display(classified) : null;
 }

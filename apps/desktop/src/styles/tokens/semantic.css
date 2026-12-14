@@ -312,6 +312,7 @@
     --color-search-control: var(--color-text-secondary);
     --color-conversation-composer: var(--color-search-surface);
     --container-composer-overlay: 700px;
+    --container-image-grid: 20rem;
     --color-message-rail-tick: color-mix(in srgb, var(--color-search-control) 22%, transparent);
     --color-message-rail-visible: color-mix(in srgb, var(--color-search-control) 58%, transparent);
     --color-search-loading-border: var(--color-border);

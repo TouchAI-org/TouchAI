@@ -18,10 +18,11 @@ import {
 } from '@/platform/files';
 import { native } from '@/platform/native';
 import { withStorageActivity } from '@/platform/native/storageActivity';
+import { detectImageMimeType } from '@/utils/imageSignature';
 
-import { bytesToArrayBuffer, readAttachmentBuffer } from './content.io';
+import { bytesToArrayBuffer, readAttachmentBuffer, readAttachmentHead } from './content.io';
 import { normalizeImageBytes } from './image.io';
-import { type AttachmentIndex, DIRECTORY_MIME_TYPE } from './types';
+import { type AttachmentIndex, DIRECTORY_MIME_TYPE, type RegionStroke } from './types';
 
 const imageMimeMap: Record<string, string> = {
     jpg: 'image/jpeg',
@@ -50,7 +51,13 @@ async function resolveMimeType(
 ): Promise<string | undefined> {
     if (type !== 'image') return undefined;
     const extension = normalizeExtension(path.split('.').pop());
-    return imageMimeMap[extension] || 'image/png';
+    if (imageMimeMap[extension]) return imageMimeMap[extension];
+    try {
+        const head = await readAttachmentHead(path, 32);
+        return detectImageMimeType(head.bytes) ?? 'image/png';
+    } catch {
+        return 'image/png';
+    }
 }
 
 async function buildPreview(
@@ -329,6 +336,7 @@ async function toAttachmentIndex(
         name?: string;
         size?: number;
         mimeType?: string;
+        regionStrokes?: RegionStroke[];
     } = {}
 ): Promise<AttachmentIndex> {
     const originPath = overrides.originPath ?? attachment.origin_path;
@@ -348,6 +356,7 @@ async function toAttachmentIndex(
         preview: await buildPreview(attachment.type, storagePath),
         mimeType: overrides.mimeType ?? attachment.mime_type ?? undefined,
         supportStatus: 'supported',
+        ...(overrides.regionStrokes?.length ? { regionStrokes: overrides.regionStrokes } : {}),
     };
 }
 
@@ -414,6 +423,35 @@ export async function createPersistedAttachmentFromData(
     });
 }
 
+function parseRegionStrokes(value: string): RegionStroke[] | undefined {
+    try {
+        const parsed: unknown = JSON.parse(value);
+        if (!Array.isArray(parsed)) return undefined;
+        const strokes = parsed.flatMap((entry): RegionStroke[] => {
+            if (!entry || typeof entry !== 'object') return [];
+            const stroke = entry as { size?: unknown; erase?: unknown; points?: unknown };
+            if (typeof stroke.size !== 'number' || !Number.isFinite(stroke.size)) return [];
+            if (!Array.isArray(stroke.points)) return [];
+            const points = stroke.points.flatMap((point): Array<{ x: number; y: number }> => {
+                if (!point || typeof point !== 'object') return [];
+                const { x, y } = point as { x?: unknown; y?: unknown };
+                return typeof x === 'number' && typeof y === 'number' ? [{ x, y }] : [];
+            });
+            if (!points.length) return [];
+            return [
+                {
+                    size: stroke.size,
+                    ...(stroke.erase === true ? { erase: true } : {}),
+                    points,
+                },
+            ];
+        });
+        return strokes.length ? strokes : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 /**
  * 将数据库附件记录恢复成前端附件引用。
  *
@@ -425,16 +463,23 @@ export async function hydratePersistedAttachments(
 ): Promise<AttachmentIndex[]> {
     return Promise.all(
         attachments.map((attachment) =>
-            toAttachmentIndex({
-                id: attachment.id,
-                hash: attachment.hash,
-                type: attachment.type,
-                original_name: attachment.original_name,
-                origin_path: attachment.origin_path,
-                mime_type: attachment.mime_type,
-                size: attachment.size,
-                created_at: attachment.created_at,
-            })
+            toAttachmentIndex(
+                {
+                    id: attachment.id,
+                    hash: attachment.hash,
+                    type: attachment.type,
+                    original_name: attachment.original_name,
+                    origin_path: attachment.origin_path,
+                    mime_type: attachment.mime_type,
+                    size: attachment.size,
+                    created_at: attachment.created_at,
+                },
+                {
+                    ...(attachment.region_strokes
+                        ? { regionStrokes: parseRegionStrokes(attachment.region_strokes) }
+                        : {}),
+                }
+            )
         )
     );
 }

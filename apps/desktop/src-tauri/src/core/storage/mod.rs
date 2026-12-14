@@ -8,6 +8,7 @@ pub(crate) mod location;
 pub(crate) mod operation;
 #[cfg(test)]
 mod operation_tests;
+mod preview;
 mod progress;
 mod scopes;
 mod selection;
@@ -17,6 +18,7 @@ pub use progress::{StorageScanObserver, StorageScanProgress};
 use std::{
     collections::{HashMap, HashSet},
     fs,
+    io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -25,10 +27,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use sqlx::Row;
 use tokio::sync::{
     Mutex, OwnedMutexGuard, OwnedRwLockReadGuard, OwnedRwLockWriteGuard, RwLock, Semaphore,
@@ -39,7 +41,6 @@ use files::{FileIdentity, PhysicalFile};
 
 const MAX_ENTRIES: usize = 100_000;
 pub const MAX_ATTACHMENT_BYTES: usize = 50 * 1024 * 1024;
-const MAX_ATTACHMENT_ENCODED_BYTES: usize = MAX_ATTACHMENT_BYTES.div_ceil(3) * 4;
 const MAX_ROWS: usize = 100_000;
 const MAX_JSON_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ACTIVITIES: usize = 128;
@@ -268,6 +269,8 @@ pub struct StorageRuntime {
     publication_requests: Arc<Semaphore>,
     publication_bytes: Arc<Semaphore>,
     publication_workers: Arc<Semaphore>,
+    preview_workers: Arc<Semaphore>,
+    preview_locks: Arc<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>>,
 }
 
 struct AttachmentRow {
@@ -316,6 +319,92 @@ fn path_key(path: &Path) -> String {
     }
 }
 
+fn preview_path(cache: &Path, hash: &str) -> Result<PathBuf, String> {
+    if !files::is_hash(hash, 64) {
+        return Err("storage_invalid_path".into());
+    }
+    Ok(cache
+        .join("thumbnails")
+        .join(format!("{}.png", &hash[..32])))
+}
+
+const PREVIEW_WRITE_ATTEMPTS: usize = 3;
+
+fn cached_preview(path: &Path) -> Result<bool, String> {
+    files::validate_path(path)?;
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err("storage_io_failed".into()),
+    };
+    if !metadata.is_file()
+        || metadata.len() == 0
+        || metadata.len() > preview::MAX_PREVIEW_CACHE_BYTES
+    {
+        return Ok(false);
+    }
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err("storage_io_failed".into()),
+    };
+    Ok(preview::is_valid_preview(&bytes))
+}
+
+fn write_preview(cache: &Path, path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or("storage_invalid_path")?;
+    files::validate_path(path)?;
+    fs::create_dir_all(parent).map_err(|_| "storage_io_failed")?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix("preview-")
+        .tempfile_in(parent)
+        .map_err(|_| "storage_io_failed")?;
+    temporary
+        .write_all(bytes)
+        .map_err(|_| "storage_io_failed")?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(|_| "storage_io_failed")?;
+    for attempt in 0..PREVIEW_WRITE_ATTEMPTS {
+        match temporary.persist_noclobber(path) {
+            Ok(_) => return Ok(()),
+            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                temporary = error.file;
+                if cached_preview(path)? {
+                    return Ok(());
+                }
+                if attempt + 1 == PREVIEW_WRITE_ATTEMPTS {
+                    break;
+                }
+                let identity = files::physical_file(path)?
+                    .identity
+                    .ok_or("storage_io_failed")?;
+                files::remove_owned(cache, path, &identity)?;
+            }
+            Err(_) => return Err("storage_io_failed".into()),
+        }
+    }
+    Err("storage_io_failed".into())
+}
+
+fn read_original_image(cache: &Path, hash: &str) -> Result<Vec<u8>, String> {
+    let path = files::attachment_path(cache, "image", hash)?;
+    let input = files::open_owned(cache, &path)?;
+    let mut bytes = Vec::new();
+    input
+        .take(MAX_ATTACHMENT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "storage_io_failed".to_string())?;
+    if bytes.len() > MAX_ATTACHMENT_BYTES {
+        return Err("storage_payload_too_large".into());
+    }
+    if files::hex_digest(&Sha256::digest(&bytes)) != hash {
+        return Err("storage_corrupt_attachment".into());
+    }
+    Ok(bytes)
+}
+
 impl StorageRuntime {
     pub fn new(database: DatabaseRuntime, cache: PathBuf) -> Self {
         Self {
@@ -333,11 +422,89 @@ impl StorageRuntime {
             publication_requests: Arc::new(Semaphore::new(32)),
             publication_bytes: Arc::new(Semaphore::new(2 * MAX_ATTACHMENT_BYTES)),
             publication_workers: Arc::new(Semaphore::new(2)),
+            preview_workers: Arc::new(Semaphore::new(2)),
+            preview_locks: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     pub fn cache_root(&self) -> &Path {
         &self.cache
+    }
+
+    async fn lock_preview(&self, path: &Path) -> OwnedMutexGuard<()> {
+        let lock = {
+            let mut locks = self.preview_locks.lock().await;
+            Arc::clone(
+                locks
+                    .entry(path.to_path_buf())
+                    .or_insert_with(|| Arc::new(Mutex::new(()))),
+            )
+        };
+        lock.lock_owned().await
+    }
+
+    pub async fn image_preview(&self, hash: &str) -> Result<String, String> {
+        let cache = self.physical_cache_root().await?;
+        let target = preview_path(&cache, hash)?;
+        let check = target.clone();
+        if tokio::task::spawn_blocking(move || cached_preview(&check))
+            .await
+            .map_err(|_| "storage_io_failed".to_string())??
+        {
+            return Ok(target.to_string_lossy().into_owned());
+        }
+        let _preview_guard = self.lock_preview(&target).await;
+        let hash = hash.to_owned();
+        let _permit = self
+            .preview_workers
+            .acquire()
+            .await
+            .map_err(|_| "storage_io_failed".to_string())?;
+        tokio::task::spawn_blocking(move || {
+            if cached_preview(&target)? {
+                return Ok(target.to_string_lossy().into_owned());
+            }
+            let bytes = read_original_image(&cache, &hash)?;
+            let encoded = preview::image_preview_png(&bytes)?;
+            write_preview(&cache, &target, &encoded)?;
+            Ok(target.to_string_lossy().into_owned())
+        })
+        .await
+        .map_err(|_| "storage_io_failed".to_string())?
+    }
+
+    pub async fn copy_original_image(
+        &self,
+        hash: &str,
+        clipboard: crate::core::system::clipboard::ClipboardRuntime,
+    ) -> Result<(), String> {
+        self.with_original_image(hash, move |bytes| {
+            clipboard.write_image(preview::decode_original(bytes)?)
+        })
+        .await
+    }
+
+    async fn with_original_image<T: Send + 'static>(
+        &self,
+        hash: &str,
+        use_bytes: impl FnOnce(&[u8]) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        if !files::is_hash(hash, 64) {
+            return Err("storage_invalid_path".into());
+        }
+        let cache = self.physical_cache_root().await?;
+        let hash = hash.to_owned();
+        let _permit = self
+            .preview_workers
+            .acquire()
+            .await
+            .map_err(|_| "storage_io_failed".to_string())?;
+        tokio::task::spawn_blocking(move || {
+            let bytes = read_original_image(&cache, &hash)?;
+            use_bytes(&bytes)
+        })
+        .await
+        .map_err(|_| "storage_io_failed".to_string())?
     }
 
     async fn physical_cache_root(&self) -> Result<PathBuf, String> {
@@ -556,16 +723,16 @@ impl StorageRuntime {
         .map_err(|_| "storage_io_failed".to_string())?
     }
 
-    pub async fn publish_encoded_bytes(
+    pub async fn publish_bytes(
         &self,
         kind: String,
-        encoded: String,
+        bytes: Vec<u8>,
         alias_source: Option<PathBuf>,
     ) -> Result<PublishedAttachment, String> {
         if !matches!(kind.as_str(), "image" | "file") {
             return Err("storage_invalid_path".into());
         }
-        if encoded.len() > MAX_ATTACHMENT_ENCODED_BYTES {
+        if bytes.len() > MAX_ATTACHMENT_BYTES {
             return Err("storage_payload_too_large".into());
         }
         let permit = self
@@ -576,7 +743,7 @@ impl StorageRuntime {
         let byte_permit = self
             .publication_bytes
             .clone()
-            .try_acquire_many_owned(encoded.len().max(1) as u32)
+            .try_acquire_many_owned(bytes.len().max(1) as u32)
             .map_err(|_| "storage_busy")?;
         // Normal multi-image submissions wait within a bounded byte/request budget.
         let worker = self
@@ -592,12 +759,6 @@ impl StorageRuntime {
             let _permit = permit;
             let _byte_permit = byte_permit;
             let _worker = worker;
-            let bytes = STANDARD
-                .decode(encoded)
-                .map_err(|_| "storage_invalid_payload")?;
-            if bytes.len() > MAX_ATTACHMENT_BYTES {
-                return Err("storage_payload_too_large".into());
-            }
             let (hash, path, size) = files::publish_attachment_bytes(&cache, &kind, &bytes)?;
             if let Some(source) = alias_source {
                 if let Err(error) = files::reuse_managed_alias(&cache, &source, &path) {
@@ -1095,6 +1256,7 @@ impl StorageRuntime {
             (cache.join("originals"), StorageCategory::Attachments),
             (cache.join("clipboard"), StorageCategory::Clipboard),
             (cache.join("icons"), StorageCategory::Thumbnails),
+            (cache.join("thumbnails"), StorageCategory::Thumbnails),
             (cache.join("temporary"), StorageCategory::Temporary),
             (
                 cache.join("computer-use-trajectories"),

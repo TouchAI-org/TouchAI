@@ -10,7 +10,9 @@ import type { PrivacySettingsApi } from '@/app/api/privacy';
 import {
     createAssistantContinuationStore,
     publishOriginalImage,
+    readBoundedPreviewImage,
     readOriginalImage,
+    resolveOriginalImagePath,
 } from '@/modules/attachments';
 import type { ConnectionProfile } from '@/modules/models';
 import { sha256Text } from '@/utils/hash';
@@ -45,6 +47,9 @@ export async function assistantProviderOptions(
     profile: ConnectionProfile,
     model: string
 ): Promise<Record<string, JsonObject> | undefined> {
+    // Non-Google providers receive the image through the following user turn instead.
+    // A Google continuation signature must not be required to switch models.
+    if (profile.driver !== 'google') return undefined;
     const key = await continuationKey(asset, profile, model);
     const signature = await createAssistantContinuationStore().read(key);
     if (signature === undefined || signature.length > 65536)
@@ -69,6 +74,16 @@ export async function publishAssistantImage(
     signal.throwIfAborted();
     return asset;
 }
+function createImageAuthorizer(
+    privacy: Pick<PrivacySettingsApi, 'initialize' | 'getPrivacyFilterSettings'>,
+    signal: AbortSignal
+) {
+    return () => {
+        signal.throwIfAborted();
+        if (privacy.getPrivacyFilterSettings().enabled)
+            throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+    };
+}
 export function createAssistantImageResolver(
     privacy: Pick<PrivacySettingsApi, 'initialize' | 'getPrivacyFilterSettings'>
 ) {
@@ -78,15 +93,35 @@ export function createAssistantImageResolver(
         context: { model: string; signal: AbortSignal }
     ) => {
         await privacy.initialize();
-        const authorize = () => {
-            context.signal.throwIfAborted();
-            if (privacy.getPrivacyFilterSettings().enabled)
-                throw new AiError(AiErrorCode.UNSUPPORTED_INPUT);
+        const authorize = createImageAuthorizer(privacy, context.signal);
+        authorize();
+        const google = profile.driver === 'google';
+        if (google) {
+            await assistantProviderOptions(asset, profile, context.model);
+        }
+        const data = google
+            ? await readOriginalImage(asset, context.signal)
+            : await readBoundedPreviewImage(asset, context.signal);
+        authorize();
+        return {
+            data,
+            mediaType: google ? asset.mediaType : 'image/png',
         };
+    };
+}
+export function createAssistantImagePathResolver(
+    privacy: Pick<PrivacySettingsApi, 'initialize' | 'getPrivacyFilterSettings'>
+) {
+    return async (
+        _profile: ConnectionProfile,
+        asset: ModelAssetReference,
+        context: { signal: AbortSignal }
+    ) => {
+        await privacy.initialize();
+        const authorize = createImageAuthorizer(privacy, context.signal);
         authorize();
-        await assistantProviderOptions(asset, profile, context.model);
-        const bytes = await readOriginalImage(asset, context.signal);
+        const path = await resolveOriginalImagePath(asset, context.signal);
         authorize();
-        return bytes;
+        return path;
     };
 }

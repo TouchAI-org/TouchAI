@@ -36,13 +36,16 @@ function readReasoningProviderOptions(data: string): Record<string, JsonObject> 
     }
 }
 
-function buildAssistantTransportContent(row: {
-    parts: StoredContextPart[];
-    attachments: import('@/modules/agent/contracts').StoredContextAttachment[];
-}): AiMessage['content'] {
-    const images = storedAssistantAssets(row.attachments);
+function buildAssistantTransportContent(
+    row: {
+        parts: StoredContextPart[];
+        attachments: import('@/modules/agent/contracts').StoredContextAttachment[];
+    },
+    capabilities: AttachmentCapabilities
+): AiMessage['content'] {
+    const images = capabilities.supportsImages ? storedAssistantAssets(row.attachments) : undefined;
     return row.parts.flatMap((part): AiContentPart[] => {
-        const asset = part.type === 'attachment' ? images.get(part.sort_order) : undefined;
+        const asset = part.type === 'attachment' ? images?.get(part.sort_order) : undefined;
         if (asset) return [{ type: 'asset', asset }];
         if (part.type === 'text' && part.content.trim()) {
             return [{ type: 'text', text: part.content }];
@@ -80,9 +83,13 @@ export async function findUnsupportedSessionAttachmentTypes(options: {
         options.signal
     );
     options.signal?.throwIfAborted();
-    const transportAttachmentRows = rows
-        .filter((row) => row.role === 'user' || row.role === 'tool_call')
-        .flatMap((row) => row.attachments);
+    const transportAttachmentRows = rows.flatMap((row) => {
+        if (row.role !== 'user' && row.role !== 'tool_call') return [];
+        // Historical images are replayed only when the selected model accepts them.
+        // Otherwise transport drops them instead of blocking the whole conversation.
+        // Files in tool results stay part of the model contract and cannot be dropped.
+        return row.attachments.filter((attachment) => attachment.type !== 'image');
+    });
 
     return getUnsupportedAttachmentTypes(transportAttachmentRows, options.capabilities);
 }
@@ -149,7 +156,7 @@ export async function loadSessionTransportMessages(options: {
             messages.push({
                 contextSource,
                 role: 'assistant',
-                content: buildAssistantTransportContent(row),
+                content: buildAssistantTransportContent(row, attachmentCapabilities),
                 tool_calls: calls,
             });
 
@@ -237,7 +244,7 @@ export async function loadSessionTransportMessages(options: {
 
         const content =
             row.role === 'assistant'
-                ? buildAssistantTransportContent(row)
+                ? buildAssistantTransportContent(row, attachmentCapabilities)
                 : readStoredText(row.parts);
         // 没有可发送内容的 assistant 行（例如迁移后仅剩附件的旧 tool_result）
         // 会被严格 provider 拒绝，因此保留存储但跳过本次传输。

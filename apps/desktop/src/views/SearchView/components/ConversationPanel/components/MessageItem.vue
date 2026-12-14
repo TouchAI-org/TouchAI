@@ -6,6 +6,7 @@
         :message="message"
         :editing="editing"
         :actions-disabled="actionsDisabled"
+        :sortable="sortable"
         @send-now="emit('pendingAction', 'sendNow', $event)"
         @edit="emit('pendingAction', 'edit', $event)"
         @remove="emit('pendingAction', 'remove', $event)"
@@ -29,6 +30,7 @@
         message: SessionMessage;
         editing?: boolean;
         actionsDisabled?: boolean;
+        sortable?: boolean;
     }
 
     defineProps<Props>();

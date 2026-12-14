@@ -19,7 +19,7 @@ function connection(fetch: ModelsHost['fetch']) {
 
 describe('given a paginated Cohere model catalog', () => {
     it.each([undefined, null])(
-        'user discovers every rerank model when the last page has token %s and all pages retain connection settings',
+        'user discovers every model when the last page has token %s and all pages retain connection settings',
         async (lastToken) => {
             const requests: { url: URL; headers: Headers }[] = [];
             const token = 'next/page + ?';
@@ -47,6 +47,11 @@ describe('given a paginated Cohere model catalog', () => {
                         capabilities: { operations: { rerank: {} } },
                     },
                     {
+                        id: 'chat-only',
+                        name: 'chat-only',
+                        capabilities: { operations: { language: {} } },
+                    },
+                    {
                         id: 'rerank-second',
                         name: 'rerank-second',
                         capabilities: { operations: { rerank: {} } },
@@ -58,7 +63,7 @@ describe('given a paginated Cohere model catalog', () => {
                 ]);
                 for (const { url, headers } of requests) {
                     expect(url.origin + url.pathname).toBe('https://fixture.invalid/v1/models');
-                    expect(url.searchParams.get('endpoint')).toBe('rerank');
+                    expect(url.searchParams.get('endpoint')).toBeNull();
                     expect(url.searchParams.get('tenant')).toBe('one');
                     expect(headers.get('authorization')).toBe('Bearer fixture-key');
                     expect(headers.get('x-tenant')).toBe('one');

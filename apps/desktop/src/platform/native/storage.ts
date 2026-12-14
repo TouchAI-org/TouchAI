@@ -16,28 +16,6 @@ import { invoke } from './invoke';
 
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
-function encodeAttachment(bytes: Uint8Array): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(reader.error ?? new Error('storage_io_failed'));
-        reader.onabort = () => reject(new Error('storage_io_failed'));
-        reader.onload = () => {
-            const result = reader.result;
-            const separator = typeof result === 'string' ? result.indexOf(',') : -1;
-            if (typeof result !== 'string' || separator < 0) {
-                reject(new Error('storage_io_failed'));
-                return;
-            }
-            resolve(result.slice(separator + 1));
-        };
-        const view =
-            bytes.buffer instanceof ArrayBuffer
-                ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-                : new Uint8Array(bytes);
-        reader.readAsDataURL(new Blob([view], { type: 'application/octet-stream' }));
-    });
-}
-
 export type {
     DataLocationInfo,
     StorageCategory,
@@ -114,10 +92,21 @@ export const storage = {
         aliasSourcePath?: string
     ): Promise<StoragePublishedAttachment> {
         if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('storage_payload_too_large');
-        // Existing CSP uses Tauri's postMessage transport; raw IPC becomes a large JSON array there.
-        const data = await encodeAttachment(bytes);
-        return invoke('storage_publish_attachment_bytes', {
-            input: { attachmentType: type, data, aliasSourcePath },
+        return invoke('storage_publish_attachment_bytes', bytes, {
+            headers: {
+                'x-touchai-attachment-type': type,
+                ...(aliasSourcePath === undefined
+                    ? {}
+                    : {
+                          'x-touchai-alias-source-path': encodeURIComponent(aliasSourcePath),
+                      }),
+            },
         });
+    },
+    imagePreview(hash: string): Promise<string> {
+        return invoke('storage_image_preview', { hash });
+    },
+    copyOriginalImage(hash: string): Promise<void> {
+        return invoke('storage_copy_original_image', { hash });
     },
 } as const;

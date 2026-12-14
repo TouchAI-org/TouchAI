@@ -1,5 +1,5 @@
 import type { InputHistorySnapshot } from './history';
-import type { TaskExecutionMode } from './task';
+import type { PersistedImageSettings, TaskExecutionMode } from './task';
 
 export type PromptFragmentSource =
     | 'override'
@@ -48,15 +48,15 @@ export interface PromptAssembly {
     skills?: { name: string; path: string; hash: string; activatedBy: 'user_tag' | 'model_tool' }[];
 }
 
-export type PromptInputSnapshot = Pick<
-    InputHistorySnapshot,
-    'skills' | 'editorDoc' | 'excludeFromHistory'
->;
+export type PromptInputSnapshot = Partial<Pick<InputHistorySnapshot, 'text'>> &
+    Pick<InputHistorySnapshot, 'skills' | 'editorDoc' | 'excludeFromHistory'>;
 
 export interface PromptSnapshot extends PromptAssembly {
     id: string;
     createdAt: string;
     systemPrompt: string;
+    operation?: 'language' | 'image';
+    image?: PersistedImageSettings;
     inputSnapshot?: PromptInputSnapshot;
     messageInputSnapshots?: Record<string, PromptInputSnapshot>;
 }

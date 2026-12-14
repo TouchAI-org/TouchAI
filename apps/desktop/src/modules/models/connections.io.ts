@@ -2,6 +2,7 @@ import { findProviderById } from '@database/queries/providers';
 import { parseProviderConfigJson, parseProviderDriver } from '@touchai/models/catalog';
 
 import type { ModelsModuleHost } from './contracts';
+import { resolveProviderAdapter } from './providerIdentity';
 
 export const readConnectionState: ModelsModuleHost['readConnectionState'] = async (providerId) => {
     const provider = await findProviderById({ id: providerId });
@@ -15,6 +16,7 @@ export const readConnectionState: ModelsModuleHost['readConnectionState'] = asyn
               apiKey: provider.api_key || undefined,
               config: parseProviderConfigJson(provider.config_json),
               updatedAt: provider.updated_at,
+              providerAdapter: resolveProviderAdapter(provider),
           }
         : null;
 };

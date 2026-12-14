@@ -31,6 +31,7 @@ export function createModels(options: { providers: readonly ProviderRegistration
                 Object.freeze({
                     fetch: host.fetch,
                     resolveAssistantImage: host.resolveAssistantImage?.bind(host),
+                    resolveAssistantImagePath: host.resolveAssistantImagePath?.bind(host),
                     remoteRefs: Object.freeze({
                         read: host.remoteRefs.read.bind(host.remoteRefs),
                         touch: host.remoteRefs.touch.bind(host.remoteRefs),

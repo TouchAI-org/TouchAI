@@ -2,6 +2,7 @@ import type { SessionTaskStatus } from '@/app/api/agent/contracts';
 import type { InputHistorySnapshot } from '@/app/api/agent/history';
 import type { SessionListItem } from '@/app/api/agent/sessions';
 import type { Index } from '@/app/api/attachments/presentation';
+import type { ModelType } from '@/app/api/models/catalog';
 import type { ModelOption } from '@/app/api/models/selection';
 import type { QuickShortcutItem } from '@/app/api/search/queries';
 import type { SearchActivationContext } from '@/app/api/search/queries';
@@ -123,6 +124,7 @@ export interface PendingRequest {
 export type SubmitShortcutIntent = 'enter' | 'enter-modified';
 
 export interface SearchModelCapabilities {
+    imageControls?: ModelOption['imageControls'];
     supportsImages: boolean;
     supportsFiles: boolean;
 }
@@ -142,6 +144,7 @@ export interface SearchDraftState {
 }
 
 export interface ModelDropdownItem {
+    types?: readonly ModelType[];
     id: number;
     modelId: string;
     name: string;

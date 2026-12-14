@@ -6,7 +6,11 @@ import {
 } from '@tests/utils/attachmentFilesystem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { publishOriginalImage, readOriginalImage } from '@/modules/attachments/originals.io';
+import {
+    previewOriginalImage,
+    publishOriginalImage,
+    readOriginalImage,
+} from '@/modules/attachments/originals.io';
 import {
     createAttachment,
     createPersistedAttachmentFromData,
@@ -62,6 +66,17 @@ describe('given a file is attached before submission', () => {
         const index = await draft('image', '/original/photo.JPG');
         expect(index.mimeType).toBe('image/jpeg');
         expect(index.preview).toBe('asset:///original/photo.JPG');
+    });
+
+    it('user attaches an extensionless image then its MIME type comes from the file signature', async () => {
+        const png = new Uint8Array(32);
+        png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+        system.files.set('/original/photo', png);
+
+        const index = await createAttachment('image', '/original/photo');
+
+        expect(index.mimeType).toBe('image/png');
+        expect(index.preview).toBe('asset:///original/photo');
     });
 
     it('user attaches a directory by reference without copying its contents', async () => {
@@ -235,6 +250,13 @@ describe('assistant original publication and authorized replay', () => {
         expect(asset.size).toBe(bytes.length);
         expect(records()).toHaveLength(1);
         await expect(readOriginalImage(asset, signal)).resolves.toEqual(bytes);
+        await expect(previewOriginalImage(asset)).resolves.toBe(
+            `asset:///cache/thumbnails/${digest(bytes).slice(0, 32)}.png`
+        );
+        await expect(previewOriginalImage(asset, 'original')).resolves.toBe(
+            `asset://${targetPath('image', digest(bytes))}`
+        );
+        expect(system.files.get(targetPath('image', digest(bytes)))).toEqual(bytes);
     });
 
     it('user reuses the same pixels twice and each occurrence recovers its own Google signature', async () => {
@@ -292,12 +314,77 @@ describe('assistant original publication and authorized replay', () => {
             initialize: async () => {},
             getPrivacyFilterSettings: () => ({ ...DEFAULT_PRIVACY_FILTER_SETTINGS, enabled }),
         });
-        await expect(resolve(profile, one, { model: 'image-model', signal })).resolves.toEqual(
-            bytes
-        );
+        await expect(resolve(profile, one, { model: 'image-model', signal })).resolves.toEqual({
+            data: bytes,
+            mediaType: 'image/png',
+        });
         enabled = true;
         await expect(resolve(profile, two, { model: 'image-model', signal })).rejects.toMatchObject(
             { code: 'UNSUPPORTED_INPUT' }
+        );
+    });
+
+    it('user reads a generated image preview for a non-Google model without a Google continuation signature', async () => {
+        const {
+            assistantProviderOptions,
+            publishAssistantImage,
+            createAssistantImagePathResolver,
+            createAssistantImageResolver,
+        } = await import('@/app/workflows/agent/assistantMedia');
+        database.exec(
+            "INSERT INTO providers(id,name,driver,api_endpoint,logo) VALUES(45,'Chat','openai-compatible','https://fixture.test','')"
+        );
+        const profile = {
+            providerId: 45,
+            driver: 'openai-compatible' as const,
+            apiEndpoint: 'https://fixture.test',
+            config: null,
+        };
+        const bytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+                'base64'
+            )
+        );
+        const signal = new AbortController().signal;
+        const asset = await publishAssistantImage(
+            {
+                id: 'provider-file',
+                mediaType: 'image/png',
+                data: bytes,
+            },
+            profile,
+            'deepseek-v4.1-flash',
+            signal
+        );
+        const { DEFAULT_PRIVACY_FILTER_SETTINGS } = await import('@/modules/privacy/public');
+        const resolve = createAssistantImageResolver({
+            initialize: async () => {},
+            getPrivacyFilterSettings: () => DEFAULT_PRIVACY_FILTER_SETTINGS,
+        });
+        const previewBytes = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII=',
+                'base64'
+            )
+        );
+        system.files.set(`/cache/thumbnails/${digest(bytes).slice(0, 32)}.png`, previewBytes);
+
+        await expect(
+            assistantProviderOptions(asset, profile, 'deepseek-v4.1-flash')
+        ).resolves.toBeUndefined();
+        await expect(
+            resolve(profile, asset, { model: 'deepseek-v4.1-flash', signal })
+        ).resolves.toEqual({
+            data: previewBytes,
+            mediaType: 'image/png',
+        });
+        const resolvePath = createAssistantImagePathResolver({
+            initialize: async () => {},
+            getPrivacyFilterSettings: () => DEFAULT_PRIVACY_FILTER_SETTINGS,
+        });
+        await expect(resolvePath(profile, asset, { signal })).resolves.toBe(
+            targetPath('image', digest(bytes))
         );
     });
 });

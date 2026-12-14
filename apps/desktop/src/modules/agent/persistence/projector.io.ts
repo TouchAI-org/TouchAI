@@ -305,6 +305,7 @@ export class PersistenceProjector {
                     role: 'user',
                     content: this.prompt,
                     attachments: persistedAttachments,
+                    attachmentSources: this.attachments,
                     database: tx,
                     sessionId,
                 }));
@@ -862,6 +863,7 @@ export class PersistenceProjector {
                     role: 'user',
                     content: message.prompt,
                     attachments: persistedAttachments,
+                    attachmentSources: message.attachments,
                     database: tx,
                     sessionId,
                 });
@@ -1310,6 +1312,7 @@ export class PersistenceProjector {
         content = '',
         outputParts = [],
         attachments = [],
+        attachmentSources,
         database = db,
         sessionId,
         pendingPartDrafts,
@@ -1318,6 +1321,7 @@ export class PersistenceProjector {
         content?: string;
         outputParts?: PersistedOutputPart[];
         attachments?: AttachmentEntity[];
+        attachmentSources?: readonly AttachmentIndex[];
         database?: DatabaseExecutor;
         sessionId?: number;
         pendingPartDrafts?: Map<number, MessagePartCreateData[]>;
@@ -1389,12 +1393,16 @@ export class PersistenceProjector {
         }
 
         if (role === 'user' && attachments.length > 0) {
-            for (const entity of attachments) {
+            for (const [index, entity] of attachments.entries()) {
+                const source = attachmentSources?.[index];
                 await createMessageAttachment(
                     {
                         message_id: messageId,
                         attachment_id: entity.id,
                         origin_path: entity.origin_path,
+                        ...(source?.regionStrokes?.length
+                            ? { region_strokes: source.regionStrokes }
+                            : {}),
                     },
                     database
                 );
