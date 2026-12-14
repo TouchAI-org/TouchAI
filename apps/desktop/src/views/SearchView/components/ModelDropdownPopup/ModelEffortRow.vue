@@ -173,7 +173,7 @@
                 v-if="adjustable"
                 class="pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control"
                 :class="[
-                    current || highlighted ? 'bg-text-primary/10' : 'bg-surface-sunken',
+                    current || highlighted ? 'bg-focus-tint' : 'bg-surface-sunken',
                     { 't-progress': !keyboard && !dragging },
                 ]"
                 :style="{ width: `${((levelIndex + 1) / levels.length) * 100}%` }"
@@ -219,15 +219,18 @@
                 />
             </span>
             <Keycap v-if="keyboard && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
-            <span class="mr-8 shrink-0 text-right text-compact font-medium text-text-secondary">
+            <span
+                class="mr-8 shrink-0 text-right text-compact font-medium"
+                :class="current || highlighted ? 'text-text-primary' : 'text-text-secondary'"
+            >
                 {{ levelLabel }}
             </span>
         </ListRow>
         <Button
             variant="quiet"
             size="icon-sm"
-            class="absolute top-1/2 right-2 -translate-y-1/2 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-            :class="{ 'opacity-0': !current && !highlighted && !favorite }"
+            class="absolute top-1/2 right-2 -translate-y-1/2 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+            :class="{ 'opacity-0': !favorite }"
             :aria-label="t('popup.modelDropdown.favorite', { model: model.name })"
             :aria-pressed="favorite"
             :data-favorite-model="model.id"
@@ -235,7 +238,7 @@
             :disabled="disabled"
             @click="emit('favorite')"
         >
-            <AppIcon name="star" class="size-3.5" :class="{ 'fill-icon': favorite }" />
+            <AppIcon name="bookmark" class="size-3.5" :class="{ 'fill-icon': favorite }" />
         </Button>
     </div>
 </template>

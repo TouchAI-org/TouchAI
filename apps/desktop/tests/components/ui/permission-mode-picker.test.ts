@@ -28,6 +28,7 @@ describe('given the user chooses a permission mode', () => {
 
         const options = document.querySelector<HTMLElement>('[data-permission-mode-options]');
         expect(options).not.toBeNull();
+        expect(options!.textContent).toContain('Ask before running commands and modifying files.');
         await options!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
         await flushPromises();
 

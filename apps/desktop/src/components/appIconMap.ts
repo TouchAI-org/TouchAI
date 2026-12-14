@@ -7,6 +7,7 @@ import IconArrowRight from '~icons/lucide/arrow-right';
 import IconArrowUp from '~icons/lucide/arrow-up';
 import IconArrowUpDown from '~icons/lucide/arrow-up-down';
 import IconBlocks from '~icons/lucide/blocks';
+import IconBookmark from '~icons/lucide/bookmark';
 import IconSkill from '~icons/lucide/box';
 import IconBoxes from '~icons/lucide/boxes';
 import IconBriefcase from '~icons/lucide/briefcase';
@@ -78,7 +79,6 @@ import IconShieldCheck from '~icons/lucide/shield-check';
 import IconShieldOff from '~icons/lucide/shield-off';
 import IconStop from '~icons/lucide/square';
 import IconNewSession from '~icons/lucide/square-pen';
-import IconStar from '~icons/lucide/star';
 import IconTerminal from '~icons/lucide/terminal';
 import IconTrash from '~icons/lucide/trash-2';
 import IconError from '~icons/lucide/triangle-alert';
@@ -102,6 +102,7 @@ export const appIconMap = {
     brush: IconBrush,
     sort: IconArrowUpDown,
     'alert-circle': IconAlertCircle,
+    bookmark: IconBookmark,
     'check-circle': IconCheckCircle,
     check: IconCheck,
     chart: IconChartColumn,
@@ -172,7 +173,6 @@ export const appIconMap = {
     'shield-alert': IconShieldAlert,
     'shield-check': IconShieldCheck,
     'shield-off': IconShieldOff,
-    star: IconStar,
     settings: IconCog,
     skill: IconSkill,
     stop: IconStop,

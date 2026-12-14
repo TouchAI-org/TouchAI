@@ -17,6 +17,7 @@
         id?: string;
         modelValue: ToolPermissionMode;
         disabled?: boolean;
+        compact?: boolean;
         boundary?: HTMLElement | null;
         align?: 'start' | 'center' | 'end';
     }>();
@@ -88,7 +89,7 @@
             :disable-portal="Boolean(boundary)"
             :collision-boundary="boundary ?? []"
             :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
-            class="w-72 p-1"
+            :class="compact ? 'w-48 p-1.5' : 'w-72 p-1'"
             data-permission-mode-options
         >
             <DropdownMenuItem
@@ -96,23 +97,33 @@
                 :key="option.value"
                 role="menuitemradio"
                 :aria-checked="modelValue === option.value"
+                :aria-description="compact ? option.description : undefined"
                 :data-permission-mode="option.value"
-                class="h-auto min-h-12 items-start gap-3 rounded-control px-3 py-2.5"
+                :class="
+                    compact
+                        ? 'h-8 rounded-control-sm px-2 py-1.5 text-compact'
+                        : 'h-auto min-h-12 items-start gap-3 rounded-control px-3 py-2.5'
+                "
                 @select="selectMode(option.value)"
             >
-                <AppIcon :name="option.icon" class="mt-0.5 size-4 shrink-0 text-text-secondary" />
+                <AppIcon
+                    :name="option.icon"
+                    class="size-4 shrink-0 text-text-secondary"
+                    :class="{ 'mt-0.5': !compact }"
+                />
                 <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-medium text-text-heading">
+                    <span class="block font-medium text-text-heading">
                         {{ option.label }}
                     </span>
-                    <span class="mt-0.5 block text-xs leading-4 text-text-tertiary">
+                    <span v-if="!compact" class="mt-0.5 block text-xs leading-4 text-text-tertiary">
                         {{ option.description }}
                     </span>
                 </span>
                 <AppIcon
                     v-if="modelValue === option.value"
                     name="check"
-                    class="mt-0.5 size-4 shrink-0 text-text-secondary"
+                    class="size-4 shrink-0 text-text-secondary"
+                    :class="{ 'mt-0.5': !compact }"
                 />
             </DropdownMenuItem>
         </DropdownMenuContent>
