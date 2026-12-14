@@ -43,10 +43,10 @@
         onModelSelect?: (
             modelDbId: number,
             reasoningLevel?: SelectableReasoningLevel,
-            close?: boolean,
-            speedMode?: ModelSpeedMode
+            close?: boolean
         ) => void | Promise<void>;
         onFavoritesChange?: (ids: number[]) => void | Promise<void>;
+        onSpeedModeSelect?: (mode: ModelSpeedMode) => void | Promise<void>;
         onPermissionModeSelect?: (mode: ToolPermissionMode) => void | Promise<void>;
         onSearchQueryChange?: (query: string) => void | Promise<void>;
     }>();
@@ -72,7 +72,7 @@
     const savingFavorites = ref(false);
     const permissionOpen = ref(false);
     const draftLevel = ref<SelectableReasoningLevel>();
-    const draftSpeed = ref<ModelSpeedMode>();
+    const fast = computed(() => props.data?.speedMode === 'fast');
     const previewPosition = ref<{ left: string; top: string }>();
     const favoriteIds = computed(() => new Set(props.data?.favoriteModelIds));
     const allModels = computed(() => props.data?.models ?? []);
@@ -97,19 +97,6 @@
         return allModels.value.filter((model) => model.providerId === selectedProviderId.value);
     });
     const highlightedModel = computed(() => models.value[highlightedIndex.value]);
-    const speedTarget = computed(() =>
-        navigationMode.value === 'keyboard' || draftSpeed.value
-            ? highlightedModel.value
-            : (models.value.find(isCurrent) ?? models.value[0])
-    );
-    const supportsFast = computed(() => speedTarget.value?.speedModes?.includes('fast') ?? false);
-    const speedMode = computed(() =>
-        supportsFast.value ? (draftSpeed.value ?? savedSpeed(speedTarget.value)) : 'standard'
-    );
-
-    function savedSpeed(model?: ModelDropdownItem): ModelSpeedMode {
-        return model && isCurrent(model) ? (props.data?.speedMode ?? 'standard') : 'standard';
-    }
     const emptyTitle = computed(() => {
         if (hasFilter.value) return t('popup.modelDropdown.empty.noMatches');
         if (selectedProviderId.value === 'favorites')
@@ -172,45 +159,31 @@
 
     function clearPreview() {
         draftLevel.value = undefined;
-        draftSpeed.value = undefined;
         previewPosition.value = undefined;
     }
 
-    function preview(level?: SelectableReasoningLevel, speed?: ModelSpeedMode, anchor?: number) {
+    function preview(level?: SelectableReasoningLevel, anchor?: number) {
+        if (!level) return clearPreview();
         draftLevel.value = level;
-        draftSpeed.value = speed;
-        if (!level && !speed) return clearPreview();
         const bounds = pickerRef.value?.getBoundingClientRect();
         const row = highlightedRow()?.getBoundingClientRect();
         if (!row || !bounds) return;
         const levels = highlightedModel.value?.reasoningLevels ?? [];
-        const fraction = level && levels.length ? (levels.indexOf(level) + 1) / levels.length : 0.5;
+        const fraction = levels.length ? (levels.indexOf(level) + 1) / levels.length : 0.5;
         const center = (anchor ?? row.left + row.width * fraction) - bounds.left;
-        const inset = speed ? 86 : 58;
+        const inset = 58;
         previewPosition.value = {
             left: `${Math.max(inset, Math.min(bounds.width - inset, center))}px`,
             top: `${Math.max(34, row.top - bounds.top - 8)}px`,
         };
     }
 
-    async function handleSelect(
-        model: ModelDropdownItem,
-        level = savedLevel(model),
-        close = true,
-        speed?: ModelSpeedMode
-    ) {
+    async function handleSelect(model: ModelDropdownItem, level = savedLevel(model), close = true) {
         if (selecting.value) return;
         selecting.value = true;
-        const selectedSpeed = model.speedModes?.includes('fast')
-            ? (speed ?? savedSpeed(model))
-            : props.data?.speedMode === 'fast'
-              ? 'standard'
-              : undefined;
         try {
             if (!props.onModelSelect) throw new Error('Model selection callback is unavailable');
-            if (selectedSpeed !== undefined)
-                await props.onModelSelect(model.id, level, close, selectedSpeed);
-            else if (!close) await props.onModelSelect(model.id, level, false);
+            if (!close) await props.onModelSelect(model.id, level, false);
             else if (level !== undefined) await props.onModelSelect(model.id, level);
             else await props.onModelSelect(model.id);
             clearPreview();
@@ -223,15 +196,13 @@
         }
     }
 
-    function toggleSpeedMode() {
-        const model = speedTarget.value;
-        if (!model || !supportsFast.value || !props.onModelSelect) return;
-        void handleSelect(
-            model,
-            model === highlightedModel.value ? draftLevel.value : undefined,
-            false,
-            speedMode.value === 'fast' ? 'standard' : 'fast'
-        );
+    async function toggleSpeedMode() {
+        try {
+            await props.onSpeedModeSelect?.(fast.value ? 'standard' : 'fast');
+        } catch (error) {
+            alert.error(t('popup.modelDropdown.actionFailed'));
+            log.error('[SearchView] Failed to change session speed mode:', error);
+        }
     }
 
     async function toggleFavorite(id: number) {
@@ -332,7 +303,7 @@
         const row = highlightedRow();
         if (!row) return;
         if (focus)
-            (row.querySelector<HTMLElement>('[role="slider"]') ?? row).focus({
+            row.querySelector<HTMLElement>('[role="slider"], [role="option"]')?.focus({
                 preventScroll: true,
             });
         row.scrollIntoView?.({ block: 'nearest' });
@@ -360,7 +331,7 @@
             !(event.target instanceof Element)
         )
             return;
-        if (!event.target.closest('[data-effort-slider]')) return;
+        if (!event.target.closest('[role="slider"]')) return;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.stopPropagation();
             handleKeyDown(event);
@@ -391,8 +362,7 @@
         if (toggleSpeed || openPermissions) {
             event.preventDefault();
             if (event.repeat) return;
-            if (row) highlight(index, 'keyboard');
-            if (toggleSpeed) toggleSpeedMode();
+            if (toggleSpeed) void toggleSpeedMode();
             else if (props.onPermissionModeSelect) permissionOpen.value = true;
             return;
         }
@@ -520,7 +490,7 @@
                         >
                             <AppIcon
                                 name="bookmark"
-                                class="size-5 shrink-0 text-model-action-ink"
+                                class="size-5 shrink-0 text-search-control"
                                 :class="{ 'fill-icon': showingFavorites }"
                             />
                         </Button>
@@ -578,25 +548,20 @@
                             class="shrink-0"
                             data-speed-toggle
                             :aria-label="t('popup.modelDropdown.speed.fast')"
-                            :title="
-                                actionTitle(
-                                    t('popup.modelDropdown.speed.fast'),
-                                    supportsFast ? speedShortcut : null
-                                )
-                            "
+                            :title="actionTitle(t('popup.modelDropdown.speed.fast'), speedShortcut)"
                             :aria-keyshortcuts="
                                 speedShortcut
                                     ? `F ${speedShortcut.replace('Ctrl', 'Control')}`
                                     : 'F'
                             "
-                            :aria-pressed="speedMode === 'fast'"
-                            :disabled="!supportsFast || !onModelSelect"
+                            :aria-pressed="fast"
+                            :disabled="!onSpeedModeSelect"
                             @click="toggleSpeedMode"
                         >
                             <AppIcon
                                 name="zap"
-                                class="size-4 text-model-action-ink"
-                                :class="{ 'fill-icon': speedMode === 'fast' }"
+                                class="size-4 text-search-control"
+                                :class="{ 'fill-icon': fast }"
                             />
                         </Button>
                         <PermissionModePicker
@@ -657,19 +622,11 @@
                                     ? (draftLevel ?? row.level)
                                     : row.level
                             "
-                            :speed="
-                                row.index === highlightedIndex && draftSpeed
-                                    ? draftSpeed
-                                    : savedSpeed(row.model)
-                            "
                             :keyboard="navigationMode === 'keyboard'"
                             :disabled="selecting"
                             @highlight="highlight(row.index, $event)"
                             @preview="preview"
-                            @select="
-                                (level, close, speed) =>
-                                    handleSelect(row.model, level, close, speed)
-                            "
+                            @select="(level, close) => handleSelect(row.model, level, close)"
                             @favorite="toggleFavorite(row.model.id)"
                         />
                         <EmptyState
@@ -678,7 +635,7 @@
                             :icon="
                                 hasFilter ? 'search' : showingFavorites ? 'bookmark' : 'database'
                             "
-                            :icon-class="{ 'text-model-action-ink': showingFavorites }"
+                            :icon-class="{ 'text-search-control': showingFavorites }"
                             size="compact"
                             class="grow"
                         >
@@ -707,18 +664,6 @@
             >
                 <span v-if="draftLevel" data-current-reasoning-level>
                     {{ t(`popup.modelDropdown.level.${draftLevel}`) }}
-                </span>
-                <span
-                    v-if="draftSpeed"
-                    class="flex items-center gap-1"
-                    :class="draftSpeed === 'fast' ? 'text-text-heading' : 'text-text-secondary'"
-                >
-                    <AppIcon
-                        v-if="draftSpeed === 'fast'"
-                        name="zap"
-                        class="size-3.5 fill-icon text-model-action-ink"
-                    />
-                    {{ t(`popup.modelDropdown.speed.${draftSpeed}`) }}
                 </span>
             </div>
         </div>

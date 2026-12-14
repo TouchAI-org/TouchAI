@@ -125,6 +125,17 @@ describe('given model-specific speed capabilities', () => {
         ).not.toHaveProperty('service_tier');
     });
 
+    it.each([
+        ['openai', 'gpt-5-chat-latest', 'service_tier'],
+        ['anthropic', 'claude-opus-4-5', 'speed'],
+    ] as const)(
+        'user given a Fast conversation when switching to an unsupported %s model then sends no speed option',
+        async (driver, model, field) => {
+            const { request } = createProvider(driver);
+            expect(await request({ model, speedMode: 'fast' })).not.toHaveProperty(field);
+        }
+    );
+
     it('user chooses Fast for Anthropic then sends the fast speed option', async () => {
         const { request } = createProvider('anthropic');
 

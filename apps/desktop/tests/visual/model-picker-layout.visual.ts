@@ -1,19 +1,10 @@
 import { expect, type Locator, test } from '@playwright/test';
 
-async function expectAccentIcon(icon: Locator, filled: boolean) {
+async function expectControlIcon(icon: Locator, color: string, filled: boolean) {
     const path = icon.locator('path');
     await expect(path).toBeVisible();
     await expect(path).toHaveCSS(filled ? 'stroke' : 'fill', 'none');
-    const [red, green, blue] = await path.evaluate((element, solid) => {
-        const context = document.createElement('canvas').getContext('2d')!;
-        context.fillStyle = getComputedStyle(element)[solid ? 'fill' : 'stroke'];
-        context.fillRect(0, 0, 1, 1);
-        const pixels = context.getImageData(0, 0, 1, 1).data;
-        return [pixels[0]!, pixels[1]!, pixels[2]!] as const;
-    }, filled);
-    expect(blue).toBeGreaterThan(220);
-    expect(blue - red).toBeGreaterThan(100);
-    expect(green).toBeGreaterThan(red);
+    await expect(path).toHaveCSS(filled ? 'fill' : 'stroke', color);
 }
 
 for (const theme of ['light', 'dark']) {
@@ -56,6 +47,8 @@ for (const theme of ['light', 'dark']) {
         await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await search.press('ArrowRight');
         await expect(next.getByRole('slider')).toBeFocused();
+        await expect(next.getByText('Claude Sonnet 5.5')).toHaveCSS('text-decoration-line', 'none');
+        await expect(next).toHaveCSS('text-decoration-line', 'none');
         await expect(fills).toHaveCount(1);
         await page.keyboard.press('ArrowDown');
         await expect(picker.locator('[data-model-id="3"] [data-effort-fill]')).toBeVisible();
@@ -74,7 +67,7 @@ for (const theme of ['light', 'dark']) {
         expect(menu.y + menu.height).toBeLessThanOrEqual(popup.y + popup.height);
     });
 
-    test(`user given a ${theme} picker when toggling favorites and Fast then sees bright blue outlines and solid borderless active icons`, async ({
+    test(`user given a ${theme} picker when toggling favorites and Fast then sees the permission icon color and a bookmark beside the model name`, async ({
         page,
     }) => {
         await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
@@ -86,22 +79,33 @@ for (const theme of ['light', 'dark']) {
         const favorites = picker.getByRole('button', { name: 'Favorites' });
         const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
         const fast = picker.getByRole('button', { name: 'Fast' });
-        await expectAccentIcon(favorites, false);
+        const controlColor = await picker
+            .getByTestId('model-picker-permission-mode')
+            .locator('svg')
+            .evaluate((element) => getComputedStyle(element).color);
+        await expectControlIcon(favorites, controlColor, false);
         await fast.hover();
-        await expectAccentIcon(fast, false);
+        await expectControlIcon(fast, controlColor, false);
         await fast.press('Enter');
-        await expectAccentIcon(fast, true);
-        await expectAccentIcon(picker.locator('[data-model-id="1"]').getByLabel('Fast'), true);
+        await expectControlIcon(fast, controlColor, true);
+        await expect(picker.locator('[data-model-list]').getByLabel('Fast')).toHaveCount(0);
         await picker.locator('input').hover();
         await bookmark.focus();
         await expect(fast).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-        await expectAccentIcon(bookmark, false);
+        await expectControlIcon(bookmark, controlColor, false);
         await bookmark.press('Enter');
-        await expectAccentIcon(bookmark, true);
+        await expectControlIcon(bookmark, controlColor, true);
+        const name = (await picker.getByText('Claude Opus 5.5', { exact: true }).boundingBox())!;
+        const icon = (await bookmark.locator('svg').boundingBox())!;
+        expect(icon.x - name.x - name.width).toBeGreaterThanOrEqual(0);
+        expect(icon.x - name.x - name.width).toBeLessThanOrEqual(10);
+        expect(icon.y + icon.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
         await favorites.click();
-        await expectAccentIcon(favorites, true);
+        await expectControlIcon(favorites, controlColor, true);
         await bookmark.click();
-        await expectAccentIcon(picker.getByTestId('empty-state'), false);
+        await expectControlIcon(picker.getByTestId('empty-state'), controlColor, false);
+        await expect(fast).toHaveAttribute('aria-pressed', 'true');
+        await expect(fast).toBeEnabled();
     });
 }
 
@@ -178,20 +182,20 @@ for (const width of [420, 750]) {
         await page.mouse.down();
         await page.mouse.move(bounds.x + 35 + bounds.width * 0.4, bounds.y - 25, { steps: 8 });
         const preview = picker.locator('[data-current-model-settings]');
-        await expect(preview).toContainText('Max');
-        await expect(preview).toContainText('Fast');
+        await expect(preview).toHaveText('Max');
         await expect(effort).toBeVisible();
-        await expectAccentIcon(preview, true);
         await picker.screenshot({
             path: test.info().outputPath('drag.png'),
             animations: 'disabled',
         });
         await page.mouse.up();
         await expect(preview).toBeHidden();
-        await expect(fastToggle).toHaveAttribute('aria-pressed', 'true');
+        await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
         await expect(row.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Max');
-        await expect(row.getByLabel('Fast')).toBeVisible();
         await expect(effort).toBeHidden();
+        await fastToggle.click();
+        await search.hover();
+        await expect(fastToggle).toHaveAttribute('aria-pressed', 'true');
         await picker.screenshot({
             path: test.info().outputPath('fast.png'),
             animations: 'disabled',
@@ -244,6 +248,8 @@ for (const width of [420, 750]) {
         await expect(permission).toBeFocused();
         await search.focus();
         for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Tab');
+        await expect(fastToggle).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(permission).toBeFocused();
         await page.keyboard.press('Tab');

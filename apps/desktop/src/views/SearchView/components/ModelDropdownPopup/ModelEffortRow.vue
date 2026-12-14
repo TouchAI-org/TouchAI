@@ -1,7 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import ModelLogo from '@components/ModelLogo.vue';
-    import { type ModelSpeedMode, type SelectableReasoningLevel } from '@touchai/models/contracts';
+    import type { SelectableReasoningLevel } from '@touchai/models/contracts';
     import { SliderRoot, SliderThumb, SliderTrack } from 'reka-ui';
     import { computed, ref } from 'vue';
 
@@ -23,17 +23,15 @@
         disabled: boolean;
         shortcut: string | null;
         level?: SelectableReasoningLevel;
-        speed: ModelSpeedMode;
     }>();
     const emit = defineEmits<{
         highlight: [source: 'pointer' | 'keyboard'];
-        preview: [level?: SelectableReasoningLevel, speed?: ModelSpeedMode, anchor?: number];
-        select: [level?: SelectableReasoningLevel, close?: boolean, speed?: ModelSpeedMode];
+        preview: [level?: SelectableReasoningLevel, anchor?: number];
+        select: [level?: SelectableReasoningLevel, close?: boolean];
         favorite: [];
     }>();
     const levels = computed(() => props.model.reasoningLevels ?? []);
     const adjustable = computed(() => levels.value.length > 1);
-    const canAccelerate = computed(() => props.model.speedModes?.includes('fast'));
     const levelIndex = computed(() => Math.max(0, levels.value.indexOf(props.level ?? 'off')));
     const dragging = ref(false);
     const state = computed(() => {
@@ -45,7 +43,6 @@
     const levelLabel = computed(() =>
         props.level ? t(`popup.modelDropdown.level.${props.level}`) : ''
     );
-    const fast = computed(() => canAccelerate.value && props.speed === 'fast');
     let start:
         | {
               pointer: number;
@@ -53,7 +50,6 @@
               top: number;
               width: number;
               level: number;
-              speed: ModelSpeedMode;
           }
         | undefined;
     let ignoreClick = false;
@@ -62,7 +58,7 @@
         if (props.disabled || event.button !== 0 || start) return;
         ignoreClick = false;
         emit('highlight', 'pointer');
-        if (!adjustable.value && !canAccelerate.value) return;
+        if (!adjustable.value) return;
         const row = event.currentTarget as HTMLElement;
         const bounds = row.getBoundingClientRect();
         start = {
@@ -71,7 +67,6 @@
             top: event.clientY,
             width: bounds.width,
             level: levelIndex.value,
-            speed: props.speed,
         };
         row.setPointerCapture?.(event.pointerId);
     }
@@ -83,23 +78,14 @@
         }
         if (event.pointerId !== start.pointer || !start.width) return;
         const horizontal = event.clientX - start.left;
-        const vertical = event.clientY - start.top;
-        if (!dragging.value && Math.max(Math.abs(horizontal), Math.abs(vertical)) < 4) return;
+        if (!dragging.value && Math.abs(horizontal) < 4) {
+            if (Math.abs(event.clientY - start.top) >= 4) ignoreClick = true;
+            return;
+        }
         dragging.value = true;
         const delta = Math.round((horizontal * levels.value.length) / start.width);
         const next = Math.max(0, Math.min(levels.value.length - 1, start.level + delta));
-        const speed =
-            canAccelerate.value && Math.abs(vertical) >= 20
-                ? vertical < 0
-                    ? 'fast'
-                    : 'standard'
-                : start.speed;
-        emit(
-            'preview',
-            levels.value[next],
-            canAccelerate.value && Math.abs(vertical) >= 10 ? speed : undefined,
-            event.clientX
-        );
+        emit('preview', levels.value[next], event.clientX);
     }
 
     function cancelGesture() {
@@ -116,7 +102,7 @@
         if (!dragging.value) return;
         dragging.value = false;
         ignoreClick = true;
-        emit('select', props.level, false, props.speed);
+        emit('select', props.level, false);
         emit('preview');
     }
 
@@ -144,114 +130,105 @@
 </script>
 
 <template>
-    <div class="group relative shrink-0">
-        <ListRow
-            :as="adjustable ? 'div' : 'button'"
-            :role="adjustable ? 'group' : 'option'"
-            :state="state"
-            :aria-label="`${model.name}, ${model.providerName}`"
-            :aria-selected="adjustable ? undefined : current"
-            :aria-current="current || undefined"
-            :aria-keyshortcuts="shortcut ? `Control+${index + 1} Meta+${index + 1}` : undefined"
-            :tabindex="adjustable ? undefined : highlighted ? 0 : -1"
+    <ListRow
+        as="div"
+        role="group"
+        :state="state"
+        :aria-label="`${model.name}, ${model.providerName}`"
+        :aria-current="current || undefined"
+        :aria-keyshortcuts="shortcut ? `Control+${index + 1} Meta+${index + 1}` : undefined"
+        :disabled="disabled"
+        :data-model-id="model.id"
+        :data-model-index="index"
+        :data-highlighted="highlighted"
+        :data-effort-slider="adjustable || undefined"
+        :data-effort="level"
+        class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 shrink-0 cursor-pointer touch-pan-y items-center overflow-hidden py-0 text-body select-none"
+        @focusin="emit('highlight', 'keyboard')"
+        @pointerdown="beginGesture"
+        @pointermove="moveGesture"
+        @pointerup="endGesture"
+        @pointercancel="cancelGesture"
+        @lostpointercapture="cancelGesture"
+        @keydown.esc="cancelGesture"
+        @click="selectAtPosition"
+    >
+        <SliderRoot
+            v-if="adjustable"
+            class="peer/slider pointer-events-none absolute inset-0"
+            :min="1"
+            :max="levels.length"
+            :model-value="[levelIndex + 1]"
             :disabled="disabled"
-            :data-model-id="model.id"
-            :data-model-index="index"
-            :data-highlighted="highlighted"
-            :data-effort-slider="adjustable || undefined"
-            :data-effort="level"
-            :data-fast="fast || undefined"
-            class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 cursor-pointer touch-none items-center overflow-hidden py-0 text-body select-none"
-            :class="{ 'focus-within:underline': !adjustable }"
-            @focusin="emit('highlight', 'keyboard')"
-            @pointerdown="beginGesture"
-            @pointermove="moveGesture"
-            @pointerup="endGesture"
-            @pointercancel="cancelGesture"
-            @lostpointercapture="cancelGesture"
-            @keydown.esc="cancelGesture"
-            @click="selectAtPosition"
+            @update:model-value="previewFromKeyboard"
         >
-            <span
-                v-if="adjustable && highlighted"
-                class="pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control bg-focus-tint"
-                :class="{
-                    invisible: !dragging,
-                    'group-focus-within/effort:visible': keyboard,
-                    'group-hover/effort:visible': !keyboard,
-                }"
-                :style="{ width: `${((levelIndex + 1) / levels.length) * 100}%` }"
-                data-effort-fill
-            />
-            <SliderRoot
-                v-if="adjustable"
-                class="pointer-events-none absolute inset-0"
-                :min="1"
-                :max="levels.length"
-                :model-value="[levelIndex + 1]"
-                :disabled="disabled"
-                @update:model-value="previewFromKeyboard"
+            <SliderTrack />
+            <SliderThumb
+                as-child
+                :aria-label="`${model.name} ${t('popup.modelDropdown.reasoning')}`"
+                :aria-valuetext="levelLabel"
+                aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter"
             >
-                <SliderTrack />
-                <SliderThumb
-                    as-child
-                    :aria-label="`${model.name} ${t('popup.modelDropdown.reasoning')}`"
-                    :aria-valuetext="levelLabel"
-                    aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter"
-                >
-                    <span class="sr-only" :tabindex="highlighted && !disabled ? 0 : -1" />
-                </SliderThumb>
-            </SliderRoot>
-            <ModelLogo
-                :model-id="model.modelId"
-                :name="model.name"
-                size="sm"
-                class="pointer-events-none shrink-0"
-                draggable="false"
-            />
+                <span class="sr-only" :tabindex="highlighted && !disabled ? 0 : -1" />
+            </SliderThumb>
+        </SliderRoot>
+        <span
+            v-if="adjustable && highlighted"
+            class="pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control bg-focus-tint"
+            :class="{
+                invisible: !dragging,
+                'peer-focus-within/slider:visible': keyboard,
+                'group-hover/effort:visible': !keyboard,
+            }"
+            :style="{ width: `${((levelIndex + 1) / levels.length) * 100}%` }"
+            data-effort-fill
+        />
+        <ModelLogo
+            :model-id="model.modelId"
+            :name="model.name"
+            size="sm"
+            class="pointer-events-none shrink-0"
+            draggable="false"
+        />
+        <span class="flex min-w-0 flex-1 items-center">
             <span
-                class="flex min-w-0 flex-1 items-center gap-1.5"
+                class="truncate"
                 data-no-i18n="true"
                 translate="no"
+                data-focus-managed
+                :role="adjustable ? undefined : 'option'"
+                :aria-selected="adjustable ? undefined : current"
+                :tabindex="adjustable ? undefined : highlighted && !disabled ? 0 : -1"
             >
-                <span
-                    class="truncate"
-                    :class="{ 'group-focus-within/effort:underline': adjustable }"
-                >
-                    {{ model.name }}
-                </span>
+                {{ model.name }}
+            </span>
+            <Button
+                variant="quiet"
+                size="icon-sm"
+                class="shrink-0 transition-opacity group-focus-within/effort:opacity-100 group-hover/effort:opacity-100"
+                :class="{ 'opacity-0': !favorite }"
+                :aria-label="t('popup.modelDropdown.favorite', { model: model.name })"
+                :aria-pressed="favorite"
+                :data-favorite-model="model.id"
+                :tabindex="highlighted ? 0 : -1"
+                :disabled="disabled"
+                @focusin.stop
+                @pointerdown.stop
+                @click.stop="emit('favorite')"
+            >
                 <AppIcon
-                    v-if="fast"
-                    name="zap"
-                    class="size-3.5 shrink-0 fill-icon text-model-action-ink"
-                    :aria-label="t('popup.modelDropdown.speed.fast')"
+                    name="bookmark"
+                    class="size-3.5 text-search-control"
+                    :class="{ 'fill-icon': favorite }"
                 />
-            </span>
-            <Keycap v-if="keyboard && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
-            <span
-                class="mr-8 shrink-0 text-right text-compact font-medium"
-                :class="state === 'default' ? 'text-text-secondary' : 'text-text-primary'"
-            >
-                {{ levelLabel }}
-            </span>
-        </ListRow>
-        <Button
-            variant="quiet"
-            size="icon-sm"
-            class="absolute top-1/2 right-2 -translate-y-1/2 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-            :class="{ 'opacity-0': !favorite }"
-            :aria-label="t('popup.modelDropdown.favorite', { model: model.name })"
-            :aria-pressed="favorite"
-            :data-favorite-model="model.id"
-            :tabindex="highlighted ? 0 : -1"
-            :disabled="disabled"
-            @click="emit('favorite')"
+            </Button>
+        </span>
+        <Keycap v-if="keyboard && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
+        <span
+            class="shrink-0 text-right text-compact font-medium"
+            :class="state === 'default' ? 'text-text-secondary' : 'text-text-primary'"
         >
-            <AppIcon
-                name="bookmark"
-                class="size-3.5 text-model-action-ink"
-                :class="{ 'fill-icon': favorite }"
-            />
-        </Button>
-    </div>
+            {{ levelLabel }}
+        </span>
+    </ListRow>
 </template>

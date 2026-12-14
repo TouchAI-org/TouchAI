@@ -85,7 +85,7 @@ for (const width of [420, 750]) {
         await page.setViewportSize({ width: width + 48, height: 860 });
         await page.goto('/iframe.html?id=ui-hairline-surfaces--surfaces&viewMode=story');
         const picker = page.locator('[data-model-dropdown-popover]');
-        const modelRows = picker.getByRole('option');
+        const modelRows = picker.locator('[data-model-id]');
         await expect(modelRows.first()).toBeVisible();
         await modelRows.first().hover();
         await page.evaluate(() => document.fonts.ready);
@@ -104,10 +104,13 @@ for (const width of [420, 750]) {
             await expect(modelRow).toHaveCSS('box-shadow', 'none');
         }
         const row = modelRows.first();
-        await row.focus();
-        await expect(row).toBeFocused();
-        await expect(row).toHaveCSS('text-decoration-line', 'underline');
-        await row.evaluate((element) => (element as HTMLElement).blur());
+        const option = picker.getByRole('option').first();
+        await picker.locator('input').hover();
+        await option.focus();
+        await expect(option).toBeFocused();
+        await expect(row).toHaveCSS('text-decoration-line', 'none');
+        await expect(option).toHaveCSS('text-decoration-line', 'none');
+        await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     });
 }
 

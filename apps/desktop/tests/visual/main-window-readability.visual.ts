@@ -22,29 +22,24 @@ for (const width of [420, 750]) {
                     const trailing = permission
                         ?.querySelector('.app-icon')
                         ?.getBoundingClientRect();
-                    const bookmark = element.querySelector('[data-favorite-model]');
-                    const bookmarkIcon = bookmark
-                        ?.querySelector('.app-icon')
-                        ?.getBoundingClientRect();
+                    const permissionBounds = permission?.getBoundingClientRect();
                     const rowBounds = row.getBoundingClientRect();
                     const icon = field.querySelector('.app-icon')!.getBoundingClientRect();
                     const input = field.querySelector('input')!.getBoundingClientRect();
                     const rowStyle = getComputedStyle(row);
                     return {
                         left: fieldBounds.left - rowBounds.left,
-                        right:
-                            permission && bookmark
-                                ? permission.getBoundingClientRect().right -
-                                  bookmark.getBoundingClientRect().right
-                                : fieldBounds.right - rowBounds.right,
+                        right: permissionBounds
+                            ? permissionBounds.right + 8 - rowBounds.right
+                            : fieldBounds.right - rowBounds.right,
                         leadingContent:
                             icon.left - rowBounds.left - parseFloat(rowStyle.paddingLeft),
                         trailingContent:
-                            trailing && bookmarkIcon
+                            trailing && permissionBounds
                                 ? trailing.left +
                                   trailing.width / 2 -
-                                  bookmarkIcon.left -
-                                  bookmarkIcon.width / 2
+                                  permissionBounds.left -
+                                  permissionBounds.width / 2
                                 : rowBounds.right - input.right - parseFloat(rowStyle.paddingRight),
                         vertical: icon.top + icon.height / 2 - input.top - input.height / 2,
                     };

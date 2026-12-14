@@ -158,7 +158,6 @@ export interface ModelDropdownItem {
     providerLogo?: string;
     reasoningLevel?: SelectableReasoningLevel;
     reasoningLevels?: SelectableReasoningLevel[];
-    speedModes?: ModelSpeedMode[];
     reasoning: number;
     tool_call: number;
     modalities: string | null;
