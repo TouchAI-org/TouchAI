@@ -25,6 +25,7 @@
         placeholder?: string;
         class?: HTMLAttributes['class'];
         inputClass?: HTMLAttributes['class'];
+        iconClass?: HTMLAttributes['class'];
         variant?: 'bare' | 'filled';
         size?: 'default' | 'sm';
     }
@@ -34,6 +35,7 @@
         placeholder: '',
         class: '',
         inputClass: '',
+        iconClass: '',
         variant: 'bare',
         size: 'default',
     });
@@ -79,7 +81,12 @@
         <AppIcon
             name="search"
             data-slot="search-field-icon"
-            class="size-3.5 shrink-0 text-text-tertiary group-focus-within:text-text-primary"
+            :class="
+                cn(
+                    'size-3.5 shrink-0 text-text-tertiary group-focus-within:text-text-primary',
+                    props.iconClass
+                )
+            "
         />
         <input
             ref="inputElement"

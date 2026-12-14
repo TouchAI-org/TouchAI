@@ -15,7 +15,6 @@ const group = z.enum(COMPUTER_USE_GROUPS);
 const settingsSchema = z.strictObject({
     allowForeground: z.boolean(),
     allowedApps: z.array(z.string()),
-    approval: z.enum(['each', 'session-window', 'full-access']),
     cursorVisible: z.boolean(),
     enabled: z.boolean(),
     maxImageDimension: z.number().positive(),

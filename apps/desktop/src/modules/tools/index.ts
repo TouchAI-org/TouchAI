@@ -1,19 +1,12 @@
 export { createActivateSkillTools } from './builtin/activate-skill/create';
 export { createAskUserTools } from './builtin/ask-user/create';
-export type {
-    BashApprovalMode,
-    BashCommandContext,
-    BashToolConfig,
-} from './builtin/bash/constants';
+export type { BashCommandContext, BashToolConfig } from './builtin/bash/constants';
 export { createBashTools } from './builtin/bash/create.io';
 export { createBashOperations } from './builtin/bash/operations.io';
 export type {
     BrowserFingerprintMode,
     BrowserFingerprintProfile,
-    BrowserPermissionMode,
-    BrowserPermissionProfile,
     BrowserSettingsConfig,
-    ExistingSessionPolicy,
     ScreenshotAttachmentMode,
 } from './builtin/browser/configuration';
 export {
@@ -41,7 +34,6 @@ export { createComputerControl } from './builtin/computer-control/control.io';
 export { createComputerUseTools } from './builtin/computer-control/create';
 export type {
     ComputerControlBinding,
-    ComputerUseApproval,
     ComputerUseDriverId,
     ComputerUseGroup,
     ComputerUseGroups,

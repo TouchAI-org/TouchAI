@@ -211,7 +211,7 @@ describe('computer control driver selection', () => {
         }
     );
     it('user given a relocated driver when continuing then reloads behavior settings for the new runtime', async () => {
-        await saveSettings({ approval: 'full-access', cursorVisible: false });
+        await saveSettings({ cursorVisible: false });
         await execute('get_config').result;
         allowForSession('previous-window');
         await expect(loadDriverDirectory()).resolves.toBe('C:/drivers');
@@ -295,7 +295,7 @@ describe('computer control driver selection', () => {
 
 describe('agent operation cursor feedback', () => {
     it('user given two conversations when using the same driver session name then keeps their native references isolated', async () => {
-        await saveSettings({ approval: 'full-access', cursorVisible: false });
+        await saveSettings({ cursorVisible: false });
         const first = new AbortController();
         const second = new AbortController();
         await startActivity(first.signal);
@@ -381,28 +381,32 @@ describe('agent operation cursor feedback', () => {
 
 describe('computer use capability preferences', () => {
     it('user given a session needing recovery when starting it then lifecycle management is not blocked by display settings', async () => {
-        await saveSettings({ approval: 'full-access' });
         await execute('start_session', { session: 'recover' }).result;
         expect(nativeCall.mock.calls.map(([request]) => request)).toEqual([
             expect.objectContaining({ tool: 'start_session', arguments: { session: 'recover' } }),
         ]);
     });
 
-    it('user given saved cursor settings when starting a full access session then sees them applied before the action', async () => {
+    it('user given session permissions when using a saved cursor setting then sees settings applied before the action', async () => {
         await saveSettings({
-            approval: 'full-access',
             cursorVisible: true,
             maxImageDimension: 900,
         });
-        await execute('get_agent_cursor_state', { session: 'cursor-test' }).result;
+        await execute(
+            'get_agent_cursor_state',
+            { session: 'cursor-test' },
+            undefined,
+            undefined,
+            'full-access'
+        ).result;
         expect(nativeCall.mock.calls.map(([request]) => request)).toEqual([
             expect.objectContaining({
-                fullAccess: true,
+                fullAccess: false,
                 tool: 'set_config',
                 arguments: { max_image_dimension: 900, session: 'cursor-test' },
             }),
             expect.objectContaining({
-                fullAccess: true,
+                fullAccess: false,
                 tool: 'set_agent_cursor_enabled',
                 arguments: { enabled: false, session: 'cursor-test' },
             }),
@@ -411,7 +415,6 @@ describe('computer use capability preferences', () => {
     });
 
     it('user given an initialized session when repeating an action then avoids redundant settings calls', async () => {
-        await saveSettings({ approval: 'full-access' });
         await execute('get_config').result;
         nativeCall.mockClear();
         await execute('get_config').result;
@@ -419,8 +422,8 @@ describe('computer use capability preferences', () => {
     });
 
     it('user given full access when executing a driver tool then receives trusted native authorization', async () => {
-        await saveSettings({ approval: 'full-access' });
-        const result = await execute('kill_app', { pid: 42 }).result;
+        const result = await execute('kill_app', { pid: 42 }, undefined, undefined, 'full-access')
+            .result;
         expect(result).toMatchObject({
             request: { fullAccess: true, tool: 'kill_app', arguments: { pid: 42 } },
         });
@@ -475,11 +478,10 @@ describe('computer use settings', () => {
         });
     });
 
-    it('user given no saved preference when loading computer use settings then gets foreground access enabled without changing approval defaults', async () => {
+    it('user given no saved preference when loading computer use settings then gets foreground access enabled', async () => {
         await expect(loadSettings()).resolves.toEqual(DEFAULT_SETTINGS);
         expect(DEFAULT_SETTINGS.enabled).toBe(false);
         expect(DEFAULT_SETTINGS.telemetryEnabled).toBe(false);
-        expect(DEFAULT_SETTINGS.approval).toBe('each');
         expect(DEFAULT_SETTINGS.allowForeground).toBe(true);
     });
 
@@ -491,7 +493,7 @@ describe('computer use settings', () => {
 
         const loaded = await loadSettings();
 
-        expect(loaded.approval).toBe('session-window');
+        expect(loaded).not.toHaveProperty('approval');
         expect(loaded.maxImageDimension).toBe(900);
         expect(loaded.allowForeground).toBe(true);
         expect(loaded).not.toHaveProperty('bogus');
@@ -503,19 +505,10 @@ describe('computer use settings', () => {
         await expect(loadSettings()).resolves.toMatchObject({ allowForeground: false });
     });
 
-    it('user keeps full access after it is saved and loaded again', async () => {
-        await saveSettings({ approval: 'full-access' });
+    it('user ignores a legacy approval preference when loading computer use settings', async () => {
+        settingsStore.set('computer_use.settings', JSON.stringify({ approval: 'full-access' }));
 
-        await expect(loadSettings()).resolves.toMatchObject({ approval: 'full-access' });
-    });
-
-    it('user gets the safe approval mode when a legacy value is unknown', async () => {
-        settingsStore.set(
-            'computer_use.settings',
-            JSON.stringify({ approval: 'prompt-sometimes' })
-        );
-
-        await expect(loadSettings()).resolves.toMatchObject({ approval: 'each' });
+        await expect(loadSettings()).resolves.toEqual(DEFAULT_SETTINGS);
     });
 
     it('user gets a corrupt payload replaced by defaults instead of a crash', async () => {
@@ -529,8 +522,10 @@ describe('computer use settings', () => {
 
         expect(JSON.parse(settingsStore.get('computer_use.settings') ?? '{}')).toMatchObject({
             cursorVisible: false,
-            approval: 'each',
         });
+        expect(JSON.parse(settingsStore.get('computer_use.settings') ?? '{}')).not.toHaveProperty(
+            'approval'
+        );
     });
 });
 

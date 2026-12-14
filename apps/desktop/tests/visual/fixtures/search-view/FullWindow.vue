@@ -554,13 +554,19 @@
     ];
 
     const modelData: ModelDropdownData = {
+        permissionMode: 'ask',
+        speedMode: 'standard',
         activeModelId: 'claude-sonnet-4-5',
         activeProviderId: 1,
         selectedModelId: 'gpt-5',
         selectedProviderId: 2,
         searchQuery: '',
         toggleShortcut: 'Ctrl+Shift+M',
-        models: previewModelItems,
+        models: previewModelItems.map((model) => ({
+            ...model,
+            providerId: 2,
+            providerName: 'Gateway',
+        })),
     };
 
     const now = new Date('2026-11-13T10:24:00Z').toISOString();
@@ -582,6 +588,8 @@
             message_count: 12,
             status_badge_dismissed_turn_id: null,
             pending_terminal_status: null,
+            permission_mode: null,
+            speed_mode: 'standard',
             pinned_at: null,
             archived_at: null,
             created_at: now,

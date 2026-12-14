@@ -46,9 +46,11 @@ describe('given browser and search retain their own public configuration contrac
         const search = parseSearchSettingsConfig('{bad json');
         expect(browser).toMatchObject({ defaultHomepage: 'https://touch-ai.org' });
         expect(search).toMatchObject({ defaultProvider: 'anysearch' });
-        browser.permissions.navigate = 'deny';
+        expect(browser).not.toHaveProperty('permissions');
         search.providers.anysearch.enabled = false;
-        expect(parseBrowserSettingsConfig('{bad json').permissions.navigate).toBe('ask');
+        expect(
+            parseBrowserSettingsConfig('{"permissions":{"navigate":"deny"}}')
+        ).not.toHaveProperty('permissions');
         expect(parseSearchSettingsConfig(null).providers.anysearch.enabled).toBe(true);
     });
 

@@ -3,7 +3,7 @@
  * 收口请求提交、排队与会话续发逻辑，让输入层与页面层保持解耦。
  */
 import { useAgent } from '@composables/agent';
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
 import { useStateMachine } from 'reka-ui';
 import { computed, onUnmounted, type Ref, ref } from 'vue';
 
@@ -27,6 +27,7 @@ import { eventService } from '@/app/api/search/events';
 import { AppEvent } from '@/app/api/search/events';
 import { notify } from '@/app/api/windows/notifications';
 import { prepareRegionMask } from '@/components/ui/image-generation/region';
+import type { ToolPermissionMode } from '@/config/permissions';
 import { t } from '@/i18n';
 
 import type { PendingRequest, SearchModelOverride, SubmitShortcutIntent } from '../types';
@@ -37,6 +38,9 @@ interface UseSearchRequestFlowOptions {
     canGenerateImage?: () => boolean;
     modelOverride: Ref<SearchModelOverride>;
     reasoningLevel?: Ref<SelectableReasoningLevel | undefined>;
+    permissionMode?: Ref<ToolPermissionMode>;
+    speedMode?: Ref<ModelSpeedMode>;
+    defaultPermissionMode?: Ref<ToolPermissionMode>;
     clearDraft: (options?: { preserveModelTag?: boolean }) => void;
     getUnsupportedAttachmentMessage: () => string | null;
     getUnsupportedAttachmentMessageFor?: (attachments: Index[]) => string | null;
@@ -213,6 +217,9 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
     const {
         modelOverride,
         reasoningLevel,
+        permissionMode,
+        speedMode,
+        defaultPermissionMode,
         clearDraft,
         getUnsupportedAttachmentMessage,
         getUnsupportedAttachmentMessageFor,
@@ -510,7 +517,10 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
 
     function clearSessionState() {
         regenerationGeneration += 1;
-        if (options.reasoningLevel) options.reasoningLevel.value = undefined;
+        if (reasoningLevel) reasoningLevel.value = undefined;
+        if (speedMode) speedMode.value = 'standard';
+        if (permissionMode && defaultPermissionMode)
+            permissionMode.value = defaultPermissionMode.value;
         if (currentSessionId.value !== null) {
             lastClosedSessionId.value = currentSessionId.value;
         }
@@ -688,8 +698,23 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             selectedProviderId ?? undefined,
         ] as const;
         if (image)
-            await sendRequest(...submission, undefined, image, reasoningLevel?.value);
-        else await sendRequest(...submission, undefined, undefined, reasoningLevel?.value);
+            await sendRequest(
+                ...submission,
+                undefined,
+                image,
+                reasoningLevel?.value,
+                permissionMode?.value,
+                speedMode?.value
+            );
+        else
+            await sendRequest(
+                ...submission,
+                undefined,
+                undefined,
+                reasoningLevel?.value,
+                permissionMode?.value,
+                speedMode?.value
+            );
     }
 
     function cancelPendingRequest(): boolean {
@@ -764,6 +789,8 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
                 title: '',
                 modelId: modelOverride.value.modelId,
                 providerId: modelOverride.value.providerId,
+                permissionMode: permissionMode?.value ?? defaultPermissionMode?.value ?? null,
+                speedMode: speedMode?.value ?? 'standard',
             };
         }
 
@@ -782,7 +809,11 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
             modelId: loadedSession.modelId,
             providerId: loadedSession.providerId,
         };
+        if (permissionMode)
+            permissionMode.value =
+                loadedSession.permissionMode ?? defaultPermissionMode?.value ?? 'ask';
         if (reasoningLevel) reasoningLevel.value = undefined;
+        if (speedMode) speedMode.value = loadedSession.speedMode;
 
         try {
             await dismissSessionTerminalStatus(sessionId);
@@ -848,7 +879,9 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
                 selectedProviderId ?? undefined,
                 undefined,
                 image,
-                reasoningLevel?.value
+                reasoningLevel?.value,
+                permissionMode?.value,
+                speedMode?.value
             );
         else
             await sendRequest(
@@ -859,7 +892,9 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
                 selectedProviderId ?? undefined,
                 undefined,
                 undefined,
-                reasoningLevel?.value
+                reasoningLevel?.value,
+                permissionMode?.value,
+                speedMode?.value
             );
     }
 
@@ -904,6 +939,7 @@ export function useSearchRequestFlow(options: UseSearchRequestFlowOptions) {
         reorderPendingUserMessages,
         handleRegenerateMessage,
         modelSetupMessageId,
-        retryModelSetup,
+        retryModelSetup: (model?: { modelId: string; providerId: number }) =>
+            retryModelSetup(model, permissionMode?.value, speedMode?.value),
     };
 }

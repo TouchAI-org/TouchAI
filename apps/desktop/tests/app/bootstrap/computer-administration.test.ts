@@ -38,7 +38,14 @@ describe('given the production main computer-control owner and settings client',
                     .prepare("SELECT value FROM settings WHERE key = 'computer_use.settings'")
                     .get()!.value as string
             )
-        ).toMatchObject({ cursorVisible: false, maxImageDimension: 2048, approval: 'each' });
+        ).toMatchObject({ cursorVisible: false, maxImageDimension: 2048 });
+        expect(
+            JSON.parse(
+                database
+                    .prepare("SELECT value FROM settings WHERE key = 'computer_use.settings'")
+                    .get()!.value as string
+            )
+        ).not.toHaveProperty('approval');
     });
 
     it('user given enabled computer control when disabling in settings then the following production turn omits it', async () => {
@@ -79,7 +86,7 @@ describe('given the production main computer-control owner and settings client',
     it('user given a detached settings client when saving then no later native or persisted effect starts', async () => {
         const { database, client } = await setup();
         await client.dispose();
-        await expect(client.computer.saveSettings({ approval: 'full-access' })).rejects.toThrow(
+        await expect(client.computer.saveSettings({ cursorVisible: false })).rejects.toThrow(
             'COMPUTER_COMMAND_UNAVAILABLE'
         );
         expect(

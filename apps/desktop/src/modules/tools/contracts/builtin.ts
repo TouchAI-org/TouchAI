@@ -1,3 +1,5 @@
+import type { ToolPermissionMode } from '@/config/permissions';
+
 import type {
     AskUserAnswer,
     AskUserQuestion,
@@ -33,6 +35,7 @@ export type BuiltInToolId =
     | 'computer_use';
 
 export interface BaseBuiltInToolExecutionContext {
+    permissionMode?: ToolPermissionMode;
     signal?: AbortSignal;
     taskSignal?: AbortSignal;
     stopTask?(): void;

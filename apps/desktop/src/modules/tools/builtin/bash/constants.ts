@@ -30,13 +30,11 @@ export const BASH_TOOL_TIMEOUT_DISABLED = 0;
 /**
  * Bash 工具的审批策略。
  */
-export type BashApprovalMode = 'high_risk' | 'always' | 'never';
 
 /**
  * Bash 工具的持久化配置。
  */
 export interface BashToolConfig {
-    approvalMode: BashApprovalMode;
     defaultWorkingDirectory: string;
     allowedWorkingDirectories: string[];
     timeoutMs: number;
@@ -58,7 +56,6 @@ export interface BashCommandContext {
  * Bash 工具默认配置。
  */
 export const DEFAULT_BASH_TOOL_CONFIG: BashToolConfig = {
-    approvalMode: 'high_risk',
     defaultWorkingDirectory: '',
     allowedWorkingDirectories: [],
     // 与参考实现保持一致的前台默认值：2 分钟。
@@ -81,7 +78,6 @@ export const bashApprovalPayloadSchema = bashCommandContextSchema.extend({
 
 export const bashToolConfigSchema = z
     .object({
-        approvalMode: z.enum(['high_risk', 'always', 'never']).optional().catch(undefined),
         defaultWorkingDirectory: optionalTrimmedStringSchema.catch(undefined),
         allowedWorkingDirectories: z
             .preprocess((value) => {
@@ -102,7 +98,6 @@ export const bashToolConfigSchema = z
     })
     .transform(
         (value): BashToolConfig => ({
-            approvalMode: value.approvalMode ?? DEFAULT_BASH_TOOL_CONFIG.approvalMode,
             defaultWorkingDirectory:
                 value.defaultWorkingDirectory ?? DEFAULT_BASH_TOOL_CONFIG.defaultWorkingDirectory,
             allowedWorkingDirectories:

@@ -17,6 +17,58 @@ import { createInputHistorySnapshot } from '@/app/api/agent/history';
 import { useSearchRequestFlow } from '@/views/SearchView/composables/useSearchRequest';
 
 describe('given Search submits requests to the actual main Core owner', () => {
+    it('user starts a new conversation with the selected permission and restores it when reopening', async () => {
+        const { result, permissionMode } = await mountSearchFlow({
+            permissionMode: 'full-access',
+            defaultPermissionMode: 'accept-edits',
+        });
+        const database = searchRequestFixture().database;
+        database.exec("UPDATE sessions SET permission_mode = 'auto' WHERE id = 7");
+        network.replies.push(response('Permission-bound answer'));
+
+        await result.handleSubmit('Use selected permissions');
+
+        const createdSessionId = result.currentSessionId.value!;
+        expect(
+            database
+                .prepare('SELECT permission_mode FROM sessions WHERE id = ?')
+                .get(createdSessionId)
+        ).toEqual({ permission_mode: 'full-access' });
+
+        await result.openSession(7);
+        expect(permissionMode.value).toBe('auto');
+        await result.openSession(8);
+        expect(permissionMode.value).toBe('accept-edits');
+
+        result.startNewSession();
+        expect(permissionMode.value).toBe('accept-edits');
+    });
+
+    it('user stores Fast on a new conversation and restores each conversation speed when reopening', async () => {
+        const { result, speedMode } = await mountSearchFlow({ speedMode: 'fast' });
+        const database = searchRequestFixture().database;
+        database.prepare('UPDATE sessions SET speed_mode = ? WHERE id = ?').run('fast', 7);
+        expect(await searchRequestFixture().window.api.loadSession(7)).toMatchObject({
+            speedMode: 'fast',
+        });
+        network.replies.push(response('Fast-mode answer'));
+
+        await result.handleSubmit('Use fast mode');
+
+        const createdSessionId = result.currentSessionId.value!;
+        expect(
+            database.prepare('SELECT speed_mode FROM sessions WHERE id = ?').get(createdSessionId)
+        ).toEqual({ speed_mode: 'fast' });
+
+        await result.openSession(7);
+        expect(speedMode.value).toBe('fast');
+        await result.openSession(8);
+        expect(speedMode.value).toBe('standard');
+
+        result.startNewSession();
+        expect(speedMode.value).toBe('standard');
+    });
+
     it('user has a retained question when choosing a model then continues it once without clearing the current draft or setting a default', async () => {
         const fixture = searchRequestFixture();
         fixture.database.exec('UPDATE models SET is_default = 0, attachment = 1');

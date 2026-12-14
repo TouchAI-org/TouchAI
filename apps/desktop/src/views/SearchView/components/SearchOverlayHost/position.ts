@@ -38,6 +38,7 @@ export interface SearchOverlayPositionOptions {
     allowFlip?: boolean;
     /** Hard native work-area limit, independent of the host's current compact size. */
     maxViewportHeight?: number;
+    minimumContentHeight?: number;
     /** Unpadded work-area midpoint for a compact picker, in host CSS pixels. */
     compactWorkAreaMidpoint?: number;
     minViewportTop?: number;
@@ -112,14 +113,16 @@ export function calculateSearchOverlayPosition(
             side = preferredSide === 'bottom' ? 'top' : 'bottom';
         }
     }
+    const availableHeight = Math.max(0, viewportHeight - minimumTop - viewportPadding);
+    const sideHeight = side === 'top' ? spaceAbove : spaceBelow;
+    const useWorkArea =
+        hardLimit &&
+        options.minimumContentHeight !== undefined &&
+        Math.max(spaceAbove, spaceBelow) < options.minimumContentHeight;
     const maxHeight = hardLimit
-        ? Math.max(
-              0,
-              Math.min(
-                  side === 'top' ? spaceAbove : spaceBelow,
-                  viewportHeight - minimumTop - viewportPadding
-              )
-          )
+        ? useWorkArea
+            ? availableHeight
+            : clamp(sideHeight, 0, availableHeight)
         : undefined;
     const overlayHeight = Math.min(options.overlay.height, maxHeight ?? Infinity);
     const naturalTop =
@@ -133,13 +136,15 @@ export function calculateSearchOverlayPosition(
     const overlayWidth = Math.min(options.overlay.width, maxWidth ?? Infinity);
     const maximumLeft = viewportRight - viewportPadding - overlayWidth;
     const maximumTop = viewportHeight - viewportPadding - overlayHeight;
-    const requiredViewportHeight =
-        side === 'bottom' ? naturalTop + overlayHeight + viewportPadding : null;
     // Content-bounded hosts grow after measurement. Keep the natural anchor during that resize.
     const top =
         !hardLimit && side === 'bottom'
             ? Math.max(naturalTop, minimumTop)
             : clamp(naturalTop, minimumTop, maximumTop);
+    const requiredViewportHeight =
+        side === 'bottom'
+            ? (useWorkArea ? top : naturalTop) + overlayHeight + viewportPadding
+            : null;
 
     return {
         left: clamp(

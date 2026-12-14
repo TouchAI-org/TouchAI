@@ -1,4 +1,4 @@
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
 
 import type { SessionTaskStatus } from '@/app/api/agent/contracts';
 import type { InputHistorySnapshot } from '@/app/api/agent/history';
@@ -9,6 +9,7 @@ import type { ModelOption } from '@/app/api/models/selection';
 import type { QuickShortcutItem } from '@/app/api/search/queries';
 import type { SearchActivationContext } from '@/app/api/search/queries';
 import type { SelectedSkill } from '@/app/api/skills/catalog';
+import type { ToolPermissionMode } from '@/config/permissions';
 
 import type { SearchModelOverride } from './components/SearchBar/types';
 
@@ -155,7 +156,9 @@ export interface ModelDropdownItem {
     providerName: string;
     providerDriver?: string;
     providerLogo?: string;
+    reasoningLevel?: SelectableReasoningLevel;
     reasoningLevels?: SelectableReasoningLevel[];
+    speedModes?: ModelSpeedMode[];
     reasoning: number;
     tool_call: number;
     modalities: string | null;
@@ -164,6 +167,9 @@ export interface ModelDropdownItem {
 }
 
 export interface ModelDropdownData {
+    favoriteModelIds?: number[];
+    permissionMode: ToolPermissionMode;
+    speedMode: ModelSpeedMode;
     reasoningLevel?: SelectableReasoningLevel;
     reservedShortcuts?: (string | null)[];
     activeModelId: string;

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { t, tt } from '@/i18n';
 import { createSessionHistory, readSessionHistoryData } from '@/modules/agent';
+import { updateSessionPermissionMode } from '@/modules/agent/public';
 import { hydratePersistedAttachments } from '@/modules/attachments';
 import { createAskUserTools, createToolPresentation } from '@/modules/tools';
 
@@ -61,6 +62,15 @@ function fixture() {
 }
 
 describe('given committed history and creation-time projection capabilities', () => {
+    it('user reopens a conversation with its selected permission mode', async () => {
+        fixture();
+        await updateSessionPermissionMode(1, 'accept-edits');
+
+        await expect(readSessionHistoryData(1)).resolves.toMatchObject({
+            session: { permission_mode: 'accept-edits' },
+        });
+    });
+
     it.each(['completed', 'failed', 'cancelled', 'pending', 'streaming'] as const)(
         'user can distinguish successful completion from unfinished work when reopening a %s turn without error details',
         async (status) => {

@@ -97,7 +97,7 @@ describe('given typed analytics observes the real production main task', () => {
 
     it('user cancels a live approval and retains one cancelled decision and tool at the approval phase', async () => {
         fixture.database.exec(
-            `UPDATE built_in_tools SET config_json = '{"approvalMode":"always"}' WHERE tool_id = 'bash'`
+            `UPDATE built_in_tools SET config_json = '{}' WHERE tool_id = 'bash'`
         );
         network.replies.push(
             toolResponse([
@@ -159,7 +159,7 @@ describe('given typed analytics observes the real production main task', () => {
 
     it('user rejects a live approval and gets a rejection rather than cancellation while the model can continue', async () => {
         fixture.database.exec(
-            `UPDATE built_in_tools SET config_json = '{"approvalMode":"always"}' WHERE tool_id = 'bash'`
+            `UPDATE built_in_tools SET config_json = '{}' WHERE tool_id = 'bash'`
         );
         network.replies.push(
             toolResponse([
@@ -438,7 +438,7 @@ describe('given typed analytics observes the real production main task', () => {
 
     it('user approves a command and gets one successful command outcome without exposing its provider call identity', async () => {
         fixture.database.exec(
-            `UPDATE built_in_tools SET config_json = '{"approvalMode":"always"}' WHERE tool_id = 'bash'`
+            `UPDATE built_in_tools SET config_json = '{}' WHERE tool_id = 'bash'`
         );
         mockTauriCommand('built_in_tools_start_bash', (payload: unknown) => {
             const { request, events } = payload as {

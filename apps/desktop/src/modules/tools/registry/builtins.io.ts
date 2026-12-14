@@ -40,6 +40,7 @@ function executionContext(scope: ToolInvocationScope): BaseBuiltInToolExecutionC
     return {
         callId: scope.callId,
         iteration: scope.iteration,
+        permissionMode: scope.permissionMode,
         signal: scope.signal,
         taskSignal: scope.task?.signal,
         stopTask: scope.task?.stop.bind(scope.task),

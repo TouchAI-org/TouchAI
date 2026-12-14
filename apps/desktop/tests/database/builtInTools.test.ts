@@ -170,12 +170,12 @@ describe('user changes a built-in tool', () => {
         routeQueriesTo(database);
         seed(database);
 
-        const updated = await updateBuiltInTool(1, { config_json: '{"approvalMode":"never"}' });
+        const updated = await updateBuiltInTool(1, { config_json: '{"timeoutMs":7000}' });
 
         expect(updated).toMatchObject({
             tool_id: 'bash',
             display_name: 'Bash',
-            config_json: '{"approvalMode":"never"}',
+            config_json: '{"timeoutMs":7000}',
         });
     });
 

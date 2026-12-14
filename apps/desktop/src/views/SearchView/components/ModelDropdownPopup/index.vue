@@ -3,79 +3,70 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import EmptyState from '@components/EmptyState.vue';
-    import ModelLogo from '@components/ModelLogo.vue';
-    import {
-        DropdownMenu,
-        DropdownMenuContent,
-        DropdownMenuItem,
-        DropdownMenuTrigger,
-    } from '@components/ui/dropdown-menu';
+    import { useScrollFade } from '@composables/useScrollFade';
     import {
         clampReasoningLevel,
         DEFAULT_REASONING_LEVEL,
+        type ModelSpeedMode,
         SELECTABLE_REASONING_LEVELS,
         type SelectableReasoningLevel,
     } from '@touchai/models/contracts';
-    import { FocusScope, SliderRange, SliderRoot, SliderThumb, SliderTrack } from 'reka-ui';
-    import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+    import { FocusScope } from 'reka-ui';
+    import { computed, nextTick, ref, useId, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
     import { Button } from '@/components/ui/button';
-    import { Input } from '@/components/ui/input';
-    import { Keycap } from '@/components/ui/keycap';
+    import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
+    import { SearchField } from '@/components/ui/search-field';
     import { useAlert } from '@/composables/useAlert';
-    import { type MessageKey, t } from '@/i18n';
-    import {
-        formatShortcutForDisplay,
-        matchShortcut,
-        normalizeLocalShortcutString,
-    } from '@/utils/shortcuts';
-    import BadgedLogo from '@/views/SettingsView/components/AiServices/components/BadgedLogo.vue';
+    import type { ToolPermissionMode } from '@/config/permissions';
+    import { t } from '@/i18n';
+    import { matchShortcut, normalizeLocalShortcutString } from '@/utils/shortcuts';
 
     import type { ModelDropdownData, ModelDropdownItem } from '../../types';
-    import {
-        filterModelDropdownItems,
-        type ModelDropdownSortKey,
-        sortModelDropdownItems,
-    } from '../../utils/modelSearch';
+    import { filterModelDropdownItems } from '../../utils/modelSearch';
+    import ModelEffortRow from './ModelEffortRow.vue';
+    import PickerLogo from './PickerLogo.vue';
 
     defineOptions({ name: 'SearchModelDropdownOverlay' });
     const searchWindow = useSearchWindowApi();
     const alert = useAlert();
-
+    const collapsedCount = 4;
     const props = defineProps<{
         data: ModelDropdownData | null;
         onModelSelect?: (
             modelDbId: number,
             reasoningLevel?: SelectableReasoningLevel,
-            close?: boolean
+            close?: boolean,
+            speedMode?: ModelSpeedMode
         ) => void | Promise<void>;
+        onFavoritesChange?: (ids: number[]) => void | Promise<void>;
+        onPermissionModeSelect?: (mode: ToolPermissionMode) => void | Promise<void>;
         onSearchQueryChange?: (query: string) => void | Promise<void>;
     }>();
     const emit = defineEmits<{ close: [] }>();
     const pickerRef = ref<HTMLElement | null>(null);
     const providerNavRef = ref<HTMLElement | null>(null);
     const modelListRef = ref<HTMLElement | null>(null);
-    const searchInputRef = ref<InstanceType<typeof Input> | null>(null);
+    const searchInputRef = ref<InstanceType<typeof SearchField> | null>(null);
     const listId = useId();
+    const { scrollFadeStyle } = useScrollFade(modelListRef);
+    const { scrollFadeStyle: providerFadeStyle } = useScrollFade(providerNavRef, 12);
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
-    const selectedProviderId = ref<number | null>(null);
-    const sortKey = ref<ModelDropdownSortKey | null>(null);
-    const sortAscending = ref(true);
+    const hasFilter = computed(() => Boolean(localSearchQuery.value.trim()));
+    const selectedProviderId = ref<number | 'favorites' | null>(
+        props.data?.selectedProviderId ?? props.data?.activeProviderId ?? null
+    );
     const highlightedIndex = ref(0);
-    const reasoningDraftIndex = ref<number | null>(null);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
     const selecting = ref(false);
-    const keyboardSliderInteraction = ref(false);
-    let pointerSliderCommitted = false;
-    let disposed = false;
-    let pointerPosition: { x: number; y: number } | null = null;
-    const sortOptions: Array<{ key: ModelDropdownSortKey; labelKey: MessageKey }> = [
-        { key: 'name', labelKey: 'popup.modelDropdown.sort.name' },
-        { key: 'vendor', labelKey: 'popup.modelDropdown.sort.vendor' },
-        { key: 'provider', labelKey: 'popup.modelDropdown.sort.provider' },
-    ];
+    const savingFavorites = ref(false);
+    const showAllModels = ref(false);
+    const draftLevel = ref<SelectableReasoningLevel>();
+    const draftSpeed = ref<ModelSpeedMode>();
+    const previewPosition = ref<{ left: string; top: string }>();
+    const favoriteIds = computed(() => new Set(props.data?.favoriteModelIds));
     const allModels = computed(() => props.data?.models ?? []);
     const providers = computed(() => [
         ...new Map(
@@ -84,52 +75,49 @@
                 {
                     id: model.providerId,
                     name: model.providerName,
-                    logo: model.providerLogo ?? '',
+                    logo: model.providerLogo,
                 },
             ])
         ).values(),
     ]);
     const models = computed(() => {
-        const searched = filterModelDropdownItems(allModels.value, localSearchQuery.value);
-        const filtered =
-            selectedProviderId.value === null
-                ? searched
-                : searched.filter((model) => model.providerId === selectedProviderId.value);
-        return sortKey.value
-            ? sortModelDropdownItems(filtered, sortKey.value, sortAscending.value)
-            : filtered;
+        if (hasFilter.value)
+            return filterModelDropdownItems(allModels.value, localSearchQuery.value);
+        if (selectedProviderId.value === 'favorites')
+            return allModels.value.filter((model) => favoriteIds.value.has(model.id));
+        if (selectedProviderId.value === null) return allModels.value;
+        return allModels.value.filter((model) => model.providerId === selectedProviderId.value);
     });
+    const canShowMoreModels = computed(
+        () =>
+            !hasFilter.value &&
+            !showAllModels.value &&
+            models.value.length > collapsedCount &&
+            models.value.findIndex(isCurrent) < collapsedCount
+    );
+    const visibleModels = computed(() =>
+        canShowMoreModels.value ? models.value.slice(0, collapsedCount) : models.value
+    );
     const highlightedModel = computed(() => models.value[highlightedIndex.value]);
-    const reasoningLevels = computed(() => highlightedModel.value?.reasoningLevels ?? []);
-    const selectedLevel = computed(() =>
-        highlightedModel.value ? levelForModel(highlightedModel.value) : undefined
+    const speedTarget = computed(() =>
+        navigationMode.value === 'keyboard' || draftSpeed.value
+            ? highlightedModel.value
+            : (models.value.find(isCurrent) ?? models.value[0])
     );
-    const selectedLevelIndex = computed(() =>
-        Math.max(0, reasoningLevels.value.indexOf(selectedLevel.value ?? 'off'))
+    const supportsFast = computed(() => speedTarget.value?.speedModes?.includes('fast') ?? false);
+    const speedMode = computed(() =>
+        supportsFast.value ? (draftSpeed.value ?? savedSpeed(speedTarget.value)) : 'standard'
     );
-    const visibleLevelIndex = computed(() =>
-        Math.max(
-            0,
-            Math.min(
-                reasoningDraftIndex.value ?? selectedLevelIndex.value,
-                reasoningLevels.value.length - 1
-            )
-        )
-    );
-    const visibleLevel = computed(() => reasoningLevels.value[visibleLevelIndex.value]);
-    const hasFilter = computed(() => Boolean(localSearchQuery.value.trim()));
 
-    function levelText(level?: SelectableReasoningLevel) {
-        return level ? t(`popup.modelDropdown.level.${level}`) : '';
+    function savedSpeed(model?: ModelDropdownItem): ModelSpeedMode {
+        return model && isCurrent(model) ? (props.data?.speedMode ?? 'standard') : 'standard';
     }
-
-    function handlePointerMove(event: PointerEvent, index: number) {
-        if (event.pointerType === 'touch') return;
-        if (pointerPosition?.x === event.clientX && pointerPosition.y === event.clientY) return;
-        pointerPosition = { x: event.clientX, y: event.clientY };
-        navigationMode.value = 'pointer';
-        highlightedIndex.value = index;
-    }
+    const emptyTitle = computed(() => {
+        if (hasFilter.value) return t('popup.modelDropdown.empty.noMatches');
+        if (selectedProviderId.value === 'favorites')
+            return t('popup.modelDropdown.empty.noFavorites');
+        return t('popup.modelDropdown.empty.noModels');
+    });
 
     function isCurrent(model: ModelDropdownItem) {
         return (
@@ -138,22 +126,32 @@
         );
     }
 
-    function levelForModel(model: ModelDropdownItem, requested?: SelectableReasoningLevel) {
-        const levels = model.reasoningLevels ?? [];
-        if (!levels.length) return undefined;
-        const map = Object.fromEntries(
+    function savedLevel(model: ModelDropdownItem) {
+        const levels = model.reasoningLevels;
+        if (!levels?.length) return undefined;
+        const requested =
+            (isCurrent(model) ? props.data?.reasoningLevel : undefined) ??
+            model.reasoningLevel ??
+            DEFAULT_REASONING_LEVEL;
+        if (levels.includes(requested)) return requested;
+        const available = Object.fromEntries(
             SELECTABLE_REASONING_LEVELS.map((level) => [
                 level,
                 levels.includes(level) ? level : null,
             ])
         );
-        return clampReasoningLevel(
-            map,
-            requested ??
-                (isCurrent(model) ? props.data?.reasoningLevel : undefined) ??
-                DEFAULT_REASONING_LEVEL
-        );
+        return clampReasoningLevel(available, requested);
     }
+
+    const rows = computed(() =>
+        visibleModels.value.map((model, index) => ({
+            model,
+            index,
+            current: isCurrent(model),
+            level: savedLevel(model),
+            shortcut: shortcutFor(index),
+        }))
+    );
 
     function shortcutFor(index: number) {
         if (index > 8) return null;
@@ -164,26 +162,96 @@
             : shortcut;
     }
 
+    function clearPreview() {
+        draftLevel.value = undefined;
+        draftSpeed.value = undefined;
+        previewPosition.value = undefined;
+    }
+
+    function preview(level?: SelectableReasoningLevel, speed?: ModelSpeedMode, anchor?: number) {
+        draftLevel.value = level;
+        draftSpeed.value = speed;
+        if (!level && !speed) return clearPreview();
+        const bounds = pickerRef.value?.getBoundingClientRect();
+        const row = highlightedRow()?.getBoundingClientRect();
+        if (!row || !bounds) return;
+        const levels = highlightedModel.value?.reasoningLevels ?? [];
+        const fraction = level && levels.length ? (levels.indexOf(level) + 1) / levels.length : 0.5;
+        const center = (anchor ?? row.left + row.width * fraction) - bounds.left;
+        const inset = speed ? 86 : 58;
+        previewPosition.value = {
+            left: `${Math.max(inset, Math.min(bounds.width - inset, center))}px`,
+            top: `${Math.max(34, row.top - bounds.top - 8)}px`,
+        };
+    }
+
     async function handleSelect(
         model: ModelDropdownItem,
-        level = levelForModel(model),
-        close = true
+        level = savedLevel(model),
+        close = true,
+        speed?: ModelSpeedMode
     ) {
         if (selecting.value) return;
         selecting.value = true;
+        const selectedSpeed = model.speedModes?.includes('fast')
+            ? (speed ?? savedSpeed(model))
+            : props.data?.speedMode === 'fast'
+              ? 'standard'
+              : undefined;
         try {
             if (!props.onModelSelect) throw new Error('Model selection callback is unavailable');
-            if (!close) {
-                await props.onModelSelect(model.id, level, false);
-            } else if (level === undefined) {
-                await props.onModelSelect(model.id);
-            } else {
-                await props.onModelSelect(model.id, level);
-            }
+            if (selectedSpeed !== undefined)
+                await props.onModelSelect(model.id, level, close, selectedSpeed);
+            else if (!close) await props.onModelSelect(model.id, level, false);
+            else if (level !== undefined) await props.onModelSelect(model.id, level);
+            else await props.onModelSelect(model.id);
+            clearPreview();
             if (close) emit('close');
         } catch (error) {
             alert.error(t('popup.modelDropdown.actionFailed'));
             log.error('[SearchView] Failed to select model:', error);
+        } finally {
+            selecting.value = false;
+        }
+    }
+
+    function toggleSpeedMode() {
+        const model = speedTarget.value;
+        if (!model || !supportsFast.value) return;
+        void handleSelect(
+            model,
+            model === highlightedModel.value ? draftLevel.value : undefined,
+            false,
+            speedMode.value === 'fast' ? 'standard' : 'fast'
+        );
+    }
+
+    async function toggleFavorite(id: number) {
+        if (!props.onFavoritesChange || savingFavorites.value) return;
+        const updated = new Set(favoriteIds.value);
+        if (updated.has(id)) updated.delete(id);
+        else updated.add(id);
+        savingFavorites.value = true;
+        try {
+            await props.onFavoritesChange([...updated]);
+            if (selectedProviderId.value === 'favorites' && !updated.has(id))
+                searchInputRef.value?.focus();
+        } catch (error) {
+            alert.error(t('popup.modelDropdown.actionFailed'));
+            log.error('[SearchView] Failed to save favorites:', error);
+        } finally {
+            savingFavorites.value = false;
+        }
+    }
+
+    async function handlePermissionModeChange(mode: ToolPermissionMode) {
+        if (!props.onPermissionModeSelect || selecting.value) return;
+        selecting.value = true;
+        try {
+            await props.onPermissionModeSelect(mode);
+        } catch (error) {
+            alert.error(t('popup.modelDropdown.actionFailed'));
+            log.error('[SearchView] Failed to change session permission mode:', error);
         } finally {
             selecting.value = false;
         }
@@ -201,7 +269,7 @@
 
     async function handleSearchInput(query: string) {
         localSearchQuery.value = query;
-        highlightedIndex.value = 0;
+        navigationMode.value = query ? 'keyboard' : 'pointer';
         try {
             await props.onSearchQueryChange?.(query);
         } catch (error) {
@@ -211,217 +279,190 @@
         }
     }
 
-    function setSortKey(key: ModelDropdownSortKey) {
-        sortKey.value = key;
+    function setProviderFilter(provider: number | 'favorites') {
+        selectedProviderId.value = provider;
+        if (hasFilter.value) void handleSearchInput('');
     }
 
-    function toggleSortDirection() {
-        if (!sortKey.value) return;
-        sortAscending.value = !sortAscending.value;
-    }
-
-    function setProviderFilter(providerId: number | null) {
-        selectedProviderId.value = providerId;
-        reasoningDraftIndex.value = null;
-        resetHighlight();
-        void scrollToHighlighted();
+    function showMoreModels(event: MouseEvent) {
+        showAllModels.value = true;
+        if (event.detail === 0) {
+            highlight(collapsedCount, 'keyboard');
+            void scrollToHighlighted(true);
+        }
     }
 
     function handleProviderNavigation(event: KeyboardEvent) {
         const nav = providerNavRef.value;
         if (!nav) return;
         const buttons = [...nav.querySelectorAll<HTMLButtonElement>('[data-provider-index]')];
-        const activeButton = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
-            '[data-provider-index]'
-        );
-        if (!activeButton || !buttons.length) return;
-        const activeIndex = buttons.indexOf(activeButton);
-        const nextIndex =
+        const active = buttons.indexOf(event.target as HTMLButtonElement);
+        if (active < 0) return;
+        if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            searchInputRef.value?.focus();
+            return;
+        }
+        const index =
             event.key === 'ArrowDown'
-                ? (activeIndex + 1) % buttons.length
+                ? (active + 1) % buttons.length
                 : event.key === 'ArrowUp'
-                  ? (activeIndex - 1 + buttons.length) % buttons.length
+                  ? (active + buttons.length - 1) % buttons.length
                   : event.key === 'Home'
                     ? 0
                     : event.key === 'End'
                       ? buttons.length - 1
-                      : activeIndex;
-        if (nextIndex === activeIndex) return;
-
+                      : active;
+        if (index === active) return;
         event.preventDefault();
+        const button = buttons[index]!;
+        button.click();
+        button.focus();
         navigationMode.value = 'keyboard';
-        const nextButton = buttons[nextIndex];
-        const providerIndex = nextButton?.dataset.providerIndex;
-        if (!nextButton || providerIndex === undefined) return;
-        setProviderFilter(providerIndex === 'all' ? null : Number(providerIndex));
-        void nextTick(() => nextButton.focus());
     }
 
-    async function scrollToHighlighted(moveFocus = false) {
-        await nextTick();
-        if (disposed || !highlightedModel.value) return;
-        const row = modelListRef.value?.querySelector<HTMLElement>(
-            `[data-model-id="${highlightedModel.value.id}"]`
+    function highlightedRow() {
+        return modelListRef.value?.querySelector<HTMLElement>(
+            `[data-model-id="${highlightedModel.value?.id}"]`
         );
-        if (moveFocus) row?.focus({ preventScroll: true });
-        row?.scrollIntoView({ block: 'nearest' });
     }
 
-    function focusDepth() {
-        pickerRef.value
-            ?.querySelector<HTMLElement>('[data-reasoning-slider] [role="slider"]')
-            ?.focus({ preventScroll: true });
+    async function scrollToHighlighted(focus = false) {
+        await nextTick();
+        const row = highlightedRow();
+        if (!row) return;
+        if (focus)
+            (row.querySelector<HTMLElement>('[role="slider"]') ?? row).focus({
+                preventScroll: true,
+            });
+        row.scrollIntoView?.({ block: 'nearest' });
     }
 
-    function updateReasoningDraft(value: number[] | undefined) {
-        if (value?.[0] !== undefined) reasoningDraftIndex.value = value[0];
+    function highlight(index: number, source: 'keyboard' | 'pointer') {
+        if (index !== highlightedIndex.value || source !== navigationMode.value) clearPreview();
+        navigationMode.value = source;
+        highlightedIndex.value = index;
+        if (index >= collapsedCount) showAllModels.value = true;
     }
 
-    function commitReasoningLevel(index = visibleLevelIndex.value) {
-        const model = highlightedModel.value;
-        const level = reasoningLevels.value[index];
-        if (!model || !level) return;
-        reasoningDraftIndex.value = null;
-        keyboardSliderInteraction.value = false;
-        void handleSelect(model, level);
+    function resetHighlight() {
+        clearPreview();
+        showAllModels.value = false;
+        highlightedIndex.value = hasFilter.value
+            ? 0
+            : Math.max(0, models.value.findIndex(isCurrent));
+        void scrollToHighlighted();
     }
 
-    function commitEffortLevel(level: SelectableReasoningLevel) {
-        const index = reasoningLevels.value.indexOf(level);
-        if (index >= 0) commitReasoningLevel(index);
-    }
-
-    function handleSliderKeyDownCapture(event: KeyboardEvent) {
-        if (
-            [
-                'ArrowDown',
-                'ArrowLeft',
-                'ArrowRight',
-                'ArrowUp',
-                'End',
-                'Home',
-                'PageDown',
-                'PageUp',
-            ].includes(event.key)
+    function handleKeyDownCapture(event: KeyboardEvent) {
+        if (event.isComposing || event.keyCode === 229 || !(event.target instanceof Element))
+            return;
+        if (!event.target.closest('[data-effort-slider]')) return;
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.stopPropagation();
+            handleKeyDown(event);
+        } else if (
+            ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageDown', 'PageUp'].includes(event.key)
         ) {
-            keyboardSliderInteraction.value = true;
-            navigationMode.value = 'keyboard';
-        }
-    }
-
-    function handleSliderValueCommit(value: number[]) {
-        if (keyboardSliderInteraction.value) return;
-        pointerSliderCommitted = true;
-        commitReasoningLevel(value[0]);
-    }
-
-    function handleSliderPointerDown() {
-        keyboardSliderInteraction.value = false;
-        pointerSliderCommitted = false;
-        navigationMode.value = 'pointer';
-    }
-
-    function handleSliderPointerUp() {
-        if (keyboardSliderInteraction.value) return;
-        void nextTick(() => {
-            if (!pointerSliderCommitted) commitReasoningLevel();
-            pointerSliderCommitted = false;
-        });
-    }
-
-    function handleSliderFocusOut(event: FocusEvent) {
-        const slider = event.currentTarget as HTMLElement;
-        if (slider.contains(event.relatedTarget as Node | null)) return;
-        if (keyboardSliderInteraction.value && reasoningDraftIndex.value !== null) {
-            commitReasoningLevel();
+            const row = event.target.closest<HTMLElement>('[data-model-index]');
+            if (row) highlight(Number(row.dataset.modelIndex), 'keyboard');
         }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
         if (event.isComposing || event.keyCode === 229) return;
+        const target = event.target instanceof Element ? event.target : document.activeElement;
+        if (target?.closest('[data-permission-mode-options]')) return;
         if (event.key === 'Escape' || matchShortcut(props.data?.toggleShortcut, event)) {
             event.preventDefault();
             emit('close');
             return;
         }
-        if (selecting.value || (event.repeat && event.key === 'Enter')) return;
-        const target = event.target instanceof Element ? event.target : document.activeElement;
-        if (target?.closest('[data-provider-nav]') || target?.closest('[data-sort-trigger]'))
+        if (
+            selecting.value ||
+            target?.closest(
+                '[data-provider-nav], [data-permission-mode-trigger], [data-show-more], [data-favorite-model], [data-speed-toggle], [data-settings-action]'
+            )
+        )
             return;
-        const selectedDepth = target?.closest<HTMLElement>('[data-reasoning-level]')?.dataset
-            .reasoningLevel as SelectableReasoningLevel | undefined;
-        if (selectedDepth) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                commitEffortLevel(selectedDepth);
-            }
-            return;
-        }
-        if (target?.closest('[data-reasoning-slider]')) {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                commitReasoningLevel();
-            }
-            return;
-        }
-        const shortcutIndex = models.value.findIndex((_, index) =>
-            matchShortcut(shortcutFor(index), event)
-        );
-        if (shortcutIndex !== -1) {
+        const shortcut = rows.value.find((row) => matchShortcut(row.shortcut, event));
+        if (shortcut) {
             event.preventDefault();
-            if (!event.repeat) void handleSelect(models.value[shortcutIndex]!);
+            if (!event.repeat)
+                void handleSelect(
+                    shortcut.model,
+                    shortcut.index === highlightedIndex.value ? draftLevel.value : undefined
+                );
             return;
         }
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        const row = target?.closest<HTMLElement>('[data-model-index]');
+        const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            navigationMode.value = 'keyboard';
-            const delta = event.key === 'ArrowDown' ? 1 : -1;
-            highlightedIndex.value = Math.max(
-                0,
-                Math.min(highlightedIndex.value + delta, models.value.length - 1)
-            );
-            void scrollToHighlighted(Boolean(target?.closest('[data-model-id]')));
+            if (!models.value.length) return;
+            const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+            highlight(Math.min(models.value.length - 1, Math.max(0, next)), 'keyboard');
+            void scrollToHighlighted(Boolean(row));
+        } else if (row && event.key.toLowerCase() === 'f') {
+            event.preventDefault();
+            highlight(index, 'keyboard');
+            if (!event.repeat) toggleSpeedMode();
+        } else if (event.key === 'Enter' || (row && event.key === ' ')) {
+            event.preventDefault();
+            const model = models.value[index];
+            if (model && !event.repeat)
+                void handleSelect(
+                    model,
+                    index === highlightedIndex.value ? draftLevel.value : undefined
+                );
         } else if (
+            !row &&
             event.key === 'ArrowRight' &&
-            reasoningLevels.value.length &&
             (!(target instanceof HTMLInputElement) || target.selectionStart === target.value.length)
         ) {
             event.preventDefault();
-            focusDepth();
-        } else if (event.key === 'ArrowLeft' && target?.closest('[data-model-id]')) {
+            void scrollToHighlighted(true);
+        } else if (event.key === 'ArrowLeft' && row && !row.hasAttribute('data-effort-slider')) {
             event.preventDefault();
             searchInputRef.value?.focus();
-        } else if (event.key === 'Enter' && highlightedModel.value) {
-            event.preventDefault();
-            void handleSelect(highlightedModel.value);
         }
     }
 
-    function resetHighlight() {
-        const current = models.value.findIndex(isCurrent);
-        highlightedIndex.value = Math.max(current, 0);
-    }
     function handleOverlayShown() {
         resetHighlight();
         searchInputRef.value?.focus();
-        void scrollToHighlighted();
     }
-    watch(models, resetHighlight);
-    watch(highlightedModel, () => {
-        reasoningDraftIndex.value = null;
-        keyboardSliderInteraction.value = false;
-    });
+
     watch(
         () => props.data?.searchQuery,
-        (value) => {
-            if (value !== undefined) localSearchQuery.value = value;
+        (query) => {
+            localSearchQuery.value = query ?? '';
         }
     );
+    watch(
+        [models, localSearchQuery, selectedProviderId],
+        ([next, query, provider], [previous, previousQuery, previousProvider]) => {
+            if (query !== previousQuery || provider !== previousProvider) return resetHighlight();
+            const previousId = previous[highlightedIndex.value]?.id;
+            const index = next.findIndex((model) => model.id === previousId);
+            if (index < 0) resetHighlight();
+            else highlight(index, navigationMode.value);
+        }
+    );
+    watch(
+        providers,
+        (next) => {
+            if (
+                typeof selectedProviderId.value === 'number' &&
+                !next.some((provider) => provider.id === selectedProviderId.value)
+            ) {
+                selectedProviderId.value = next[0]?.id ?? null;
+            }
+        },
+        { immediate: true }
+    );
     resetHighlight();
-    onBeforeUnmount(() => {
-        disposed = true;
-    });
     defineExpose({ handleOverlayShown, handleKeyDown });
 </script>
 
@@ -434,214 +475,151 @@
             data-search-controls="true"
             role="dialog"
             :aria-label="t('popup.modelDropdown.title')"
-            class="model-dropdown-popover search-surface-elevated flex h-120 w-128 overflow-hidden text-text-primary"
+            class="model-dropdown-popover search-surface-elevated flex h-114 w-105 flex-col overflow-hidden rounded-card font-sans text-text-primary"
             :style="{
                 maxHeight: 'var(--search-overlay-max-height, 30rem)',
-                maxWidth: 'var(--search-overlay-max-width, 32rem)',
+                maxWidth: 'var(--search-overlay-max-width, 100%)',
             }"
+            @keydown.capture="handleKeyDownCapture"
             @keydown="handleKeyDown"
         >
-            <nav
-                ref="providerNavRef"
-                data-provider-nav
-                class="flex w-12 shrink-0 flex-col items-center gap-2 overflow-y-auto border-r border-border bg-surface-panel px-1.5 py-2"
-                :aria-label="t('popup.modelDropdown.providers')"
-                @keydown="handleProviderNavigation"
-            >
-                <Button
-                    variant="filter"
-                    size="icon"
-                    data-provider-index="all"
-                    :aria-label="t('popup.modelDropdown.allProviders')"
-                    :title="t('popup.modelDropdown.allProviders')"
-                    :aria-pressed="selectedProviderId === null"
-                    :disabled="selecting"
-                    @click="setProviderFilter(null)"
+            <div class="flex min-h-0 min-w-0 flex-1">
+                <nav
+                    class="flex w-13 shrink-0 flex-col items-center inset-shadow-hairline-r"
+                    data-provider-nav
+                    :aria-label="t('popup.modelDropdown.providers')"
+                    @keydown="handleProviderNavigation"
                 >
-                    <AppIcon name="grid-alt" class="size-5" />
-                </Button>
-                <Button
-                    v-for="provider in providers"
-                    :key="provider.id"
-                    variant="filter"
-                    size="icon"
-                    class="rounded-full"
-                    :data-provider-index="provider.id"
-                    :aria-label="provider.name"
-                    :title="provider.name"
-                    :aria-pressed="selectedProviderId === provider.id"
-                    :data-current="selectedProviderId === provider.id"
-                    :disabled="selecting"
-                    @click="setProviderFilter(provider.id)"
-                >
-                    <BadgedLogo :logo="provider.logo" :name="provider.name" />
-                </Button>
-            </nav>
-            <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header class="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
                     <div
-                        class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control-sm bg-surface-sunken px-3"
+                        ref="providerNavRef"
+                        class="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto"
+                        data-scroll-fade
+                        :style="providerFadeStyle"
                     >
-                        <AppIcon name="search" class="size-4 shrink-0 text-text-tertiary" />
-                        <Input
+                        <Button
+                            variant="quiet"
+                            class="relative h-13 w-10 shrink-0 rounded-none text-text-heading inset-shadow-hairline-b"
+                            data-provider-index="favorites"
+                            :aria-label="t('popup.modelDropdown.favorites')"
+                            :title="t('popup.modelDropdown.favorites')"
+                            :aria-pressed="!hasFilter && selectedProviderId === 'favorites'"
+                            @click="setProviderFilter('favorites')"
+                        >
+                            <AppIcon name="star" class="size-6 shrink-0 fill-icon" />
+                            <span
+                                v-if="!hasFilter && selectedProviderId === 'favorites'"
+                                class="absolute right-0 h-6 w-1 rounded-full bg-status-running"
+                            />
+                        </Button>
+                        <Button
+                            v-for="provider in providers"
+                            :key="provider.id"
+                            variant="quiet"
+                            class="relative h-12 w-10 shrink-0"
+                            :data-provider-index="provider.id"
+                            :aria-label="provider.name"
+                            :title="provider.name"
+                            :aria-pressed="!hasFilter && selectedProviderId === provider.id"
+                            @click="setProviderFilter(provider.id)"
+                        >
+                            <PickerLogo :name="provider.name" :logo="provider.logo" />
+                            <span
+                                v-if="!hasFilter && selectedProviderId === provider.id"
+                                class="absolute right-0 h-6 w-1 rounded-full bg-status-running"
+                            />
+                        </Button>
+                    </div>
+                    <Button
+                        variant="quiet"
+                        class="h-13 w-10 shrink-0"
+                        :aria-label="t('popup.modelDropdown.settingsCenter')"
+                        :title="t('popup.modelDropdown.settingsCenter')"
+                        @click="openSettingsFromEmptyState"
+                    >
+                        <AppIcon name="plus" class="size-6 shrink-0" />
+                    </Button>
+                </nav>
+                <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+                    <header class="popover-search-header px-0.75 py-0">
+                        <SearchField
                             ref="searchInputRef"
-                            variant="inline"
                             type="search"
+                            class="h-12 gap-1.5 rounded-none px-0 pt-3 font-sans inset-shadow-hairline-b"
+                            input-class="text-base"
+                            icon-class="size-4.5"
                             :model-value="localSearchQuery"
                             :placeholder="t('popup.modelDropdown.searchPlaceholder')"
                             :aria-label="t('popup.modelDropdown.searchPlaceholder')"
-                            role="combobox"
-                            aria-expanded="true"
-                            aria-autocomplete="list"
                             :aria-controls="listId"
-                            :aria-activedescendant="
-                                highlightedModel ? `${listId}-${highlightedModel.id}` : undefined
-                            "
-                            class="min-w-0 flex-1 text-sm text-text-primary"
                             @update:model-value="handleSearchInput"
                         />
-                    </div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
-                            <Button
-                                variant="quiet"
-                                size="icon-sm"
-                                data-sort-trigger="true"
-                                :aria-label="t('popup.modelDropdown.sortTitle')"
-                                :title="t('popup.modelDropdown.sortTitle')"
-                            >
-                                <AppIcon name="sort" class="size-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align="end"
-                            data-search-controls="true"
-                            class="min-w-44 p-1"
-                        >
-                            <DropdownMenuItem
-                                v-for="option in sortOptions"
-                                :key="option.key"
-                                :data-sort-field="option.key"
-                                class="px-2 py-1.5"
-                                @select="setSortKey(option.key)"
-                            >
-                                <AppIcon
-                                    name="check"
-                                    class="size-3.5 shrink-0"
-                                    :class="sortKey === option.key ? '' : 'invisible'"
-                                />
-                                {{ t(option.labelKey) }}
-                            </DropdownMenuItem>
-                            <div class="my-1 border-t border-border"></div>
-                            <DropdownMenuItem
-                                data-sort-direction="true"
-                                :disabled="sortKey === null"
-                                class="px-2 py-1.5"
-                                @select="toggleSortDirection"
-                            >
-                                <AppIcon
-                                    :name="sortAscending ? 'chevron-up' : 'chevron-down'"
-                                    class="size-3.5 shrink-0"
-                                />
-                                {{
-                                    t(
-                                        sortAscending
-                                            ? 'popup.modelDropdown.sort.ascending'
-                                            : 'popup.modelDropdown.sort.descending'
-                                    )
-                                }}
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </header>
-                <div class="flex min-h-0 min-w-0 flex-1">
+                    </header>
                     <div
                         :id="listId"
                         ref="modelListRef"
-                        class="custom-scrollbar-thin min-h-0 overflow-y-auto p-2"
-                        :class="
-                            models.length
-                                ? 'w-40 shrink-0 border-r border-border sm:w-64'
-                                : 'flex-1'
-                        "
-                        role="listbox"
+                        data-scroll-fade
+                        data-model-list
+                        class="popover-scrollport flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-0.75 py-3"
+                        :style="scrollFadeStyle"
+                        role="group"
                         :aria-label="t('popup.modelDropdown.title')"
+                        @scroll="previewPosition = undefined"
+                        @focusout="previewPosition = undefined"
                     >
-                        <Button
-                            v-for="(model, index) in models"
-                            :id="`${listId}-${model.id}`"
-                            :key="model.id"
-                            variant="picker"
-                            layout="bare"
-                            role="option"
-                            class="model-dropdown-row"
-                            :data-model-id="model.id"
-                            :data-highlighted="index === highlightedIndex"
-                            :aria-selected="isCurrent(model)"
-                            :tabindex="index === highlightedIndex ? 0 : -1"
-                            :title="`${model.name} · ${model.providerName}`"
+                        <ModelEffortRow
+                            v-for="row in rows"
+                            :key="row.model.id"
+                            v-bind="row"
+                            :highlighted="row.index === highlightedIndex"
+                            :favorite="favoriteIds.has(row.model.id)"
+                            :level="
+                                row.index === highlightedIndex
+                                    ? (draftLevel ?? row.level)
+                                    : row.level
+                            "
+                            :speed="
+                                row.index === highlightedIndex && draftSpeed
+                                    ? draftSpeed
+                                    : savedSpeed(row.model)
+                            "
+                            :keyboard="navigationMode === 'keyboard'"
                             :disabled="selecting"
-                            @pointermove="handlePointerMove($event, index)"
-                            @focus="highlightedIndex = index"
-                            @click="handleSelect(model)"
+                            @highlight="highlight(row.index, $event)"
+                            @preview="preview"
+                            @select="
+                                (level, close, speed) =>
+                                    handleSelect(row.model, level, close, speed)
+                            "
+                            @favorite="toggleFavorite(row.model.id)"
+                        />
+                        <Button
+                            v-if="canShowMoreModels"
+                            variant="quiet"
+                            class="h-8 w-full shrink-0 justify-start px-2.5 text-base font-normal text-text-tertiary"
+                            data-show-more
+                            :aria-controls="listId"
+                            @click="showMoreModels"
                         >
-                            <ModelLogo
-                                :model-id="model.modelId"
-                                :name="model.name"
-                                size="sm"
-                                class="hidden shrink-0 sm:block"
-                            />
-                            <span
-                                class="min-w-0 flex-1 truncate text-left"
-                                data-no-i18n="true"
-                                translate="no"
-                            >
-                                {{ model.name }}
-                            </span>
-                            <span
-                                v-if="
-                                    model.modelId === data?.activeModelId &&
-                                    model.providerId === data?.activeProviderId
-                                "
-                                :aria-label="t('common.default')"
-                                :title="t('common.default')"
-                                role="img"
-                                class="inline-flex shrink-0 items-center justify-center text-2xs text-text-secondary"
-                            >
-                                <span class="size-1.5 rounded-full bg-text-secondary sm:hidden" />
-                                <span
-                                    class="hidden rounded-badge bg-surface-sunken px-1.5 py-0.5 whitespace-nowrap sm:inline"
-                                >
-                                    {{ t('common.default') }}
-                                </span>
-                            </span>
-                            <AppIcon
-                                v-if="isCurrent(model)"
-                                name="check"
-                                class="size-3.5 shrink-0 text-text-secondary"
-                                :aria-label="t('common.current')"
-                            />
-                            <Keycap v-if="shortcutFor(index)" tone="subtle" class="shrink-0">
-                                {{ formatShortcutForDisplay(shortcutFor(index)) }}
-                            </Keycap>
+                            {{ t('popup.modelDropdown.showMore') }}
                         </Button>
                         <EmptyState
-                            v-if="models.length === 0"
-                            :title="
-                                t(
-                                    hasFilter
-                                        ? 'popup.modelDropdown.empty.noMatches'
-                                        : 'popup.modelDropdown.empty.noModels'
-                                )
+                            v-if="!rows.length"
+                            :title="emptyTitle"
+                            :icon="
+                                hasFilter
+                                    ? 'search'
+                                    : selectedProviderId === 'favorites'
+                                      ? 'star'
+                                      : 'database'
                             "
-                            :icon="hasFilter ? 'search' : 'database'"
                             size="compact"
                             class="h-full"
                         >
-                            <template v-if="!hasFilter" #actions>
+                            <template v-if="!hasFilter && !allModels.length" #actions>
                                 <Button
                                     variant="soft"
                                     size="sm"
+                                    data-settings-action
                                     @click="openSettingsFromEmptyState"
                                 >
                                     {{ t('popup.modelDropdown.settingsCenter') }}
@@ -649,113 +627,74 @@
                             </template>
                         </EmptyState>
                     </div>
-                    <aside
-                        v-if="highlightedModel"
-                        class="flex min-w-0 flex-1 flex-col justify-center gap-8 px-4 py-4"
-                    >
-                        <header class="flex min-w-0 items-center gap-2.5">
-                            <ModelLogo
-                                :model-id="highlightedModel.modelId"
-                                :name="highlightedModel.name"
-                                size="md"
-                                bordered
-                                class="shrink-0"
-                            />
-                            <div class="min-w-0">
-                                <p
-                                    class="truncate font-serif text-sm font-medium text-text-heading"
-                                    data-no-i18n="true"
-                                    translate="no"
-                                >
-                                    {{ highlightedModel.name }}
-                                </p>
-                                <p class="truncate text-xs text-text-tertiary">
-                                    {{ highlightedModel.providerName }}
-                                </p>
-                            </div>
-                        </header>
-                        <div v-if="reasoningLevels.length > 1" class="min-w-0">
-                            <div class="flex min-w-0 items-baseline justify-between gap-2">
-                                <p class="text-compact font-medium text-text-secondary">
-                                    {{ t('popup.modelDropdown.reasoning') }}
-                                </p>
-                                <p
-                                    class="truncate font-serif text-sm font-medium text-text-heading"
-                                    aria-live="polite"
-                                    data-current-reasoning-level
-                                >
-                                    {{ levelText(visibleLevel) }}
-                                </p>
-                            </div>
-                            <SliderRoot
-                                :model-value="[visibleLevelIndex]"
-                                :min="0"
-                                :max="reasoningLevels.length - 1"
-                                :step="1"
-                                :disabled="selecting"
-                                :aria-label="`${t('popup.modelDropdown.reasoning')} ${highlightedModel.name}`"
-                                data-reasoning-slider
-                                class="relative mt-4 flex h-6 w-full touch-none items-center select-none"
-                                @update:model-value="updateReasoningDraft"
-                                @value-commit="handleSliderValueCommit"
-                                @pointerdown="handleSliderPointerDown"
-                                @pointerup="handleSliderPointerUp"
-                                @focusout="handleSliderFocusOut"
-                                @keydown.capture="handleSliderKeyDownCapture"
-                            >
-                                <SliderTrack
-                                    class="relative h-1.5 w-full grow overflow-hidden rounded-full bg-surface-track"
-                                >
-                                    <SliderRange
-                                        class="absolute h-full rounded-full bg-text-heading"
-                                    />
-                                </SliderTrack>
-                                <SliderThumb
-                                    :aria-label="`${t('popup.modelDropdown.reasoning')} ${highlightedModel.name}`"
-                                    :aria-valuetext="levelText(visibleLevel)"
-                                    class="block size-4 rounded-full border border-border bg-surface-elevated shadow-control focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
-                                />
-                            </SliderRoot>
-                            <div
-                                class="mt-1 grid items-start"
-                                :style="{
-                                    gridTemplateColumns: `repeat(${reasoningLevels.length}, minmax(0, 1fr))`,
-                                }"
-                            >
-                                <Button
-                                    v-for="level in reasoningLevels"
-                                    :key="level"
-                                    variant="slider-step"
-                                    layout="bare"
-                                    :disabled="selecting"
-                                    :data-reasoning-level="level"
-                                    :aria-pressed="visibleLevel === level"
-                                    :aria-label="`${levelText(level)} ${t('popup.modelDropdown.reasoning')} ${highlightedModel.name}`"
-                                    @click="commitEffortLevel(level)"
-                                >
-                                    <span class="truncate">
-                                        {{ t(`popup.modelDropdown.level.${level}`) }}
-                                    </span>
-                                </Button>
-                            </div>
-                        </div>
-                        <div
-                            v-else-if="reasoningLevels.length === 1"
-                            class="flex min-w-0 items-center justify-between gap-2"
-                        >
-                            <p class="text-compact font-medium text-text-secondary">
-                                {{ t('popup.modelDropdown.reasoning') }}
-                            </p>
-                            <p class="truncate font-serif text-sm text-text-heading">
-                                {{ levelText(reasoningLevels[0]) }}
-                            </p>
-                        </div>
-                        <p v-else class="text-compact text-text-tertiary">
-                            {{ t('popup.modelDropdown.reasoningUnavailable') }}
-                        </p>
-                    </aside>
                 </div>
             </div>
+            <div
+                v-if="previewPosition"
+                data-current-model-settings
+                :data-effort="draftLevel"
+                aria-live="polite"
+                class="pointer-events-none absolute z-30 flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-panel bg-surface-elevated px-3 py-1.5 text-sm leading-4.5 font-medium whitespace-nowrap shadow-popover"
+                :style="previewPosition"
+            >
+                <template v-if="draftLevel">
+                    <span class="size-2 rounded-full bg-current text-effort" />
+                    <span data-current-reasoning-level>
+                        {{ t(`popup.modelDropdown.level.${draftLevel}`) }}
+                    </span>
+                </template>
+                <span
+                    v-if="draftSpeed"
+                    class="flex items-center gap-1"
+                    :class="draftSpeed === 'fast' ? 'text-status-warning' : 'text-text-secondary'"
+                >
+                    <AppIcon v-if="draftSpeed === 'fast'" name="zap" class="size-3.5 fill-icon" />
+                    {{ t(`popup.modelDropdown.speed.${draftSpeed}`) }}
+                </span>
+            </div>
+            <footer
+                class="flex h-13 shrink-0 items-center justify-between gap-3 px-3.5 inset-shadow-hairline-t"
+                data-model-picker-footer
+            >
+                <Button
+                    variant="soft"
+                    class="h-8 min-w-25 shrink-0 gap-1.5 px-3 text-sm font-normal"
+                    data-speed-toggle
+                    :aria-label="t('popup.modelDropdown.speed.fast')"
+                    aria-keyshortcuts="F"
+                    :aria-pressed="speedMode === 'fast'"
+                    :disabled="!supportsFast || selecting || !onModelSelect"
+                    @click="toggleSpeedMode"
+                >
+                    <AppIcon
+                        name="zap"
+                        class="size-3.5"
+                        :class="{ 'fill-icon text-status-warning': speedMode === 'fast' }"
+                    />
+                    {{ t(`popup.modelDropdown.speed.${speedMode}`) }}
+                </Button>
+                <PermissionModePicker
+                    inline
+                    :model-value="data?.permissionMode ?? 'ask'"
+                    :disabled="selecting || !onPermissionModeSelect"
+                    align="end"
+                    @update:model-value="handlePermissionModeChange"
+                >
+                    <template #trigger="{ disabled, icon, label }">
+                        <Button
+                            variant="quiet"
+                            class="h-8 min-w-0 gap-2 px-2.5 text-sm font-normal"
+                            data-permission-mode-trigger
+                            data-testid="model-picker-permission-mode"
+                            :disabled="disabled"
+                        >
+                            <AppIcon :name="icon" class="size-4 shrink-0" />
+                            <span class="truncate">{{ label }}</span>
+                            <AppIcon name="chevron-up" class="size-3.5 shrink-0" />
+                        </Button>
+                    </template>
+                </PermissionModePicker>
+            </footer>
         </div>
     </FocusScope>
 </template>

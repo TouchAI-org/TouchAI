@@ -44,8 +44,8 @@ describe('user has shell tool settings that are read', () => {
     it('user sees the default config when no settings are stored', () => {
         const config = parseBashToolConfig(null);
         expect(config.compactOutput).toBe(true);
-        expect(config.approvalMode).toBe('high_risk');
         expect(config.timeoutMs).toBe(DEFAULT_BASH_TOOL_CONFIG.timeoutMs);
+        expect(config).not.toHaveProperty('approvalMode');
     });
 
     it('user sees the no-timeout sentinel kept instead of the default', () => {
@@ -63,9 +63,10 @@ describe('user has shell tool settings that are read', () => {
         expect(config.compactOutput).toBe(false);
     });
 
-    it('user gets output compaction when the stored settings omit it', () => {
+    it('user ignores a legacy approval setting when the stored settings omit functional options', () => {
         const config = parseBashToolConfig(JSON.stringify({ approvalMode: 'always' }));
         expect(config.compactOutput).toBe(true);
+        expect(config).not.toHaveProperty('approvalMode');
     });
 
     it('user sees defaults restored from unreadable stored settings', () => {

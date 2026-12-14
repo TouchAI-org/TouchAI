@@ -1,5 +1,7 @@
 import type { AiToolCall, AiToolDefinition } from '@touchai/models/contracts';
 
+import type { ToolPermissionMode } from '@/config/permissions';
+
 import type { ToolEventBuiltInConversationSemantic } from './events';
 import type { ToolModelReference, ToolResultDetails, ToolTaskContext } from './host';
 
@@ -35,6 +37,7 @@ export interface ToolApproval {
 
 export interface ToolInvocationScope {
     iteration: number;
+    permissionMode?: ToolPermissionMode;
     restriction?: 'skill_context_limit';
     signal?: AbortSignal;
     requestedTimeoutMs?: number;

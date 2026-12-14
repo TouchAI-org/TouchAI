@@ -38,9 +38,10 @@ export const Pickers: StoryObj = {
             const modelQuery = ref('');
             const sessionQuery = ref('');
             const models = Array.from({ length: 24 }, (_, index) => ({
-                ...previewModelItems[index % previewModelItems.length]!,
+                ...previewModelItems[0]!,
                 id: index + 1,
-                name: `${previewModelItems[index % previewModelItems.length]!.name} ${index + 1}`,
+                modelId: `claude-test-${index + 1}`,
+                name: `Claude Test ${index + 1}`,
             }));
             const sessions: SessionHistoryData['sessions'] = Array.from(
                 { length: 24 },
@@ -54,6 +55,8 @@ export const Pickers: StoryObj = {
                     last_message_preview: 'Settings review',
                     model: '',
                     provider_id: null,
+                    permission_mode: null,
+                    speed_mode: 'standard',
                     message_count: 1,
                     status_badge_dismissed_turn_id: null,
                     pending_terminal_status: null,
@@ -63,6 +66,8 @@ export const Pickers: StoryObj = {
                 })
             );
             const modelData = computed<ModelDropdownData>(() => ({
+                permissionMode: 'ask',
+                speedMode: 'standard',
                 activeModelId: models[0]!.modelId,
                 activeProviderId: models[0]!.providerId,
                 selectedModelId: models[0]!.modelId,

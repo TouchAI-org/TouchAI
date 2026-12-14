@@ -8,7 +8,7 @@ import type {
     AgentTerminal,
 } from '@touchai/agent-core/contracts';
 import type { AiRequestOptions, AiStreamChunk } from '@touchai/models/contracts';
-import { AiError, AiErrorCode } from '@touchai/models/contracts';
+import { AiError, AiErrorCode, isModelSpeedMode } from '@touchai/models/contracts';
 
 import type { AgentMessageAdapter } from '@/adapters/agent/messages';
 import { createAgentMessageAdapter } from '@/adapters/agent/messages';
@@ -17,6 +17,7 @@ import type { CorePersistenceAdapter } from '@/adapters/agent/persistence';
 import { createCorePersistenceAdapter } from '@/adapters/agent/persistence';
 import { createCoreToolsAdapter } from '@/adapters/agent/tools';
 import type { PrivacyApi } from '@/app/api/privacy';
+import { isToolPermissionMode, type ToolPermissionMode } from '@/config/permissions';
 import type { PersistenceProjector } from '@/modules/agent';
 import { cloneTaskValue } from '@/modules/agent';
 import {
@@ -76,6 +77,7 @@ export interface MainTaskObservations {
 }
 
 export interface MainAgentWorkflowOptions {
+    resolveDefaultPermissionMode?(): Promise<ToolPermissionMode>;
     privacy?: PrivacyApi;
     models: {
         start(
@@ -116,7 +118,9 @@ export interface MainAgentWorkflowOptions {
 
 interface TaskResources {
     imageInput?: Pick<StartSessionTaskOptions, 'prompt' | 'image' | 'attachments'>;
+    permissionMode: ToolPermissionMode;
     reasoningLevel?: AiRequestOptions['reasoningLevel'];
+    speedMode: NonNullable<AiRequestOptions['speedMode']>;
     userMessageId?: string;
     initialUserContent?: import('@/adapters/models/input').DesktopModelMessage['content'];
     initialUserSourceId?: number;
@@ -279,10 +283,26 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                 const stagedRequest = request.requestKey
                     ? staged.get(request.requestKey)
                     : undefined;
-                options = stagedRequest?.options;
+                const stagedOptions = stagedRequest?.options;
                 pendingDelivery = stagedRequest?.pendingDelivery;
                 resolveInitialUserMessage = stagedRequest?.resolveInitialUserMessage;
-                if (!options || record) throw new Error('AGENT_REQUEST_NOT_FOUND');
+                if (!stagedOptions || record) throw new Error('AGENT_REQUEST_NOT_FOUND');
+                const permissionMode = isToolPermissionMode(stagedOptions.permissionMode)
+                    ? stagedOptions.permissionMode
+                    : await awaitAbortable(
+                          () =>
+                              input.resolveDefaultPermissionMode?.() ??
+                              Promise.resolve('ask' as const),
+                          scope.signal
+                      );
+                const preparedOptions = {
+                    ...stagedOptions,
+                    permissionMode,
+                    speedMode: isModelSpeedMode(stagedOptions.speedMode)
+                        ? stagedOptions.speedMode
+                        : 'standard',
+                };
+                options = preparedOptions;
                 staged.delete(request.requestKey!);
                 outputs.set(
                     scope.taskId,
@@ -290,13 +310,16 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                         {
                             taskId: scope.taskId,
                             signal: scope.signal,
-                            executionMode: options.executionMode ?? 'foreground',
-                            attachmentCount: options.attachments?.length ?? 0,
+                            executionMode: preparedOptions.executionMode ?? 'foreground',
+                            attachmentCount: preparedOptions.attachments?.length ?? 0,
                         },
                         (key) => identity(scope.taskId, key)
                     )
                 );
-                const selected = { providerId: options.providerId, modelId: options.modelId };
+                const selected = {
+                    providerId: options.providerId,
+                    modelId: options.modelId,
+                };
                 try {
                     reference = await awaitAbortable(
                         () => bindings.start(scope.taskId, selected),
@@ -439,6 +462,8 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                 name: configured.summary.modelName,
                                 provider_name: configured.summary.providerName,
                             },
+                            permissionMode: options.permissionMode ?? 'ask',
+                            speedMode: options.speedMode,
                             sessionId: options.sessionId ?? null,
                             taskId: scope.taskId,
                             executionMode: options.executionMode ?? 'foreground',
@@ -473,7 +498,9 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                                       },
                                   }
                                 : {}),
+                            permissionMode: options.permissionMode ?? 'ask',
                             reasoningLevel: options.reasoningLevel,
+                            speedMode: options.speedMode ?? 'standard',
                             userMessageId: options.userMessageId,
                             initialUserContent: [...desktopMessages]
                                 .reverse()
@@ -503,7 +530,12 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
                     scope.modelSwitchCount
                 );
                 record.modelKey = modelKey;
-                return { ...prepared, messages, reasoningLevel: record.reasoningLevel };
+                return {
+                    ...prepared,
+                    messages,
+                    reasoningLevel: record.reasoningLevel,
+                    speedMode: record.speedMode,
+                };
             } catch (error) {
                 settleInitialUserMessage();
                 lease.release();
@@ -591,6 +623,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
         record.signal.throwIfAborted();
         const tools = createCoreToolsAdapter({
             snapshot,
+            permissionMode: record.permissionMode,
             model: currentModel,
             messages: record.messages,
             historyTarget: (key) => {
@@ -620,6 +653,7 @@ export function createMainAgentWorkflow(input: MainAgentWorkflowOptions) {
             supportsTools: configured.capabilities.supportsTools,
             supportsReasoning: configured.capabilities.supportsReasoning,
             reasoningOptions: structuredClone(configured.capabilities.reasoningOptions),
+            speedModes: structuredClone(configured.capabilities.speedModes),
             preserveReasoningCache: configured.capabilities.preserveReasoningCache,
         };
         return {

@@ -5,7 +5,6 @@ import {
 } from '@/modules/tools/public';
 
 export type {
-    BashApprovalMode,
     BashToolConfig,
     BrowserAutomationMode,
     BrowserAutomationToolConfig,

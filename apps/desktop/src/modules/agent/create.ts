@@ -333,7 +333,7 @@ export function createAgentSessions(input: AgentSessionHost) {
             void releasePins?.().catch(report);
             releasePins = null;
         };
-        let history: Awaited<ReturnType<typeof loadHistory>>;
+        let session: Awaited<ReturnType<typeof loadHistory>> | undefined;
         try {
             releaseStorage = (await input.storage?.acquire(storagePaths)) ?? null;
             signal.throwIfAborted();
@@ -348,10 +348,12 @@ export function createAgentSessions(input: AgentSessionHost) {
                 throw cause;
             }
             try {
-                history =
-                    options.sessionId === undefined
-                        ? []
-                        : await awaitAbortable(() => loadHistory(options.sessionId!), signal);
+                const sessionId = options.sessionId;
+                if (sessionId !== undefined) {
+                    session = await awaitAbortable(() => loadHistory(sessionId), signal);
+                    options.permissionMode ??= session.permissionMode ?? undefined;
+                    options.speedMode ??= session.speedMode;
+                }
                 signal.throwIfAborted();
             } catch (cause) {
                 if (signal.aborted)
@@ -475,7 +477,7 @@ export function createAgentSessions(input: AgentSessionHost) {
         void task.completion.catch(() => undefined);
         try {
             projection.bootstrap(
-                history,
+                session?.history ?? [],
                 started.prompt ?? options.prompt,
                 options.attachments,
                 options.inputSnapshot,

@@ -55,6 +55,8 @@ export const sessions = sqliteTable(
         session_id: text('session_id').notNull().unique(),
         title: text('title').notNull(),
         model: text('model').notNull(),
+        permission_mode: text('permission_mode'),
+        speed_mode: text('speed_mode').notNull().default('standard'),
         provider_id: integer('provider_id').references(() => providers.id, {
             onDelete: 'set null',
         }),

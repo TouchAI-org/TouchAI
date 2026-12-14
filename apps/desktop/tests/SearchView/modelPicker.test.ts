@@ -9,12 +9,14 @@ const alertError = vi.hoisted(() => vi.fn());
 vi.mock('@/composables/useAlert', () => ({ useAlert: () => ({ error: alertError }) }));
 
 const data = {
+    permissionMode: 'ask',
     activeModelId: 'gpt-6',
     activeProviderId: 1,
     selectedModelId: '',
     selectedProviderId: null,
     searchQuery: '',
     toggleShortcut: 'Mod+M',
+    speedMode: 'standard',
     reasoningLevel: 'high',
     models: [
         {
@@ -25,6 +27,7 @@ const data = {
             providerName: 'OpenAI',
             providerDriver: 'openai',
             providerLogo: 'openai.png',
+            speedModes: ['standard', 'fast'],
             reasoning: 1,
             reasoningLevels: ['low', 'medium', 'high', 'max'],
             tool_call: 1,
@@ -62,29 +65,35 @@ const data = {
             open_weights: 0,
         },
     ],
-} as ModelDropdownData;
+} satisfies ModelDropdownData;
 
 const wrappers: ReturnType<typeof mount>[] = [];
 
-async function openSortMenu(wrapper: ReturnType<typeof mount>) {
-    await wrapper.get('[data-sort-trigger]').trigger('click');
-    await flushPromises();
-}
-
-async function clickSortItem(wrapper: ReturnType<typeof mount>, selector: string) {
-    const item = document.querySelector<HTMLElement>(selector);
-    if (!item) throw new Error(`sort item missing: ${selector}`);
-    item.click();
-    await flushPromises();
-    expect(wrapper.find('[data-sort-trigger]').attributes('aria-expanded')).toBe('false');
-}
-function renderPicker(onModelSelect = vi.fn().mockResolvedValue(undefined)) {
+function renderPicker(
+    onModelSelect = vi.fn().mockResolvedValue(undefined),
+    pickerData: ModelDropdownData = data,
+    onPermissionModeSelect = vi.fn().mockResolvedValue(undefined)
+) {
     const wrapper = mount(ModelDropdownPopup, {
         attachTo: document.body,
-        props: { data, onModelSelect },
+        props: { data: pickerData, onModelSelect, onPermissionModeSelect },
     });
     wrappers.push(wrapper);
-    return { wrapper, onModelSelect };
+    return { wrapper, onModelSelect, onPermissionModeSelect };
+}
+
+function mockRowBounds(element: Element, width = 100) {
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        width,
+        height: 32,
+        top: 0,
+        right: width,
+        bottom: 32,
+        left: 0,
+        toJSON: () => ({}),
+    } as DOMRect);
 }
 
 beforeEach(() => {
@@ -94,44 +103,178 @@ beforeEach(() => {
 });
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
-describe('given models from two providers and different reasoning capabilities', () => {
-    it('user arrows from a focused model and activates the newly highlighted model with Space', async () => {
+describe('given models with different reasoning and speed capabilities', () => {
+    it('user clicks an effort position on a model row and selects both together', async () => {
         const { wrapper, onModelSelect } = renderPicker();
-        (wrapper.get('[data-model-id="10"]').element as HTMLElement).focus();
-        await wrapper.get('[data-model-id="10"]').trigger('keydown', { key: 'ArrowDown' });
+        await wrapper.get('[data-provider-index="2"]').trigger('click');
+        const row = wrapper.get('[data-model-id="20"]');
+        mockRowBounds(row.element);
+
+        await row.trigger('click', { clientX: 10 });
         await flushPromises();
-        expect(document.activeElement?.getAttribute('data-model-id')).toBe('20');
-        // Native Space activation clicks the focused button.
-        (document.activeElement as HTMLElement).click();
-        await flushPromises();
-        expect(onModelSelect).toHaveBeenCalledWith(20, 'high');
+
+        expect(onModelSelect).toHaveBeenCalledWith(20, 'low');
+        expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
-    it('user arrows in the filter and keeps typing focus while the active option changes', async () => {
-        const { wrapper } = renderPicker();
-        (wrapper.get('input').element as HTMLElement).focus();
-        await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
-        await flushPromises();
-        expect(document.activeElement).toBe(wrapper.get('input').element);
-        expect(wrapper.get('input').attributes('aria-activedescendant')).toBe(
-            wrapper.get('[data-model-id="20"]').attributes('id')
-        );
-    });
-
-    it('user switches providers and sees only that provider’s models', async () => {
+    it('user sees the active effort on each slider and can select a model without one', async () => {
         const { wrapper } = renderPicker();
 
-        expect(wrapper.get('nav').findAll('button')).toHaveLength(3);
-        await wrapper.get('button[aria-label="Anthropic"]').trigger('click');
-        expect(wrapper.findAll('[data-model-id]')).toHaveLength(2);
-        expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
+        expect(
+            wrapper.get('[data-model-id="10"] [role="slider"]').attributes('aria-valuetext')
+        ).toBe('High');
+        await wrapper.get('[data-provider-index="2"]').trigger('click');
+        expect(wrapper.get('[data-model-id="30"][role="option"]').text()).toContain('Plain model');
+        expect(wrapper.get('[data-speed-toggle]').attributes('disabled')).toBeDefined();
     });
 
-    it('user changes providers with arrow keys and keeps the provider selection focused', async () => {
+    it('user changes effort with arrow keys and selects without a pointer', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const search = wrapper.get('input');
+        await search.setValue('sonnet');
+        await search.trigger('keydown', { key: 'ArrowRight' });
+        const slider = wrapper.get('[data-model-id="20"] [role="slider"]');
+
+        expect(document.activeElement).toBe(slider.element);
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        expect(slider.attributes('aria-valuetext')).toBe('Low');
+        expect(onModelSelect).not.toHaveBeenCalled();
+
+        await slider.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+
+        expect(onModelSelect).toHaveBeenCalledWith(20, 'low');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user toggles Fast with the lightning control and applies it to the highlighted model', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const toggle = wrapper.get('[data-speed-toggle]');
+
+        expect(toggle.attributes('aria-pressed')).toBe('false');
+        await toggle.trigger('click');
+        await flushPromises();
+
+        expect(onModelSelect).toHaveBeenCalledWith(10, 'high', false, 'fast');
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('user passes other models on the way to the footer then toggles only the selected model', async () => {
+        const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
+            ...data,
+            speedMode: 'fast',
+            models: data.models.map((model) => ({
+                ...model,
+                providerId: 1,
+                speedModes: model.id === 30 ? ['standard'] : ['standard', 'fast'],
+            })),
+        });
+        await wrapper.get('[data-model-id="20"]').trigger('pointermove');
+        expect(wrapper.findAll('[data-fast]')).toHaveLength(1);
+        await wrapper.get('[data-model-id="30"]').trigger('pointermove');
+        await wrapper.get('[data-speed-toggle]').trigger('click');
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'high', false, 'standard');
+    });
+
+    it('user toggles Fast off with F and returns to Standard', async () => {
+        const { wrapper, onModelSelect } = renderPicker(vi.fn().mockResolvedValue(undefined), {
+            ...data,
+            speedMode: 'fast',
+        });
+
+        await wrapper.get('[data-model-id="10"] [role="slider"]').trigger('keydown', { key: 'f' });
+        await flushPromises();
+
+        expect(onModelSelect).toHaveBeenCalledWith(10, 'high', false, 'standard');
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('user drags from the name diagonally and applies effort and Fast together on release', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const row = wrapper.get('[data-model-id="10"]');
+        mockRowBounds(row.element);
+        await row.trigger('pointerdown', { clientX: 15, clientY: 16, button: 0 });
+        await row.trigger('pointermove', { clientX: 50, clientY: -30 });
+        expect(wrapper.get('[data-current-model-settings]').text()).toContain('Max');
+        expect(wrapper.get('[data-current-model-settings]').text()).toContain('Fast');
+        expect(onModelSelect).not.toHaveBeenCalled();
+        await row.trigger('pointerup', { clientX: 50, clientY: -30 });
+        await flushPromises();
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'max', false, 'fast');
+        expect(wrapper.find('[data-current-model-settings]').exists()).toBe(false);
+    });
+
+    it('user flicks down anywhere on a Fast row then keeps the same effort at Standard', async () => {
+        const { wrapper, onModelSelect } = renderPicker(vi.fn(), { ...data, speedMode: 'fast' });
+        const row = wrapper.get('[data-model-id="10"]');
+        mockRowBounds(row.element);
+        await row.trigger('pointerdown', { clientX: 10, clientY: 10, button: 0 });
+        await row.trigger('pointermove', { clientX: 10, clientY: 50 });
+        await row.trigger('pointerup', { clientX: 10, clientY: 50 });
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'high', false, 'standard');
+    });
+
+    it('user cancels a drag then sees the saved effort without making a selection', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const row = wrapper.get('[data-model-id="10"]');
+        mockRowBounds(row.element);
+        await row.trigger('pointerdown', { clientX: 60, clientY: 16, button: 0 });
+        await row.trigger('pointermove', { clientX: 5, clientY: 16 });
+        expect(row.get('[role="slider"]').attributes('aria-valuetext')).toBe('Low');
+        await row.trigger('pointercancel');
+        expect(row.get('[role="slider"]').attributes('aria-valuetext')).toBe('High');
+        expect(onModelSelect).not.toHaveBeenCalled();
+    });
+
+    it('user stars a model and finds it in Favorites without changing the session model', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const save = vi.fn();
+        await wrapper.setProps({ onFavoritesChange: save });
+        await wrapper.get('[data-favorite-model="10"]').trigger('click');
+        expect(save).toHaveBeenCalledWith([10]);
+        await wrapper.setProps({ data: { ...data, favoriteModelIds: [10] } });
+        await wrapper.get('[data-provider-index="favorites"]').trigger('click');
+        expect(wrapper.get('[data-model-id="10"]').text()).toContain('GPT-6');
+        expect(wrapper.get('[data-favorite-model="10"]').attributes('aria-pressed')).toBe('true');
+        expect(onModelSelect).not.toHaveBeenCalled();
+    });
+
+    it('user changes the session permission from the model picker footer', async () => {
+        const { wrapper, onPermissionModeSelect } = renderPicker();
+
+        await wrapper.get('[data-testid="model-picker-permission-mode"]').trigger('click');
+        await flushPromises();
+        document.querySelector<HTMLElement>('[data-permission-mode="full-access"]')?.click();
+        await flushPromises();
+
+        expect(onPermissionModeSelect).toHaveBeenCalledWith('full-access');
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('user keeps the picker open when model selection fails and can retry', async () => {
+        const onModelSelect = vi
+            .fn()
+            .mockRejectedValueOnce(new Error('Model unavailable'))
+            .mockResolvedValue(undefined);
+        const { wrapper } = renderPicker(onModelSelect);
+
+        await wrapper.get('[data-provider-index="2"]').trigger('click');
+        await wrapper.get('[data-model-id="30"][role="option"]').trigger('click');
+        await flushPromises();
+        expect(alertError).toHaveBeenCalledWith('Could not complete. Please try again.');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(wrapper.emitted('close')).toBeUndefined();
+
+        await wrapper.get('[data-model-id="30"][role="option"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user filters providers with arrow keys and keeps the active model in the list', async () => {
         const { wrapper } = renderPicker();
         const firstProvider = wrapper.get('[data-provider-index="1"]');
-        (firstProvider.element as HTMLElement).focus();
 
+        (firstProvider.element as HTMLElement).focus();
         await firstProvider.trigger('keydown', { key: 'ArrowDown' });
         await flushPromises();
 
@@ -140,124 +283,26 @@ describe('given models from two providers and different reasoning capabilities',
         expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
     });
 
-    it('user sorts the visible models by name, vendor, or provider and reverses the direction', async () => {
-        const { wrapper } = renderPicker();
-        const optionNames = () =>
-            wrapper
-                .findAll('[data-model-id]')
-                .map((row) => row.attributes('title')!.split(' · ')[0]);
-
-        await openSortMenu(wrapper);
-        await clickSortItem(wrapper, '[data-sort-field="name"]');
-        expect(optionNames()).toEqual(['Claude Sonnet', 'GPT-6', 'Plain model']);
-        expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('10');
-
-        await openSortMenu(wrapper);
-        await clickSortItem(wrapper, '[data-sort-field="provider"]');
-        expect(optionNames()).toEqual(['Claude Sonnet', 'Plain model', 'GPT-6']);
-
-        await openSortMenu(wrapper);
-        await clickSortItem(wrapper, '[data-sort-direction="true"]');
-        expect(optionNames()).toEqual(['GPT-6', 'Plain model', 'Claude Sonnet']);
-        expect(wrapper.get('[data-highlighted="true"]').attributes('data-model-id')).toBe('10');
-    });
-
-    it('user opens sorting and applies a model order using only the keyboard', async () => {
-        const { wrapper } = renderPicker();
-        const trigger = wrapper.get('[data-sort-trigger]');
-        (trigger.element as HTMLElement).focus();
-
-        await trigger.trigger('keydown', { key: 'ArrowDown' });
-        await flushPromises();
-
-        const nameOption = document.querySelector<HTMLElement>('[data-sort-field="name"]');
-        expect(nameOption).not.toBeNull();
-        expect(document.activeElement?.getAttribute('data-sort-field')).toBe('name');
-        await nameOption!.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
-        );
-        await flushPromises();
-
-        expect(
-            wrapper
-                .findAll('[data-model-id]')
-                .map((row) => row.attributes('title')!.split(' · ')[0])
-        ).toEqual(['Claude Sonnet', 'GPT-6', 'Plain model']);
-        expect(trigger.attributes('aria-expanded')).toBe('false');
-    });
-
     it('user chooses a visible model with its displayed numeric shortcut', async () => {
         const { wrapper, onModelSelect } = renderPicker();
+
         await wrapper.get('input').setValue('sonnet');
-        expect(wrapper.get('[role="option"]').text()).toContain('Ctrl+1');
+        expect(wrapper.get('[data-model-id="20"]').text()).toContain('Ctrl+1');
         await wrapper.get('input').trigger('keydown', { key: '1', ctrlKey: true });
         await flushPromises();
+
         expect(onModelSelect).toHaveBeenCalledWith(20, 'high');
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
-    it('user sees only supported depths and commits the highlighted model with a chosen depth', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
-        await wrapper.get('[data-model-id="20"]').trigger('pointermove', {
-            clientX: 50,
-            clientY: 100,
-        });
-        expect(
-            wrapper.get('[data-reasoning-slider] [role="slider"]').attributes('aria-valuetext')
-        ).toBe('High');
-        expect(wrapper.findAll('[data-reasoning-level]').map((row) => row.text())).toEqual([
-            'Low',
-            'High',
-        ]);
-        await wrapper.get('[data-reasoning-level="low"]').trigger('click');
-        await flushPromises();
-        expect(onModelSelect).toHaveBeenCalledWith(20, 'low');
-        expect(wrapper.emitted('close')).toHaveLength(1);
-    });
+    it('user uses the configured shortcut to close the picker', () => {
+        const { wrapper } = renderPicker(vi.fn(), { ...data, toggleShortcut: 'Alt+M' });
+        const handleKeyDown = (
+            wrapper.vm as unknown as { handleKeyDown: (event: KeyboardEvent) => void }
+        ).handleKeyDown;
 
-    it('user sees the current depth on reopening and cannot choose a depth for a plain model', async () => {
-        const { wrapper } = renderPicker();
-        expect(wrapper.get('[data-reasoning-level="high"]').attributes('aria-pressed')).toBe(
-            'true'
-        );
-        await wrapper.get('[data-model-id="30"]').trigger('pointermove', {
-            clientX: 50,
-            clientY: 150,
-        });
-        expect(wrapper.findAll('[data-reasoning-level]')).toHaveLength(0);
-        expect(wrapper.text()).toContain('Reasoning unavailable');
-    });
+        handleKeyDown(new KeyboardEvent('keydown', { key: 'm', altKey: true }));
 
-    it('user keeps the picker open when selection fails and can retry', async () => {
-        const select = vi
-            .fn()
-            .mockRejectedValueOnce(new Error('Model unavailable'))
-            .mockResolvedValue(undefined);
-        const { wrapper } = renderPicker(select);
-        await wrapper.get('[data-model-id]').trigger('click');
-        await flushPromises();
-        expect(alertError).toHaveBeenCalledWith('Could not complete. Please try again.');
-        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-        expect(wrapper.emitted('close')).toBeUndefined();
-        await wrapper.get('[data-model-id]').trigger('click');
-        await flushPromises();
-        expect(wrapper.emitted('close')).toHaveLength(1);
-    });
-
-    it('user changes a model effort with arrow keys and confirms it without a pointer', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
-        await wrapper.get('input').trigger('keydown', { key: 'Enter', isComposing: true });
-        expect(onModelSelect).not.toHaveBeenCalled();
-        await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
-        await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
-        expect(document.activeElement?.getAttribute('role')).toBe('slider');
-        const slider = wrapper.get('[data-reasoning-slider] [role="slider"]');
-        await slider.trigger('keydown', { key: 'ArrowLeft' });
-        expect(slider.attributes('aria-valuetext')).toBe('Low');
-        expect(onModelSelect).not.toHaveBeenCalled();
-        await slider.trigger('keydown', { key: 'Enter' });
-        await flushPromises();
-        expect(onModelSelect).toHaveBeenCalledWith(20, 'low');
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 });

@@ -3,6 +3,7 @@
 import { findBuiltInToolByToolId, updateBuiltInTool } from '@database/queries/builtInTools';
 import { getSettingValue, getSettingValues, setSetting } from '@database/queries/settings';
 
+import type { ToolPermissionMode } from '@/config/permissions';
 import { join } from '@/platform/files';
 import { computerUse, paths } from '@/platform/native';
 
@@ -181,7 +182,6 @@ export function createComputerControl(input: {
             const next = { ...(await loadSettings()), ...changes };
             await setSetting({ key: SETTINGS_KEY, value: JSON.stringify(next) });
             configuredSessions.clear();
-            if (changes.approval !== undefined) clearSessionApprovals();
             return next;
         });
         pendingSettingsSave = saved.then(
@@ -378,7 +378,7 @@ export function createComputerControl(input: {
                     tool,
                     arguments: { ...values, ...(session ? { session } : {}) },
                     executionId: crypto.randomUUID(),
-                    fullAccess: settings.approval === 'full-access',
+                    fullAccess: false,
                     activityId,
                 });
                 if (result.isError === true)
@@ -486,7 +486,8 @@ export function createComputerControl(input: {
             recordingDirectory?: string;
             groups: ComputerUseGroups;
             check(): Promise<void>;
-        }
+        },
+        permissionMode: ToolPermissionMode = 'ask'
     ): ComputerUseInvocation {
         const executionId = crypto.randomUUID();
         let cancelled = false;
@@ -572,7 +573,7 @@ export function createComputerControl(input: {
                         arguments: args,
                         executionId,
                         tool,
-                        fullAccess: settings.approval === 'full-access',
+                        fullAccess: permissionMode === 'full-access',
                     });
                     await check();
                     if (tool === 'end_session') configuredSessions.clear();
@@ -628,7 +629,13 @@ export function createComputerControl(input: {
         checkUpdate,
         installUpdate,
         clearSessionApprovals,
-        execute,
+        execute: (
+            tool: string,
+            args?: Record<string, unknown>,
+            signal?: AbortSignal,
+            activitySignal?: AbortSignal,
+            permissionMode?: ToolPermissionMode
+        ) => execute(tool, args, signal, activitySignal, undefined, permissionMode),
         startActivity,
         endActivity,
         isAllowedForSession,
@@ -666,7 +673,6 @@ export function createComputerControl(input: {
                 throw new Error('computer_use_binding_revoked');
             }
             const live = await loadSettings();
-            const approvalRank = { each: 0, 'session-window': 1, 'full-access': 2 };
             const normalizeApp = (value: string) =>
                 value
                     .trim()
@@ -679,7 +685,6 @@ export function createComputerControl(input: {
                 (settings.allowForeground && !live.allowForeground) ||
                 (settings.recordingEnabled && !live.recordingEnabled) ||
                 (settings.telemetryEnabled && !live.telemetryEnabled) ||
-                approvalRank[live.approval] < approvalRank[settings.approval] ||
                 (liveApps.size > 0 &&
                     (settings.allowedApps.length === 0 ||
                         settings.allowedApps.some((app) => !liveApps.has(normalizeApp(app)))))
@@ -721,8 +726,9 @@ export function createComputerControl(input: {
                 tool: string,
                 args?: Record<string, unknown>,
                 signal?: AbortSignal,
-                activitySignal?: AbortSignal
-            ) => execute(tool, args, signal, activitySignal, captured),
+                activitySignal?: AbortSignal,
+                permissionMode?: ToolPermissionMode
+            ) => execute(tool, args, signal, activitySignal, captured, permissionMode),
         });
         return binding;
     }

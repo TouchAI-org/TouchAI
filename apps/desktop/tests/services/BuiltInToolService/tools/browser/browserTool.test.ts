@@ -55,15 +55,19 @@ function fakeContextWithoutQuestions(): BaseBuiltInToolExecutionContext {
 const builtInTools = createBrowserTools({ messages: toolMessages });
 const browserTool = builtInTools[0]!;
 const executeBrowserTool = browserTool.execute.bind(browserTool);
-const approvalFor = (args: Record<string, unknown>) =>
-    browserTool.buildApprovalRequest(
-        args,
-        browserTool.defaultConfig,
-        'builtin__browser',
-        fakeContext()
-    );
-const createBrowserApprovalRequest = (_id: string, args: Record<string, unknown>) =>
-    approvalFor(args);
+const approvalFor = (
+    args: Record<string, unknown>,
+    permissionMode: BaseBuiltInToolExecutionContext['permissionMode'] = 'ask'
+) =>
+    browserTool.buildApprovalRequest(args, browserTool.defaultConfig, 'builtin__browser', {
+        ...fakeContext(),
+        permissionMode,
+    });
+const createBrowserApprovalRequest = (
+    _id: string,
+    args: Record<string, unknown>,
+    permissionMode: BaseBuiltInToolExecutionContext['permissionMode'] = 'ask'
+) => approvalFor(args, permissionMode);
 let database: ReturnType<typeof openMigratedDatabase>;
 const browserSettingsValues = {
     set(key: string, value: string) {
@@ -411,27 +415,26 @@ describe('user has browser tool settings that are stored and read', () => {
 });
 
 describe('user approves risky browser actions', () => {
-    it('user sees saved browser permissions applied to later approvals', async () => {
+    it('user sees legacy browser permission settings no longer change approval prompts', async () => {
         expect(
             await createBrowserApprovalRequest('browser', { operation: 'start' })
         ).not.toBeNull();
         browserSettingsValues.set('browser_settings', JSON.stringify({ permissionMode: 'allow' }));
-        expect(await createBrowserApprovalRequest('browser', { operation: 'start' })).toBeNull();
+        expect(
+            await createBrowserApprovalRequest('browser', { operation: 'start' })
+        ).not.toBeNull();
     });
 
-    it('user sees one approval for session status and no approval for routine observation', async () => {
-        await expect(
-            createBrowserApprovalRequest('browser_session', { operation: 'status' })
-        ).resolves.toEqual(expect.objectContaining({ command: 'status' }));
+    it('user sees no approval for routine observation', async () => {
         await expect(
             createBrowserApprovalRequest('browser', { operation: 'status' })
-        ).resolves.toEqual(expect.objectContaining({ command: 'status' }));
+        ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_observe', { operation: 'dom' })
         ).resolves.toBeNull();
     });
 
-    it('user sees no prompt when browser permissions already allow the operation', async () => {
+    it('user applies selected conversation permissions instead of legacy browser approvals', async () => {
         browserSettingsValues.set(
             'browser_settings',
             JSON.stringify({
@@ -455,14 +458,14 @@ describe('user approves risky browser actions', () => {
                 operation: 'start',
                 description: '启动浏览器访问OpenAI博客',
             })
-        ).resolves.toBeNull();
+        ).resolves.not.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_act', {
                 operation: 'navigate',
                 url: 'https://openai.com/blog',
                 description: '访问OpenAI博客',
             })
-        ).resolves.toBeNull();
+        ).resolves.not.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser', {
                 operation: 'connect_existing',
@@ -486,7 +489,7 @@ describe('user approves risky browser actions', () => {
         ).resolves.toBeNull();
     });
 
-    it('user sees no approval prompt when browser settings deny the operation', async () => {
+    it('user sees approval when legacy per-action denial is set', async () => {
         browserSettingsValues.set(
             'browser_settings',
             JSON.stringify({
@@ -502,6 +505,16 @@ describe('user approves risky browser actions', () => {
                 url: 'https://example.test/private',
                 description: '访问受限页面',
             })
+        ).resolves.not.toBeNull();
+    });
+
+    it('user sees no approval after choosing full access for this conversation', async () => {
+        await expect(
+            createBrowserApprovalRequest(
+                'browser',
+                { operation: 'start', description: 'Start browser' },
+                'full-access'
+            )
         ).resolves.toBeNull();
     });
 
@@ -536,7 +549,7 @@ describe('user approves risky browser actions', () => {
         expect(JSON.stringify(approval)).not.toContain('super-secret-password');
     });
 
-    it('user sees one approval for every action the configured policy asks about', async () => {
+    it('user sees approvals for browser actions that affect the page', async () => {
         await expect(
             createBrowserApprovalRequest('browser_session', { operation: 'start' })
         ).resolves.toEqual(expect.objectContaining({ command: 'start' }));
@@ -545,13 +558,13 @@ describe('user approves risky browser actions', () => {
         ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_act', { operation: 'wait' })
-        ).resolves.toEqual(expect.objectContaining({ command: 'wait' }));
+        ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_act', { operation: 'reload' })
         ).resolves.toEqual(expect.objectContaining({ command: 'reload selected tab' }));
     });
 
-    it('user sees browser-read approvals when policy asks', async () => {
+    it('user can inspect browser pages without a separate approval', async () => {
         browserSettingsValues.set(
             'browser_settings',
             JSON.stringify({
@@ -565,16 +578,16 @@ describe('user approves risky browser actions', () => {
 
         await expect(
             createBrowserApprovalRequest('browser_observe', { operation: 'current' })
-        ).resolves.toEqual(expect.objectContaining({ command: 'current' }));
+        ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_observe', { operation: 'tabs' })
-        ).resolves.toEqual(expect.objectContaining({ command: 'tabs' }));
+        ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser', {
                 operation: 'dom',
                 description: 'Read page structure',
             })
-        ).resolves.toEqual(expect.objectContaining({ command: 'Read page structure' }));
+        ).resolves.toBeNull();
     });
 
     it('user sees no separate approval before choosing an existing browser session', async () => {
@@ -612,7 +625,7 @@ describe('user approves risky browser actions', () => {
         ).resolves.toEqual(expect.objectContaining({ command: 'stop' }));
         await expect(
             createBrowserApprovalRequest('browser_observe', { operation: 'screenshot' })
-        ).resolves.toEqual(expect.objectContaining({ command: 'screenshot selected tab' }));
+        ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_act', { operation: 'navigate' })
         ).resolves.toEqual(expect.objectContaining({ command: 'navigate missing URL' }));
@@ -621,9 +634,7 @@ describe('user approves risky browser actions', () => {
                 operation: 'screenshot',
                 selector: '[data-token="secret"]',
             })
-        ).resolves.toEqual(
-            expect.objectContaining({ command: 'screenshot [data-token=[redacted]' })
-        );
+        ).resolves.toBeNull();
         await expect(
             createBrowserApprovalRequest('browser_act', {
                 operation: 'fill',
@@ -935,18 +946,7 @@ describe('user runs browser actions and reads their results', () => {
         expect(result.result).toContain('No connectable existing browser session was found');
     });
 
-    it('user sees an existing browser connection denied when policy says deny', async () => {
-        mockTauriCommand('browser_discover_existing', [
-            {
-                id: '127.0.0.1:9222',
-                label: 'Google Chrome',
-                endpoint: 'http://127.0.0.1:9222',
-                browserName: 'Google Chrome',
-                currentUrl: 'https://example.test',
-                title: 'Example',
-                tabs: [],
-            },
-        ]);
+    it('user ignores legacy browser permission denial and requires the conversation mode', async () => {
         browserSettingsValues.set(
             'browser_settings',
             JSON.stringify({
@@ -957,11 +957,11 @@ describe('user runs browser actions and reads their results', () => {
         const result = await executeBrowserTool(
             { operation: 'connect_existing', description: '连接已有浏览器' },
             defaultBrowserConfig,
-            fakeContext()
+            fakeContextWithoutQuestions()
         );
 
         expect(result.isError).toBe(true);
-        expect(result.result).toContain('existing-browser-session-policy-deny');
+        expect(result.result).toContain('requires user confirmation');
         expect(getLastTauriInvokeCall('browser_discover_existing')).toBeUndefined();
         expect(getLastTauriInvokeCall('browser_connect_existing')).toBeUndefined();
     });
@@ -1002,7 +1002,7 @@ describe('user runs browser actions and reads their results', () => {
         expect(getLastTauriInvokeCall('browser_connect_existing')).toBeUndefined();
     });
 
-    it('user sees a single existing browser session connected automatically', async () => {
+    it('user connects to one existing browser session without a chooser in full access mode', async () => {
         mockTauriCommand('browser_discover_existing', [
             {
                 id: '127.0.0.1:9222',
@@ -1029,6 +1029,7 @@ describe('user runs browser actions and reads their results', () => {
             defaultBrowserConfig,
             {
                 ...fakeContext(),
+                permissionMode: 'full-access',
                 requestUserQuestions,
             }
         );

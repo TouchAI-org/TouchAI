@@ -167,7 +167,11 @@ function createCenter() {
         execution,
         pendingMessages: pendingMessageStore,
         beforeStart: () => startup,
-        loadHistory: historyState.loadSessionHistory,
+        loadHistory: async (id) => ({
+            history: await historyState.loadSessionHistory(id),
+            permissionMode: null,
+            speedMode: 'standard',
+        }),
         modelSummary: () => model,
         subscribePresentation: () => () => {},
         messages: { tt: (key) => key, errorText: (code) => code, retryText: () => 'retry' },

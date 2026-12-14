@@ -41,7 +41,9 @@ import type {
 } from '@database/types';
 import { AgentError } from '@touchai/agent-core/contracts';
 import type { AiToolCall } from '@touchai/models/contracts';
+import type { ModelSpeedMode } from '@touchai/models/contracts';
 
+import type { ToolPermissionMode } from '@/config/permissions';
 import { parseDbDateTimestamp, toDbTimestamp } from '@/utils/date';
 import { canonicalJson } from '@/utils/json';
 import type { PromptBreakdownJson } from '@/utils/promptBreakdown';
@@ -98,6 +100,8 @@ export interface PersistenceProjectorOptions {
     prompt: string;
     attachments?: AttachmentIndex[];
     pendingMessageId?: string;
+    permissionMode?: ToolPermissionMode;
+    speedMode?: ModelSpeedMode;
     model: PersistenceProjectorModel;
     sessionId?: number | null;
     taskId: string;
@@ -176,6 +180,8 @@ export class PersistenceProjector {
     private readonly prompt: string;
     private readonly attachments: AttachmentIndex[];
     private readonly pendingMessageId: string | null;
+    private readonly permissionMode: ToolPermissionMode;
+    private readonly speedMode: ModelSpeedMode;
     private readonly model: PersistenceProjectorModel;
     private readonly taskId: string;
     private readonly executionMode: TaskExecutionMode;
@@ -214,6 +220,8 @@ export class PersistenceProjector {
         this.prompt = options.prompt;
         this.attachments = options.attachments ?? [];
         this.pendingMessageId = options.pendingMessageId ?? null;
+        this.permissionMode = options.permissionMode ?? 'ask';
+        this.speedMode = options.speedMode ?? 'standard';
         this.model = {
             id: options.model.id,
             model_id: options.model.model_id,
@@ -1243,6 +1251,8 @@ export class PersistenceProjector {
                 session_id: crypto.randomUUID(),
                 title: this.buildSessionTitle(this.prompt),
                 model: this.model.model_id,
+                permission_mode: this.permissionMode,
+                speed_mode: this.speedMode,
                 provider_id: this.model.provider_id,
             },
             database
@@ -1274,6 +1284,8 @@ export class PersistenceProjector {
             id: this.sessionId,
             sessionPatch: {
                 model: this.model.model_id,
+                permission_mode: this.permissionMode,
+                speed_mode: this.speedMode,
                 provider_id: this.model.provider_id,
             },
             database,

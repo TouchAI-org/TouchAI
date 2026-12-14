@@ -77,9 +77,7 @@ describe('user runs a shell command from the assistant', () => {
         await expect(createBashApprovalRequest(args, config)).resolves.toMatchObject({
             command: `Git Bash\n${args.command}\nD:/project`,
         });
-        await expect(
-            createBashApprovalRequest(args, { ...config, approvalMode: 'never' })
-        ).resolves.toBeNull();
+        await expect(createBashApprovalRequest(args, config, 'full-access')).resolves.toBeNull();
         mockTauriCommand('built_in_tools_execute_bash', (payload: unknown) => {
             const { request } = payload as { request: Record<string, unknown> };
             expect(request).toMatchObject({
@@ -97,10 +95,12 @@ describe('user runs a shell command from the assistant', () => {
         expect(result.result).toContain('shell marker');
     });
 
-    it('user keeps PowerShell approval rules when they explicitly select PowerShell', async () => {
+    it('user still approves PowerShell commands in the default permission mode', async () => {
         const args = { command: 'Write-Output alpha', shell: 'powershell' };
         const config = { ...DEFAULT_BASH_TOOL_CONFIG, defaultWorkingDirectory: 'D:/project' };
-        await expect(createBashApprovalRequest(args, config)).resolves.toBeNull();
+        await expect(createBashApprovalRequest(args, config)).resolves.toMatchObject({
+            command: args.command,
+        });
         await executeBashTool(args, config, fakeContext());
 
         expect(getLastTauriInvokeCall('built_in_tools_execute_bash')?.payload).toMatchObject({
@@ -111,7 +111,6 @@ describe('user runs a shell command from the assistant', () => {
     it('user approves an rg command with full CLI arguments and receives its shell output', async () => {
         const config = {
             ...DEFAULT_BASH_TOOL_CONFIG,
-            approvalMode: 'always' as const,
             defaultWorkingDirectory: 'D:/project',
             allowedWorkingDirectories: ['D:/project'],
         };
@@ -433,7 +432,7 @@ describe('user sees how long a shell command may run', () => {
 });
 
 describe('user approves a risky shell command', () => {
-    it('user sees no approval when approval mode is never', async () => {
+    it('user runs a command without approval in full access mode', async () => {
         await expect(
             createBashApprovalRequest(
                 {
@@ -441,15 +440,13 @@ describe('user approves a risky shell command', () => {
                     reason: 'Read a file',
                     workingDirectory: 'D:/Project/TouchAI',
                 },
-                {
-                    ...DEFAULT_BASH_TOOL_CONFIG,
-                    approvalMode: 'never',
-                }
+                DEFAULT_BASH_TOOL_CONFIG,
+                'full-access'
             )
         ).resolves.toBeNull();
     });
 
-    it('user sees approval requested for risky commands and always mode', async () => {
+    it('user sees approval requested for every command in ask mode', async () => {
         await expect(
             createBashApprovalRequest(
                 {
@@ -472,19 +469,17 @@ describe('user approves a risky shell command', () => {
                     reason: 'Need visibility',
                     workingDirectory: 'D:/Project/TouchAI',
                 },
-                {
-                    ...DEFAULT_BASH_TOOL_CONFIG,
-                    approvalMode: 'always',
-                }
+                DEFAULT_BASH_TOOL_CONFIG,
+                'ask'
             )
         ).resolves.toMatchObject({
             title: '命令执行确认',
-            reason: '当前配置要求所有 Bash 命令都必须先批准。',
+            reason: '此权限模式要求确认后执行命令。',
             command: 'Write-Output "alpha"',
         });
     });
 
-    it('user sees no approval for a safe command in high-risk mode', async () => {
+    it('user sees approval requested for a safe command in ask mode', async () => {
         await expect(
             createBashApprovalRequest(
                 {
@@ -492,9 +487,10 @@ describe('user approves a risky shell command', () => {
                     reason: 'Need visibility',
                     workingDirectory: 'D:/Project/TouchAI',
                 },
-                DEFAULT_BASH_TOOL_CONFIG
+                DEFAULT_BASH_TOOL_CONFIG,
+                'ask'
             )
-        ).resolves.toBeNull();
+        ).resolves.toMatchObject({ command: 'Write-Output "alpha"' });
     });
 });
 

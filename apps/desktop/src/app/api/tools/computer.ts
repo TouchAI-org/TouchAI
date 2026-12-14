@@ -3,7 +3,6 @@ import { inject, type InjectionKey } from 'vue';
 import type { ComputerAdministration } from '@/modules/tools/public';
 
 export type {
-    ComputerUseApproval,
     ComputerUseDriverId,
     ComputerUseGroup,
     ComputerUseGroups,

@@ -7,6 +7,7 @@ import {
     type SearchWindowState,
 } from '@/app/api/windows/presentation';
 import { Button } from '@/components/ui/button';
+import type { ToolPermissionMode } from '@/config/permissions';
 import { SearchWindowHeightMode } from '@/config/searchWindow';
 import { setLocale } from '@/i18n';
 import ModelDropdownPopup from '@/views/SearchView/components/ModelDropdownPopup/index.vue';
@@ -28,6 +29,7 @@ const PositionedPicker = defineComponent({
         const open = ref(false);
         const query = ref('');
         const selected = ref('');
+        const permissionMode = ref<ToolPermissionMode>('ask');
         const geometry = useSearchWindowResize({
             target: frame,
             inputArea: editor,
@@ -39,6 +41,8 @@ const PositionedPicker = defineComponent({
             resizeEnabled: ref(false),
         });
         const data = computed<ModelDropdownData>(() => ({
+            permissionMode: permissionMode.value,
+            speedMode: 'standard',
             activeModelId: previewModelItems[0]!.modelId,
             activeProviderId: previewModelItems[0]!.providerId,
             selectedModelId: '',
@@ -57,6 +61,7 @@ const PositionedPicker = defineComponent({
             open,
             query,
             selected,
+            permissionMode,
             data,
             select: async (id: number) => {
                 selected.value = previewModelItems.find((model) => model.id === id)!.name;
@@ -75,7 +80,7 @@ const PositionedPicker = defineComponent({
         preferred-side="bottom" :allow-flip="false" :gap="5" :max-viewport-height="overlayMaxViewportHeight"
         :min-viewport-top="overlayMinViewportTop" :min-viewport-left="overlayMinViewportLeft" :max-viewport-right="overlayMaxViewportRight"
         @outside-click="open = false">
-        <ModelDropdownPopup :data="data" :on-search-query-change="value => query = value" :on-model-select="select" @close="open = false" />
+        <ModelDropdownPopup :data="data" :on-permission-mode-select="mode => permissionMode = mode" :on-search-query-change="value => query = value" :on-model-select="select" @close="open = false" />
     </SearchOverlayHost>`,
 });
 

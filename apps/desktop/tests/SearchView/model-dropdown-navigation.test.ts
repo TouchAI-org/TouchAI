@@ -7,6 +7,8 @@ import type { ModelDropdownData } from '@/views/SearchView/types';
 
 function pickerData(): ModelDropdownData & { models: NonNullable<ModelDropdownData['models']> } {
     return {
+        permissionMode: 'ask',
+        speedMode: 'standard',
         activeModelId: '',
         activeProviderId: null,
         selectedModelId: '',
@@ -110,6 +112,7 @@ describe('user navigates a model list longer than the viewport', () => {
     it('user moves the pointer after keyboard navigation and can select the pointed row', async () => {
         const { wrapper, key, onModelSelect } = openPicker();
         key('ArrowDown');
+        await wrapper.get('[data-show-more]').trigger('click', { detail: 1 });
         await wrapper.vm.$nextTick();
         wrapper
             .findAll('.model-dropdown-row')[8]!
@@ -119,6 +122,29 @@ describe('user navigates a model list longer than the viewport', () => {
         key('Enter');
         await flushPromises();
         expect(onModelSelect).toHaveBeenCalledWith(9);
+        wrapper.unmount();
+    });
+
+    it('user reaches the fifth result with arrows then keeps all results visible on moving up', async () => {
+        const { wrapper, key } = openPicker();
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(4);
+        for (let index = 0; index < 4; index++) key('ArrowDown');
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[data-highlighted="true"]').text()).toContain('Model 5');
+        key('ArrowUp');
+        await wrapper.vm.$nextTick();
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(24);
+        wrapper.unmount();
+    });
+
+    it('user clears a search for a later model then sees the first four choices again', async () => {
+        const { wrapper } = openPicker();
+        const input = wrapper.get('input');
+        await input.setValue('Model 24');
+        expect(wrapper.get('[data-highlighted="true"]').text()).toContain('Model 24');
+        await input.setValue('');
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(4);
+        expect(wrapper.get('[data-highlighted="true"]').text()).toContain('Model 1');
         wrapper.unmount();
     });
 

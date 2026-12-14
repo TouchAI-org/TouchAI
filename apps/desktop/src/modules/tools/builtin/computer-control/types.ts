@@ -1,14 +1,13 @@
+import type { ToolPermissionMode } from '@/config/permissions';
+
 import type { ComputerUseGroups } from './capabilities';
 export type { ComputerUseGroup, ComputerUseGroups } from './capabilities';
 
 export type ComputerUseDriverId = 'cua-driver' | 'agent-desktop';
 
-export type ComputerUseApproval = 'each' | 'session-window' | 'full-access';
-
 export interface ComputerUseSettings {
     allowForeground: boolean;
     allowedApps: string[];
-    approval: ComputerUseApproval;
     cursorVisible: boolean;
     enabled: boolean;
     maxImageDimension: number;
@@ -91,6 +90,7 @@ export interface ComputerControlBinding {
         tool: string,
         args?: Record<string, unknown>,
         signal?: AbortSignal,
-        activitySignal?: AbortSignal
+        activitySignal?: AbortSignal,
+        permissionMode?: ToolPermissionMode
     ): ComputerUseInvocation;
 }

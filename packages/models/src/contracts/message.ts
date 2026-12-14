@@ -1,5 +1,6 @@
 // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3
 
+import type { ModelSpeedMode } from './model';
 import type { ModelAssetReference, ModelMedia } from './operations';
 import type { ReasoningOption, SelectableReasoningLevel } from './reasoning';
 
@@ -91,6 +92,8 @@ export interface AiRequestOptions {
     toolChoice?: 'auto' | 'none';
     supportsReasoning?: boolean;
     reasoningLevel?: SelectableReasoningLevel;
+    speedMode?: ModelSpeedMode;
+    speedModes?: ModelSpeedMode[];
     /** 上游 /models 或本地 metadata 声明的 reasoning 能力。 */
     reasoningOptions?: ReasoningOption[];
     stream?: boolean;

@@ -68,7 +68,7 @@ describe('given builtins use the production instance registry and existing SQLit
         ).toMatchObject({
             enabled: 1,
             risk_level: 'high',
-            config_json: expect.stringContaining('approvalMode'),
+            config_json: expect.stringContaining('timeoutMs'),
         });
     });
 

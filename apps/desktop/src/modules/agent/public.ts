@@ -18,4 +18,9 @@ export {
     selectToolCalls,
     splitAssistantRun,
 } from './history/parts';
-export { dismissSessionTerminalStatus, listSessions } from './history/session.io';
+export {
+    dismissSessionTerminalStatus,
+    listSessions,
+    updateSessionPermissionMode,
+    updateSessionSpeedMode,
+} from './history/session.io';

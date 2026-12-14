@@ -45,6 +45,7 @@ const modelsSchema = z.array(
                     .object({ input: z.array(z.string()), output: z.array(z.string()) })
                     .optional(),
                 attachment: z.boolean().optional(),
+                speedModes: z.array(z.enum(['standard', 'fast'])).optional(),
                 reasoning: z.boolean().optional(),
                 reasoningOptions: z.array(reasoningOption).optional(),
                 toolCall: z.boolean().optional(),

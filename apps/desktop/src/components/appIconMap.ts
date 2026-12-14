@@ -75,8 +75,10 @@ import IconSearch from '~icons/lucide/search';
 import IconCog from '~icons/lucide/settings';
 import IconShieldAlert from '~icons/lucide/shield-alert';
 import IconShieldCheck from '~icons/lucide/shield-check';
+import IconShieldOff from '~icons/lucide/shield-off';
 import IconStop from '~icons/lucide/square';
 import IconNewSession from '~icons/lucide/square-pen';
+import IconStar from '~icons/lucide/star';
 import IconTerminal from '~icons/lucide/terminal';
 import IconTrash from '~icons/lucide/trash-2';
 import IconError from '~icons/lucide/triangle-alert';
@@ -86,6 +88,7 @@ import IconWandSparkles from '~icons/lucide/wand-sparkles';
 import IconWifiOff from '~icons/lucide/wifi-off';
 import IconWrench from '~icons/lucide/wrench';
 import IconX from '~icons/lucide/x';
+import IconZap from '~icons/lucide/zap';
 
 import IconMessageCircleQuestion from './icons/TablerMessageCircleQuestion.vue';
 
@@ -168,6 +171,8 @@ export const appIconMap = {
     search: IconSearch,
     'shield-alert': IconShieldAlert,
     'shield-check': IconShieldCheck,
+    'shield-off': IconShieldOff,
+    star: IconStar,
     settings: IconCog,
     skill: IconSkill,
     stop: IconStop,
@@ -180,6 +185,7 @@ export const appIconMap = {
     'wifi-off': IconWifiOff,
     bug: IconBug,
     wrench: IconWrench,
+    zap: IconZap,
     x: IconX,
     'x-circle': IconXCircle,
     'restore-square': IconCopy,

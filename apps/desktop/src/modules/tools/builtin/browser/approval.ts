@@ -1,8 +1,9 @@
+import type { ToolPermissionMode } from '@/config/permissions';
 import { normalizeOptionalString, truncateText } from '@/utils/text';
 
 import type { ToolApprovalRequest } from '../../contracts/events';
 import type { ToolMessages } from '../../contracts/host';
-import { type BrowserPermissionMode, type BrowserSettingsConfig } from './configuration';
+import type { BrowserSettingsConfig } from './configuration';
 import {
     BROWSER_ACT_OPERATIONS,
     BROWSER_OBSERVE_OPERATIONS,
@@ -45,11 +46,13 @@ export function createBrowserApprovals(
 
     async function browserPermissionDecision(
         operation: BrowserToolOperation,
-        args: Record<string, unknown>
-    ): Promise<BrowserPermissionMode> {
+        args: Record<string, unknown>,
+        permissionMode: ToolPermissionMode
+    ): Promise<'allow' | 'ask' | 'deny'> {
         const settings = await loadSettings();
         const rawUrl = normalizeOptionalString(args.url, { collapseWhitespace: true });
-        return evaluateBrowserPermission(settings, operation, { url: rawUrl }).decision;
+        return evaluateBrowserPermission(settings, operation, { url: rawUrl }, permissionMode)
+            .decision;
     }
 
     function semanticDescription(args: Record<string, unknown>): string {
@@ -175,7 +178,8 @@ export function createBrowserApprovals(
 
     async function createBrowserApprovalRequest(
         toolId: BrowserToolId,
-        args: Record<string, unknown>
+        args: Record<string, unknown>,
+        permissionMode: ToolPermissionMode
     ): Promise<ToolApprovalRequest | null> {
         const operation = parseBrowserOperation(args);
         // Connecting an existing session already needs a chooser whenever the policy asks.
@@ -189,7 +193,9 @@ export function createBrowserApprovals(
             return null;
         }
 
-        if ((await browserPermissionDecision(permissionOperation, args)) !== 'ask') {
+        if (
+            (await browserPermissionDecision(permissionOperation, args, permissionMode)) !== 'ask'
+        ) {
             return null;
         }
 

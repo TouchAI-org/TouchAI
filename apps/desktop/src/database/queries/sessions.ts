@@ -57,6 +57,8 @@ function createSessionListSelection(drizzle: typeof db) {
         session_id: sessions.session_id,
         title: sessions.title,
         model: sessions.model,
+        permission_mode: sessions.permission_mode,
+        speed_mode: sessions.speed_mode,
         provider_id: sessions.provider_id,
         last_message_preview: sessions.last_message_preview,
         last_message_at: sessions.last_message_at,

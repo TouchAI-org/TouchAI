@@ -2,6 +2,7 @@ import type { AppUpdateChannel } from '@/config/appUpdate';
 import type { AppLocale } from '@/config/locales';
 import type { AnimationSpeed } from '@/config/motion';
 import type { OutputScrollBehavior } from '@/config/outputScrolling';
+import type { ToolPermissionMode } from '@/config/permissions';
 import {
     createDefaultSearchKeybindings,
     isSearchKeybindingShortcutAllowed,
@@ -21,7 +22,7 @@ import {
 
 export type { OutputScrollBehavior } from '@/config/outputScrolling';
 export type GeneralSettingKey = GeneralScalarSettingKey | 'search_keybindings';
-export type GeneralSettingValue = string | number | boolean | SearchKeybindings | null;
+export type GeneralSettingValue = string | number | boolean | number[] | SearchKeybindings | null;
 
 export interface GeneralSettingsData {
     animationSpeed: AnimationSpeed;
@@ -41,6 +42,8 @@ export interface GeneralSettingsData {
     appUpdateLastCheckedAt: string | null;
     /** 调用明细保留天数；0 表示永久保留 */
     usageDetailRetentionDays: number;
+    defaultPermissionMode: ToolPermissionMode;
+    favoriteModelIds: number[];
 }
 
 type GeneralSettingUpdateRunner = (
@@ -48,7 +51,7 @@ type GeneralSettingUpdateRunner = (
     value: GeneralSettingValue
 ) => Promise<void>;
 
-type GeneralSettingFieldValue = string | number | boolean | null | SearchKeybindings;
+type GeneralSettingFieldValue = GeneralSettingValue;
 
 type GeneralScalarSettingStateKey = Exclude<
     keyof GeneralSettingsData,
@@ -92,6 +95,8 @@ export interface GeneralSettingUpdaters {
     updateAppUpdateAutoCheck(enabled: boolean): Promise<void>;
     updateAppUpdateLastCheckedAt(checkedAt: string | null): Promise<void>;
     updateUsageDetailRetentionDays(days: number): Promise<void>;
+    updateDefaultPermissionMode(mode: ToolPermissionMode): Promise<void>;
+    updateFavoriteModelIds(ids: number[]): Promise<void>;
 }
 
 export interface ScalarSettingDefinitionOptions {
@@ -379,6 +384,7 @@ export function createGeneralSettingUpdaters(
 export function createDefaultGeneralSettings(): GeneralSettingsData {
     const defaults: GeneralSettingsData = {
         ...DEFAULT_GENERAL_SETTINGS,
+        favoriteModelIds: [],
         searchKeybindings: { ...DEFAULT_GENERAL_SETTINGS.searchKeybindings },
         searchWindowDefaultSize: { ...DEFAULT_GENERAL_SETTINGS.searchWindowDefaultSize },
     };
@@ -401,6 +407,8 @@ export function cloneGeneralSettingsSnapshot(source: GeneralSettingsData): Gener
         appUpdateAutoCheck: source.appUpdateAutoCheck,
         appUpdateLastCheckedAt: source.appUpdateLastCheckedAt,
         usageDetailRetentionDays: source.usageDetailRetentionDays,
+        defaultPermissionMode: source.defaultPermissionMode,
+        favoriteModelIds: [...source.favoriteModelIds],
         searchKeybindings: { ...source.searchKeybindings },
         searchWindowDefaultSize: { ...source.searchWindowDefaultSize },
     };

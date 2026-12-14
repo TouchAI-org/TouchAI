@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import type { ModelCapabilities } from '../contracts/model';
+import { type ModelCapabilities, normalizeModelSpeedModes } from '../contracts/model';
 import { normalizeReasoningOptions, type ReasoningOption } from '../contracts/reasoning';
 import {
     type ModelModalities,
@@ -142,6 +142,25 @@ function resolveReasoningOptions(record: Record<string, unknown>): ReasoningOpti
     return efforts.length > 0 ? [{ type: 'effort', values: efforts }] : [];
 }
 
+function resolveSpeedModes(record: Record<string, unknown>) {
+    const modes = normalizeModelSpeedModes(
+        record.speed_modes ?? record.supported_speeds ?? record.speedModes
+    );
+    const tiers = record.service_tiers ?? record.serviceTiers;
+    if (
+        !Array.isArray(tiers) ||
+        !tiers.some((value) => {
+            if (!isRecord(value)) return false;
+            const id = typeof value.id === 'string' ? value.id.trim().toLowerCase() : '';
+            const name = typeof value.name === 'string' ? value.name.trim().toLowerCase() : '';
+            return id === 'fast' || id === 'priority' || name === 'fast';
+        })
+    )
+        return modes;
+
+    return normalizeModelSpeedModes([...modes, 'fast']);
+}
+
 function resolveToolCall(record: Record<string, unknown>): boolean | undefined {
     const declared =
         toBoolean(record.tool_call) ??
@@ -217,6 +236,9 @@ export function normalizeUpstreamModelCapabilities(raw: unknown): ModelCapabilit
             capabilities.reasoning = declaredReasoning;
         }
     }
+
+    const speedModes = resolveSpeedModes(raw);
+    if (speedModes.length > 0) capabilities.speedModes = speedModes;
 
     return Object.keys(capabilities).length > 0 ? capabilities : undefined;
 }

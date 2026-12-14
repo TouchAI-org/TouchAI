@@ -9,7 +9,6 @@ import { setLocale, t } from '@/i18n';
 import BuiltInToolConfig from '@/views/SettingsView/components/BuiltInTools/components/BuiltInToolConfig.vue';
 
 const bashConfig = {
-    approvalMode: 'high_risk',
     defaultWorkingDirectory: '',
     allowedWorkingDirectories: [],
     timeoutMs: 120_000,

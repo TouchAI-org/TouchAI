@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import type { SelectableReasoningLevel } from '@touchai/models/contracts';
+import type { ModelSpeedMode, SelectableReasoningLevel } from '@touchai/models/contracts';
 import { computed, onUnmounted, ref } from 'vue';
 
 import type {
@@ -18,6 +18,7 @@ import { AiError, AiErrorCode } from '@/app/api/agent/errors';
 import { AppEvent, eventService } from '@/app/api/agent/events';
 import { log } from '@/app/api/diagnostics';
 import { notify } from '@/app/api/windows/notifications';
+import type { ToolPermissionMode } from '@/config/permissions';
 import { t } from '@/i18n';
 
 import { useAgentState } from './useAgentState';
@@ -161,6 +162,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
             title: loaded.title,
             modelId: loaded.modelId,
             providerId: loaded.providerId,
+            permissionMode: loaded.permissionMode,
+            speedMode: loaded.speedMode,
         };
     }
 
@@ -192,6 +195,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
                 title: session?.title ?? '',
                 modelId: activeTask.snapshot.currentModel?.modelId ?? null,
                 providerId: activeTask.snapshot.currentModel?.providerId ?? null,
+                permissionMode: session?.permissionMode ?? null,
+                speedMode: session?.speedMode ?? 'standard',
             };
         }
 
@@ -214,7 +219,9 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         providerId?: number,
         userMessageId?: string,
         image?: import('@/app/api/agent/contracts').StartSessionTaskOptions['image'],
-        reasoningLevel?: SelectableReasoningLevel
+        reasoningLevel?: SelectableReasoningLevel,
+        permissionMode?: ToolPermissionMode,
+        speedMode?: ModelSpeedMode
     ) {
         if (!prompt.trim() && attachments.length === 0 && !inputSnapshot?.skills?.length) {
             error.value = new Error(t('search.error.promptEmpty'));
@@ -241,6 +248,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
                 modelId,
                 providerId,
                 reasoningLevel,
+                permissionMode,
+                speedMode,
                 attachments,
                 inputSnapshot,
                 executionMode: 'foreground',
@@ -317,7 +326,11 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         }
     }
 
-    async function retryModelSetup(model?: { modelId: string; providerId: number }) {
+    async function retryModelSetup(
+        model?: { modelId: string; providerId: number },
+        permissionMode?: ToolPermissionMode,
+        speedMode?: ModelSpeedMode
+    ) {
         const prompt = modelSetupPrompt;
         if (!prompt || isLoading.value || !modelSetupMessageId.value) return;
         await sendRequest(
@@ -326,7 +339,10 @@ export function useAgent(options: UseAiRequestOptions = {}) {
             prompt.inputSnapshot,
             model?.modelId,
             model?.providerId,
-            prompt.id
+            prompt.id,
+            undefined,
+            permissionMode,
+            speedMode
         );
     }
 

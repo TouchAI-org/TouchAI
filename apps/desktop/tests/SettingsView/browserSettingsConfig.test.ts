@@ -12,11 +12,9 @@ describe('user edits the browser settings', () => {
             serializeBrowserSettingsConfig,
         } = await import('@/app/api/settings/tools');
 
-        expect(DEFAULT_BROWSER_SETTINGS.version).toBe(1);
+        expect(DEFAULT_BROWSER_SETTINGS.version).toBe(2);
         expect(DEFAULT_BROWSER_SETTINGS.defaultHomepage).toBe('https://touch-ai.org');
         expect(DEFAULT_BROWSER_SETTINGS.headless).toBe(false);
-        expect(DEFAULT_BROWSER_SETTINGS.existingSessionPolicy).toBe('ask');
-        expect(DEFAULT_BROWSER_SETTINGS.permissionMode).toBe('auto');
         expect(DEFAULT_BROWSER_SETTINGS.fingerprintProfile).toBe('off');
         expect(DEFAULT_BROWSER_SETTINGS.fingerprintMode).toBe('off');
         expect(parseBrowserSettingsConfig('{bad json')).toEqual(DEFAULT_BROWSER_SETTINGS);
@@ -30,50 +28,48 @@ describe('user edits the browser settings', () => {
             serializeBrowserSettingsConfig(DEFAULT_BROWSER_SETTINGS)
         );
         expect(parseBrowserSettingsConfig('{}').defaultHomepage).toBe('https://touch-ai.org');
-        expect(parseBrowserSettingsConfig('{}').version).toBe(1);
+        expect(parseBrowserSettingsConfig('{}').version).toBe(2);
         expect(JSON.parse(serializeBrowserSettingsConfig(DEFAULT_BROWSER_SETTINGS))).toMatchObject({
-            version: 1,
+            version: 2,
         });
         expect(
             parseBrowserSettingsConfig(JSON.stringify({ defaultHomepage: '' })).defaultHomepage
         ).toBe('');
     });
 
-    it('user trims string fields and preserves configured permissions', async () => {
+    it('user ignores legacy browser permissions while preserving functional settings', async () => {
         const { parseBrowserSettingsConfig } = await import('@/app/api/settings/tools');
 
-        expect(
-            parseBrowserSettingsConfig(
-                JSON.stringify({
-                    browserExecutablePath: '  C:/Program Files/Browser/browser.exe  ',
-                    browserDataPath: '  D:/TouchAI/BrowserData  ',
-                    defaultHomepage: '  https://example.test/start  ',
-                    headless: true,
-                    existingSessionPolicy: 'auto',
-                    permissionMode: 'allow',
-                    screenshotAttachmentMode: 'always',
-                    fingerprintProfile: 'basic',
-                    fingerprintMode: 'balanced',
-                    fingerprintLocale: '  zh-CN  ',
-                    fingerprintTimezone: '  Asia/Shanghai  ',
-                    fingerprintUserAgent: '  Mozilla/5.0 TouchAI-compatible  ',
-                    fingerprintWindowSize: '  1440x900  ',
-                    fingerprintStealthScript: false,
-                    permissions: {
-                        navigate: 'allow',
-                        screenshot: 'deny',
-                    },
-                    blockedDomains: [{ domain: '  blocked.example  ' }],
-                    allowedDomains: [{ domain: '  allowed.example  ' }],
-                })
-            )
-        ).toMatchObject({
+        const parsed = parseBrowserSettingsConfig(
+            JSON.stringify({
+                browserExecutablePath: '  C:/Program Files/Browser/browser.exe  ',
+                browserDataPath: '  D:/TouchAI/BrowserData  ',
+                defaultHomepage: '  https://example.test/start  ',
+                headless: true,
+                existingSessionPolicy: 'auto',
+                permissionMode: 'allow',
+                screenshotAttachmentMode: 'always',
+                fingerprintProfile: 'basic',
+                fingerprintMode: 'balanced',
+                fingerprintLocale: '  zh-CN  ',
+                fingerprintTimezone: '  Asia/Shanghai  ',
+                fingerprintUserAgent: '  Mozilla/5.0 TouchAI-compatible  ',
+                fingerprintWindowSize: '  1440x900  ',
+                fingerprintStealthScript: false,
+                permissions: {
+                    navigate: 'allow',
+                    screenshot: 'deny',
+                },
+                blockedDomains: [{ domain: '  blocked.example  ' }],
+                allowedDomains: [{ domain: '  allowed.example  ' }],
+            })
+        );
+
+        expect(parsed).toMatchObject({
             browserExecutablePath: 'C:/Program Files/Browser/browser.exe',
             browserDataPath: 'D:/TouchAI/BrowserData',
             defaultHomepage: 'https://example.test/start',
             headless: true,
-            existingSessionPolicy: 'auto',
-            permissionMode: 'allow',
             screenshotAttachmentMode: 'always',
             fingerprintProfile: 'basic',
             fingerprintMode: 'balanced',
@@ -82,14 +78,12 @@ describe('user edits the browser settings', () => {
             fingerprintUserAgent: 'Mozilla/5.0 TouchAI-compatible',
             fingerprintWindowSize: '1440,900',
             fingerprintStealthScript: false,
-            permissions: {
-                navigate: 'allow',
-                screenshot: 'deny',
-                click: 'ask',
-            },
             blockedDomains: [{ domain: 'blocked.example' }],
-            allowedDomains: [{ domain: 'allowed.example' }],
         });
+        expect(parsed).not.toHaveProperty('permissionMode');
+        expect(parsed).not.toHaveProperty('existingSessionPolicy');
+        expect(parsed).not.toHaveProperty('permissions');
+        expect(parsed).not.toHaveProperty('allowedDomains');
     });
 
     it('user derives the merged fingerprint profile from legacy fingerprint fields', async () => {
@@ -128,7 +122,6 @@ describe('user edits the browser settings', () => {
             values: {
                 browser_settings: JSON.stringify({
                     defaultHomepage: 'https://example.test/home',
-                    existingSessionPolicy: 'deny',
                 }),
             },
         });
@@ -138,7 +131,6 @@ describe('user edits the browser settings', () => {
             await store.initialize();
             expect(store.browserSettings).toMatchObject({
                 defaultHomepage: 'https://example.test/home',
-                existingSessionPolicy: 'deny',
             });
             await store.updateBrowserSettings({
                 ...store.browserSettings,

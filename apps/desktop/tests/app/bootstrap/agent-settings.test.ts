@@ -33,8 +33,9 @@ describe('given preferences belong to production main and views are bounded clie
         vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows');
         await fixture.window.capabilities.waitForAgent();
         await fixture.window.settings.initialize();
+        await fixture.window.settings.mutate('default_permission_mode', 'full-access');
         fixture.database.exec(
-            `UPDATE built_in_tools SET config_json = '{"approvalMode":"never","defaultWorkingDirectory":"C:/fixture"}' WHERE tool_id = 'bash'`
+            `UPDATE built_in_tools SET config_json = '{"defaultWorkingDirectory":"C:/fixture"}' WHERE tool_id = 'bash'`
         );
         mockTauriCommand('built_in_tools_available_shells', ['bash', 'powershell']);
         const commands: Array<{ shell: string; command: string }> = [];

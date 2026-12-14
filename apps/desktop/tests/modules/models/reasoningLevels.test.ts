@@ -34,7 +34,8 @@ describe('given a request using OpenAI Chat with GPT-6 Sol', () => {
                     await fixture.window.capabilities.whenReady('built-in-tools');
                     fixture.database.exec('UPDATE built_in_tools SET enabled = 0');
                 }
-                const levels = await fixture.window.modelReasoning!.read();
+                const { levels, speedModes } = await fixture.window.modelReasoning!.read();
+                expect(speedModes[1]).toEqual(['standard']);
                 if (hasTools) expect(levels[1]).toEqual(['off']);
                 else expect(levels[1]).toContain('high');
             } finally {

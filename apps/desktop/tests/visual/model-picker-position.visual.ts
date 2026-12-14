@@ -56,6 +56,17 @@ for (const { width, height, scale, theme } of [
 
             await expectAttached();
             await page.screenshot({ path: testInfo.outputPath('maximized-model-picker.png') });
+            const permission = picker.getByTestId('model-picker-permission-mode');
+            await permission.click();
+            const option = page.locator('[data-permission-mode="accept-edits"]');
+            await expect(option).toBeVisible();
+            await option.click({ timeout: 4000 });
+            await expect(picker).toBeVisible();
+            await permission.press('Enter');
+            await expect(option).toHaveAttribute('aria-checked', 'true');
+            await page.keyboard.press('Escape');
+            await expect(option).toBeHidden();
+            await expect(picker).toBeVisible();
             await input.fill('Gemini');
             await expect(picker.locator('.model-dropdown-row')).toHaveCount(1);
             await expectAttached();

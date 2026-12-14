@@ -57,13 +57,15 @@ const meta = {
         setup() {
             providePreviewCapabilities();
             const data: ModelDropdownData = {
+                permissionMode: 'ask',
+                speedMode: 'standard',
                 activeModelId: 'claude-sonnet-4-5',
                 activeProviderId: 1,
                 selectedModelId: 'gpt-5',
                 selectedProviderId: 2,
                 searchQuery: '',
                 toggleShortcut: null,
-                models: previewModelItems,
+                models: previewModelItems.map((model) => ({ ...model, providerId: 2 })),
             };
             return { data };
         },

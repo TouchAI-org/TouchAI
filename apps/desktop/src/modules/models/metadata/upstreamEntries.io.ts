@@ -34,6 +34,10 @@ export function toUpstreamModelMetadataPatch(
         patch.attachment = capabilities.attachment ? 1 : 0;
     }
 
+    if (capabilities.speedModes) {
+        patch.speed_modes = JSON.stringify(capabilities.speedModes);
+    }
+
     if (capabilities.reasoning !== undefined) {
         patch.reasoning = capabilities.reasoning ? 1 : 0;
     }
