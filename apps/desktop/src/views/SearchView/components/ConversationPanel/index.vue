@@ -59,6 +59,7 @@
             :empty-label="t('conversation.scroller.message')"
             class="h-full"
             :viewport-class="conversationViewportClass"
+            :viewport-style="{ '--text-reading': `${conversationFontSize}px` }"
             content-class="mx-auto flow-root min-h-0 w-full max-w-(--column-width)"
             :item-scroll-target="scrollToMessageById"
             :item-ranges="railItemRange"
@@ -466,8 +467,12 @@
         getHistoryAnchor: () => HTMLElement | null;
     } | null>(null);
     const settingsStore = useSettingsStore();
-    const { conversationContentWidth, outputScrollBehavior, searchKeybindings } =
-        storeToRefs(settingsStore);
+    const {
+        conversationContentWidth,
+        conversationFontSize,
+        outputScrollBehavior,
+        searchKeybindings,
+    } = storeToRefs(settingsStore);
     // The row key survives the live message being replaced by its saved version.
     const automaticReadingKey = ref<string>();
     const followsOutput = computed(

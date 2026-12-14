@@ -1,4 +1,8 @@
 import { DEFAULT_APP_UPDATE_CHANNEL, normalizeAppUpdateChannel } from '@/config/appUpdate';
+import {
+    CONVERSATION_FONT_SIZE,
+    normalizeConversationFontSize,
+} from '@/config/conversationFontSize';
 import { CONVERSATION_WIDTH, normalizeConversationWidth } from '@/config/conversationWidth';
 import { type AppLocale, normalizeLocale, resolveFirstLaunchLocale } from '@/config/locales';
 import { normalizeAnimationSpeed } from '@/config/motion';
@@ -153,6 +157,20 @@ export const GENERAL_SCALAR_SETTING_SPECS = [
             computedName: 'outputScrollBehavior',
             updaterName: 'updateOutputScrollBehavior',
             normalizeUpdate: String,
+        },
+    },
+    {
+        key: 'conversation_font_size',
+        stateKey: 'conversationFontSize',
+        defaultValue: CONVERSATION_FONT_SIZE.default,
+        parsePersisted: normalizeConversationFontSize,
+        parseUpdate: normalizeConversationFontSize,
+        eventValue: Number,
+        persistBeforeApply: true,
+        store: {
+            computedName: 'conversationFontSize',
+            updaterName: 'updateConversationFontSize',
+            normalizeUpdate: normalizeConversationFontSize,
         },
     },
     {

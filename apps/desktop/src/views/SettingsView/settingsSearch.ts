@@ -77,6 +77,7 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
             descriptionKey: 'settings.general.sendShortcutDescription',
             targetId: 'send-shortcut',
         },
+        { labelKey: 'settings.general.conversationFontSize', targetId: 'conversation-font-size' },
         { labelKey: 'settings.general.outputScrollBehavior', targetId: 'output-scroll' },
         { labelKey: 'settings.general.motion.speed', targetId: 'animation-speed' },
         {

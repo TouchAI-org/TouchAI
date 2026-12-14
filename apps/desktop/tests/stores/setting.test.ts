@@ -21,6 +21,42 @@ afterEach(async () => {
 
 describe('given ordinary preferences have public normalization and projection contracts', () => {
     it.each([
+        [null, 15],
+        ['', 15],
+        ['18px', 15],
+        ['Infinity', 15],
+        ['11', 12],
+        ['18', 18],
+        ['19.6', 20],
+        ['32', 24],
+    ] as const)(
+        'user reopens a chat with saved font size %s and reads at %i pixels',
+        (raw, size) => {
+            const settings = createDefaultGeneralSettings();
+            applyPersistedGeneralSettingValue(settings, 'conversation_font_size', raw);
+            expect(cloneGeneralSettingsSnapshot(settings).conversationFontSize).toBe(size);
+            expect(getGeneralSettingEventValue(settings, 'conversation_font_size')).toBe(size);
+        }
+    );
+
+    it('user cannot save a new conversation font size and keeps the last saved size in both windows', async () => {
+        fixture = await createSettingsPanelFixture({
+            values: { conversation_font_size: '17' },
+            query: {
+                beforeQuery({ sql, params }) {
+                    if (sql.startsWith('insert') && params[0] === 'conversation_font_size') {
+                        throw new Error('Storage unavailable');
+                    }
+                },
+            },
+        });
+        await expect(fixture.preferences.updateConversationFontSize(21)).rejects.toThrow();
+        expect(fixture.saved('conversation_font_size')).toBe('17');
+        expect(fixture.preferences.conversationFontSize).toBe(17);
+        expect(fixture.window.settings.getSnapshot().conversationFontSize).toBe(17);
+    });
+
+    it.each([
         [null, 880],
         ['', 880],
         ['broken', 880],

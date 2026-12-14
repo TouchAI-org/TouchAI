@@ -1,9 +1,14 @@
-import { createSettingsPanelFixture, openSettingsSelect } from '@tests/utils/settingsPanel';
+import {
+    chooseSettingsOption,
+    createSettingsPanelFixture,
+    openSettingsSelect,
+} from '@tests/utils/settingsPanel';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { setLocale, tt } from '@/i18n';
 import GeneralSection from '@/views/SettingsView/components/General/index.vue';
+import { searchSettings } from '@/views/SettingsView/settingsSearch';
 
 let fixture: Awaited<ReturnType<typeof createSettingsPanelFixture>>;
 const wrappers: VueWrapper[] = [];
@@ -17,7 +22,27 @@ afterEach(async () => {
     setLocale('zh-CN');
 });
 
-describe('user captures a shortcut in general settings', () => {
+describe('user opens general settings', () => {
+    it('user finds the conversation font size in either language and sees the saved choice in the open chat', async () => {
+        setLocale('en-US');
+        const wrapper = mount(GeneralSection, fixture.viewOptions);
+        wrappers.push(wrapper);
+        await flushPromises();
+        for (const query of ['会话字号', 'Conversation font size']) {
+            expect(searchSettings(query)[0]?.targetId).toBe('conversation-font-size');
+        }
+        const row = wrapper.get('[data-settings-search-target="conversation-font-size"]');
+        expect(row.get('label').text()).toBe('Conversation font size');
+        const size = row.get('[role="combobox"]');
+        expect(size.text()).toContain('15 px');
+        await chooseSettingsOption(size, '19 px');
+        expect(size.text()).toBe('19 px');
+        expect(fixture.saved('conversation_font_size')).toBe('19');
+        expect(fixture.window.settings.getSnapshot().conversationFontSize).toBe(19);
+        await chooseSettingsOption(size, '15 px');
+        expect(fixture.preferences.conversationFontSize).toBe(15);
+    });
+
     it('user sees the shortcut capture prompt from source text', () => {
         setLocale('en-US');
 

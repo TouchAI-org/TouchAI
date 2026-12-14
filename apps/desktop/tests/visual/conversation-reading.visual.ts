@@ -2,6 +2,28 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
+test('user changes conversation size and existing questions and replies reflow without resizing the editor', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 464, height: 768 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--font-size&viewMode=story'
+    );
+    const question = page.locator('.user-text');
+    const reply = page.locator('.touchai-markdown p').filter({ visible: true }).first();
+    const editor = page.locator('.tiptap');
+    await question.waitFor();
+    await expect(question).toHaveCSS('font-size', '15px');
+    await expect(reply).toHaveCSS('font-size', '15px');
+    const editorSize = await editor.evaluate((element) => getComputedStyle(element).fontSize);
+    for (const size of [24, 12, 15]) {
+        await page.getByRole('button', { name: `${size} px` }).click();
+        await expect(question).toHaveCSS('font-size', `${size}px`);
+        await expect(reply).toHaveCSS('font-size', `${size}px`);
+        await expect(editor).toHaveCSS('font-size', editorSize);
+    }
+});
+
 for (const width of [420, 750]) {
     test(`user reads an inline path in replies and thoughts as mono code inside serif prose at ${width}px`, async ({
         page,

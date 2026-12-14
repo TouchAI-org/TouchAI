@@ -7,6 +7,7 @@
     import { computed, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
+    import { CONVERSATION_FONT_SIZE } from '@/config/conversationFontSize';
     import { type SearchWindowSizePreset } from '@/config/searchWindow';
     import { type AppLocale, LOCALE_LABELS, SUPPORTED_LOCALES, t } from '@/i18n';
     import { type OutputScrollBehavior, useSettingsStore } from '@/stores/settings';
@@ -26,6 +27,22 @@
 
     const settingsStore = useSettingsStore();
     const { settings } = storeToRefs(settingsStore);
+
+    const isSavingFontSize = ref(false);
+    const conversationFontSizeOptions = computed(() => {
+        const { min, max } = CONVERSATION_FONT_SIZE;
+        return Array.from({ length: max - min + 1 }, (_, index) => {
+            const value = min + index;
+            const label = `${value} px`;
+            return {
+                value,
+                label:
+                    value === CONVERSATION_FONT_SIZE.default
+                        ? `${label} (${t('common.default')})`
+                        : label,
+            };
+        });
+    });
 
     const outputScrollBehaviorOptions = computed(
         (): Array<{
@@ -134,6 +151,19 @@
             alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
         }
     };
+
+    async function saveConversationFontSize(size: number) {
+        if (isSavingFontSize.value || size === settings.value.conversationFontSize) return;
+        isSavingFontSize.value = true;
+        try {
+            await settingsStore.updateConversationFontSize(size);
+        } catch (error) {
+            log.error('Failed to save conversation font size:', error);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
+        } finally {
+            isSavingFontSize.value = false;
+        }
+    }
 
     const saveOutputScrollBehavior = async () => {
         try {
@@ -304,6 +334,21 @@
                             content-test-id="settings-send-shortcut-content"
                             option-test-id-prefix="settings-send-shortcut-option-"
                             @update:model-value="saveSendShortcut"
+                        />
+                    </SettingsRow>
+                    <SettingsRow
+                        data-settings-search-target="conversation-font-size"
+                        control-width="180"
+                        label-as="label"
+                        label-for="conversation-font-size"
+                        :label="t('settings.general.conversationFontSize')"
+                    >
+                        <CustomSelect
+                            id="conversation-font-size"
+                            :model-value="settings.conversationFontSize"
+                            :options="conversationFontSizeOptions"
+                            :disabled="isSavingFontSize"
+                            @update:model-value="saveConversationFontSize"
                         />
                     </SettingsRow>
                     <SettingsRow
