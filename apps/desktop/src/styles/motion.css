@@ -16,6 +16,9 @@
     --duration-slow-base: 360ms;
     --duration-morph-base: 640ms;
     --duration-very-slow-base: 500ms;
+    --stream-blur-duration: 400ms;
+    --stream-blur-radius: 1.5px;
+    --stream-reduced-fade-duration: 150ms;
 
     --duration-stagger: calc(var(--duration-stagger-base) * var(--motion-duration-scale));
     --duration-micro: calc(var(--duration-micro-base) * var(--motion-duration-scale));
@@ -31,6 +34,7 @@
     --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-exit: cubic-bezier(0.4, 0, 1, 1);
     --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+    --ease-stream-reveal: cubic-bezier(0, 0, 0.2, 1);
     --ease-linear: linear;
     /* Backwards-compatible aliases pointing at the locked curves. */
     --ease-smooth-out: var(--ease-enter);
@@ -120,6 +124,28 @@
         opacity: 0.4;
     }
     50% {
+        opacity: 1;
+    }
+}
+
+@keyframes t-stream-blur-in {
+    from {
+        opacity: 0;
+        filter: blur(var(--stream-blur-radius));
+    }
+    60% {
+        filter: none;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes t-stream-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
         opacity: 1;
     }
 }

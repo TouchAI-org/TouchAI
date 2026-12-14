@@ -577,3 +577,33 @@
 .touchai-markdown .checkbox-node:focus-visible {
     background-color: var(--color-focus-surface);
 }
+
+.touchai-stream-blur-unit {
+    animation: t-stream-blur-in var(--stream-blur-duration) var(--ease-stream-reveal) both;
+}
+
+.touchai-stream-word {
+    white-space: nowrap;
+}
+
+.touchai-markdown .markdown-code-streaming-pre {
+    max-width: 100%;
+    overflow: auto;
+    padding: 0;
+    background: transparent;
+    font-family: var(--stream-code-font-family, var(--font-mono));
+    font-size: var(--stream-code-font-size);
+    line-height: var(--stream-code-line-height);
+    white-space: pre;
+}
+
+:root[data-reduced-motion] .touchai-stream-blur-unit {
+    animation: t-stream-fade-in var(--stream-reduced-fade-duration) var(--ease-stream-reveal) both !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .touchai-stream-blur-unit {
+        animation: t-stream-fade-in var(--stream-reduced-fade-duration) var(--ease-stream-reveal)
+            both !important;
+    }
+}

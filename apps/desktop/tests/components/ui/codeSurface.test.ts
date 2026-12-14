@@ -8,7 +8,7 @@
  */
 import CodeSurface from '@components/ui/code-surface/CodeSurface.vue';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const mountCode = (props: Record<string, unknown> = {}) =>
     mount(CodeSurface, {
@@ -48,6 +48,33 @@ describe('user sees a code surface', () => {
         for (const scrollable of [true, 'compact', 'short', false] as const) {
             const classes = mountCode({ scrollable }).classes();
             expect(classes.filter((name) => name.includes('scrollbar'))).toEqual([]);
+        }
+    });
+
+    it('user sees live code advance from the buffer and settle as plain text', async () => {
+        vi.useFakeTimers();
+        const completeText = 'line one\nline two';
+        const wrapper = mountCode({ text: '', streaming: true });
+
+        try {
+            await wrapper.setProps({ text: completeText });
+            await vi.advanceTimersByTimeAsync(120);
+
+            const partiallyShown = wrapper.text();
+            expect(partiallyShown.length).toBeGreaterThan(0);
+            expect(partiallyShown.length).toBeLessThan(completeText.length);
+            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
+
+            await wrapper.setProps({ streaming: false });
+            await vi.advanceTimersByTimeAsync(300);
+            expect(wrapper.text()).toBe(completeText);
+            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(420);
+            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(false);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
         }
     });
 });

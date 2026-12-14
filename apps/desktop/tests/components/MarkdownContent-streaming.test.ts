@@ -243,7 +243,7 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user given streaming text gets incoming chunks without a typewriter cursor or character pacing', async () => {
+    it('user given an inactive stream sees settled content without legacy typing effects', async () => {
         const wrapper = mount(MarkdownContent, {
             props: { content: 'Streaming answer', final: false },
         });
@@ -257,7 +257,7 @@ describe('MarkdownContent with the real streaming parser', () => {
             ) => unknown;
             expect(customizeParser({})).toBe(streamingMarkdownParser);
             expect(renderer.props('smoothStreaming')).toBe(false);
-            expect(renderer.props('typewriter')).toBe(false);
+            expect(renderer.props('typewriter')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
             expect(renderer.props('batchRendering')).toBe(false);
             expect(renderer.props('parseCoalesceMs')).toBe(16);
@@ -267,6 +267,37 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBe(burst);
         } finally {
             wrapper.unmount();
+        }
+    });
+
+    it('user given an active stream sees paced characters and the completed answer after its remainder flushes', async () => {
+        vi.useFakeTimers();
+        const completeText = 'streamed answer';
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+        try {
+            await wrapper.setProps({ content: completeText });
+            expect(renderer.props('content')).toBe('');
+            expect(renderer.props('fade')).toBe(false);
+
+            await vi.advanceTimersByTimeAsync(120);
+            const partiallyShown = renderer.props('content') as string;
+            expect(partiallyShown.length).toBeGreaterThan(0);
+            expect(partiallyShown.length).toBeLessThan(completeText.length);
+
+            await wrapper.setProps({ final: true, streaming: false });
+            await vi.advanceTimersByTimeAsync(300);
+            expect(renderer.props('content')).toBe(completeText);
+            expect(renderer.props('final')).toBe(false);
+            expect(renderer.props('fade')).toBe(false);
+
+            await vi.advanceTimersByTimeAsync(420);
+            expect(renderer.props('final')).toBe(true);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
         }
     });
 

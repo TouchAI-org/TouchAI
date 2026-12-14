@@ -5,6 +5,8 @@
         name: 'UiCodeSurface',
     });
 
+    import StreamedTextContent from '@components/StreamedTextContent.vue';
+    import { usePacedStreamText } from '@composables/usePacedStreamText';
     import { cva, type VariantProps } from 'class-variance-authority';
     import type { HTMLAttributes } from 'vue';
     import { computed, ref } from 'vue';
@@ -57,6 +59,7 @@
         variant?: NonNullable<CodeSurfaceVariants['variant']>;
         size?: NonNullable<CodeSurfaceVariants['size']>;
         scrollable?: NonNullable<CodeSurfaceVariants['scrollable']>;
+        streaming?: boolean;
         class?: HTMLAttributes['class'];
     }
 
@@ -64,8 +67,17 @@
         variant: 'inset',
         size: 'dense',
         scrollable: false,
+        streaming: false,
         class: '',
     });
+
+    const pacedStream = usePacedStreamText(
+        () => props.text,
+        () => props.streaming
+    );
+    const textForDisplay = computed(() =>
+        pacedStream.active.value ? pacedStream.text.value : props.text
+    );
 
     const resolvedClass = computed(() =>
         cn(
@@ -84,5 +96,9 @@
 </script>
 
 <template>
-    <pre ref="element" data-slot="code-surface" :class="resolvedClass">{{ props.text }}</pre>
+    <pre
+        ref="element"
+        data-slot="code-surface"
+        :class="resolvedClass"
+    ><StreamedTextContent :text="textForDisplay" :animate="pacedStream.active.value" /></pre>
 </template>

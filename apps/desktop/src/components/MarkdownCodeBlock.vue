@@ -6,16 +6,19 @@
     import { CodeBlock } from '@components/ui/code-block';
     import { CopyButton } from '@components/ui/copy-button';
     import { CodeBlockNode, type CodeBlockNodeProps, type CodeBlockOptions } from 'markstream-vue';
-    import { computed, onUnmounted, ref } from 'vue';
+    import { computed, inject, onUnmounted, ref, watch } from 'vue';
 
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import { log } from '@/app/api/diagnostics';
     import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
+    import { STREAMED_TEXT_BLUR_DURATION_MS } from '@/composables/usePacedStreamText';
     import { t } from '@/i18n';
 
+    import { MARKDOWN_STREAM_ACTIVE_KEY } from './markdown/streamingContext';
     import MarkdownPrivacyCode from './MarkdownPrivacyCode.vue';
+    import StreamedTextContent from './StreamedTextContent.vue';
     const { runResultAction } = useProductAnalyticsApi();
 
     defineOptions({ inheritAttrs: false });
@@ -38,6 +41,17 @@
     const expanded = ref(false);
     const lineCount = computed(() => props.node.code.split('\n').length);
     const longCode = computed(() => lineCount.value > 80);
+    const streamActive = inject(
+        MARKDOWN_STREAM_ACTIVE_KEY,
+        computed(() => false)
+    );
+    const codeStreaming = computed(() => Boolean(props.node.loading) && streamActive.value);
+    const streamingCodeVisible = ref(codeStreaming.value);
+    const streamingCodeStyle = computed(() => ({
+        '--stream-code-font-size': `${Number(props.codeBlockOptions?.fontSize ?? 14)}px`,
+        '--stream-code-line-height': `${Number(props.codeBlockOptions?.lineHeight ?? 19)}px`,
+        '--stream-code-font-family': props.codeBlockOptions?.fontFamily ?? 'var(--font-mono)',
+    }));
     const rendererOptions = computed<CodeBlockOptions>(() => ({
         ...props.codeBlockOptions,
         // Ordinary code follows the document. Only a labelled long preview is bounded.
@@ -46,6 +60,29 @@
             Number(props.codeBlockOptions?.lineHeight ?? 19),
     }));
     let disposed = false;
+    let streamingCodeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    watch(
+        codeStreaming,
+        (streaming) => {
+            if (streamingCodeTimer !== null) {
+                clearTimeout(streamingCodeTimer);
+                streamingCodeTimer = null;
+            }
+
+            if (streaming) {
+                streamingCodeVisible.value = true;
+                return;
+            }
+            if (!streamingCodeVisible.value) return;
+
+            streamingCodeTimer = setTimeout(() => {
+                streamingCodeTimer = null;
+                streamingCodeVisible.value = false;
+            }, STREAMED_TEXT_BLUR_DURATION_MS);
+        },
+        { immediate: true, flush: 'sync' }
+    );
 
     async function copyCode(): Promise<boolean> {
         try {
@@ -61,6 +98,7 @@
 
     onUnmounted(() => {
         disposed = true;
+        if (streamingCodeTimer !== null) clearTimeout(streamingCodeTimer);
     });
 </script>
 
@@ -122,7 +160,14 @@
         </template>
 
         <div v-show="!collapsed">
+            <div v-if="streamingCodeVisible" class="code-block-content">
+                <pre
+                    class="markdown-code-streaming-pre"
+                    :style="streamingCodeStyle"
+                ><code><StreamedTextContent :text="props.node.code" :animate="streamingCodeVisible" /></code></pre>
+            </div>
             <CodeBlockNode
+                v-else
                 v-bind="$attrs"
                 :node="node"
                 :code-block-options="rendererOptions"
