@@ -18,17 +18,34 @@ for (const width of [420, 750]) {
                     const field = element.querySelector('[data-slot="search-field"]')!;
                     const row = element.querySelector('[data-slot="list-row"]')!;
                     const fieldBounds = field.getBoundingClientRect();
+                    const permission = element.querySelector('[data-permission-mode-trigger]');
+                    const trailing = permission
+                        ?.querySelector('.app-icon')
+                        ?.getBoundingClientRect();
+                    const bookmark = element.querySelector('[data-favorite-model]');
+                    const bookmarkIcon = bookmark
+                        ?.querySelector('.app-icon')
+                        ?.getBoundingClientRect();
                     const rowBounds = row.getBoundingClientRect();
                     const icon = field.querySelector('.app-icon')!.getBoundingClientRect();
                     const input = field.querySelector('input')!.getBoundingClientRect();
                     const rowStyle = getComputedStyle(row);
                     return {
                         left: fieldBounds.left - rowBounds.left,
-                        right: fieldBounds.right - rowBounds.right,
+                        right:
+                            permission && bookmark
+                                ? permission.getBoundingClientRect().right -
+                                  bookmark.getBoundingClientRect().right
+                                : fieldBounds.right - rowBounds.right,
                         leadingContent:
                             icon.left - rowBounds.left - parseFloat(rowStyle.paddingLeft),
                         trailingContent:
-                            rowBounds.right - input.right - parseFloat(rowStyle.paddingRight),
+                            trailing && bookmarkIcon
+                                ? trailing.left +
+                                  trailing.width / 2 -
+                                  bookmarkIcon.left -
+                                  bookmarkIcon.width / 2
+                                : rowBounds.right - input.right - parseFloat(rowStyle.paddingRight),
                         vertical: icon.top + icon.height / 2 - input.top - input.height / 2,
                     };
                 });

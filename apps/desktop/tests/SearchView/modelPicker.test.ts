@@ -226,7 +226,7 @@ describe('given models with different reasoning and speed capabilities', () => {
         expect(onModelSelect).not.toHaveBeenCalled();
     });
 
-    it('user stars a model and finds it in Favorites without changing the session model', async () => {
+    it('user bookmarks a model and finds it in Favorites without changing the session model', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         const save = vi.fn();
         await wrapper.setProps({ onFavoritesChange: save });
@@ -239,11 +239,29 @@ describe('given models with different reasoning and speed capabilities', () => {
         expect(onModelSelect).not.toHaveBeenCalled();
     });
 
-    it('user changes the session permission without leaving the picker', async () => {
+    it('user sees icon-only controls and can identify Fast and the current session permission', () => {
+        const { wrapper } = renderPicker();
+        const speed = wrapper.get('[data-speed-toggle]');
+        const permission = wrapper.get('[data-permission-mode-trigger]');
+
+        expect(speed.text()).toBe('');
+        expect(speed.attributes('aria-label')).toBe('Fast');
+        expect(permission.text()).toBe('');
+        expect(permission.attributes('aria-label')).toContain('Permissions');
+        expect(permission.attributes('aria-label')).toContain('Needs approval');
+    });
+
+    it('user changes the session permission from a compact list without leaving the picker', async () => {
         const { wrapper, onPermissionModeSelect } = renderPicker();
 
         await wrapper.get('[data-testid="model-picker-permission-mode"]').trigger('click');
         await flushPromises();
+        expect(wrapper.findAll('[role="menuitemradio"]').map((option) => option.text())).toEqual([
+            'Needs approval',
+            'Accept edits',
+            'Automatic',
+            'Full access',
+        ]);
         document.querySelector<HTMLElement>('[data-permission-mode="full-access"]')?.click();
         await flushPromises();
 

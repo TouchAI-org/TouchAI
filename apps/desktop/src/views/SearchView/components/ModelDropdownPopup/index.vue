@@ -17,7 +17,6 @@
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
     import { Button } from '@/components/ui/button';
-    import { Keycap } from '@/components/ui/keycap';
     import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
     import { SearchField } from '@/components/ui/search-field';
     import { useAlert } from '@/composables/useAlert';
@@ -62,6 +61,9 @@
     const hasFilter = computed(() => Boolean(localSearchQuery.value.trim()));
     const selectedProviderId = ref<number | 'favorites' | null>(
         props.data?.selectedProviderId ?? props.data?.activeProviderId ?? null
+    );
+    const showingFavorites = computed(
+        () => !hasFilter.value && selectedProviderId.value === 'favorites'
     );
     const highlightedIndex = ref(0);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
@@ -161,6 +163,10 @@
 
     function availableShortcut(shortcut: string) {
         return reservedShortcuts.value.has(shortcut) ? null : shortcut;
+    }
+
+    function actionTitle(label: string, shortcut: string | null) {
+        return shortcut ? `${label} (${formatShortcutForDisplay(shortcut)})` : label;
     }
 
     function clearPreview() {
@@ -497,16 +503,20 @@
                     >
                         <Button
                             variant="quiet"
-                            class="relative h-13 w-10 shrink-0 rounded-none px-0 text-text-heading inset-shadow-hairline-b"
+                            class="relative h-13 w-10 shrink-0 rounded-none px-0 inset-shadow-hairline-b aria-pressed:text-text-heading"
                             data-provider-index="favorites"
                             :aria-label="t('popup.modelDropdown.favorites')"
                             :title="t('popup.modelDropdown.favorites')"
-                            :aria-pressed="!hasFilter && selectedProviderId === 'favorites'"
+                            :aria-pressed="showingFavorites"
                             @click="setProviderFilter('favorites')"
                         >
-                            <AppIcon name="star" class="size-6 shrink-0 fill-icon" />
+                            <AppIcon
+                                name="bookmark"
+                                class="size-5 shrink-0"
+                                :class="{ 'fill-icon': showingFavorites }"
+                            />
                             <span
-                                v-if="!hasFilter && selectedProviderId === 'favorites'"
+                                v-if="showingFavorites"
                                 class="absolute right-0 h-5 w-0.5 rounded-full bg-text-primary"
                             />
                         </Button>
@@ -551,9 +561,12 @@
                     </Button>
                 </nav>
                 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-                    <header class="popover-search-header px-0.75">
+                    <header
+                        class="popover-search-header flex h-13 items-center gap-1 px-0.75 py-0 inset-shadow-hairline-b"
+                    >
                         <SearchField
                             ref="searchInputRef"
+                            class="flex-1"
                             type="search"
                             :model-value="localSearchQuery"
                             :placeholder="t('popup.modelDropdown.searchPlaceholder')"
@@ -561,16 +574,18 @@
                             :aria-controls="listId"
                             @update:model-value="handleSearchInput"
                         />
-                    </header>
-                    <div
-                        class="flex shrink-0 items-center justify-between gap-1 px-3.5 pb-2 inset-shadow-hairline-b"
-                    >
                         <Button
-                            variant="ghost"
-                            size="sm"
-                            class="shrink-0 gap-1.5 font-normal focus-visible:underline aria-pressed:bg-surface-selected aria-pressed:text-text-heading"
+                            variant="chrome"
+                            size="icon-sm"
+                            class="shrink-0 focus-visible:bg-focus-surface"
                             data-speed-toggle
                             :aria-label="t('popup.modelDropdown.speed.fast')"
+                            :title="
+                                actionTitle(
+                                    t('popup.modelDropdown.speed.fast'),
+                                    supportsFast ? speedShortcut : null
+                                )
+                            "
                             :aria-keyshortcuts="
                                 speedShortcut
                                     ? `F ${speedShortcut.replace('Ctrl', 'Control')}`
@@ -583,19 +598,12 @@
                             <AppIcon
                                 name="zap"
                                 class="size-4"
-                                :class="{ 'fill-icon text-status-warning': speedMode === 'fast' }"
+                                :class="{ 'fill-icon': speedMode === 'fast' }"
                             />
-                            {{ t('popup.modelDropdown.speed.fast') }}
-                            <Keycap
-                                v-if="speedShortcut && supportsFast"
-                                aria-hidden="true"
-                                tone="subtle"
-                            >
-                                {{ formatShortcutForDisplay(speedShortcut) }}
-                            </Keycap>
                         </Button>
                         <PermissionModePicker
                             v-model:open="permissionOpen"
+                            compact
                             :boundary="pickerRef"
                             :model-value="data?.permissionMode ?? 'ask'"
                             :disabled="selecting || !onPermissionModeSelect"
@@ -604,11 +612,18 @@
                         >
                             <template #trigger="{ disabled, icon, label }">
                                 <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    class="min-w-0 gap-1.5 font-normal focus-visible:underline"
+                                    variant="chrome"
+                                    size="icon-sm"
+                                    class="mr-2 shrink-0 focus-visible:bg-focus-surface"
                                     data-permission-mode-trigger
                                     data-testid="model-picker-permission-mode"
+                                    :aria-label="`${t('popup.modelDropdown.permissions')} · ${label}`"
+                                    :title="
+                                        actionTitle(
+                                            `${t('popup.modelDropdown.permissions')} · ${label}`,
+                                            permissionShortcut
+                                        )
+                                    "
                                     :aria-keyshortcuts="
                                         permissionShortcut
                                             ? `P ${permissionShortcut.replace('Ctrl', 'Control')}`
@@ -616,20 +631,11 @@
                                     "
                                     :disabled="disabled"
                                 >
-                                    <AppIcon :name="icon" class="size-4 shrink-0" />
-                                    <span class="truncate">{{ label }}</span>
-                                    <AppIcon name="chevron-down" class="size-3.5 shrink-0" />
-                                    <Keycap
-                                        v-if="permissionShortcut"
-                                        aria-hidden="true"
-                                        tone="subtle"
-                                    >
-                                        {{ formatShortcutForDisplay(permissionShortcut) }}
-                                    </Keycap>
+                                    <AppIcon :name="icon" class="size-4" />
                                 </Button>
                             </template>
                         </PermissionModePicker>
-                    </div>
+                    </header>
                     <div
                         :id="listId"
                         ref="modelListRef"
@@ -675,7 +681,7 @@
                                 hasFilter
                                     ? 'search'
                                     : selectedProviderId === 'favorites'
-                                      ? 'star'
+                                      ? 'bookmark'
                                       : 'database'
                             "
                             size="compact"
@@ -712,7 +718,7 @@
                 <span
                     v-if="draftSpeed"
                     class="flex items-center gap-1"
-                    :class="draftSpeed === 'fast' ? 'text-status-warning' : 'text-text-secondary'"
+                    :class="draftSpeed === 'fast' ? 'text-text-heading' : 'text-text-secondary'"
                 >
                     <AppIcon v-if="draftSpeed === 'fast'" name="zap" class="size-3.5 fill-icon" />
                     {{ t(`popup.modelDropdown.speed.${draftSpeed}`) }}

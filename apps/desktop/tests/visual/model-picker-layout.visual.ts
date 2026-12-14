@@ -28,7 +28,7 @@ for (const width of [420, 750]) {
         const fastToggle = picker.locator('[data-speed-toggle]');
         const permission = picker.getByTestId('model-picker-permission-mode');
         const search = picker.locator('input');
-        for (const control of [search, fastToggle, permission, row]) {
+        for (const control of [search, row]) {
             await expect(control).toHaveCSS('font-family', /TouchAI Source Han Serif SC/);
         }
         const logos = picker.locator('[data-provider-nav] img, [data-model-id] img');
@@ -38,11 +38,24 @@ for (const width of [420, 750]) {
             await expect(logo).toHaveCSS('height', '24px');
         }
         const searchBounds = (await search.boundingBox())!;
+        let previousRight = searchBounds.x + searchBounds.width;
         for (const control of [fastToggle, permission]) {
             const position = (await control.boundingBox())!;
-            expect(position.y).toBeGreaterThanOrEqual(searchBounds.y + searchBounds.height);
+            expect(position.x).toBeGreaterThanOrEqual(previousRight);
+            expect(position.y + position.height / 2).toBeCloseTo(
+                searchBounds.y + searchBounds.height / 2,
+                0
+            );
+            expect(position.width).toBeGreaterThanOrEqual(28);
+            expect(position.width).toBe(position.height);
             expect(position.y + position.height).toBeLessThanOrEqual(bounds.y);
+            await expect(control).toHaveText('');
+            await expect(control.locator('svg')).toHaveCount(1);
+            previousRight = position.x + position.width;
         }
+        expect(previousRight).toBeLessThanOrEqual(bounds.x + bounds.width);
+        await expect(permission).toHaveAccessibleName(/Permissions.*Full access/);
+        await expect(fastToggle).toHaveAccessibleName('Fast');
         await expect(fastToggle).toBeVisible();
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
         await picker.screenshot({
@@ -74,17 +87,45 @@ for (const width of [420, 750]) {
         await expect(picker).toHaveScreenshot(`model-picker-layout-fast-${width}.png`);
         await search.press('Tab');
         await expect(fastToggle).toBeFocused();
+        for (const pressed of ['false', 'true']) {
+            await page.keyboard.press('Enter');
+            await expect(fastToggle).toHaveAttribute('aria-pressed', pressed);
+            await expect(fastToggle).toBeFocused();
+            await expect(picker.getByRole('menu')).toBeHidden();
+        }
         await page.keyboard.press('Space');
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
         await page.keyboard.press('Tab');
         await expect(permission).toBeFocused();
         await page.keyboard.press('Enter');
+        const menu = picker.getByRole('menu');
+        const options = menu.getByRole('menuitemradio');
+        await expect(options).toHaveCount(4);
+        await expect(options.first()).toBeFocused();
+        await expect(options.first()).toHaveCSS('font-family', /TouchAI Source Han Serif SC/);
+        const menuBounds = (await menu.boundingBox())!;
+        expect(menuBounds.width).toBeLessThanOrEqual(200);
+        expect(menuBounds.height).toBeLessThanOrEqual(152);
+        expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(popup.x + popup.width);
+        expect(menuBounds.y + menuBounds.height).toBeLessThanOrEqual(popup.y + popup.height);
+        await picker.screenshot({
+            path: test.info().outputPath('permissions.png'),
+            animations: 'disabled',
+        });
+        await page.keyboard.press('ArrowDown');
+        await expect(options.nth(1)).toBeFocused();
         await page.keyboard.press('Home');
         await page.keyboard.press('Enter');
-        await expect(permission).toContainText('Needs approval');
+        await expect(permission).toHaveAccessibleName(/Permissions.*Needs approval/);
         await expect(permission).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(row.getByRole('slider')).toBeFocused();
+        await page.keyboard.press('Tab');
+        const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
+        await expect(bookmark).toBeFocused();
+        await expect(bookmark).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Enter');
+        await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
         await search.press('Alt+p');
         await expect(picker.getByRole('menuitemradio').first()).toBeFocused();
         await page.keyboard.press('Escape');
