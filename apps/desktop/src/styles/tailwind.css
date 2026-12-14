@@ -166,6 +166,7 @@
 @utility fill-icon {
     & path {
         fill: currentColor;
+        stroke: none;
     }
 }
 

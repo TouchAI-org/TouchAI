@@ -32,6 +32,7 @@
             title: string;
             description?: string;
             icon?: AppIconName;
+            iconClass?: HTMLAttributes['class'];
             size?: EmptyStateSize;
             type?: EmptyStateType;
             class?: HTMLAttributes['class'];
@@ -39,6 +40,7 @@
         {
             description: undefined,
             icon: undefined,
+            iconClass: '',
             size: 'default',
             type: 'empty',
             class: '',
@@ -77,7 +79,12 @@
         :data-empty-size="size"
         :class="cn(containerClass, props.class)"
     >
-        <IconTile :icon="resolvedIcon" :size="isInline ? 'sm' : 'lg'" :tone="iconTone" />
+        <IconTile
+            :icon="resolvedIcon"
+            :icon-class="iconClass"
+            :size="isInline ? 'sm' : 'lg'"
+            :tone="iconTone"
+        />
 
         <div v-if="isInline" class="min-w-0 flex-1">
             <p class="max-w-full text-compact font-medium break-words text-text-heading">

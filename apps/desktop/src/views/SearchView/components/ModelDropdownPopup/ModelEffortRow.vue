@@ -214,7 +214,7 @@
                 <AppIcon
                     v-if="fast"
                     name="zap"
-                    class="size-3.5 shrink-0 fill-icon text-text-secondary"
+                    class="size-3.5 shrink-0 fill-icon text-model-action-ink"
                     :aria-label="t('popup.modelDropdown.speed.fast')"
                 />
             </span>
@@ -238,7 +238,11 @@
             :disabled="disabled"
             @click="emit('favorite')"
         >
-            <AppIcon name="bookmark" class="size-3.5" :class="{ 'fill-icon': favorite }" />
+            <AppIcon
+                name="bookmark"
+                class="size-3.5 text-model-action-ink"
+                :class="{ 'fill-icon': favorite }"
+            />
         </Button>
     </div>
 </template>

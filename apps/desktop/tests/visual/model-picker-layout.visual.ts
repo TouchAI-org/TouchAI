@@ -1,4 +1,52 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
+
+async function expectAccentIcon(icon: Locator, filled: boolean) {
+    const path = icon.locator('path');
+    await expect(path).toBeVisible();
+    await expect(path).toHaveCSS(filled ? 'stroke' : 'fill', 'none');
+    const [red, green, blue] = await path.evaluate((element, solid) => {
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.fillStyle = getComputedStyle(element)[solid ? 'fill' : 'stroke'];
+        context.fillRect(0, 0, 1, 1);
+        const pixels = context.getImageData(0, 0, 1, 1).data;
+        return [pixels[0]!, pixels[1]!, pixels[2]!] as const;
+    }, filled);
+    expect(blue).toBeGreaterThan(220);
+    expect(blue - red).toBeGreaterThan(100);
+    expect(green).toBeGreaterThan(red);
+}
+
+for (const theme of ['light', 'dark']) {
+    test(`user given a ${theme} picker when toggling favorites and Fast then sees bright blue outlines and solid borderless active icons`, async ({
+        page,
+    }) => {
+        await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+        const picker = page.locator('[data-model-dropdown-popover]');
+        await expect(picker).toBeVisible({ timeout: 30_000 });
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+        }, theme);
+        const favorites = picker.getByRole('button', { name: 'Favorites' });
+        const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
+        const fast = picker.getByRole('button', { name: 'Fast' });
+        await expectAccentIcon(favorites, false);
+        await fast.hover();
+        await expectAccentIcon(fast, false);
+        await fast.press('Enter');
+        await expectAccentIcon(fast, true);
+        await expectAccentIcon(picker.locator('[data-model-id="1"]').getByLabel('Fast'), true);
+        await picker.locator('input').hover();
+        await bookmark.focus();
+        await expect(fast).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expectAccentIcon(bookmark, false);
+        await bookmark.press('Enter');
+        await expectAccentIcon(bookmark, true);
+        await favorites.click();
+        await expectAccentIcon(favorites, true);
+        await bookmark.click();
+        await expectAccentIcon(picker.getByTestId('empty-state'), false);
+    });
+}
 
 for (const width of [420, 750]) {
     test(`user given a ${width}px light window when opening the model picker then sees the provider rail, model list, and effort slider`, async ({
@@ -70,6 +118,7 @@ for (const width of [420, 750]) {
         const preview = picker.locator('[data-current-model-settings]');
         await expect(preview).toContainText('Max');
         await expect(preview).toContainText('Fast');
+        await expectAccentIcon(preview, true);
         await picker.screenshot({
             path: test.info().outputPath('drag.png'),
             animations: 'disabled',
