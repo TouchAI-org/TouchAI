@@ -209,6 +209,41 @@ describe('SearchOverlayHost', () => {
         wrapper.unmount();
     });
 
+    it('user given a picker on a short display when filtering to an empty list then keeps the last action inside the native region', async () => {
+        const anchor = document.createElement('button');
+        vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(rect(193, 260, 750, 60));
+        let height = 288;
+        const reportedBottoms: number[] = [];
+        const wrapper = mount(SearchOverlayHost, {
+            props: {
+                open: true,
+                anchor,
+                maxViewportHeight: 485,
+                compactWorkAreaMidpoint: 290.5,
+                minimumContentHeight: 324,
+                gap: 5,
+                onRegionChange: (element: HTMLElement | null) => {
+                    if (element) reportedBottoms.push(element.getBoundingClientRect().bottom);
+                },
+            },
+            slots: { default: '<div>models</div>' },
+        });
+        const host = wrapper.get('[data-search-overlay-host]').element as HTMLElement;
+        vi.spyOn(host, 'getBoundingClientRect').mockImplementation(() =>
+            rect(193, parseFloat(host.style.top) || 0, 420, height)
+        );
+        await wrapper.vm.refreshPosition();
+        await nextTick();
+        expect(host.getBoundingClientRect().bottom).toBe(477);
+
+        reportedBottoms.length = 0;
+        height = 208;
+        await wrapper.vm.refreshPosition();
+        await nextTick();
+        expect(reportedBottoms.at(-1)).toBe(host.getBoundingClientRect().bottom);
+        wrapper.unmount();
+    });
+
     it('keeps the region envelope outside the transformed motion layer', async () => {
         const anchor = document.createElement('button');
         vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(rect(20, 20));

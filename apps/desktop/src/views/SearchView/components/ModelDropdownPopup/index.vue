@@ -19,6 +19,7 @@
     import { Button } from '@/components/ui/button';
     import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
     import { SearchField } from '@/components/ui/search-field';
+    import { tooltipSurfaceClass } from '@/components/ui/tooltip/presentation';
     import { useAlert } from '@/composables/useAlert';
     import type { ToolPermissionMode } from '@/config/permissions';
     import { t } from '@/i18n';
@@ -352,7 +353,12 @@
     }
 
     function handleKeyDownCapture(event: KeyboardEvent) {
-        if (event.isComposing || event.keyCode === 229 || !(event.target instanceof Element))
+        if (
+            permissionOpen.value ||
+            event.isComposing ||
+            event.keyCode === 229 ||
+            !(event.target instanceof Element)
+        )
             return;
         if (!event.target.closest('[data-effort-slider]')) return;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -367,7 +373,7 @@
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (permissionOpen.value || event.isComposing || event.keyCode === 229) return;
         const target = event.target instanceof Element ? event.target : document.activeElement;
         if (target?.closest('[data-permission-mode-options]')) return;
         if (event.key === 'Escape' || matchShortcut(props.data?.toggleShortcut, event)) {
@@ -476,34 +482,36 @@
         <div
             ref="pickerRef"
             data-model-dropdown-popover="true"
+            :data-local-keyboard="permissionOpen || undefined"
             :data-navigation-mode="navigationMode"
             data-search-controls="true"
             role="dialog"
             :aria-label="t('popup.modelDropdown.title')"
-            class="model-dropdown-popover search-surface-elevated flex h-114 w-105 flex-col overflow-hidden rounded-card font-serif text-text-primary"
+            class="model-dropdown-popover search-surface-elevated flex w-105 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
             :style="{
-                maxHeight: 'var(--search-overlay-max-height, 30rem)',
+                minHeight: 'min(13rem, var(--search-overlay-max-height, 13rem))',
+                maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
                 maxWidth: 'var(--search-overlay-max-width, 100%)',
             }"
             @keydown.capture="handleKeyDownCapture"
             @keydown="handleKeyDown"
         >
-            <div class="flex min-h-0 min-w-0 flex-1">
+            <div class="flex min-h-0 min-w-0 grow">
                 <nav
-                    class="flex w-13 shrink-0 flex-col items-center inset-shadow-hairline-r"
+                    class="flex w-13 shrink-0 flex-col items-center gap-1 pb-4"
                     data-provider-nav
                     :aria-label="t('popup.modelDropdown.providers')"
                     @keydown="handleProviderNavigation"
                 >
                     <div
                         ref="providerNavRef"
-                        class="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto"
+                        class="flex min-h-0 w-full grow flex-col items-center gap-1 overflow-y-auto pt-1.5"
                         data-scroll-fade
                         :style="providerFadeStyle"
                     >
                         <Button
-                            variant="quiet"
-                            class="relative h-13 w-10 shrink-0 rounded-none px-0 inset-shadow-hairline-b"
+                            variant="picker"
+                            class="mb-1 size-10 shrink-0 justify-center rounded-control p-0"
                             data-provider-index="favorites"
                             :aria-label="t('popup.modelDropdown.favorites')"
                             :title="t('popup.modelDropdown.favorites')"
@@ -515,16 +523,12 @@
                                 class="size-5 shrink-0 text-model-action-ink"
                                 :class="{ 'fill-icon': showingFavorites }"
                             />
-                            <span
-                                v-if="showingFavorites"
-                                class="absolute right-0 h-5 w-0.5 rounded-full bg-text-primary"
-                            />
                         </Button>
                         <Button
                             v-for="provider in providers"
                             :key="provider.id"
-                            variant="quiet"
-                            class="relative h-12 w-10 shrink-0 px-0"
+                            variant="picker"
+                            class="size-10 shrink-0 justify-center rounded-control p-0"
                             :data-provider-index="provider.id"
                             :aria-label="provider.name"
                             :title="provider.name"
@@ -544,26 +548,20 @@
                             >
                                 {{ provider.name.charAt(0) }}
                             </span>
-                            <span
-                                v-if="!hasFilter && selectedProviderId === provider.id"
-                                class="absolute right-0 h-5 w-0.5 rounded-full bg-text-primary"
-                            />
                         </Button>
                     </div>
                     <Button
-                        variant="quiet"
-                        class="h-13 w-10 shrink-0 px-0"
+                        variant="ghost"
+                        class="size-10 shrink-0 rounded-control px-0"
                         :aria-label="t('popup.modelDropdown.settingsCenter')"
                         :title="t('popup.modelDropdown.settingsCenter')"
                         @click="openSettingsFromEmptyState"
                     >
-                        <AppIcon name="plus" class="size-6 shrink-0" />
+                        <AppIcon name="plus" class="size-5 shrink-0" />
                     </Button>
                 </nav>
                 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-                    <header
-                        class="popover-search-header flex h-13 items-center gap-1 px-0.75 py-0 inset-shadow-hairline-b"
-                    >
+                    <header class="popover-search-header flex h-13 items-center gap-1 px-0.75 py-0">
                         <SearchField
                             ref="searchInputRef"
                             class="flex-1"
@@ -641,7 +639,7 @@
                         ref="modelListRef"
                         data-scroll-fade
                         data-model-list
-                        class="popover-scrollport flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-0.75 py-3"
+                        class="popover-scrollport flex max-h-80 min-h-0 grow flex-col gap-1 overflow-y-auto px-0.75 pt-0.5"
                         :style="scrollFadeStyle"
                         role="group"
                         :aria-label="t('popup.modelDropdown.title')"
@@ -682,7 +680,7 @@
                             "
                             :icon-class="{ 'text-model-action-ink': showingFavorites }"
                             size="compact"
-                            class="h-full"
+                            class="grow"
                         >
                             <template v-if="!hasFilter && !allModels.length" #actions>
                                 <Button
@@ -703,15 +701,13 @@
                 data-current-model-settings
                 :data-effort="draftLevel"
                 aria-live="polite"
-                class="pointer-events-none absolute z-30 flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-panel bg-surface-elevated px-3 py-1.5 text-sm leading-4.5 font-medium whitespace-nowrap shadow-popover"
+                class="pointer-events-none absolute z-tooltip flex -translate-x-1/2 -translate-y-full items-center gap-2 whitespace-nowrap"
+                :class="tooltipSurfaceClass"
                 :style="previewPosition"
             >
-                <template v-if="draftLevel">
-                    <span class="size-2 rounded-full bg-text-secondary" />
-                    <span data-current-reasoning-level>
-                        {{ t(`popup.modelDropdown.level.${draftLevel}`) }}
-                    </span>
-                </template>
+                <span v-if="draftLevel" data-current-reasoning-level>
+                    {{ t(`popup.modelDropdown.level.${draftLevel}`) }}
+                </span>
                 <span
                     v-if="draftSpeed"
                     class="flex items-center gap-1"

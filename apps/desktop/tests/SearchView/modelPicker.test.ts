@@ -269,6 +269,23 @@ describe('given models with different reasoning and speed capabilities', () => {
         expect(wrapper.emitted('close')).toBeUndefined();
     });
 
+    it('user given an open permission menu when pressing Escape before focus leaves the trigger then closes only the menu', async () => {
+        const { wrapper, onPermissionModeSelect } = renderPicker();
+        const trigger = wrapper.get('[data-permission-mode-trigger]');
+        await trigger.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(trigger.attributes('aria-expanded')).toBe('true');
+
+        await trigger.trigger('keydown', { key: 'Escape' });
+        await flushPromises();
+        expect(wrapper.emitted('close')).toBeUndefined();
+        expect(trigger.attributes('aria-expanded')).toBe('false');
+        expect(onPermissionModeSelect).not.toHaveBeenCalled();
+
+        await trigger.trigger('keydown', { key: 'Escape' });
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
     it('user types f and p in search without changing speed or opening permissions', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         const search = wrapper.get('input');

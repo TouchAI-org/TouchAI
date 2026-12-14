@@ -17,6 +17,63 @@ async function expectAccentIcon(icon: Locator, filled: boolean) {
 }
 
 for (const theme of ['light', 'dark']) {
+    test(`user given a ${theme} picker when moving between models and controls then sees effort feedback only on the row being adjusted`, async ({
+        page,
+    }) => {
+        await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+        const picker = page.locator('[data-model-dropdown-popover]');
+        await expect(picker).toBeVisible({ timeout: 30_000 });
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+        }, theme);
+        const search = picker.locator('input');
+        const providers = picker.getByRole('navigation');
+        const selected = picker.locator('[data-model-id="1"]');
+        const next = picker.locator('[data-model-id="2"]');
+        const fills = picker.locator('[data-effort-fill]:visible');
+        await expect(fills).toHaveCount(0);
+        await expect(next.getByText('High')).toBeVisible();
+        for (const surface of [
+            providers,
+            picker.locator('header'),
+            providers.getByRole('button', { name: 'Favorites' }),
+        ]) {
+            await expect(surface).toHaveCSS('box-shadow', 'none');
+        }
+        const selection = await selected.evaluate(
+            (element) => getComputedStyle(element).backgroundColor
+        );
+        expect(selection).not.toBe('rgba(0, 0, 0, 0)');
+        await expect(providers.getByRole('button', { name: 'Anthropic' })).toHaveCSS(
+            'background-color',
+            selection
+        );
+        await next.hover();
+        await expect(fills).toHaveCount(1);
+        await expect(next.locator('[data-effort-fill]')).toBeVisible();
+        await search.hover();
+        await expect(fills).toHaveCount(0);
+        await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await search.press('ArrowRight');
+        await expect(next.getByRole('slider')).toBeFocused();
+        await expect(fills).toHaveCount(1);
+        await page.keyboard.press('ArrowDown');
+        await expect(picker.locator('[data-model-id="3"] [data-effort-fill]')).toBeVisible();
+        await expect(fills).toHaveCount(1);
+        await page.keyboard.press('Tab');
+        await expect(
+            picker.getByRole('button', { name: 'Favorite Claude Fable 5.2' })
+        ).toBeFocused();
+        await expect(fills).toHaveCount(0);
+        await search.fill('Fable');
+        await expect(picker.locator('[data-model-id]')).toHaveCount(1);
+        await picker.getByTestId('model-picker-permission-mode').press('Enter');
+        await expect(picker.getByRole('menuitemradio').last()).toBeVisible();
+        const menu = (await picker.getByRole('menu').boundingBox())!;
+        const popup = (await picker.boundingBox())!;
+        expect(menu.y + menu.height).toBeLessThanOrEqual(popup.y + popup.height);
+    });
+
     test(`user given a ${theme} picker when toggling favorites and Fast then sees bright blue outlines and solid borderless active icons`, async ({
         page,
     }) => {
@@ -64,15 +121,16 @@ for (const width of [420, 750]) {
         await expect(picker.locator('[data-effort-slider] [role="slider"]')).toHaveCount(5);
         const popup = (await picker.boundingBox())!;
         expect(popup.width).toBe(Math.min(width - 32, 420));
-        expect(popup.height).toBe(456);
         expect((await picker.locator('[data-provider-nav]').boundingBox())!.width).toBe(52);
         const row = picker.locator('[data-model-id="1"]');
         const bounds = (await row.boundingBox())!;
-        expect(bounds.height).toBe(38);
+        const last = (await picker.locator('[data-model-id]').last().boundingBox())!;
+        expect(popup.y + popup.height - last.y - last.height).toBeGreaterThanOrEqual(6);
+        expect(popup.y + popup.height - last.y - last.height).toBeLessThanOrEqual(18);
+        expect(bounds.height).toBe(40);
         expect(bounds.width).toBe(popup.width - 82);
-        expect(
-            (await row.locator('[data-effort-fill]').boundingBox())!.width / bounds.width
-        ).toBeCloseTo(0.6);
+        const provider = (await picker.getByRole('button', { name: 'Anthropic' }).boundingBox())!;
+        expect(provider.y + provider.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 0);
         const fastToggle = picker.locator('[data-speed-toggle]');
         const permission = picker.getByTestId('model-picker-permission-mode');
         const search = picker.locator('input');
@@ -113,11 +171,16 @@ for (const width of [420, 750]) {
         await expect(picker).toHaveScreenshot(`model-picker-layout-${width}.png`);
 
         await page.mouse.move(bounds.x + 35, bounds.y + 15);
+        const effort = row.locator('[data-effort-fill]');
+        await expect(effort).toBeVisible();
+        await expect(effort).toHaveCSS('background-image', 'none');
+        expect((await effort.boundingBox())!.width / bounds.width).toBeCloseTo(0.6);
         await page.mouse.down();
         await page.mouse.move(bounds.x + 35 + bounds.width * 0.4, bounds.y - 25, { steps: 8 });
         const preview = picker.locator('[data-current-model-settings]');
         await expect(preview).toContainText('Max');
         await expect(preview).toContainText('Fast');
+        await expect(effort).toBeVisible();
         await expectAccentIcon(preview, true);
         await picker.screenshot({
             path: test.info().outputPath('drag.png'),
@@ -128,7 +191,7 @@ for (const width of [420, 750]) {
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'true');
         await expect(row.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Max');
         await expect(row.getByLabel('Fast')).toBeVisible();
-        await expect(row.locator('[data-effort-fill]')).toHaveCSS('background-image', 'none');
+        await expect(effort).toBeHidden();
         await picker.screenshot({
             path: test.info().outputPath('fast.png'),
             animations: 'disabled',
