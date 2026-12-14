@@ -269,7 +269,6 @@
     let pendingModelOpenEpoch: number | null = null;
     const availableReasoningLevels = ref<Record<number, SelectableReasoningLevel[]>>({});
     const lastModelEffort = ref<Record<number, SelectableReasoningLevel>>({});
-    const availableSpeedModes = ref<Record<number, ModelSpeedMode[]>>({});
     let toolAvailabilityRefreshSequence = 0;
     const modelDropdownQuery = ref('');
     const quickSearchOpen = ref(false);
@@ -923,7 +922,6 @@
                 title: 'TouchAI',
                 body: t('settings.general.saveSettingsFailed'),
             });
-            throw error;
         }
     }
 
@@ -1486,7 +1484,6 @@
                 providerLogo: model.provider_logo,
                 reasoningLevel: lastModelEffort.value[model.id],
                 reasoningLevels: availableReasoningLevels.value[model.id] ?? [],
-                speedModes: availableSpeedModes.value[model.id] ?? ['standard'],
                 reasoning: model.reasoning,
                 tool_call: model.tool_call,
                 modalities: model.modalities,
@@ -1619,15 +1616,13 @@
     async function refreshEnabledToolAvailability() {
         const sequence = ++toolAvailabilityRefreshSequence;
         try {
-            const { levels, speedModes } = await modelReasoning.read();
+            const { levels } = await modelReasoning.read();
             if (sequence === toolAvailabilityRefreshSequence) {
                 availableReasoningLevels.value = levels;
-                availableSpeedModes.value = speedModes;
             }
         } catch (error) {
             if (sequence === toolAvailabilityRefreshSequence) {
                 availableReasoningLevels.value = {};
-                availableSpeedModes.value = {};
             }
             log.error('[SearchView] Failed to resolve model capabilities:', error);
         }
@@ -2795,13 +2790,11 @@
     async function handleModelSelect(
         modelDbId: number,
         level?: SelectableReasoningLevel,
-        close = true,
-        selectedSpeedMode?: ModelSpeedMode
+        close = true
     ) {
         const resumeMessageId = close ? pendingModelSetupSelection : null;
         if (close) pendingModelSetupSelection = null;
         const intentEpoch = beginOverlayIntent();
-        if (selectedSpeedMode !== undefined) await handleSpeedModeSelect(selectedSpeedMode);
         const selectedModel = await controller.selectModelFromDropdown(modelDbId);
         if (!isOverlayIntentCurrent(intentEpoch)) return;
         modelOverride.value = selectedModel;
@@ -4111,6 +4104,7 @@
                 :data="getModelDropdownData()"
                 :on-model-select="handleModelSelect"
                 :on-favorites-change="settingsStore.updateFavoriteModelIds"
+                :on-speed-mode-select="handleSpeedModeSelect"
                 :on-permission-mode-select="handlePermissionModeSelect"
                 :on-search-query-change="handleModelSearchQueryChange"
                 @close="closeModelDropdown()"

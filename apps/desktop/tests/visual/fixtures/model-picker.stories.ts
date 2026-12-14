@@ -49,7 +49,6 @@ const LightModelPicker = defineComponent({
                 providerDriver: 'anthropic',
                 providerLogo: providerLogos[0],
                 reasoningLevel: (['high', 'high', 'xhigh', 'low', 'high'] as const)[index],
-                speedModes: index === 0 ? (['standard', 'fast'] as ModelSpeedMode[]) : undefined,
                 reasoningLevels: reasoningLevels[index] ?? [],
             })),
             ...previewModelItems.slice(1, 2).map((model, index) => ({
@@ -81,20 +80,15 @@ const LightModelPicker = defineComponent({
         return {
             data,
             permissionMode,
+            speedMode,
             favoriteModelIds,
-            select: async (
-                _modelId: number,
-                _reasoningLevel: SelectableReasoningLevel | undefined,
-                _close: boolean | undefined,
-                selectedSpeedMode?: ModelSpeedMode
-            ) => {
+            select: async (_modelId: number, _reasoningLevel?: SelectableReasoningLevel) => {
                 const selected = models.find((model) => model.id === _modelId);
                 if (selected) {
                     selectedModelId.value = selected.modelId;
                     selectedProviderId.value = selected.providerId;
                 }
                 if (_reasoningLevel) reasoningLevel.value = _reasoningLevel;
-                if (selectedSpeedMode) speedMode.value = selectedSpeedMode;
             },
             updateQuery: (value: string) => {
                 query.value = value;
@@ -111,6 +105,7 @@ const LightModelPicker = defineComponent({
                 :on-model-select="select"
                 :on-favorites-change="ids => favoriteModelIds = ids"
                 :on-permission-mode-select="mode => permissionMode = mode"
+                :on-speed-mode-select="mode => speedMode = mode"
                 :on-search-query-change="updateQuery"
             />
         </main>

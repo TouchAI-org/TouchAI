@@ -536,9 +536,10 @@ interface SearchViewSetupState {
     handleModelSelect: (
         modelDbId: number,
         reasoningLevel?: SelectableReasoningLevel,
-        close?: boolean,
-        speedMode?: ModelSpeedMode
+        close?: boolean
     ) => Promise<void>;
+    handleSpeedModeSelect: (mode: ModelSpeedMode) => Promise<void>;
+    speedMode: ModelSpeedMode;
     handleToggleModelDropdownRequest: () => Promise<void>;
     handleOverlayPositioned: (position: {
         left: number;
@@ -1760,14 +1761,30 @@ describe('SearchView async overlay and listener lifecycle', () => {
         expect(controllerMock.focusSearchInput).not.toHaveBeenCalled();
     });
 
-    it('user changes to Fast in the active conversation and persists that session setting', async () => {
+    it('user given a conversation when enabling Fast and then switching models saves the speed only once for that session', async () => {
         const wrapper = mountSearchView();
         const setup = getSetupState(wrapper);
         requestFlowState.current!.currentSessionId.value = 17;
 
-        await setup.handleModelSelect(7, 'high', true, 'fast');
+        await setup.handleSpeedModeSelect('fast');
+        expect(controllerMock.selectModelFromDropdown).not.toHaveBeenCalled();
+        await setup.handleModelSelect(7, 'high');
 
-        expect(sessionSpeedModeState.update).toHaveBeenCalledWith(17, 'fast');
+        expect(controllerMock.selectModelFromDropdown).toHaveBeenCalledExactlyOnceWith(7);
+        expect(setup.speedMode).toBe('fast');
+        expect(sessionSpeedModeState.update).toHaveBeenCalledExactlyOnceWith(17, 'fast');
+    });
+
+    it('user given a conversation when saving Fast fails then returns to the previous speed and can retry', async () => {
+        const setup = getSetupState(mountSearchView());
+        requestFlowState.current!.currentSessionId.value = 17;
+        sessionSpeedModeState.update.mockRejectedValueOnce(new Error('Storage unavailable'));
+
+        await setup.handleSpeedModeSelect('fast');
+        expect(setup.speedMode).toBe('standard');
+        await setup.handleSpeedModeSelect('fast');
+        expect(setup.speedMode).toBe('fast');
+        expect(controllerMock.selectModelFromDropdown).not.toHaveBeenCalled();
     });
 
     it('invalidates an in-flight overlay intent when the view unmounts', async () => {

@@ -27,7 +27,6 @@ const data = {
             providerName: 'OpenAI',
             providerDriver: 'openai',
             providerLogo: 'openai.png',
-            speedModes: ['standard', 'fast'],
             reasoning: 1,
             reasoningLevels: ['low', 'medium', 'high', 'max'],
             tool_call: 1,
@@ -74,12 +73,13 @@ function renderPicker(
     pickerData: ModelDropdownData = data,
     onPermissionModeSelect = vi.fn().mockResolvedValue(undefined)
 ) {
+    const onSpeedModeSelect = vi.fn().mockResolvedValue(undefined);
     const wrapper = mount(ModelDropdownPopup, {
         attachTo: document.body,
-        props: { data: pickerData, onModelSelect, onPermissionModeSelect },
+        props: { data: pickerData, onModelSelect, onPermissionModeSelect, onSpeedModeSelect },
     });
     wrappers.push(wrapper);
-    return { wrapper, onModelSelect, onPermissionModeSelect };
+    return { wrapper, onModelSelect, onPermissionModeSelect, onSpeedModeSelect };
 }
 
 function mockRowBounds(element: Element, width = 100) {
@@ -103,7 +103,7 @@ beforeEach(() => {
 });
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
-describe('given models with different reasoning and speed capabilities', () => {
+describe('given a conversation with models offering different reasoning levels', () => {
     it('user clicks an effort position on a model row and selects both together', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         await wrapper.get('[data-provider-index="2"]').trigger('click');
@@ -124,8 +124,8 @@ describe('given models with different reasoning and speed capabilities', () => {
             wrapper.get('[data-model-id="10"] [role="slider"]').attributes('aria-valuetext')
         ).toBe('High');
         await wrapper.get('[data-provider-index="2"]').trigger('click');
-        expect(wrapper.get('[data-model-id="30"][role="option"]').text()).toContain('Plain model');
-        expect(wrapper.get('[data-speed-toggle]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[role="option"]').text()).toContain('Plain model');
+        expect(wrapper.get('[data-speed-toggle]').attributes('disabled')).toBeUndefined();
     });
 
     it('user changes effort with arrow keys and selects without a pointer', async () => {
@@ -147,71 +147,81 @@ describe('given models with different reasoning and speed capabilities', () => {
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
-    it('user toggles Fast with the lightning control and applies it to the highlighted model', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
+    it('user given a highlighted model when clicking the lightning control then changes only the conversation speed', async () => {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
         const toggle = wrapper.get('[data-speed-toggle]');
 
         expect(toggle.attributes('aria-pressed')).toBe('false');
         await toggle.trigger('click');
         await flushPromises();
 
-        expect(onModelSelect).toHaveBeenCalledWith(10, 'high', false, 'fast');
+        expect(onSpeedModeSelect).toHaveBeenCalledExactlyOnceWith('fast');
+        expect(onModelSelect).not.toHaveBeenCalled();
         expect(wrapper.emitted('close')).toBeUndefined();
     });
 
-    it('user passes other models on the way to the speed control then toggles only the selected model', async () => {
-        const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
+    it('user given a Fast conversation when switching providers and selecting another model then keeps Fast enabled', async () => {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker(vi.fn(), {
             ...data,
             speedMode: 'fast',
-            models: data.models.map((model) => ({
-                ...model,
-                providerId: 1,
-                speedModes: model.id === 30 ? ['standard'] : ['standard', 'fast'],
-            })),
         });
+        await wrapper.get('[data-provider-index="2"]').trigger('click');
         await wrapper.get('[data-model-id="20"]').trigger('pointermove');
-        expect(wrapper.findAll('[data-fast]')).toHaveLength(1);
-        await wrapper.get('[data-model-id="30"]').trigger('pointermove');
-        await wrapper.get('[data-speed-toggle]').trigger('click');
-        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'high', false, 'standard');
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
+        expect(wrapper.get('[data-speed-toggle]').attributes('aria-pressed')).toBe('true');
+        await wrapper.get('input').trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(30);
+        expect(onSpeedModeSelect).not.toHaveBeenCalled();
     });
 
-    it('user toggles Fast off with F and returns to Standard', async () => {
-        const { wrapper, onModelSelect } = renderPicker(vi.fn().mockResolvedValue(undefined), {
+    it('user given a pending effort change when pressing F then turns Fast off without committing or losing the effort', async () => {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker(vi.fn(), {
             ...data,
             speedMode: 'fast',
         });
-
-        await wrapper.get('[data-model-id="10"] [role="slider"]').trigger('keydown', { key: 'f' });
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
+        const slider = wrapper.get('[data-model-id="10"] [role="slider"]');
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        await slider.trigger('keydown', { key: 'f' });
+        await wrapper.setProps({ data: { ...data, speedMode: 'standard' } });
         await flushPromises();
 
-        expect(onModelSelect).toHaveBeenCalledWith(10, 'high', false, 'standard');
+        expect(onSpeedModeSelect).toHaveBeenCalledExactlyOnceWith('standard');
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(slider.attributes('aria-valuetext')).toBe('Medium');
+        expect(document.activeElement).toBe(slider.element);
         expect(wrapper.emitted('close')).toBeUndefined();
     });
 
-    it('user drags from the name diagonally and applies effort and Fast together on release', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
+    it('user given a model row when dragging diagonally then changes only the effort on release', async () => {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
         const row = wrapper.get('[data-model-id="10"]');
         mockRowBounds(row.element);
         await row.trigger('pointerdown', { clientX: 15, clientY: 16, button: 0 });
         await row.trigger('pointermove', { clientX: 50, clientY: -30 });
-        expect(wrapper.get('[data-current-model-settings]').text()).toContain('Max');
-        expect(wrapper.get('[data-current-model-settings]').text()).toContain('Fast');
+        expect(wrapper.get('[data-current-model-settings]').text()).toBe('Max');
         expect(onModelSelect).not.toHaveBeenCalled();
         await row.trigger('pointerup', { clientX: 50, clientY: -30 });
         await flushPromises();
-        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'max', false, 'fast');
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'max', false);
+        expect(onSpeedModeSelect).not.toHaveBeenCalled();
         expect(wrapper.find('[data-current-model-settings]').exists()).toBe(false);
     });
 
-    it('user flicks down anywhere on a Fast row then keeps the same effort at Standard', async () => {
-        const { wrapper, onModelSelect } = renderPicker(vi.fn(), { ...data, speedMode: 'fast' });
+    it('user given a Fast conversation when dragging vertically then leaves both model and speed unchanged', async () => {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker(vi.fn(), {
+            ...data,
+            speedMode: 'fast',
+        });
         const row = wrapper.get('[data-model-id="10"]');
         mockRowBounds(row.element);
         await row.trigger('pointerdown', { clientX: 10, clientY: 10, button: 0 });
         await row.trigger('pointermove', { clientX: 10, clientY: 50 });
         await row.trigger('pointerup', { clientX: 10, clientY: 50 });
-        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'high', false, 'standard');
+        await row.trigger('click', { clientX: 10 });
+        expect(onSpeedModeSelect).not.toHaveBeenCalled();
+        expect(onModelSelect).not.toHaveBeenCalled();
     });
 
     it('user cancels a drag then sees the saved effort without making a selection', async () => {
@@ -287,7 +297,7 @@ describe('given models with different reasoning and speed capabilities', () => {
     });
 
     it('user types f and p in search without changing speed or opening permissions', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
         const search = wrapper.get('input');
         await search.trigger('keydown', { key: 'f' });
         await search.trigger('keydown', { key: 'p' });
@@ -295,11 +305,12 @@ describe('given models with different reasoning and speed capabilities', () => {
         await flushPromises();
 
         expect(onModelSelect).not.toHaveBeenCalled();
+        expect(onSpeedModeSelect).not.toHaveBeenCalled();
         expect(wrapper.find('[data-permission-mode-options]').exists()).toBe(false);
     });
 
     it('user switches Fast from search with the shortcut and keeps the query and focus', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
         const search = wrapper.get('input');
         search.element.focus();
         await search.setValue('GPT');
@@ -307,7 +318,8 @@ describe('given models with different reasoning and speed capabilities', () => {
         await flushPromises();
         await search.trigger('keydown', { key: 'f', altKey: true, repeat: true });
 
-        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'high', false, 'fast');
+        expect(onSpeedModeSelect).toHaveBeenCalledExactlyOnceWith('fast');
+        expect(onModelSelect).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(search.element);
         expect(search.element.value).toBe('GPT');
         expect(wrapper.emitted('close')).toBeUndefined();
@@ -325,7 +337,7 @@ describe('given models with different reasoning and speed capabilities', () => {
     });
 
     it('user keeps configured shortcuts when they overlap speed and permissions', async () => {
-        const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker(vi.fn(), {
             ...data,
             reservedShortcuts: ['Alt+F', 'Alt+P'],
         });
@@ -335,17 +347,19 @@ describe('given models with different reasoning and speed capabilities', () => {
         await flushPromises();
 
         expect(onModelSelect).not.toHaveBeenCalled();
+        expect(onSpeedModeSelect).not.toHaveBeenCalled();
         expect(wrapper.find('[data-permission-mode-options]').exists()).toBe(false);
     });
 
-    it('user cannot enable Fast with a shortcut for a model that lacks it', async () => {
-        const { wrapper, onModelSelect } = renderPicker();
-        await wrapper.get('input').setValue('sonnet');
+    it('user given an empty search when using the Fast shortcut then changes only the session speed', async () => {
+        const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
+        await wrapper.get('input').setValue('no results');
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(0);
         await wrapper.get('input').trigger('keydown', { key: 'f', altKey: true });
         await flushPromises();
 
+        expect(onSpeedModeSelect).toHaveBeenCalledExactlyOnceWith('fast');
         expect(onModelSelect).not.toHaveBeenCalled();
-        expect(wrapper.get('[data-speed-toggle]').attributes('disabled')).toBeDefined();
     });
 
     it('user keeps the picker open when model selection fails and can retry', async () => {
@@ -356,13 +370,13 @@ describe('given models with different reasoning and speed capabilities', () => {
         const { wrapper } = renderPicker(onModelSelect);
 
         await wrapper.get('[data-provider-index="2"]').trigger('click');
-        await wrapper.get('[data-model-id="30"][role="option"]').trigger('click');
+        await wrapper.get('[role="option"]').trigger('click');
         await flushPromises();
         expect(alertError).toHaveBeenCalledWith('Could not complete. Please try again.');
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         expect(wrapper.emitted('close')).toBeUndefined();
 
-        await wrapper.get('[data-model-id="30"][role="option"]').trigger('click');
+        await wrapper.get('[role="option"]').trigger('click');
         await flushPromises();
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
