@@ -267,7 +267,7 @@
     let pendingOverlayFocusEpoch = 0;
     let overlayIntentEpoch = 0;
     let pendingModelOpenEpoch: number | null = null;
-    const availableReasoningLevels = ref<Record<number, SelectableReasoningLevel[]>>({});
+    const availableReasoning = ref<Awaited<ReturnType<typeof modelReasoning.read>>>();
     const lastModelEffort = ref<Record<number, SelectableReasoningLevel>>({});
     let toolAvailabilityRefreshSequence = 0;
     const modelDropdownQuery = ref('');
@@ -1482,8 +1482,10 @@
                 providerName: model.provider_name,
                 providerDriver: model.provider_driver,
                 providerLogo: model.provider_logo,
-                reasoningLevel: lastModelEffort.value[model.id],
-                reasoningLevels: availableReasoningLevels.value[model.id] ?? [],
+                reasoningLevel:
+                    lastModelEffort.value[model.id] ??
+                    availableReasoning.value?.defaultLevels[model.id],
+                reasoningLevels: availableReasoning.value?.levels[model.id] ?? [],
                 reasoning: model.reasoning,
                 tool_call: model.tool_call,
                 modalities: model.modalities,
@@ -1616,13 +1618,13 @@
     async function refreshEnabledToolAvailability() {
         const sequence = ++toolAvailabilityRefreshSequence;
         try {
-            const { levels } = await modelReasoning.read();
+            const reasoning = await modelReasoning.read();
             if (sequence === toolAvailabilityRefreshSequence) {
-                availableReasoningLevels.value = levels;
+                availableReasoning.value = reasoning;
             }
         } catch (error) {
             if (sequence === toolAvailabilityRefreshSequence) {
-                availableReasoningLevels.value = {};
+                availableReasoning.value = undefined;
             }
             log.error('[SearchView] Failed to resolve model capabilities:', error);
         }

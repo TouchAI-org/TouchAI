@@ -17,5 +17,6 @@ export type {
 } from './operations';
 export { createOperationRunner } from './operations';
 export * from './purposes';
+export { getModelReasoning } from './reasoning';
 export type { ModelSelection } from './selection.io';
 export { createModelSelection } from './selection.io';

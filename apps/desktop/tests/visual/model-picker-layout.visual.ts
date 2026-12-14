@@ -90,7 +90,18 @@ for (const theme of ['light', 'dark']) {
         await expectControlIcon(fast, controlColor, true);
         await expect(picker.locator('[data-model-list]').getByLabel('Fast')).toHaveCount(0);
         await picker.locator('input').hover();
-        await bookmark.focus();
+        await expect(bookmark).toHaveCSS('opacity', '0');
+        await picker.locator('input').press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        const effortPreview = picker.locator('[data-current-model-settings]');
+        await expect(effortPreview).toHaveText('Extra High');
+        const previewBounds = (await effortPreview.boundingBox())!;
+        expect(previewBounds.x + previewBounds.width).toBeLessThanOrEqual(
+            (await fast.boundingBox())!.x
+        );
+        await page.keyboard.press('Tab');
+        await expect(bookmark).toBeFocused();
+        await expect(bookmark).toHaveCSS('opacity', '1');
         await expect(fast).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await expectControlIcon(bookmark, controlColor, false);
         await bookmark.press('Enter');
@@ -100,8 +111,21 @@ for (const theme of ['light', 'dark']) {
         expect(icon.x - name.x - name.width).toBeGreaterThanOrEqual(0);
         expect(icon.x - name.x - name.width).toBeLessThanOrEqual(10);
         expect(icon.y + icon.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
+        await picker.locator('input').focus();
+        await expect(bookmark).toHaveCSS('opacity', '0');
+        await picker.getByText('Claude Opus 5.5', { exact: true }).hover();
+        await expect(bookmark).toHaveCSS('opacity', '1');
+        await expectControlIcon(bookmark, controlColor, true);
+        await bookmark.click();
+        await expect(bookmark).toHaveAttribute('aria-pressed', 'false');
+        await bookmark.click();
+        await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+        await picker.locator('input').hover();
+        await expect(bookmark).toHaveCSS('opacity', '0');
         await favorites.click();
         await expectControlIcon(favorites, controlColor, true);
+        await expect(bookmark).toHaveCSS('opacity', '0');
+        await picker.getByText('Claude Opus 5.5', { exact: true }).hover();
         await bookmark.click();
         await expectControlIcon(picker.getByTestId('empty-state'), controlColor, false);
         await expect(fast).toHaveAttribute('aria-pressed', 'true');

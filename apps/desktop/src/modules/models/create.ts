@@ -14,6 +14,7 @@ import { awaitAbortable } from '@/utils/abort';
 import type { ConfiguredModelConnection, ConnectionProfile, ModelsModuleHost } from './contracts';
 import { type ModelOption, readDeclaredSpeedModes } from './display';
 import { ModelConfigurationError } from './errors';
+import { getModelReasoning } from './reasoning';
 
 function sameConnection(left: ConnectionProfile, right: ConnectionProfile): boolean {
     return (
@@ -146,6 +147,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
         createConnection,
         async getPickerCapabilities(models: readonly ModelOption[], hasTools: boolean) {
             const levels: Record<number, SelectableReasoningLevel[]> = {};
+            const defaultLevels: Record<number, SelectableReasoningLevel> = {};
             const speedModes: Record<number, ModelSpeedMode[]> = {};
             const grouped = new Map<number, ModelOption[]>();
             for (const model of models) {
@@ -161,15 +163,15 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                     const connection = createConnection(profile);
                     try {
                         for (const model of entries) {
-                            levels[model.id] =
-                                connection.provider.getReasoningLevels?.({
-                                    model: model.model_id,
-                                    supportsReasoning: model.reasoning === 1,
-                                    reasoningOptions: parseReasoningOptions(
-                                        model.reasoning_options
-                                    ),
-                                    hasTools: model.tool_call === 1 && hasTools,
-                                }) ?? [];
+                            const reasoning = getModelReasoning(connection.provider, {
+                                model: model.model_id,
+                                supportsReasoning: model.reasoning === 1,
+                                reasoningOptions: parseReasoningOptions(model.reasoning_options),
+                                hasTools: model.tool_call === 1 && hasTools,
+                            });
+                            levels[model.id] = reasoning.levels;
+                            if (reasoning.defaultLevel)
+                                defaultLevels[model.id] = reasoning.defaultLevel;
                             speedModes[model.id] = connection.provider.getSpeedModes?.({
                                 model: model.model_id,
                                 speedModes: readDeclaredSpeedModes(model.upstream_metadata),
@@ -180,7 +182,7 @@ export function createModelsModule(inputHost: ModelsModuleHost) {
                     }
                 })
             );
-            return { levels, speedModes };
+            return { levels, defaultLevels, speedModes };
         },
         async discoverModels(
             providerId: number,

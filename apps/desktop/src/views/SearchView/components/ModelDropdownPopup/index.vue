@@ -171,9 +171,14 @@
         const levels = highlightedModel.value?.reasoningLevels ?? [];
         const fraction = levels.length ? (levels.indexOf(level) + 1) / levels.length : 0.5;
         const center = (anchor ?? row.left + row.width * fraction) - bounds.left;
+        const search = searchInputRef.value?.$el.getBoundingClientRect();
+        const right =
+            search && row.top - row.height < search.bottom
+                ? search.right - bounds.left
+                : bounds.width;
         const inset = 58;
         previewPosition.value = {
-            left: `${Math.max(inset, Math.min(bounds.width - inset, center))}px`,
+            left: `${Math.max(inset, Math.min(right - inset, center))}px`,
             top: `${Math.max(34, row.top - bounds.top - 8)}px`,
         };
     }

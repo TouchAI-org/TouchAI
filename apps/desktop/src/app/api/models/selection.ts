@@ -15,6 +15,7 @@ export const onModelOptionsChanged = changed.on;
 export interface ModelReasoningApi {
     read(): Promise<{
         levels: Record<number, SelectableReasoningLevel[]>;
+        defaultLevels: Record<number, SelectableReasoningLevel>;
         speedModes: Record<number, ModelSpeedMode[]>;
     }>;
 }

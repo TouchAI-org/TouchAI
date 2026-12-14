@@ -79,7 +79,7 @@ describe('user opens the model picker', () => {
         expect(wrapper.get('[role="option"]').text()).toContain('GPT-4o');
     });
 
-    it('user sees the reasoning level in the active locale', async () => {
+    it('user given a Chinese picker when adjusting effort or changing language then sees the same English levels', async () => {
         const wrapper = mount(ModelDropdownPopup, {
             props: {
                 data: {
@@ -100,7 +100,7 @@ describe('user opens the model picker', () => {
                             providerId: 1,
                             providerName: 'OpenAI',
                             reasoning: 1,
-                            reasoningLevels: ['low', 'high', 'max'],
+                            reasoningLevels: ['low', 'high', 'xhigh', 'max'],
                             tool_call: 1,
                             modalities: null,
                             attachment: 1,
@@ -111,10 +111,18 @@ describe('user opens the model picker', () => {
             },
         });
 
-        expect(wrapper.get('[role="slider"]').attributes('aria-valuetext')).toBe('高');
+        const slider = wrapper.get('[role="slider"]');
+        expect(slider.attributes('aria-label')).toBe('GPT-4o 思考深度');
+        expect(slider.attributes('aria-valuetext')).toBe('High');
+        expect(wrapper.get('[data-model-id="10"]').text()).toContain('High');
+        await slider.trigger('keydown', { key: 'ArrowRight' });
+        expect(slider.attributes('aria-valuetext')).toBe('Extra High');
+        expect(wrapper.get('[data-current-reasoning-level]').text()).toBe('Extra High');
         setLocale('en-US');
         await wrapper.vm.$nextTick();
-        expect(wrapper.get('[role="slider"]').attributes('aria-valuetext')).toBe('High');
+        expect(slider.attributes('aria-label')).toBe('GPT-4o Reasoning depth');
+        expect(slider.attributes('aria-valuetext')).toBe('Extra High');
+        expect(wrapper.get('[data-model-id="10"]').text()).toContain('Extra High');
     });
 
     it('user finds Settings when no models are available', () => {
