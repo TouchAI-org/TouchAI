@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
     import CustomSelect from '@components/CustomSelect.vue';
     import SettingsRow from '@components/SettingsRow.vue';
+    import { NumberInput } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
     import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
@@ -27,22 +28,6 @@
 
     const settingsStore = useSettingsStore();
     const { settings } = storeToRefs(settingsStore);
-
-    const isSavingFontSize = ref(false);
-    const conversationFontSizeOptions = computed(() => {
-        const { min, max } = CONVERSATION_FONT_SIZE;
-        return Array.from({ length: max - min + 1 }, (_, index) => {
-            const value = min + index;
-            const label = `${value} px`;
-            return {
-                value,
-                label:
-                    value === CONVERSATION_FONT_SIZE.default
-                        ? `${label} (${t('common.default')})`
-                        : label,
-            };
-        });
-    });
 
     const outputScrollBehaviorOptions = computed(
         (): Array<{
@@ -153,15 +138,12 @@
     };
 
     async function saveConversationFontSize(size: number) {
-        if (isSavingFontSize.value || size === settings.value.conversationFontSize) return;
-        isSavingFontSize.value = true;
+        if (size === settings.value.conversationFontSize) return;
         try {
             await settingsStore.updateConversationFontSize(size);
         } catch (error) {
             log.error('Failed to save conversation font size:', error);
             alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
-        } finally {
-            isSavingFontSize.value = false;
         }
     }
 
@@ -343,11 +325,12 @@
                         label-for="conversation-font-size"
                         :label="t('settings.general.conversationFontSize')"
                     >
-                        <CustomSelect
+                        <NumberInput
                             id="conversation-font-size"
+                            unit="px"
                             :model-value="settings.conversationFontSize"
-                            :options="conversationFontSizeOptions"
-                            :disabled="isSavingFontSize"
+                            :min="CONVERSATION_FONT_SIZE.min"
+                            :max="CONVERSATION_FONT_SIZE.max"
                             @update:model-value="saveConversationFontSize"
                         />
                     </SettingsRow>

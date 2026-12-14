@@ -150,6 +150,7 @@ export const appIconMap = {
     'external-link': IconLinkExternal,
     mcp: IconBlocks,
     minimize: IconMinus,
+    minus: IconMinus,
     'new-session': IconNewSession,
     network: IconNetwork,
     'pen-tool': IconPenTool,
