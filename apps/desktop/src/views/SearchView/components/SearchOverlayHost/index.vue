@@ -177,8 +177,15 @@
         };
         overlayOrigin.value = `${position.side === 'bottom' ? 'top' : 'bottom'}-${props.align}`;
         emit('positioned', position);
-        emit('regionChange', overlayElement.value);
     }
+
+    watch(
+        overlayStyle,
+        () => {
+            if (props.open && overlayElement.value) emit('regionChange', overlayElement.value);
+        },
+        { flush: 'post' }
+    );
 
     function cancelPositionUpdate() {
         if (positionFrame !== null) {

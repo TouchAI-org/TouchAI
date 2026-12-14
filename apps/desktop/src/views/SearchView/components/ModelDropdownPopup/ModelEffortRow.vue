@@ -35,15 +35,17 @@
     const adjustable = computed(() => levels.value.length > 1);
     const canAccelerate = computed(() => props.model.speedModes?.includes('fast'));
     const levelIndex = computed(() => Math.max(0, levels.value.indexOf(props.level ?? 'off')));
-    const state = computed(() =>
-        props.current ? 'selected' : props.highlighted ? 'active' : 'default'
-    );
+    const dragging = ref(false);
+    const state = computed(() => {
+        if (props.current) return 'selected';
+        if ((props.highlighted && props.keyboard) || dragging.value) return 'active';
+        return 'default';
+    });
     const shortcutLabel = computed(() => formatShortcutForDisplay(props.shortcut));
     const levelLabel = computed(() =>
         props.level ? t(`popup.modelDropdown.level.${props.level}`) : ''
     );
     const fast = computed(() => canAccelerate.value && props.speed === 'fast');
-    const dragging = ref(false);
     let start:
         | {
               pointer: number;
@@ -159,7 +161,8 @@
             :data-effort-slider="adjustable || undefined"
             :data-effort="level"
             :data-fast="fast || undefined"
-            class="model-dropdown-row t-dropdown-option relative isolate h-9.5 cursor-pointer touch-none items-center overflow-hidden rounded-control px-3 py-0 text-body outline-none select-none focus-within:underline"
+            class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 cursor-pointer touch-none items-center overflow-hidden py-0 text-body select-none"
+            :class="{ 'focus-within:underline': !adjustable }"
             @focusin="emit('highlight', 'keyboard')"
             @pointerdown="beginGesture"
             @pointermove="moveGesture"
@@ -170,12 +173,13 @@
             @click="selectAtPosition"
         >
             <span
-                v-if="adjustable"
-                class="pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control"
-                :class="[
-                    current || highlighted ? 'bg-focus-tint' : 'bg-surface-sunken',
-                    { 't-progress': !keyboard && !dragging },
-                ]"
+                v-if="adjustable && highlighted"
+                class="pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control bg-focus-tint"
+                :class="{
+                    invisible: !dragging,
+                    'group-focus-within/effort:visible': keyboard,
+                    'group-hover/effort:visible': !keyboard,
+                }"
                 :style="{ width: `${((levelIndex + 1) / levels.length) * 100}%` }"
                 data-effort-fill
             />
@@ -210,7 +214,12 @@
                 data-no-i18n="true"
                 translate="no"
             >
-                <span class="truncate">{{ model.name }}</span>
+                <span
+                    class="truncate"
+                    :class="{ 'group-focus-within/effort:underline': adjustable }"
+                >
+                    {{ model.name }}
+                </span>
                 <AppIcon
                     v-if="fast"
                     name="zap"
@@ -221,7 +230,7 @@
             <Keycap v-if="keyboard && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
             <span
                 class="mr-8 shrink-0 text-right text-compact font-medium"
-                :class="current || highlighted ? 'text-text-primary' : 'text-text-secondary'"
+                :class="state === 'default' ? 'text-text-secondary' : 'text-text-primary'"
             >
                 {{ levelLabel }}
             </span>
