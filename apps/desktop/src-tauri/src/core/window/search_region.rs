@@ -11,7 +11,7 @@ use tauri::{Runtime, WebviewWindow};
 mod windows_input;
 
 const DEFAULT_CORNER_RADIUS: f64 = 12.0;
-const MAX_REGION_COUNT: usize = 2;
+const MAX_REGION_COUNT: usize = 3;
 
 type PhysicalRect = (i32, i32, i32, i32);
 
@@ -192,7 +192,7 @@ fn default_corner_radius() -> f64 {
 
 fn validate_regions(regions: &[SearchWindowRegion]) -> Result<(), String> {
     if !(1..=MAX_REGION_COUNT).contains(&regions.len()) {
-        return Err("Search window regions must contain one or two entries".to_string());
+        return Err("Search window regions must contain one to three entries".to_string());
     }
 
     if regions.iter().any(|region| {
@@ -502,13 +502,21 @@ mod tests {
         let runtime = SearchRegionRuntime::new();
         assert!(runtime.update(1, Vec::new()).is_err());
         assert!(runtime
-            .update(1, vec![region(0.0), region(1.0), region(2.0)])
+            .update(1, vec![region(0.0), region(1.0), region(2.0), region(3.0)])
             .is_err());
 
         let mut overflow = region(f64::MAX);
         overflow.width = f64::MAX;
         assert!(runtime.update(1, vec![overflow]).is_err());
         assert!(runtime.snapshot().is_empty());
+    }
+
+    #[test]
+    fn user_given_surface_overlay_and_panel_when_reporting_regions_then_accepts_all_three() {
+        let runtime = SearchRegionRuntime::new();
+        let regions = vec![region(0.0), region(1.0), region(2.0)];
+        runtime.update(1, regions.clone()).unwrap();
+        assert_eq!(runtime.snapshot(), regions);
     }
 
     #[test]

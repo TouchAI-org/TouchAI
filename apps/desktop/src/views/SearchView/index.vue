@@ -209,32 +209,37 @@
     /** Left edge reference for a popup that floats over the results list. */
     const overlayLeftAlignElement = ref<HTMLElement | null>(null);
     /**
-     * Whether the open popup covers the results list instead of hanging beside its own control.
+     * Whether the open popup covers the open picker panel instead of hanging beside its own control.
      *
-     * Only the model picker does that, and only while the list is open. It is asked here rather than
-     * inferred from the reference above: that reference is kept for the popup it was resolved for,
-     * and a later popup reading a leftover value would be positioned as if it floated over the list
-     * -- which put the session history at the top of the window.
+     * It is asked here rather than inferred from the reference above: that reference is kept for the
+     * popup it was resolved for, and a later popup reading a leftover value would be positioned as
+     * if it floated over the panel -- which put the session history at the top of the window.
      */
+    function hasFloatingPickerSlot() {
+        return quickSearchOpen.value || (imageSettingsOpen.value && !floatingPicker.value);
+    }
     const overlayFloatsOverResults = computed(
-        () => quickSearchOpen.value && overlayLeftAlignElement.value !== null
+        () => hasFloatingPickerSlot() && overlayLeftAlignElement.value !== null
     );
     /**
-     * The element a popup covers when the results list is showing.
+     * The element a popup covers when a picker panel is showing.
      *
-     * It defines both edges: its left is the surface's, and its top is where the list starts. A popup
-     * opened over the list uses it instead of its own (inset) control.
+     * It defines both edges: its left is the surface's, and its top is where the panel starts. A popup
+     * opened over the panel uses it instead of its own (inset) control.
      */
     function resolveResultsSlotElement(): HTMLElement | null {
+        if (imageSettingsOpen.value && !floatingPicker.value) {
+            return document.querySelector<HTMLElement>('[data-image-settings-overlay]');
+        }
         return document.querySelector<HTMLElement>("[data-testid='quick-search-handoff-shell']");
     }
 
     /**
-     * Point the overlay host at the results slot (or back at the default placement).
+     * Point the overlay host at the picker slot (or back at the default placement).
      *
-     * Every popup follows one rule while the list is open: it covers the list instead of hanging
-     * beside its control, because the list is what the user is reading and it must neither collapse
-     * nor push the popup under itself.
+     * Every popup follows one rule while a picker panel is open: it covers the panel instead of
+     * hanging beside its control, because the panel must neither collapse nor push the popup under
+     * itself.
      */
     function alignOverlayToResultsSlot(floating: boolean) {
         if (floating) {
@@ -984,8 +989,7 @@
             !skillInputActive.value &&
             !skillAutocompleteOpen.value &&
             !pendingToolApproval.value &&
-            !askUserStore.current &&
-            activeOverlay.value === 'none'
+            !askUserStore.current
         );
     });
     const imageSettingsOpen = computed(
@@ -2483,9 +2487,9 @@
                 overlayAnchorElement.value?.closest<HTMLElement>('[data-testid="search-bar"]') ??
                 pageContent.value ??
                 overlayAnchorElement.value;
-            if (quickSearchOpen.value) {
-                // A popup opened over the results list covers it: the slot's left edge is the surface's and
-                // its top edge is the list's first row, which is the search box's bottom.
+            if (hasFloatingPickerSlot()) {
+                // A popup opened over a picker panel covers it: the slot's left edge is the surface's
+                // and its top edge is where that panel starts.
                 alignOverlayToResultsSlot(true);
                 overlayPositionAnchorElement.value =
                     overlayLeftAlignElement.value ??
@@ -2564,7 +2568,7 @@
         if (!(await closeSkillPickerForOverlayIntent(intentEpoch))) return;
         // The same rule as the model picker: while the list is open the popup covers it, so it needs
         // the slot's edges and none of its own control's placement.
-        if (quickSearchOpen.value) {
+        if (hasFloatingPickerSlot()) {
             alignOverlayToResultsSlot(true);
         } else {
             alignOverlayToResultsSlot(false);
