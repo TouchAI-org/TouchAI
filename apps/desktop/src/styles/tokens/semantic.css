@@ -310,6 +310,10 @@
     --color-search-muted: var(--color-text-tertiary);
     --color-search-border: var(--color-hairline);
     --color-search-control: var(--color-text-secondary);
+    --color-model-action-ink: light-dark(
+        color-mix(in srgb, var(--color-logo-blue-start) 80%, var(--color-info-700)),
+        color-mix(in srgb, var(--color-logo-blue-end) 70%, var(--color-white))
+    );
     --color-conversation-composer: var(--color-search-surface);
     --container-composer-overlay: 700px;
     --container-image-grid: 20rem;

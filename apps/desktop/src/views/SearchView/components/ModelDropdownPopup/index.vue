@@ -2,7 +2,7 @@
 
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
-    import EmptyState from '@components/EmptyState.vue';
+    import { EmptyState } from '@components/ui/empty-state';
     import { useScrollFade } from '@composables/useScrollFade';
     import {
         clampReasoningLevel,
@@ -503,7 +503,7 @@
                     >
                         <Button
                             variant="quiet"
-                            class="relative h-13 w-10 shrink-0 rounded-none px-0 inset-shadow-hairline-b aria-pressed:text-text-heading"
+                            class="relative h-13 w-10 shrink-0 rounded-none px-0 inset-shadow-hairline-b"
                             data-provider-index="favorites"
                             :aria-label="t('popup.modelDropdown.favorites')"
                             :title="t('popup.modelDropdown.favorites')"
@@ -512,7 +512,7 @@
                         >
                             <AppIcon
                                 name="bookmark"
-                                class="size-5 shrink-0"
+                                class="size-5 shrink-0 text-model-action-ink"
                                 :class="{ 'fill-icon': showingFavorites }"
                             />
                             <span
@@ -575,9 +575,9 @@
                             @update:model-value="handleSearchInput"
                         />
                         <Button
-                            variant="chrome"
+                            variant="ghost"
                             size="icon-sm"
-                            class="shrink-0 focus-visible:bg-focus-surface"
+                            class="shrink-0"
                             data-speed-toggle
                             :aria-label="t('popup.modelDropdown.speed.fast')"
                             :title="
@@ -597,7 +597,7 @@
                         >
                             <AppIcon
                                 name="zap"
-                                class="size-4"
+                                class="size-4 text-model-action-ink"
                                 :class="{ 'fill-icon': speedMode === 'fast' }"
                             />
                         </Button>
@@ -678,12 +678,9 @@
                             v-if="!rows.length"
                             :title="emptyTitle"
                             :icon="
-                                hasFilter
-                                    ? 'search'
-                                    : selectedProviderId === 'favorites'
-                                      ? 'bookmark'
-                                      : 'database'
+                                hasFilter ? 'search' : showingFavorites ? 'bookmark' : 'database'
                             "
+                            :icon-class="{ 'text-model-action-ink': showingFavorites }"
                             size="compact"
                             class="h-full"
                         >
@@ -720,7 +717,11 @@
                     class="flex items-center gap-1"
                     :class="draftSpeed === 'fast' ? 'text-text-heading' : 'text-text-secondary'"
                 >
-                    <AppIcon v-if="draftSpeed === 'fast'" name="zap" class="size-3.5 fill-icon" />
+                    <AppIcon
+                        v-if="draftSpeed === 'fast'"
+                        name="zap"
+                        class="size-3.5 fill-icon text-model-action-ink"
+                    />
                     {{ t(`popup.modelDropdown.speed.${draftSpeed}`) }}
                 </span>
             </div>

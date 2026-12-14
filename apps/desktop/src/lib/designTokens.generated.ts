@@ -215,6 +215,7 @@ export const CUSTOM_COLORS = [
     'metric-detail',
     'metric-surface',
     'metric-warning',
+    'model-action-ink',
     'model-logo-border',
     'model-logo-border-hover',
     'model-logo-surround',
