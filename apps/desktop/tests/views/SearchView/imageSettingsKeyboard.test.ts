@@ -357,6 +357,28 @@ describe('given the ordinary composer can select an image model', () => {
         expect(getTauriInvokeCalls('hide_search_window')).toHaveLength(0);
     });
 
+    it('user closes the model picker with Escape before focus moves while the image parameters stay visible', async () => {
+        const editor = await openComposer();
+        await chooseImageModel();
+        await typeDraft('Draw a kitten');
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        mockComposerGeometry({
+            card: new DOMRect(100, 50, 750, 400),
+            composer: new DOMRect(124, 66, 702, 60),
+            settings: new DOMRect(124, 126, 702, 200),
+        });
+
+        await openModelDropdown();
+        await press(editor.element, 'Escape');
+
+        await vi.waitFor(() =>
+            expect(wrapper.find('[data-search-overlay-host] .model-dropdown-row').exists()).toBe(
+                false
+            )
+        );
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+    });
+
     it('user sees the image parameters stay in place when the session history opens', async () => {
         await openComposer();
         await chooseImageModel();

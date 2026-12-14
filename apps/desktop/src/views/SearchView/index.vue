@@ -1245,6 +1245,7 @@
             imageSettingsComposing ||
             !searchViewContentReady.value ||
             !imageSettingsEligible.value ||
+            activeOverlay.value !== 'none' ||
             imagePreviewOpen.value ||
             isDragging.value ||
             !(event.target instanceof HTMLElement) ||
