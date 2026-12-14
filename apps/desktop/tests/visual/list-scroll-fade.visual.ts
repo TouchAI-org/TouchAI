@@ -98,7 +98,9 @@ for (const { width, theme } of [
         await expectFade(list, false, true);
         await search.fill('Gemini');
         await search.press('Enter');
-        await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Provider', exact: true })).toHaveText(
+            'Gemini'
+        );
     });
 
     test(`user given ${theme} provider and server lists at ${width}px when scrolling then sees the remaining content indicated and complete final add actions`, async ({
@@ -148,8 +150,7 @@ test('user given model and topic pickers when scrolling and filtering then sees 
     for (const selector of ['[data-model-dropdown-popover]', '[data-search-history-popover]']) {
         const picker = page.locator(selector);
         const list = picker.locator('.popover-scrollport');
-        if (selector === '[data-model-dropdown-popover]')
-            await picker.locator('[data-show-more]').click();
+        await expect(picker.locator('.t-dropdown-option')).toHaveCount(24);
         await expectScrollingEdges(list);
         await expect(picker).toHaveCSS('mask-image', 'none');
         const search = picker.locator('input');
@@ -158,8 +159,6 @@ test('user given model and topic pickers when scrolling and filtering then sees 
         await expect(picker.locator('.t-dropdown-option')).toHaveCount(1);
         await expectFade(list, false, false);
         await search.fill('');
-        if (selector === '[data-model-dropdown-popover]')
-            await picker.locator('[data-show-more]').click();
         await expect(picker.locator('.t-dropdown-option')).toHaveCount(24);
         await expectFade(list, false, true);
     }

@@ -22,18 +22,13 @@ for (const width of [420, 750]) {
                     const icon = field.querySelector('.app-icon')!.getBoundingClientRect();
                     const input = field.querySelector('input')!.getBoundingClientRect();
                     const rowStyle = getComputedStyle(row);
-                    const alignToEdge = element.hasAttribute('data-model-dropdown-popover');
                     return {
                         left: fieldBounds.left - rowBounds.left,
                         right: fieldBounds.right - rowBounds.right,
                         leadingContent:
-                            icon.left -
-                            rowBounds.left -
-                            (alignToEdge ? 0 : parseFloat(rowStyle.paddingLeft)),
+                            icon.left - rowBounds.left - parseFloat(rowStyle.paddingLeft),
                         trailingContent:
-                            rowBounds.right -
-                            input.right -
-                            (alignToEdge ? 0 : parseFloat(rowStyle.paddingRight)),
+                            rowBounds.right - input.right - parseFloat(rowStyle.paddingRight),
                         vertical: icon.top + icon.height / 2 - input.top - input.height / 2,
                     };
                 });

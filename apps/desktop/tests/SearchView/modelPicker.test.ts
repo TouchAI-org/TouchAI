@@ -159,7 +159,7 @@ describe('given models with different reasoning and speed capabilities', () => {
         expect(wrapper.emitted('close')).toBeUndefined();
     });
 
-    it('user passes other models on the way to the footer then toggles only the selected model', async () => {
+    it('user passes other models on the way to the speed control then toggles only the selected model', async () => {
         const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
             ...data,
             speedMode: 'fast',
@@ -239,7 +239,7 @@ describe('given models with different reasoning and speed capabilities', () => {
         expect(onModelSelect).not.toHaveBeenCalled();
     });
 
-    it('user changes the session permission from the model picker footer', async () => {
+    it('user changes the session permission without leaving the picker', async () => {
         const { wrapper, onPermissionModeSelect } = renderPicker();
 
         await wrapper.get('[data-testid="model-picker-permission-mode"]').trigger('click');
@@ -249,6 +249,68 @@ describe('given models with different reasoning and speed capabilities', () => {
 
         expect(onPermissionModeSelect).toHaveBeenCalledWith('full-access');
         expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('user types f and p in search without changing speed or opening permissions', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const search = wrapper.get('input');
+        await search.trigger('keydown', { key: 'f' });
+        await search.trigger('keydown', { key: 'p' });
+        await search.trigger('keydown', { key: 'p', isComposing: true, altKey: true });
+        await flushPromises();
+
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-permission-mode-options]').exists()).toBe(false);
+    });
+
+    it('user switches Fast from search with the shortcut and keeps the query and focus', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const search = wrapper.get('input');
+        search.element.focus();
+        await search.setValue('GPT');
+        await search.trigger('keydown', { key: 'f', altKey: true });
+        await flushPromises();
+        await search.trigger('keydown', { key: 'f', altKey: true, repeat: true });
+
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'high', false, 'fast');
+        expect(document.activeElement).toBe(search.element);
+        expect(search.element.value).toBe('GPT');
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('user opens permissions with P on a model without applying a mode or selecting it', async () => {
+        const { wrapper, onModelSelect, onPermissionModeSelect } = renderPicker();
+        await wrapper.get('[data-model-id="10"] [role="slider"]').trigger('keydown', { key: 'p' });
+        await flushPromises();
+
+        expect(wrapper.get('[data-permission-mode="ask"]').attributes('aria-checked')).toBe('true');
+        expect(onPermissionModeSelect).not.toHaveBeenCalled();
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('user keeps configured shortcuts when they overlap speed and permissions', async () => {
+        const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
+            ...data,
+            reservedShortcuts: ['Alt+F', 'Alt+P'],
+        });
+        const search = wrapper.get('input');
+        await search.trigger('keydown', { key: 'f', altKey: true });
+        await search.trigger('keydown', { key: 'p', altKey: true });
+        await flushPromises();
+
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-permission-mode-options]').exists()).toBe(false);
+    });
+
+    it('user cannot enable Fast with a shortcut for a model that lacks it', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        await wrapper.get('input').setValue('sonnet');
+        await wrapper.get('input').trigger('keydown', { key: 'f', altKey: true });
+        await flushPromises();
+
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-speed-toggle]').attributes('disabled')).toBeDefined();
     });
 
     it('user keeps the picker open when model selection fails and can retry', async () => {
