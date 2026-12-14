@@ -122,6 +122,17 @@ describe('resolveSearchWindowRegions', () => {
             { x: 256, y: 264, width: 648, height: 160, cornerRadius: 32, inputInset: 24 },
         ]);
     });
+
+    it('user opens a picker over the image settings panel then keeps all three native regions', () => {
+        const { regions } = resolveSearchWindowRegionGeometry(
+            rect(200, 400, 750, 60),
+            rect(200, 460, 750, 300),
+            null,
+            rect(280, 488, 600, 112)
+        );
+
+        expect(regions).toHaveLength(3);
+    });
 });
 
 describe('createSearchWindowRegionReporter', () => {

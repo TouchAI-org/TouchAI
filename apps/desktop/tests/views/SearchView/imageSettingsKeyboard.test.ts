@@ -143,6 +143,25 @@ async function press(target: Element, key: string, init?: KeyboardEventInit) {
     return event;
 }
 
+function mockComposerGeometry(options: { card: DOMRect; composer: DOMRect; settings: DOMRect }) {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+        this: HTMLElement
+    ) {
+        if (this.matches('[data-testid="search-view-card"]')) return options.card;
+        if (this.matches('[data-testid="search-bar"]')) return options.composer;
+        if (this.matches('[data-image-settings-overlay]')) return options.settings;
+        if (this.matches('[data-search-overlay-host]')) return new DOMRect(0, 0, 320, 300);
+        return options.card;
+    });
+}
+
+async function openModelDropdown() {
+    await wrapper.get('[data-testid="search-bar"] .logo-container button').trigger('click');
+    await vi.waitFor(() =>
+        expect(wrapper.find('[data-search-overlay-host] .model-dropdown-row').exists()).toBe(true)
+    );
+}
+
 describe('given the ordinary composer can select an image model', () => {
     it('user sees image count in the results panel when both a prompt and image model are present', async () => {
         await openComposer();
@@ -311,6 +330,108 @@ describe('given the ordinary composer can select an image model', () => {
 
         await press(editor.element, 'ArrowDown');
         expect(document.activeElement).toBe(wrapper.get(checkedCount).element);
+    });
+
+    it('user sees the image parameters stay in place when the model picker opens', async () => {
+        await openComposer();
+        await chooseImageModel();
+        await typeDraft('Draw a kitten');
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        mockComposerGeometry({
+            card: new DOMRect(100, 50, 750, 400),
+            composer: new DOMRect(124, 66, 702, 60),
+            settings: new DOMRect(124, 126, 702, 200),
+        });
+
+        await openModelDropdown();
+
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        const host = wrapper.get<HTMLElement>('[data-search-overlay-host]').element;
+        await vi.waitFor(() => expect(host.style.top).toBe('126px'));
+        expect(host.style.left).toBe('100px');
+        await vi.waitFor(() => {
+            const calls = getTauriInvokeCalls('set_search_window_regions');
+            const regions = (calls.at(-1)?.payload as { regions?: unknown[] } | undefined)?.regions;
+            expect(regions).toHaveLength(3);
+        });
+        expect(getTauriInvokeCalls('hide_search_window')).toHaveLength(0);
+    });
+
+    it('user closes the model picker with Escape before focus moves while the image parameters stay visible', async () => {
+        const editor = await openComposer();
+        await chooseImageModel();
+        await typeDraft('Draw a kitten');
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        mockComposerGeometry({
+            card: new DOMRect(100, 50, 750, 400),
+            composer: new DOMRect(124, 66, 702, 60),
+            settings: new DOMRect(124, 126, 702, 200),
+        });
+
+        await openModelDropdown();
+        await press(editor.element, 'Escape');
+
+        await vi.waitFor(() =>
+            expect(wrapper.find('[data-search-overlay-host] .model-dropdown-row').exists()).toBe(
+                false
+            )
+        );
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+    });
+
+    it('user sees the image parameters stay in place when the session history opens', async () => {
+        await openComposer();
+        await chooseImageModel();
+        await typeDraft('Draw a kitten');
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        mockComposerGeometry({
+            card: new DOMRect(100, 50, 750, 400),
+            composer: new DOMRect(124, 66, 702, 60),
+            settings: new DOMRect(124, 126, 702, 200),
+        });
+
+        await wrapper
+            .get('[data-testid="search-view"]')
+            .trigger('keydown', { key: 'h', code: 'KeyH', ctrlKey: true });
+        await vi.waitFor(() =>
+            expect(wrapper.find('[data-search-history-popover]').exists()).toBe(true)
+        );
+
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        const host = wrapper.get<HTMLElement>('[data-search-overlay-host]').element;
+        await vi.waitFor(() => expect(host.style.top).toBe('126px'));
+        expect(host.style.left).toBe('100px');
+    });
+
+    it('user sees the image parameters above the composer stay visible when the model picker opens in a conversation', async () => {
+        await openComposer();
+        await chooseImageModel();
+        await getSearchTestBridge().setConversation([
+            {
+                id: 'existing-message',
+                role: 'user',
+                content: 'Existing conversation',
+                parts: [{ id: 'text', type: 'text', content: 'Existing conversation' }],
+                timestamp: 1,
+            },
+        ]);
+        await typeDraft('Another kitten');
+        expect(wrapper.get('[data-image-settings-overlay]').attributes('data-placement')).toBe(
+            'above'
+        );
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        mockComposerGeometry({
+            card: new DOMRect(100, 50, 750, 600),
+            composer: new DOMRect(124, 566, 702, 60),
+            settings: new DOMRect(124, 360, 702, 200),
+        });
+
+        await openModelDropdown();
+
+        expect(wrapper.get(countControl).isVisible()).toBe(true);
+        const host = wrapper.get<HTMLElement>('[data-search-overlay-host]').element;
+        await vi.waitFor(() => expect(host.style.top).toBe('631px'));
+        expect(host.style.left).toBe('100px');
     });
 
     it('user enters upward and exits downward while a conversation is visible', async () => {
