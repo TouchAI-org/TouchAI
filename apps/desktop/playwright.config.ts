@@ -62,7 +62,7 @@ export default defineConfig({
         },
         {
             name: 'webkit',
-            testMatch: '**/dialog-layout.visual.ts',
+            testMatch: ['**/dialog-layout.visual.ts', '**/search-window.visual.ts'],
             use: { ...devices['Desktop Safari'], deviceScaleFactor: 1, headless: true },
         },
     ],

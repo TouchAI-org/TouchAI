@@ -654,21 +654,19 @@
     }
 }
 
-/* The native host is a stable transparent envelope. The visible card is the
- * only element that owns the border, radius, shadow, and clipping. Keeping the
- * two layout wrappers transparent prevents their bounds from fighting the CSS
- * height transition and avoids square corners showing through the card. */
-.search-view-surface-viewport,
 .search-view-surface-clip {
-    overflow: visible;
+    justify-content: inherit;
 }
 
-/* Keep the card at the host's top inset; the geometry owner coordinates their motion. */
-.search-view-surface-clip {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
+.search-view-surface-card.search-surface-elevated > .search-view-surface-clip {
+    --search-content-inset: max(
+        var(--stroke-css-pixel),
+        calc(2.5 * var(--search-surface-device-pixel, var(--stroke-device-hairline)))
+    );
+    clip-path: inset(
+        var(--search-content-inset) round
+            calc(var(--search-surface-radius) - var(--search-content-inset))
+    );
 }
 
 .search-view-surface-card {

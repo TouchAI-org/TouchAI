@@ -3519,37 +3519,37 @@
         >
             <div
                 data-testid="search-view-expand-frame"
-                class="search-view-surface-viewport relative h-full min-h-0 w-full overflow-visible"
+                class="relative flex h-full min-h-0 w-full flex-col items-center overflow-visible"
             >
                 <div
-                    data-testid="search-view-expand-clip"
-                    class="search-view-surface-clip relative h-full min-h-0 w-full overflow-visible"
+                    ref="searchViewCard"
+                    data-testid="search-view-card"
+                    data-tooltip-boundary="window"
+                    :data-surface-arrival="surfaceArrival"
+                    :style="cardStyle"
+                    :class="[
+                        't-window-arrival search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
+                        isCardGrowing ? 'search-view-surface-card--revealing' : '',
+                        !settledWindowMaximized ? 'search-surface-elevated' : '',
+                        // The card always equals the host interior. A conversation
+                        // keeps its editor on the bottom edge and reveals itself
+                        // from the bottom up; the compact surface and the
+                        // QuickSearch list hang from the top edge so the editor
+                        // never sinks out of the frame.
+                        //
+                        // A handoff already is a conversation even before the submitted
+                        // message lands: aligning that stack from the top left the card's
+                        // spare height under the toolbar as a blank band, and the flip to
+                        // bottom alignment when the message arrived moved the whole stack
+                        // in one frame.
+                        sessionHistory.length > 0 || quickSearchHandoff
+                            ? 'justify-end'
+                            : 'justify-start',
+                    ]"
                 >
                     <div
-                        ref="searchViewCard"
-                        data-testid="search-view-card"
-                        data-tooltip-boundary="window"
-                        :data-surface-arrival="surfaceArrival"
-                        :style="cardStyle"
-                        :class="[
-                            't-window-arrival search-view-container search-view-surface-card relative flex h-full min-h-0 w-full flex-col items-center overflow-hidden border-0 font-serif',
-                            isCardGrowing ? 'search-view-surface-card--revealing' : '',
-                            !settledWindowMaximized ? 'search-surface-elevated' : '',
-                            // The card always equals the host interior. A conversation
-                            // keeps its editor on the bottom edge and reveals itself
-                            // from the bottom up; the compact surface and the
-                            // QuickSearch list hang from the top edge so the editor
-                            // never sinks out of the frame.
-                            //
-                            // A handoff already is a conversation even before the submitted
-                            // message lands: aligning that stack from the top left the card's
-                            // spare height under the toolbar as a blank band, and the flip to
-                            // bottom alignment when the message arrived moved the whole stack
-                            // in one frame.
-                            sessionHistory.length > 0 || quickSearchHandoff
-                                ? 'justify-end'
-                                : 'justify-start',
-                        ]"
+                        data-testid="search-view-expand-clip"
+                        class="search-view-surface-clip relative flex min-h-0 w-full flex-1 flex-col"
                     >
                         <div
                             ref="pageContent"
@@ -3859,18 +3859,18 @@
                                 </div>
                             </div>
                         </div>
-                        <SearchPanelResizeHandles
-                            :enabled="logicalPanelResizeEnabled"
-                            @resize-start="handleSearchPanelResizeStart"
-                        />
-                        <div
-                            v-if="imagePreviewOpen"
-                            ref="imagePreviewSurface"
-                            data-image-preview-surface
-                            data-testid="image-preview-surface"
-                            class="absolute inset-0 z-50"
-                        />
                     </div>
+                    <SearchPanelResizeHandles
+                        :enabled="logicalPanelResizeEnabled"
+                        @resize-start="handleSearchPanelResizeStart"
+                    />
+                    <div
+                        v-if="imagePreviewOpen"
+                        ref="imagePreviewSurface"
+                        data-image-preview-surface
+                        data-testid="image-preview-surface"
+                        class="search-view-surface-clip absolute inset-0 z-50"
+                    />
                 </div>
             </div>
         </div>

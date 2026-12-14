@@ -442,6 +442,7 @@ export function useSearchWindowResize(options: UseSearchWindowResizeOptions) {
     });
 
     const cardStyle = computed(() => ({
+        '--search-surface-device-pixel': `${1 / scaleFactor()}px`,
         transform:
             monitorHost.value && activeHeightChange.value && panelStyle.value
                 ? `translateY(${activeHeightChange.value.fromTop - Number.parseFloat(panelStyle.value.top)}px)`
