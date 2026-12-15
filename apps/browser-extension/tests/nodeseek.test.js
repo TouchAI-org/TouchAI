@@ -9,11 +9,15 @@ describe('user saves a NodeSeek topic or one of its floors', () => {
             topicId: '42',
             page: '2',
         });
-        const capture = captureNodeSeek({
-            url: 'https://www.nodeseek.com/post-42-2',
-            title: '配置实践',
-            body: '第二页依然属于同一个主题。',
-        });
+        const capture = captureNodeSeek(
+            {
+                url: 'https://www.nodeseek.com/post-42-2',
+                title: '配置实践',
+                body: '第二页依然属于同一个主题。',
+            },
+            '',
+            { intent: 'parent' }
+        );
 
         assert.equal(capture.object_key, 'post:42');
         assert.equal(capture.open_url, 'https://www.nodeseek.com/post-42-2');
@@ -27,8 +31,10 @@ describe('user saves a NodeSeek topic or one of its floors', () => {
                 body: '首帖',
                 floorUrl: 'https://www.nodeseek.com/post-42-1#floor-9',
                 floorAuthor: '南风',
+                selectionText: '这条补充值得单独留下。',
             },
-            '这条补充值得单独留下。'
+            '这条补充值得单独留下。',
+            { intent: 'selection' }
         );
 
         assert.equal(capture.target_key, 'floor:floor-9/whole');
@@ -44,8 +50,10 @@ describe('user saves a NodeSeek topic or one of its floors', () => {
                 title: '配置实践',
                 body: '首帖',
                 floorUrl: 'https://www.nodeseek.com/post-42-1',
+                selectionText: '只有可见选段。',
             },
-            '只有可见选段。'
+            '只有可见选段。',
+            { intent: 'selection' }
         );
 
         assert.match(capture.target_key, /^excerpt:[0-9a-f]{8}\/whole$/u);
@@ -60,8 +68,10 @@ describe('user saves a NodeSeek topic or one of its floors', () => {
                 title: '配置实践',
                 body: '首帖',
                 floorUrl: 'https://www.nodeseek.com/post-99-1#floor-2',
+                selectionText: '选段。',
             },
-            '选段。'
+            '选段。',
+            { intent: 'selection' }
         );
 
         assert.match(capture.target_key, /^excerpt:/u);

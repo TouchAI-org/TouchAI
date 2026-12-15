@@ -5,6 +5,20 @@ import { createNativeClient } from './src/native.js';
 import { captureNodeSeek, locateNodeSeek, readNodeSeekPage } from './src/nodeseek.js';
 import { readLinuxDoPage } from './src/page-reader.js';
 import { createCaptureEnvelope, feedbackFor, responseCode } from './src/protocol.js';
+import {
+    REPLY_MENU_ID,
+    REPLY_MENU_PATTERNS,
+    REPLY_MENU_TITLE,
+    REPLY_REGISTRATION_SHAPE,
+    REPLY_RESET_MESSAGE,
+    REPLY_SCRIPT,
+    REPLY_SITES,
+    REPLY_TARGET_MESSAGE,
+    replyRegistrationId,
+    replySiteByKey,
+    replySiteFor,
+    sameReplyPage,
+} from './src/reply-access.js';
 import { captureV2ex, locateV2ex, readV2exPage } from './src/v2ex.js';
 import { captureX, locateX, readXPage } from './src/x.js';
 import { captureYouTube, locateYouTube, readYouTubePage } from './src/youtube.js';
@@ -14,6 +28,9 @@ const native = createNativeClient({
 });
 const SAVE_SELECTION = 'touchai-save-selection';
 const SAVE_YOUTUBE_TIME = 'touchai-save-time';
+const REPLY_TICKET_LIMIT = 32;
+const REPLY_TOKEN_CHARS = 64;
+const REPLY_ID_CHARS = 64;
 
 const ADAPTERS = [
     { locate: locateLinuxDo, read: readLinuxDoPage, capture: captureLinuxDo },
@@ -22,6 +39,13 @@ const ADAPTERS = [
     { locate: locateX, read: readXPage, capture: captureX },
     { locate: locateYouTube, read: readYouTubePage, capture: captureYouTube },
 ];
+
+// A right-click names a reply only while its ticket lives in this worker's memory.
+const replyTickets = new Map();
+const replyInFlight = new Set();
+const replySiteGenerations = new Map();
+let replySync = Promise.resolve();
+let replyOrder = 0;
 
 chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.removeAll(() => {
@@ -39,21 +63,69 @@ chrome.runtime.onInstalled.addListener(() => {
                 'https://www.youtube.com/shorts/*',
             ],
         });
+        chrome.contextMenus.create({
+            id: REPLY_MENU_ID,
+            title: REPLY_MENU_TITLE,
+            contexts: ['page'],
+            documentUrlPatterns: REPLY_MENU_PATTERNS,
+        });
     });
+    void queueReplySync();
+});
+
+chrome.runtime.onStartup?.addListener(() => {
+    void queueReplySync();
+});
+
+chrome.permissions?.onAdded?.addListener(() => {
+    void queueReplySync();
+});
+
+chrome.permissions?.onRemoved?.addListener((permissions) => {
+    for (const site of REPLY_SITES) {
+        // A host grant lives in `origins`; `permissions` only ever names API permissions.
+        if (!permissions?.origins?.includes(site.origin)) continue;
+        // Retire now, so a registration answer still on its way cannot arm the site it lost.
+        bumpReplyGeneration(site.key);
+        retireReplySite(site.key);
+        void queueReplySync(site.key);
+    }
+});
+
+chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
+    // A document that moved on cannot answer for the reply the user pointed at.
+    if (changeInfo?.status === 'loading' || changeInfo?.url || changeInfo?.status === 'complete') {
+        retireReplyTab(tabId);
+    }
+});
+
+chrome.tabs?.onRemoved?.addListener((tabId) => {
+    retireReplyTab(tabId);
 });
 
 chrome.action.onClicked.addListener((tab) => {
-    void saveTab(tab);
+    void saveTab(tab, 'parent');
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId === SAVE_SELECTION) {
-        void saveTab(tab, info.selectionText ?? '');
+        void saveTab(tab, 'selection', info.selectionText ?? '');
         return;
     }
     if (info.menuItemId === SAVE_YOUTUBE_TIME) {
-        void saveTab(tab, '', { time: true });
+        void saveTab(tab, 'time');
+        return;
     }
+    if (info.menuItemId === REPLY_MENU_ID) {
+        void saveReply(tab, info);
+    }
+});
+
+// What the page reports is a request only: sender, URL and the browser's own answer decide.
+chrome.runtime?.onMessage?.addListener((message, sender) => {
+    if (message?.type !== REPLY_TARGET_MESSAGE) return false;
+    void acceptReplyTarget(message, sender);
+    return false;
 });
 
 function adapterFor(url) {
@@ -70,15 +142,16 @@ async function resolveTabUrl(tab) {
     return result?.result ?? '';
 }
 
-async function readSnapshot(tabId, adapter) {
+async function readSnapshot(tabId, adapter, intent, token = null) {
     const [result] = await chrome.scripting.executeScript({
         target: { tabId },
         func: adapter.read,
+        args: token === null ? [intent] : [intent, token],
     });
     return result?.result ?? null;
 }
 
-async function saveTab(tab, selectionText = '', options = {}) {
+async function saveTab(tab, intent, selectionText = '') {
     if (!tab?.id) return;
     let feedback;
     try {
@@ -87,13 +160,285 @@ async function saveTab(tab, selectionText = '', options = {}) {
             throw Object.assign(new Error('unsupported-page'), {
                 code: 'unsupported-page',
             });
-        const snapshot = await readSnapshot(tab.id, adapter);
+        const snapshot = await readSnapshot(tab.id, adapter, intent);
         if (!snapshot) throw Object.assign(new Error('capture-failed'), { code: 'capture-failed' });
-        const payload = adapter.capture(snapshot, selectionText, options);
+        const payload = adapter.capture(snapshot, selectionText, { intent });
         const response = await native.send(createCaptureEnvelope(payload));
         feedback = feedbackFor(responseCode(response));
     } catch (error) {
         feedback = feedbackFor(error?.code ?? 'capture-failed');
+    }
+    await showFeedback(tab.id, feedback);
+}
+
+function failure(code) {
+    return Object.assign(new Error(code), { code });
+}
+
+function replyGeneration(siteKey) {
+    if (!replySiteGenerations.has(siteKey)) replySiteGenerations.set(siteKey, 0);
+    return replySiteGenerations.get(siteKey);
+}
+
+function bumpReplyGeneration(siteKey) {
+    replySiteGenerations.set(siteKey, replyGeneration(siteKey) + 1);
+}
+
+async function grantedOnce(site) {
+    try {
+        // This call answers with a plain boolean, so anything else is not a grant.
+        return (await chrome.permissions?.contains?.({ origins: [site.origin] })) === true;
+    } catch {
+        return false;
+    }
+}
+
+// One sweep at a time keeps a slow teardown from unarming a site the user just granted again.
+function queueReplySync(onlySiteKey = null) {
+    replySync = replySync
+        .then(() => sweepReplyInjection(onlySiteKey))
+        .catch((error) => {
+            console.warn('touchai: reply injection sweep failed', error);
+        });
+    return replySync;
+}
+
+async function sweepReplyInjection(onlySiteKey) {
+    for (const site of REPLY_SITES) {
+        if (onlySiteKey && site.key !== onlySiteKey) continue;
+        const marker = replyGeneration(site.key);
+        const granted = await grantedOnce(site);
+        if (replyGeneration(site.key) !== marker) continue;
+        if (granted) await armReplySite(site, marker);
+        else await disarmReplySite(site);
+    }
+}
+
+async function armReplySite(site, marker) {
+    if (!chrome.scripting?.registerContentScripts) return;
+    const registration = REPLY_REGISTRATION_SHAPE(site);
+    try {
+        await chrome.scripting.registerContentScripts([registration]);
+    } catch {
+        // The id usually survives a worker reload, so asking to change it is the retry.
+        try {
+            await chrome.scripting.updateContentScripts([registration]);
+        } catch (error) {
+            console.warn('touchai: reply script could not be armed', site.key, error);
+            return;
+        }
+    }
+    // A permission the user took back while this was open must not leave a live listener.
+    if (replyGeneration(site.key) !== marker) return;
+    await activateReplyScript(site, marker);
+}
+
+async function activateReplyScript(site, marker) {
+    // Only tabs of the origin the user granted are candidates, so no tabs permission is needed.
+    for (const tabId of await candidateTabIds(site.origin)) {
+        if (replyGeneration(site.key) !== marker) return;
+        const documentId = await pinnedTopDocument(tabId, site.origin);
+        if (!documentId || replyGeneration(site.key) !== marker) continue;
+        try {
+            await chrome.scripting.executeScript({
+                target: { tabId, documentIds: [documentId] },
+                files: [REPLY_SCRIPT],
+            });
+        } catch {
+            // A tab that moved on mid-flight arms its next document when that document loads.
+        }
+    }
+}
+
+// A tab id outlives its document, so only the browser's own answer may name what gets armed.
+async function pinnedTopDocument(tabId, originPattern) {
+    try {
+        const [probe] = await chrome.scripting.executeScript({
+            target: { tabId, frameIds: [0] },
+            func: (origin) => location.origin === origin,
+            args: [new URL(originPattern).origin],
+        });
+        if (probe?.result !== true || probe.frameId !== 0 || !probe.documentId) return null;
+        return String(probe.documentId);
+    } catch {
+        return null;
+    }
+}
+
+async function disarmReplySite(site) {
+    bumpReplyGeneration(site.key);
+    retireReplySite(site.key);
+    const id = replyRegistrationId(site.key);
+    try {
+        // The list says whether this id stands, so a never-granted site asks for nothing.
+        const held = await chrome.scripting?.getRegisteredContentScripts?.({ ids: [id] });
+        // An unreadable list still gets the removal, because a live registration keeps injecting.
+        if (!Array.isArray(held) || held.length) {
+            await chrome.scripting?.unregisterContentScripts?.({ ids: [id] });
+        }
+    } catch (error) {
+        console.warn('touchai: reply script could not be unarmed', site.key, error);
+    } finally {
+        // Removing a script never clears a page it already entered, so the page is always told.
+        await notifyReplyReset(site);
+    }
+}
+
+async function candidateTabIds(origin) {
+    try {
+        const tabs = await chrome.tabs?.query?.({ status: 'complete', url: origin });
+        return (tabs ?? []).map((tab) => tab?.id).filter((id) => Number.isInteger(id));
+    } catch {
+        return [];
+    }
+}
+
+async function openTabIds() {
+    try {
+        const tabs = await chrome.tabs?.query?.({ status: 'complete' });
+        return (tabs ?? []).map((tab) => tab?.id).filter((id) => Number.isInteger(id));
+    } catch {
+        return [];
+    }
+}
+
+// A teardown speaks for one site, so another granted site keeps its listener.
+async function notifyReplyReset(site) {
+    for (const tabId of await openTabIds()) {
+        try {
+            await chrome.tabs.sendMessage(tabId, { type: REPLY_RESET_MESSAGE, site: site.key });
+        } catch {
+            // A tab with no script has nothing to clear.
+        }
+    }
+}
+
+function eachReplyTicket(visit) {
+    for (const ticket of [...replyTickets.values(), ...replyInFlight]) visit(ticket);
+}
+
+function retireReplyTab(tabId) {
+    eachReplyTicket((ticket) => {
+        if (ticket.tabId === tabId) ticket.retired = true;
+    });
+    replyTickets.delete(tabId);
+}
+
+function retireReplySite(siteKey) {
+    eachReplyTicket((ticket) => {
+        if (ticket.site !== siteKey) return;
+        ticket.retired = true;
+        replyTickets.delete(ticket.tabId);
+    });
+}
+
+function trimReplyTickets() {
+    while (replyTickets.size > REPLY_TICKET_LIMIT) {
+        replyTickets.delete(replyTickets.keys().next().value);
+    }
+}
+
+async function acceptReplyTarget(message, sender) {
+    const site = replySiteByKey(message?.site);
+    const tabId = sender?.tab?.id;
+    const token = String(message?.token ?? '');
+    const identity = String(message?.id ?? '');
+    const url = String(message?.url ?? '');
+    if (!site || !Number.isSafeInteger(tabId) || !Number.isSafeInteger(sender?.frameId)) return;
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
+    if (!sender.documentId || typeof sender.url !== 'string') return;
+    if (!sameReplyPage(sender.url, url) || !site.page.test(url)) return;
+    if (token.length > REPLY_TOKEN_CHARS || !/^[A-Za-z0-9_-]{1,64}$/u.test(identity)) return;
+    if (identity.length > REPLY_ID_CHARS) return;
+    if (!replySiteFor(sender.url)) return;
+    // One top document keeps only the newest reply, so an older right-click cannot save.
+    for (const ticket of [...replyTickets.values(), ...replyInFlight]) {
+        if (ticket.tabId === tabId && ticket.documentId === sender.documentId) {
+            ticket.retired = true;
+        }
+    }
+    // A permission answer comes back late, so what this reply is worth is fixed before asking.
+    const candidate = {
+        token,
+        site: site.key,
+        identity: { id: identity },
+        url,
+        tabId,
+        documentId: String(sender.documentId),
+        siteGeneration: replyGeneration(site.key),
+        order: ++replyOrder,
+        retired: false,
+        confirmed: false,
+    };
+    replyTickets.set(tabId, candidate);
+    trimReplyTickets();
+    if (!(await grantedOnce(site))) {
+        candidate.retired = true;
+        if (replyTickets.get(tabId) === candidate) replyTickets.delete(tabId);
+        return;
+    }
+    // A grant the user took back meanwhile, or a newer reply, outranks this answer.
+    if (
+        candidate.retired ||
+        replyTickets.get(tabId) !== candidate ||
+        candidate.siteGeneration !== replyGeneration(site.key)
+    ) {
+        return;
+    }
+    candidate.confirmed = true;
+}
+
+/** Only a desktop answer may call a reply saved; every earlier step can still be refused. */
+async function saveReply(tab, info) {
+    if (!tab?.id) return;
+    let feedback;
+    let ticket = null;
+    try {
+        if (info?.frameId !== 0) throw failure('unsupported-frame');
+        if (String(info?.selectionText ?? '')) throw failure('reply-has-selection');
+        const held = replyTickets.get(tab.id);
+        replyTickets.delete(tab.id);
+        if (!held?.confirmed) {
+            // No grant resolved, so no script was armed: name the step that is missing.
+            const site = replySiteFor(info?.pageUrl);
+            if (site && !(await grantedOnce(site))) throw failure('not-authorized');
+            throw failure('no-reply-target');
+        }
+        ticket = held;
+        replyInFlight.add(ticket);
+        const site = replySiteByKey(ticket.site);
+        if (!site || !sameReplyPage(info?.pageUrl, ticket.url)) throw failure('no-reply-target');
+        if (!(await grantedOnce(site))) throw failure('not-authorized');
+        // A grant the user took back while that answer was open means no page may be read.
+        if (ticket.retired || replyGeneration(ticket.site) !== ticket.siteGeneration) {
+            throw failure('no-reply-target');
+        }
+        const adapter = adapterFor(ticket.url);
+        if (!adapter || !replySiteFor(ticket.url)) throw failure('unsupported-page');
+        const results = await chrome.scripting.executeScript({
+            target: { tabId: tab.id, documentIds: [ticket.documentId], allFrames: false },
+            func: adapter.read,
+            args: ['reply', ticket.token],
+        });
+        const result = results?.[0];
+        if (!result || result.frameId !== 0 || result.documentId !== ticket.documentId) {
+            throw failure('target-stale');
+        }
+        if (ticket.retired) throw failure('no-reply-target');
+        const snapshot = result.result;
+        if (!snapshot || !sameReplyPage(snapshot.url, ticket.url)) throw failure('target-stale');
+        const payload = adapter.capture(snapshot, '', { intent: 'reply', reply: ticket.identity });
+        const marker = replyGeneration(site.key);
+        const granted = await grantedOnce(site);
+        if (!granted || marker !== replyGeneration(site.key) || ticket.retired) {
+            throw failure('not-authorized');
+        }
+        const response = await native.send(createCaptureEnvelope(payload));
+        feedback = feedbackFor(responseCode(response));
+    } catch (error) {
+        feedback = feedbackFor(error?.code ?? 'capture-failed');
+    } finally {
+        if (ticket) replyInFlight.delete(ticket);
     }
     await showFeedback(tab.id, feedback);
 }

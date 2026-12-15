@@ -14,75 +14,86 @@ export function createNativeClient({
     clearTimer = clearTimeout,
 } = {}) {
     if (typeof connectNative !== 'function') throw new Error('connectNative is required');
-    let port = null;
-    let pending = new Map();
+    let session = null;
 
-    function rejectAll(code) {
-        for (const { reject, timerId } of pending.values()) {
+    // The host reports a start it could not complete with no request id to match.
+    function isStartupFailure(message) {
+        return (
+            message?.v === 1 &&
+            message.id === '' &&
+            message.ok === false &&
+            typeof message.error === 'string' &&
+            message.error !== ''
+        );
+    }
+
+    function endSession(closing, code) {
+        if (session === closing) session = null;
+        for (const { reject, timerId } of closing.pending.values()) {
             clearTimer(timerId);
             reject(Object.assign(new Error(code), { code }));
         }
-        pending.clear();
-    }
-
-    function disconnect() {
-        if (!port) return;
-        const current = port;
-        port = null;
+        closing.pending.clear();
         try {
-            current.disconnect();
+            closing.port.disconnect();
         } catch {
             // The port may already be gone.
         }
     }
 
     function connect() {
-        if (port) return port;
-        let created;
+        if (session) return session;
+        let port;
         try {
-            created = connectNative(hostName);
+            port = connectNative(hostName);
         } catch {
             throw Object.assign(new Error('bridge-unavailable'), { code: 'bridge-unavailable' });
         }
-        port = created;
-        created.onMessage.addListener((message) => {
-            const entry = pending.get(message?.id);
+        const created = { port, pending: new Map() };
+        port.onMessage.addListener((message) => {
+            if (session !== created) return;
+            if (isStartupFailure(message)) {
+                endSession(created, message.error);
+                return;
+            }
+            const entry = created.pending.get(message?.id);
             if (!entry) return;
-            pending.delete(message.id);
+            created.pending.delete(message.id);
             clearTimer(entry.timerId);
             entry.resolve(message);
         });
-        created.onDisconnect.addListener(() => {
-            if (port === created) port = null;
-            rejectAll('bridge-closed');
+        port.onDisconnect.addListener(() => {
+            if (session === created) endSession(created, 'bridge-closed');
         });
+        session = created;
         return created;
     }
 
     return {
         send(envelope) {
             return new Promise((resolve, reject) => {
-                let connected;
+                let active;
                 try {
-                    connected = connect();
+                    active = connect();
                 } catch (error) {
                     reject(error);
                     return;
                 }
                 const timerId = timer(() => {
-                    if (!pending.delete(envelope.id)) return;
-                    reject(Object.assign(new Error('bridge-timeout'), { code: 'bridge-timeout' }));
+                    if (session === active && active.pending.has(envelope.id)) {
+                        endSession(active, 'bridge-timeout');
+                    }
                 }, timeoutMs);
-                pending.set(envelope.id, { resolve, reject, timerId });
+                active.pending.set(envelope.id, { resolve, reject, timerId });
                 try {
-                    connected.postMessage(envelope);
+                    active.port.postMessage(envelope);
                 } catch {
-                    pending.delete(envelope.id);
-                    clearTimer(timerId);
-                    reject(Object.assign(new Error('bridge-closed'), { code: 'bridge-closed' }));
+                    if (session === active) endSession(active, 'bridge-closed');
                 }
             });
         },
-        disconnect,
+        disconnect() {
+            if (session) endSession(session, 'bridge-closed');
+        },
     };
 }

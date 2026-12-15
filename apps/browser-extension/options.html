@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <title>TouchAI 知识库联动设置</title>
+        <link rel="stylesheet" href="options.css" />
+    </head>
+    <body>
+        <main>
+            <h1>自动联动</h1>
+            <p class="hint">自动联动只同步已验证的站点，不会替你点击站点的任何按钮。</p>
+
+            <label class="switch">
+                <input id="enabled" type="checkbox" />
+                <span>允许已验证站点的自动联动</span>
+            </label>
+            <p class="hint">工具栏、选中文字和“记下这个时刻”随时可用，不受这里的开关和排除影响。</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">站点</th>
+                        <th scope="col">浏览器授权</th>
+                        <th scope="col">排除此站点</th>
+                        <th scope="col">自动联动</th>
+                    </tr>
+                </thead>
+                <tbody id="sites"></tbody>
+            </table>
+
+            <p id="status" class="status" role="status" aria-live="polite"></p>
+            <button id="retry" type="button" hidden>重试读取设置</button>
+            <p class="boundary">
+                这些站点的自动联动尚未完成验证，目前不会自动发送任何内容。
+            </p>
+        </main>
+        <script src="options.js" type="module"></script>
+    </body>
+</html>

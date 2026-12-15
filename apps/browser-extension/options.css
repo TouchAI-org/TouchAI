@@ -1,0 +1,100 @@
+/* Copyright (c) 2026. 千诚. Licensed under GPL v3 */
+
+:root {
+    --text: #1f2328;
+    --muted: #57606a;
+    --line: #d0d7de;
+    --accent: #2f7d4f;
+    --warn: #8a5a00;
+}
+
+body {
+    margin: 0;
+    color: var(--text);
+    background: #fff;
+    font: 14px/1.6 system-ui, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+main {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 3rem;
+}
+
+h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.hint,
+.boundary {
+    margin: 0.5rem 0 1rem;
+    color: var(--muted);
+}
+
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 0.5rem 0.6rem;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+}
+
+th {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+td label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+button {
+    margin-left: 0.5rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #f6f8fa;
+    color: var(--text);
+    font: inherit;
+}
+
+button:disabled {
+    color: var(--muted);
+    background: transparent;
+}
+
+.granted {
+    color: var(--accent);
+}
+
+.pending {
+    color: var(--warn);
+}
+
+.unknown {
+    color: var(--muted);
+}
+
+.status {
+    min-height: 1.5rem;
+    margin-top: 1rem;
+    font-weight: 600;
+}
