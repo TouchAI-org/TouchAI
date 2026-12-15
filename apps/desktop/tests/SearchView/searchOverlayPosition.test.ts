@@ -12,21 +12,42 @@ const anchor = {
 };
 
 describe('calculateSearchOverlayPosition', () => {
-    it('user opens a picker on a short display then sees the complete list and footer within the work area', () => {
-        const position = calculateSearchOverlayPosition({
-            anchor: { left: 193, right: 943, width: 750, top: 260, bottom: 320, height: 60 },
-            overlay: { width: 420, height: 456 },
-            viewport: { width: 1138, height: 581 },
-            maxViewportHeight: 485,
-            compactWorkAreaMidpoint: 290.5,
-            minimumContentHeight: 324,
-            gap: 5,
-        });
-        expect(position.maxHeight).toBeGreaterThanOrEqual(456);
-        expect(position.top).toBeGreaterThanOrEqual(8);
-        expect(position.top + 456).toBeLessThanOrEqual(477);
-        expect(position.requiredViewportHeight).toBeLessThanOrEqual(485);
-    });
+    it.each([456, 288, 208])(
+        'user given a short display when filtering to a %ipx model picker then sees its bottom stay above the editor',
+        (height) => {
+            const position = calculateSearchOverlayPosition({
+                anchor: { left: 193, right: 943, width: 750, top: 260, bottom: 320, height: 60 },
+                overlay: { width: 420, height },
+                viewport: { width: 1138, height: 581 },
+                maxViewportHeight: 485,
+                compactWorkAreaMidpoint: 290.5,
+                minimumContentHeight: 208,
+                gap: 5,
+            });
+            expect(position.side).toBe('top');
+            expect(position.maxHeight).toBe(247);
+            expect(position.bottom).toBe(326);
+            expect(position.top + Math.min(height, position.maxHeight!)).toBe(255);
+            expect(position.requiredViewportHeight).toBeNull();
+        }
+    );
+
+    it.each([384, 208])(
+        'user given a floating editor when filtering to a %ipx picker then keeps the same edge if the minimum fits below',
+        (height) => {
+            const position = calculateSearchOverlayPosition({
+                anchor: { left: 100, right: 850, width: 750, top: 350, bottom: 410, height: 60 },
+                overlay: { width: 420, height },
+                viewport: { width: 1060, height: 760 },
+                maxViewportHeight: 664,
+                minimumContentHeight: 208,
+                gap: 5,
+            });
+            expect(position.side).toBe('bottom');
+            expect(position.top).toBe(415);
+            expect(position.maxHeight).toBe(241);
+        }
+    );
 
     it('user sees a results overlay within the visible area even when its anchor is above the screen', () => {
         const position = calculateSearchOverlayPosition({

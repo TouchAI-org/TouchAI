@@ -31,6 +31,7 @@ export const DEFAULT_SEARCH_WINDOW_SIZE_PRESET: SearchWindowSizePreset = 'normal
 export const SEARCH_CONVERSATION_AUTO_MAX_HEIGHT = 600;
 /** Usable preview area including image controls, clamped by the geometry owner. */
 export const SEARCH_IMAGE_PREVIEW_MIN_HEIGHT = 420;
+export const MODEL_PICKER_MIN_HEIGHT = 208;
 
 /** Intentional modifier hold before showing hints, independent of animation speed. */
 export const SEARCH_SHORTCUT_REVEAL_DELAY_MS = 250;

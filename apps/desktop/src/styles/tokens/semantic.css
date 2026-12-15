@@ -52,6 +52,7 @@
     --color-surface-active: var(--color-ui-300);
     --color-surface-active-strong: var(--color-ui-500);
     --color-surface-selected: var(--color-ui-400);
+    --color-model-picker-selection: var(--color-surface-sunken);
     --color-surface-neutral-soft: var(--color-ui-gray-50);
     --color-surface-neutral: var(--color-ui-gray-100);
     --color-settings-surface: var(--color-ui-50);

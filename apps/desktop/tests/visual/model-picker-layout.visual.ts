@@ -7,6 +7,72 @@ async function expectControlIcon(icon: Locator, color: string, filled: boolean) 
     await expect(path).toHaveCSS(filled ? 'fill' : 'stroke', color);
 }
 
+test('user given a focused model when changing effort and providers then sees intermediate positions without waiting for keyboard selection', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+    const picker = page.locator('[data-model-dropdown-popover]');
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    await picker.locator('input').press('ArrowRight');
+    const slider = picker.getByRole('slider').first();
+    await expect(slider).toBeFocused();
+    const effort = await slider.evaluate(async (element) => {
+        const fill = element.closest('[data-model-id]')!.querySelector('[data-effort-fill]')!;
+        const start = fill.getBoundingClientRect().width;
+        element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        await new Promise(requestAnimationFrame);
+        const selected = element.getAttribute('aria-valuetext');
+        const widths = [];
+        do {
+            await new Promise(requestAnimationFrame);
+            widths.push(fill.getBoundingClientRect().width);
+        } while (fill.getAnimations().length);
+        return { selected, start, widths };
+    });
+    expect(effort.selected).toBe('Extra High');
+    expect(
+        effort.widths.some((width) => width > effort.start && width < effort.widths.at(-1)!)
+    ).toBe(true);
+    const positions = await slider.evaluate(async (element) => {
+        const picker = element.closest('[role="dialog"]')!;
+        const measure = () => picker.querySelector('[data-model-id]')!.getBoundingClientRect().left;
+        const start = measure();
+        const indicator = () =>
+            picker.querySelector('[data-provider-selection]')!.getBoundingClientRect().top;
+        const top = indicator();
+        const destination = picker
+            .querySelector('[data-provider-index="2"]')!
+            .getBoundingClientRect().top;
+        element.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+        );
+        await new Promise(requestAnimationFrame);
+        const first = measure();
+        const focused = document.activeElement
+            ?.closest('[data-model-id]')
+            ?.getAttribute('data-model-id');
+        const offsets = [indicator()];
+        do {
+            await new Promise(requestAnimationFrame);
+            offsets.push(indicator());
+        } while (picker.getAnimations({ subtree: true }).length);
+        return { start, first, end: measure(), focused, offsets, top, destination };
+    });
+    expect(positions.focused).toBe('10');
+    expect(positions.first).toBeGreaterThan(positions.start);
+    expect(positions.end).toBeCloseTo(positions.start, 0);
+    expect(Math.min(...positions.offsets)).toBeGreaterThanOrEqual(positions.top - 1);
+    expect(
+        positions.offsets.some((offset) => offset > positions.top && offset < positions.destination)
+    ).toBe(true);
+    expect(positions.offsets.at(-1)).toBeCloseTo(positions.destination, 0);
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(slider).toBeFocused();
+    await expect(slider).toHaveAttribute('aria-valuetext', 'High');
+});
+
 for (const theme of ['light', 'dark']) {
     test(`user given a ${theme} picker when moving between models and controls then sees effort feedback only on the row being adjusted`, async ({
         page,
@@ -34,14 +100,38 @@ for (const theme of ['light', 'dark']) {
         const selection = await selected.evaluate(
             (element) => getComputedStyle(element).backgroundColor
         );
+        const selectionColors = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.backgroundColor = 'var(--color-model-picker-selection)';
+            document.body.append(probe);
+            const selection = getComputedStyle(probe).backgroundColor;
+            probe.style.backgroundColor = 'var(--color-surface-selected)';
+            const previous = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return { selection, previous };
+        });
+        const brightness = (color: string) =>
+            color
+                .match(/[\d.]+/g)!
+                .slice(0, 3)
+                .reduce((sum, channel) => sum + Number(channel), 0);
+        expect(selectionColors.selection).not.toBe(selectionColors.previous);
+        expect(
+            brightness(selectionColors.selection) - brightness(selectionColors.previous)
+        ).toBeGreaterThanOrEqual(theme === 'light' ? 24 : 14);
+        await expect(selected).toHaveCSS('background-color', selectionColors.selection);
         expect(selection).not.toBe('rgba(0, 0, 0, 0)');
-        await expect(providers.getByRole('button', { name: 'Anthropic' })).toHaveCSS(
+        await expect(providers.locator('[data-provider-selection]')).toHaveCSS(
             'background-color',
             selection
         );
         await next.hover();
         await expect(fills).toHaveCount(1);
         await expect(next.locator('[data-effort-fill]')).toBeVisible();
+        await expect(next.locator('[data-effort-fill]')).toHaveCSS(
+            'background-color',
+            selectionColors.selection
+        );
         await search.hover();
         await expect(fills).toHaveCount(0);
         await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

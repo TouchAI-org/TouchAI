@@ -2,6 +2,7 @@
     import { computed, nextTick, onMounted, ref } from 'vue';
 
     import type { Index } from '@/app/api/attachments/presentation';
+    import { MODEL_PICKER_MIN_HEIGHT } from '@/config/searchWindow';
     import ModelDropdownPopup from '@/views/SearchView/components/ModelDropdownPopup/index.vue';
     import QuickSearchPanel from '@/views/SearchView/components/QuickSearchPanel/index.vue';
     import SearchBar from '@/views/SearchView/components/SearchBar/index.vue';
@@ -11,8 +12,8 @@
         SearchModelOverride,
     } from '@/views/SearchView/components/SearchBar/types';
     import SearchOverlayHost from '@/views/SearchView/components/SearchOverlayHost/index.vue';
-    import { filterModelDropdownItems } from '@/views/SearchView/composables/useSearchPage';
-    import type { ModelDropdownData } from '@/views/SearchView/types';
+    import { SEARCH_WINDOW_VISUAL_OUTSET } from '@/views/SearchView/searchWindowRegions';
+    import type { ModelDropdownData, ModelDropdownItem } from '@/views/SearchView/types';
 
     import { previewModelItems } from './modelCatalog';
 
@@ -22,6 +23,8 @@
             initialQuery?: string;
             disabled?: boolean;
             initialAttachments?: Index[];
+            models?: ModelDropdownItem[];
+            compactWorkAreaHeight?: number;
         }>(),
         { initialQuery: '' }
     );
@@ -50,12 +53,12 @@
     const modelData = computed<ModelDropdownData>(() => ({
         permissionMode: 'ask',
         speedMode: 'standard',
-        activeModelId: 'claude-sonnet-4-5',
+        activeModelId: props.models?.[0]?.modelId ?? 'claude-sonnet-4-5',
         activeProviderId: 1,
         selectedModelId: modelOverride.value.modelId ?? '',
         selectedProviderId: modelOverride.value.providerId,
         searchQuery: modelQuery.value,
-        models: filterModelDropdownItems(previewModelItems, modelQuery.value),
+        models: props.models ?? previewModelItems,
         toggleShortcut: 'Ctrl+Shift+M',
     }));
 
@@ -170,7 +173,16 @@
         <SearchOverlayHost
             :open="modelOpen"
             :anchor="anchor"
-            :position-anchor="row"
+            :position-anchor="compactWorkAreaHeight ? frame : row"
+            :compact-work-area-midpoint="
+                compactWorkAreaHeight ? compactWorkAreaHeight / 2 : undefined
+            "
+            :max-viewport-height="
+                compactWorkAreaHeight
+                    ? compactWorkAreaHeight - SEARCH_WINDOW_VISUAL_OUTSET
+                    : undefined
+            "
+            :minimum-content-height="MODEL_PICKER_MIN_HEIGHT"
             :layout-target="inputArea"
             :left-align-element="frame"
             :gap="fileResultsOpen && !conversation ? 0 : 5"

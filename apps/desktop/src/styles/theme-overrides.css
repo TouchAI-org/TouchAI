@@ -29,6 +29,7 @@
     --color-surface-active: #262521;
     --color-surface-active-strong: #2f2e29;
     --color-surface-selected: #2a2925;
+    --color-model-picker-selection: var(--color-surface-active-strong);
     --color-settings-surface: #181715;
     --color-card: #181715;
     --color-card-hover: #1f1e1b;

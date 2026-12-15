@@ -9,12 +9,14 @@ import type { ModelDropdownData, ModelDropdownItem } from '@/views/SearchView/ty
 
 import { previewModelItems } from './search-view/modelCatalog';
 import { providePreviewCapabilities } from './search-view/previewDeps';
+import SearchInputPreview from './search-view/SearchInputPreview.vue';
 
 const LightModelPicker = defineComponent({
-    components: { ModelDropdownPopup },
-    setup() {
+    components: { ModelDropdownPopup, SearchInputPreview },
+    props: { compact: Boolean },
+    setup(props) {
         providePreviewCapabilities();
-        setLocale('en-US');
+        setLocale(props.compact ? 'zh-CN' : 'en-US');
         const query = ref('');
         const favoriteModelIds = ref<number[]>([]);
         const permissionMode = ref<ToolPermissionMode>('full-access');
@@ -79,6 +81,7 @@ const LightModelPicker = defineComponent({
 
         return {
             data,
+            workAreaHeight: window.innerHeight,
             permissionMode,
             speedMode,
             favoriteModelIds,
@@ -96,7 +99,12 @@ const LightModelPicker = defineComponent({
         };
     },
     template: `
-        <main
+        <main v-if="compact" class="flex min-h-screen items-center justify-center bg-canvas font-serif">
+            <div data-testid="editor-row" class="search-view-container search-view-surface-card search-surface-elevated relative flex min-h-15 max-w-full flex-col border-0" style="width: 750px">
+                <SearchInputPreview :models="data.models" :compact-work-area-height="workAreaHeight" />
+            </div>
+        </main>
+        <main v-else
             class="flex min-h-screen items-start justify-center bg-canvas p-4 font-serif"
             style="--search-overlay-max-width: calc(100vw - 2rem); --search-overlay-max-height: calc(100vh - 2rem)"
         >
@@ -124,3 +132,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const LightPaper: Story = {};
+
+export const Compact: Story = {
+    render: () => ({
+        components: { LightModelPicker },
+        template: '<LightModelPicker compact />',
+    }),
+};

@@ -11,6 +11,7 @@
         SELECTABLE_REASONING_LEVELS,
         type SelectableReasoningLevel,
     } from '@touchai/models/contracts';
+    import { motion } from 'motion-v';
     import { FocusScope } from 'reka-ui';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
@@ -21,7 +22,14 @@
     import { SearchField } from '@/components/ui/search-field';
     import { tooltipSurfaceClass } from '@/components/ui/tooltip/presentation';
     import { useAlert } from '@/composables/useAlert';
+    import { useMotion } from '@/composables/useMotion';
+    import { MOTION_DURATIONS } from '@/config/motion';
     import type { ToolPermissionMode } from '@/config/permissions';
+    import {
+        MODEL_PICKER_MIN_HEIGHT,
+        SEARCH_SURFACE_EASING,
+        SEARCH_SURFACE_MOTION,
+    } from '@/config/searchWindow';
     import { t } from '@/i18n';
     import {
         formatShortcutForDisplay,
@@ -52,10 +60,13 @@
     }>();
     const emit = defineEmits<{ close: [] }>();
     const pickerRef = ref<HTMLElement | null>(null);
+    const layoutRef = ref<HTMLElement | null>(null);
     const providerNavRef = ref<HTMLElement | null>(null);
     const modelListRef = ref<HTMLElement | null>(null);
     const searchInputRef = ref<InstanceType<typeof SearchField> | null>(null);
     const listId = useId();
+    const providerOffset = ref<number>();
+    const { duration, reducedMotion, choreography } = useMotion();
     const { scrollFadeStyle } = useScrollFade(modelListRef);
     const { scrollFadeStyle: providerFadeStyle } = useScrollFade(providerNavRef, 12);
     const localSearchQuery = ref(props.data?.searchQuery ?? '');
@@ -266,7 +277,13 @@
         }
     }
 
-    function setProviderFilter(provider: number | 'favorites') {
+    let providerDirection = 1;
+
+    function setProviderFilter(provider: number | 'favorites', backward?: boolean) {
+        const order = ['favorites', ...providers.value.map((item) => item.id)];
+        const reverse =
+            backward ?? order.indexOf(provider) < order.indexOf(selectedProviderId.value ?? '');
+        providerDirection = reverse ? -1 : 1;
         selectedProviderId.value = provider;
         if (hasFilter.value) void handleSearchInput('');
     }
@@ -281,11 +298,8 @@
         const current = list.findIndex((provider) => provider.id === selectedProviderId.value);
         const next = list[cycleIndex(current, list.length, backward)];
         if (!next || next.id === selectedProviderId.value) return;
-        setProviderFilter(next.id);
+        setProviderFilter(next.id, backward);
         navigationMode.value = 'keyboard';
-        providerNavRef.value
-            ?.querySelector<HTMLElement>(`[data-provider-index="${next.id}"]`)
-            ?.scrollIntoView?.({ block: 'nearest' });
         if (fromModel) void scrollToHighlighted(true);
         else searchInputRef.value?.focus();
     }
@@ -500,6 +514,7 @@
             void scrollToHighlighted(true);
         } else if (
             event.key === 'ArrowLeft' &&
+            !hasFilter.value &&
             target instanceof HTMLInputElement &&
             target.selectionStart === 0 &&
             target.selectionEnd === 0
@@ -520,6 +535,79 @@
         resetHighlight();
         searchInputRef.value?.focus();
     }
+
+    watch(
+        [providerNavRef, selectedProviderId, providers],
+        ([nav]) => {
+            const active = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
+            providerOffset.value = active?.offsetTop;
+            active?.scrollIntoView?.({ block: 'nearest' });
+        },
+        { flush: 'post' }
+    );
+
+    let resizeAnimation: Animation | undefined;
+    let contentAnimation: Animation | undefined;
+    let listAnimation: Animation | undefined;
+
+    function stopMotion() {
+        resizeAnimation?.cancel();
+        contentAnimation?.cancel();
+        listAnimation?.cancel();
+    }
+
+    onBeforeUnmount(stopMotion);
+    watch(reducedMotion, (reduced) => {
+        if (reduced) stopMotion();
+    });
+    watch(
+        [hasFilter, () => models.value.length, () => providers.value.length, selectedProviderId],
+        async ([filtered, , , provider], [, , , previousProvider]) => {
+            const picker = pickerRef.value;
+            const layout = layoutRef.value;
+            const header = layout?.querySelector('header');
+            if (!picker?.animate || !layout || !header || reducedMotion.value) return;
+            const width = picker.offsetWidth;
+            const height = picker.offsetHeight;
+            const inset = header.offsetLeft;
+            await nextTick();
+            if (picker !== pickerRef.value || reducedMotion.value) return;
+            resizeAnimation?.cancel();
+            contentAnimation?.cancel();
+            const targetWidth = picker.offsetWidth;
+            const targetHeight = picker.offsetHeight;
+            const shift = inset - header.offsetLeft;
+            const timing = {
+                duration: duration(SEARCH_SURFACE_MOTION.durationMs),
+                easing: SEARCH_SURFACE_EASING,
+            };
+            if (width !== targetWidth || height !== targetHeight) {
+                resizeAnimation = picker.animate(
+                    [
+                        { width: `${width}px`, height: `${height}px` },
+                        { width: `${targetWidth}px`, height: `${targetHeight}px` },
+                    ],
+                    timing
+                );
+            }
+            if (shift) {
+                contentAnimation = layout.animate(
+                    [{ marginLeft: `${shift}px` }, { marginLeft: '0px' }],
+                    timing
+                );
+            }
+            if (provider !== previousProvider && !filtered) {
+                listAnimation?.cancel();
+                listAnimation = modelListRef.value?.animate(
+                    [
+                        { transform: `translateX(${providerDirection * 5}%)`, opacity: 0 },
+                        { transform: 'none', opacity: 1 },
+                    ],
+                    { duration: duration(MOTION_DURATIONS.fast), easing: SEARCH_SURFACE_EASING }
+                );
+            }
+        }
+    );
 
     watch(
         () => props.data?.searchQuery,
@@ -563,9 +651,10 @@
             data-search-controls="true"
             role="dialog"
             :aria-label="t('popup.modelDropdown.title')"
-            class="model-dropdown-popover search-surface-elevated flex w-105 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
+            class="model-dropdown-popover search-surface-elevated flex flex-col overflow-hidden rounded-panel font-serif text-text-primary"
+            :class="hasFilter ? 'w-92' : 'w-105'"
             :style="{
-                minHeight: 'min(13rem, var(--search-overlay-max-height, 13rem))',
+                minHeight: `min(${MODEL_PICKER_MIN_HEIGHT}px, var(--search-overlay-max-height, ${MODEL_PICKER_MIN_HEIGHT}px))`,
                 maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
                 maxWidth: 'var(--search-overlay-max-width, 100%)',
             }"
@@ -574,8 +663,9 @@
             @keyup.capture="handleKeyUp"
             @focusout="hideShortcuts"
         >
-            <div class="flex min-h-0 min-w-0 grow">
+            <div ref="layoutRef" class="flex min-h-0 min-w-0 grow">
                 <nav
+                    v-if="!hasFilter"
                     class="flex w-13 shrink-0 flex-col items-center gap-1 pb-4"
                     data-provider-nav
                     aria-keyshortcuts="Tab Shift+Tab"
@@ -584,13 +674,21 @@
                 >
                     <div
                         ref="providerNavRef"
-                        class="flex min-h-0 w-full grow flex-col items-center gap-1 overflow-y-auto pt-1.5"
+                        class="relative flex min-h-0 w-full grow flex-col items-center gap-1 overflow-y-auto pt-1.5"
                         data-scroll-fade
                         :style="providerFadeStyle"
                     >
+                        <motion.span
+                            v-if="providerOffset !== undefined"
+                            :initial="false"
+                            :animate="{ y: providerOffset }"
+                            :transition="choreography.indicator"
+                            class="pointer-events-none absolute top-0 size-10 rounded-control bg-model-picker-selection"
+                            data-provider-selection
+                        />
                         <Button
                             variant="picker"
-                            class="mb-1 size-10 shrink-0 justify-center rounded-control p-0"
+                            class="relative mb-1 size-10 shrink-0 justify-center rounded-control p-0 aria-pressed:bg-model-picker-selection aria-pressed:bg-transparent"
                             data-provider-index="favorites"
                             :aria-label="t('popup.modelDropdown.favorites')"
                             :title="t('popup.modelDropdown.favorites')"
@@ -607,11 +705,11 @@
                             v-for="provider in providers"
                             :key="provider.id"
                             variant="picker"
-                            class="size-10 shrink-0 justify-center rounded-control p-0"
+                            class="relative size-10 shrink-0 justify-center rounded-control p-0 aria-pressed:bg-model-picker-selection aria-pressed:bg-transparent"
                             :data-provider-index="provider.id"
                             :aria-label="provider.name"
                             :title="provider.name"
-                            :aria-pressed="!hasFilter && selectedProviderId === provider.id"
+                            :aria-pressed="selectedProviderId === provider.id"
                             @click="setProviderFilter(provider.id)"
                         >
                             <img
@@ -770,7 +868,10 @@
                 aria-live="polite"
                 class="pointer-events-none absolute z-tooltip flex -translate-x-1/2 -translate-y-full items-center gap-2 whitespace-nowrap"
                 :class="tooltipSurfaceClass"
-                :style="previewPosition"
+                :style="{
+                    ...previewPosition,
+                    transition: 'left var(--duration-fast) var(--ease-morph)',
+                }"
             >
                 <span v-if="draftLevel" data-current-reasoning-level>
                     {{ t(`popup.modelDropdown.level.${draftLevel}`) }}

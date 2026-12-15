@@ -55,6 +55,7 @@
     import type { ToolPermissionMode } from '@/config/permissions';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
     import {
+        MODEL_PICKER_MIN_HEIGHT,
         SEARCH_SURFACE_EASING,
         SEARCH_SURFACE_MOTION,
         SEARCH_SURFACE_REVEAL_EASING,
@@ -2839,7 +2840,6 @@
 
     function handleModelSearchQueryChange(value: string) {
         modelDropdownQuery.value = value;
-        void nextTick().then(() => overlayHost.value?.refreshPosition());
     }
 
     async function handleSessionSearchQueryChange(value: string) {
@@ -4082,7 +4082,9 @@
             preferred-side="bottom"
             :allow-flip="false"
             :max-viewport-height="overlayMaxViewportHeight"
-            :minimum-content-height="renderedOverlay === 'model-dropdown' ? 324 : undefined"
+            :minimum-content-height="
+                renderedOverlay === 'model-dropdown' ? MODEL_PICKER_MIN_HEIGHT : undefined
+            "
             :compact-work-area-midpoint="compactWorkAreaMidpoint"
             :min-viewport-top="overlayMinViewportTop"
             :min-viewport-left="overlayMinViewportLeft"
