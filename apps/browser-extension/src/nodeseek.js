@@ -150,8 +150,20 @@ export function readNodeSeekPage(intent, token) {
     function floorHolding(node) {
         const current = element(node);
         return (
-            current?.closest('.discussion-item, .floor-item, [id^="floor"]') ??
+            current?.closest(
+                '.content-item[data-comment-id], .discussion-item, .floor-item, [id^="floor"]'
+            ) ??
             current?.closest('article') ??
+            null
+        );
+    }
+
+    function authorOf(floor) {
+        return (
+            floor?.querySelector('a.author-name')?.textContent?.trim() ||
+            floor
+                ?.querySelector('a[href*="/space/"], a[href*="/user/"], a[href*="/member/"]')
+                ?.textContent?.trim() ||
             null
         );
     }
@@ -175,8 +187,8 @@ export function readNodeSeekPage(intent, token) {
         !anchor?.closest(fields) &&
         !focus?.closest(fields);
     const floorLink = oneFloor
-        ? (floorElement.querySelector('a.floor-link-wrapper')?.href ??
-          floorElement.querySelector('a[href*="#"]')?.href ??
+        ? (floorElement.querySelector('.floor-link-wrapper a.floor-link')?.href ??
+          floorElement.querySelector('a.floor-link-wrapper')?.href ??
           null)
         : null;
     const title =
@@ -192,10 +204,7 @@ export function readNodeSeekPage(intent, token) {
               '');
     const floorBody =
         floorElement?.querySelector('.discussion-content, .post-content')?.innerText?.trim() ?? '';
-    const floorAuthor =
-        floorElement
-            ?.querySelector('a[href*="/space/"], a[href*="/user/"], a[href*="/member/"]')
-            ?.textContent?.trim() ?? null;
+    const floorAuthor = authorOf(floorElement);
     // Only the isolated world's own hand-off may name the floor, and it answers once.
     const held =
         intent === 'reply' ? (window.__touchaiReply?.take?.(token, 'nodeseek') ?? null) : null;
@@ -205,12 +214,9 @@ export function readNodeSeekPage(intent, token) {
               id: String(held.identity.fragment ?? ''),
               fragment: String(held.identity.fragment ?? ''),
               topic: String(held.identity.topic ?? ''),
-              permalink: replyRoot.querySelector('a.floor-link-wrapper')?.href ?? '',
+              permalink: held.identity.permalink,
               body: replyRoot.querySelector('.discussion-content, .post-content')?.innerText ?? '',
-              author:
-                  replyRoot
-                      .querySelector('a[href*="/space/"], a[href*="/user/"], a[href*="/member/"]')
-                      ?.textContent?.trim() ?? null,
+              author: authorOf(replyRoot),
           }
         : null;
     return {

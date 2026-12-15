@@ -43,11 +43,9 @@ function selectPost(number, { collapsed = false, start = 0, end } = {}) {
     selection.addRange(range);
 }
 
-function readCapture() {
-    return captureLinuxDo({
-        ...readLinuxDoPage(),
-        url: `https://linux.do${location.pathname}`,
-    });
+function readCapture(selectionText = '') {
+    const intent = selectionText ? 'selection' : 'parent';
+    return captureLinuxDo(readLinuxDoPage(intent), selectionText, { intent });
 }
 
 const posts = [
@@ -127,7 +125,7 @@ describe('given a LINUX DO topic stream can contain several loaded posts', () =>
         page('/t/topic/1234', posts);
         selectPost(12, { end: 6 });
 
-        expect(readCapture()).toMatchObject({
+        expect(readCapture('目标回复正文')).toMatchObject({
             target_key: 'post:12/whole',
             author: 'reply-author',
             body: '目标回复正文',
@@ -136,6 +134,27 @@ describe('given a LINUX DO topic stream can contain several loaded posts', () =>
             selector_value: '目标回复正文',
             open_url: 'https://linux.do/t/1234/12',
         });
+    });
+
+    it('user saves a topic with a display name and a leftover selection and gets the original byline', () => {
+        page('/t/topic/1234', posts);
+        selectPost(12);
+        document.querySelector('#post_1 .username').outerHTML = `
+            <div class="topic-meta-data"><div class="names">
+                <span class="first full-name"><a data-user-card="author">Display name</a></span>
+            </div></div>`;
+
+        expect(readCapture()).toMatchObject({
+            target_key: 'topic/whole',
+            author: 'Display name',
+            body: '主题首帖正文',
+        });
+    });
+
+    it('user selects a new reply before the menu action runs and the stale excerpt is refused', () => {
+        page('/t/topic/1234', posts);
+        selectPost(12);
+        expect(() => readCapture('主题首帖正文')).toThrow('unsupported-selection');
     });
 
     it('user cannot save the verification page as if it were a topic', () => {

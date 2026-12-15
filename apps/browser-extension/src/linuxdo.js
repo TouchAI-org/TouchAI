@@ -1,6 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
 import {
+    clean,
     firstLine,
     requireFullBody,
     requireReply,
@@ -8,7 +9,7 @@ import {
     resolveSelection,
     stableKey,
 } from './capture.js';
-import { CaptureError, MAX_BODY_CHARS } from './protocol.js';
+import { CaptureError } from './protocol.js';
 
 const LINUX_DO_TOPIC =
     /^https:\/\/linux\.do\/t\/(?:(\d+)(?:\/(\d+))?|[^/]+\/(\d+)(?:\/(\d+))?)\/?(?:[?#].*)?$/u;
@@ -37,13 +38,6 @@ export function locateLinuxDo(url, focusedPostNumber = null) {
         coverage: 'full',
         post_number: postNumber || null,
     };
-}
-
-function clean(value, limit = MAX_BODY_CHARS) {
-    return String(value ?? '')
-        .replace(/\r\n?/gu, '\n')
-        .trim()
-        .slice(0, limit);
 }
 
 /**

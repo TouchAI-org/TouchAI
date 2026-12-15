@@ -2,19 +2,13 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { after, describe, it } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
 
 import { CONFIG_KEY } from '../src/config.js';
-import {
-    clearTimers,
-    createWorld,
-    node,
-    resetTextReads,
-    siteOrigins,
-    textReads,
-} from './reply-harness.js';
+import { createWorld, node, resetTextReads, siteOrigins, textReads } from './reply-harness.js';
 
-after(() => clearTimers());
+// Each worker's badge timer belongs to its test, even after another worker starts.
+beforeEach((context) => context.mock.timers.enable({ apis: ['setTimeout'] }));
 
 const SHAPE = [
     'site_instance',
@@ -306,6 +300,46 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
             selector_kind: 'reply',
             selector_value: '58',
         });
+    });
+
+    it('user saves a NodeSeek reply with a nested floor link and gets the author and exact floor', async () => {
+        const world = createWorld();
+        const root = node({
+            cls: ['nsk-post'],
+            children: [
+                { tag: 'h1', text: '配置实践' },
+                {
+                    cls: ['content-item'],
+                    id: '7',
+                    attrs: { 'data-comment-id': '129' },
+                    children: [
+                        { tag: 'a', href: '/space/15' },
+                        { tag: 'a', href: '/space/15', cls: ['author-name'], text: 'bob' },
+                        {
+                            cls: ['floor-link-wrapper'],
+                            children: [
+                                {
+                                    tag: 'a',
+                                    cls: ['floor-link'],
+                                    href: 'https://www.nodeseek.com/post-42-2#7',
+                                },
+                            ],
+                        },
+                        { tag: 'article', cls: ['post-content'], text: REPLY_TEXT },
+                    ],
+                },
+            ],
+        });
+        await armedSite(world, 'nodeseek', 'https://www.nodeseek.com/post-42-2', root);
+
+        await world.rightClick(root.querySelector('.post-content'));
+        const saved = await world.clickMenu({ menuItemId: REPLY_MENU });
+
+        assert.equal(saved.length, 1);
+        assert.equal(saved[0].target_key, 'floor:7/whole');
+        assert.equal(saved[0].open_url, 'https://www.nodeseek.com/post-42-2#7');
+        assert.equal(saved[0].author, 'bob');
+        assert.equal(saved[0].body, REPLY_TEXT);
     });
 
     it('user right-clicks one x reply and saves only the card under the pointer', async () => {
@@ -877,7 +911,10 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
         assert.deepEqual(textReads(), []);
         assert.equal(saved.length, 0);
         assert.equal(world.sends.length, 0);
-        assert.deepEqual(warnings.filter((one) => /unarmed/u.test(one)), []);
+        assert.deepEqual(
+            warnings.filter((one) => /unarmed/u.test(one)),
+            []
+        );
         // A site with nothing registered is not a teardown, so no removal is ever asked for.
         assert.equal(
             world.apiCalls.filter((one) => one.api === 'unregisterContentScripts').length,
@@ -968,7 +1005,7 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
         assert.equal(world.listenerCount(moved, 'contextmenu'), 0, 'a left page was armed');
         assert.equal(moved.window.__touchaiReply, undefined);
         assert.equal(
-            world.injections.filter((one) => one.files).some((one) => one.tabId === moved.tabId),
+            world.injections.some((one) => one.files && one.documentId === moved.documentId),
             false,
             'the reply script followed the user to a page never granted'
         );
@@ -990,10 +1027,13 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
 
         const moved = world.navigateIn(doc, { url: 'https://www.v2ex.com/t/1234', root: b.root });
         world.grantTransient(moved);
-        const armed = await world.release('file').catch(() => 'refused');
+        await assert.rejects(world.release('file'), /No matching document/);
         await world.quiesce();
 
-        assert.equal(armed, 'refused', 'the script entered a document the user never granted');
+        assert.equal(
+            world.injections.some((one) => one.files && one.documentId === moved.documentId),
+            false
+        );
         assert.equal(world.listenerCount(moved, 'contextmenu'), 0);
         assert.equal(world.listenerCount(doc, 'contextmenu'), 0);
         assert.deepEqual(world.bodyReads(), []);
@@ -1059,7 +1099,10 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
 
         assert.equal(world.listenerCount(doc, 'contextmenu'), 0, 'an unreadable list skipped it');
         assert.ok(world.tabMessages.some((one) => one.message.site === 'linuxdo'));
-        assert.ok(warnings.some((one) => /unarmed/u.test(one)), 'a failed query went unreported');
+        assert.ok(
+            warnings.some((one) => /unarmed/u.test(one)),
+            'a failed query went unreported'
+        );
         await world.rightClick(tree.text);
         const saved = await world.clickMenu({ menuItemId: REPLY_MENU });
 
@@ -1231,11 +1274,11 @@ describe('user reply save cannot be revived by a late answer (DOM stand-in)', ()
             status: 'loading',
             url: 'https://linux.do/latest',
         });
-        const failure = await world.release('inject').catch(() => 'rejected');
+        await assert.rejects(world.release('inject'), /No tab with id/);
         await pending;
 
         assert.equal(world.sends.length, 0);
-        assert.ok(failure);
+        assert.deepEqual(world.bodyReads(), []);
     });
 
     it('user reply page entering the back-forward cache cannot revive the target', async () => {
@@ -1416,10 +1459,9 @@ describe('user reply save cannot be revived by a late answer (DOM stand-in)', ()
         await world.quiesce();
 
         world.closeTab(doc.tabId);
-        const read = await world.release('inject').catch(() => 'refused');
+        await assert.rejects(world.release('inject'), /No tab with id/);
         await pending;
 
-        assert.equal(read, 'refused', 'a dead document answered the read');
         assert.deepEqual(world.bodyReads(), [], 'the reply body was read after the tab closed');
         assert.deepEqual(textReads(), []);
         assert.equal(world.sends.length, 0);
@@ -1452,7 +1494,10 @@ describe('user reply save cannot be revived by a late answer (DOM stand-in)', ()
             assert.deepEqual(textReads(), []);
             assert.equal(saved.length, 0);
             assert.equal(world.sends.length, 0);
-            assert.deepEqual(warnings.filter((one) => /unarmed/u.test(one)), []);
+            assert.deepEqual(
+                warnings.filter((one) => /unarmed/u.test(one)),
+                []
+            );
         } finally {
             console.warn = warn;
         }

@@ -10,10 +10,11 @@ afterEach(() => {
 });
 
 function capturePage() {
-    return captureYouTube({
-        ...readYouTubePage(),
-        url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
-    });
+    return captureYouTube(
+        { ...readYouTubePage(), url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw' },
+        '',
+        { intent: 'parent' }
+    );
 }
 
 describe('given a video page also contains hidden player headings', () => {
