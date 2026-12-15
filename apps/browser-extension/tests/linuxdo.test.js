@@ -62,6 +62,7 @@ describe('user saves a LINUX DO topic or one of its replies', () => {
                 body: '整楼的原文，不应该被选中文字替代后还标成全文。',
                 author: '林川',
                 focusedPostNumber: 12,
+                selectionText: '只改提醒时间，并不意味着又收藏了一条新回复。',
             },
             '只改提醒时间，并不意味着又收藏了一条新回复。'
         );
@@ -114,13 +115,17 @@ describe('user saves a LINUX DO topic or one of its replies', () => {
     it('user is refused when the page has no visible post body', () => {
         assert.throws(
             () =>
-                captureLinuxDo({
-                    url: 'https://linux.do/t/some-slug/1234',
-                    title: '只有标题',
-                    body: '',
-                    author: null,
-                    focusedPostNumber: null,
-                }),
+                captureLinuxDo(
+                    {
+                        url: 'https://linux.do/t/some-slug/1234',
+                        title: '只有标题',
+                        body: '',
+                        author: null,
+                        focusedPostNumber: null,
+                    },
+                    '',
+                    { intent: 'parent' }
+                ),
             /missing-body/u
         );
     });

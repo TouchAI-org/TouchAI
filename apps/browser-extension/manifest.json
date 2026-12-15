@@ -17,6 +17,10 @@
     "action": {
         "default_title": "保存当前对象到 TouchAI"
     },
+    "options_ui": {
+        "page": "options.html",
+        "open_in_tab": true
+    },
     "optional_host_permissions": [
         "https://linux.do/*",
         "https://www.nodeseek.com/*",

@@ -1,6 +1,13 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { stableKey } from './capture.js';
+import {
+    firstLine,
+    requireFullBody,
+    requireReply,
+    requireTitle,
+    resolveSelection,
+    stableKey,
+} from './capture.js';
 import { CaptureError, MAX_BODY_CHARS } from './protocol.js';
 
 const LINUX_DO_TOPIC =
@@ -43,13 +50,33 @@ function clean(value, limit = MAX_BODY_CHARS) {
  * Convert the page snapshot returned by the injected reader into the capture payload.
  * Selection text is an excerpt with its own selector; it never becomes the whole body.
  */
-export function captureLinuxDo(snapshot, selectionText = '') {
-    const selection = clean(selectionText || snapshot?.selectionText);
+export function captureLinuxDo(snapshot, selectionText = '', options = {}) {
     const location = locateLinuxDo(
         snapshot?.url,
         snapshot?.selectedPostNumber ?? snapshot?.focusedPostNumber
     );
     if (!location) throw new CaptureError('unsupported-page');
+
+    if (options.intent === 'reply') {
+        const reply = requireReply(snapshot, options);
+        const number = /^\d+$/u.test(String(reply.id ?? '')) ? String(reply.id) : null;
+        const anchored = number ? locateLinuxDo(snapshot.url, number) : null;
+        if (!anchored) throw new CaptureError('no-reply-target');
+        const body = requireFullBody(reply.body);
+        return {
+            ...anchored,
+            title: requireTitle(snapshot?.title, firstLine(body)),
+            author: clean(reply.author, 200) || null,
+            body,
+            body_origin: '作者原文',
+            content_hash: null,
+            note: null,
+            selector_kind: 'post',
+            selector_value: number,
+        };
+    }
+
+    const selection = resolveSelection(selectionText, snapshot, options.intent ?? null);
 
     const title = clean(snapshot.title, 500);
     if (!title) throw new CaptureError('missing-title');

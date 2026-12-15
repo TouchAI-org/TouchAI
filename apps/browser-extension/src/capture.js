@@ -2,12 +2,44 @@
 
 import { CaptureError, MAX_BODY_CHARS } from './protocol.js';
 
+/** What one injected read may copy; the pages cap their own copy to this same bound. */
+export const MAX_SELECTION_CHARS = 20_000;
+
 /** Normalize visible text once; callers decide whether the result may become a body. */
 export function clean(value, limit = MAX_BODY_CHARS) {
     return String(value ?? '')
         .replace(/\r\n?/gu, '\n')
         .trim()
         .slice(0, limit);
+}
+
+/** A page selection from an earlier read is never a body; only this entry's own text is. */
+export function resolveSelection(explicitSelection, snapshot, intent = null) {
+    // The toolbar, a moment note and a right-clicked reply address an object, not a range.
+    if (intent === 'parent' || intent === 'time' || intent === 'reply') return '';
+    if (snapshot?.selectionInvalid) throw new CaptureError('unsupported-selection');
+    const menu = measured(explicitSelection);
+    const live = measured(snapshot?.selectionText);
+    const real = Number(snapshot?.selectionChars ?? live.chars);
+    // No menu copy or no live range means nothing was selected, which is not a parent save.
+    if (!menu.chars || !live.chars) throw new CaptureError('unsupported-selection');
+    // Whatever side is over the bound can only be a cut copy, so it is never a full quote.
+    if (
+        menu.chars > MAX_SELECTION_CHARS ||
+        live.chars > MAX_SELECTION_CHARS ||
+        real > MAX_SELECTION_CHARS ||
+        menu.text !== live.text ||
+        menu.chars !== real
+    ) {
+        throw new CaptureError('unsupported-selection');
+    }
+    return live.text;
+}
+
+/** Normalizes a passage once and reports its real length, since a cut copy proves nothing. */
+function measured(value) {
+    const text = clean(value, Number.MAX_SAFE_INTEGER);
+    return { text, chars: text.length };
 }
 
 /** X posts have no title; the first saved sentence is the recognisable label. */
@@ -31,6 +63,32 @@ export function requireBody(...candidates) {
     throw new CaptureError('missing-body');
 }
 
+/** A whole reply is never cut to fit, since a saved half is not the reply the user pointed at. */
+export function requireFullBody(value) {
+    const body = clean(value, Number.MAX_SAFE_INTEGER);
+    if (!body) throw new CaptureError('missing-body');
+    if (body.length > MAX_BODY_CHARS) throw new CaptureError('body-too-large');
+    return body;
+}
+
+/**
+ * A reply save exists only when the isolated world handed out its target and the page still
+ * reports the same server id, so neither an intent string nor an address hash can stand in.
+ */
+export function requireReply(snapshot, options) {
+    const reply = snapshot?.reply;
+    const expected = String(options?.reply?.id ?? '');
+    if (!reply || typeof reply !== 'object' || !expected || String(reply.id ?? '') !== expected) {
+        const reason = String(snapshot?.replyReason ?? '');
+        throw new CaptureError(
+            ['navigated', 'detached', 'moved', 'identity-changed'].includes(reason)
+                ? 'target-stale'
+                : 'no-reply-target'
+        );
+    }
+    return reply;
+}
+
 /** Short stable key for an excerpt that has no site-provided anchor. */
 export function stableKey(value) {
     let hash = 0x811c9dc5;
@@ -50,17 +108,6 @@ export function sameTopicUrl(candidate, base, pattern) {
     } catch {
         return null;
     }
-}
-
-export function parseSeconds(value) {
-    if (value === null || value === undefined || value === '') return 0;
-    const text = String(value).trim();
-    if (/^\d+$/u.test(text)) return Number(text);
-    const match = text.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/u);
-    if (!match) return 0;
-    const seconds =
-        Number(match[1] ?? 0) * 3_600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
-    return Number.isSafeInteger(seconds) ? seconds : 0;
 }
 
 export function formatTime(totalSeconds) {
