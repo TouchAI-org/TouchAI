@@ -12,7 +12,7 @@
         type SelectableReasoningLevel,
     } from '@touchai/models/contracts';
     import { FocusScope } from 'reka-ui';
-    import { computed, nextTick, ref, useId, watch } from 'vue';
+    import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
@@ -68,6 +68,7 @@
     );
     const highlightedIndex = ref(0);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
+    const showShortcuts = ref(false);
     const selecting = ref(false);
     const savingFavorites = ref(false);
     const permissionOpen = ref(false);
@@ -136,7 +137,9 @@
                 )
             )
     );
-    const actionModifier = isMacPlatform() ? 'Ctrl' : 'Alt';
+    const isMac = isMacPlatform();
+    const shortcutModifier = isMac ? 'Meta' : 'Control';
+    const actionModifier = isMac ? 'Ctrl' : 'Alt';
     const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
     const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
     const rows = computed(() =>
@@ -328,6 +331,17 @@
         void scrollToHighlighted();
     }
 
+    function hideShortcuts() {
+        showShortcuts.value = false;
+    }
+
+    function handleKeyUp(event: KeyboardEvent) {
+        if (event.key === shortcutModifier) hideShortcuts();
+    }
+
+    onMounted(() => window.addEventListener('blur', hideShortcuts));
+    onBeforeUnmount(() => window.removeEventListener('blur', hideShortcuts));
+
     function handleKeyDownCapture(event: KeyboardEvent) {
         if (
             permissionOpen.value ||
@@ -377,6 +391,10 @@
             )
         )
             return;
+        if (event.key === shortcutModifier) {
+            showShortcuts.value = true;
+            return;
+        }
         const shortcut = rows.value.slice(0, 9).find((item) => matchShortcut(item.shortcut, event));
         if (shortcut) {
             event.preventDefault();
@@ -470,6 +488,8 @@
             }"
             @keydown.capture="handleKeyDownCapture"
             @keydown="handleKeyDown"
+            @keyup.capture="handleKeyUp"
+            @focusout="hideShortcuts"
         >
             <div class="flex min-h-0 min-w-0 grow">
                 <nav
@@ -628,6 +648,7 @@
                                     : row.level
                             "
                             :keyboard="navigationMode === 'keyboard'"
+                            :show-shortcuts="showShortcuts"
                             :disabled="selecting"
                             @highlight="highlight(row.index, $event)"
                             @preview="preview"
@@ -659,7 +680,7 @@
                 </div>
             </div>
             <div
-                v-if="previewPosition"
+                v-if="previewPosition && !(showShortcuts && rows[highlightedIndex]?.shortcut)"
                 data-current-model-settings
                 :data-effort="draftLevel"
                 aria-live="polite"
