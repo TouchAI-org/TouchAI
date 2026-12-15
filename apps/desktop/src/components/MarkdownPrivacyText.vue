@@ -52,5 +52,9 @@
         <StreamedTextContent v-else :text="text" :animate="true" />
     </component>
     <TextNode v-else-if="props.node.type === 'text'" v-bind="$attrs" :node="props.node" />
-    <InlineCodeNode v-else v-bind="$attrs" :node="props.node" />
+    <InlineCodeNode
+        v-else-if="props.node.type === 'inline_code'"
+        v-bind="$attrs"
+        :node="props.node"
+    />
 </template>
