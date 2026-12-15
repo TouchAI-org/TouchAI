@@ -14,6 +14,9 @@ export type { KnowledgeFieldMatch } from './indexing';
 export { findKnowledgeMatch, knowledgeFingerprint } from './indexing';
 export type {
     KnowledgeEmbeddingPort,
+    KnowledgeIndexPhase,
+    KnowledgeIndexProgress,
+    KnowledgeInvalidateReason,
     KnowledgeSemanticChunk,
     KnowledgeSemanticHit,
     KnowledgeSemanticIndex,
@@ -23,8 +26,13 @@ export type {
 export {
     buildKnowledgeSemanticIndex,
     createKnowledgeSemanticReader,
+    knowledgeIndexMatchesCorpus,
+    knowledgeIndexProgress,
     notifyKnowledgeChanged,
+    pauseKnowledgeIndex,
+    resumeKnowledgeIndex,
     searchKnowledgeSemantic,
+    subscribeKnowledgeIndex,
 } from './semantic';
 export {
     base64ToBytes,

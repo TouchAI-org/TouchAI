@@ -165,7 +165,26 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         recordClick: clickStats.recordClick,
     });
     let visibleEpoch = -1;
+    // A mutation refresh reuses the query, so the row the user is on has to outlive the new epoch.
+    let refreshKey: string | null = null;
+    // Clearing the carried row is the user's choice, so it cannot also drop the round's protection.
+    let refreshCleared = false;
+    // Every refresh round owns its carry, so an older one finishing cannot free a newer one.
+    let refreshRound = 0;
+    let refreshActive: number | null = null;
     const unsubscribe = session.subscribe(applySnapshot);
+
+    /** The surface a mutation refresh may still paint and reopen. */
+    function roundVisible() {
+        return enabled.value && !options.handoff?.value && options.isOpen.value;
+    }
+
+    /** A mutation round is spent: no carried row, no cleared-row veto, no claim on the surface. */
+    function retireRefreshRound() {
+        refreshActive = null;
+        refreshKey = null;
+        refreshCleared = false;
+    }
 
     function applySnapshot(snapshot: SearchSnapshot) {
         if (
@@ -175,6 +194,14 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
             (!snapshot.query && !options.referenceMode?.value)
         )
             return;
+        // The cleared session between a mutation and its re-query is not a result set.
+        if (refreshActive !== null && !snapshot.providers.length) return;
+        // A batch answering a write the user left cannot paint, least of all reopen.
+        if (refreshActive !== null && !roundVisible()) {
+            session.cancel();
+            retireRefreshRound();
+            return;
+        }
         const newQuery = snapshot.epoch !== visibleEpoch;
         // Retain the previous painted rows while a new query is pending. Their
         // provenance is already invalid, so neither pointer nor keyboard can use them.
@@ -202,20 +229,28 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
             currentPage.value = 0;
             resetLoadingState();
             itemRefs.value = [];
-            highlightedIndex.value =
-                options.autoSelectFirst?.value && results.value.length ? 0 : -1;
             setVisibleRows(COLLAPSED_VISIBLE_ROWS);
-        } else {
-            highlightedIndex.value = previousKey
-                ? results.value.findIndex((item) => item.key === previousKey)
-                : -1;
-            if (
-                highlightedIndex.value < 0 &&
-                options.autoSelectFirst?.value &&
-                results.value.length
-            )
-                highlightedIndex.value = 0;
         }
+        // The round keeps its row while a later batch of the same write is still answering.
+        const carried =
+            refreshKey === null ? -1 : results.value.findIndex((match) => match.key === refreshKey);
+        if (carried >= 0 || !snapshot.loading) refreshKey = null;
+        const retained =
+            previousKey === undefined
+                ? -1
+                : results.value.findIndex((match) => match.key === previousKey);
+        let nextHighlight = carried;
+        if (nextHighlight < 0 && !newQuery) nextHighlight = retained;
+        // Once the user cleared the row, a late batch may not invent one.
+        if (
+            nextHighlight < 0 &&
+            !(refreshActive !== null && refreshCleared) &&
+            options.autoSelectFirst?.value &&
+            results.value.length
+        ) {
+            nextHighlight = 0;
+        }
+        highlightedIndex.value = nextHighlight;
         lastSearchedQuery = snapshot.query;
         if (!results.value.length && !snapshot.loading) {
             settleSearchInteractionSession(0);
@@ -435,6 +470,54 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         void executeSearch(query);
     }
 
+    /** 就地改动后重跑当前查询：session.cancel 无条件作废旧 epoch、在途请求与改动前的 previous。 */
+    async function refreshResults() {
+        const query = searchQuery.value.trim();
+        const round = ++refreshRound;
+        refreshActive = round;
+        clearDebounceTimer();
+        pendingQuery.value = null;
+        refreshKey = results.value[highlightedIndex.value]?.key ?? null;
+        refreshCleared = false;
+        requestId.value += 1;
+        session.cancel();
+        try {
+            // Whether the list is asked for again follows the surface the user is looking at now.
+            if (!roundVisible()) return;
+            if (!query && !options.referenceMode?.value) return;
+            await executeSearch(query);
+        } finally {
+            if (refreshActive === round) retireRefreshRound();
+        }
+    }
+
+    /** A refresh follows the row the user moved to, not the row the write was made from. */
+    function carryRefreshSelection() {
+        if (refreshActive === null) return;
+        refreshKey = results.value[highlightedIndex.value]?.key ?? null;
+        // Nothing to carry means a late batch must not invent a row either.
+        refreshCleared = refreshKey === null;
+    }
+
+    /** The user collapsed or left the list, so no late batch may pick that row out again. */
+    function dropRefreshCarry() {
+        if (refreshActive === null) return;
+        refreshKey = null;
+        refreshCleared = true;
+    }
+
+    // Leaving the surface is not a pause: the round in flight loses its claim on every batch.
+    watch(
+        [options.isOpen, enabled, () => options.handoff?.value ?? false],
+        ([isOpen, isEnabled, isHandoff]) => {
+            if (refreshActive === null || (isOpen && isEnabled && !isHandoff)) return;
+            // Cancel with the round guard still up, so the cleared publish is the one dropped.
+            session.cancel();
+            retireRefreshRound();
+        },
+        { flush: 'sync' }
+    );
+
     /**
      * 串行执行搜索任务，合并连续输入带来的重复请求。
      *
@@ -487,6 +570,8 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
     function scheduleSearch(query: string) {
         if (options.handoff?.value) return;
         clearDebounceTimer();
+        // A typed query is a new intent, so the carried row and the round behind it are both spent.
+        retireRefreshRound();
         if (
             session.restorePrevious({
                 query: query.trim(),
@@ -555,7 +640,9 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         searchState.value = 'idle';
         requestId.value += 1;
         pendingQuery.value = null;
+        // Cancel while the round still owns the session, so its cleared publish is the dropped one.
         session.cancel();
+        retireRefreshRound();
         resetLoadingState();
         emitOpenUpdate(false);
         if (!options.isOpen.value) resetResultState();
@@ -614,37 +701,38 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         }
     }
 
-    function handleContextMenu(event: MouseEvent, index: number) {
+    function handleContextMenu(event: MouseEvent, index: number): boolean {
         const match = results.value[index];
         const item = match && session.resolve(match) ? fileSearchItem(match.result) : null;
-        if (!item) return;
+        if (!item) return false;
         highlightedIndex.value = index;
+        carryRefreshSelection();
         isContextMenuOpen.value = true;
         openContextMenu(event, item);
+        return true;
     }
 
-    function openContextMenuForItem(index: number) {
+    function openContextMenuForItem(index: number): boolean {
         const match = results.value[index];
         const item = match && session.resolve(match) ? fileSearchItem(match.result) : null;
-        if (!item) return;
-        highlightedIndex.value = index;
+        if (!item) return false;
         const el = itemRefs.value[index];
-        if (el) {
-            const rect = el.getBoundingClientRect();
-            const syntheticEvent = new MouseEvent('contextmenu', {
-                clientX: rect.left + rect.width / 2,
-                clientY: rect.top + rect.height / 2,
-                bubbles: true,
-            });
-            isContextMenuOpen.value = true;
-            openContextMenu(syntheticEvent, item);
-        }
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        const syntheticEvent = new MouseEvent('contextmenu', {
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2,
+            bubbles: true,
+        });
+        highlightedIndex.value = index;
+        carryRefreshSelection();
+        isContextMenuOpen.value = true;
+        openContextMenu(syntheticEvent, item);
+        return true;
     }
 
-    function openContextMenuForHighlightedItem() {
-        if (highlightedIndex.value >= 0) {
-            openContextMenuForItem(highlightedIndex.value);
-        }
+    function openContextMenuForHighlightedItem(): boolean {
+        return highlightedIndex.value >= 0 ? openContextMenuForItem(highlightedIndex.value) : false;
     }
 
     function closeContextMenuAndReset() {
@@ -704,6 +792,7 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
             return;
 
         highlightedIndex.value = index;
+        carryRefreshSelection();
         const selection = fileSearchItem(item.result) ? captureSearchSelection() : null;
         let opened = false;
         try {
@@ -731,6 +820,9 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         getReferenceCandidate,
         openHighlightedItem,
         triggerSearch,
+        refreshResults,
+        carryRefreshSelection,
+        dropRefreshCarry,
         goToPage,
         getNameSegments,
         scheduleSearch,
@@ -966,7 +1058,9 @@ export function useQuickSearchLogic(
     // Keyboard navigation
     function moveSelection(direction: 'up' | 'down' | 'left' | 'right') {
         if (referenceMode?.value && quickSearch.searchState.value !== 'ready') return false;
-        return layout.moveSelection(direction);
+        const moved = layout.moveSelection(direction);
+        if (moved) quickSearch.carryRefreshSelection();
+        return moved;
     }
 
     // 6. 生命周期与状态同步
@@ -1094,6 +1188,9 @@ export function useQuickSearchLogic(
         getReferenceCandidate: quickSearch.getReferenceCandidate,
         openHighlightedItem: quickSearch.openHighlightedItem,
         triggerSearch: quickSearch.triggerSearch,
+        refreshResults: quickSearch.refreshResults,
+        carryRefreshSelection: quickSearch.carryRefreshSelection,
+        dropRefreshCarry: quickSearch.dropRefreshCarry,
         goToPage: quickSearch.goToPage,
         goToNextPage: () => quickSearch.goToPage(),
         goToPreviousPage: () => quickSearch.goToPage(),

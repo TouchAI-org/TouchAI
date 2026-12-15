@@ -31,6 +31,14 @@ interface ReaderOptions {
     contentResize: () => void;
 }
 
+/** One write's claim on the reader: held by its caller, spendable once. */
+export interface KnowledgeRestoreTicket {
+    readonly id: string;
+    readonly query: string;
+    readonly intent: number;
+    readonly token: number;
+}
+
 export function useKnowledgeReader(options: ReaderOptions) {
     const { duration } = useMotion();
     const reader = ref<HTMLElement | null>(null);
@@ -44,6 +52,10 @@ export function useKnowledgeReader(options: ReaderOptions) {
     const viewportFloor = ref(0);
     let selectionEpoch = 0;
     let actionEpoch = 0;
+    // Every user reading decision raises this, so a ticket issued before it no longer opens anything.
+    let readIntent = 0;
+    let restoreSeq = 0;
+    let restore: KnowledgeRestoreTicket | null = null;
     let pendingRead: Promise<KnowledgeReadResult | null> | null = null;
     let returnFocus: HTMLElement | null = null;
     let returnScroll = 0;
@@ -148,6 +160,8 @@ export function useKnowledgeReader(options: ReaderOptions) {
         { flush: 'sync' }
     );
 
+    watch(options.query, () => readIntent++, { flush: 'sync' });
+
     async function read(): Promise<KnowledgeReadResult | null> {
         if (item.value) return item.value;
         if (pendingRead) return pendingRead;
@@ -226,6 +240,7 @@ export function useKnowledgeReader(options: ReaderOptions) {
             : (editor ?? active);
         returnScroll = options.viewport.value?.scrollTop ?? 0;
         expanded.value = true;
+        readIntent++;
         const epoch = selectionEpoch;
         await nextTick();
         if (epoch !== selectionEpoch || !expanded.value) return;
@@ -235,6 +250,7 @@ export function useKnowledgeReader(options: ReaderOptions) {
 
     function close() {
         actionEpoch++;
+        readIntent++;
         acting.value = false;
         expanded.value = false;
         restoreFocus();
@@ -289,6 +305,63 @@ export function useKnowledgeReader(options: ReaderOptions) {
         }
     }
 
+    /** A write result may only replace the reply the reader is still on, never its successor. */
+    function applyNote(updated: KnowledgeReadResult): boolean {
+        if (!item.value || item.value.id !== updated.id) return false;
+        const match = item.value.match?.field === 'body' ? item.value.match : undefined;
+        item.value = { ...updated, match };
+        failure.value = null;
+        return true;
+    }
+
+    /** Only the reader open on this very reply may be reopened, and only by its own receipt. */
+    function requestRestore(id: string): KnowledgeRestoreTicket | null {
+        const selected = options.selected.value;
+        if (!expanded.value || !selected || selected.result.id !== id) return null;
+        restore = { id, query: options.query.value, intent: readIntent, token: ++restoreSeq };
+        return restore;
+    }
+
+    // The reopened reply is re-read, never taken from the snapshot the write returned.
+    function applyRestore(ticket: KnowledgeRestoreTicket | null): boolean {
+        if (!ticket || restore?.token !== ticket.token) return false;
+        restore = null;
+        const selected = options.selected.value;
+        if (
+            ticket.intent !== readIntent ||
+            ticket.query !== options.query.value ||
+            !selected ||
+            selected.result.id !== ticket.id
+        )
+            return false;
+        void expand();
+        return true;
+    }
+
+    /** Leaving the surface is a reading decision of its own: nothing late may bring the reader back. */
+    function cancelRestore() {
+        restore = null;
+        readIntent++;
+    }
+
+    /** A removed reply must not stay readable from the cached passage either. */
+    function forget(id: string) {
+        if (restore?.id === id) restore = null;
+        if (options.selected.value?.result.id !== id && item.value?.id !== id) return;
+        selectionEpoch++;
+        actionEpoch++;
+        pendingRead = null;
+        item.value = null;
+        loading.value = false;
+        acting.value = false;
+        failure.value = null;
+        if (expanded.value) {
+            expanded.value = false;
+            readIntent++;
+            restoreFocus();
+        }
+    }
+
     function handleKeydown(event: KeyboardEvent) {
         const panel = root();
         if (!panel || event.defaultPrevented || knowledgeKeyboardOwner(event) !== panel) return;
@@ -321,6 +394,7 @@ export function useKnowledgeReader(options: ReaderOptions) {
         window.addEventListener('resize', measure);
     });
     onBeforeUnmount(() => {
+        readIntent++;
         invalidate();
         resizeObserver?.disconnect();
         document.removeEventListener('keydown', handleKeydown, true);
@@ -342,6 +416,11 @@ export function useKnowledgeReader(options: ReaderOptions) {
         expand,
         close,
         retry: read,
+        applyNote,
+        requestRestore,
+        applyRestore,
+        cancelRestore,
+        forget,
         reference: () => activate('reference'),
         openSource: () => activate('source'),
     };

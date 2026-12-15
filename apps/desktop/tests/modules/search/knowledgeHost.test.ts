@@ -82,6 +82,151 @@ describe('user searches files and saved knowledge in one window', () => {
     });
 });
 
+describe('user edits or deletes a saved item through the search host', () => {
+    const full = {
+        ...saved,
+        author: null,
+        body: null,
+        note: null,
+        contentHash: null,
+        coverage: 'full' as const,
+        selectorKind: 'post',
+        selectorValue: '12',
+    };
+
+    it('user gets the note write back exactly as the service answered it', async () => {
+        const calls: unknown[][] = [];
+        const host = createSearchHost({
+            files: file,
+            openFile: async () => undefined,
+            updateKnowledgeNote: async (...args) => {
+                calls.push(args);
+                return { status: 'updated', item: { ...full, note: '回家再读' } };
+            },
+        });
+        try {
+            const result = await host.api.updateKnowledgeNote('kb-1', '回家再读', '旧的');
+            expect(result).toMatchObject({ status: 'updated', item: { note: '回家再读' } });
+            expect(calls).toEqual([['kb-1', '回家再读', '旧的']]);
+        } finally {
+            host.dispose();
+        }
+    });
+
+    it('user keeps the blank and padding they typed as the compare value', async () => {
+        const tokens: (string | null)[] = [];
+        const notes: (string | null)[] = [];
+        const padding = ' \n先看结论\n ';
+        const host = createSearchHost({
+            files: file,
+            openFile: async () => undefined,
+            updateKnowledgeNote: async (_id, note, expectedNote) => {
+                notes.push(note);
+                tokens.push(expectedNote);
+                return { status: 'unavailable' };
+            },
+        });
+        try {
+            for (const expected of [null, '', ' ', ' \n\t ']) {
+                await host.api.updateKnowledgeNote('kb-1', padding, expected);
+            }
+            expect(tokens).toEqual([null, '', ' ', ' \n\t ']);
+            expect(notes).toEqual([padding, padding, padding, padding]);
+        } finally {
+            host.dispose();
+        }
+    });
+
+    it('user sees the conflict answer carry the stored version of the item', async () => {
+        const host = createSearchHost({
+            files: file,
+            openFile: async () => undefined,
+            updateKnowledgeNote: async () => ({
+                status: 'conflict',
+                item: { ...full, note: '别人改过的' },
+            }),
+        });
+        try {
+            expect(await host.api.updateKnowledgeNote('kb-1', '我的', '过期的')).toMatchObject({
+                status: 'conflict',
+                item: { note: '别人改过的' },
+            });
+        } finally {
+            host.dispose();
+        }
+    });
+
+    it.each([true, false])(
+        'user learns whether the deletion reached the item (removed %s)',
+        async (removed) => {
+            const ids: string[] = [];
+            const host = createSearchHost({
+                files: file,
+                openFile: async () => undefined,
+                removeKnowledge: async (id) => {
+                    ids.push(id);
+                    return removed;
+                },
+            });
+            try {
+                expect(await host.api.removeKnowledge('kb-1')).toBe(removed);
+                expect(ids).toEqual(['kb-1']);
+            } finally {
+                host.dispose();
+            }
+        }
+    );
+
+    it('user gets a capability error when the host has no knowledge write ports', async () => {
+        const host = createSearchHost({ files: file, openFile: async () => undefined });
+        try {
+            await expect(host.api.updateKnowledgeNote('kb-1', 'a', null)).rejects.toThrow(
+                'SEARCH_CAPABILITY_UNAVAILABLE'
+            );
+            await expect(host.api.removeKnowledge('kb-1')).rejects.toThrow(
+                'SEARCH_CAPABILITY_UNAVAILABLE'
+            );
+        } finally {
+            host.dispose();
+        }
+    });
+
+    it('user gets nothing from a host that is already gone', async () => {
+        const host = createSearchHost({
+            files: file,
+            openFile: async () => undefined,
+            updateKnowledgeNote: async () => ({ status: 'updated', item: full }),
+            removeKnowledge: async () => true,
+        });
+        host.dispose();
+        await expect(host.api.updateKnowledgeNote('kb-1', 'a', null)).rejects.toThrow(
+            'SEARCH_HOST_UNAVAILABLE'
+        );
+        await expect(host.api.removeKnowledge('kb-1')).rejects.toThrow('SEARCH_HOST_UNAVAILABLE');
+    });
+
+    it('user sees a service failure reach them instead of a quiet no-op', async () => {
+        const host = createSearchHost({
+            files: file,
+            openFile: async () => undefined,
+            updateKnowledgeNote: async () => {
+                throw new Error('database is busy');
+            },
+            removeKnowledge: async () => {
+                throw new Error('database is busy');
+            },
+        });
+        try {
+            await expect(host.api.updateKnowledgeNote('kb-1', 'a', null)).rejects.toThrow(
+                'database is busy'
+            );
+            await expect(host.api.removeKnowledge('kb-1')).rejects.toThrow('database is busy');
+        } finally {
+            host.dispose();
+        }
+    });
+});
+
 describe('user opens a saved item inside the search window', () => {
     it('user gets the saved title, source and body without a second site request', async () => {
         const host = createSearchHost({
