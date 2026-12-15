@@ -472,15 +472,89 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
     });
 
-    it('user given a reserved F6 when moving between controls then keeps the binding and can still go backwards', async () => {
-        const { wrapper } = renderPicker(vi.fn(), { ...data, reservedShortcuts: ['F6'] });
+    it('user given a pending effort when visiting Fast and permissions with arrows then returns to the same model and effort', async () => {
+        const { wrapper, onModelSelect, onPermissionModeSelect, onSpeedModeSelect } =
+            renderPicker();
+        const slider = wrapper.get('[role="slider"]');
+        const fast = wrapper.get('[data-speed-toggle]');
+        const permission = wrapper.get('[data-permission-mode-trigger]');
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        await slider.trigger('keydown', { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(fast.element);
+        await fast.trigger('keydown', { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(permission.element);
+        await permission.trigger('keydown', { key: 'ArrowDown' });
+        await flushPromises();
+        expect(document.activeElement).toBe(slider.element);
+        expect(slider.attributes('aria-valuetext')).toBe('Medium');
+        expect(permission.attributes('aria-expanded')).toBe('false');
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(onPermissionModeSelect).not.toHaveBeenCalled();
+        expect(onSpeedModeSelect).not.toHaveBeenCalled();
+        await slider.trigger('keydown', { key: 'Enter' });
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'medium');
+    });
+
+    it('user given no matching models when moving between search and enabled controls then keeps the query', async () => {
+        const { wrapper } = renderPicker();
+        await wrapper.setProps({ onSpeedModeSelect: undefined });
         const search = wrapper.get('input');
+        const permission = wrapper.get('[data-permission-mode-trigger]');
         search.element.focus();
-        expect(wrapper.get('[role="dialog"]').attributes('aria-keyshortcuts')).toBe('Shift+F6');
+        await search.setValue('no matches');
         await search.trigger('keydown', { key: 'F6' });
         expect(document.activeElement).toBe(search.element);
-        await search.trigger('keydown', { key: 'F6', shiftKey: true });
-        expect(document.activeElement).toBe(wrapper.get('[aria-label="Settings"]').element);
+        await search.trigger('keydown', { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(permission.element);
+        await permission.trigger('keydown', { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(search.element);
+        expect(search.element.value).toBe('no matches');
+    });
+
+    it('user given a focused model when pressing Space then bookmarks once without losing focus or selecting the model', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const onFavoritesChange = vi.fn();
+        await wrapper.setProps({ onFavoritesChange });
+        const search = wrapper.get('input');
+        await search.trigger('keydown', { key: ' ' });
+        await search.trigger('keydown', { key: 'ArrowRight' });
+        const slider = wrapper.get('[role="slider"]');
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        await slider.trigger('keydown', { key: ' ' });
+        await flushPromises();
+        await slider.trigger('keydown', { key: ' ', repeat: true });
+        expect(onFavoritesChange).toHaveBeenCalledExactlyOnceWith([10]);
+        expect(document.activeElement).toBe(slider.element);
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.emitted('close')).toBeUndefined();
+        await slider.trigger('keydown', { key: 'Enter' });
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'medium');
+    });
+
+    it('user given a search query when moving left then enters the provider rail only at the start and can reach settings without opening them', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const search = wrapper.get('input');
+        search.element.focus();
+        await search.setValue('GPT');
+        search.element.setSelectionRange(1, 1);
+        await search.trigger('keydown', { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(search.element);
+        search.element.setSelectionRange(0, 3);
+        await search.trigger('keydown', { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(search.element);
+        search.element.setSelectionRange(0, 0);
+        await search.trigger('keydown', { key: 'ArrowLeft' });
+        const provider = wrapper.get('[data-provider-index="1"]');
+        expect(document.activeElement).toBe(provider.element);
+        await provider.trigger('keydown', { key: 'End' });
+        const settings = wrapper.get('[aria-label="Settings"]');
+        expect(document.activeElement).toBe(settings.element);
+        expect(wrapper.emitted('close')).toBeUndefined();
+        await settings.trigger('keydown', { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(search.element);
+        expect(search.element.value).toBe('GPT');
+        expect(onModelSelect).not.toHaveBeenCalled();
     });
 
     it('user given filtered models when holding Ctrl then sees shortcuts in place of effort until release', async () => {
