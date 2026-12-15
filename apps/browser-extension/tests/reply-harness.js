@@ -3,29 +3,9 @@
 // Stand-in, not Chrome: one vm context per document, so script and reader share a world.
 import fs from 'node:fs';
 import path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-
-const realSetTimeout = globalThis.setTimeout.bind(globalThis);
-const realClearTimeout = globalThis.clearTimeout.bind(globalThis);
-const timers = [];
-
-// The badge clears itself on a real timer, which a test must never wait for.
-globalThis.setTimeout = (handler, ms) => {
-    const id = realSetTimeout(handler, ms);
-    timers.push(id);
-    return id;
-};
-globalThis.clearTimeout = (id) => {
-    const index = timers.indexOf(id);
-    if (index >= 0) timers.splice(index, 1);
-    return realClearTimeout(id);
-};
-
-export function clearTimers() {
-    for (const id of timers) realClearTimeout(id);
-    timers.length = 0;
-}
 
 const EXTENSION_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ORIGIN_BY_SITE = {
@@ -359,9 +339,10 @@ export function createWorld() {
             item.resolve(value === undefined ? await item.make() : value);
         } catch (error) {
             item.reject(error);
+            throw error;
+        } finally {
+            await world.quiesce();
         }
-        await world.quiesce();
-        return world;
     };
 
     world.store = (key, value) => {
@@ -563,30 +544,16 @@ export function createWorld() {
         for (let index = 0; index < times; index += 1) await Promise.resolve();
     };
 
-    /** Lets every queued microtask and timer callback run, so a later assert proves silence. */
-    world.quiesce = async (ms = 15) => {
-        await new Promise((resolve) => realSetTimeout(resolve, ms));
-        await world.tick(8);
-    };
+    // Browser operations in this fixture use promises or explicit gates, never wall time.
+    world.quiesce = nextTurn;
 
-    // A missing entry must fail a bounded way: waiting for feedback that never comes would hang.
     const feedbackOnce = async (start) => {
         const holder = deferred();
-        let outcome = 'feedback';
-        waiting = () => {
-            outcome = 'feedback';
-            holder.resolve();
-        };
+        waiting = holder.resolve;
         start();
-        const bound = realSetTimeout(() => {
-            outcome = 'no-feedback';
-            holder.resolve();
-        }, 60);
         await holder.promise;
-        realClearTimeout(bound);
         waiting = null;
         await world.quiesce();
-        return outcome;
     };
 
     world.rightClickIn = (doc, target, options) => {
@@ -594,15 +561,14 @@ export function createWorld() {
         return world.tick();
     };
 
-    world.rightClick = (target, options) =>
-        world.rightClickIn(world.current, target, options);
+    world.rightClick = (target, options) => world.rightClickIn(world.current, target, options);
 
     world.clickMenu = async (info) => {
         // A tab that moved on is a different document, so a named tabId must still be standing.
         const doc =
             world.docs.find((one) => one.tabId === info.tabId && one.alive) ?? world.current;
         const before = world.sends.length;
-        world.lastOutcome = await feedbackOnce(() => {
+        await feedbackOnce(() => {
             for (const handler of world.listeners.menuClicked) {
                 handler(
                     {
@@ -624,7 +590,7 @@ export function createWorld() {
         const doc = world.current;
         // The toolbar click is what activeTab pays for, and only for this document.
         world.transient.add(doc.documentId);
-        world.lastOutcome = await feedbackOnce(() => {
+        await feedbackOnce(() => {
             for (const handler of world.listeners.actionClicked) {
                 handler({ id: doc.tabId, url: doc.url, ...overrides });
             }
