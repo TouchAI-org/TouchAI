@@ -172,18 +172,22 @@ describe('given an assistant restores a protected value in its reply', () => {
         }
     );
 
-    it('user receives a restored value inside fenced code then its marker opens the reverse review and copying keeps the original', async () => {
-        const { wrapper, append, placeholder } = await conversation();
-        await append(`\`\`\`json\n{"email":"${placeholder}"}\n\`\`\``, true);
-        const marker = wrapper.get('code [data-testid="privacy-protected-text"]');
-        expect(marker.text()).toBe(original);
-        await marker.trigger('click');
-        await vi.waitFor(() =>
-            expect(
-                document.querySelector('[data-testid="privacy-protection-tooltip"]')?.textContent
-            ).toContain(placeholder)
-        );
-    });
+    it.each(['json', 'text'])(
+        'user receives a restored value in a %s code block then its marker opens the reverse review',
+        async (language) => {
+            const { wrapper, append, placeholder } = await conversation();
+            await append(`\`\`\`${language}\n{"email":"${placeholder}"}\n\`\`\``, true);
+            const marker = wrapper.get('pre code [data-testid="privacy-protected-text"]');
+            expect(marker.text()).toBe(original);
+            await marker.trigger('click');
+            await vi.waitFor(() =>
+                expect(
+                    document.querySelector('[data-testid="privacy-protection-tooltip"]')
+                        ?.textContent
+                ).toContain(placeholder)
+            );
+        }
+    );
     it('user receives a placeholder split across chunks then the restored reply has an underline and the model returned value on activation', async () => {
         const { wrapper, append, placeholder } = await conversation();
         await append(`已收到，我会联系 ${placeholder.slice(0, 10)}`);

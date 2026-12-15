@@ -28,6 +28,7 @@ export interface GeneralSettingsData {
     startOnBoot: boolean;
     startMinimized: boolean;
     outputScrollBehavior: OutputScrollBehavior;
+    conversationFontSize: number;
     conversationContentWidth: number;
     searchWindowSizePreset: SearchWindowSizePreset;
     searchWindowDefaultSize: SearchWindowDefaultSize;
@@ -80,6 +81,7 @@ export interface GeneralSettingUpdaters {
     updateStartOnBoot(enabled: boolean): Promise<void>;
     updateStartMinimized(enabled: boolean): Promise<void>;
     updateOutputScrollBehavior(mode: OutputScrollBehavior): Promise<void>;
+    updateConversationFontSize(size: number): Promise<void>;
     updateConversationContentWidth(width: number): Promise<void>;
     updateSearchWindowSizePreset(preset: SearchWindowSizePreset): Promise<void>;
     updateLanguage(language: AppLocale): Promise<void>;
@@ -297,6 +299,7 @@ export function cloneGeneralSettingsSnapshot(source: GeneralSettingsData): Gener
         startOnBoot: source.startOnBoot,
         startMinimized: source.startMinimized,
         outputScrollBehavior: source.outputScrollBehavior,
+        conversationFontSize: source.conversationFontSize,
         conversationContentWidth: source.conversationContentWidth,
         searchWindowSizePreset: source.searchWindowSizePreset,
         language: source.language,

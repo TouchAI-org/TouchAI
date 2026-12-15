@@ -1,12 +1,14 @@
 ﻿<script setup lang="ts">
     import CustomSelect from '@components/CustomSelect.vue';
     import SettingsRow from '@components/SettingsRow.vue';
+    import { NumberInput } from '@components/ui/input';
     import { Switch } from '@components/ui/switch';
     import { useAlert } from '@composables/useAlert';
     import { storeToRefs } from 'pinia';
     import { computed, onMounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
+    import { CONVERSATION_FONT_SIZE } from '@/config/conversationFontSize';
     import { type SearchWindowSizePreset } from '@/config/searchWindow';
     import { type AppLocale, LOCALE_LABELS, SUPPORTED_LOCALES, t } from '@/i18n';
     import { type OutputScrollBehavior, useSettingsStore } from '@/stores/settings';
@@ -134,6 +136,16 @@
             alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
         }
     };
+
+    async function saveConversationFontSize(size: number) {
+        if (size === settings.value.conversationFontSize) return;
+        try {
+            await settingsStore.updateConversationFontSize(size);
+        } catch (error) {
+            log.error('Failed to save conversation font size:', error);
+            alertMessage.error(t('settings.general.saveSettingsFailed'), 3000);
+        }
+    }
 
     const saveOutputScrollBehavior = async () => {
         try {
@@ -304,6 +316,22 @@
                             content-test-id="settings-send-shortcut-content"
                             option-test-id-prefix="settings-send-shortcut-option-"
                             @update:model-value="saveSendShortcut"
+                        />
+                    </SettingsRow>
+                    <SettingsRow
+                        data-settings-search-target="conversation-font-size"
+                        control-width="180"
+                        label-as="label"
+                        label-for="conversation-font-size"
+                        :label="t('settings.general.conversationFontSize')"
+                    >
+                        <NumberInput
+                            id="conversation-font-size"
+                            unit="px"
+                            :model-value="settings.conversationFontSize"
+                            :min="CONVERSATION_FONT_SIZE.min"
+                            :max="CONVERSATION_FONT_SIZE.max"
+                            @update:model-value="saveConversationFontSize"
                         />
                     </SettingsRow>
                     <SettingsRow

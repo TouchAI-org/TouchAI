@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { setLocale, tt } from '@/i18n';
 import GeneralSection from '@/views/SettingsView/components/General/index.vue';
+import { searchSettings } from '@/views/SettingsView/settingsSearch';
 
 let fixture: Awaited<ReturnType<typeof createSettingsPanelFixture>>;
 const wrappers: VueWrapper[] = [];
@@ -17,7 +18,59 @@ afterEach(async () => {
     setLocale('zh-CN');
 });
 
-describe('user captures a shortcut in general settings', () => {
+describe('user opens general settings', () => {
+    it('user finds the font size in either language and commits a typed value to the open chat', async () => {
+        setLocale('en-US');
+        const wrapper = mount(GeneralSection, fixture.viewOptions);
+        wrappers.push(wrapper);
+        await flushPromises();
+        for (const query of ['会话字号', 'Conversation font size']) {
+            expect(searchSettings(query)[0]?.targetId).toBe('conversation-font-size');
+        }
+        const row = wrapper.get('[data-settings-search-target="conversation-font-size"]');
+        expect(row.get('label').text()).toBe('Conversation font size');
+        const size = row.get<HTMLInputElement>('input[role="spinbutton"]');
+        expect(row.get('label').attributes('for')).toBe(size.element.id);
+        expect(size.element.value).toBe('15');
+        await size.setValue('1');
+        expect(fixture.preferences.conversationFontSize).toBe(15);
+        await size.setValue('19');
+        await size.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(size.element.value).toBe('19');
+        expect(fixture.saved('conversation_font_size')).toBe('19');
+        expect(fixture.window.settings.getSnapshot().conversationFontSize).toBe(19);
+        await size.setValue('');
+        await size.trigger('blur');
+        await flushPromises();
+        expect(size.element.value).toBe('19');
+        expect(fixture.saved('conversation_font_size')).toBe('19');
+    });
+
+    it('user steps through sizes with the keyboard and cannot exceed the supported range', async () => {
+        const wrapper = mount(GeneralSection, fixture.viewOptions);
+        wrappers.push(wrapper);
+        await flushPromises();
+        const row = wrapper.get('[data-settings-search-target="conversation-font-size"]');
+        const size = row.get<HTMLInputElement>('input[role="spinbutton"]');
+        await size.trigger('keydown', { key: 'ArrowUp' });
+        await flushPromises();
+        expect(size.element.value).toBe('16');
+        await size.trigger('keydown', { key: 'ArrowDown' });
+        await flushPromises();
+        expect(size.element.value).toBe('15');
+        await size.setValue('99');
+        await size.trigger('blur');
+        await flushPromises();
+        expect(fixture.saved('conversation_font_size')).toBe('24');
+        expect(row.get('button[aria-label="Increase"]').attributes('disabled')).toBeDefined();
+        await size.setValue('8');
+        await size.trigger('blur');
+        await flushPromises();
+        expect(fixture.saved('conversation_font_size')).toBe('12');
+        expect(row.get('button[aria-label="Decrease"]').attributes('disabled')).toBeDefined();
+    });
+
     it('user sees the shortcut capture prompt from source text', () => {
         setLocale('en-US');
 

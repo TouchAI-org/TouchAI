@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { HoverCardRoot, HoverCardTrigger } from 'reka-ui';
-    import { computed, ref } from 'vue';
+    import { computed, ref, watch } from 'vue';
 
     import {
         createReasoningPart,
@@ -13,9 +13,12 @@
         type PrivacyReviewAnnotation,
     } from '@/app/api/privacy';
     import { Button } from '@/components/ui/button';
+    import { NumberInput } from '@/components/ui/input';
     import { HoverTooltipContent, Tooltip } from '@/components/ui/tooltip';
+    import { CONVERSATION_FONT_SIZE } from '@/config/conversationFontSize';
     import { setLocale } from '@/i18n';
     import { useAskUserStore } from '@/stores/askUser';
+    import { useSettingsStore } from '@/stores/settings';
     import AskUserPanel from '@/views/SearchView/components/AskUser/AskUserPanel.vue';
     import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
     import { resolveAskUserMaxHeight } from '@/views/SearchView/searchSurfaceLayout';
@@ -27,6 +30,7 @@
         width?: number;
         short?: boolean;
         waiting?: boolean;
+        streamingCode?: boolean;
         privacy?: boolean;
         tooltipFixtures?: boolean;
         previousTurns?: number;
@@ -46,7 +50,7 @@
         rule: { id: 'email' },
     };
     providePreviewCapabilities(
-        props.privacy
+        props.privacy || props.streamingCode
             ? {
                   getPrivacyFilterSettings: () => ({
                       ...DEFAULT_PRIVACY_FILTER_SETTINGS,
@@ -54,10 +58,23 @@
                   }),
                   selectPrivacyAnnotations: (_id, text) =>
                       text === protectedText ? [annotation] : [],
+                  selectRestoredPrivacyAnnotations: (partId, text) => {
+                      const start = text.indexOf(annotation.original);
+                      if (start < 0) return [];
+                      return [
+                          {
+                              ...annotation,
+                              messageId: `reply:${partId}`,
+                              start,
+                              end: start + annotation.original.length,
+                          },
+                      ];
+                  },
               }
             : {}
     );
     setLocale('zh-CN');
+    const devicePixel = `${1 / window.devicePixelRatio}px`;
     const requestMaxHeight = resolveAskUserMaxHeight(660, 60);
     const askUser = useAskUserStore();
     function openRequest() {
@@ -140,7 +157,13 @@
         },
     ];
     const noop = async () => {};
-    const firstReply = ref('');
+    const fontSize = ref<number>(CONVERSATION_FONT_SIZE.default);
+    watch(fontSize, (size) => {
+        useSettingsStore().settings.conversationFontSize = size;
+    });
+    const firstReply = ref(
+        props.streamingCode ? 'Reading example\n\n```ts\n' + 'console.log(42);\n'.repeat(400) : ''
+    );
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
     const replyStage = ref<'idle' | 'working' | 'resuming' | 'answering' | 'finished'>('idle');
     const resumedWork = ref(false);
@@ -251,12 +274,18 @@
             return turns;
         }
         if (!props.waiting) return props.short ? shortMessages : messages;
+        const parts = firstReply.value ? [createTextPart(firstReply.value)] : [];
+        if (props.streamingCode) {
+            parts.unshift(
+                createTextPart(['```json', `"${annotation.original}"`, '```'].join('\n'))
+            );
+        }
         return [
             { ...messages[0]!, content: 'tauri可以跑WASM吗' },
             {
                 ...messages[1]!,
-                content: firstReply.value,
-                parts: firstReply.value ? [createTextPart(firstReply.value)] : [],
+                content: parts.map((part) => part.content).join(''),
+                parts,
                 isStreaming: true,
             },
         ];
@@ -270,81 +299,94 @@
             class="search-view-container search-view-surface-card search-surface-elevated relative flex flex-col overflow-hidden border-0"
             :style="{
                 width: `${width ?? 750}px`,
+                '--search-surface-device-pixel': devicePixel,
                 height: waiting ? 'auto' : '660px',
                 maxWidth: '100%',
             }"
         >
-            <div data-testid="conversation-panel-host" class="relative isolate min-h-0 flex-1">
-                <div
-                    data-tooltip-conversation-boundary
-                    aria-hidden="true"
-                    class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
-                />
-                <div v-if="tooltipFixtures" class="pointer-events-none absolute inset-0 z-200">
-                    <Tooltip as-child text="会话顶部提示">
-                        <Button
-                            data-testid="conversation-top-tooltip-trigger"
-                            class="pointer-events-auto absolute top-14 left-1/2 -translate-x-1/2"
-                            size="sm"
-                        >
-                            Top
-                        </Button>
-                    </Tooltip>
-                    <HoverCardRoot :open-delay="0" :close-delay="0">
-                        <HoverCardTrigger as-child>
+            <div class="search-view-surface-clip relative flex min-h-0 w-full flex-1 flex-col">
+                <div data-testid="conversation-panel-host" class="relative isolate min-h-0 flex-1">
+                    <div
+                        data-tooltip-conversation-boundary
+                        aria-hidden="true"
+                        class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                    />
+                    <div v-if="tooltipFixtures" class="pointer-events-none absolute inset-0 z-200">
+                        <Tooltip as-child text="会话顶部提示">
                             <Button
-                                data-testid="conversation-source-tooltip-trigger"
-                                class="pointer-events-auto absolute bottom-2 left-1/2 -translate-x-1/2"
+                                data-testid="conversation-top-tooltip-trigger"
+                                class="pointer-events-auto absolute top-14 left-1/2 -translate-x-1/2"
                                 size="sm"
                             >
-                                Source
+                                Top
                             </Button>
-                        </HoverCardTrigger>
-                        <HoverTooltipContent side="bottom" align="center">
-                            <span data-testid="conversation-source-tooltip-content">
-                                来源预览内容
-                            </span>
-                        </HoverTooltipContent>
-                    </HoverCardRoot>
-                </div>
-                <ConversationPanel
-                    :messages="visibleMessages"
-                    :is-loading="
-                        Boolean(waiting) ||
-                        followUp !== 'idle' ||
-                        replyStage === 'working' ||
-                        replyStage === 'resuming' ||
-                        replyStage === 'answering'
-                    "
-                    :error="null"
-                    :is-pinned="false"
-                    :history-open="false"
-                    :start-dragging="noop"
-                />
-            </div>
-            <SearchInputPreview conversation>
-                <template #overlay>
-                    <Tooltip v-if="tooltipFixtures" as-child text="输入区提示">
-                        <Button
-                            data-testid="composer-tooltip-trigger"
-                            class="absolute top-2 right-12 z-200"
-                            size="sm"
-                        >
-                            Composer
-                        </Button>
-                    </Tooltip>
-                    <div
-                        v-if="askUser.current"
-                        class="composer-overlay"
-                        :style="{ maxHeight: `${requestMaxHeight}px` }"
-                    >
-                        <AskUserPanel floating :max-height="requestMaxHeight" />
+                        </Tooltip>
+                        <HoverCardRoot :open-delay="0" :close-delay="0">
+                            <HoverCardTrigger as-child>
+                                <Button
+                                    data-testid="conversation-source-tooltip-trigger"
+                                    class="pointer-events-auto absolute bottom-2 left-1/2 -translate-x-1/2"
+                                    size="sm"
+                                >
+                                    Source
+                                </Button>
+                            </HoverCardTrigger>
+                            <HoverTooltipContent side="bottom" align="center">
+                                <span data-testid="conversation-source-tooltip-content">
+                                    来源预览内容
+                                </span>
+                            </HoverTooltipContent>
+                        </HoverCardRoot>
                     </div>
-                </template>
-            </SearchInputPreview>
+                    <ConversationPanel
+                        :messages="visibleMessages"
+                        :is-loading="
+                            Boolean(waiting) ||
+                            followUp !== 'idle' ||
+                            replyStage === 'working' ||
+                            replyStage === 'resuming' ||
+                            replyStage === 'answering'
+                        "
+                        :error="null"
+                        :is-pinned="false"
+                        :history-open="false"
+                        :start-dragging="noop"
+                    />
+                </div>
+                <SearchInputPreview conversation>
+                    <template #overlay>
+                        <Tooltip v-if="tooltipFixtures" as-child text="输入区提示">
+                            <Button
+                                data-testid="composer-tooltip-trigger"
+                                class="absolute top-2 right-12 z-200"
+                                size="sm"
+                            >
+                                Composer
+                            </Button>
+                        </Tooltip>
+                        <div
+                            v-if="askUser.current"
+                            class="composer-overlay"
+                            :style="{ maxHeight: `${requestMaxHeight}px` }"
+                        >
+                            <AskUserPanel floating :max-height="requestMaxHeight" />
+                        </div>
+                    </template>
+                </SearchInputPreview>
+            </div>
         </div>
         <Button v-if="request" class="mt-4" @click="openRequest">显示请求</Button>
-        <Button v-if="waiting" class="mt-4" @click="firstReply = '可以。'">显示首行回复</Button>
+        <NumberInput
+            v-if="streamingCode"
+            id="conversation-font-size"
+            v-model="fontSize"
+            unit="px"
+            :min="CONVERSATION_FONT_SIZE.min"
+            :max="CONVERSATION_FONT_SIZE.max"
+        />
+        <Button v-else-if="waiting" class="mt-4" @click="firstReply = '可以。'">
+            显示首行回复
+        </Button>
         <template v-if="automaticScroll">
             <Button @click="startWork">Start work</Button>
             <Button @click="replyStage = 'answering'">Start final reply</Button>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-    import { InlineCodeNode, TextNode } from 'markstream-vue';
+    import { type CodeBlockNodeProps, InlineCodeNode, TextNode } from 'markstream-vue';
 
     import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
 
+    import MarkdownCodeBlock from './MarkdownCodeBlock.vue';
     import PrivacyAnnotatedText from './PrivacyAnnotatedText.vue';
 
     defineOptions({ inheritAttrs: false });
@@ -10,6 +11,7 @@
         node: (
             | { type: 'text'; content: string; raw: string; center?: boolean }
             | { type: 'inline_code'; code: string; raw: string }
+            | CodeBlockNodeProps['node']
         ) & {
             privacyAnnotations?: PrivacyReviewAnnotation[];
         };
@@ -17,9 +19,10 @@
 </script>
 
 <template>
+    <MarkdownCodeBlock v-if="node.type === 'code_block'" v-bind="$attrs" :node="node" />
     <component
         :is="node.type === 'inline_code' ? 'code' : 'span'"
-        v-if="node.privacyAnnotations?.length"
+        v-else-if="node.privacyAnnotations?.length"
         v-bind="$attrs"
         :class="node.type === 'inline_code' ? 'inline-code' : 'text-node'"
     >

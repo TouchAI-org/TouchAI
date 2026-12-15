@@ -2,6 +2,44 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
+test('user changes conversation size and existing questions and replies reflow without resizing the editor', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 464, height: 768 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=streamingCode:true'
+    );
+    const question = page.locator('.user-text');
+    const reply = page.locator('.touchai-markdown p').filter({ visible: true }).first();
+    const code = page.locator('.touchai-markdown pre').filter({ hasText: 'console.log(42)' });
+    const restored = page
+        .locator('.touchai-markdown pre code')
+        .getByTestId('privacy-protected-text');
+    const editor = page.locator('.tiptap');
+    const fontSize = page.getByRole('spinbutton');
+    await question.waitFor();
+    await expect(fontSize).toHaveValue('15');
+    await expect(question).toHaveCSS('font-size', '15px');
+    await expect(reply).toHaveCSS('font-size', '15px');
+    await expect(code).toHaveCSS('font-size', '14px');
+    await expect(restored).toHaveText('ada@example.test');
+    const editorSize = await editor.evaluate((element) => getComputedStyle(element).fontSize);
+    for (const size of [24, 12, 15]) {
+        await fontSize.fill(String(size));
+        await fontSize.press('Enter');
+        await expect(fontSize).toHaveValue(String(size));
+        await expect(question).toHaveCSS('font-size', `${size}px`);
+        await expect(reply).toHaveCSS('font-size', `${size}px`);
+        const codeSize = Math.max(12, size - 1);
+        await expect(code).toHaveCSS('font-size', `${codeSize}px`);
+        await expect(restored).toHaveCSS('font-size', `${codeSize}px`);
+        const lineHeight = await code.evaluate((element) => getComputedStyle(element).lineHeight);
+        expect(parseFloat(lineHeight)).toBeGreaterThan(codeSize);
+        await expect(restored).toHaveCSS('line-height', lineHeight);
+        await expect(editor).toHaveCSS('font-size', editorSize);
+    }
+});
+
 for (const width of [420, 750]) {
     test(`user reads an inline path in replies and thoughts as mono code inside serif prose at ${width}px`, async ({
         page,
