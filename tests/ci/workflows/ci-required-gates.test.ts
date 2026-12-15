@@ -421,6 +421,7 @@ describe('user completes required CI validation', () => {
 
         expect(result.status).toBe(0);
         expect(result.output).toContain('rust-checks -> success');
+        expect(result.output).toContain('native-host-tests -> success');
         expect(result.output).toContain('site-build -> success');
     });
 
@@ -474,6 +475,7 @@ describe('user completes required CI validation', () => {
 
         expect(result.status).toBe(0);
         expect(result.output).toContain('build-windows -> success');
+        expect(result.output).not.toContain('native-host-tests ->');
         expect(result.output).not.toContain('conventional-commits -> success');
         expect(result.output).not.toContain('dependency-review -> success');
     });
@@ -757,6 +759,18 @@ describe('user cannot bypass required gates with malformed change classification
             value: 'invalid',
             state: 'invalid',
             classification: 'desktop classification',
+        },
+        {
+            output: 'native_host_changed',
+            value: undefined,
+            state: 'missing',
+            classification: 'native host classification',
+        },
+        {
+            output: 'native_host_changed',
+            value: 'invalid',
+            state: 'invalid',
+            classification: 'native host classification',
         },
         {
             output: 'site_changed',
