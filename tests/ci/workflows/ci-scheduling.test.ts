@@ -407,6 +407,7 @@ describe('user relies on required workflow reporting', () => {
                 'site-build',
                 'rust-checks',
                 'rust-platform',
+                'native-host-tests',
                 'build-windows',
             ].sort()
         );

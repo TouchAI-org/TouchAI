@@ -21,7 +21,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 const PROTOCOL_VERSION: u8 = 1;
 const MAX_LINE_BYTES: usize = 1024 * 1024;
@@ -38,7 +38,7 @@ struct Envelope {
     payload: Value,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CaptureEvent {
     request_id: String,
@@ -227,14 +227,14 @@ impl KnowledgeBridgeRuntime {
     {
         let (read, mut write) = tokio::io::split(stream);
         let mut reader = BufReader::new(read);
-        let mut line = String::new();
 
-        tokio::time::timeout(HANDSHAKE_TIMEOUT, reader.read_line(&mut line))
+        let hello_line = tokio::time::timeout(HANDSHAKE_TIMEOUT, read_bounded_line(&mut reader))
             .await
             .map_err(|_| "handshake timeout".to_string())?
-            .map_err(|error| error.to_string())?;
+            .map_err(|code| code.to_string())?
+            .ok_or("invalid handshake".to_string())?;
         let hello: Value =
-            serde_json::from_str(&line).map_err(|_| "invalid handshake".to_string())?;
+            serde_json::from_str(&hello_line).map_err(|_| "invalid handshake".to_string())?;
         if hello.get("v").and_then(Value::as_u64) != Some(PROTOCOL_VERSION as u64)
             || hello.get("token").and_then(Value::as_str) != Some(self.token.as_str())
         {
@@ -247,25 +247,59 @@ impl KnowledgeBridgeRuntime {
             .map_err(|error| error.to_string())?;
 
         loop {
-            line.clear();
-            match reader.read_line(&mut line).await {
-                Ok(0) => return Ok(()),
-                Ok(_) => {}
-                Err(error) => return Err(error.to_string()),
-            }
-            if line.len() > MAX_LINE_BYTES {
-                let response = error_line("", "payload-too-large");
-                write
-                    .write_all(response.as_bytes())
-                    .await
-                    .map_err(|error| error.to_string())?;
-                return Ok(());
-            }
-            let response = self.handle_line(line.trim_end()).await;
+            let line = match read_bounded_line(&mut reader).await {
+                Ok(Some(line)) => line,
+                Ok(None) => return Ok(()),
+                Err(code) => {
+                    let response = error_line("", code);
+                    write
+                        .write_all(format!("{response}\n").as_bytes())
+                        .await
+                        .map_err(|error| error.to_string())?;
+                    return Err(code.to_string());
+                }
+            };
+            let response = self.handle_line(&line).await;
             write
                 .write_all(format!("{response}\n").as_bytes())
                 .await
                 .map_err(|error| error.to_string())?;
+        }
+    }
+}
+
+/// Reads one bounded bridge line, refusing an oversized or unterminated frame during the read.
+async fn read_bounded_line<R>(reader: &mut R) -> Result<Option<String>, &'static str>
+where
+    R: AsyncBufRead + Unpin,
+{
+    // A full limit with no terminator is already invalid, so refuse it without waiting for more bytes.
+    let mut line: Vec<u8> = Vec::new();
+    loop {
+        let buffer = reader.fill_buf().await.map_err(|_| "read-failed")?;
+        if buffer.is_empty() {
+            return if line.is_empty() {
+                Ok(None)
+            } else {
+                Err("invalid-message")
+            };
+        }
+        let room = MAX_LINE_BYTES + 1 - line.len();
+        let (taken, complete) = match buffer.iter().position(|byte| *byte == b'\n') {
+            Some(index) if index + 1 > room => return Err("payload-too-large"),
+            Some(index) => (index + 1, true),
+            None => (buffer.len().min(room), false),
+        };
+        line.extend_from_slice(&buffer[..taken]);
+        reader.consume(taken);
+        if complete {
+            line.pop();
+            return String::from_utf8(line)
+                .map(Some)
+                .map_err(|_| "invalid-message");
+        }
+        if taken == room {
+            return Err("payload-too-large");
         }
     }
 }
@@ -414,5 +448,112 @@ mod tests {
         assert_eq!(value["id"], "a");
         assert_eq!(value["ok"], false);
         assert_eq!(value["error"], "bridge-timeout");
+    }
+
+    #[tokio::test]
+    async fn bounded_line_reads_a_frame_that_ends_exactly_at_the_limit() {
+        let mut bytes = vec![b'a'; MAX_LINE_BYTES];
+        bytes.push(b'\n');
+        let mut reader = std::io::Cursor::new(bytes);
+        assert_eq!(
+            read_bounded_line(&mut reader)
+                .await
+                .expect("a line at the limit is complete")
+                .expect("a frame")
+                .len(),
+            MAX_LINE_BYTES
+        );
+    }
+
+    #[tokio::test]
+    async fn bounded_line_refuses_an_oversized_frame_instead_of_buffering_the_stream() {
+        let mut bytes = vec![b'a'; MAX_LINE_BYTES + 4 * 1024 * 1024];
+        bytes.push(b'b');
+        let mut reader = std::io::Cursor::new(bytes);
+        assert_eq!(
+            read_bounded_line(&mut reader)
+                .await
+                .expect_err("an unterminated oversized line must be refused"),
+            "payload-too-large"
+        );
+        assert_eq!(
+            reader.position() as usize,
+            MAX_LINE_BYTES + 1,
+            "the refusal must come at the limit, not after the stream is drained"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn bounded_line_refuses_a_full_limit_without_waiting_for_more_bytes() {
+        let (bridge, mut peer) = tokio::io::duplex(MAX_LINE_BYTES + 64);
+        let writer = tokio::spawn(async move {
+            peer.write_all(&vec![b'a'; MAX_LINE_BYTES + 1])
+                .await
+                .expect("a full limit fits the pipe");
+            peer.flush().await.expect("flush the full limit");
+            // Held open on purpose: the refusal may not depend on the peer closing.
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            peer
+        });
+        let mut reader = BufReader::new(bridge);
+        let refused =
+            tokio::time::timeout(Duration::from_millis(200), read_bounded_line(&mut reader))
+                .await
+                .expect("the helper must refuse the limit itself, not wait for a deadline");
+        assert_eq!(
+            refused.expect_err("a full limit cannot become a valid line"),
+            "payload-too-large"
+        );
+        writer.abort();
+    }
+
+    #[tokio::test]
+    async fn bounded_line_refuses_a_truncated_frame_and_bytes_that_are_not_utf8() {
+        let mut truncated = std::io::Cursor::new(br#"{"v":1"#.to_vec());
+        assert_eq!(
+            read_bounded_line(&mut truncated)
+                .await
+                .expect_err("a line needs its terminator"),
+            "invalid-message"
+        );
+
+        let mut not_utf8 = std::io::Cursor::new(vec![0xff_u8, 0xfe, b'\n']);
+        assert_eq!(
+            read_bounded_line(&mut not_utf8)
+                .await
+                .expect_err("a line must be utf8"),
+            "invalid-message"
+        );
+    }
+
+    #[tokio::test]
+    async fn bounded_line_reports_no_bytes_as_end_of_input() {
+        let mut empty = std::io::Cursor::new(Vec::<u8>::new());
+        assert_eq!(
+            read_bounded_line(&mut empty).await.expect("clean close"),
+            None
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn bounded_line_joins_a_frame_that_arrives_in_pieces() {
+        let (bridge, mut peer) = tokio::io::duplex(64);
+        let writer = tokio::spawn(async move {
+            for piece in [b"ab".as_slice(), b"cd".as_slice(), b"\n".as_slice()] {
+                peer.write_all(piece).await.expect("write piece");
+                peer.flush().await.expect("flush piece");
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        let mut reader = BufReader::new(bridge);
+        assert_eq!(
+            read_bounded_line(&mut reader)
+                .await
+                .expect("a slow frame still completes")
+                .expect("a frame")
+                .as_str(),
+            "abcd"
+        );
+        writer.await.expect("writer task");
     }
 }

@@ -4,6 +4,7 @@ version = "1.2.2"
 description = "Your desktop agent, one shortcut away."
 authors = ["QianCheng"]
 edition = "2021"
+default-run = "TouchAI"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

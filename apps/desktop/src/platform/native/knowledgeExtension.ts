@@ -1,7 +1,15 @@
 import { invoke } from './invoke';
 
+export type KnowledgeExtensionHostIntegrity =
+    | 'verified'
+    | 'missing'
+    | 'mismatch'
+    | 'unreadable'
+    | 'unsupported';
+
 export interface KnowledgeExtensionHostStatus {
     supported: boolean;
+    integrity: KnowledgeExtensionHostIntegrity;
     registeredBrowsers: string[];
     hostPath: string | null;
     manifestPath: string | null;

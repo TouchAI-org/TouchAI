@@ -822,6 +822,7 @@ describe('user runs every repository CI check and moved UI preview elsewhere', (
                 'site-build',
                 'rust-checks',
                 'rust-platform',
+                'native-host-tests',
                 'build-windows',
             ].sort()
         );

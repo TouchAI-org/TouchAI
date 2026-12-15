@@ -106,6 +106,7 @@ describe('user reviews cache writes and CI job scope', () => {
             'site-build',
             'rust-checks',
             'rust-platform',
+            'native-host-tests',
             'build-windows',
         ]);
     });

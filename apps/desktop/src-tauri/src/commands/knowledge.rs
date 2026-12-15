@@ -11,6 +11,11 @@ use crate::core::knowledge::index_store;
 use crate::core::knowledge::models::{self, KnowledgeModelRuntime, ModelStatus};
 use crate::core::knowledge::originals;
 use crate::core::knowledge::KnowledgeBridgeRuntime;
+use crate::core::storage::StorageRuntime;
+
+// Knowledge writes share the storage gate that a data-location move takes exclusively, so they
+// wait for the move instead of landing in a directory that is about to move. Reads stay ungated:
+// keyword and semantic search must keep working while the data location moves.
 
 /// The main window reports the outcome of one capture event. The bridge correlates it
 /// with the waiting native request; an unknown or expired id is rejected.
@@ -27,11 +32,13 @@ pub fn knowledge_capture_result(
 
 #[tauri::command]
 pub async fn knowledge_original_save(
+    storage: State<'_, StorageRuntime>,
     item_id: String,
     mime: String,
     sha256: String,
     payload: String,
 ) -> Result<String, String> {
+    let _access = storage.access().await;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(payload.as_bytes())
         .map_err(|_| "knowledge_original_invalid_base64".to_string())?;
@@ -41,7 +48,11 @@ pub async fn knowledge_original_save(
 }
 
 #[tauri::command]
-pub async fn knowledge_original_delete(item_id: String) -> Result<(), String> {
+pub async fn knowledge_original_delete(
+    storage: State<'_, StorageRuntime>,
+    item_id: String,
+) -> Result<(), String> {
+    let _access = storage.access().await;
     tauri::async_runtime::spawn_blocking(move || originals::delete(&item_id))
         .await
         .map_err(|error| error.to_string())?
@@ -61,11 +72,13 @@ pub async fn knowledge_index_load(model_id: String) -> Result<Option<String>, St
 
 #[tauri::command]
 pub async fn knowledge_index_save(
+    storage: State<'_, StorageRuntime>,
     model_id: String,
     payload: String,
     chunks: u32,
     built_at: String,
 ) -> Result<(), String> {
+    let _access = storage.access().await;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(payload.as_bytes())
         .map_err(|_| "knowledge_index_invalid_base64".to_string())?;
@@ -88,11 +101,16 @@ pub async fn knowledge_index_status(model_id: String) -> Result<index_store::Ind
 }
 
 #[tauri::command]
-pub async fn knowledge_index_remove(app: AppHandle, model_id: String) -> Result<(), String> {
+pub async fn knowledge_index_remove(
+    app: AppHandle,
+    storage: State<'_, StorageRuntime>,
+    model_id: String,
+) -> Result<(), String> {
+    let _access = storage.access().await;
     tauri::async_runtime::spawn_blocking(move || index_store::remove_by_id(&model_id))
         .await
         .map_err(|error| error.to_string())??;
-    app.emit("knowledge-index-invalidate", ())
+    app.emit("knowledge-index-invalidate", "content")
         .map_err(|error| error.to_string())
 }
 
@@ -126,22 +144,29 @@ pub async fn knowledge_model_status(
 #[tauri::command]
 pub async fn knowledge_model_select(
     app: AppHandle,
+    storage: State<'_, StorageRuntime>,
     runtime: State<'_, KnowledgeModelRuntime>,
     id: String,
 ) -> Result<(), String> {
+    // Selecting writes the active-model file under the data root, so it waits for a move.
+    let _access = storage.access().await;
     let runtime = runtime.inner().clone();
     tauri::async_runtime::spawn_blocking(move || runtime.select(&id))
         .await
         .map_err(|error| error.to_string())??;
-    app.emit("knowledge-index-invalidate", ())
+    // A different model pairs with a different index, so the old pairing keeps serving
+    // until the new index is ready; the reader swaps both together.
+    app.emit("knowledge-index-invalidate", "model")
         .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 pub async fn knowledge_model_install(
+    storage: State<'_, StorageRuntime>,
     runtime: State<'_, KnowledgeModelRuntime>,
     id: String,
 ) -> Result<(), String> {
+    let _access = storage.access().await;
     let spec = models::find(&id).ok_or_else(|| "knowledge_model_unknown".to_string())?;
     let runtime = runtime.inner().clone();
     tauri::async_runtime::spawn_blocking(move || runtime.install(spec.id))
@@ -152,15 +177,17 @@ pub async fn knowledge_model_install(
 #[tauri::command]
 pub async fn knowledge_model_remove(
     app: AppHandle,
+    storage: State<'_, StorageRuntime>,
     runtime: State<'_, KnowledgeModelRuntime>,
     id: String,
 ) -> Result<(), String> {
+    let _access = storage.access().await;
     let spec = models::find(&id).ok_or_else(|| "knowledge_model_unknown".to_string())?;
     let runtime = runtime.inner().clone();
     tauri::async_runtime::spawn_blocking(move || runtime.remove(spec.id))
         .await
         .map_err(|error| error.to_string())??;
-    app.emit("knowledge-index-invalidate", ())
+    app.emit("knowledge-index-invalidate", "content")
         .map_err(|error| error.to_string())
 }
 
@@ -176,8 +203,10 @@ pub async fn knowledge_model_cleanup_preview(
 
 #[tauri::command]
 pub async fn knowledge_model_cleanup(
+    storage: State<'_, StorageRuntime>,
     runtime: State<'_, KnowledgeModelRuntime>,
 ) -> Result<u64, String> {
+    let _access = storage.access().await;
     let runtime = runtime.inner().clone();
     tauri::async_runtime::spawn_blocking(move || runtime.cleanup())
         .await
@@ -185,16 +214,22 @@ pub async fn knowledge_model_cleanup(
 }
 
 #[tauri::command]
-pub fn knowledge_extension_host_status() -> ExtensionHostStatus {
-    extension_host::status()
+pub async fn knowledge_extension_host_status() -> Result<ExtensionHostStatus, String> {
+    tauri::async_runtime::spawn_blocking(extension_host::status)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn knowledge_extension_host_register() -> Result<ExtensionHostStatus, String> {
-    extension_host::register()
+pub async fn knowledge_extension_host_register() -> Result<ExtensionHostStatus, String> {
+    tauri::async_runtime::spawn_blocking(extension_host::register)
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-pub fn knowledge_extension_host_unregister() -> Result<ExtensionHostStatus, String> {
-    extension_host::unregister()
+pub async fn knowledge_extension_host_unregister() -> Result<ExtensionHostStatus, String> {
+    tauri::async_runtime::spawn_blocking(extension_host::unregister)
+        .await
+        .map_err(|error| error.to_string())?
 }

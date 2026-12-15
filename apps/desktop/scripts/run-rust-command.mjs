@@ -9,11 +9,12 @@ function resolveRepoRoot(cwd) {
 function resolveRustArtifactsRoot(repoRoot) {
     const configuredRoot = process.env.TOUCHAI_RUST_ARTIFACTS_ROOT?.trim();
 
-    if (!configuredRoot) {
-        return repoRoot;
+    if (configuredRoot) {
+        return path.resolve(configuredRoot);
     }
 
-    return path.resolve(configuredRoot);
+    // Heavy build output stays outside the repository, matching the tauri wrapper.
+    return path.join(path.dirname(repoRoot), `${path.basename(repoRoot)}-artifacts`);
 }
 
 function main() {
@@ -27,23 +28,24 @@ function main() {
     const cwd = process.cwd();
     const repoRoot = resolveRepoRoot(cwd);
     const artifactsRoot = resolveRustArtifactsRoot(repoRoot);
+    const hostTargetDir = path.join(artifactsRoot, 'rust-target', 'native-host');
+
+    // The standalone host package builds in its own Cargo root, away from the app lock.
+    const hostStatus = runCargo(cwd, artifactsRoot, 'native-host', [
+        mode,
+        '--manifest-path',
+        'native-host/Cargo.toml',
+        '--locked',
+    ]);
+
+    if (hostStatus !== 0) {
+        process.exit(hostStatus);
+    }
+
     // CI 环境统一 target 目录，避免 check 和 test 重复编译
     // clippy 复用 check 的产物：两者都只做类型检查，换目录等于整包重编。
     const sharedDir = process.env.CI ? 'ci-check' : mode === 'clippy' ? 'check' : mode;
-    const targetDir = path.join(artifactsRoot, 'rust-target', sharedDir);
-    const tempDir = path.join(artifactsRoot, 'rust-temp', sharedDir);
-
-    mkdirSync(targetDir, { recursive: true });
-    mkdirSync(tempDir, { recursive: true });
-
-    const cargoArgs = [
-        mode,
-        '--manifest-path',
-        'src-tauri/Cargo.toml',
-        '--all-targets',
-        '--target-dir',
-        targetDir,
-    ];
+    const cargoArgs = [mode, '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets'];
 
     // CI 环境使用 ci-check profile（debug=1, codegen-units=256），加速编译并保留调试信息
     if (process.env.CI) {
@@ -55,23 +57,33 @@ function main() {
         cargoArgs.push('--', '-D', 'clippy::correctness', '-D', 'clippy::suspicious');
     }
 
-    const result = spawnSync('cargo', cargoArgs, {
+    process.exit(
+        runCargo(cwd, artifactsRoot, sharedDir, cargoArgs, {
+            TOUCHAI_NATIVE_HOST_TARGET_DIR: hostTargetDir,
+        })
+    );
+}
+
+function runCargo(cwd, artifactsRoot, name, cargoArgs, extraEnv = {}) {
+    const targetDir = path.join(artifactsRoot, 'rust-target', name);
+    const tempDir = path.join(artifactsRoot, 'rust-temp', name);
+
+    mkdirSync(targetDir, { recursive: true });
+    mkdirSync(tempDir, { recursive: true });
+
+    const result = spawnSync('cargo', [...cargoArgs, '--target-dir', targetDir], {
         cwd,
         env: {
             ...process.env,
+            ...extraEnv,
             CARGO_TARGET_DIR: targetDir,
             TEMP: tempDir,
             TMP: tempDir,
         },
-        shell: true,
         stdio: 'inherit',
     });
 
-    if (typeof result.status === 'number') {
-        process.exit(result.status);
-    }
-
-    process.exit(1);
+    return typeof result.status === 'number' ? result.status : 1;
 }
 
 main();

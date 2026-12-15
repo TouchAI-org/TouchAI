@@ -219,10 +219,10 @@ async fn run_powershell(
     let rtk_dir = tokio::select! {
         biased;
         stop = limit.stop() => return Ok(stop.into()),
-        directory = resolve_bundled_rtk_directory() => directory,
+        directory = resolve_bundled_rtk_directory() => directory?,
     };
     let original = request.command.trim();
-    let rewritten = match rtk_dir {
+    let rewritten = match rtk_dir.as_deref() {
         Some(directory)
             if request.compact_output && !request.raw_output && !already_uses_rtk(original) =>
         {
@@ -237,7 +237,7 @@ async fn run_powershell(
     run_powershell_command(
         request,
         program,
-        rtk_dir.map(PathBuf::as_path),
+        rtk_dir.as_deref(),
         rewritten.as_deref(),
         stream,
         limit,
@@ -369,18 +369,25 @@ async fn configure_bundled_path(
     rtk_dir: Option<&Path>,
     limit: &mut ExecutionLimit,
 ) -> Result<Option<StopReason>, String> {
+    // Both tools ship in one directory, so PATH may only carry it once every declared tool in it
+    // verifies; a failed check blocks this call instead of letting a PATH namesake answer it.
+    let rtk_dir = match rtk_dir {
+        Some(directory) => Some(directory.to_owned()),
+        None => tokio::select! {
+            biased;
+            stop = limit.stop() => return Ok(Some(stop)),
+            directory = resolve_bundled_rtk_directory() => directory?,
+        },
+    };
     let rg_dir = tokio::select! {
         biased;
         stop = limit.stop() => return Ok(Some(stop)),
-        directory = resolve_bundled_rg_directory() => directory,
+        directory = resolve_bundled_rg_directory() => directory?,
     };
     let mut directories = Vec::new();
-    for directory in [rtk_dir, rg_dir.map(PathBuf::as_path)]
-        .into_iter()
-        .flatten()
-    {
-        if !directories.contains(&directory.to_owned()) {
-            directories.push(directory.to_owned());
+    for directory in [rtk_dir, rg_dir].into_iter().flatten() {
+        if !directories.contains(&directory) {
+            directories.push(directory);
         }
     }
     if !directories.is_empty() {
@@ -980,7 +987,11 @@ mod tests {
         )
         .unwrap();
         std::fs::write(fixture.path().join("second.txt"), "match 中文\n").unwrap();
-        let bundled = resolve_bundled_rg_directory().await.unwrap().join("rg.exe");
+        let bundled = resolve_bundled_rg_directory()
+            .await
+            .expect("verified packaged ripgrep")
+            .expect("ripgrep is declared for this target")
+            .join("rg.exe");
         for shell in [
             BuiltInCommandShell::Bash,
             BuiltInCommandShell::Pwsh,

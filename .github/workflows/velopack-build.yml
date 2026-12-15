@@ -144,6 +144,13 @@ jobs:
         needs: prepare-release
         runs-on: windows-latest
         timeout-minutes: 120
+        env:
+            CARGO_TARGET_DIR: ${{ runner.temp }}/rust-target/target
+            TOUCHAI_NATIVE_HOST_TARGET_DIR: ${{ runner.temp }}/rust-target/native-host-target
+            # The Cargo profile directory the build command writes to. These jobs build
+            # with the default profile, so every artifact lookup reads from the same tree
+            # the build script staged into.
+            PROFILE_DIR: release
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -168,7 +175,22 @@ jobs:
             - name: Rust cache
               uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
               with:
-                  workspaces: apps/desktop/src-tauri -> target
+                  workspaces: apps/desktop/src-tauri
+                  cache-targets: 'false'
+                  cache-directories: ${{ runner.temp }}/rust-target/target
+
+            - name: Resolve Rust toolchain version
+              id: toolchain
+              shell: bash
+              run: |
+                  echo "version=$(rustc -vV | sed -n 's/^release: //p')" >> "$GITHUB_OUTPUT"
+                  echo "host=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_OUTPUT"
+
+            - name: Cache native-host build
+              uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  key: native-host-release-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ steps.toolchain.outputs.host }}-${{ hashFiles('apps/desktop/native-host/Cargo.toml', 'apps/desktop/native-host/Cargo.lock', 'apps/desktop/native-host/src/**') }}
+                  path: ${{ runner.temp }}/rust-target/native-host-target
 
             - name: Install frontend dependencies
               run: pnpm install --frozen-lockfile
@@ -206,7 +228,9 @@ jobs:
                   Add-GitHubEnv 'VELOPACK_MAIN_EXE' $product.packaging.mainExe
 
             - name: Install Velopack CLI
-              run: dotnet tool install --global vpk
+              run: |
+                  dotnet tool install --global vpk --version 1.3.39-g8d2844f
+                  vpk --version
 
             - name: Download release notes artifact
               uses: actions/download-artifact@v8
@@ -226,8 +250,26 @@ jobs:
                       Remove-Item -LiteralPath $stage -Recurse -Force
                   }
                   New-Item -ItemType Directory -Force -Path $stage | Out-Null
-                  $mainExePath = Join-Path 'apps/desktop/src-tauri/target/release' $env:VELOPACK_MAIN_EXE
+                  $mainExePath = Join-Path (Join-Path $env:CARGO_TARGET_DIR $env:PROFILE_DIR) $env:VELOPACK_MAIN_EXE
                   Copy-Item -LiteralPath $mainExePath -Destination $stage
+
+                  # The build script wrote the packaged tools and their digests next to
+                  # the executable. Only manifest-listed files may join the package.
+                  $resources = Join-Path $env:CARGO_TARGET_DIR "$($env:PROFILE_DIR)/bundled-resources"
+                  $toolsManifest = Join-Path $resources 'bundled-tools.json'
+                  if (-not (Test-Path -LiteralPath $toolsManifest)) {
+                      throw "The build produced no tools manifest at $toolsManifest"
+                  }
+                  Push-Location apps/desktop
+                  node scripts/ci/verify-bundled-tools.mjs `
+                      --manifest $toolsManifest `
+                      --stage (Join-Path $resources 'tools') `
+                      --copy-to (Join-Path $stage 'tools')
+                  $verified = $LASTEXITCODE
+                  Pop-Location
+                  if ($verified -ne 0) {
+                      throw "The packaged tools directory failed verification."
+                  }
                   "VELOPACK_STAGE=$stage" >> $env:GITHUB_ENV
 
             - name: Prepare Velopack release directory
@@ -283,6 +325,13 @@ jobs:
         needs: prepare-release
         runs-on: macos-latest
         timeout-minutes: 120
+        env:
+            CARGO_TARGET_DIR: ${{ runner.temp }}/rust-target/target
+            TOUCHAI_NATIVE_HOST_TARGET_DIR: ${{ runner.temp }}/rust-target/native-host-target
+            # The Cargo profile directory the build command writes to. These jobs build
+            # with the default profile, so every artifact lookup reads from the same tree
+            # the build script staged into.
+            PROFILE_DIR: release
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -302,7 +351,22 @@ jobs:
             - name: Rust cache
               uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
               with:
-                  workspaces: apps/desktop/src-tauri -> target
+                  workspaces: apps/desktop/src-tauri
+                  cache-targets: 'false'
+                  cache-directories: ${{ runner.temp }}/rust-target/target
+
+            - name: Resolve Rust toolchain version
+              id: toolchain
+              shell: bash
+              run: |
+                  echo "version=$(rustc -vV | sed -n 's/^release: //p')" >> "$GITHUB_OUTPUT"
+                  echo "host=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_OUTPUT"
+
+            - name: Cache native-host build
+              uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  key: native-host-release-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ steps.toolchain.outputs.host }}-${{ hashFiles('apps/desktop/native-host/Cargo.toml', 'apps/desktop/native-host/Cargo.lock', 'apps/desktop/native-host/src/**') }}
+                  path: ${{ runner.temp }}/rust-target/native-host-target
 
             - name: Install frontend dependencies
               run: pnpm install --frozen-lockfile
@@ -326,12 +390,30 @@ jobs:
               working-directory: apps/desktop
               run: node scripts/ci/retry-release-command.mjs -- pnpm tauri build --bundles app,dmg --ci
 
+            - name: Verify packaged tools inside the macOS bundle
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  bundle_dir="$CARGO_TARGET_DIR/$PROFILE_DIR/bundle"
+                  manifest="$CARGO_TARGET_DIR/$PROFILE_DIR/bundled-resources/bundled-tools.json"
+                  shopt -s nullglob
+                  app_bundles=("$bundle_dir/macos/"*.app)
+                  if [ ${#app_bundles[@]} -eq 0 ]; then
+                      echo "No macOS app bundle found under $bundle_dir/macos" >&2
+                      exit 1
+                  fi
+                  for app_bundle in "${app_bundles[@]}"; do
+                      node apps/desktop/scripts/ci/verify-bundled-tools.mjs \
+                          --manifest "$manifest" \
+                          --resources-root "$app_bundle/Contents/Resources"
+                  done
+
             - name: Stage macOS release assets
               shell: bash
               run: |
                   set -euo pipefail
                   release_dir="$RUNNER_TEMP/touchai-macos-release"
-                  bundle_dir="apps/desktop/src-tauri/target/release/bundle"
+                  bundle_dir="$CARGO_TARGET_DIR/$PROFILE_DIR/bundle"
                   rm -rf "$release_dir"
                   mkdir -p "$release_dir"
 
@@ -378,6 +460,13 @@ jobs:
         needs: prepare-release
         runs-on: ubuntu-latest
         timeout-minutes: 120
+        env:
+            CARGO_TARGET_DIR: ${{ runner.temp }}/rust-target/target
+            TOUCHAI_NATIVE_HOST_TARGET_DIR: ${{ runner.temp }}/rust-target/native-host-target
+            # The Cargo profile directory the build command writes to. These jobs build
+            # with the default profile, so every artifact lookup reads from the same tree
+            # the build script staged into.
+            PROFILE_DIR: release
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -418,7 +507,22 @@ jobs:
             - name: Rust cache
               uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
               with:
-                  workspaces: apps/desktop/src-tauri -> target
+                  workspaces: apps/desktop/src-tauri
+                  cache-targets: 'false'
+                  cache-directories: ${{ runner.temp }}/rust-target/target
+
+            - name: Resolve Rust toolchain version
+              id: toolchain
+              shell: bash
+              run: |
+                  echo "version=$(rustc -vV | sed -n 's/^release: //p')" >> "$GITHUB_OUTPUT"
+                  echo "host=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_OUTPUT"
+
+            - name: Cache native-host build
+              uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  key: native-host-release-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ steps.toolchain.outputs.host }}-${{ hashFiles('apps/desktop/native-host/Cargo.toml', 'apps/desktop/native-host/Cargo.lock', 'apps/desktop/native-host/src/**') }}
+                  path: ${{ runner.temp }}/rust-target/native-host-target
 
             - name: Install frontend dependencies
               run: pnpm install --frozen-lockfile
@@ -452,12 +556,32 @@ jobs:
                   rpm_config="$(node scripts/ci/rpm-bundle-config.mjs "$RELEASE_VERSION")"
                   node scripts/ci/retry-release-command.mjs -- pnpm tauri bundle --bundles rpm --ci --config "$rpm_config"
 
+            - name: Verify packaged tools inside the Linux deb payload
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  bundle_dir="$CARGO_TARGET_DIR/$PROFILE_DIR/bundle"
+                  manifest="$CARGO_TARGET_DIR/$PROFILE_DIR/bundled-resources/bundled-tools.json"
+                  shopt -s nullglob
+                  expanded=(
+                      "$bundle_dir"/deb/*/data/usr/lib/*/
+                  )
+                  if [ ${#expanded[@]} -eq 0 ]; then
+                      echo "No expanded deb payload found under $bundle_dir/deb" >&2
+                      exit 1
+                  fi
+                  for root in "${expanded[@]}"; do
+                      node apps/desktop/scripts/ci/verify-bundled-tools.mjs \
+                          --manifest "$manifest" \
+                          --resources-root "$root"
+                  done
+
             - name: Stage Linux release assets
               shell: bash
               run: |
                   set -euo pipefail
                   release_dir="$RUNNER_TEMP/touchai-linux-release"
-                  bundle_dir="apps/desktop/src-tauri/target/release/bundle"
+                  bundle_dir="$CARGO_TARGET_DIR/$PROFILE_DIR/bundle"
                   rm -rf "$release_dir"
                   mkdir -p "$release_dir"
 
