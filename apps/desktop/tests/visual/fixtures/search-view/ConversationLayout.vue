@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { HoverCardRoot, HoverCardTrigger } from 'reka-ui';
-    import { computed, ref } from 'vue';
+    import { computed, ref, watch } from 'vue';
 
     import {
         createReasoningPart,
@@ -13,9 +13,12 @@
         type PrivacyReviewAnnotation,
     } from '@/app/api/privacy';
     import { Button } from '@/components/ui/button';
+    import { NumberInput } from '@/components/ui/input';
     import { HoverTooltipContent, Tooltip } from '@/components/ui/tooltip';
+    import { CONVERSATION_FONT_SIZE } from '@/config/conversationFontSize';
     import { setLocale } from '@/i18n';
     import { useAskUserStore } from '@/stores/askUser';
+    import { useSettingsStore } from '@/stores/settings';
     import AskUserPanel from '@/views/SearchView/components/AskUser/AskUserPanel.vue';
     import ConversationPanel from '@/views/SearchView/components/ConversationPanel/index.vue';
     import { resolveAskUserMaxHeight } from '@/views/SearchView/searchSurfaceLayout';
@@ -27,7 +30,7 @@
         width?: number;
         short?: boolean;
         waiting?: boolean;
-        initialReply?: string;
+        streamingCode?: boolean;
         privacy?: boolean;
         tooltipFixtures?: boolean;
         previousTurns?: number;
@@ -142,7 +145,13 @@
         },
     ];
     const noop = async () => {};
-    const firstReply = ref(props.initialReply ?? '');
+    const fontSize = ref<number>(CONVERSATION_FONT_SIZE.default);
+    watch(fontSize, (size) => {
+        useSettingsStore().settings.conversationFontSize = size;
+    });
+    const firstReply = ref(
+        props.streamingCode ? 'Reading example\n\n```ts\n' + 'console.log(42);\n'.repeat(400) : ''
+    );
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
     const replyStage = ref<'idle' | 'working' | 'resuming' | 'answering' | 'finished'>('idle');
     const resumedWork = ref(false);
@@ -349,7 +358,17 @@
             </div>
         </div>
         <Button v-if="request" class="mt-4" @click="openRequest">显示请求</Button>
-        <Button v-if="waiting" class="mt-4" @click="firstReply = '可以。'">显示首行回复</Button>
+        <NumberInput
+            v-if="streamingCode"
+            id="conversation-font-size"
+            v-model="fontSize"
+            unit="px"
+            :min="CONVERSATION_FONT_SIZE.min"
+            :max="CONVERSATION_FONT_SIZE.max"
+        />
+        <Button v-else-if="waiting" class="mt-4" @click="firstReply = '可以。'">
+            显示首行回复
+        </Button>
         <template v-if="automaticScroll">
             <Button @click="startWork">Start work</Button>
             <Button @click="replyStage = 'answering'">Start final reply</Button>
