@@ -120,7 +120,7 @@
         </div>
         <pre
             v-show="!collapsed"
-            class="custom-scrollbar m-0 overflow-auto p-4 font-mono text-sm leading-5"
+            class="markdown-privacy-code custom-scrollbar overflow-auto p-4 font-mono"
         ><code><template v-for="(part, index) in parts" :key="index"><PrivacyProtectionTooltip v-if="part.annotation" :annotation="part.annotation"><span v-for="(piece, i) in part.pieces" :key="i" :style="{ color: piece.color }">{{ piece.text }}</span></PrivacyProtectionTooltip><template v-else><span v-for="(piece, i) in part.pieces" :key="i" :style="{ color: piece.color }">{{ piece.text }}</span></template></template></code></pre>
     </div>
 </template>

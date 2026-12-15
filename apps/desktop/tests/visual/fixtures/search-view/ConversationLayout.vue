@@ -50,7 +50,7 @@
         rule: { id: 'email' },
     };
     providePreviewCapabilities(
-        props.privacy
+        props.privacy || props.streamingCode
             ? {
                   getPrivacyFilterSettings: () => ({
                       ...DEFAULT_PRIVACY_FILTER_SETTINGS,
@@ -58,6 +58,18 @@
                   }),
                   selectPrivacyAnnotations: (_id, text) =>
                       text === protectedText ? [annotation] : [],
+                  selectRestoredPrivacyAnnotations: (partId, text) => {
+                      const start = text.indexOf(annotation.original);
+                      if (start < 0) return [];
+                      return [
+                          {
+                              ...annotation,
+                              messageId: `reply:${partId}`,
+                              start,
+                              end: start + annotation.original.length,
+                          },
+                      ];
+                  },
               }
             : {}
     );
@@ -262,12 +274,18 @@
             return turns;
         }
         if (!props.waiting) return props.short ? shortMessages : messages;
+        const parts = firstReply.value ? [createTextPart(firstReply.value)] : [];
+        if (props.streamingCode) {
+            parts.unshift(
+                createTextPart(['```json', `"${annotation.original}"`, '```'].join('\n'))
+            );
+        }
         return [
             { ...messages[0]!, content: 'tauri可以跑WASM吗' },
             {
                 ...messages[1]!,
-                content: firstReply.value,
-                parts: firstReply.value ? [createTextPart(firstReply.value)] : [],
+                content: parts.map((part) => part.content).join(''),
+                parts,
                 isStreaming: true,
             },
         ];

@@ -124,10 +124,11 @@
         overflow: visible !important;
     }
 
-    .touchai-markdown .code-block-content pre {
+    .touchai-markdown .code-block-content pre,
+    .touchai-markdown .markdown-privacy-code {
         margin: 0;
         font-size: var(--touchai-markdown-secondary-size);
-        line-height: 1.65;
+        line-height: var(--touchai-code-line-height);
     }
 
     .touchai-markdown .code-pre-fallback {
