@@ -142,6 +142,7 @@
     const actionModifier = isMac ? 'Ctrl' : 'Alt';
     const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
     const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
+    const controlShortcuts = computed(() => ['F6', 'Shift+F6'].filter(availableShortcut));
     const rows = computed(() =>
         models.value.map((model, index) => ({
             model,
@@ -271,6 +272,35 @@
         if (hasFilter.value) void handleSearchInput('');
     }
 
+    function cycleIndex(current: number, count: number, backward: boolean) {
+        if (current < 0) return backward ? count - 1 : 0;
+        return (current + (backward ? -1 : 1) + count) % count;
+    }
+
+    function cycleProvider(backward: boolean, fromModel: boolean) {
+        const list = providers.value;
+        const current = list.findIndex((provider) => provider.id === selectedProviderId.value);
+        const next = list[cycleIndex(current, list.length, backward)];
+        if (!next || next.id === selectedProviderId.value) return;
+        setProviderFilter(next.id);
+        navigationMode.value = 'keyboard';
+        providerNavRef.value
+            ?.querySelector<HTMLElement>(`[data-provider-index="${next.id}"]`)
+            ?.scrollIntoView?.({ block: 'nearest' });
+        if (fromModel) void scrollToHighlighted(true);
+        else searchInputRef.value?.focus();
+    }
+
+    function cycleControl(backward: boolean) {
+        const picker = pickerRef.value;
+        if (!picker) return;
+        const controls = [
+            ...picker.querySelectorAll<HTMLElement>('input, button, [tabindex="0"]'),
+        ].filter((control) => control.tabIndex >= 0 && !control.matches(':disabled'));
+        const current = controls.findIndex((control) => control === document.activeElement);
+        controls[cycleIndex(current, controls.length, backward)]?.focus();
+    }
+
     function handleProviderNavigation(event: KeyboardEvent) {
         const nav = providerNavRef.value;
         if (!nav) return;
@@ -350,6 +380,11 @@
             !(event.target instanceof Element)
         )
             return;
+        if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.stopPropagation();
+            handleKeyDown(event);
+            return;
+        }
         if (!event.target.closest('[role="slider"]')) return;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.stopPropagation();
@@ -371,8 +406,23 @@
             emit('close');
             return;
         }
-        if (selecting.value) return;
         const row = target?.closest<HTMLElement>('[data-model-index]');
+        if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+            if (event.key === 'Tab') {
+                event.preventDefault();
+                if (!event.repeat && !selecting.value) cycleProvider(event.shiftKey, Boolean(row));
+                return;
+            }
+            if (
+                event.key === 'F6' &&
+                controlShortcuts.value.includes(event.shiftKey ? 'Shift+F6' : 'F6')
+            ) {
+                event.preventDefault();
+                cycleControl(event.shiftKey);
+                return;
+            }
+        }
+        if (selecting.value) return;
         const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
         const toggleSpeed =
             matchShortcut(speedShortcut.value, event) || (row && matchShortcut('F', event));
@@ -479,6 +529,7 @@
             :data-navigation-mode="navigationMode"
             data-search-controls="true"
             role="dialog"
+            :aria-keyshortcuts="controlShortcuts.join(' ') || undefined"
             :aria-label="t('popup.modelDropdown.title')"
             class="model-dropdown-popover search-surface-elevated flex w-105 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
             :style="{
@@ -495,6 +546,7 @@
                 <nav
                     class="flex w-13 shrink-0 flex-col items-center gap-1 pb-4"
                     data-provider-nav
+                    aria-keyshortcuts="Tab Shift+Tab"
                     :aria-label="t('popup.modelDropdown.providers')"
                     @keydown="handleProviderNavigation"
                 >

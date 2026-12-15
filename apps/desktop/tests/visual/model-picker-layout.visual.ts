@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark']) {
         await page.keyboard.press('ArrowDown');
         await expect(picker.locator('[data-model-id="3"] [data-effort-fill]')).toBeVisible();
         await expect(fills).toHaveCount(1);
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(
             picker.getByRole('button', { name: 'Favorite Claude Fable 5.2' })
         ).toBeFocused();
@@ -76,6 +76,12 @@ for (const theme of ['light', 'dark']) {
         await page.evaluate((value) => {
             document.documentElement.dataset.theme = value;
         }, theme);
+        await picker.evaluate(async (element) => {
+            await document.fonts.ready;
+            await Promise.allSettled(
+                element.getAnimations({ subtree: true }).map((animation) => animation.finished)
+            );
+        });
         const favorites = picker.getByRole('button', { name: 'Favorites' });
         const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
         const fast = picker.getByRole('button', { name: 'Fast' });
@@ -126,7 +132,7 @@ for (const theme of ['light', 'dark']) {
         await expect(effort).toBeVisible();
         await expect(effortPreview).toHaveText('Extra High');
         await expect(row.getByRole('slider')).toBeFocused();
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(bookmark).toBeFocused();
         await expect(bookmark).toHaveCSS('opacity', '1');
         await expect(fast).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -253,6 +259,26 @@ for (const width of [420, 750]) {
         });
         await expect(picker).toHaveScreenshot(`model-picker-layout-fast-${width}.png`);
         await search.press('Tab');
+        const otherProvider = picker.getByRole('button', { name: 'OpenAI' });
+        const otherModel = picker.locator('[data-model-id="10"]');
+        await expect(otherProvider).toHaveAttribute('aria-pressed', 'true');
+        await expect(search).toBeFocused();
+        await expect(otherModel).toHaveAttribute('data-highlighted', 'true');
+        await expect(otherModel).not.toHaveAttribute('aria-current', 'true');
+        await page.keyboard.press('ArrowRight');
+        await expect(otherModel.getByRole('slider')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(row.getByRole('slider')).toBeFocused();
+        await expect(row).toHaveAttribute('aria-current', 'true');
+        await page.keyboard.press('Tab');
+        await expect(otherModel.getByRole('slider')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(otherModel).toHaveAttribute('aria-current', 'true');
+        await page.keyboard.press('Tab');
+        await expect(row.getByRole('slider')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(row).toHaveAttribute('aria-current', 'true');
+        await search.press('F6');
         await expect(fastToggle).toBeFocused();
         for (const pressed of ['false', 'true']) {
             await page.keyboard.press('Enter');
@@ -262,7 +288,7 @@ for (const width of [420, 750]) {
         }
         await page.keyboard.press('Space');
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(permission).toBeFocused();
         await page.keyboard.press('Enter');
         const menu = picker.getByRole('menu');
@@ -285,9 +311,9 @@ for (const width of [420, 750]) {
         await page.keyboard.press('Enter');
         await expect(permission).toHaveAccessibleName(/Permissions.*Needs approval/);
         await expect(permission).toBeFocused();
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(row.getByRole('slider')).toBeFocused();
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
         await expect(bookmark).toBeFocused();
         await expect(bookmark).toHaveCSS('opacity', '1');
@@ -299,11 +325,13 @@ for (const width of [420, 750]) {
         await expect(permission).toBeFocused();
         await search.focus();
         for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowDown');
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(fastToggle).toBeFocused();
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(permission).toBeFocused();
-        await page.keyboard.press('Tab');
+        await page.keyboard.press('F6');
         await expect(picker.locator('[data-model-id="5"] [role="slider"]')).toBeFocused();
+        await page.keyboard.press('Shift+F6');
+        await expect(permission).toBeFocused();
     });
 }
