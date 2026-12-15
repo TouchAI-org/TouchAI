@@ -99,6 +99,33 @@ for (const theme of ['light', 'dark']) {
         expect(previewBounds.x + previewBounds.width).toBeLessThanOrEqual(
             (await fast.boundingBox())!.x
         );
+        const row = picker.locator('[data-model-id="1"]');
+        const effort = row.getByText('Extra High');
+        const shortcut = row.getByText(/^(Ctrl|Cmd)\+1$/);
+        const rowBounds = await row.boundingBox();
+        const effortBounds = (await effort.boundingBox())!;
+        const bookmarkBounds = await bookmark.boundingBox();
+        await expect(shortcut).toBeHidden();
+        await page.keyboard.down('ControlOrMeta');
+        await expect(shortcut).toBeVisible();
+        await expect(effort).toBeHidden();
+        await expect(effortPreview).toBeHidden();
+        const shortcutBounds = (await shortcut.boundingBox())!;
+        expect(shortcutBounds.x + shortcutBounds.width).toBeCloseTo(
+            effortBounds.x + effortBounds.width,
+            0
+        );
+        expect(await row.boundingBox()).toEqual(rowBounds);
+        expect(await bookmark.boundingBox()).toEqual(bookmarkBounds);
+        await picker.screenshot({
+            path: test.info().outputPath('shortcut-preview.png'),
+            animations: 'disabled',
+        });
+        await page.keyboard.up('ControlOrMeta');
+        await expect(shortcut).toBeHidden();
+        await expect(effort).toBeVisible();
+        await expect(effortPreview).toHaveText('Extra High');
+        await expect(row.getByRole('slider')).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(bookmark).toBeFocused();
         await expect(bookmark).toHaveCSS('opacity', '1');

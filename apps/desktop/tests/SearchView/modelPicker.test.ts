@@ -394,16 +394,80 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
     });
 
-    it('user chooses a visible model with its displayed numeric shortcut', async () => {
+    it('user given filtered models when holding Ctrl then sees shortcuts in place of effort until release', async () => {
         const { wrapper, onModelSelect } = renderPicker();
+        const search = wrapper.get('input');
+        await search.setValue('sonnet');
+        const row = wrapper.get('[data-model-id="20"]');
+        expect(row.text()).toContain('High');
+        expect(row.text()).not.toContain('Ctrl+1');
 
-        await wrapper.get('input').setValue('sonnet');
-        expect(wrapper.get('[data-model-id="20"]').text()).toContain('Ctrl+1');
-        await wrapper.get('input').trigger('keydown', { key: '1', ctrlKey: true });
+        await search.trigger('keydown', { key: 'Control', ctrlKey: true });
+        expect(row.text()).toContain('Ctrl+1');
+        expect(row.text()).not.toContain('High');
+        await search.trigger('keyup', { key: 'Control' });
+        expect(row.text()).toContain('High');
+        expect(row.text()).not.toContain('Ctrl+1');
+        expect(onModelSelect).not.toHaveBeenCalled();
+
+        await search.trigger('keydown', { key: '1', ctrlKey: true });
+        await flushPromises();
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(20, 'high');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user given a Mac when holding Command then sees the matching model shortcut', async () => {
+        const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+        try {
+            const { wrapper } = renderPicker();
+            const search = wrapper.get('input');
+            const row = wrapper.get('[data-model-id="10"]');
+            await search.trigger('keydown', { key: 'Control', ctrlKey: true });
+            expect(row.text()).toContain('High');
+            await search.trigger('keyup', { key: 'Control' });
+            await search.trigger('keydown', { key: 'Meta', metaKey: true });
+            expect(row.text()).toContain('Cmd+1');
+            expect(row.text()).not.toContain('High');
+            await search.trigger('keyup', { key: 'Meta' });
+            expect(row.text()).toContain('High');
+        } finally {
+            platform.mockRestore();
+        }
+    });
+
+    it('user given a pending effort when previewing and pressing Ctrl+1 then selects that effort', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
+        const row = wrapper.get('[data-model-id="10"]');
+        const slider = row.get('[role="slider"]');
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        expect(row.text()).toContain('Medium');
+        expect(row.text()).not.toContain('Ctrl+1');
+
+        await slider.trigger('keydown', { key: 'Control', ctrlKey: true });
+        expect(row.text()).toContain('Ctrl+1');
+        expect(slider.attributes('aria-valuetext')).toBe('Medium');
+        await slider.trigger('keydown', { key: '1', ctrlKey: true });
         await flushPromises();
 
-        expect(onModelSelect).toHaveBeenCalledWith(20, 'high');
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'medium');
         expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user given a reserved shortcut when holding Ctrl then sees only available shortcuts until window blur', async () => {
+        const { wrapper } = renderPicker(vi.fn(), {
+            ...data,
+            activeProviderId: 2,
+            reservedShortcuts: ['Mod+1'],
+        });
+        await wrapper.get('input').trigger('keydown', { key: 'Control', ctrlKey: true });
+        expect(wrapper.get('[data-model-id="20"]').text()).toContain('High');
+        expect(wrapper.text()).not.toContain('Ctrl+1');
+        expect(wrapper.get('[data-model-id="30"]').text()).toContain('Ctrl+2');
+
+        window.dispatchEvent(new Event('blur'));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.text()).not.toContain('Ctrl+2');
     });
 
     it('user uses the configured shortcut to close the picker', () => {

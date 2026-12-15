@@ -20,6 +20,7 @@
         highlighted: boolean;
         favorite: boolean;
         keyboard: boolean;
+        showShortcuts: boolean;
         disabled: boolean;
         shortcut: string | null;
         level?: SelectableReasoningLevel;
@@ -222,12 +223,13 @@
                 />
             </Button>
         </span>
-        <Keycap v-if="keyboard && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
         <span
-            class="shrink-0 text-right text-compact font-medium"
+            v-if="shortcut || level"
+            class="flex w-18 shrink-0 justify-end text-compact font-medium whitespace-nowrap"
             :class="state === 'default' ? 'text-text-secondary' : 'text-text-primary'"
         >
-            {{ levelLabel }}
+            <Keycap v-if="showShortcuts && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
+            <template v-else>{{ levelLabel }}</template>
         </span>
     </ListRow>
 </template>
