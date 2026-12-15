@@ -36,7 +36,7 @@
         'www.nodeseek.com': {
             key: 'nodeseek',
             page: /^\/post-\d+-\d+/u,
-            root: '.discussion-item, .floor-item, [id^="floor"]',
+            root: '.content-item[data-comment-id], .discussion-item, .floor-item, [id^="floor"]',
             identity: fromFloor,
         },
         'www.v2ex.com': {
@@ -73,7 +73,9 @@
     // Only the site's own floor link names a floor; an in-page anchor proves nothing.
     function fromFloor(root) {
         const topic = /^\/post-(\d+)-(\d+)/u.exec(location.pathname);
-        const link = root.querySelector('a.floor-link-wrapper')?.href ?? '';
+        const link = root.querySelector(
+            '.floor-link-wrapper a.floor-link, a.floor-link-wrapper'
+        )?.href;
         if (!topic || !link) return null;
         let parsed = null;
         try {
@@ -87,7 +89,8 @@
         const own = /^\/post-(\d+)-(\d+)/u.exec(parsed.pathname);
         if (!own || own[1] !== topic[1]) return null;
         const fragment = parsed.hash.replace(/^#/u, '');
-        if (!fragment) return null;
+        if (!fragment || fragment === '0') return null;
+        if (root.matches('.content-item[data-comment-id]') && root.id !== fragment) return null;
         return {
             id: fragment,
             key: `floor:${topic[1]}/${fragment}`,

@@ -17,6 +17,15 @@ export function readLinuxDoPage(intent, token) {
     function floorOf(node) {
         return element(node)?.closest('[id^="post_"]') ?? null;
     }
+    function authorOf(post) {
+        return (
+            post
+                ?.querySelector('.topic-meta-data .names .first a[data-user-card]')
+                ?.textContent?.trim() ||
+            post?.querySelector('.username')?.textContent?.trim() ||
+            null
+        );
+    }
     // The reply entry owns its target, so a range left on screen never feeds it.
     const selection = intent === 'parent' || intent === 'reply' ? null : window.getSelection();
     const copied =
@@ -44,8 +53,7 @@ export function readLinuxDoPage(intent, token) {
         document.querySelector('#topic-title h1')?.textContent ??
         document.title.replace(/\s*-\s*LINUX DO\s*$/u, '')
     ).trim();
-    const author =
-        intent === 'reply' ? null : (post?.querySelector('.username')?.textContent?.trim() ?? null);
+    const author = intent === 'reply' ? null : authorOf(post);
     // Only the isolated world's own hand-off may name the reply, and it answers once.
     const held =
         intent === 'reply' ? (window.__touchaiReply?.take?.(token, 'linuxdo') ?? null) : null;
@@ -54,7 +62,7 @@ export function readLinuxDoPage(intent, token) {
         ? {
               id: /^post_(\d+)$/u.exec(replyRoot.id ?? '')?.[1] ?? null,
               body: replyRoot.querySelector('.cooked')?.innerText ?? '',
-              author: replyRoot.querySelector('.username')?.textContent?.trim() ?? null,
+              author: authorOf(replyRoot),
           }
         : null;
     return {
