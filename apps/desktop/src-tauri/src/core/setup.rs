@@ -4,6 +4,8 @@
 
 use log::{error, info, warn};
 use std::fs;
+#[cfg(any(dev, test))]
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
@@ -141,7 +143,25 @@ pub fn handle_initialization_failure(app: &tauri::App, error: &str) {
         .show(move |_| app_handle.exit(1));
 }
 
+#[cfg(any(dev, test))]
+fn staged_resource_root(tools_directory: Option<&str>) -> Option<PathBuf> {
+    let parent = Path::new(tools_directory?).parent()?;
+    (!parent.as_os_str().is_empty()).then(|| parent.to_path_buf())
+}
+
 pub fn setup_app(app: &mut tauri::App) -> Result<(), String> {
+    // A dev build has no installed resources, so the staged tools directory names the same root.
+    #[cfg(not(dev))]
+    let resource_directory =
+        Some(app.path().resource_dir().map_err(|error| {
+            format!("Cannot resolve the application resources directory: {error}")
+        })?);
+    #[cfg(dev)]
+    let resource_directory = staged_resource_root(option_env!("TOUCHAI_BUNDLED_TOOLS_DIR"));
+    if let Some(directory) = resource_directory {
+        crate::core::system::bundled::initialize(directory);
+    }
+
     let relocated = app
         .try_state::<crate::core::storage::location::DataLocationRuntime>()
         .is_some_and(|location| location.relocated());
@@ -223,11 +243,8 @@ pub fn setup_app(app: &mut tauri::App) -> Result<(), String> {
     app.manage(clipboard_runtime);
     info!("Clipboard runtime initialized.");
 
-    if crate::core::built_in_tools::prewarm_bash_runtime() {
-        info!("Built-in bash runtime prewarm completed.");
-    } else {
-        warn!("Built-in bash runtime prewarm skipped or failed.");
-    }
+    crate::core::built_in_tools::prewarm_bash_runtime();
+    info!("Built-in bash runtime tool check scheduled.");
 
     let app_handle = app.handle().clone();
     if crate::core::system::runtime::is_e2e_test_mode() {
@@ -411,5 +428,19 @@ mod tests {
         } else {
             assert!(from.join("nested").join("a.txt").exists());
         }
+    }
+
+    #[test]
+    fn user_gets_the_resource_root_named_by_the_staged_tools_directory() {
+        let staged = TempDir::new().expect("staged");
+        let tools = staged.path().join("resources").join("tools");
+
+        assert_eq!(
+            staged_resource_root(Some(&tools.to_string_lossy())).as_deref(),
+            tools.parent()
+        );
+        assert_eq!(staged_resource_root(Some("tools")), None);
+        assert_eq!(staged_resource_root(Some("")), None);
+        assert_eq!(staged_resource_root(None), None);
     }
 }
