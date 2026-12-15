@@ -4,7 +4,7 @@
 
     defineOptions({ inheritAttrs: false });
     const props = defineProps<{ node: { type: string; content: string } }>();
-    // Raw model HTML must not bypass the image component's explicit loading action.
+    // Raw model HTML stays sanitized separately from rendered Markdown image nodes.
     const content = computed(() =>
         DOMPurify.sanitize(props.node.content, {
             FORBID_TAGS: [
