@@ -213,7 +213,13 @@ function createRefreshHost(
             },
         },
     });
-    return { api: host.api, calls, parked };
+    function release(index: number) {
+        const call = parked[index];
+        if (!call) throw new Error(`No parked search request at index ${index}`);
+        call.gate.resolve();
+    }
+
+    return { api: host.api, calls, parked, release };
 }
 
 /** Mounts the real composable over a host, recording every open request the panel makes. */
@@ -263,20 +269,18 @@ function highlightedLabel(result: ReturnType<typeof useQuickSearchLogic>) {
 
 /** The layout mock steps the highlight the way the real one does, so the pointer is exercisable. */
 function wirePointerSelection(result: ReturnType<typeof useQuickSearchLogic>) {
-    layoutMock.moveSelection.mockImplementation(
-        (direction: 'up' | 'down' | 'left' | 'right') => {
-            const last = result.items.value.length - 1;
-            if (last < 0) return false;
-            const step = direction === 'down' || direction === 'right' ? 1 : -1;
-            const next =
-                result.highlightedIndex.value < 0
-                    ? 0
-                    : Math.min(last, Math.max(0, result.highlightedIndex.value + step));
-            if (next === result.highlightedIndex.value) return false;
-            result.highlightedIndex.value = next;
-            return true;
-        }
-    );
+    layoutMock.moveSelection.mockImplementation((direction: 'up' | 'down' | 'left' | 'right') => {
+        const last = result.items.value.length - 1;
+        if (last < 0) return false;
+        const step = direction === 'down' || direction === 'right' ? 1 : -1;
+        const next =
+            result.highlightedIndex.value < 0
+                ? 0
+                : Math.min(last, Math.max(0, result.highlightedIndex.value + step));
+        if (next === result.highlightedIndex.value) return false;
+        result.highlightedIndex.value = next;
+        return true;
+    });
 }
 
 /** Runs the query the panel is showing through the same debounce the keyboard uses. */
@@ -1269,14 +1273,14 @@ describe('useQuickSearchLogic', () => {
         expect(highlightedLabel(result)).toBe('Beta');
 
         const emissions = emitted.length;
-        host.parked[0].gate.resolve();
+        host.release(0);
         await older;
         await flushAsyncWork();
         expect(emitted).toHaveLength(emissions);
         expect(rowLabels(result)).toEqual(['Beta', 'Alpha']);
         expect(highlightedLabel(result)).toBe('Beta');
 
-        host.parked[1].gate.resolve();
+        host.release(1);
         await Promise.all([older, newer]);
         await flushAsyncWork();
         // The older round settled first and left the newer one's reply where the user put it.
@@ -1301,8 +1305,8 @@ describe('useQuickSearchLogic', () => {
         open.value = false;
         await flushAsyncWork();
         const emissions = emitted.length;
-        host.parked[0].gate.resolve();
-        host.parked[1].gate.resolve();
+        host.release(0);
+        host.release(1);
         await round;
         await flushAsyncWork();
         // Both batches answer a write the user left, so neither paints nor asks to reopen.
@@ -1335,8 +1339,8 @@ describe('useQuickSearchLogic', () => {
         open.value = false;
         await flushAsyncWork();
         const emissions = emitted.length;
-        host.parked[0].gate.resolve();
-        host.parked[1].gate.resolve();
+        host.release(0);
+        host.release(1);
         await round;
         await flushAsyncWork();
         expect(emitted.slice(emissions)).not.toContain(true);
@@ -1388,8 +1392,8 @@ describe('useQuickSearchLogic', () => {
             expect(result.searchState.value).toBe('loading');
             const emissions = emitted.length;
 
-            host.parked[0].gate.resolve();
-            host.parked[1].gate.resolve();
+            host.release(0);
+            host.release(1);
             await flushAsyncWork();
             // The retired round may neither paint its late rows nor end the return's own wait.
             expect(rowLabels(result)).not.toContain('Stale');
@@ -1464,8 +1468,8 @@ describe('useQuickSearchLogic', () => {
 
         const round = result.refreshResults();
         await flushAsyncWork();
-        result.dropRefreshCarry();
-        host.parked[0].gate.resolve();
+        result.collapseToDefault();
+        host.release(0);
         await round;
         await flushAsyncWork();
         // The row the user let go of stays gone even though the list now has a first row.
@@ -1480,7 +1484,7 @@ describe('useQuickSearchLogic', () => {
         mounted.unmount();
     });
 
-    it('the file menu reports what it took and the owed write follows that row', async () => {
+    it('user opens a file menu during a refresh and keeps that row when replies arrive', async () => {
         const host = createRefreshHost(
             [
                 { rows: [createFileRow('Alpha'), createFileRow('Beta')] },
@@ -1510,7 +1514,7 @@ describe('useQuickSearchLogic', () => {
         expect(contextMenuOpenMock).toHaveBeenCalledTimes(1);
         expect(highlightedLabel(result)).toBe('Beta');
 
-        host.parked[0].gate.resolve();
+        host.release(0);
         await round;
         await flushAsyncWork();
         expect(rowLabels(result)).toEqual(['Alpha', 'note-1 reply', 'Beta']);
@@ -1539,7 +1543,7 @@ describe('useQuickSearchLogic', () => {
         await result.handleItemClick(1);
         expect(highlightedLabel(result)).toBe('Beta');
 
-        host.parked[0].gate.resolve();
+        host.release(0);
         await round;
         await flushAsyncWork();
         expect(rowLabels(result)).toEqual(['Alpha', 'note-1 reply', 'Beta']);
@@ -1547,7 +1551,7 @@ describe('useQuickSearchLogic', () => {
         mounted.unmount();
     });
 
-    it('a normal query from a closed surface still opens the panel with its results', async () => {
+    it('user searches from a closed panel and gets the first file highlighted', async () => {
         const host = createRefreshHost(
             [{ rows: [createFileRow('Alpha'), createFileRow('Beta')] }],
             [{ ids: ['note-1'] }]
@@ -1558,6 +1562,53 @@ describe('useQuickSearchLogic', () => {
         expect(rowLabels(mounted.result)).toEqual(['Alpha', 'note-1 reply', 'Beta']);
         expect(open.value).toBe(true);
         expect(mounted.result.highlightedIndex.value).toBe(0);
+        mounted.unmount();
+    });
+
+    it('user waits for files after replies arrive and the default highlight follows the first row', async () => {
+        const host = createRefreshHost(
+            [{ rows: [createFileRow('Alpha')], park: true }],
+            [{ ids: ['note-1'] }]
+        );
+        const { mounted } = await mountRefreshLogic(host);
+        await searchNow(mounted.result, 'doc');
+        expect(highlightedLabel(mounted.result)).toBe('note-1 reply');
+        host.release(0);
+        await flushAsyncWork();
+        expect(highlightedLabel(mounted.result)).toBe('Alpha');
+        mounted.unmount();
+    });
+
+    it('user moves to a reply before files arrive and keeps that reply highlighted', async () => {
+        const host = createRefreshHost(
+            [{ rows: [createFileRow('Alpha')], park: true }],
+            [{ ids: ['note-1', 'note-2'] }]
+        );
+        const { mounted } = await mountRefreshLogic(host);
+        wirePointerSelection(mounted.result);
+        await searchNow(mounted.result, 'doc');
+        mounted.result.moveSelection('down');
+        expect(highlightedLabel(mounted.result)).toBe('note-2 reply');
+        host.release(0);
+        await flushAsyncWork();
+        expect(highlightedLabel(mounted.result)).toBe('note-2 reply');
+        mounted.unmount();
+    });
+
+    it('user clears the highlight before files arrive and the next batch keeps it clear', async () => {
+        const host = createRefreshHost(
+            [{ rows: [createFileRow('Alpha')], park: true }],
+            [{ ids: ['note-1'] }]
+        );
+        const { mounted } = await mountRefreshLogic(host);
+        await searchNow(mounted.result, 'doc');
+        expect(highlightedLabel(mounted.result)).toBe('note-1 reply');
+
+        mounted.result.collapseToDefault();
+        host.release(0);
+        await flushAsyncWork();
+        expect(rowLabels(mounted.result)).toEqual(['Alpha', 'note-1 reply']);
+        expect(highlightedLabel(mounted.result)).toBeNull();
         mounted.unmount();
     });
 
