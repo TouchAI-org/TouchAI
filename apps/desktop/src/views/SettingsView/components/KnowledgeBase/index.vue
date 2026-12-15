@@ -13,13 +13,14 @@
     } from '@/app/api/settings/knowledge';
     import {
         knowledgeExtensionSettings,
-        knowledgeIndexTask,
         knowledgeModelSettings,
+        useKnowledgeIndexTask,
     } from '@/app/api/settings/knowledge';
     import { type MessageKey, t } from '@/i18n';
 
     defineOptions({ name: 'SettingsKnowledgeBaseSection' });
 
+    const knowledgeIndexTask = useKnowledgeIndexTask();
     const models = ref<KnowledgeModelStatus[]>([]);
     const indexStatus = ref<KnowledgeIndexStatus | null>(null);
     const indexProgress = ref<KnowledgeIndexProgress>(knowledgeIndexTask.progress());
