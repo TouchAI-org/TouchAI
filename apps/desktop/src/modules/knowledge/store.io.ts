@@ -7,6 +7,7 @@ import {
     insertKnowledgeItemIfAbsent,
     listKnowledgeItems,
     searchKnowledgeItems,
+    updateKnowledgeItemNote,
 } from '@database/queries/knowledgeItems';
 
 import type { KnowledgeItemRecordInput, KnowledgeStore } from './contracts';
@@ -23,6 +24,7 @@ export function createKnowledgeStore(): KnowledgeStore {
         search: (query, limit) => searchKnowledgeItems(query, limit),
         listAll: () => listKnowledgeItems(),
         remove: (id) => deleteKnowledgeItem(id),
+        updateNote: (id, note, expectedNote) => updateKnowledgeItemNote(id, note, expectedNote),
         insertIfAbsent: (input: KnowledgeItemRecordInput) => insertKnowledgeItemIfAbsent(input),
     };
 }

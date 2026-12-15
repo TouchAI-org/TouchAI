@@ -25,6 +25,11 @@ export interface KnowledgeServiceOptions {
 export interface KnowledgeService {
     saveItem(input: KnowledgeItemInput): Promise<KnowledgeSaveResult>;
     getItem(id: string): Promise<KnowledgeItemSnapshot>;
+    updateNote(
+        id: string,
+        note: string | null,
+        expectedNote: string | null
+    ): Promise<KnowledgeItemSnapshot>;
     searchItems(query: string, limit?: number): Promise<KnowledgeItemSnapshot[]>;
     listItems(): Promise<KnowledgeItemSnapshot[]>;
     removeItem(id: string): Promise<boolean>;
@@ -41,6 +46,32 @@ function requiredText(field: string, value: unknown): string {
 
 function optionalText(value: unknown): string | null {
     return typeof value === 'string' ? value : null;
+}
+
+// Spaces carry no note, but typed line breaks and padding inside a real note stay as written.
+function nullableNote(field: string, value: unknown): string | null {
+    if (value === null) return null;
+    if (typeof value !== 'string') {
+        throw new KnowledgeError(
+            KnowledgeErrorCode.InvalidInput,
+            `${field} must be text or null, got ${typeof value}`
+        );
+    }
+
+    return value.trim() ? value : null;
+}
+
+// A CAS token is matched byte for byte: '' and padding are stored values, not absence.
+function casToken(field: string, value: unknown): string | null {
+    if (value === null) return null;
+    if (typeof value !== 'string') {
+        throw new KnowledgeError(
+            KnowledgeErrorCode.InvalidInput,
+            `${field} must be text or null, got ${typeof value}`
+        );
+    }
+
+    return value;
 }
 
 function optionalBytes(value: unknown): number | null {
@@ -159,6 +190,33 @@ export function createKnowledgeService(
             }
 
             return item;
+        },
+
+        async updateNote(
+            id: string,
+            note: string | null,
+            expectedNote: string | null
+        ): Promise<KnowledgeItemSnapshot> {
+            const itemId = requiredText('id', id);
+            const expected = casToken('expectedNote', expectedNote);
+            const updated = await store.updateNote(itemId, nullableNote('note', note), expected);
+            if (updated) {
+                notifyKnowledgeChanged();
+                return updated;
+            }
+
+            const current = await store.getById(itemId);
+            if (!current) {
+                throw new KnowledgeError(
+                    KnowledgeErrorCode.NotFound,
+                    `knowledge item ${itemId} is missing`
+                );
+            }
+
+            throw new KnowledgeError(
+                KnowledgeErrorCode.Conflict,
+                `knowledge item ${itemId} note changed since it was read`
+            );
         },
 
         async searchItems(query: string, limit?: number): Promise<KnowledgeItemSnapshot[]> {

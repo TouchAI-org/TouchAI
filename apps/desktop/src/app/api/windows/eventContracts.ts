@@ -7,6 +7,10 @@ import type {
     AppUpdateNotificationAction,
 } from '@/app/api/updates/contracts';
 import type { SearchKeybindingActionId } from '@/config/searchKeybindings';
+import type {
+    KnowledgeIndexPhase,
+    KnowledgeIndexProgress,
+} from '@/modules/knowledge/public';
 import type { WebSearchActivityEvent } from '@/modules/tools/public';
 
 export type { SessionStatusReminderKind } from '@/app/api/agent/history';
@@ -58,6 +62,11 @@ export enum AppEvent {
 
     // 快捷键捕获事件
     SHORTCUT_CAPTURE_SYSTEM_KEY = 'shortcut-capture-system-key',
+
+    // 知识库索引事件
+    KNOWLEDGE_INDEX_PROGRESS = 'knowledge-index:progress',
+    KNOWLEDGE_INDEX_CONTROL = 'knowledge-index:control',
+    KNOWLEDGE_INDEX_ACK = 'knowledge-index:ack',
 }
 
 // ==================== MCP 事件 ====================
@@ -213,6 +222,31 @@ export interface SessionTaskUsageProgressEvent {
     streaming: boolean;
 }
 
+// ==================== 知识库索引事件 ====================
+
+/** The window that assembled the search composition owns the build; others mirror it. */
+export type KnowledgeIndexControlAction = 'poll' | 'pause' | 'resume';
+
+export interface KnowledgeIndexControlEvent {
+    action: KnowledgeIndexControlAction;
+    requestId: string;
+    from: string;
+}
+
+/** Index state tagged with the owner that produced it; a new owner restarts the revision. */
+export interface KnowledgeIndexState {
+    ownerId: string;
+    revision: number;
+    progress: KnowledgeIndexProgress;
+}
+
+/** The owner answers a control it handled with the state that answer produced. */
+export interface KnowledgeIndexControlAckEvent extends KnowledgeIndexState {
+    requestId: string;
+}
+
+export type { KnowledgeIndexPhase, KnowledgeIndexProgress };
+
 // ==================== 事件映射 ====================
 
 /**
@@ -250,4 +284,9 @@ export interface AppEventMap {
 
     // 快捷键捕获事件
     [AppEvent.SHORTCUT_CAPTURE_SYSTEM_KEY]: ShortcutCaptureSystemKeyEvent;
+
+    // 知识库索引事件
+    [AppEvent.KNOWLEDGE_INDEX_PROGRESS]: KnowledgeIndexState;
+    [AppEvent.KNOWLEDGE_INDEX_CONTROL]: KnowledgeIndexControlEvent;
+    [AppEvent.KNOWLEDGE_INDEX_ACK]: KnowledgeIndexControlAckEvent;
 }

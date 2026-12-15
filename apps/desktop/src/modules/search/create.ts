@@ -2,6 +2,7 @@ import { SearchActionDispatcher } from './actions';
 import type {
     FileSearchItem,
     FileSearchReader,
+    KnowledgeNoteUpdateResult,
     KnowledgeSearchReader,
     SearchAction,
     SearchActionHandler,
@@ -25,6 +26,12 @@ export interface SearchHostOptions {
     knowledge?: KnowledgeSearchReader;
     knowledgeSemantic?: KnowledgeSemanticSearchReader;
     readKnowledge?(id: string): Promise<import('./contracts').KnowledgeReadResult | null>;
+    updateKnowledgeNote?(
+        id: string,
+        note: string | null,
+        expectedNote: string | null
+    ): Promise<KnowledgeNoteUpdateResult>;
+    removeKnowledge?(id: string): Promise<boolean>;
     actions?: readonly { kind: string; execute: SearchActionHandler<SearchAction> }[];
 }
 
@@ -94,6 +101,16 @@ export function createSearchHost(options: SearchHostOptions) {
             assertLive();
             if (!options.readKnowledge) throw new Error('SEARCH_CAPABILITY_UNAVAILABLE');
             return options.readKnowledge(id);
+        },
+        async updateKnowledgeNote(id, note, expectedNote) {
+            assertLive();
+            if (!options.updateKnowledgeNote) throw new Error('SEARCH_CAPABILITY_UNAVAILABLE');
+            return options.updateKnowledgeNote(id, note, expectedNote);
+        },
+        async removeKnowledge(id) {
+            assertLive();
+            if (!options.removeKnowledge) throw new Error('SEARCH_CAPABILITY_UNAVAILABLE');
+            return options.removeKnowledge(id);
         },
         openFileSession(input = {}) {
             assertLive();
