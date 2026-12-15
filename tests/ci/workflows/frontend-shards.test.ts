@@ -796,6 +796,7 @@ describe('user runs every repository CI check and moved UI preview elsewhere', (
         expect(commands).toEqual([
             'pnpm install --frozen-lockfile',
             'pnpm test:ui-preview',
+            'pnpm --filter @touchai/desktop test:scripts',
             'pnpm test:ci:typecheck',
             'pnpm exec eslint tests/ci vitest.ci.config.ts',
             'pnpm check:architecture',

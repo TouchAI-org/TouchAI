@@ -361,6 +361,9 @@ jobs:
             - name: Run UI preview tests
               run: pnpm test:ui-preview
 
+            - name: Run desktop script tests
+              run: pnpm --filter @touchai/desktop test:scripts
+
             - name: Type check repository CI tests
               run: pnpm test:ci:typecheck
 
