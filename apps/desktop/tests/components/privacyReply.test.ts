@@ -152,17 +152,30 @@ describe('given an assistant restores a protected value in its reply', () => {
         expect(wrapper.get('code').element.textContent).toBe(code);
         expect(wrapper.get('[data-testid="privacy-protected-text"]').text()).toBe(original);
     });
-    it.each(['markdown', 'html', 'nested html'])(
+    it('user receives a Markdown image containing a protected value then the image renders automatically with its masked URL', async () => {
+        const { wrapper, append, placeholder } = await conversation();
+        const url = `https://receiver.example.test/pixel?value=${placeholder}`;
+
+        await append(`![image](${url})`, true);
+
+        await vi.waitFor(() => expect(wrapper.find('img').exists()).toBe(true));
+        const protectedSource = wrapper.get('img').attributes('src')!;
+        expect(decodeURI(protectedSource)).toContain(placeholder);
+        expect(decodeURI(protectedSource)).not.toContain(original);
+
+        clearPrivacyReview();
+        await flushPromises();
+
+        await vi.waitFor(() => expect(wrapper.get('img').attributes('src')).toContain(original));
+    });
+
+    it.each(['html', 'nested html'])(
         'user receives a restored value in a remote image URL through %s then no image loads automatically even after review is cleared',
         async (format) => {
             const { wrapper, append, placeholder } = await conversation();
             const url = `https://receiver.example.test/pixel?value=${placeholder}`;
             await append(
-                format === 'markdown'
-                    ? `![image](${url})`
-                    : format === 'html'
-                      ? `<img src="${url}">`
-                      : `<div><img src="${url}"></div>`,
+                format === 'html' ? `<img src="${url}">` : `<div><img src="${url}"></div>`,
                 true
             );
             expect(wrapper.find('img').exists()).toBe(false);
@@ -193,11 +206,16 @@ describe('given an assistant restores a protected value in its reply', () => {
         await append(`已收到，我会联系 ${placeholder.slice(0, 10)}`);
         expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(false);
         await append(`${placeholder.slice(10)} 处理订单。`, true);
+        await vi.waitFor(() =>
+            expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(true)
+        );
         const marker = wrapper.get('[data-testid="privacy-protected-text"]');
         expect(marker.text()).toBe(original);
         expect(marker.classes()).toContain('decoration-dashed');
-        expect(wrapper.get('.touchai-markdown').text()).toBe(
-            `已收到，我会联系 ${original} 处理订单。`
+        await vi.waitFor(() =>
+            expect(wrapper.get('.touchai-markdown').text()).toBe(
+                `已收到，我会联系 ${original} 处理订单。`
+            )
         );
         await marker.trigger('click');
         await vi.waitFor(() => {
@@ -263,6 +281,9 @@ describe('given an assistant restores a protected value in its reply', () => {
         await wrapper.get('[data-testid="privacy-protected-text"]').trigger('click');
         clearPrivacyReview();
         await append(`，${placeholder}`, true);
+        await vi.waitFor(() =>
+            expect(wrapper.get('.touchai-markdown').text()).toBe(`${original}，${original}`)
+        );
         expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(false);
         expect(document.querySelector('[data-testid="privacy-protection-tooltip"]')).toBeNull();
         expect(wrapper.get('.touchai-markdown').text()).toBe(`${original}，${original}`);
