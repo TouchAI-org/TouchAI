@@ -370,7 +370,6 @@
         viewportPadding,
         gridStyle,
         moveSelection: moveResultSelection,
-        dropRefreshCarry,
         iconMap,
         imagePreviewMap,
         isImageItem,
@@ -390,7 +389,7 @@
         openHighlightedItem: openHighlightedResult,
         triggerSearch,
         refreshResults,
-        carryRefreshSelection,
+        rememberSelection,
         goToPage,
         goToNextPage,
         goToPreviousPage,
@@ -457,8 +456,6 @@
 
     function collapseToDefault() {
         quickSearchLogic.collapseToDefault();
-        // A collapsed panel has no target left for a late batch to select or reopen.
-        dropRefreshCarry();
         cancelKnowledgeRestore();
     }
 
@@ -698,7 +695,7 @@
         if (results.value[index]?.result.kind === 'knowledge') {
             if (highlightedIndex.value !== index) cancelKnowledgeRestore();
             highlightedIndex.value = index;
-            carryRefreshSelection();
+            rememberSelection();
             return;
         }
         if (props.referenceMode) {

@@ -709,9 +709,7 @@ describe('given the note changed somewhere else', () => {
         closeDiscard.resolve(true);
         await settle();
         expect(dialog(), 'the reload receipt swallowed the confirmed close').toBeNull();
-        expect(readCalls, 'restaging an open editor asked storage again').toHaveLength(
-            readsBefore
-        );
+        expect(readCalls, 'restaging an open editor asked storage again').toHaveLength(readsBefore);
         expect(document.activeElement).toBe(entry);
         expect(wrapper.get('[data-testid="knowledge-reader-note"]').text()).toContain(
             'Written from another window'
@@ -1395,8 +1393,13 @@ describe('given the reader offers to delete a saved reply', () => {
         );
         wrapper.get('[data-testid="knowledge-delete"]').trigger('click');
         await settle();
+        wrapper.vm.close();
+        expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
         await wrapper.setProps({ open: false });
         await settle();
+        wrapper.vm.open();
+        await settle();
+        expect(wrapper.emitted('update:open')?.at(-1)).toEqual([true]);
         await wrapper.setProps({ open: true });
         await settle();
         await selectKnowledgeRow(wrapper, 'first');
