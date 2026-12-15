@@ -394,6 +394,95 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
     });
 
+    it('user given three providers when tabbing from search then cycles only providers until Enter selects the highlighted model', async () => {
+        const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
+            ...data,
+            favoriteModelIds: [10],
+            models: [
+                ...data.models,
+                { ...data.models[2]!, id: 40, providerId: 3, providerName: 'Other' },
+            ],
+        });
+        const search = wrapper.get('input');
+        search.element.focus();
+        for (const [shiftKey, provider] of [
+            [true, 3],
+            [false, 1],
+            [false, 2],
+        ] as const) {
+            await search.trigger('keydown', { key: 'Tab', shiftKey });
+            const selected = wrapper.get(`[data-provider-index="${provider}"]`);
+            expect(selected.attributes('aria-pressed')).toBe('true');
+            expect(document.activeElement).toBe(search.element);
+        }
+        expect(onModelSelect).not.toHaveBeenCalled();
+        await search.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(20, 'high');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user given a focused slider when tabbing to a new provider then Enter selects its focused model with its own effort', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const onFavoritesChange = vi.fn();
+        await wrapper.setProps({ onFavoritesChange });
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
+        const previous = wrapper.get('[data-model-id="10"] [role="slider"]');
+        await previous.trigger('keydown', { key: 'ArrowLeft' });
+        expect(previous.attributes('aria-valuetext')).toBe('Medium');
+        await previous.trigger('keydown', { key: 'Tab' });
+        await flushPromises();
+
+        const next = wrapper.get('[data-model-id="20"] [role="slider"]');
+        expect(document.activeElement).toBe(next.element);
+        expect(next.attributes('aria-valuetext')).toBe('High');
+        expect(onModelSelect).not.toHaveBeenCalled();
+        await next.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(20, 'high');
+        expect(onFavoritesChange).not.toHaveBeenCalled();
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user given a single provider when pressing Tab then retains the pending effort for Enter', async () => {
+        const { wrapper, onModelSelect } = renderPicker(vi.fn(), {
+            ...data,
+            models: data.models.slice(0, 1),
+        });
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowRight' });
+        const slider = wrapper.get('[role="slider"]');
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        slider.element.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(true);
+        await slider.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'medium');
+    });
+
+    it('user given a search when pressing modified Tab or composing then keeps the results until plain Tab switches providers', async () => {
+        const { wrapper } = renderPicker();
+        const search = wrapper.get('input');
+        await search.setValue('GPT');
+        await search.trigger('keydown', { key: 'Tab', ctrlKey: true });
+        await search.trigger('keydown', { key: 'Tab', isComposing: true });
+        expect(search.element.value).toBe('GPT');
+        await search.trigger('keydown', { key: 'Tab' });
+        expect(search.element.value).toBe('');
+        expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
+    });
+
+    it('user given a reserved F6 when moving between controls then keeps the binding and can still go backwards', async () => {
+        const { wrapper } = renderPicker(vi.fn(), { ...data, reservedShortcuts: ['F6'] });
+        const search = wrapper.get('input');
+        search.element.focus();
+        expect(wrapper.get('[role="dialog"]').attributes('aria-keyshortcuts')).toBe('Shift+F6');
+        await search.trigger('keydown', { key: 'F6' });
+        expect(document.activeElement).toBe(search.element);
+        await search.trigger('keydown', { key: 'F6', shiftKey: true });
+        expect(document.activeElement).toBe(wrapper.get('[aria-label="Settings"]').element);
+    });
+
     it('user given filtered models when holding Ctrl then sees shortcuts in place of effort until release', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         const search = wrapper.get('input');
