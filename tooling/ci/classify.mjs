@@ -101,6 +101,9 @@ const RUST = [
     /^\.github\/workflows\/security\.yml$/,
 ];
 
+/** The separately compiled native messaging host and its CI gate. */
+const NATIVE_HOST = [/^apps\/desktop\/native-host\//, /^\.github\/workflows\/ci\.yml$/];
+
 /** The marketing/docs site build. */
 const SITE = [
     /^apps\/site\//,
@@ -158,6 +161,11 @@ const DOMAINS = {
     rust: {
         output: 'rust_changed',
         matches: (names) => names.some(matchesAny(RUST)),
+        full: 'true',
+    },
+    'native-host': {
+        output: 'native_host_changed',
+        matches: (names) => names.some(matchesAny(NATIVE_HOST)),
         full: 'true',
     },
     site: {
@@ -327,4 +335,13 @@ export async function runClassification({
     }
 }
 
-export const patterns = { DOCS, RELEASE_NOTES, APP_RUNTIME, DESKTOP_CI, RUST, SITE, UI };
+export const patterns = {
+    DOCS,
+    RELEASE_NOTES,
+    APP_RUNTIME,
+    DESKTOP_CI,
+    RUST,
+    NATIVE_HOST,
+    SITE,
+    UI,
+};

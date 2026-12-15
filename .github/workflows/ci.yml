@@ -32,6 +32,7 @@ jobs:
             docs_only: ${{ steps.classify.outputs.docs_only }}
             desktop_changed: ${{ steps.classify.outputs.desktop_changed }}
             rust_changed: ${{ steps.classify.outputs.rust_changed }}
+            native_host_changed: ${{ steps.classify.outputs.native_host_changed }}
             site_changed: ${{ steps.classify.outputs.site_changed }}
             release_notes_changed: ${{ steps.classify.outputs.release_notes_changed }}
         steps:
@@ -54,13 +55,14 @@ jobs:
               name: Classify changed files
               uses: ./.github/actions/classify
               with:
-                  domains: docs,desktop-ci,rust,site,release-notes
+                  domains: docs,desktop-ci,rust,native-host,site,release-notes
 
             - name: Report classification
               run: |
                   echo "docs_only=${{ steps.classify.outputs.docs_only }}"
                   echo "desktop_changed=${{ steps.classify.outputs.desktop_changed }}"
                   echo "rust_changed=${{ steps.classify.outputs.rust_changed }}"
+                  echo "native_host_changed=${{ steps.classify.outputs.native_host_changed }}"
                   echo "site_changed=${{ steps.classify.outputs.site_changed }}"
                   echo "release_notes_changed=${{ steps.classify.outputs.release_notes_changed }}"
 
@@ -553,6 +555,44 @@ jobs:
                   --all-targets
                   --profile ci-check
 
+    native-host-tests:
+        name: Native Host Tests (${{ matrix.os }})
+        needs: changes
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_host_changed == 'true'
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest]
+        env:
+            # The host is built and tested on its own: no Tauri, no Linux system
+            # dependencies, and no shared cargo lock with the desktop package.
+            CARGO_TARGET_DIR: ${{ runner.temp }}/native-host-target
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+
+            - name: Resolve Rust toolchain version
+              id: toolchain
+              shell: bash
+              run: |
+                  echo "version=$(rustc -vV | sed -n 's/^release: //p')" >> "$GITHUB_OUTPUT"
+                  echo "host=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_OUTPUT"
+
+            - name: Cache native-host build
+              uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  key: native-host-test-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ steps.toolchain.outputs.host }}-${{ hashFiles('apps/desktop/native-host/Cargo.toml', 'apps/desktop/native-host/Cargo.lock', 'apps/desktop/native-host/src/**', 'apps/desktop/native-host/tests/**') }}
+                  path: ${{ runner.temp }}/native-host-target
+
+            - name: Check native-host formatting
+              run: cargo fmt --manifest-path apps/desktop/native-host/Cargo.toml --all -- --check
+
+            - name: Run native-host tests
+              run: cargo test --locked --manifest-path apps/desktop/native-host/Cargo.toml
+
     build-windows:
         name: Build (Windows)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.desktop_changed == 'true'
@@ -615,6 +655,7 @@ jobs:
             - site-build
             - rust-checks
             - rust-platform
+            - native-host-tests
             - build-windows
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -625,6 +666,7 @@ jobs:
                   DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
                   DESKTOP_CHANGED: ${{ needs.changes.outputs.desktop_changed }}
                   RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
+                  NATIVE_HOST_CHANGED: ${{ needs.changes.outputs.native_host_changed }}
                   SITE_CHANGED: ${{ needs.changes.outputs.site_changed }}
                   RELEASE_NOTES_CHANGED: ${{ needs.changes.outputs.release_notes_changed }}
                   CHANGES_RESULT: ${{ needs.changes.result }}
@@ -638,12 +680,13 @@ jobs:
                   SITE_BUILD_RESULT: ${{ needs['site-build'].result }}
                   RUST_CHECKS_RESULT: ${{ needs['rust-checks'].result }}
                   RUST_PLATFORM_RESULT: ${{ needs['rust-platform'].result }}
+                  NATIVE_HOST_TESTS_RESULT: ${{ needs['native-host-tests'].result }}
                   BUILD_WINDOWS_RESULT: ${{ needs['build-windows'].result }}
               run: |
                   if [ "$CHANGES_RESULT" = "success" ]; then
                     invalid=0
 
-                    for check in "docs_only:$DOCS_ONLY" "desktop_changed:$DESKTOP_CHANGED" "rust_changed:$RUST_CHANGED" "site_changed:$SITE_CHANGED" "release_notes_changed:$RELEASE_NOTES_CHANGED"; do
+                    for check in "docs_only:$DOCS_ONLY" "desktop_changed:$DESKTOP_CHANGED" "rust_changed:$RUST_CHANGED" "native_host_changed:$NATIVE_HOST_CHANGED" "site_changed:$SITE_CHANGED" "release_notes_changed:$RELEASE_NOTES_CHANGED"; do
                       name="${check%%:*}"
                       value="${check#*:}"
 
@@ -699,6 +742,10 @@ jobs:
                       fi
                     fi
 
+                    if [ "$NATIVE_HOST_CHANGED" = "true" ]; then
+                      required+=("native-host-tests:$NATIVE_HOST_TESTS_RESULT")
+                    fi
+
                     if [ "$EVENT_NAME" = "push" ] && [ "$DESKTOP_CHANGED" = "true" ]; then
                       required+=("build-windows:$BUILD_WINDOWS_RESULT")
                     fi
@@ -717,6 +764,7 @@ jobs:
                     "site-build:$SITE_BUILD_RESULT"
                     "rust-checks:$RUST_CHECKS_RESULT"
                     "rust-platform:$RUST_PLATFORM_RESULT"
+                    "native-host-tests:$NATIVE_HOST_TESTS_RESULT"
                     "build-windows:$BUILD_WINDOWS_RESULT"
                   )
 
