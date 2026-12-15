@@ -209,7 +209,9 @@ describe('SearchOverlayHost', () => {
         wrapper.unmount();
     });
 
-    it('user given a picker on a short display when filtering to an empty list then keeps the last action inside the native region', async () => {
+    it('user given a short display when filtering to an empty list then keeps the native region attached above the editor', async () => {
+        vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(581);
+        vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1138);
         const anchor = document.createElement('button');
         vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(rect(193, 260, 750, 60));
         let height = 288;
@@ -220,7 +222,7 @@ describe('SearchOverlayHost', () => {
                 anchor,
                 maxViewportHeight: 485,
                 compactWorkAreaMidpoint: 290.5,
-                minimumContentHeight: 324,
+                minimumContentHeight: 208,
                 gap: 5,
                 onRegionChange: (element: HTMLElement | null) => {
                     if (element) reportedBottoms.push(element.getBoundingClientRect().bottom);
@@ -229,18 +231,25 @@ describe('SearchOverlayHost', () => {
             slots: { default: '<div>models</div>' },
         });
         const host = wrapper.get('[data-search-overlay-host]').element as HTMLElement;
-        vi.spyOn(host, 'getBoundingClientRect').mockImplementation(() =>
-            rect(193, parseFloat(host.style.top) || 0, 420, height)
-        );
+        vi.spyOn(host, 'getBoundingClientRect').mockImplementation(() => {
+            const cap = parseFloat(host.style.getPropertyValue('--search-overlay-max-height'));
+            const visible = Math.min(height, Number.isFinite(cap) ? cap : Infinity);
+            const top = host.style.bottom
+                ? 581 - parseFloat(host.style.bottom) - visible
+                : parseFloat(host.style.top) || 0;
+            return rect(193, top, 420, visible);
+        });
         await wrapper.vm.refreshPosition();
         await nextTick();
-        expect(host.getBoundingClientRect().bottom).toBe(477);
+        expect(host.getBoundingClientRect().bottom).toBe(255);
+        expect(host.getBoundingClientRect().height).toBe(247);
 
         reportedBottoms.length = 0;
         height = 208;
         await wrapper.vm.refreshPosition();
         await nextTick();
-        expect(reportedBottoms.at(-1)).toBe(host.getBoundingClientRect().bottom);
+        expect(host.getBoundingClientRect().height).toBe(208);
+        expect(reportedBottoms.at(-1)).toBe(255);
         wrapper.unmount();
     });
 

@@ -507,6 +507,7 @@ interface SearchViewSetupState {
     handleSpeedModeSelect: (mode: ModelSpeedMode) => Promise<void>;
     speedMode: ModelSpeedMode;
     handleToggleModelDropdownRequest: () => Promise<void>;
+    handleModelSearchQueryChange: (query: string) => void;
     handleOverlayPositioned: (position: {
         left: number;
         top: number;
@@ -1156,6 +1157,32 @@ describe('SearchView async overlay and listener lifecycle', () => {
             );
         }
     );
+
+    it('user given a visible model picker when typing then keeps its native region until the resized frame is ready', async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe() {}
+                disconnect() {}
+            }
+        );
+        vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(581);
+        vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1138);
+        const wrapper = mountSearchView(undefined, true);
+        const setup = getSetupState(wrapper);
+        await setup.handleToggleModelDropdownRequest();
+        await vi.advanceTimersByTimeAsync(100);
+        const host = wrapper.findComponent({ name: 'SearchOverlayHost' });
+        const reports = host.emitted('regionChange')!.length;
+        setup.handleModelSearchQueryChange('GPT');
+        await flushPromises();
+        await nextTick();
+        expect(host.emitted('regionChange')).toHaveLength(reports);
+        window.dispatchEvent(new Event('resize'));
+        await vi.advanceTimersByTimeAsync(32);
+        expect(host.emitted('regionChange')!.length).toBeGreaterThan(reports);
+    });
 
     it('reveals the current overlay when the previous overlay is still settling', async () => {
         vi.useFakeTimers();

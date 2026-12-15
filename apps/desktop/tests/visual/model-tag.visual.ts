@@ -56,10 +56,9 @@ for (const width of [420, 750]) {
         const editor = input.locator('.tiptap');
         await editor.fill('Keep this draft');
         await input.getByRole('button', { name: '切换模型选择' }).click();
-        await page
-            .locator('[data-search-overlay-host="true"]')
-            .getByText('DeepSeek V3', { exact: true })
-            .click();
+        const picker = page.locator('[data-search-overlay-host="true"]');
+        await picker.locator('input').fill('DeepSeek');
+        await picker.getByText('DeepSeek V3', { exact: true }).click();
         const tag = input.locator('[data-model-tag]');
         await expect(tag).toContainText('DeepSeek V3');
         await page.evaluate(() => document.fonts.ready);
@@ -136,10 +135,8 @@ for (const width of [420, 750]) {
         // Caret sitting directly after a model tag on an empty draft must keep a breathing gap.
         await editor.fill('');
         await input.getByRole('button', { name: '切换模型选择' }).click();
-        await page
-            .locator('[data-search-overlay-host="true"]')
-            .getByText('DeepSeek V3', { exact: true })
-            .click();
+        await picker.locator('input').fill('DeepSeek');
+        await picker.getByText('DeepSeek V3', { exact: true }).click();
         await expect(tag).toContainText('DeepSeek V3');
         await editor.evaluate((el) => el.style.setProperty('caret-animation', 'manual'));
         await editor.click();

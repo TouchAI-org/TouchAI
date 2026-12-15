@@ -532,7 +532,31 @@ describe('given a conversation with models offering different reasoning levels',
         expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(10, 'medium');
     });
 
-    it('user given a search query when moving left then enters the provider rail only at the start and can reach settings without opening them', async () => {
+    it('user given a favorites filter when searching then sees all providers without the rail and can select a non-favorite', async () => {
+        const { wrapper, onModelSelect } = renderPicker(undefined, {
+            ...data,
+            favoriteModelIds: [10],
+        });
+        await wrapper.get('[data-provider-index="favorites"]').trigger('click');
+        const search = wrapper.get('input');
+        await search.setValue('Anthropic');
+        expect(wrapper.find('[data-provider-nav]').exists()).toBe(false);
+        expect(wrapper.get('[data-model-list]').text()).toContain('Claude Sonnet');
+        expect(wrapper.get('[data-model-list]').text()).toContain('Plain model');
+        await search.setValue('no matches');
+        expect(wrapper.find('[data-provider-nav]').exists()).toBe(false);
+        await search.setValue('');
+        expect(wrapper.get('[data-provider-index="favorites"]').attributes('aria-pressed')).toBe(
+            'true'
+        );
+        expect(wrapper.findAll('[data-model-id]')).toHaveLength(1);
+        expect(wrapper.get('[data-model-list]').text()).toContain('GPT-6');
+        await search.setValue('sonnet');
+        await search.trigger('keydown', { key: 'Enter' });
+        expect(onModelSelect).toHaveBeenCalledExactlyOnceWith(20, 'high');
+    });
+
+    it('user given a search query when moving left then stays in search until clearing it and can navigate to settings', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         const search = wrapper.get('input');
         search.element.focus();
@@ -545,6 +569,9 @@ describe('given a conversation with models offering different reasoning levels',
         expect(document.activeElement).toBe(search.element);
         search.element.setSelectionRange(0, 0);
         await search.trigger('keydown', { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(search.element);
+        await search.setValue('');
+        await search.trigger('keydown', { key: 'ArrowLeft' });
         const provider = wrapper.get('[data-provider-index="1"]');
         expect(document.activeElement).toBe(provider.element);
         await provider.trigger('keydown', { key: 'End' });
@@ -553,7 +580,7 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.emitted('close')).toBeUndefined();
         await settings.trigger('keydown', { key: 'ArrowRight' });
         expect(document.activeElement).toBe(search.element);
-        expect(search.element.value).toBe('GPT');
+        expect(search.element.value).toBe('');
         expect(onModelSelect).not.toHaveBeenCalled();
     });
 

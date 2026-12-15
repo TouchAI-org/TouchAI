@@ -325,6 +325,7 @@ test('user given the search preview when choosing a model then sees it in the ed
     await input.locator('.logo-container').click();
     const picker = page.locator('[data-search-overlay-host="true"]');
     await expect(picker).toBeVisible();
+    await picker.locator('input').fill('GPT');
     await picker.getByText('GPT-5', { exact: true }).click();
     await expect(input.getByRole('img', { name: 'GPT-5' })).toBeVisible();
     await expect(editor).toContainText('GPT-5');
@@ -350,7 +351,10 @@ for (const activation of ['Enter', 'Space']) {
         await toggle.press(activation);
         const picker = page.locator('[data-search-overlay-host="true"]');
         await expect(picker).toBeVisible();
-        await picker.getByText('GPT-5', { exact: true }).click();
+        await expect(picker.locator('input')).toBeFocused();
+        await page.keyboard.type('GPT');
+        await expect(picker.getByText('GPT-5', { exact: true })).toBeVisible();
+        await page.keyboard.press('Enter');
         await expect(picker).toHaveCount(0);
         await expect(editor).toBeFocused();
         await expect(editor).toContainText('Keep this draft');

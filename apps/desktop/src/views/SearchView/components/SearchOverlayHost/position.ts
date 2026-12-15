@@ -84,7 +84,7 @@ function resolveAlignedLeft(
 export function calculateSearchOverlayPosition(
     options: SearchOverlayPositionOptions
 ): SearchOverlayPosition {
-    const preferredSide = options.preferredSide ?? 'bottom';
+    let preferredSide = options.preferredSide ?? 'bottom';
     const align = options.overlayOnAnchor ? 'start' : (options.align ?? 'start');
     const gap = options.gap ?? 8;
     const viewportPadding = options.viewportPadding ?? 8;
@@ -94,36 +94,27 @@ export function calculateSearchOverlayPosition(
     const anchorBottom = options.overlayOnAnchor ? options.anchor.top : options.anchor.bottom;
     const spaceBelow = viewportHeight - viewportPadding - anchorBottom - gap;
     const hardLimit = options.maxViewportHeight !== undefined;
+    const midpoint =
+        hardLimit && !options.overlayOnAnchor ? options.compactWorkAreaMidpoint : undefined;
+    if (midpoint !== undefined) {
+        preferredSide = options.anchor.top > midpoint ? 'top' : 'bottom';
+    }
     let side = preferredSide;
-    if (hardLimit && !options.overlayOnAnchor && options.compactWorkAreaMidpoint !== undefined) {
-        // A bar straddling the display midpoint opens down, regardless of list height or shadow.
-        side =
-            spaceAbove > 0 &&
-            (options.anchor.top > options.compactWorkAreaMidpoint || spaceBelow <= 0)
-                ? 'top'
-                : 'bottom';
-    } else if (!options.overlayOnAnchor && (hardLimit || (options.allowFlip ?? true))) {
+    if (!options.overlayOnAnchor && (hardLimit || (options.allowFlip ?? true))) {
         const preferredSpace = preferredSide === 'bottom' ? spaceBelow : spaceAbove;
         const oppositeSpace = preferredSide === 'bottom' ? spaceAbove : spaceBelow;
+        const fitHeight =
+            options.minimumContentHeight ?? (midpoint === undefined ? options.overlay.height : 1);
         if (
-            preferredSpace < options.overlay.height &&
-            (oppositeSpace >= options.overlay.height ||
-                (hardLimit && oppositeSpace > preferredSpace))
+            preferredSpace < fitHeight &&
+            (oppositeSpace >= fitHeight || (hardLimit && oppositeSpace > preferredSpace))
         ) {
             side = preferredSide === 'bottom' ? 'top' : 'bottom';
         }
     }
     const availableHeight = Math.max(0, viewportHeight - minimumTop - viewportPadding);
     const sideHeight = side === 'top' ? spaceAbove : spaceBelow;
-    const useWorkArea =
-        hardLimit &&
-        options.minimumContentHeight !== undefined &&
-        Math.max(spaceAbove, spaceBelow) < options.minimumContentHeight;
-    const maxHeight = hardLimit
-        ? useWorkArea
-            ? availableHeight
-            : clamp(sideHeight, 0, availableHeight)
-        : undefined;
+    const maxHeight = hardLimit ? clamp(sideHeight, 0, availableHeight) : undefined;
     const overlayHeight = Math.min(options.overlay.height, maxHeight ?? Infinity);
     const naturalTop =
         side === 'bottom' ? anchorBottom + gap : options.anchor.top - gap - overlayHeight;
@@ -142,9 +133,7 @@ export function calculateSearchOverlayPosition(
             ? Math.max(naturalTop, minimumTop)
             : clamp(naturalTop, minimumTop, maximumTop);
     const requiredViewportHeight =
-        side === 'bottom'
-            ? (useWorkArea ? top : naturalTop) + overlayHeight + viewportPadding
-            : null;
+        side === 'bottom' ? naturalTop + overlayHeight + viewportPadding : null;
 
     return {
         left: clamp(

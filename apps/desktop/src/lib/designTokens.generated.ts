@@ -218,6 +218,7 @@ export const CUSTOM_COLORS = [
     'model-logo-border',
     'model-logo-border-hover',
     'model-logo-surround',
+    'model-picker-selection',
     'muted',
     'muted-foreground',
     'notification',

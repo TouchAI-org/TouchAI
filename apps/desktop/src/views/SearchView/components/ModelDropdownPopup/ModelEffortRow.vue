@@ -147,7 +147,7 @@
         :data-highlighted="highlighted"
         :data-effort-slider="adjustable || undefined"
         :data-effort="level"
-        class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 shrink-0 cursor-pointer touch-pan-y items-center overflow-hidden py-0 text-body select-none"
+        class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 shrink-0 cursor-pointer touch-pan-y items-center overflow-hidden py-0 text-body select-none focus-visible:bg-model-picker-selection data-[state=active]:bg-model-picker-selection data-[state=selected]:bg-model-picker-selection"
         @focusin="emit('highlight', 'keyboard')"
         @pointerdown="beginGesture"
         @pointermove="moveGesture"
@@ -178,7 +178,7 @@
         </SliderRoot>
         <span
             v-if="adjustable && highlighted"
-            class="pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control bg-focus-tint"
+            class="t-progress pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control bg-model-picker-selection"
             :class="{
                 invisible: !dragging,
                 'peer-focus-within/slider:visible': keyboard,
