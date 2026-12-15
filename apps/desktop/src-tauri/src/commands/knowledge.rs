@@ -2,7 +2,7 @@
 
 //! 知识库本机桥命令。
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Runtime, State};
 
 use base64::Engine as _;
 
@@ -101,8 +101,8 @@ pub async fn knowledge_index_status(model_id: String) -> Result<index_store::Ind
 }
 
 #[tauri::command]
-pub async fn knowledge_index_remove(
-    app: AppHandle,
+pub async fn knowledge_index_remove<R: Runtime>(
+    app: AppHandle<R>,
     storage: State<'_, StorageRuntime>,
     model_id: String,
 ) -> Result<(), String> {
@@ -142,8 +142,8 @@ pub async fn knowledge_model_status(
 }
 
 #[tauri::command]
-pub async fn knowledge_model_select(
-    app: AppHandle,
+pub async fn knowledge_model_select<R: Runtime>(
+    app: AppHandle<R>,
     storage: State<'_, StorageRuntime>,
     runtime: State<'_, KnowledgeModelRuntime>,
     id: String,
@@ -175,8 +175,8 @@ pub async fn knowledge_model_install(
 }
 
 #[tauri::command]
-pub async fn knowledge_model_remove(
-    app: AppHandle,
+pub async fn knowledge_model_remove<R: Runtime>(
+    app: AppHandle<R>,
     storage: State<'_, StorageRuntime>,
     runtime: State<'_, KnowledgeModelRuntime>,
     id: String,

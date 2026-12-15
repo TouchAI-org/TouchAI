@@ -270,7 +270,7 @@ impl DatabaseRuntime {
         let cache_root = cache_root.to_path_buf();
         let database_path = self.database_path().to_path_buf();
         let database_parent = database_parent(&database_path)?.to_path_buf();
-        let (workspace, manifest, cache_root) = blocking({
+        let (workspace, manifest, cache_root, data_root) = blocking({
             move || {
                 require_zip_path(&source)?;
                 let database_parent = resolve_backup_platform_path(&database_parent)?;
@@ -281,7 +281,7 @@ impl DatabaseRuntime {
                 check_file(&source)?;
                 let workspace = create_workspace(&database_parent)?;
                 match read_bundle(&source, Some((workspace.path(), request.mode))) {
-                    Ok(manifest) => Ok((workspace, manifest, cache_root)),
+                    Ok(manifest) => Ok((workspace, manifest, cache_root, database_parent)),
                     Err(error) => after_cleanup(Err(error), close_workspace(workspace)),
                 }
             }
@@ -310,7 +310,6 @@ impl DatabaseRuntime {
                     blocking({
                         let cache_root = cache_root.clone();
                         let workspace_path = workspace.path().to_path_buf();
-                        let data_root = database_parent.clone();
                         move || publish_files(&workspace_path, &manifest, &cache_root, &data_root)
                     })
                     .await?,
