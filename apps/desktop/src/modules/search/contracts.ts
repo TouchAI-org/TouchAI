@@ -92,6 +92,12 @@ export interface KnowledgeReadResult {
     readonly match?: KnowledgeTextMatch;
 }
 
+/** A note write is answered with the stored version, never with a silent merge. */
+export type KnowledgeNoteUpdateResult =
+    | { readonly status: 'updated'; readonly item: KnowledgeReadResult }
+    | { readonly status: 'conflict'; readonly item: KnowledgeReadResult }
+    | { readonly status: 'unavailable' };
+
 export interface SearchProviderRegistration {
     invalidate(): void;
     dispose(): void;
@@ -241,6 +247,12 @@ export interface SearchApi {
     getShortcutIcons: SearchFilePresentation['getShortcutIcons'];
     revealFile(path: string): Promise<void>;
     readKnowledge(id: string): Promise<KnowledgeReadResult | null>;
+    updateKnowledgeNote(
+        id: string,
+        note: string | null,
+        expectedNote: string | null
+    ): Promise<KnowledgeNoteUpdateResult>;
+    removeKnowledge(id: string): Promise<boolean>;
     openFileSession(options?: FileSessionOptions): SearchSessionApi;
     openSkillSession(options: SkillSessionOptions): SearchSessionApi;
 }

@@ -19,6 +19,7 @@ export const KnowledgeErrorCode = {
     UnsupportedCoverage: 'knowledge-unsupported-coverage',
     UnsupportedOpenPrecision: 'knowledge-unsupported-open-precision',
     NotFound: 'knowledge-not-found',
+    Conflict: 'knowledge-conflict',
     PersistenceFailed: 'knowledge-persistence-failed',
 } as const;
 
@@ -118,6 +119,12 @@ export interface KnowledgeStore {
     search(query: string, limit?: number): Promise<KnowledgeItemSnapshot[]>;
     listAll(): Promise<KnowledgeItemSnapshot[]>;
     remove(id: string): Promise<boolean>;
+    /** Compare-and-set on the note alone: the updated row, or nothing when it moved. */
+    updateNote(
+        id: string,
+        note: string | null,
+        expectedNote: string | null
+    ): Promise<KnowledgeItemSnapshot | undefined>;
     insertIfAbsent(
         input: KnowledgeItemRecordInput
     ): Promise<{ item: KnowledgeItemSnapshot; created: boolean }>;

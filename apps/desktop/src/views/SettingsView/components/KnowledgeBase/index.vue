@@ -2,16 +2,18 @@
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
     import { useConfirm } from '@composables/useConfirm';
-    import { computed, onMounted, ref } from 'vue';
+    import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
     import { log } from '@/app/api/diagnostics';
     import type {
         KnowledgeExtensionHostStatus,
+        KnowledgeIndexProgress,
         KnowledgeIndexStatus,
         KnowledgeModelStatus,
     } from '@/app/api/settings/knowledge';
     import {
         knowledgeExtensionSettings,
+        knowledgeIndexTask,
         knowledgeModelSettings,
     } from '@/app/api/settings/knowledge';
     import { type MessageKey, t } from '@/i18n';
@@ -20,6 +22,7 @@
 
     const models = ref<KnowledgeModelStatus[]>([]);
     const indexStatus = ref<KnowledgeIndexStatus | null>(null);
+    const indexProgress = ref<KnowledgeIndexProgress>(knowledgeIndexTask.progress());
     const extension = ref<KnowledgeExtensionHostStatus | null>(null);
     const extensionBusy = ref(false);
     const cleanupBytes = ref<number | null>(null);
@@ -31,23 +34,109 @@
     const cleaning = ref(false);
     const error = ref<string | null>(null);
     const statusError = ref(false);
+    const indexPending = ref(false);
+    // The index keeps its own notice so a late index result cannot rewrite another error.
+    const indexError = ref<string | null>(null);
+    const indexFailure = ref<IndexFailure | null>(null);
 
     const roleLabels = {
         default: t('settings.knowledge.role.default'),
         quality: t('settings.knowledge.role.quality'),
         light: t('settings.knowledge.role.light'),
     } as const;
+    const hostRecovery: Record<string, MessageKey> = {
+        missing: 'settings.knowledge.extensionHostMissing',
+        mismatch: 'settings.knowledge.extensionHostMismatch',
+        unreadable: 'settings.knowledge.extensionHostUnreadable',
+    };
     const installed = computed(() => models.value.filter((model) => model.installed).length);
     const activeModel = computed(() => models.value.find((model) => model.active) ?? null);
     const hostBusy = computed(() => models.value.some((model) => model.busy));
+    const hostVerified = computed(() => {
+        const current = extension.value;
+        return !!current?.supported && current.integrity === 'verified';
+    });
+    const hostRecoveryMessage = computed<MessageKey | null>(() => {
+        const current = extension.value;
+        if (!current?.supported) return null;
+        return hostRecovery[current.integrity] ?? null;
+    });
+    const hostRetry = computed(() => !!extension.value?.supported && !hostVerified.value);
     const operationPending = computed(
-        () => busyId.value !== null || rebuilding.value || cleaning.value || extensionBusy.value
+        () =>
+            busyId.value !== null ||
+            rebuilding.value ||
+            cleaning.value ||
+            extensionBusy.value ||
+            indexPending.value
     );
     const modelActionsDisabled = computed(
         () => loading.value || statusError.value || operationPending.value || hostBusy.value
     );
 
+    // Late results belong to this mount only; after unmount nothing may poll or restyle the row.
+    let alive = true;
+    // A superseded refresh may not restyle the row either, even while the component stays mounted.
+    let refreshSequence = 0;
+    type IndexAction = 'poll' | 'pause' | 'resume';
+
+    interface IndexFailure {
+        action: IndexAction;
+        modelId: string | null;
+        context: number;
+    }
+
+    // One generation per index intent, so a newer one retires an older notice.
+    let indexOperation = 0;
+    // A page-memory fence: what the task looks like now is not what a waiting control started on.
+    let indexContext = 0;
+    // Switching models retires an older control, and A to B to A must not read as no change.
+    watch(
+        () => activeModel.value?.id ?? null,
+        () => {
+            indexContext += 1;
+        },
+        { flush: 'sync' }
+    );
+
+    function stale(run: number): boolean {
+        return !alive || run !== refreshSequence;
+    }
+
+    function staleIndex(operation: number): boolean {
+        return !alive || operation !== indexOperation;
+    }
+
+    function clearIndexNotice(action?: IndexAction): void {
+        // Only the operation that just settled is spent; another owed control stays shown.
+        if (action && indexFailure.value && indexFailure.value.action !== action) return;
+        indexError.value = null;
+        indexFailure.value = null;
+    }
+
+    function noteIndexFailure(
+        action: IndexAction,
+        operation: number,
+        context: number,
+        modelId: string | null
+    ): void {
+        if (staleIndex(operation)) return;
+        if (action === 'poll' && indexFailure.value && indexFailure.value.action !== 'poll') return;
+        indexError.value = t('settings.knowledge.indexControlFailed');
+        indexFailure.value = { action, modelId, context };
+    }
+
+    // A task for another model says nothing about the active one, so it never drives the row.
+    const indexTask = computed(() =>
+        indexProgress.value.modelId === activeModel.value?.id ? indexProgress.value : null
+    );
+
     async function refresh() {
+        if (!alive) return;
+        const run = (refreshSequence += 1);
+        const poll = (indexOperation += 1);
+        const context = indexContext;
+        const modelId = activeModel.value?.id ?? null;
         loading.value = true;
         try {
             const [currentModels, currentExtension, currentCleanupBytes] = await Promise.all([
@@ -55,23 +144,37 @@
                 knowledgeExtensionSettings.status(),
                 knowledgeModelSettings.cleanupPreview(),
             ]);
+            if (stale(run)) return;
             const active = currentModels.find((model) => model.active);
             const currentIndex = active
                 ? await knowledgeModelSettings.indexStatus(active.id)
                 : null;
+            if (stale(run)) return;
             models.value = currentModels;
             extension.value = currentExtension;
             cleanupBytes.value = currentCleanupBytes;
             indexStatus.value = currentIndex;
             statusError.value = false;
             loaded.value = true;
+            void knowledgeIndexTask.refresh().then(
+                () => {
+                    if (staleIndex(poll)) return;
+                    // The read settled, so only a read's own notice can go with it.
+                    clearIndexNotice('poll');
+                },
+                (cause: unknown) => {
+                    noteIndexFailure('poll', poll, context, modelId);
+                    log.error('[KnowledgeSettings] Index poll failed:', cause);
+                }
+            );
         } catch (cause) {
+            if (stale(run)) return;
             statusError.value = true;
             indexStatus.value = null;
             cleanupBytes.value = null;
             log.error('[KnowledgeSettings] Failed to read status:', cause);
         } finally {
-            loading.value = false;
+            if (!stale(run)) loading.value = false;
         }
     }
 
@@ -81,6 +184,8 @@
         action: () => Promise<unknown>
     ) {
         if (modelActionsDisabled.value) return;
+        // This can replace the task behind an open failure, so its retry right ends here.
+        indexContext += 1;
         busyId.value = id;
         error.value = null;
         try {
@@ -92,6 +197,49 @@
             await refresh();
             busyId.value = null;
         }
+    }
+
+    // A control belongs to one phase of the active model's task, not to the row in general.
+    function controlApplies(action: 'pause' | 'resume'): boolean {
+        const phase = indexTask.value?.phase;
+        if (!phase) return false;
+        if (action === 'pause') return phase === 'building';
+        return phase === 'paused' || phase === 'failed';
+    }
+
+    async function controlIndex(action: 'pause' | 'resume') {
+        if (!alive || modelActionsDisabled.value || !controlApplies(action)) return;
+        const operation = (indexOperation += 1);
+        const context = indexContext;
+        const modelId = activeModel.value?.id ?? null;
+        indexPending.value = true;
+        try {
+            await (action === 'pause' ? knowledgeIndexTask.pause() : knowledgeIndexTask.resume());
+            if (staleIndex(operation)) return;
+            clearIndexNotice();
+        } catch (cause) {
+            noteIndexFailure(action, operation, context, modelId);
+            log.error('[KnowledgeSettings] Index control failed:', cause);
+        } finally {
+            if (alive) indexPending.value = false;
+        }
+    }
+
+    /** A still-valid failed action is worth repeating; anything else needs a fresh read. */
+    function retryIndexControl() {
+        if (!alive || modelActionsDisabled.value) return;
+        const failure = indexFailure.value;
+        if (!failure) return;
+        const action = failure.action === 'poll' ? null : failure.action;
+        const sameAction = Boolean(
+            action &&
+            failure.modelId === (activeModel.value?.id ?? null) &&
+            failure.context === indexContext &&
+            controlApplies(action)
+        );
+        clearIndexNotice();
+        if (action && sameAction) return controlIndex(action);
+        return refresh();
     }
 
     function installFailure(cause: unknown): MessageKey {
@@ -124,6 +272,8 @@
     async function rebuild() {
         const active = activeModel.value;
         if (!active || modelActionsDisabled.value) return;
+        // A rebuild discards the index the row showed, so an open control is no longer valid.
+        indexContext += 1;
         rebuilding.value = true;
         error.value = null;
         try {
@@ -138,14 +288,33 @@
         }
     }
 
+    function hostFailure(cause: unknown, fallback: MessageKey): MessageKey {
+        const code = cause instanceof Error ? cause.message : String(cause);
+        return hostRecovery[code.replace(/^knowledge_native_host_/u, '')] ?? fallback;
+    }
+
+    async function readExtensionStatus() {
+        try {
+            extension.value = await knowledgeExtensionSettings.status();
+        } catch (cause) {
+            // A failed re-read leaves the host state unknown, so the retry entry must show it.
+            statusError.value = true;
+            log.error('[KnowledgeSettings] Native host status unavailable:', cause);
+        }
+    }
+
     async function registerExtension() {
-        if (loading.value || operationPending.value || statusError.value) return;
+        if (loading.value || operationPending.value || statusError.value || !hostVerified.value) {
+            return;
+        }
         extensionBusy.value = true;
-        error.value = null;
         try {
             extension.value = await knowledgeExtensionSettings.register();
+            error.value = null;
         } catch (cause) {
-            error.value = cause instanceof Error ? cause.message : String(cause);
+            error.value = t(hostFailure(cause, 'settings.knowledge.extensionRegisterFailed'));
+            log.error('[KnowledgeSettings] Native host registration failed:', cause);
+            await readExtensionStatus();
         } finally {
             extensionBusy.value = false;
         }
@@ -154,11 +323,13 @@
     async function unregisterExtension() {
         if (loading.value || operationPending.value || statusError.value) return;
         extensionBusy.value = true;
-        error.value = null;
         try {
             extension.value = await knowledgeExtensionSettings.unregister();
+            error.value = null;
         } catch (cause) {
-            error.value = cause instanceof Error ? cause.message : String(cause);
+            error.value = t(hostFailure(cause, 'settings.knowledge.extensionUnregisterFailed'));
+            log.error('[KnowledgeSettings] Native host unregistration failed:', cause);
+            await readExtensionStatus();
         } finally {
             extensionBusy.value = false;
         }
@@ -195,16 +366,53 @@
     }
 
     const indexLabel = computed(() => {
+        const task = indexTask.value;
+        if (task?.phase === 'building') {
+            return t('settings.knowledge.indexBuilding', { done: task.done, total: task.total });
+        }
+        if (task?.phase === 'paused') {
+            return t('settings.knowledge.indexPaused', { done: task.done, total: task.total });
+        }
+        if (task?.phase === 'failed') return t('settings.knowledge.indexFailed');
+        // Only the task the owner finished for this model may report a finished index.
+        if (task?.phase === 'ready') {
+            return t('settings.knowledge.indexReady', { chunks: task.done });
+        }
+        // A file on disk without a finished task is a cache, not a verified index.
         const status = indexStatus.value;
         if (!status) return t('settings.knowledge.statusFailed');
         if (!status.present) return t('settings.knowledge.indexMissing');
-        if (status.chunks !== null) {
-            return t('settings.knowledge.indexReady', { chunks: status.chunks });
-        }
-        return t('settings.knowledge.indexPresent');
+        return status.chunks === null
+            ? t('settings.knowledge.indexPresent')
+            : t('settings.knowledge.indexUnverified', { chunks: status.chunks });
     });
 
-    onMounted(refresh);
+    const indexBuilding = computed(() => indexTask.value?.phase === 'building');
+    const indexNeedsContinue = computed(
+        () => indexTask.value?.phase === 'paused' || indexTask.value?.phase === 'failed'
+    );
+    const indexResumeLabel = computed<MessageKey>(() =>
+        indexTask.value?.phase === 'paused' ? 'settings.knowledge.resume' : 'common.retry'
+    );
+
+    let watchIndex: (() => void) | null = null;
+
+    onMounted(() => {
+        indexProgress.value = knowledgeIndexTask.progress();
+        watchIndex = knowledgeIndexTask.subscribe((progress) => {
+            if (!alive) return;
+            // An accepted notification can hide a new owner or version behind the same counts.
+            indexContext += 1;
+            indexProgress.value = progress;
+        });
+        void refresh();
+    });
+
+    onUnmounted(() => {
+        alive = false;
+        watchIndex?.();
+        watchIndex = null;
+    });
 </script>
 
 <template>
@@ -219,11 +427,17 @@
         </header>
 
         <div
-            v-if="error || statusError"
+            v-if="error || statusError || indexError"
             role="alert"
             class="flex flex-col gap-2 rounded-panel border border-border-danger bg-background-danger px-4 py-3 text-dense text-text-danger"
         >
             <span v-if="error">{{ error }}</span>
+            <div v-if="indexFailure" class="flex items-center justify-between gap-4">
+                <span>{{ indexError }}</span>
+                <Button variant="ghost" :disabled="modelActionsDisabled" @click="retryIndexControl">
+                    {{ t('common.retry') }}
+                </Button>
+            </div>
             <div v-if="statusError" class="flex items-center justify-between gap-4">
                 <span>{{ t('settings.knowledge.statusFailed') }}</span>
                 <Button variant="ghost" :disabled="loading || operationPending" @click="refresh">
@@ -321,13 +535,31 @@
                             {{ t('settings.knowledge.indexHint') }}
                         </span>
                     </div>
-                    <Button variant="outline" :disabled="modelActionsDisabled" @click="rebuild">
-                        {{
-                            rebuilding
-                                ? t('settings.knowledge.rebuilding')
-                                : t('settings.knowledge.rebuild')
-                        }}
-                    </Button>
+                    <div class="flex items-center gap-2">
+                        <Button
+                            v-if="indexBuilding"
+                            variant="ghost"
+                            :disabled="modelActionsDisabled"
+                            @click="controlIndex('pause')"
+                        >
+                            {{ t('settings.knowledge.pause') }}
+                        </Button>
+                        <Button
+                            v-else-if="indexNeedsContinue"
+                            variant="outline"
+                            :disabled="modelActionsDisabled"
+                            @click="controlIndex('resume')"
+                        >
+                            {{ t(indexResumeLabel) }}
+                        </Button>
+                        <Button variant="outline" :disabled="modelActionsDisabled" @click="rebuild">
+                            {{
+                                rebuilding
+                                    ? t('settings.knowledge.rebuilding')
+                                    : t('settings.knowledge.rebuild')
+                            }}
+                        </Button>
+                    </div>
                 </div>
             </div>
 
@@ -362,19 +594,14 @@
                         · {{ t('settings.knowledge.extensionId') }}:
                         {{ extension.extensionId }}
                     </span>
-                    <span
-                        v-if="extension?.supported && !extension.hostPath"
-                        class="text-caption text-text-danger"
-                    >
-                        {{ t('settings.knowledge.extensionHostMissing') }}
+                    <span v-if="hostRecoveryMessage" class="text-caption text-text-danger">
+                        {{ t(hostRecoveryMessage) }}
                     </span>
                 </div>
                 <div v-if="extension?.supported" class="flex items-center gap-2">
                     <Button
                         variant="outline"
-                        :disabled="
-                            loading || operationPending || statusError || !extension.hostPath
-                        "
+                        :disabled="loading || operationPending || statusError || !hostVerified"
                         @click="registerExtension"
                     >
                         {{
@@ -399,7 +626,7 @@
                     {{ t('settings.knowledge.installedCount', { count: installed }) }}
                 </span>
                 <Button
-                    v-if="hostBusy"
+                    v-if="hostBusy || hostRetry"
                     variant="ghost"
                     :disabled="loading || operationPending"
                     @click="refresh"

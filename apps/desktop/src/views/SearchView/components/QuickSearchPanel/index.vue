@@ -55,7 +55,7 @@
                 :icon-fit="isImageItem(fileSearchItem(item.result)) ? 'cover' : 'contain'"
                 :highlighted="index === highlightedIndex"
                 @click="handleResultClick(index)"
-                @contextmenu="handleContextMenu($event, index)"
+                @contextmenu="handleRowContextMenu($event, index)"
             />
         </div>
         <template v-if="!compact && results.length && !hasKnowledgeResults" #actions>
@@ -206,6 +206,7 @@
                     >
                         <Button
                             v-if="!readerExpanded"
+                            data-testid="knowledge-reader-expand"
                             variant="ghost"
                             size="sm"
                             @click="expandKnowledgePreview"
@@ -220,11 +221,57 @@
                         >
                             {{ t('search.results.reference') }}
                         </Button>
+                        <Button
+                            data-testid="knowledge-note-edit"
+                            variant="ghost"
+                            size="sm"
+                            @click="openKnowledgeNote($event.currentTarget)"
+                        >
+                            {{ t('search.results.knowledgeEditNote') }}
+                        </Button>
+                        <Button
+                            data-testid="knowledge-delete"
+                            variant="ghost"
+                            size="sm"
+                            class="text-text-danger"
+                            :title="knowledgePreview.title"
+                            :disabled="knowledgeDeleting"
+                            @click="deleteKnowledgeItem"
+                        >
+                            {{ t('common.delete') }}
+                        </Button>
                     </footer>
+                    <div
+                        v-if="knowledgeDeleteFailed"
+                        role="alert"
+                        data-testid="knowledge-delete-error"
+                        :data-knowledge-delete-target="knowledgeDeleteFailedOn"
+                        class="flex shrink-0 items-center gap-2 text-xs leading-5 text-text-danger"
+                    >
+                        <span>{{ t('search.results.knowledgeDeleteFailed') }}</span>
+                        <Button
+                            data-testid="knowledge-delete-retry"
+                            variant="ghost"
+                            size="xs"
+                            :disabled="knowledgeDeleting"
+                            @click="deleteKnowledgeItem"
+                        >
+                            {{ t('common.retry') }}
+                        </Button>
+                    </div>
                 </article>
             </motion.div>
         </template>
     </ResultPanel>
+    <KnowledgeNoteDialog
+        ref="noteDialog"
+        :open="noteOpen"
+        :target="noteTarget"
+        @saved="handleNoteSaved"
+        @unavailable="handleNoteUnavailable"
+        @reload="handleNoteReload"
+        @dismiss="closeKnowledgeNote"
+    />
 </template>
 
 <script setup lang="ts">
@@ -249,6 +296,7 @@
         ResultShortcut,
     } from '@/components/ui/result-panel';
     import { RESULT_COMPACT_ROW_HEIGHT } from '@/components/ui/result-panel/layout';
+    import { useConfirm } from '@/composables/useConfirm';
     import { t } from '@/i18n';
     import { useSettingsStore } from '@/stores/settings';
     import { formatShortcutForDisplay } from '@/utils/shortcuts';
@@ -258,6 +306,8 @@
     import { resolveAutocompleteCompletion } from '../SearchBar/utils/autocomplete';
     import { useKnowledgeReader } from './composables/useKnowledgeReader';
     import { useQuickSearchLogic } from './composables/useQuickSearchLogic';
+    import { beginKnowledgeConfirm } from './knowledgeKeyboard';
+    import KnowledgeNoteDialog from './KnowledgeNoteDialog.vue';
 
     defineOptions({
         name: 'QuickSearchPanel',
@@ -319,7 +369,8 @@
         viewportHeight,
         viewportPadding,
         gridStyle,
-        moveSelection,
+        moveSelection: moveResultSelection,
+        dropRefreshCarry,
         iconMap,
         imagePreviewMap,
         isImageItem,
@@ -328,9 +379,9 @@
         isContextMenuOpen,
         getNameSegments,
         handleItemClick,
-        handleContextMenu,
-        openContextMenuForItem,
-        openContextMenuForHighlightedItem,
+        handleContextMenu: openFileContextMenu,
+        openContextMenuForItem: openFileContextMenuForItem,
+        openContextMenuForHighlightedItem: openFileContextMenuForHighlightedItem,
         open: openPanel,
         close: closePanel,
         settleInteraction,
@@ -338,6 +389,8 @@
         getReferenceCandidate,
         openHighlightedItem: openHighlightedResult,
         triggerSearch,
+        refreshResults,
+        carryRefreshSelection,
         goToPage,
         goToNextPage,
         goToPreviousPage,
@@ -376,6 +429,11 @@
         expand: expandKnowledgePreview,
         close: closeKnowledgePreview,
         retry: retryKnowledgeRead,
+        applyNote: applyKnowledgeNote,
+        requestRestore: requestKnowledgeRestore,
+        applyRestore: applyKnowledgeRestore,
+        cancelRestore: cancelKnowledgeRestore,
+        forget: forgetKnowledgeRead,
         reference: referenceKnowledgePreview,
         openSource: openKnowledgeSource,
     } = useKnowledgeReader({
@@ -389,6 +447,188 @@
         reference: (item) => emit('knowledgeReference', item),
         contentResize: () => emit('contentResize'),
     });
+
+    function moveSelection(direction: 'up' | 'down' | 'left' | 'right') {
+        const moved = moveResultSelection(direction);
+        // A row the user reached by hand ends whatever claim the last write had on the reader.
+        if (moved) cancelKnowledgeRestore();
+        return moved;
+    }
+
+    function collapseToDefault() {
+        quickSearchLogic.collapseToDefault();
+        // A collapsed panel has no target left for a late batch to select or reopen.
+        dropRefreshCarry();
+        cancelKnowledgeRestore();
+    }
+
+    // Closing, disabling or handing the surface over is the user leaving the reply for good.
+    watch(
+        [() => props.open, () => props.enabled, () => props.handoff],
+        () => cancelKnowledgeRestore(),
+        { flush: 'sync' }
+    );
+
+    const noteDialog = ref<InstanceType<typeof KnowledgeNoteDialog>>();
+    const noteOpen = ref(false);
+    const noteTarget = ref<{ itemId: string; note: string; expectedNote: string | null } | null>(
+        null
+    );
+    const knowledgeDeleting = ref(false);
+    const knowledgeDeleteFailedOn = ref<string | null>(null);
+    // A failure belongs to the reply it happened on; another row must not show or retry it.
+    const knowledgeDeleteFailed = computed(
+        () =>
+            !!knowledgeDeleteFailedOn.value &&
+            knowledgePreview.value?.id === knowledgeDeleteFailedOn.value
+    );
+    let noteReturnFocus: HTMLElement | null = null;
+    // The note editor's own answer receipts, unrelated to any delete in flight.
+    let noteSessionEpoch = 0;
+    // A delete owns its identity: it is neither cancelled by an editor close nor by a later row.
+    let deleteSeq = 0;
+    let deletePending: number | null = null;
+    let deleteAlive = true;
+    // Every visit to a row is one consent, so leaving and returning cannot reuse it.
+    const selectionVisit = ref({ id: '', visit: 0 });
+    let selectionVisits = 0;
+    const { confirm: confirmKnowledgeDelete } = useConfirm();
+
+    watch(
+        selectedKnowledge,
+        (match) => {
+            selectionVisits += 1;
+            selectionVisit.value = { id: match?.result.id ?? '', visit: selectionVisits };
+        },
+        { immediate: true, flush: 'sync' }
+    );
+
+    // An abandoned panel is not a target for a late storage answer.
+    onBeforeUnmount(() => {
+        noteSessionEpoch += 1;
+        deleteAlive = false;
+    });
+
+    function releaseDelete(op: number) {
+        if (deletePending !== op) return;
+        deletePending = null;
+        if (deleteAlive) knowledgeDeleting.value = false;
+    }
+
+    function stillConsented(consent: { id: string; query: string; visit: number }) {
+        return (
+            deleteAlive &&
+            props.open &&
+            props.enabled &&
+            props.searchQuery === consent.query &&
+            selectionVisit.value.visit === consent.visit &&
+            knowledgePreview.value?.id === consent.id
+        );
+    }
+
+    function restoreNoteFocus() {
+        const target = noteReturnFocus?.isConnected ? noteReturnFocus : knowledgeReader.value;
+        target?.focus({ preventScroll: true });
+        noteReturnFocus = null;
+    }
+
+    function openKnowledgeNote(returnTarget?: EventTarget | null) {
+        const item = knowledgePreview.value;
+        if (!item) return;
+        const active =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const focused = active?.closest('[data-search-knowledge-reader]') ? active : null;
+        const clicked =
+            returnTarget instanceof HTMLElement && returnTarget.isConnected ? returnTarget : null;
+        noteReturnFocus = focused ?? clicked;
+        noteTarget.value = {
+            itemId: item.id,
+            note: item.note ?? '',
+            expectedNote: item.note,
+        };
+        noteOpen.value = true;
+    }
+
+    function closeKnowledgeNote() {
+        noteSessionEpoch += 1;
+        noteOpen.value = false;
+        noteTarget.value = null;
+        restoreNoteFocus();
+    }
+
+    async function handleNoteSaved(item: KnowledgeReadResult) {
+        applyKnowledgeNote(item);
+        closeKnowledgeNote();
+        // This write holds its own receipt, so a later round can neither spend it nor be spent by it.
+        const restore = requestKnowledgeRestore(item.id);
+        await refreshResults();
+        applyKnowledgeRestore(restore);
+    }
+
+    async function handleNoteUnavailable(id: string) {
+        forgetKnowledgeRead(id);
+        await refreshResults();
+    }
+
+    async function handleNoteReload(input: { id: string; request: string }) {
+        const epoch = noteSessionEpoch;
+        let stored: KnowledgeReadResult | null;
+        try {
+            stored = await searchApi.readKnowledge(input.id);
+        } catch {
+            if (epoch === noteSessionEpoch) noteDialog.value?.reloadFailed(input.request);
+            return;
+        }
+        if (epoch !== noteSessionEpoch) return;
+        if (stored) applyKnowledgeNote(stored);
+        noteDialog.value?.rearm(
+            stored
+                ? { itemId: input.id, note: stored.note ?? '', expectedNote: stored.note }
+                : null,
+            input.request
+        );
+    }
+
+    async function deleteKnowledgeItem() {
+        const item = knowledgePreview.value;
+        if (!item || knowledgeDeleting.value) return;
+        const id = item.id;
+        const consent = { id, query: props.searchQuery, visit: selectionVisit.value.visit };
+        const op = ++deleteSeq;
+        deletePending = op;
+        knowledgeDeleting.value = true;
+        const label = item.title.trim() || item.openUrl;
+        const endKnowledgeConfirm = beginKnowledgeConfirm();
+        let agreed: boolean;
+        try {
+            agreed = await confirmKnowledgeDelete({
+                title: t('search.results.knowledgeDeleteTitle'),
+                // The frozen target is named in the confirm: "this one", not the row open now.
+                message: `${label}\n${t('search.results.knowledgeDeleteConfirm')}`,
+                confirmText: t('common.delete'),
+                cancelText: t('common.cancel'),
+                type: 'danger',
+            });
+        } finally {
+            endKnowledgeConfirm();
+        }
+        // Leaving the row and coming back is another visit, so the old agreement is spent.
+        if (!agreed || !stillConsented(consent)) {
+            releaseDelete(op);
+            return;
+        }
+        try {
+            await searchApi.removeKnowledge(id);
+            if (knowledgeDeleteFailedOn.value === id) knowledgeDeleteFailedOn.value = null;
+            forgetKnowledgeRead(id);
+            // The storage changed, so the cached answer goes; the row the user reached stays.
+            if (deleteAlive) await refreshResults();
+        } catch {
+            if (deleteAlive) knowledgeDeleteFailedOn.value = id;
+        } finally {
+            releaseDelete(op);
+        }
+    }
 
     const knowledgePreviewBody = computed(() =>
         knowledgeMatchParts(knowledgePreview.value?.body ?? null, knowledgePreview.value?.match)
@@ -456,14 +696,32 @@
     function handleResultClick(index: number) {
         if (searchState.value !== 'ready') return;
         if (results.value[index]?.result.kind === 'knowledge') {
+            if (highlightedIndex.value !== index) cancelKnowledgeRestore();
             highlightedIndex.value = index;
+            carryRefreshSelection();
             return;
         }
         if (props.referenceMode) {
             if (getReferenceCandidate(index)) emit('reference', index);
             return;
         }
+        const before = highlightedIndex.value;
         void handleItemClick(index);
+        // A click that moved the row is a reading decision, so the write loses its reopen claim.
+        if (highlightedIndex.value !== before) cancelKnowledgeRestore();
+    }
+
+    function handleRowContextMenu(event: MouseEvent, index: number) {
+        // A menu the user really opened on a file row is a choice, even on the row already lit.
+        if (openFileContextMenu(event, index)) cancelKnowledgeRestore();
+    }
+
+    function openContextMenuForItem(index: number) {
+        if (openFileContextMenuForItem(index)) cancelKnowledgeRestore();
+    }
+
+    function openContextMenuForHighlightedItem() {
+        if (openFileContextMenuForHighlightedItem()) cancelKnowledgeRestore();
     }
 
     function assignScrollRef(element: HTMLElement | null) {
@@ -578,10 +836,16 @@
         return shortcut ? formatShortcutForDisplay(shortcut).split('+') : [];
     });
 
+    /** A close through this handle may land before the parent prop, so the claim goes first. */
+    function closeFromHost() {
+        cancelKnowledgeRestore();
+        closePanel();
+    }
+
     defineExpose({
         getContentHeight: () => panel.value?.getContentHeight() ?? 0,
         open: openPanel,
-        close: closePanel,
+        close: closeFromHost,
         settleInteraction,
         moveSelection,
         getHighlightedItem,
@@ -594,7 +858,7 @@
         openContextMenuForItem,
         openContextMenuForHighlightedItem,
         toggleViewMode,
-        collapseToDefault: quickSearchLogic.collapseToDefault,
+        collapseToDefault,
         isContextMenuOpen,
         closeContextMenu: quickSearchLogic.closeContextMenu,
     });

@@ -25,7 +25,10 @@ import { useAskUserStore } from '@/stores/askUser';
 import { matchShortcut, normalizeLocalShortcutString } from '@/utils/shortcuts';
 
 import { createEmptyModelOverride } from '../components/SearchBar/types';
-import { knowledgeKeyboardOwner } from '../components/QuickSearchPanel/knowledgeKeyboard';
+import {
+    knowledgeKeyboardOwner,
+    knowledgeModalOpen,
+} from '../components/QuickSearchPanel/knowledgeKeyboard';
 import type {
     PendingRequest,
     SearchCursorContext,
@@ -1171,6 +1174,11 @@ export function createSearchKeydownHandler(
             return true;
         }
 
+        // A host accelerator is still an accelerator while a knowledge modal owns the window.
+        if (knowledgeModalOpen()) {
+            return true;
+        }
+
         return controller.isQuickSearchContextMenuOpen();
     }
 
@@ -1192,6 +1200,11 @@ export function createSearchKeydownHandler(
 
         // AskUserPanel 接管所有键盘——面板自己在 window 上挂了 capture listener
         if (askUserStore.current) {
+            return;
+        }
+
+        // 知识库真实弹窗位于前景：后台冒出的审批/overlay 不得接管它的按键。
+        if (knowledgeModalOpen()) {
             return;
         }
 

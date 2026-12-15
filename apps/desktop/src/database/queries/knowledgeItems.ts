@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 
 import { type DatabaseExecutor, db } from '../index';
 import { type KnowledgeItem, knowledgeItems, type NewKnowledgeItem } from '../schema';
@@ -125,6 +125,26 @@ export async function deleteKnowledgeItem(
         .returning({ id: knowledgeItems.id })
         .all();
     return removed.length > 0;
+}
+
+// One UPDATE keeps two editors from overwriting each other; a moved note updates no row.
+export async function updateKnowledgeItemNote(
+    id: string,
+    note: string | null,
+    expectedNote: string | null,
+    database: DatabaseExecutor = db
+): Promise<KnowledgeItem | undefined> {
+    const unchanged =
+        expectedNote === null
+            ? isNull(knowledgeItems.note)
+            : eq(knowledgeItems.note, expectedNote);
+
+    return database
+        .update(knowledgeItems)
+        .set({ note, updated_at: sql`(datetime('now'))` })
+        .where(and(eq(knowledgeItems.id, id), unchanged))
+        .returning()
+        .get();
 }
 
 /**
