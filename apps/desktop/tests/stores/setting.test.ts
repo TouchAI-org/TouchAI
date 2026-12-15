@@ -10,6 +10,7 @@ import {
     getGeneralSettingDefinition,
     getGeneralSettingEventValue,
     serializeGeneralSetting,
+    SettingsErrorCode,
 } from '@/app/api/settings/preferences';
 import { createGeneralSettingsComputedRefs } from '@/stores/settingBindings';
 
@@ -39,21 +40,36 @@ describe('given ordinary preferences have public normalization and projection co
         }
     );
 
-    it('user cannot save a new conversation font size and keeps the last saved size in both windows', async () => {
+    it('user sees both windows roll back a failed font size save and can retry successfully', async () => {
+        let rejectSave = true;
         fixture = await createSettingsPanelFixture({
             values: { conversation_font_size: '17' },
             query: {
                 beforeQuery({ sql, params }) {
-                    if (sql.startsWith('insert') && params[0] === 'conversation_font_size') {
+                    if (
+                        rejectSave &&
+                        sql.startsWith('insert') &&
+                        params[0] === 'conversation_font_size'
+                    ) {
                         throw new Error('Storage unavailable');
                     }
                 },
             },
         });
-        await expect(fixture.preferences.updateConversationFontSize(21)).rejects.toThrow();
+        await expect(fixture.preferences.updateConversationFontSize(21)).rejects.toMatchObject({
+            code: SettingsErrorCode.PersistenceFailed,
+        });
         expect(fixture.saved('conversation_font_size')).toBe('17');
         expect(fixture.preferences.conversationFontSize).toBe(17);
+        expect(fixture.client.settings.getSnapshot().conversationFontSize).toBe(17);
         expect(fixture.window.settings.getSnapshot().conversationFontSize).toBe(17);
+
+        rejectSave = false;
+        await fixture.preferences.updateConversationFontSize(21);
+        expect(fixture.saved('conversation_font_size')).toBe('21');
+        expect(fixture.preferences.conversationFontSize).toBe(21);
+        expect(fixture.client.settings.getSnapshot().conversationFontSize).toBe(21);
+        expect(fixture.window.settings.getSnapshot().conversationFontSize).toBe(21);
     });
 
     it.each([
