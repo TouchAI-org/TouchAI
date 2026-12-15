@@ -27,6 +27,7 @@
         width?: number;
         short?: boolean;
         waiting?: boolean;
+        initialReply?: string;
         privacy?: boolean;
         tooltipFixtures?: boolean;
         previousTurns?: number;
@@ -141,7 +142,7 @@
         },
     ];
     const noop = async () => {};
-    const firstReply = ref('');
+    const firstReply = ref(props.initialReply ?? '');
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
     const replyStage = ref<'idle' | 'working' | 'resuming' | 'answering' | 'finished'>('idle');
     const resumedWork = ref(false);

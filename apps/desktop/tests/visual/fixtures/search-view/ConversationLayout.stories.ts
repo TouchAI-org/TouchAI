@@ -20,12 +20,13 @@ export const FontSize: StoryObj<typeof meta> = {
     render: () => ({
         components: { ConversationLayout },
         setup() {
+            const reply = 'Reading example\n\n```ts\n' + 'console.log(42);\n'.repeat(400);
             function resize(size: number) {
                 useSettingsStore().settings.conversationFontSize = size;
             }
-            return { resize };
+            return { reply, resize };
         },
-        template: `<ConversationLayout short /><button v-for="size in [12, 15, 24]" :key="size" @click="resize(size)">{{ size }} px</button>`,
+        template: `<ConversationLayout waiting :initial-reply="reply" /><button v-for="size in [12, 15, 24]" :key="size" @click="resize(size)">{{ size }} px</button>`,
     }),
 };
 export const Privacy: StoryObj<typeof meta> = { args: { privacy: true } };

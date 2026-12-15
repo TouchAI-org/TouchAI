@@ -13,6 +13,7 @@
             var(--text-dense),
             calc(var(--text-reading) - var(--stroke-css-pixel))
         );
+        --touchai-code-line-height: calc(var(--touchai-markdown-secondary-size) * 19 / 14);
         --touchai-markdown-body-leading: 1.85;
         --touchai-flow-paragraph-y: 1.08rem;
         --touchai-flow-blockquote-y: 1.12rem;
@@ -123,11 +124,16 @@
         overflow: visible !important;
     }
 
-    .touchai-markdown .code-block-content pre,
-    .touchai-markdown .code-pre-fallback {
+    .touchai-markdown .code-block-content pre {
         margin: 0;
         font-size: var(--touchai-markdown-secondary-size);
         line-height: 1.65;
+    }
+
+    .touchai-markdown .code-pre-fallback {
+        margin: 0;
+        font-size: var(--touchai-markdown-secondary-size) !important;
+        line-height: var(--touchai-code-line-height) !important;
     }
 
     .touchai-markdown .code-action-btn {
@@ -145,7 +151,7 @@
         /* markstream updates the parent style attribute during surface handoff. */
         --diffs-font-family: var(--font-mono);
         --diffs-font-size: var(--touchai-markdown-secondary-size);
-        --diffs-line-height: calc(var(--touchai-markdown-secondary-size) * 19 / 14);
+        --diffs-line-height: var(--touchai-code-line-height);
         --diffs-bg: var(--touchai-code-body-bg);
         --diffs-bg-context: var(--touchai-code-body-bg);
         --diffs-bg-context-gutter: var(--touchai-code-body-bg);
