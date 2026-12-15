@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { clean, formatTime, parseSeconds, requireTitle } from './capture.js';
+import { clean, formatTime, requireTitle, resolveSelection } from './capture.js';
 import { CaptureError } from './protocol.js';
 
 /** Normalize every watch, Shorts, live and short-link form to one video identity. */
@@ -22,36 +22,28 @@ export function locateYouTube(url) {
         videoId = match?.[1] ?? null;
     }
     if (!videoId || !/^[\w-]{6,32}$/u.test(videoId)) return null;
-    const startSeconds =
-        parseSeconds(parsed.searchParams.get('t')) ||
-        parseSeconds(parsed.searchParams.get('start'));
-    return { videoId, startSeconds };
+    return { videoId };
 }
 
-function watchUrl(videoId, startSeconds = 0) {
+function watchUrl(videoId, atSecond = null) {
     const base = `https://www.youtube.com/watch?v=${videoId}`;
-    return startSeconds > 0 ? `${base}&t=${Math.trunc(startSeconds)}s` : base;
+    return atSecond === null ? base : `${base}&t=${atSecond}s`;
 }
 
 /**
- * The toolbar saves the video; a current/share time saves a separate time note. Comments,
- * queues, likes and an open Save dialog are never treated as a saved video.
+ * The toolbar saves the whole video however the address is shared; only a moment note reads
+ * the player. Comments, queues, likes and an open Save dialog are never a saved video.
  */
 export function captureYouTube(snapshot, selectionText = '', options = {}) {
     const location = locateYouTube(snapshot?.url);
     if (!location) throw new CaptureError('unsupported-page');
-    if (clean(selectionText || snapshot?.selectionText)) {
+    if (resolveSelection(selectionText, snapshot, options.intent ?? null)) {
         // A comment or description selection is not an authorised subtitle or a time note.
         throw new CaptureError('unsupported-selection');
     }
 
     const videoTitle = requireTitle(snapshot?.title);
     const author = clean(snapshot?.author, 200) || null;
-    const playerSeconds = Number(snapshot?.timeSeconds ?? 0);
-    const timeSeconds =
-        options.time && Number.isFinite(playerSeconds) && playerSeconds > 0
-            ? Math.trunc(playerSeconds)
-            : location.startSeconds;
     const description = clean(snapshot?.body);
     const base = {
         site_instance: 'youtube.com',
@@ -60,9 +52,33 @@ export function captureYouTube(snapshot, selectionText = '', options = {}) {
         body_origin: description ? '视频说明' : null,
         content_hash: null,
         note: null,
+        open_precision: 'exact',
     };
 
-    if (timeSeconds > 0) {
+    if (options.intent === 'parent') {
+        return {
+            ...base,
+            target_key: 'video/whole',
+            title: videoTitle,
+            body: description || null,
+            coverage: description ? 'full' : 'pointer',
+            open_url: watchUrl(location.videoId),
+            selector_kind: 'video',
+            selector_value: null,
+        };
+    }
+
+    if (options.intent === 'time') {
+        // An ad, a live stream or a missing player reports no position; 0 is still a moment.
+        const playerSeconds = snapshot?.timeSeconds;
+        if (
+            typeof playerSeconds !== 'number' ||
+            !Number.isFinite(playerSeconds) ||
+            playerSeconds < 0
+        ) {
+            throw new CaptureError('unsupported-selection');
+        }
+        const timeSeconds = Math.trunc(playerSeconds);
         return {
             ...base,
             target_key: `time:${timeSeconds}/whole`,
@@ -70,33 +86,20 @@ export function captureYouTube(snapshot, selectionText = '', options = {}) {
             body: null,
             coverage: 'pointer',
             open_url: watchUrl(location.videoId, timeSeconds),
-            open_precision: 'exact',
             selector_kind: 'time',
             selector_value: String(timeSeconds),
         };
     }
 
-    return {
-        ...base,
-        target_key: 'video/whole',
-        title: videoTitle,
-        body: description || null,
-        coverage: description ? 'full' : 'pointer',
-        open_url: watchUrl(location.videoId),
-        open_precision: 'exact',
-        selector_kind: 'video',
-        selector_value: null,
-    };
+    throw new CaptureError('unsupported-selection');
 }
 
 /**
  * Injected into the page. Reads only the visible title, channel, description and the
  * current player time; it never reads media streams, captions or private player objects.
+ * YouTube saves no passage, so the page selection is not part of a capture at all.
  */
 export function readYouTubePage() {
-    const selection = window.getSelection();
-    const selectionText =
-        selection && !selection.isCollapsed ? selection.toString().trim().slice(0, 20_000) : '';
     const title =
         document.querySelector('ytd-watch-metadata h1')?.textContent?.trim() ||
         document.querySelector('ytd-video-primary-info-renderer h1')?.textContent?.trim() ||
@@ -109,17 +112,22 @@ export function readYouTubePage() {
         document.querySelector('#description')?.innerText ??
         '';
     const player = document.querySelector('#movie_player');
-    const video = player?.querySelector('video') ?? document.querySelector('video');
+    // Only the player's own video is the addressed clock; a missing position is never zero.
+    const video = player?.querySelector('video') ?? null;
+    const seconds = video?.currentTime;
     const blocked =
-        Boolean(player?.classList.contains('ad-showing')) ||
+        video === null ||
+        player.classList.contains('ad-showing') ||
         Boolean(document.querySelector('.ytp-live-badge:not([hidden])')) ||
-        !Number.isFinite(video?.duration);
+        typeof seconds !== 'number' ||
+        !Number.isFinite(seconds) ||
+        seconds < 0 ||
+        !Number.isFinite(video.duration);
     return {
         url: location.href,
         title,
         author,
         body: body.trim(),
-        selectionText,
-        timeSeconds: blocked ? null : Number(video?.currentTime ?? 0),
+        timeSeconds: blocked ? null : seconds,
     };
 }

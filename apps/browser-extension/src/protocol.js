@@ -67,6 +67,18 @@ export function feedbackFor(code) {
             return { tone: 'warn', text: '此页面不支持保存' };
         case 'unsupported-selection':
             return { tone: 'warn', text: '这段内容不能这样保存' };
+        case 'no-reply-target':
+            return { tone: 'warn', text: '请在回复上重新右键' };
+        case 'target-stale':
+            return { tone: 'warn', text: '这条回复已经变了，请重新右键' };
+        case 'reply-has-selection':
+            return { tone: 'warn', text: '请先取消选中，再右键这条回复' };
+        case 'unsupported-frame':
+            return { tone: 'warn', text: '请在这个页面本身右键这条回复' };
+        case 'not-authorized':
+            return { tone: 'warn', text: '请先在设置里授权这个站点，再重新右键' };
+        case 'body-too-large':
+            return { tone: 'warn', text: '这条回复太长，未保存' };
         case 'missing-title':
         case 'missing-body':
             return { tone: 'warn', text: '没有可保存的正文' };
