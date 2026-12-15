@@ -3,7 +3,7 @@ import { interceptTauriInvoke } from '@tests/utils/tauri';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { knowledgeIndexTask } from '@/app/api/settings/knowledge';
+import { knowledgeIndexTask } from '@/app/bootstrap/knowledgeIndex';
 import { hostKnowledgeIndex } from '@/app/composition/knowledgeIndex';
 import { log } from '@/platform/diagnostics';
 

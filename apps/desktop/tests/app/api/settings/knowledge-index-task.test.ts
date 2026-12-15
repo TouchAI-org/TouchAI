@@ -3,13 +3,13 @@ import { getTauriInvokeCalls, interceptTauriInvoke } from '@tests/utils/tauri';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { knowledgeIndexTask } from '@/app/api/settings/knowledge';
 import {
     AppEvent,
     type KnowledgeIndexControlAction,
     type KnowledgeIndexProgress,
     type KnowledgeIndexState,
 } from '@/app/api/windows/eventContracts';
+import { knowledgeIndexTask } from '@/app/bootstrap/knowledgeIndex';
 import { knowledgeIndexProgress } from '@/modules/knowledge/public';
 
 const idle: KnowledgeIndexProgress = { phase: 'idle', modelId: null, done: 0, total: 0 };
@@ -915,7 +915,7 @@ describe('given a fresh module instance replaces the settings window script', ()
         const oldRequestId = owner.requestId();
 
         vi.resetModules();
-        const { knowledgeIndexTask: after } = await import('@/app/api/settings/knowledge');
+        const { knowledgeIndexTask: after } = await import('@/app/bootstrap/knowledgeIndex');
         expect(after).not.toBe(before);
         const reopen = after.subscribe(() => undefined);
         const retry = after.pause();

@@ -16,6 +16,7 @@ import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
 import { startupNoticesApiKey } from '@/app/api/search/startup';
 import { dataManagementApiKey } from '@/app/api/settings/dataManagement';
+import { knowledgeIndexTaskKey } from '@/app/api/settings/knowledge';
 import { settingsApiKey } from '@/app/api/settings/preferences';
 import { storageApiKey } from '@/app/api/settings/storage';
 import { toolSettingsApiKey } from '@/app/api/settings/tools';
@@ -45,6 +46,7 @@ import router from '@/router';
 import { useSettingsStore } from '@/stores/settings';
 import { closestAnchor, selectionIntersectsElement } from '@/utils/externalLinks';
 
+import { knowledgeIndexTask } from './knowledgeIndex';
 import { initializeWindowPresentation } from './windowPresentation';
 
 const runUsageMaintenance = async (retentionDays = 0): Promise<void> => {
@@ -314,8 +316,10 @@ export async function initializeApp() {
     }
 
     void initializeFontLoader();
+    const settingsWindow = isSettingsWindow();
+    if (settingsWindow) app.provide(knowledgeIndexTaskKey, knowledgeIndexTask);
 
-    if (isSettingsWindow()) {
+    if (settingsWindow) {
         // Settings is a bounded client: paint the shell before the preference handshake so
         // opening it never waits on the main window's settings owner.
         app.mount('#app');

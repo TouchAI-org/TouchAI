@@ -7,10 +7,12 @@ import type {
     KnowledgeIndexProgress,
     KnowledgeModelStatus,
 } from '@/app/api/settings/knowledge';
+import { knowledgeIndexTaskKey } from '@/app/api/settings/knowledge';
 import type {
     KnowledgeIndexControlEvent,
     KnowledgeIndexState,
 } from '@/app/api/windows/eventContracts';
+import { knowledgeIndexTask } from '@/app/bootstrap/knowledgeIndex';
 import { setLocale } from '@/i18n';
 import { knowledgeIndexProgress } from '@/modules/knowledge/public';
 import KnowledgeBaseSection from '@/views/SettingsView/components/KnowledgeBase/index.vue';
@@ -90,10 +92,18 @@ let models: KnowledgeModelStatus[] = [
     },
 ];
 
-async function open() {
-    wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
-    await flushPromises();
+function mountSettings() {
+    wrapper = mount(KnowledgeBaseSection, {
+        attachTo: document.body,
+        global: { provide: { [knowledgeIndexTaskKey as symbol]: knowledgeIndexTask } },
+    });
     return wrapper;
+}
+
+async function open() {
+    const section = mountSettings();
+    await flushPromises();
+    return section;
 }
 
 function button(label: string) {
@@ -912,7 +922,7 @@ describe('given the user manages semantic search models', () => {
     it('user keeps the on-disk index state while no window answers the index request', async () => {
         models = models.map((model) => ({ ...model, active: model.id === 'harrier-0.6b' }));
         releaseIndexOwner();
-        wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+        mountSettings();
         vi.useFakeTimers();
         try {
             await vi.advanceTimersByTimeAsync(5_000);
@@ -938,7 +948,7 @@ describe('given the user manages semantic search models', () => {
     it('user retries the index request nobody answered and the retry clears its error', async () => {
         models = models.map((model) => ({ ...model, active: model.id === 'harrier-0.6b' }));
         releaseIndexOwner();
-        wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+        mountSettings();
         vi.useFakeTimers();
         try {
             await vi.advanceTimersByTimeAsync(5_000);
@@ -962,11 +972,11 @@ describe('given the user manages semantic search models', () => {
     it('user leaves the row while the status is still loading then no orphan poll is started', async () => {
         const status = Promise.withResolvers<typeof models>();
         mockTauriCommand('knowledge_model_status', () => status.promise);
-        wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+        const section = mountSettings();
         await flushPromises();
         expect(sentControls()).toBe(0);
 
-        wrapper.unmount();
+        section.unmount();
         wrapper = undefined;
         status.resolve(models.map((model) => ({ ...model })));
         await flushPromises();
@@ -1127,7 +1137,7 @@ describe('given the user manages semantic search models', () => {
             const owner = await serveIndex();
             mockTauriCommand('knowledge_model_status', () => status.promise);
             try {
-                wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+                mountSettings();
                 await flushPromises();
                 // The opening poll waits for the model list it is read together with.
                 expect(sentControls()).toBe(0);
@@ -1157,7 +1167,7 @@ describe('given the user manages semantic search models', () => {
             const control = Promise.withResolvers<KnowledgeModelStatus[]>();
             mockTauriCommand('knowledge_model_status', () => control.promise);
             releaseIndexOwner();
-            wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+            mountSettings();
             vi.useFakeTimers();
             control.resolve(structuredClone(models));
             await vi.advanceTimersByTimeAsync(5_000);
@@ -1183,7 +1193,7 @@ describe('given the user manages semantic search models', () => {
             const owner = await queueIndexControls(actions, (action) =>
                 action === 'pause' ? ownerTask('paused', 'harrier-0.6b', 1) : null
             );
-            wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+            const section = mountSettings();
             await flushPromises();
             expect(wrapper!.text()).toContain('1 / 2 段 · 建立中');
 
@@ -1193,7 +1203,7 @@ describe('given the user manages semantic search models', () => {
             expect(actions).toEqual(['poll', 'pause']);
             expect(sentControls()).toBe(2);
 
-            wrapper.unmount();
+            section.unmount();
             wrapper = undefined;
             await owner.deliver();
             await pushIndex(ownerTask('paused', 'harrier-0.6b', 1));
@@ -1267,7 +1277,7 @@ describe('given the user manages semantic search models', () => {
             );
             vi.useFakeTimers();
             try {
-                wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+                mountSettings();
                 await vi.advanceTimersByTimeAsync(0);
                 await button('暂停')!.trigger('click');
                 await vi.advanceTimersByTimeAsync(0);
@@ -1301,7 +1311,7 @@ describe('given the user manages semantic search models', () => {
             const owner = await recordControls(actions);
             vi.useFakeTimers();
             try {
-                wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+                mountSettings();
                 await vi.advanceTimersByTimeAsync(0);
                 await button('暂停')!.trigger('click');
                 await vi.advanceTimersByTimeAsync(5_000);
@@ -1330,7 +1340,7 @@ describe('given the user manages semantic search models', () => {
             const serving = await serveIndex(undefined, actions);
             vi.useFakeTimers();
             try {
-                wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+                mountSettings();
                 await vi.advanceTimersByTimeAsync(0);
                 expect(wrapper!.text()).toContain('1 / 2 段 · 建立中');
 
@@ -1501,7 +1511,7 @@ describe('given the user manages semantic search models', () => {
             const owner = await recordControls(actions);
             vi.useFakeTimers();
             try {
-                wrapper = mount(KnowledgeBaseSection, { attachTo: document.body });
+                mountSettings();
                 await vi.advanceTimersByTimeAsync(0);
                 await rowButton('暂停')!.trigger('click');
                 await vi.advanceTimersByTimeAsync(2_000);
