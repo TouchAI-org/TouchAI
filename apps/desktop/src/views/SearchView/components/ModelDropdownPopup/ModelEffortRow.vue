@@ -41,6 +41,9 @@
         return 'default';
     });
     const shortcutLabel = computed(() => formatShortcutForDisplay(props.shortcut));
+    const favoriteLabel = computed(() =>
+        t('popup.modelDropdown.favorite', { model: props.model.name })
+    );
     const levelLabel = computed(() =>
         props.level ? t(`popup.modelDropdown.level.${props.level}`) : ''
     );
@@ -207,7 +210,9 @@
                 variant="quiet"
                 size="icon-sm"
                 class="pointer-events-none shrink-0 opacity-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 group-has-focus-visible/effort:opacity-100 disabled:opacity-0"
-                :aria-label="t('popup.modelDropdown.favorite', { model: model.name })"
+                :aria-label="favoriteLabel"
+                :title="`${favoriteLabel} (${formatShortcutForDisplay('Space')})`"
+                aria-keyshortcuts="Space"
                 :aria-pressed="favorite"
                 :data-favorite-model="model.id"
                 :tabindex="highlighted ? 0 : -1"

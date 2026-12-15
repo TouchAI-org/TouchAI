@@ -142,7 +142,6 @@
     const actionModifier = isMac ? 'Ctrl' : 'Alt';
     const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
     const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
-    const controlShortcuts = computed(() => ['F6', 'Shift+F6'].filter(availableShortcut));
     const rows = computed(() =>
         models.value.map((model, index) => ({
             model,
@@ -291,20 +290,33 @@
         else searchInputRef.value?.focus();
     }
 
-    function cycleControl(backward: boolean) {
-        const picker = pickerRef.value;
-        if (!picker) return;
-        const controls = [
-            ...picker.querySelectorAll<HTMLElement>('input, button, [tabindex="0"]'),
-        ].filter((control) => control.tabIndex >= 0 && !control.matches(':disabled'));
-        const current = controls.findIndex((control) => control === document.activeElement);
-        controls[cycleIndex(current, controls.length, backward)]?.focus();
+    function headerActions() {
+        return [
+            ...(pickerRef.value?.querySelectorAll<HTMLButtonElement>('header button:enabled') ??
+                []),
+        ];
+    }
+
+    function handleActionNavigation(event: KeyboardEvent, action: HTMLButtonElement) {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'ArrowDown') {
+            if (highlightedModel.value) void scrollToHighlighted(true);
+            else searchInputRef.value?.focus();
+            return;
+        }
+        const actions = headerActions();
+        const index = actions.indexOf(action) + (event.key === 'ArrowRight' ? 1 : -1);
+        if (index < 0) searchInputRef.value?.focus();
+        else actions[index]?.focus();
     }
 
     function handleProviderNavigation(event: KeyboardEvent) {
-        const nav = providerNavRef.value;
-        if (!nav) return;
-        const buttons = [...nav.querySelectorAll<HTMLButtonElement>('[data-provider-index]')];
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing)
+            return;
+        const nav = event.currentTarget as HTMLElement;
+        const buttons = [...nav.querySelectorAll<HTMLButtonElement>('button:enabled')];
         const active = buttons.indexOf(event.target as HTMLButtonElement);
         if (active < 0) return;
         if (event.key === 'ArrowRight') {
@@ -325,7 +337,7 @@
         if (index === active) return;
         event.preventDefault();
         const button = buttons[index]!;
-        button.click();
+        if (button.hasAttribute('data-provider-index')) button.click();
         button.focus();
         navigationMode.value = 'keyboard';
     }
@@ -385,6 +397,17 @@
             handleKeyDown(event);
             return;
         }
+        if (
+            event.target instanceof HTMLButtonElement &&
+            event.target.matches('[data-speed-toggle], [data-permission-mode-trigger]') &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.altKey &&
+            !event.shiftKey
+        ) {
+            handleActionNavigation(event, event.target);
+            return;
+        }
         if (!event.target.closest('[role="slider"]')) return;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.stopPropagation();
@@ -407,20 +430,10 @@
             return;
         }
         const row = target?.closest<HTMLElement>('[data-model-index]');
-        if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-            if (event.key === 'Tab') {
-                event.preventDefault();
-                if (!event.repeat && !selecting.value) cycleProvider(event.shiftKey, Boolean(row));
-                return;
-            }
-            if (
-                event.key === 'F6' &&
-                controlShortcuts.value.includes(event.shiftKey ? 'Shift+F6' : 'F6')
-            ) {
-                event.preventDefault();
-                cycleControl(event.shiftKey);
-                return;
-            }
+        if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.preventDefault();
+            if (!event.repeat && !selecting.value) cycleProvider(event.shiftKey, Boolean(row));
+            return;
         }
         if (selecting.value) return;
         const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
@@ -458,11 +471,19 @@
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
+            if (event.key === 'ArrowUp' && index === 0) {
+                if (!event.repeat) (headerActions()[0] ?? searchInputRef.value)?.focus();
+                return;
+            }
             if (!models.value.length) return;
             const next = index + (event.key === 'ArrowDown' ? 1 : -1);
             highlight(Math.min(models.value.length - 1, Math.max(0, next)), 'keyboard');
             void scrollToHighlighted(Boolean(row));
-        } else if (event.key === 'Enter' || (row && event.key === ' ')) {
+        } else if (row && event.key === ' ') {
+            event.preventDefault();
+            const model = models.value[index];
+            if (model && !event.repeat) void toggleFavorite(model.id);
+        } else if (event.key === 'Enter') {
             event.preventDefault();
             const model = models.value[index];
             if (model && !event.repeat)
@@ -477,6 +498,18 @@
         ) {
             event.preventDefault();
             void scrollToHighlighted(true);
+        } else if (
+            event.key === 'ArrowLeft' &&
+            target instanceof HTMLInputElement &&
+            target.selectionStart === 0 &&
+            target.selectionEnd === 0
+        ) {
+            event.preventDefault();
+            const nav = providerNavRef.value;
+            const provider = nav?.querySelector<HTMLButtonElement>(
+                `[data-provider-index="${selectedProviderId.value}"]`
+            );
+            (provider ?? nav?.querySelector<HTMLButtonElement>('button'))?.focus();
         } else if (event.key === 'ArrowLeft' && row && !row.hasAttribute('data-effort-slider')) {
             event.preventDefault();
             searchInputRef.value?.focus();
@@ -529,7 +562,6 @@
             :data-navigation-mode="navigationMode"
             data-search-controls="true"
             role="dialog"
-            :aria-keyshortcuts="controlShortcuts.join(' ') || undefined"
             :aria-label="t('popup.modelDropdown.title')"
             class="model-dropdown-popover search-surface-elevated flex w-105 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
             :style="{
