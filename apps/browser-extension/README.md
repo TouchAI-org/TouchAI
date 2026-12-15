@@ -13,18 +13,20 @@ API，不拦请求，不在网页里加按钮。
 | X | 当前帖子或 Article | 该帖子/文章选段 |
 | YouTube | 整部视频 | 「记下这个时刻」保存当前播放时间 |
 
+在已授权的 LINUX DO、NodeSeek、V2EX 和 X 详情页，无选区时可右键保存指向的整条
+回复。授权入口在扩展设置中，站内原生收藏联动仍待逐站验收。
+
 标题、作者和正文只来自页面已渲染内容。图片和字幕不在首版保存范围内。
 
-## 本地安装
+## 本地安装（Windows）
 
-1. 构建本机转发程序：
-   `cargo build --manifest-path apps/desktop/src-tauri/Cargo.toml --bin touchai-native-host`
+1. 安装含原生宿主的 TouchAI 构建。开发时从仓库根目录运行 `pnpm tauri dev`，构建程序
+   会将宿主放入桌面端随附工具资源。
 2. 在 Chrome 或 Edge 打开扩展管理页，启用开发者模式，选择「加载已解压的扩展」，
    指向本目录。
 3. 扩展使用固定 ID `fckfppimcpioohhbkckaaoioaaiklalg`。在 TouchAI 设置 → 知识库
-   → 浏览器扩展中可以注册当前用户的 Chrome/Edge 原生消息宿主；注册前
-   `touchai-native-host.exe` 必须与 TouchAI 主程序在同一目录。安装包尚未自动携带
-   该宿主程序，开发时用 `cargo build --bin touchai-native-host` 生成。
+   → 浏览器扩展中注册当前 Windows 用户的 Chrome／Edge 原生消息宿主。注册会校验
+   随附的 `tools/native-host/touchai-native-host.exe` 与工具清单是否匹配。
 4. 先启动 TouchAI，再在网页点击扩展图标。桌面提交成功才会显示「已保存」；桌面未
    运行或未配对显示失败，不排队、不自动重试。
 
@@ -36,3 +38,10 @@ pnpm --filter @touchai/browser-extension test
 
 测试覆盖五站的对象键、楼层锚点、文章/视频/时间点、选段与拒绝路径；不访问真实站点，
 也不代表真实登录态或原生收藏联动已验收。
+
+已安装 Chrome 和 Edge 时，可以从仓库根目录运行离线回执测试。测试范围和实站证据见
+[收藏联动验证记录](../../docs/knowledge-collection-hook-evidence.md)。
+
+```bash
+node --test apps/desktop/tests/browser-extension/native-bookmark-confirmation.browser.js
+```

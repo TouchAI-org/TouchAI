@@ -1,6 +1,26 @@
 # 收藏 hook 验证记录：只观察浏览器可见 UI
 
-配套[产品设计](knowledge-collection-design.md)。核对时间：2026-11-28。目标是回答两件不同的事：**扩展的观察方式能不能工作？各网站有没有足够可靠的收藏回执？** 前者有双浏览器离线实验；后者按站列证据，未拿登录态真机实测的绝不标为上线可用。
+配套[产品设计](knowledge-collection-design.md)，最近核对于 2026-12-16。离线实验验证浏览器能否关联用户的收藏动作和页面回执。实站记录逐站核对回执是否足以启用联动。
+
+## 2026-12-16 验证进展
+
+| 平台 | 本轮实站观察 | 仍需核对 |
+|---|---|---|
+| LINUX DO | 匿名浏览可看到主题和楼层结构。站点条款限制使用浏览器扩展自动监控论坛。固定提交的 Discourse 桌面端在创建请求尚未完成时可以渲染 `.bookmark-menu__title` 的成功文案，移动端等创建完成才显示的 toast 属于全局通知。 | 在获准的登录态核对同一主题或同一楼层可归属的成功回执，分别覆盖保存前取消和保存后关闭提醒菜单。[站点条款](https://linux.do/tos) · [上游组件](https://github.com/discourse/discourse/blob/ac77474119d494def39d3f7d24487d1cddfbac04/frontend/discourse/app/components/bookmark-menu.gjs) |
+| NodeSeek | 匿名详情页展示「收藏」入口和楼层自己的永久链接。回复由 `.content-item[data-comment-id]` 标识，楼层链接位于 `.floor-link-wrapper a.floor-link`。站点规则要求自动化采集事先获得书面许可。 | 获准后核对登录态真实新增、取消和失败反馈，以及详情或本人收藏列表中的对象身份。[站点规则和公开详情](https://www.nodeseek.com/post-1-1) |
+| V2EX | 本轮访问公开主题时遇到浏览器挑战。 | 登录态下确认收藏发生在同页更新还是整页返回，以及成功状态与主题的对应关系。 |
+| X | 本轮访问帖子时遇到登录提示。 | 登录态下核对书签反馈与被操作卡片自身的 status ID 是否绑定。 |
+| YouTube | 匿名样本能打开播放器。 | 登录态下核对添加至「稍后观看」的确认、移除与其他播放列表的区别，以及所操作视频的身份。 |
+
+从仓库根目录运行最新的同页回执夹具，需要已安装的 Chrome、Edge 和仓库依赖。
+
+```bash
+node --test apps/desktop/tests/browser-extension/native-bookmark-confirmation.browser.js
+```
+
+Chrome `159.0.8154.58` 和 Edge `159.0.4402.55` 各通过 **12/12**。Playwright 在离线上下文内拦截 `.invalid` 夹具导航并直接返回本地 HTML。真实鼠标和 Enter 产生的收藏动作只有在同对象出现新的可见回执后确认一次。提前显示的成功标题、单独变色、旧提示、全局或其他对象通知、隐藏通知、取消、卡片替换、再利用、整页导航、同页路由跳转和脚本点击均无法单独确认。夹具使用自写的 `data-*` 字段以及 CDP 回执绑定。[测试脚本](../apps/desktop/tests/browser-extension/native-bookmark-confirmation.browser.js)
+
+同轮独立原生宿主通过 19 项单元测试及 6 项 Windows 命名管道集成测试，覆盖同一会话两次保存、请求关联、配对失败和回执超时。真实浏览器加载产品扩展到实际 Tauri 入库的端到端验证仍待完成。五站当前均处于待验证状态。[原生宿主测试](../apps/desktop/native-host/tests/knowledge_native_host.rs) · [联动状态](../apps/browser-extension/src/auto-gate.js)
 
 ## 证据与候选观察点
 
