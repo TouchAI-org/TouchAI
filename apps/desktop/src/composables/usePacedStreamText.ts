@@ -68,6 +68,7 @@ export class PacedTextBuffer {
                 if (this.visibleCharacters > this.characters.length) {
                     this.visibleCharacters = this.characters.length;
                 }
+                this.visibleText = this.characters.slice(0, this.visibleCharacters).join('');
             }
 
             this.source = source;
