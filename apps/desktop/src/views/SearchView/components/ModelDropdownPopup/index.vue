@@ -257,7 +257,7 @@
 
     async function openSettingsFromEmptyState() {
         try {
-            await searchWindow.openSettingsWindow();
+            await searchWindow.openSettingsWindow('models');
             emit('close');
         } catch (error) {
             alert.error(t('popup.modelDropdown.actionFailed'));
@@ -665,7 +665,7 @@
         >
             <div ref="layoutRef" class="flex min-h-0 min-w-0 grow">
                 <nav
-                    v-if="!hasFilter"
+                    v-if="!hasFilter && allModels.length"
                     class="flex w-13 shrink-0 flex-col items-center gap-1 pb-4"
                     data-provider-nav
                     aria-keyshortcuts="Tab Shift+Tab"
