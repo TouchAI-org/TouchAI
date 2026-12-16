@@ -221,13 +221,15 @@ class PagePacedTextScheduler {
             this.frame = null;
             for (const client of this.active) {
                 const snapshot = client.buffer.advance(timestamp);
+                const needsFrames = client.buffer.needsFrames();
                 if (
+                    !needsFrames ||
                     snapshot.settled ||
                     timestamp - client.lastPublishedAt >= STREAMED_TEXT_RENDER_INTERVAL_MS
                 ) {
                     this.publish(client, snapshot, timestamp);
                 }
-                if (client.buffer.needsFrames()) this.active.add(client);
+                if (needsFrames) this.active.add(client);
                 else this.active.delete(client);
             }
             this.requestFrame();
