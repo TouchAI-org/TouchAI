@@ -252,6 +252,25 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.find('[data-current-model-settings]').exists()).toBe(false);
     });
 
+    it('user given a model effort slider when dragging it then can continue adjusting with arrow keys', async () => {
+        const { wrapper } = renderPicker();
+        const search = wrapper.get('input');
+        const row = wrapper.get('[data-model-id="10"]');
+        search.element.focus();
+        mockRowBounds(row.element);
+
+        await row.trigger('pointerdown', { clientX: 15, clientY: 16, button: 0 });
+        await row.trigger('pointermove', { clientX: 50, clientY: 16 });
+        await row.trigger('pointerup', { clientX: 50, clientY: 16 });
+        await flushPromises();
+
+        const slider = row.get('[role="slider"]');
+        expect(document.activeElement).toBe(slider.element);
+
+        await slider.trigger('keydown', { key: 'ArrowLeft' });
+        expect(slider.attributes('aria-valuetext')).toBe('Medium');
+    });
+
     it('user given a Fast conversation when dragging vertically then leaves both model and speed unchanged', async () => {
         const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker(vi.fn(), {
             ...data,

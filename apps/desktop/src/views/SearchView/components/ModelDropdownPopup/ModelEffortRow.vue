@@ -107,6 +107,9 @@
         if (!dragging.value) return;
         dragging.value = false;
         ignoreClick = true;
+        (event.currentTarget as HTMLElement)
+            .querySelector<HTMLElement>('[role="slider"]')
+            ?.focus({ preventScroll: true });
         emit('select', props.level, false);
         emit('preview');
     }
