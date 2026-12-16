@@ -18,27 +18,59 @@ import ConversationPanel from '@/views/SearchView/components/ConversationPanel/i
 useTestPrivacyWindow();
 enableAutoUnmount(afterEach);
 
-const notifySize = new Map<Element, () => void>();
+const resizeObservers = new Map<Element, Set<TestResizeObserver>>();
 const scrollSettings = vi.hoisted(() => ({ mode: 'follow_output' }));
+
+class TestResizeObserver {
+    private readonly observedElements = new Set<Element>();
+
+    constructor(private readonly callback: ResizeObserverCallback) {}
+
+    observe(target: Element): void {
+        this.observedElements.add(target);
+        const observers = resizeObservers.get(target) ?? new Set<TestResizeObserver>();
+        observers.add(this);
+        resizeObservers.set(target, observers);
+    }
+
+    unobserve(target: Element): void {
+        this.observedElements.delete(target);
+        const observers = resizeObservers.get(target);
+        observers?.delete(this);
+        if (observers?.size === 0) resizeObservers.delete(target);
+    }
+
+    disconnect(): void {
+        for (const target of this.observedElements) this.unobserve(target);
+    }
+
+    notify(target: Element): void {
+        const { x, y, width, height } = target.getBoundingClientRect();
+        const size = {
+            inlineSize: target.clientWidth || width,
+            blockSize: target.clientHeight || height,
+        };
+        const entry = {
+            target,
+            contentRect: new DOMRectReadOnly(x, y, size.inlineSize, size.blockSize),
+            borderBoxSize: [size],
+            contentBoxSize: [size],
+            devicePixelContentBoxSize: [size],
+        } satisfies ResizeObserverEntry;
+
+        this.callback([entry], this);
+    }
+}
+
+function notifySize(target: Element): void {
+    for (const observer of resizeObservers.get(target) ?? []) observer.notify(target);
+}
+
 beforeEach(() => {
-    notifySize.clear();
+    resizeObservers.clear();
     scrollSettings.mode = 'follow_output';
     vi.stubGlobal('CSS', { escape: (value: string) => value });
-    vi.stubGlobal(
-        'ResizeObserver',
-        class {
-            constructor(private notify: () => void) {}
-            observe(target: Element) {
-                notifySize.set(target, this.notify);
-            }
-            unobserve(target: Element) {
-                notifySize.delete(target);
-            }
-            disconnect() {
-                for (const [el, cb] of notifySize) if (cb === this.notify) notifySize.delete(el);
-            }
-        }
-    );
+    vi.stubGlobal('ResizeObserver', TestResizeObserver);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -138,7 +170,7 @@ async function start() {
     async function replaceTraceWithAnswer(pixels: number) {
         foldedHeight += pixels;
         traceHeight -= pixels;
-        notifySize.get(trace)?.();
+        notifySize(trace);
         await nextTick();
     }
     return { panel, thought, bash, open, growTo, replaceTraceWithAnswer };
@@ -233,9 +265,9 @@ describe('given a conversation growing from the compact search bar', () => {
 
         clientHeight += 32;
         expect(viewport.scrollTop).toBeLessThan(readingTop);
-        notifySize.get(viewport)?.();
+        notifySize(viewport);
         clientHeight -= 32;
-        notifySize.get(viewport)?.();
+        notifySize(viewport);
         await nextTick();
 
         expect(viewport.scrollTop).toBe(readingTop);
@@ -263,7 +295,7 @@ describe('given a conversation growing from the compact search bar', () => {
             viewport.scrollTop = 480;
             viewport.dispatchEvent(new Event('scroll'));
             const content = panel.get('[role="log"]').element;
-            notifySize.get(content)?.();
+            notifySize(content);
             await flushPromises();
             expect(viewport.scrollTop).toBe(480);
             expect(scrollRequests.at(-1)).toBe(requested);
@@ -632,7 +664,7 @@ describe('given a conversation growing from the compact search bar', () => {
             clientHeight: { configurable: true, value: 160 },
             scrollHeight: { configurable: true, value: 640 },
         });
-        notifySize.get(viewport)?.();
+        notifySize(viewport);
         expect(viewport.scrollTop).toBe(480);
         await panel.setProps({ messages: turn('first', false, true) });
         expect(thought().attributes('aria-expanded')).toBe('true');
