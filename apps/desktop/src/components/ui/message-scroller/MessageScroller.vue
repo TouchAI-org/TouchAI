@@ -76,6 +76,7 @@
         itemSelect: [item: MessageScrollerItem];
         stateChange: [state: MessageScrollerState];
         contentResize: [height: number];
+        viewportResize: [clientHeight: number];
     }>();
 
     const viewport = ref<HTMLElement | null>(null);
@@ -637,6 +638,10 @@
     }
 
     function handleResize(): void {
+        const element = viewport.value;
+        if (element && measuredState && measuredState.clientHeight !== element.clientHeight) {
+            emit('viewportResize', element.clientHeight);
+        }
         // A streaming line wrap grows the content between layout and paint.
         // Pin synchronously so following output never shows the old scroll
         // position for one frame before the deferred measurement catches up.

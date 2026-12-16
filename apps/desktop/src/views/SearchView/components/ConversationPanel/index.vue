@@ -67,6 +67,7 @@
             @follow-change="handleFollowChange"
             @state-change="handleScrollerStateChange"
             @content-resize="handleContentResize"
+            @viewport-resize="handleScrollerViewportResize"
         >
             <!-- Virtua reads scrollRef on the first animation frame; render the rows for the initial window measurement. -->
             <Virtualizer
@@ -671,24 +672,32 @@
     }
 
     function handleScrollerStateChange(state: MessageScrollerState) {
-        if (viewportHeight.value !== state.clientHeight) {
-            const previousViewportHeight = viewportHeight.value;
-            viewportHeight.value = state.clientHeight;
-            if (
-                previousViewportHeight > 0 &&
-                state.clientHeight > previousViewportHeight &&
-                !state.following &&
-                !navigationTarget.value &&
-                lastScrollerScrollTop !== null &&
-                state.scrollTop < lastScrollerScrollTop
-            ) {
-                preserveReadingPositionAfterViewportGrowth(lastScrollerScrollTop);
-            }
-            scheduleNavigationMeasure();
-        }
+        handleScrollerViewportResize(state.clientHeight, state);
         lastScrollerScrollTop = scrollViewport.value?.scrollTop ?? state.scrollTop;
         showScrollToBottom.value = state.overflowing && !state.atEnd;
         emit('latestContentVisibilityChange', state.atEnd);
+    }
+
+    function handleScrollerViewportResize(
+        clientHeight: number,
+        state = conversationScroller.value?.getState()
+    ): void {
+        if (viewportHeight.value === clientHeight) return;
+
+        const previousViewportHeight = viewportHeight.value;
+        viewportHeight.value = clientHeight;
+        if (
+            previousViewportHeight > 0 &&
+            clientHeight > previousViewportHeight &&
+            state &&
+            !state.following &&
+            !navigationTarget.value &&
+            lastScrollerScrollTop !== null &&
+            state.scrollTop < lastScrollerScrollTop
+        ) {
+            preserveReadingPositionAfterViewportGrowth(lastScrollerScrollTop);
+        }
+        scheduleNavigationMeasure();
     }
 
     function preserveReadingPositionAfterViewportGrowth(top: number): void {
