@@ -3,7 +3,8 @@
 #![cfg(windows)]
 
 use std::process::Stdio;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -12,18 +13,16 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 const MAX_PAYLOAD_BYTES: usize = 512 * 1024;
 const BRIDGE_TIMEOUT: Duration = Duration::from_secs(5);
+static NEXT_PIPE_ID: AtomicU64 = AtomicU64::new(0);
 
 fn start_host() -> (Child, NamedPipeServer) {
     start_host_with_pipe_buffer(0)
 }
 
 fn start_host_with_pipe_buffer(buffer: u32) -> (Child, NamedPipeServer) {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
+    let pipe_id = NEXT_PIPE_ID.fetch_add(1, Ordering::Relaxed);
     let endpoint = format!(
-        "\\\\.\\pipe\\touchai-host-test-{}-{nonce}",
+        "\\\\.\\pipe\\touchai-host-test-{}-{pipe_id}",
         std::process::id()
     );
     let mut options = ServerOptions::new();
