@@ -78,6 +78,7 @@ beforeEach(async () => {
     card = document.createElement('div');
     card.dataset.testid = 'search-view-card';
     Object.defineProperty(card, 'clientWidth', { get: () => cardWidth });
+    Object.defineProperty(card, 'offsetWidth', { get: () => cardWidth });
     card.getBoundingClientRect = () => new DOMRect(0, 0, cardWidth, 384);
     editor = document.createElement('input');
     editor.dataset.testid = 'search-bar';
@@ -240,6 +241,16 @@ describe('given saved replies in the search card', () => {
             expect(getTauriInvokeCalls('plugin:opener|open_url')).toHaveLength(0);
         }
     );
+
+    it('user retains the split reader when a wide search card is visually scaled', async () => {
+        card.getBoundingClientRect = () => new DOMRect(0, 0, cardWidth / 2, 384);
+
+        const wrapper = await openKnowledge();
+
+        expect(wrapper.get('[data-testid="knowledge-reader"]').attributes('data-mode')).toBe(
+            'split'
+        );
+    });
 
     it('user highlights or clicks a reply below 640 pixels and only sees the list until pressing Enter', async () => {
         cardWidth = 639;

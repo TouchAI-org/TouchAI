@@ -112,8 +112,8 @@ export function useKnowledgeReader(options: ReaderOptions) {
     function measure() {
         const element = root();
         if (!element) return;
-        const card = element.closest('[data-testid="search-view-card"]') ?? element;
-        cardWidth.value = card.getBoundingClientRect().width;
+        const card = element.closest<HTMLElement>('[data-testid="search-view-card"]') ?? element;
+        cardWidth.value = card.offsetWidth;
         const editor = card.querySelector('[data-testid="search-bar"]');
         const editorHeight =
             editor?.getBoundingClientRect().height || SearchWindowSizePreset.normal.height;
