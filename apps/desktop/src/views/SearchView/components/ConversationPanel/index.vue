@@ -50,6 +50,7 @@
             :items="messageRailItems"
             :follow-output="followsOutput"
             :follow-threshold="56"
+            :preserve-scroll-position="isLoading && !navigationTarget"
             :smooth="false"
             :busy="isLoading"
             navigation="rail"

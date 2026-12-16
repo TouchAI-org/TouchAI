@@ -40,6 +40,7 @@
         items?: MessageScrollerItem[];
         followOutput?: boolean;
         followThreshold?: number;
+        preserveScrollPosition?: boolean;
         smooth?: boolean;
         label: string;
         navigationLabel: string;
@@ -59,6 +60,7 @@
         items: () => [],
         followOutput: true,
         followThreshold: 56,
+        preserveScrollPosition: false,
         smooth: true,
         busy: false,
         navigation: undefined,
@@ -215,8 +217,6 @@
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
     let lastObservedScrollTop: number | null = null;
-    // Keep the previous user position until delayed virtualizer compensation arrives.
-    let layoutChangedSinceScroll = false;
     let touchStartScrollTop = 0;
     let touchOwnsNestedScroll = false;
     let scrollIntentUntil = 0;
@@ -536,10 +536,10 @@
         const scrolledDown = element.scrollTop > previousScrollTop;
         const hasScrollIntent = Date.now() <= scrollIntentUntil;
         const preserveReadingPosition = Boolean(
+            props.preserveScrollPosition &&
             !following.value &&
             !programmaticScroll &&
             positionChanged &&
-            (layoutChanged || layoutChangedSinceScroll) &&
             !hasScrollIntent &&
             !readState().atEnd &&
             lastObservedScrollTop !== null
@@ -550,7 +550,6 @@
             element.scrollTop = Math.min(lastObservedScrollTop, maxScrollTop);
         }
 
-        layoutChangedSinceScroll = false;
         if (!programmaticScroll) {
             if (following.value) {
                 // Virtualizers move the position to keep their anchor and collapsing
@@ -576,7 +575,6 @@
     }
 
     function markScrollIntent(): void {
-        layoutChangedSinceScroll = false;
         scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
     }
 
@@ -662,14 +660,6 @@
 
     function handleResize(): void {
         const element = viewport.value;
-        if (
-            element &&
-            measuredState &&
-            (measuredState.scrollHeight !== element.scrollHeight ||
-                measuredState.clientHeight !== element.clientHeight)
-        ) {
-            layoutChangedSinceScroll = true;
-        }
         if (element && measuredState && measuredState.clientHeight !== element.clientHeight) {
             emit('viewportResize', element.clientHeight);
         }
