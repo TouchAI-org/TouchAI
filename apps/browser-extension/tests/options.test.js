@@ -10,7 +10,7 @@ const HTML = readFileSync(new URL('../options.html', import.meta.url), 'utf8');
 const SCRIPT = readFileSync(new URL('../options.js', import.meta.url), 'utf8');
 const STYLE = readFileSync(new URL('../options.css', import.meta.url), 'utf8');
 const MANIFEST = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
-const SCRIPT_ELEMENT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/giu;
+const SCRIPT_ELEMENT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/giu;
 
 function inlineScriptBodies(markup) {
     return [...markup.matchAll(SCRIPT_ELEMENT_RE)]
@@ -221,9 +221,12 @@ async function openPage({ answers = [], flags = {} } = {}) {
 }
 
 describe('user opens a settings page that asks for nothing on its own', () => {
-    it('user is protected from inline scripts even when a script tag is uppercase', () => {
+    it('user is protected from inline scripts with uppercase tags and attributed end tags', () => {
         assert.deepEqual(inlineScriptBodies(HTML), []);
         assert.deepEqual(inlineScriptBodies('<SCRIPT>unexpected()</SCRIPT>'), ['unexpected()']);
+        assert.deepEqual(inlineScriptBodies('<script>unexpected()</script\t\n bar>'), [
+            'unexpected()',
+        ]);
         assert.match(HTML, /<script src="options\.js" type="module"><\/script>/u);
         assert.ok(!/\son[a-z]+\s*=/u.test(HTML), 'inline event handler found');
         for (const match of HTML.matchAll(/(?:src|href)="([^"]+)"/gu)) {
