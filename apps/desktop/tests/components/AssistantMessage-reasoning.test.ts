@@ -32,6 +32,7 @@ vi.mock(
 const wrappers: VueWrapper[] = [];
 function render(message: Partial<SessionMessage>) {
     const wrapper = mount(AssistantMessage, {
+        attachTo: document.body,
         props: {
             message: {
                 id: 'answer',
