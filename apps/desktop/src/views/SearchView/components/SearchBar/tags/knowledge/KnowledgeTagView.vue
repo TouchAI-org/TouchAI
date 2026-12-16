@@ -17,29 +17,40 @@
         :title="node.attrs.excerpt || node.attrs.title"
         contenteditable="false"
     >
-        <span class="search-tag-content">
-            <span class="search-tag-icon search-tag-icon--knowledge" aria-hidden="true">“</span>
-            <span class="search-tag-label search-tag-label--knowledge">
+        <Badge variant="input" class="max-w-72" :aria-description="node.attrs.title">
+            <span class="shrink-0 text-text-tertiary" aria-hidden="true">“</span>
+            <span
+                class="search-tag-label min-w-0 flex-1 truncate"
+                data-no-i18n="true"
+                translate="no"
+            >
                 {{ node.attrs.title }}
             </span>
-            <button
-                class="search-tag-close search-tag-close--knowledge"
+            <Button
+                variant="tag-close"
+                size="icon-xs"
                 data-tag-close
                 type="button"
                 contenteditable="false"
-                :aria-label="`移除引用 ${node.attrs.title}`"
-                @mousedown.prevent.stop="deleteNode"
+                :aria-label="t('search.removeKnowledge', { name: node.attrs.title })"
+                @mousedown.prevent.stop
+                @click.stop="deleteNode"
             >
-                ×
-            </button>
-        </span>
+                <AppIcon name="x" class="size-3" />
+            </Button>
+        </Badge>
     </NodeViewWrapper>
 </template>
 
 <script setup lang="ts">
+    import AppIcon from '@components/AppIcon.vue';
+    import { Badge } from '@components/ui/badge';
+    import { Button } from '@components/ui/button';
     import type { NodeViewProps } from '@tiptap/core';
     import { NodeViewWrapper } from '@tiptap/vue-3';
     import { computed } from 'vue';
+
+    import { t } from '@/i18n';
 
     import { hasRangeSelectedDecoration } from '../utils';
 
@@ -49,47 +60,8 @@
 </script>
 
 <style scoped>
-    .search-tag-chip--knowledge {
-        max-width: 18rem;
-        border: 0 solid transparent;
-        border-inline-width: 0.25rem;
-        border-radius: 0.375rem;
-        background-clip: padding-box;
-        background-color: var(--color-gray-100);
-        padding: 0 0.5rem;
-        font-size: 0.75rem;
-        color: var(--color-gray-700);
-        vertical-align: baseline;
-    }
-
-    .search-tag-label--knowledge {
-        overflow: hidden;
-        max-width: 12rem;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .search-tag-icon--knowledge {
-        margin-inline-end: 0.25rem;
-        font-family: var(--font-serif);
-        font-size: 0.875rem;
-        color: var(--color-gray-500);
-    }
-
-    .search-tag-close--knowledge {
-        color: var(--color-gray-600);
-    }
-
-    .search-tag-close--knowledge:hover {
-        background-color: var(--color-gray-200);
-    }
-
-    .search-tag-chip--knowledge.search-tag-range-selected {
-        box-shadow: inset 0 0 0 1px var(--color-gray-300);
-    }
-
-    .search-tag-chip--knowledge.ProseMirror-selectednode {
-        background-color: var(--color-gray-100);
-        box-shadow: inset 0 0 0 1px var(--color-gray-400);
+    .search-tag-chip--knowledge.search-tag-range-selected > [data-slot='badge'],
+    .search-tag-chip--knowledge.ProseMirror-selectednode > [data-slot='badge'] {
+        background-color: var(--color-selection-bg);
     }
 </style>

@@ -13,8 +13,9 @@
         DialogHeader,
         DialogTitle,
     } from '@components/ui/dialog';
+    import { EmptyState } from '@components/ui/empty-state';
     import { useConfirm } from '@composables/useConfirm';
-    import { useId, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+    import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 
     import type { KnowledgeReadResult } from '@/app/api/search/queries';
     import { useSearchApi } from '@/app/api/search/queries';
@@ -224,7 +225,7 @@
     <Dialog :open="props.open" @update:open="onDismissAttempt">
         <DialogContent
             :inert="!props.open || undefined"
-            class="w-full max-w-lg rounded-xl border border-border bg-surface-floating p-6 font-serif shadow-xl"
+            class="max-w-lg font-serif"
             @escape-key-down="onEscapeKeyDown"
         >
             <div
@@ -248,23 +249,23 @@
                         :disabled="saving || reloading"
                         rows="8"
                         :aria-describedby="status === 'idle' ? undefined : 'knowledge-note-status'"
-                        class="w-full resize-y rounded-lg border border-border bg-transparent p-3 text-sm leading-6 outline-none focus-visible:border-border-strong"
+                        class="w-full resize-y rounded-control-sm border border-border bg-transparent p-3 text-sm leading-6 outline-none focus-visible:border-border-strong"
                     ></textarea>
                 </div>
-                <p
+                <EmptyState
                     v-if="status !== 'idle'"
                     id="knowledge-note-status"
-                    role="alert"
-                    :data-status="status"
                     data-testid="knowledge-note-status"
-                    class="text-xs leading-5 text-text-danger"
-                >
-                    {{ statusText() }}
-                </p>
+                    :data-status="status"
+                    type="error"
+                    size="inline"
+                    :title="statusText()"
+                    class="justify-start px-0 py-0"
+                />
                 <DialogFooter>
                     <Button
                         data-testid="knowledge-note-cancel"
-                        variant="outline-neutral"
+                        variant="outline"
                         :disabled="saving"
                         @click="requestClose"
                     >
@@ -273,7 +274,7 @@
                     <Button
                         v-if="status !== 'idle' && status !== 'failed'"
                         data-testid="knowledge-note-reload"
-                        variant="outline-neutral"
+                        variant="outline"
                         :disabled="saving || reloading"
                         @click="requestReload"
                     >
