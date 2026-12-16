@@ -165,7 +165,7 @@
                 <pre
                     class="markdown-code-streaming-pre"
                     :style="streamingCodeStyle"
-                ><code><template v-for="(line, index) in streamingCodeLines" :key="index"><span class="markdown-code-streaming-line"><span class="markdown-code-streaming-line-number" aria-hidden="true">{{ index + 1 }}</span><StreamedTextContent class="markdown-code-streaming-line-content" :text="line" :animate="streamingCodeVisible" /></span><br v-if="index < streamingCodeLines.length - 1" /></template></code></pre>
+                ><code><template v-for="(line, index) in streamingCodeLines" :key="index"><span class="markdown-code-streaming-line"><span class="markdown-code-streaming-line-number" aria-hidden="true">{{ index + 1 }}</span><StreamedTextContent class="markdown-code-streaming-line-content" :text="line" :animate="streamingCodeVisible" :keep-words-together="false" /></span><br v-if="index < streamingCodeLines.length - 1" /></template></code></pre>
             </div>
             <CodeBlockNode
                 v-else

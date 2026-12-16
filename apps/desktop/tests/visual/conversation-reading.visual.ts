@@ -1,8 +1,47 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
-test('user sees streamed code keep its reading space when the answer settles', async ({ page }) => {
+async function renderedCodeFontSize(container: Locator): Promise<string | null> {
+    return container.evaluate((element) => {
+        const roots: Array<Element | ShadowRoot> = [element];
+        const seenShadows = new Set<ShadowRoot>();
+
+        for (let index = 0; index < roots.length; index += 1) {
+            const root = roots[index]!;
+            if (root instanceof Element && root.shadowRoot && !seenShadows.has(root.shadowRoot)) {
+                seenShadows.add(root.shadowRoot);
+                roots.push(root.shadowRoot);
+            }
+            const textWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            let text = textWalker.nextNode();
+            while (text) {
+                if (text.textContent?.trim()) {
+                    const range = document.createRange();
+                    range.selectNodeContents(text);
+                    const parent = text.parentElement;
+                    if (parent && range.getClientRects().length > 0) {
+                        return getComputedStyle(parent).fontSize;
+                    }
+                }
+                text = textWalker.nextNode();
+            }
+
+            for (const host of root.querySelectorAll('*')) {
+                if (host.shadowRoot && !seenShadows.has(host.shadowRoot)) {
+                    seenShadows.add(host.shadowRoot);
+                    roots.push(host.shadowRoot);
+                }
+            }
+        }
+
+        return null;
+    });
+}
+
+test('user sees streamed code reveal as it arrives then settle without a line-height change', async ({
+    page,
+}) => {
     await page.setViewportSize({ width: 464, height: 768 });
     await page.goto(
         '/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=streamingCode:true'
@@ -11,13 +50,32 @@ test('user sees streamed code keep its reading space when the answer settles', a
     const streamingCode = page.locator('.markdown-code-streaming-pre').first();
     await expect(streamingCode).toBeVisible({ timeout: 30_000 });
     await expect(streamingCode).toContainText('console.log(42)');
+    await page.getByTestId('append-streaming-code').click();
+    await expect(streamingCode).toContainText('streamed');
+    const reveal = await streamingCode.evaluate((element) => {
+        const animation = element
+            .getAnimations({ subtree: true })
+            .find((candidate) => Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0);
+        if (!animation || !(animation.effect instanceof KeyframeEffect)) return null;
+
+        const timing = animation.effect.getComputedTiming();
+        animation.pause();
+        animation.currentTime = Number(timing.delay ?? 0) + Number(timing.duration) / 2;
+        const target = animation.effect.target;
+        if (!(target instanceof HTMLElement)) return null;
+        const style = getComputedStyle(target);
+        return { opacity: Number.parseFloat(style.opacity), filter: style.filter };
+    });
+    expect(reveal).not.toBeNull();
+    expect(reveal!.opacity).toBeGreaterThan(0);
+    expect(reveal!.opacity).toBeLessThan(1);
+    expect(reveal!.filter).toMatch(/blur\(/);
     await page.evaluate(() => document.fonts.ready);
     const codeBlock = page.locator('.markdown-code-block').first();
+    const streamingFontSize = await renderedCodeFontSize(streamingCode);
     const before = await codeBlock.evaluate((element) => {
-        const style = getComputedStyle(element);
         return {
             height: element.getBoundingClientRect().height,
-            fontSize: style.getPropertyValue('--touchai-markdown-secondary-size'),
         };
     });
 
@@ -26,15 +84,18 @@ test('user sees streamed code keep its reading space when the answer settles', a
     const settledCode = codeBlock.locator('.code-block-container');
     await expect(settledCode).toBeVisible();
     await expect(settledCode).toContainText('console.log(42)');
+    await expect
+        .poll(() =>
+            settledCode.evaluate((element) => element.getAnimations({ subtree: true }).length)
+        )
+        .toBe(0);
+    const settledFontSize = await renderedCodeFontSize(settledCode);
     const after = await codeBlock.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return {
-            height: element.getBoundingClientRect().height,
-            fontSize: style.getPropertyValue('--touchai-markdown-secondary-size'),
-        };
+        return { height: element.getBoundingClientRect().height };
     });
 
-    expect(after.fontSize).toBe(before.fontSize);
+    expect(streamingFontSize).not.toBeNull();
+    expect(settledFontSize).toBe(streamingFontSize);
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
 });
 

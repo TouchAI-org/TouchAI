@@ -908,8 +908,11 @@
     }
 
     function handleNavigationScroll(): void {
-        if (animatedNavigationTop === null) return;
-        scheduleNavigationScrollSettle();
+        if (animatedNavigationTop !== null) {
+            scheduleNavigationScrollSettle();
+            return;
+        }
+        if (!navigationTarget.value) releaseNavigationScrollRoom();
     }
 
     function handleNavigationScrollEnd(): void {

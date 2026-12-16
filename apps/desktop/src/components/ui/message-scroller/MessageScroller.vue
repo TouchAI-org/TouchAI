@@ -30,7 +30,7 @@
     const PREVIEW_DESCRIPTION_LENGTH = 88;
     const END_TOLERANCE = 5;
     const PROGRAMMATIC_SCROLL_SETTLE_MS = 320;
-    const POINTER_SCROLL_INTENT_MS = 250;
+    const USER_SCROLL_INTENT_MS = 250;
     const RAIL_ITEM_SIZE = 14;
     const RAIL_VERTICAL_PADDING = 8;
     const RAIL_WAVE_SCALES = [1.5, 1.28, 1.12, 1.02] as const;
@@ -215,9 +215,11 @@
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
     let lastObservedScrollTop: number | null = null;
+    // Keep the previous user position until delayed virtualizer compensation arrives.
+    let layoutChangedSinceScroll = false;
     let touchStartScrollTop = 0;
     let touchOwnsNestedScroll = false;
-    let pointerScrollIntentUntil = 0;
+    let scrollIntentUntil = 0;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -532,12 +534,28 @@
         const previousScrollTop = lastObservedScrollTop ?? element.scrollTop;
         const positionChanged = previousScrollTop !== element.scrollTop;
         const scrolledDown = element.scrollTop > previousScrollTop;
-        lastObservedScrollTop = element.scrollTop;
+        const hasScrollIntent = Date.now() <= scrollIntentUntil;
+        const preserveReadingPosition = Boolean(
+            !following.value &&
+            !programmaticScroll &&
+            positionChanged &&
+            (layoutChanged || layoutChangedSinceScroll) &&
+            !hasScrollIntent &&
+            !readState().atEnd &&
+            lastObservedScrollTop !== null
+        );
+
+        if (preserveReadingPosition && lastObservedScrollTop !== null) {
+            const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+            element.scrollTop = Math.min(lastObservedScrollTop, maxScrollTop);
+        }
+
+        layoutChangedSinceScroll = false;
         if (!programmaticScroll) {
             if (following.value) {
                 // Virtualizers move the position to keep their anchor and collapsing
                 // details resize the transcript. Neither is a user pause.
-                if (positionChanged && !scrolledDown && hasPointerScrollIntent()) {
+                if (positionChanged && !scrolledDown && hasScrollIntent) {
                     setFollowing(false);
                 }
             } else if (scrolledDown) {
@@ -546,23 +564,25 @@
                 readState(true);
                 // A drag that just reached the end must not make the next
                 // virtualizer compensation look like another upward gesture.
-                if (following.value) pointerScrollIntentUntil = 0;
+                if (following.value) scrollIntentUntil = 0;
             }
         }
-        const compensating = !programmaticScroll && positionChanged && !hasPointerScrollIntent();
+        const compensating = !programmaticScroll && positionChanged && !hasScrollIntent;
         const keepFollowing = following.value && (layoutChanged || compensating);
         if (keepFollowing && !programmaticScroll) scrollToEndIfNeeded('auto');
         lastObservedScrollTop = element.scrollTop;
+        if (positionChanged && hasScrollIntent) scrollIntentUntil = 0;
         scheduleMeasure(false, keepFollowing);
     }
 
-    function hasPointerScrollIntent(): boolean {
-        return Date.now() <= pointerScrollIntentUntil;
+    function markScrollIntent(): void {
+        layoutChangedSinceScroll = false;
+        scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
     }
 
     function handleViewportPointerIntent(event: PointerEvent): void {
         if (event.buttons === 0) return;
-        pointerScrollIntentUntil = Date.now() + POINTER_SCROLL_INTENT_MS;
+        markScrollIntent();
         interruptProgrammaticScroll();
     }
 
@@ -591,6 +611,7 @@
     function handleWheel(event: WheelEvent): void {
         const direction = event.deltaY < 0 ? -1 : event.deltaY > 0 ? 1 : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
+        if (direction !== 0) markScrollIntent();
         interruptProgrammaticScroll();
         if (event.deltaY < 0) setFollowing(false);
         else if (event.deltaY > 0 && readState().atEnd) setFollowing(true);
@@ -605,8 +626,9 @@
 
     function handleTouchMove(): void {
         const element = viewport.value;
-        if (!touchOwnsNestedScroll && element && element.scrollTop < touchStartScrollTop) {
-            setFollowing(false);
+        if (!touchOwnsNestedScroll && element && element.scrollTop !== touchStartScrollTop) {
+            markScrollIntent();
+            if (element.scrollTop < touchStartScrollTop) setFollowing(false);
         }
     }
 
@@ -623,6 +645,7 @@
                   : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
         if (scrollKeys.includes(event.key)) {
+            markScrollIntent();
             interruptProgrammaticScroll();
         }
         if (
@@ -639,6 +662,14 @@
 
     function handleResize(): void {
         const element = viewport.value;
+        if (
+            element &&
+            measuredState &&
+            (measuredState.scrollHeight !== element.scrollHeight ||
+                measuredState.clientHeight !== element.clientHeight)
+        ) {
+            layoutChangedSinceScroll = true;
+        }
         if (element && measuredState && measuredState.clientHeight !== element.clientHeight) {
             emit('viewportResize', element.clientHeight);
         }

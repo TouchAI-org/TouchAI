@@ -166,6 +166,9 @@
             ? 'Reading example\n\n```ts\nconsole.log(42);\nconsole.log("done");'
             : ''
     );
+    function appendStreamingCode() {
+        firstReply.value += '\nconsole.log("streamed");';
+    }
     const streamingCodeFinished = ref(false);
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
     const replyStage = ref<'idle' | 'working' | 'resuming' | 'answering' | 'finished'>('idle');
@@ -387,6 +390,14 @@
             :min="CONVERSATION_FONT_SIZE.min"
             :max="CONVERSATION_FONT_SIZE.max"
         />
+        <Button
+            v-if="streamingCode"
+            data-testid="append-streaming-code"
+            class="mt-2"
+            @click="appendStreamingCode"
+        >
+            Append streamed code
+        </Button>
         <Button
             v-if="streamingCode"
             data-testid="finish-streaming-code"

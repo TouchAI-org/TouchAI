@@ -535,6 +535,12 @@
             .replace(/"/g, '&quot;');
     }
 
+    function isTransparentStreamElement(element: HTMLElement): boolean {
+        return element.matches(
+            '.touchai-streamed-text, .touchai-stream-word, .touchai-stream-blur-unit'
+        );
+    }
+
     function normalizeClipboardCellText(cell: HTMLTableCellElement): string {
         return (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
     }
@@ -885,6 +891,9 @@
         if (isClipboardSkippedElement(node)) {
             return '';
         }
+        if (isTransparentStreamElement(node)) {
+            return escapeClipboardHtml(node.textContent ?? '');
+        }
         if (node instanceof HTMLTableElement) {
             return serializeTableForClipboard(node).html;
         }
@@ -1176,6 +1185,9 @@
         const tagName = node.tagName.toLowerCase();
         if (isClipboardSkippedElement(node)) {
             return '';
+        }
+        if (isTransparentStreamElement(node)) {
+            return node.textContent ?? '';
         }
         if (tagName === 'br') {
             return '\n';

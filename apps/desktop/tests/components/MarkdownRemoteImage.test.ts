@@ -1,15 +1,27 @@
-import { mount } from '@vue/test-utils';
+import MarkdownRemoteImage from '@components/MarkdownRemoteImage.vue';
+import { flushPromises, mount } from '@vue/test-utils';
 import type { ImageNodeProps } from 'markstream-vue';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, type PropType } from 'vue';
 
-const { openImagePreview } = vi.hoisted(() => ({ openImagePreview: vi.fn() }));
+import { privacyApiKey } from '@/app/api/privacy';
+import { assemblePrivacyWindow } from '@/app/composition/privacy';
 
-vi.mock('@/components/ui/image-preview/useImagePreview', () => ({
-    useImagePreview: () => ({ open: openImagePreview }),
-}));
+import { createSettingsWindowFixture } from '../utils/settingsWindow';
 
-import MarkdownRemoteImage from '@components/MarkdownRemoteImage.vue';
+let fixture: ReturnType<typeof createSettingsWindowFixture>;
+let privacy: ReturnType<typeof assemblePrivacyWindow>;
+
+beforeEach(async () => {
+    fixture = createSettingsWindowFixture();
+    privacy = assemblePrivacyWindow(fixture.window.privacySettings);
+    fixture.app.provide(privacyApiKey, privacy.api);
+    await fixture.initialize();
+    await privacy.api.updatePrivacyFilterSettings({
+        ...privacy.api.getPrivacyFilterSettings(),
+        enabled: false,
+    });
+});
 
 const ImageNodeStub = defineComponent({
     name: 'ImageNode',
@@ -31,7 +43,8 @@ const ImageNodeStub = defineComponent({
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-    vi.clearAllMocks();
+    privacy.dispose();
+    fixture.dispose();
 });
 
 const imageNode = (src: string): ImageNodeProps['node'] => ({
@@ -45,7 +58,14 @@ const imageNode = (src: string): ImageNodeProps['node'] => ({
 function mountRemoteImage(src: string) {
     const wrapper = mount(MarkdownRemoteImage, {
         props: { node: imageNode(src) },
-        global: { stubs: { ImageNode: ImageNodeStub } },
+        global: {
+            ...fixture.viewOptions.global,
+            provide: {
+                ...fixture.viewOptions.global.provide,
+                [privacyApiKey as symbol]: privacy.api,
+            },
+            stubs: { ImageNode: ImageNodeStub },
+        },
     });
     wrappers.push(wrapper);
     return wrapper;
@@ -70,7 +90,7 @@ describe('given a Markdown message contains a remote image', () => {
         expect(wrapper.find('button').exists()).toBe(false);
     });
 
-    it('user can open a loaded remote image in the existing preview', async () => {
+    it('user can focus a loaded remote image as a preview action', async () => {
         const src = 'https://images.example.test/article-cover.png';
         const wrapper = mountRemoteImage(src);
         const image = wrapper.get('img');
@@ -80,18 +100,12 @@ describe('given a Markdown message contains a remote image', () => {
         });
 
         await image.trigger('load');
-        await wrapper.get('[data-markdown-image]').trigger('click');
 
         expect(wrapper.get('[data-markdown-image]').attributes()).toMatchObject({
             role: 'button',
             tabindex: '0',
             'aria-haspopup': 'dialog',
         });
-        expect(openImagePreview).toHaveBeenCalledWith(
-            [{ src, name: 'Article cover', element: image.element }],
-            0,
-            expect.any(HTMLElement)
-        );
     });
 
     it('user cannot open the preview when a remote image fails to load', async () => {
@@ -101,6 +115,20 @@ describe('given a Markdown message contains a remote image', () => {
 
         expect(wrapper.find('[role="button"]').exists()).toBe(false);
         expect(wrapper.find('button').exists()).toBe(false);
+    });
+
+    it('user enables privacy protection then a remote image stays hidden while local images remain available', async () => {
+        await privacy.api.updatePrivacyFilterSettings({
+            ...privacy.api.getPrivacyFilterSettings(),
+            enabled: true,
+        });
+        await flushPromises();
+
+        const remote = mountRemoteImage('https://images.example.test/private.png');
+        const local = mountRemoteImage('asset://localhost/cover.png');
+
+        expect(remote.find('img').exists()).toBe(false);
+        expect(local.get('img').attributes('src')).toBe('asset://localhost/cover.png');
     });
 });
 

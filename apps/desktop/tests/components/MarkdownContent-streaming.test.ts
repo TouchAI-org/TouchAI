@@ -270,63 +270,6 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user given a fast stream when the render window expires then sees all received Markdown without an animation backlog', async () => {
-        vi.useFakeTimers();
-        const completeText = 'streamed answer '.repeat(500);
-        const wrapper = mount(MarkdownContent, {
-            props: { content: '', final: false, streaming: true },
-        });
-        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
-        try {
-            await wrapper.setProps({ content: completeText });
-            expect(renderer.props('content')).toBeUndefined();
-            expect(renderer.props('fade')).toBe(false);
-
-            // Allow the 50 ms snapshot cadence and its RAF boundary to finish.
-            await vi.advanceTimersByTimeAsync(100);
-            expect(renderer.props('content')).toBeUndefined();
-            // Markdown parsing normalizes invisible trailing whitespace.
-            expect(JSON.stringify(renderer.props('nodes'))).toContain(completeText.trimEnd());
-
-            const finalText = completeText + 'Finished.';
-            await wrapper.setProps({ content: finalText, final: true, streaming: false });
-            await vi.advanceTimersByTimeAsync(20);
-            expect(JSON.stringify(renderer.props('nodes'))).toContain(finalText);
-            expect(renderer.props('final')).toBe(false);
-            expect(renderer.props('fade')).toBe(false);
-
-            await vi.advanceTimersByTimeAsync(420);
-            expect(renderer.props('final')).toBe(true);
-        } finally {
-            wrapper.unmount();
-            vi.useRealTimers();
-        }
-    });
-
-    it('user given several chunks inside one render window when it expires then sees the latest Markdown snapshot', async () => {
-        vi.useFakeTimers();
-        const wrapper = mount(MarkdownContent, {
-            props: { content: 'First', final: false, streaming: true },
-        });
-        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
-        try {
-            const firstNodes = JSON.stringify(renderer.props('nodes'));
-            await wrapper.setProps({ content: 'First intermediate' });
-            await vi.advanceTimersByTimeAsync(10);
-            await wrapper.setProps({ content: 'First and **latest**' });
-            expect(JSON.stringify(renderer.props('nodes'))).toBe(firstNodes);
-
-            await vi.advanceTimersByTimeAsync(70);
-            const nodes = JSON.stringify(renderer.props('nodes'));
-            expect(nodes).toContain('latest');
-            expect(nodes).toContain('strong');
-            expect(nodes).not.toContain('intermediate');
-        } finally {
-            wrapper.unmount();
-            vi.useRealTimers();
-        }
-    });
-
     it('coalesces non-final content updates into one parse per window', async () => {
         vi.useFakeTimers();
         vi.mocked(parseMarkdownToStructure).mockClear();

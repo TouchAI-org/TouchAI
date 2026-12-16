@@ -10,9 +10,10 @@
     interface Props {
         text: string;
         animate: boolean;
+        keepWordsTogether?: boolean;
     }
 
-    const props = defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), { keepWordsTogether: true });
     const birthTimes = ref(new Map<number, number>());
     const characters = ref<string[]>([]);
     const characterOffsets = ref<number[]>([0]);
@@ -70,7 +71,7 @@
         while (index < currentCharacters.length) {
             const group: DisplayGroup = {
                 key: `group-${index}`,
-                nowrap: isWordCharacter(currentCharacters[index] ?? ' '),
+                nowrap: props.keepWordsTogether && isWordCharacter(currentCharacters[index] ?? ' '),
                 segments: [],
             };
             const appendCharacter = (characterIndex: number) => {
@@ -163,10 +164,12 @@
                 }
                 if (animate) {
                     const newCount = nextCharacters.length - previousCount;
-                    const elapsed =
+                    const elapsed = Math.min(
                         previousUpdateTime === null
                             ? STREAMED_TEXT_RENDER_INTERVAL_MS
-                            : updatedAt - previousUpdateTime;
+                            : updatedAt - previousUpdateTime,
+                        STREAMED_TEXT_RENDER_INTERVAL_MS
+                    );
                     const characterInterval = newCount > 0 ? elapsed / newCount : 0;
                     for (let index = previousCount; index < nextCharacters.length; index += 1) {
                         const positionInBatch = index - previousCount;
