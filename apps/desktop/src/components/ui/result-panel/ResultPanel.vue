@@ -46,7 +46,7 @@
                 :class="[
                     floating ? 'w-full px-2' : 'mx-1 rounded-card bg-search-surface p-2',
                     layout === 'grid' ? 'items-start' : 'flex-col',
-                    viewportHeight === undefined ? 'max-h-80 flex-none' : '',
+                    viewportHeight === undefined ? 'max-h-80' : '',
                     previewExpanded ? 'invisible' : '',
                 ]"
                 :style="{
