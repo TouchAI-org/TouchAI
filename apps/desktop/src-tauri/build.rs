@@ -219,20 +219,16 @@ fn emit_rerun_if_changed(path: &Path) -> Result<(), Box<dyn std::error::Error>> 
 
 // ── 通用二进制打包 ───────────────────────────────────────────────────
 
-// `OUT_DIR` is `<root>/[target-triple/]<profile>/build/<package>-<hash>/out`, so three up is the profile.
+// `OUT_DIR` is `<root>/[target-triple/]<profile>/build/<package>-<hash>/out`.
 fn profile_output_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let out_dir = PathBuf::from(std::env::var("OUT_DIR")?);
-    out_dir
-        .ancestors()
-        .nth(3)
-        .map(Path::to_path_buf)
-        .ok_or_else(|| {
-            format!(
-                "failed to resolve the profile output directory from {}",
-                out_dir.display()
-            )
-            .into()
-        })
+    build_paths::cargo_profile_dir(&out_dir).ok_or_else(|| {
+        format!(
+            "failed to resolve the profile output directory from {}",
+            out_dir.display()
+        )
+        .into()
+    })
 }
 
 fn target_is_windows(target_triple: &str) -> bool {

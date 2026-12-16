@@ -1,13 +1,39 @@
 #[path = "../build_paths.rs"]
 mod build_paths;
 
-use build_paths::cargo_target_root;
+use build_paths::{cargo_profile_dir, cargo_target_root};
 use std::path::{Path, PathBuf};
 
 const HOST: &str = "x86_64-pc-windows-msvc";
 
 fn root(out_dir: &str, target_triple: &str) -> Option<PathBuf> {
     cargo_target_root(Path::new(out_dir), target_triple)
+}
+
+#[test]
+fn user_resolves_the_cargo_profile_directory_given_nested_build_output_then_the_profile_is_returned(
+) {
+    assert_eq!(
+        cargo_profile_dir(Path::new("/repo/target/ci-check/build/touchai-9f1c2a/out")),
+        Some(PathBuf::from("/repo/target/ci-check"))
+    );
+    assert_eq!(
+        cargo_profile_dir(Path::new(
+            "/repo/target/x86_64-pc-windows-msvc/ci-check/build/touchai-9f1c2a/out"
+        )),
+        Some(PathBuf::from(
+            "/repo/target/x86_64-pc-windows-msvc/ci-check"
+        ))
+    );
+}
+
+#[test]
+fn user_rejects_a_cargo_profile_directory_given_an_invalid_output_path() {
+    assert_eq!(cargo_profile_dir(Path::new("/repo/target/debug/out")), None);
+    assert_eq!(
+        cargo_profile_dir(Path::new("/repo/target/debug/build/out")),
+        None
+    );
 }
 
 #[test]
