@@ -181,7 +181,7 @@ async function startAutomaticReading({ deferSmooth = false, reducedMotion = fals
 }
 
 describe('given a conversation growing from the compact search bar', () => {
-    it('user given a paused answer near the live edge when the viewport grows then keeps their position', async () => {
+    it('user keeps their reading position when a transient viewport growth clamps the stream', async () => {
         const { panel, scroller, viewport } = await startAutomaticReading();
         const contentHeight = 1_200;
         let clientHeight = 400;
@@ -199,11 +199,13 @@ describe('given a conversation growing from the compact search bar', () => {
             },
             scrollTop: {
                 configurable: true,
-                get: () =>
-                    Math.min(
+                get: () => {
+                    requestedTop = Math.min(
                         requestedTop,
                         Math.max(0, contentHeight + readingRoom() - clientHeight)
-                    ),
+                    );
+                    return requestedTop;
+                },
                 set: (value: number) => {
                     requestedTop = value;
                 },
@@ -230,7 +232,10 @@ describe('given a conversation growing from the compact search bar', () => {
         const readingTop = viewport.scrollTop;
 
         clientHeight += 32;
-        scroller.vm.recalculate();
+        expect(viewport.scrollTop).toBeLessThan(readingTop);
+        notifySize.get(viewport)?.();
+        clientHeight -= 32;
+        notifySize.get(viewport)?.();
         await nextTick();
 
         expect(viewport.scrollTop).toBe(readingTop);
