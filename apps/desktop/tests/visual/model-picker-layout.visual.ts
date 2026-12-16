@@ -137,16 +137,21 @@ for (const theme of ['light', 'dark']) {
             probe.style.backgroundColor = 'var(--color-model-picker-selection)';
             document.body.append(probe);
             const selection = getComputedStyle(probe).backgroundColor;
+            probe.style.backgroundColor = 'var(--color-surface-chip)';
+            const lightSelection = getComputedStyle(probe).backgroundColor;
             probe.style.backgroundColor = 'var(--color-surface-selected)';
             const previous = getComputedStyle(probe).backgroundColor;
             probe.remove();
-            return { selection, previous };
+            return { selection, lightSelection, previous };
         });
         const brightness = (color: string) =>
             color
                 .match(/[\d.]+/g)!
                 .slice(0, 3)
                 .reduce((sum, channel) => sum + Number(channel), 0);
+        if (theme === 'light') {
+            expect(selectionColors.selection).toBe(selectionColors.lightSelection);
+        }
         expect(selectionColors.selection).not.toBe(selectionColors.previous);
         expect(
             brightness(selectionColors.selection) - brightness(selectionColors.previous)

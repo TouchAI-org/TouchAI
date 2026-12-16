@@ -484,6 +484,70 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
+    it('user given a Fast control when pressing Tab then switches provider without jumping to search', async () => {
+        const { wrapper } = renderPicker(vi.fn(), {
+            ...data,
+            models: [
+                ...data.models,
+                { ...data.models[2]!, id: 40, providerId: 3, providerName: 'Other' },
+            ],
+        });
+        const fast = wrapper.get('[data-speed-toggle]');
+        (fast.element as HTMLElement).focus();
+
+        await fast.trigger('keydown', { key: 'Tab' });
+
+        expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
+        expect(document.activeElement).toBe(fast.element);
+    });
+
+    it('user given a provider control when pressing Tab then focuses the newly selected provider', async () => {
+        const { wrapper } = renderPicker(vi.fn(), {
+            ...data,
+            models: [
+                ...data.models,
+                { ...data.models[2]!, id: 40, providerId: 3, providerName: 'Other' },
+            ],
+        });
+        const firstProvider = wrapper.get('[data-provider-index="1"]');
+        (firstProvider.element as HTMLElement).focus();
+
+        await firstProvider.trigger('keydown', { key: 'Tab' });
+
+        const selectedProvider = wrapper.get('[data-provider-index="2"]');
+        expect(selectedProvider.attributes('aria-pressed')).toBe('true');
+        expect(document.activeElement).toBe(selectedProvider.element);
+    });
+
+    it('user given no configured models when pressing Tab then can reach the settings action', async () => {
+        const { wrapper } = renderPicker(vi.fn(), { ...data, models: [] });
+        const search = wrapper.get('input');
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+
+        search.element.dispatchEvent(tab);
+
+        expect(tab.defaultPrevented).toBe(false);
+    });
+
+    it('user given a single provider when pressing Tab then keeps native focus navigation available', async () => {
+        const { wrapper } = renderPicker(vi.fn(), { ...data, models: [data.models[0]!] });
+        const controls = [
+            wrapper.get('input'),
+            wrapper.get('[data-speed-toggle]'),
+            wrapper.get('[data-permission-mode-trigger]'),
+        ];
+
+        for (const control of controls) {
+            const tab = new KeyboardEvent('keydown', {
+                key: 'Tab',
+                bubbles: true,
+                cancelable: true,
+            });
+            control.element.dispatchEvent(tab);
+            expect(tab.defaultPrevented).toBe(false);
+        }
+    });
+
     it('user given a focused slider when tabbing to a new provider then Enter selects its focused model with its own effort', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         const onFavoritesChange = vi.fn();

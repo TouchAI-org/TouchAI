@@ -234,6 +234,7 @@ describe('semantic tokens', () => {
         expect(resolved('--color-surface-active')).toBe('#efeee9');
         expect(resolved('--color-surface-active-strong')).toBe('#e5e4df');
         expect(resolved('--color-surface-selected')).toBe('#eae9e4');
+        expect(resolved('--color-model-picker-selection')).toBe('#f7f7f4');
         expect(resolved('--color-canvas')).toBe('#fbfbfa');
         expect(resolved('--color-canvas-sunken')).toBe('#f3f2ee');
         expect(resolved('--color-surface-raised')).toBe('#fbfbfa');

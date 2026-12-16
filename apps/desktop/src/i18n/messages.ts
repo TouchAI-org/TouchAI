@@ -1412,6 +1412,8 @@ const zhCNMessages = {
     'popup.sessionHistory.status.completed': '会话已完成，点击后会隐藏该状态',
     'popup.sessionHistory.status.failed': '会话执行失败，点击后会隐藏该状态',
     'popup.modelDropdown.searchPlaceholder': '搜索模型...',
+    'popup.modelDropdown.keyboardHelp':
+        'Tab / Shift+Tab 切换供应商 · ↑/↓ 切换模型 · ←/→ 调整深度 · Enter 选择 · Space 收藏 · 按住 {modifier} 预览 1–9 快捷键',
     'popup.modelDropdown.favorites': '收藏',
     'popup.modelDropdown.favorite': '收藏 {model}',
     'popup.modelDropdown.empty.noFavorites': '还没有收藏的模型',
@@ -1422,8 +1424,13 @@ const zhCNMessages = {
     'popup.modelDropdown.effortHelp': '可拖动调节；聚焦模型后按 ← / →。',
     'popup.modelDropdown.speed.standard': 'Standard',
     'popup.modelDropdown.speed.fast': 'Fast',
+    'popup.modelDropdown.speed.shortcutHelp': '使用 {shortcut} 切换 Fast，或聚焦模型后按 F。',
+    'popup.modelDropdown.speed.modelShortcutHelp': '聚焦模型后按 F 切换 Fast。',
     'popup.modelDropdown.reasoningUnavailable': '不支持调整思考深度',
     'popup.modelDropdown.permissions': '权限',
+    'popup.modelDropdown.permissions.shortcutHelp':
+        '使用 {shortcut} 打开权限选择，或聚焦模型后按 P。',
+    'popup.modelDropdown.permissions.modelShortcutHelp': '聚焦模型后按 P 打开权限选择。',
     'popup.modelDropdown.sortTitle': '排序模型',
     'popup.modelDropdown.sort.name': '按名称',
     'popup.modelDropdown.sort.vendor': '按模型厂商',
@@ -3188,6 +3195,8 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'popup.sessionHistory.status.completed': 'Session completed. Open it to hide this status',
     'popup.sessionHistory.status.failed': 'Session failed. Open it to hide this status',
     'popup.modelDropdown.searchPlaceholder': 'Search models...',
+    'popup.modelDropdown.keyboardHelp':
+        'Tab / Shift+Tab switches providers · ↑/↓ moves models · ←/→ adjusts effort · Enter selects · Space favorites · Hold {modifier} to preview 1–9 shortcuts',
     'popup.modelDropdown.favorites': 'Favorites',
     'popup.modelDropdown.favorite': 'Favorite {model}',
     'popup.modelDropdown.empty.noFavorites': 'No favorite models yet',
@@ -3198,8 +3207,15 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'popup.modelDropdown.effortHelp': 'Drag to adjust, or use ← / → after focusing a model.',
     'popup.modelDropdown.speed.standard': 'Standard',
     'popup.modelDropdown.speed.fast': 'Fast',
+    'popup.modelDropdown.speed.shortcutHelp':
+        'Toggle Fast with {shortcut}, or press F on a focused model.',
+    'popup.modelDropdown.speed.modelShortcutHelp': 'Press F on a focused model to toggle Fast.',
     'popup.modelDropdown.reasoningUnavailable': 'Reasoning unavailable',
     'popup.modelDropdown.permissions': 'Permissions',
+    'popup.modelDropdown.permissions.shortcutHelp':
+        'Open permissions with {shortcut}, or press P on a focused model.',
+    'popup.modelDropdown.permissions.modelShortcutHelp':
+        'Press P on a focused model to open permissions.',
     'popup.modelDropdown.sortTitle': 'Sort models',
     'popup.modelDropdown.sort.name': 'By name',
     'popup.modelDropdown.sort.vendor': 'By model vendor',
