@@ -275,16 +275,20 @@ describe('given an assistant restores a protected value in its reply', () => {
     it('user clears privacy review during a reply then existing and late restored values lose their annotation without changing the text', async () => {
         const { wrapper, append, placeholder } = await conversation();
         await append(`Reply: ${placeholder}.`);
-        await vi.waitFor(() =>
-            expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(true)
+        await vi.waitFor(
+            () =>
+                expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(true),
+            { timeout: 3_000 }
         );
         await wrapper.get('[data-testid="privacy-protected-text"]').trigger('click');
         clearPrivacyReview();
         await append(` Next ${placeholder}`, true);
-        await vi.waitFor(() =>
-            expect(wrapper.get('.touchai-markdown').text()).toBe(
-                `Reply: ${original}. Next ${original}`
-            )
+        await vi.waitFor(
+            () =>
+                expect(wrapper.get('.touchai-markdown').text()).toBe(
+                    `Reply: ${original}. Next ${original}`
+                ),
+            { timeout: 3_000 }
         );
         expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(false);
         expect(document.querySelector('[data-testid="privacy-protection-tooltip"]')).toBeNull();

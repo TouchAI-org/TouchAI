@@ -270,7 +270,7 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user given an active stream sees paced characters and the completed answer after its remainder flushes', async () => {
+    it('user given an active stream sees every paced character and the completed answer after its remainder flushes', async () => {
         vi.useFakeTimers();
         const completeText = 'streamed answer';
         const wrapper = mount(MarkdownContent, {
@@ -279,17 +279,18 @@ describe('MarkdownContent with the real streaming parser', () => {
         const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
         try {
             await wrapper.setProps({ content: completeText });
-            expect(renderer.props('content')).toBe('');
+            expect(renderer.props('content')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
 
             await vi.advanceTimersByTimeAsync(120);
-            const partiallyShown = renderer.props('content') as string;
-            expect(partiallyShown.length).toBeGreaterThan(0);
-            expect(partiallyShown.length).toBeLessThan(completeText.length);
+            expect(renderer.props('content')).toBeUndefined();
+            const partiallyRendered = renderer.props('nodes') as ParsedNode[];
+            expect(partiallyRendered.length).toBeGreaterThan(0);
+            expect(JSON.stringify(partiallyRendered)).not.toContain(completeText);
 
             await wrapper.setProps({ final: true, streaming: false });
             await vi.advanceTimersByTimeAsync(300);
-            expect(renderer.props('content')).toBe(completeText);
+            expect(JSON.stringify(renderer.props('nodes'))).toContain(completeText);
             expect(renderer.props('final')).toBe(false);
             expect(renderer.props('fade')).toBe(false);
 
