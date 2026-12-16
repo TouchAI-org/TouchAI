@@ -282,11 +282,11 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
 
-            // Allow the 50 ms snapshot cadence, one RAF boundary, and the
-            // parser's own 16 ms coalescing window to finish.
+            // Allow the 50 ms snapshot cadence and its RAF boundary to finish.
             await vi.advanceTimersByTimeAsync(100);
             expect(renderer.props('content')).toBeUndefined();
-            expect(JSON.stringify(renderer.props('nodes'))).toContain(completeText);
+            // Markdown parsing normalizes invisible trailing whitespace.
+            expect(JSON.stringify(renderer.props('nodes'))).toContain(completeText.trimEnd());
 
             const finalText = completeText + 'Finished.';
             await wrapper.setProps({ content: finalText, final: true, streaming: false });
