@@ -64,7 +64,6 @@ import IconPointer from '~icons/lucide/mouse-pointer-2';
 import IconArrowUpRight from '~icons/lucide/move-up-right';
 import IconNetwork from '~icons/lucide/network';
 import IconPenTool from '~icons/lucide/pen-tool';
-import IconPaperclip from '~icons/lucide/paperclip';
 import IconEdit from '~icons/lucide/pencil';
 import IconPin from '~icons/lucide/pin';
 import IconPlay from '~icons/lucide/play';

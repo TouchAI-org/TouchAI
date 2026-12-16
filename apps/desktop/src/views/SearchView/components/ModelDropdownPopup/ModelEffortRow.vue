@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import ModelLogo from '@components/ModelLogo.vue';
+    import ModelTypeIcons from '@components/ModelTypeIcons.vue';
     import type { SelectableReasoningLevel } from '@touchai/models/contracts';
     import { SliderRoot, SliderThumb, SliderTrack } from 'reka-ui';
     import { computed, ref } from 'vue';
@@ -212,6 +213,7 @@
             >
                 {{ model.name }}
             </span>
+            <ModelTypeIcons :types="model.types" />
             <Button
                 variant="quiet"
                 size="icon-sm"

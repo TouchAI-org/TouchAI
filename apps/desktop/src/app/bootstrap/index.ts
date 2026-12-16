@@ -11,11 +11,7 @@ import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
 import { modelAdministrationApiKey } from '@/app/api/models/administration';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { type ModelMetadataApi, modelMetadataApiKey } from '@/app/api/models/metadata';
-import {
-    modelOperationsKey,
-    modelPurposeAvailabilityKey,
-    modelPurposeSettingsKey,
-} from '@/app/api/models/operations';
+import { modelOperationsKey, modelPurposeSettingsKey } from '@/app/api/models/operations';
 import { modelReasoningKey } from '@/app/api/models/selection';
 import { privacyApiKey } from '@/app/api/privacy';
 import { searchApiKey } from '@/app/api/search/queries';
