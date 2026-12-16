@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { searchWindowApiKey } from '@/app/api/windows/presentation';
 import { setLocale } from '@/i18n';
 import ModelDropdownPopup from '@/views/SearchView/components/ModelDropdownPopup/index.vue';
 import type { ModelDropdownData } from '@/views/SearchView/types';
@@ -71,15 +72,27 @@ const wrappers: ReturnType<typeof mount>[] = [];
 function renderPicker(
     onModelSelect = vi.fn().mockResolvedValue(undefined),
     pickerData: ModelDropdownData = data,
-    onPermissionModeSelect = vi.fn().mockResolvedValue(undefined)
+    onPermissionModeSelect = vi.fn().mockResolvedValue(undefined),
+    openSettingsWindow = vi.fn().mockResolvedValue(undefined)
 ) {
     const onSpeedModeSelect = vi.fn().mockResolvedValue(undefined);
     const wrapper = mount(ModelDropdownPopup, {
         attachTo: document.body,
         props: { data: pickerData, onModelSelect, onPermissionModeSelect, onSpeedModeSelect },
+        global: {
+            provide: {
+                [searchWindowApiKey as symbol]: { openSettingsWindow },
+            },
+        },
     });
     wrappers.push(wrapper);
-    return { wrapper, onModelSelect, onPermissionModeSelect, onSpeedModeSelect };
+    return {
+        wrapper,
+        onModelSelect,
+        onPermissionModeSelect,
+        onSpeedModeSelect,
+        openSettingsWindow,
+    };
 }
 
 function mockRowBounds(element: Element, width = 100) {
@@ -102,6 +115,36 @@ beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
+
+describe('given model picker configuration shortcuts', () => {
+    it('user given configured models when activating the provider add button then opens model settings', async () => {
+        const openSettingsWindow = vi.fn().mockResolvedValue(undefined);
+        const { wrapper } = renderPicker(vi.fn(), data, vi.fn(), openSettingsWindow);
+
+        await wrapper.get('nav button[aria-label="Settings"]').trigger('click');
+        await flushPromises();
+
+        expect(openSettingsWindow).toHaveBeenCalledExactlyOnceWith('models');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('user given no configured models when opening the picker then sees an empty state without a provider rail', async () => {
+        const openSettingsWindow = vi.fn().mockResolvedValue(undefined);
+        const { wrapper } = renderPicker(
+            vi.fn(),
+            { ...data, models: [] },
+            vi.fn(),
+            openSettingsWindow
+        );
+
+        expect(wrapper.find('[data-provider-nav]').exists()).toBe(false);
+        await wrapper.get('[data-settings-action]').trigger('click');
+        await flushPromises();
+
+        expect(openSettingsWindow).toHaveBeenCalledExactlyOnceWith('models');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+});
 
 describe('given a conversation with models offering different reasoning levels', () => {
     it('user clicks an effort position on a model row and selects both together', async () => {
