@@ -77,6 +77,24 @@ describe('user sees a code surface', () => {
         }
     });
 
+    it('user sees a long live URL wrap while its characters reveal', async () => {
+        vi.useFakeTimers();
+        const url = `https://example.test/${'long-path/'.repeat(12)}`;
+        const wrapper = mountCode({ text: '', streaming: true });
+
+        try {
+            await wrapper.setProps({ text: url });
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(wrapper.text()).toBe(url);
+            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
+            expect(wrapper.find('.touchai-stream-word').exists()).toBe(false);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
     it('user opening live output sees text received before the output panel mounted', () => {
         const alreadyReceived = 'first command result';
         const wrapper = mountCode({ text: alreadyReceived, streaming: true });

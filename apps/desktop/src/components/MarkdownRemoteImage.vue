@@ -1,15 +1,22 @@
 <script setup lang="ts">
     import { ImageNode, type ImageNodeProps } from 'markstream-vue';
-    import { nextTick, ref, watch } from 'vue';
+    import { computed, nextTick, ref, watch } from 'vue';
 
     import { useImagePreview } from '@/components/ui/image-preview/useImagePreview';
     import { t } from '@/i18n';
+    import { usePrivacyStore } from '@/stores/privacy';
 
     defineOptions({ inheritAttrs: false });
     const props = defineProps<ImageNodeProps>();
     const loaded = ref(false);
     const root = ref<HTMLElement | null>(null);
     const preview = useImagePreview();
+    const privacy = usePrivacyStore();
+    const suppressRemoteImage = computed(
+        () =>
+            privacy.privacyFilterSettings.enabled &&
+            /^(?:https?:)?\/\//i.test(props.node.src.trim())
+    );
 
     watch(
         () => props.node.src,
@@ -43,6 +50,16 @@
 
 <template>
     <span
+        v-if="suppressRemoteImage"
+        class="inline-block max-w-full rounded-card"
+        data-markdown-image
+        role="img"
+        :aria-label="node.alt || undefined"
+    >
+        {{ node.alt }}
+    </span>
+    <span
+        v-else
         ref="root"
         :role="loaded ? 'button' : undefined"
         :tabindex="loaded ? 0 : undefined"

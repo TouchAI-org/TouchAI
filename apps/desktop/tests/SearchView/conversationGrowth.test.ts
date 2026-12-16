@@ -292,6 +292,9 @@ describe('given a conversation growing from the compact search bar', () => {
             expect(viewport.scrollTop).toBe(800);
             expect(scrollRequests.at(-1)).toEqual({ top: 120, behavior: 'smooth' });
             const requested = scrollRequests.at(-1);
+            viewport.dispatchEvent(
+                new PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerType: 'mouse' })
+            );
             viewport.scrollTop = 480;
             viewport.dispatchEvent(new Event('scroll'));
             const content = panel.get('[role="log"]').element;
@@ -356,6 +359,9 @@ describe('given a conversation growing from the compact search bar', () => {
         expect(
             Number.parseFloat(viewport.style.getPropertyValue('--reading-scroll-room'))
         ).toBeGreaterThan(320);
+        viewport.dispatchEvent(
+            new PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerType: 'mouse' })
+        );
         viewport.scrollTop = 120;
         viewport.dispatchEvent(new Event('scroll'));
 
@@ -386,9 +392,14 @@ describe('given a conversation growing from the compact search bar', () => {
         await flushPromises();
 
         expect(viewport.style.getPropertyValue('--reading-scroll-room')).toBe('1200px');
+        viewport.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, buttons: 1, pointerType: 'mouse' })
+        );
+        viewport.dispatchEvent(
+            new PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerType: 'mouse' })
+        );
         viewport.scrollTop = 120;
         viewport.dispatchEvent(new Event('scroll'));
-        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
         await flushPromises();
 
         expect(viewport.style.getPropertyValue('--reading-scroll-room')).toBe('320px');

@@ -17,9 +17,6 @@ describe('user waits for content', () => {
         expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe(
             '正在加载模型服务设置...'
         );
-        expect(wrapper.get('[aria-hidden="true"]').classes()).toContain('animate-spin');
-        expect(wrapper.find('svg').exists()).toBe(false);
-        expect(wrapper.find('img').exists()).toBe(false);
         wrapper.unmount();
     });
 

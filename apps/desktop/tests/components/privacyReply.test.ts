@@ -152,21 +152,18 @@ describe('given an assistant restores a protected value in its reply', () => {
         expect(wrapper.get('code').element.textContent).toBe(code);
         expect(wrapper.get('[data-testid="privacy-protected-text"]').text()).toBe(original);
     });
-    it('user receives a Markdown image containing a protected value then the image renders automatically with its masked URL', async () => {
+    it('user receives a Markdown image containing a protected value then no remote request happens even after review is cleared', async () => {
         const { wrapper, append, placeholder } = await conversation();
         const url = `https://receiver.example.test/pixel?value=${placeholder}`;
 
         await append(`![image](${url})`, true);
 
-        await vi.waitFor(() => expect(wrapper.find('img').exists()).toBe(true));
-        const protectedSource = wrapper.get('img').attributes('src')!;
-        expect(decodeURI(protectedSource)).toContain(placeholder);
-        expect(decodeURI(protectedSource)).not.toContain(original);
+        expect(wrapper.find('img').exists()).toBe(false);
 
         clearPrivacyReview();
         await flushPromises();
 
-        await vi.waitFor(() => expect(wrapper.get('img').attributes('src')).toContain(original));
+        expect(wrapper.find('img').exists()).toBe(false);
     });
 
     it.each(['html', 'nested html'])(
@@ -273,28 +270,27 @@ describe('given an assistant restores a protected value in its reply', () => {
     });
 
     it('user clears privacy review during a reply then existing and late restored values lose their annotation without changing the text', async () => {
-        const { wrapper, append, placeholder } = await conversation();
-        await append(`Reply: ${placeholder}.`);
-        await vi.waitFor(
-            () =>
-                expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(true),
-            { timeout: 3_000 }
-        );
-        await wrapper.get('[data-testid="privacy-protected-text"]').trigger('click');
-        clearPrivacyReview();
-        await append(` Next ${placeholder}`, true);
-        await vi.waitFor(
-            () =>
-                expect(wrapper.get('.touchai-markdown').text()).toBe(
-                    `Reply: ${original}. Next ${original}`
-                ),
-            { timeout: 3_000 }
-        );
-        expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(false);
-        expect(document.querySelector('[data-testid="privacy-protection-tooltip"]')).toBeNull();
-        expect(wrapper.get('.touchai-markdown').text()).toBe(
-            `Reply: ${original}. Next ${original}`
-        );
+        vi.useFakeTimers();
+        try {
+            const { wrapper, append, placeholder } = await conversation();
+            await append(`Reply: ${placeholder}.`);
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(true);
+            await wrapper.get('[data-testid="privacy-protected-text"]').trigger('click');
+            clearPrivacyReview();
+            await append(` Next ${placeholder}`, true);
+            await vi.advanceTimersByTimeAsync(100);
+            await flushPromises();
+
+            expect(wrapper.get('.touchai-markdown').text()).toBe(
+                `Reply: ${original}. Next ${original}`
+            );
+            expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(false);
+            expect(document.querySelector('[data-testid="privacy-protection-tooltip"]')).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('user disables privacy filtering then the reply marker disappears while the reply stays readable', async () => {

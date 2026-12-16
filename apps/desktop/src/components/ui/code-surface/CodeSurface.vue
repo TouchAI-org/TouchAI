@@ -60,6 +60,7 @@
         size?: NonNullable<CodeSurfaceVariants['size']>;
         scrollable?: NonNullable<CodeSurfaceVariants['scrollable']>;
         streaming?: boolean;
+        keepWordsTogether?: boolean;
         class?: HTMLAttributes['class'];
     }
 
@@ -68,6 +69,7 @@
         size: 'dense',
         scrollable: false,
         streaming: false,
+        keepWordsTogether: false,
         class: '',
     });
     const emit = defineEmits<{
@@ -101,9 +103,9 @@
 </script>
 
 <template>
-    <pre
-        ref="element"
-        data-slot="code-surface"
-        :class="resolvedClass"
-    ><StreamedTextContent :text="textForDisplay" :animate="streamedText.active.value" /></pre>
+    <pre ref="element" data-slot="code-surface" :class="resolvedClass"><StreamedTextContent
+        :text="textForDisplay"
+        :animate="streamedText.active.value"
+        :keep-words-together="props.keepWordsTogether"
+    /></pre>
 </template>

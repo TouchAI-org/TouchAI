@@ -456,7 +456,6 @@ describe('user reviews a bash command in the conversation', () => {
                 },
             },
         });
-
         await wrapper.setProps({
             toolCall: createToolCall({
                 status: 'executing',
@@ -494,7 +493,10 @@ describe('user reviews a bash command in the conversation', () => {
             clientHeight: { configurable: true, value: 80 },
             scrollHeight: {
                 configurable: true,
-                get: () => (output.textContent && output.textContent.length > 10 ? 200 : 80),
+                get: () =>
+                    output.textContent && output.textContent.length > initialOutput.length
+                        ? 200
+                        : 80,
             },
             scrollTop: {
                 configurable: true,
@@ -504,6 +506,8 @@ describe('user reviews a bash command in the conversation', () => {
                 },
             },
         });
+        expect(output.scrollHeight).toBe(80);
+        expect(scrollTop).toBe(0);
 
         await wrapper.setProps({
             toolCall: createToolCall({
@@ -511,6 +515,11 @@ describe('user reviews a bash command in the conversation', () => {
                 result: createBashResult(`${initialOutput}\n${outputText}`),
             }),
         });
+        await nextTick();
+        expect(output.textContent).toContain(initialOutput);
+        expect(output.textContent).not.toContain(outputText);
+        expect(scrollTop).toBe(0);
+
         await advanceAnimationFrames(12);
         await nextTick();
 

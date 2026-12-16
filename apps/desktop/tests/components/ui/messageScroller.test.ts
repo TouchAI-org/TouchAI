@@ -969,6 +969,64 @@ describe('user follows streamed output', () => {
         expect(viewport.scrollTop).toBe(590);
     });
 
+    it('user keeps their reading position when a virtualizer adjusts it after streaming layout changed', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+
+        viewport.scrollTop = 558;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(590);
+
+        viewport.scrollTop = 550;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(550);
+    });
+
+    it('user given output grows before the resize observer then keeps their reading position after browser anchoring', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        setScrollHeight(viewport, 1_200);
+        viewport.scrollTop = 558;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(590);
+    });
+
     it('user scrolling a nested output region keeps following new conversation output', async () => {
         const wrapper = mountScroller({
             followOutput: true,
