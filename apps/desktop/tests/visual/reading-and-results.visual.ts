@@ -107,6 +107,15 @@ for (const width of [420, 750]) {
         await page.goto(
             `/iframe.html?id=views-searchview-main-window-showcase--${story}&viewMode=story`
         );
+        await page.addStyleTag({
+            content: `
+                [data-testid="skill-picker-panel"] [data-slot="result-panel-viewport"],
+                [data-testid="quick-search-panel"] [data-slot="result-panel-viewport"] {
+                    height: 50px !important;
+                    max-height: 50px !important;
+                }
+            `,
+        });
         for (const [name, panelId] of [
             ['主窗口 · 输入框上方的技能小面板', 'skill-picker-panel'],
             ['搜索窗口 · 文件结果', 'quick-search-panel'],
@@ -124,10 +133,7 @@ for (const width of [420, 750]) {
                 await panel.getByTestId('quick-search-view-toggle').click();
                 await expect(panel.locator('.quick-search-grid')).toHaveCount(0);
             }
-            // Limit the available height so both real lists overflow with the small fixture catalog.
-            await viewport.evaluate((el) => {
-                el.style.maxHeight = '50px';
-            });
+            // Keep the result rows overflowing while the component reports content-size changes.
             await expect
                 .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight))
                 .toBeGreaterThan(0);
