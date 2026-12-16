@@ -104,15 +104,17 @@
                             <strong class="text-sm leading-6 text-search-text">
                                 {{ knowledgePreview.title }}
                             </strong>
-                            <button
+                            <Button
+                                variant="chrome"
+                                layout="bare"
                                 type="button"
-                                class="block truncate text-left text-xs leading-5 text-search-muted outline-none hover:text-search-text hover:underline focus-visible:underline"
+                                class="block truncate text-left text-xs leading-5 text-search-muted outline-none focus-visible:underline enabled:hover:text-search-text enabled:hover:underline"
                                 :title="knowledgePreview.openUrl"
                                 :disabled="readerActing"
                                 @click="openKnowledgeSource"
                             >
                                 {{ knowledgePreview.openUrl }}
-                            </button>
+                            </Button>
                             <span
                                 v-if="knowledgePreview.author"
                                 class="text-xs leading-5 text-search-muted"
@@ -121,29 +123,33 @@
                             </span>
                         </div>
                     </header>
-                    <div
+                    <EmptyState
                         v-if="readerError"
-                        role="alert"
-                        class="flex shrink-0 items-center gap-2 text-xs leading-5 text-text-danger"
+                        type="error"
+                        size="inline"
+                        :title="readerError"
+                        class="shrink-0 justify-start px-0 py-0"
                     >
-                        <span>{{ readerError }}</span>
-                        <Button
-                            v-if="!knowledgePreview"
-                            data-testid="knowledge-reader-retry"
-                            variant="ghost"
-                            size="xs"
-                            :disabled="readerLoading"
-                            @click="retryKnowledgeRead"
-                        >
-                            {{ t('common.retry') }}
-                        </Button>
-                    </div>
+                        <template v-if="!knowledgePreview" #actions>
+                            <Button
+                                data-testid="knowledge-reader-retry"
+                                variant="ghost"
+                                size="xs"
+                                :disabled="readerLoading"
+                                @click="retryKnowledgeRead"
+                            >
+                                {{ t('common.retry') }}
+                            </Button>
+                        </template>
+                    </EmptyState>
                     <p v-if="readerLoading" role="status" class="text-sm text-search-muted">
                         {{ t('search.results.knowledgeLoading') }}
                     </p>
                     <div
                         v-if="knowledgePreview"
                         :ref="assignKnowledgeBody"
+                        data-scroll-fade
+                        :style="knowledgeBodyFadeStyle"
                         class="relative min-h-0 flex-1 overflow-y-auto pr-2 text-sm leading-7 text-search-text select-text"
                     >
                         <p
@@ -241,24 +247,27 @@
                             {{ t('common.delete') }}
                         </Button>
                     </footer>
-                    <div
+                    <EmptyState
                         v-if="knowledgeDeleteFailed"
-                        role="alert"
                         data-testid="knowledge-delete-error"
                         :data-knowledge-delete-target="knowledgeDeleteFailedOn"
-                        class="flex shrink-0 items-center gap-2 text-xs leading-5 text-text-danger"
+                        type="error"
+                        size="inline"
+                        :title="t('search.results.knowledgeDeleteFailed')"
+                        class="shrink-0 justify-start px-0 py-0"
                     >
-                        <span>{{ t('search.results.knowledgeDeleteFailed') }}</span>
-                        <Button
-                            data-testid="knowledge-delete-retry"
-                            variant="ghost"
-                            size="xs"
-                            :disabled="knowledgeDeleting"
-                            @click="deleteKnowledgeItem"
-                        >
-                            {{ t('common.retry') }}
-                        </Button>
-                    </div>
+                        <template #actions>
+                            <Button
+                                data-testid="knowledge-delete-retry"
+                                variant="ghost"
+                                size="xs"
+                                :disabled="knowledgeDeleting"
+                                @click="deleteKnowledgeItem"
+                            >
+                                {{ t('common.retry') }}
+                            </Button>
+                        </template>
+                    </EmptyState>
                 </article>
             </motion.div>
         </template>
@@ -288,6 +297,7 @@
     } from '@/app/api/search/queries';
     import { fileSearchItem, knowledgeMatchParts, useSearchApi } from '@/app/api/search/queries';
     import { Button } from '@/components/ui/button';
+    import { EmptyState } from '@/components/ui/empty-state';
     import {
         ResultItem,
         ResultPanel,
@@ -297,6 +307,7 @@
     } from '@/components/ui/result-panel';
     import { RESULT_COMPACT_ROW_HEIGHT } from '@/components/ui/result-panel/layout';
     import { useConfirm } from '@/composables/useConfirm';
+    import { useScrollFade } from '@/composables/useScrollFade';
     import { t } from '@/i18n';
     import { useSettingsStore } from '@/stores/settings';
     import { formatShortcutForDisplay } from '@/utils/shortcuts';
@@ -446,6 +457,7 @@
         reference: (item) => emit('knowledgeReference', item),
         contentResize: () => emit('contentResize'),
     });
+    const { scrollFadeStyle: knowledgeBodyFadeStyle } = useScrollFade(knowledgeBody);
 
     function moveSelection(direction: 'up' | 'down' | 'left' | 'right') {
         const moved = moveResultSelection(direction);

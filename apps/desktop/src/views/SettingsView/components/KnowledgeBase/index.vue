@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import AppIcon from '@components/AppIcon.vue';
     import { Button } from '@components/ui/button';
+    import { EmptyState } from '@components/ui/empty-state';
     import { useConfirm } from '@composables/useConfirm';
     import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -419,7 +420,7 @@
 <template>
     <section class="flex flex-col gap-6">
         <header class="flex flex-col gap-1">
-            <h2 class="text-title font-semibold text-text-strong">
+            <h2 class="text-title font-semibold text-text-heading">
                 {{ t('settings.knowledge.title') }}
             </h2>
             <p class="text-dense text-text-secondary">
@@ -427,25 +428,44 @@
             </p>
         </header>
 
-        <div
+        <EmptyState
             v-if="error || statusError || indexError"
-            role="alert"
-            class="flex flex-col gap-2 rounded-panel border border-border-danger bg-background-danger px-4 py-3 text-dense text-text-danger"
+            data-testid="knowledge-errors"
+            type="error"
+            size="inline"
+            :title="error || indexError || t('settings.knowledge.statusFailed')"
+            class="justify-start rounded-panel border border-border-danger bg-background-danger px-4 py-3 text-left"
         >
-            <span v-if="error">{{ error }}</span>
-            <div v-if="indexFailure" class="flex items-center justify-between gap-4">
-                <span>{{ indexError }}</span>
-                <Button variant="ghost" :disabled="modelActionsDisabled" @click="retryIndexControl">
+            <template
+                v-if="(error && indexError) || (statusError && (error || indexError))"
+                #description
+            >
+                <span v-if="error && indexError" class="block">{{ indexError }}</span>
+                <span v-if="statusError && (error || indexError)" class="block">
+                    {{ t('settings.knowledge.statusFailed') }}
+                </span>
+            </template>
+            <template #actions>
+                <Button
+                    v-if="indexFailure"
+                    variant="ghost"
+                    size="xs"
+                    :disabled="modelActionsDisabled"
+                    @click="retryIndexControl"
+                >
                     {{ t('common.retry') }}
                 </Button>
-            </div>
-            <div v-if="statusError" class="flex items-center justify-between gap-4">
-                <span>{{ t('settings.knowledge.statusFailed') }}</span>
-                <Button variant="ghost" :disabled="loading || operationPending" @click="refresh">
+                <Button
+                    v-if="statusError"
+                    variant="ghost"
+                    size="xs"
+                    :disabled="loading || operationPending"
+                    @click="refresh"
+                >
                     {{ t('common.retry') }}
                 </Button>
-            </div>
-        </div>
+            </template>
+        </EmptyState>
 
         <div v-if="loading && !loaded" class="text-dense text-text-secondary">
             {{ t('settings.knowledge.loading') }}
@@ -463,18 +483,18 @@
                     <div class="flex min-w-0 flex-col gap-1">
                         <div class="flex items-center gap-2">
                             <AppIcon name="search" :size="16" class="text-text-secondary" />
-                            <span class="text-dense font-medium text-text-strong">
+                            <span class="text-dense font-medium text-text-heading">
                                 {{ model.label }}
                             </span>
                             <span
                                 v-if="model.active"
-                                class="rounded-full bg-background-success px-2 py-0.5 text-caption text-text-success"
+                                class="rounded-badge bg-background-success px-2 py-0.5 text-caption text-text-success"
                             >
                                 {{ t('settings.knowledge.active') }}
                             </span>
                             <span
                                 v-else-if="model.installed"
-                                class="rounded-full bg-surface-hover px-2 py-0.5 text-caption text-text-secondary"
+                                class="rounded-badge bg-surface-hover px-2 py-0.5 text-caption text-text-secondary"
                             >
                                 {{ t('settings.knowledge.installed') }}
                             </span>
@@ -526,7 +546,7 @@
                     class="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                     <div class="flex min-w-0 flex-col gap-1">
-                        <span class="text-dense font-medium text-text-strong">
+                        <span class="text-dense font-medium text-text-heading">
                             {{ t('settings.knowledge.indexTitle') }}
                         </span>
                         <span class="text-caption text-text-secondary">
@@ -572,7 +592,7 @@
                 class="flex flex-col gap-3 rounded-panel border border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="flex min-w-0 flex-col gap-1">
-                    <span class="text-dense font-medium text-text-strong">
+                    <span class="text-dense font-medium text-text-heading">
                         {{ t('settings.knowledge.extensionTitle') }}
                     </span>
                     <span class="text-caption text-text-secondary">
@@ -595,9 +615,13 @@
                         · {{ t('settings.knowledge.extensionId') }}:
                         {{ extension.extensionId }}
                     </span>
-                    <span v-if="hostRecoveryMessage" class="text-caption text-text-danger">
-                        {{ t(hostRecoveryMessage) }}
-                    </span>
+                    <EmptyState
+                        v-if="hostRecoveryMessage"
+                        type="error"
+                        size="inline"
+                        :title="t(hostRecoveryMessage)"
+                        class="justify-start px-0 py-0"
+                    />
                 </div>
                 <div v-if="extension?.supported" class="flex items-center gap-2">
                     <Button
