@@ -71,6 +71,18 @@ fn returns_the_root_a_relative_cargo_target_dir_resolved_to() {
 }
 
 #[test]
+fn user_resolves_the_cargo_target_root_given_a_nested_build_output_when_the_root_is_found_then_the_profile_is_removed(
+) {
+    assert_eq!(
+        root(
+            "/repo/rust-target/ci-check/ci-check/build/touchai/d79d2a71fda732cc/out",
+            HOST
+        ),
+        Some(PathBuf::from("/repo/rust-target/ci-check"))
+    );
+}
+
+#[test]
 fn keeps_spaces_and_non_ascii_segments() {
     assert_eq!(
         root(
