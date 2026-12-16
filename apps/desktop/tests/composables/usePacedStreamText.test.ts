@@ -3,6 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { PacedTextBuffer } from '@/composables/usePacedStreamText';
 
 describe('user reads a streamed answer', () => {
+    it('user opening live output sees text that arrived before the view mounted and paces later text', () => {
+        const alreadyReceived = 'The command started';
+        const completeText = `${alreadyReceived} and returned a result.`;
+        const buffer = new PacedTextBuffer(alreadyReceived, true, true);
+
+        expect(buffer.snapshot()).toEqual({ text: alreadyReceived, settled: false });
+
+        buffer.update(completeText, true, 0);
+        expect(buffer.snapshot().text).toBe(alreadyReceived);
+        buffer.advance(0);
+
+        let snapshot = buffer.snapshot();
+        for (let time = 16; time <= 300; time += 16) snapshot = buffer.advance(time);
+
+        expect(snapshot.text.startsWith(alreadyReceived)).toBe(true);
+        expect(snapshot.text.length).toBeGreaterThan(alreadyReceived.length);
+        expect(snapshot.text.length).toBeLessThan(completeText.length);
+    });
+
     it('user sees uneven chunks paced over frames and the remainder flushes after the stream ends', () => {
         const firstBurst = 'The answer ';
         const completeText = `${firstBurst}arrives in another burst.`;

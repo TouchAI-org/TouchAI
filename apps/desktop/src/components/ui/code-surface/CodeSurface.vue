@@ -9,7 +9,7 @@
     import { usePacedStreamText } from '@composables/usePacedStreamText';
     import { cva, type VariantProps } from 'class-variance-authority';
     import type { HTMLAttributes } from 'vue';
-    import { computed, ref } from 'vue';
+    import { computed, ref, watch } from 'vue';
 
     import { cn } from '@/lib/utils';
 
@@ -70,14 +70,19 @@
         streaming: false,
         class: '',
     });
+    const emit = defineEmits<{
+        'content-growth': [];
+    }>();
 
     const pacedStream = usePacedStreamText(
         () => props.text,
-        () => props.streaming
+        () => props.streaming,
+        { showExistingText: true }
     );
     const textForDisplay = computed(() =>
         pacedStream.active.value ? pacedStream.text.value : props.text
     );
+    watch(textForDisplay, () => emit('content-growth'), { flush: 'post' });
 
     const resolvedClass = computed(() =>
         cn(

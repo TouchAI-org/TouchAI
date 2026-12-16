@@ -164,6 +164,7 @@
     const firstReply = ref(
         props.streamingCode ? 'Reading example\n\n```ts\n' + 'console.log(42);\n'.repeat(400) : ''
     );
+    const streamingCodeFinished = ref(false);
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');
     const replyStage = ref<'idle' | 'working' | 'resuming' | 'answering' | 'finished'>('idle');
     const resumedWork = ref(false);
@@ -286,7 +287,7 @@
                 ...messages[1]!,
                 content: parts.map((part) => part.content).join(''),
                 parts,
-                isStreaming: true,
+                isStreaming: !streamingCodeFinished.value,
             },
         ];
     });
@@ -384,6 +385,14 @@
             :min="CONVERSATION_FONT_SIZE.min"
             :max="CONVERSATION_FONT_SIZE.max"
         />
+        <Button
+            v-if="streamingCode"
+            data-testid="finish-streaming-code"
+            class="mt-2"
+            @click="streamingCodeFinished = true"
+        >
+            Finish stream
+        </Button>
         <Button v-else-if="waiting" class="mt-4" @click="firstReply = '可以。'">
             显示首行回复
         </Button>

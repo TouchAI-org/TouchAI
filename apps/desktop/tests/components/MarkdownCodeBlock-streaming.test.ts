@@ -38,7 +38,13 @@ describe('user reads a streaming Markdown code block', () => {
         });
 
         try {
-            expect(wrapper.find('.markdown-code-streaming-pre').text()).toBe(code);
+            expect(
+                wrapper
+                    .findAll('.markdown-code-streaming-line-content')
+                    .map((line) => line.text())
+                    .join('\n')
+            ).toBe(code);
+            expect(wrapper.find('.markdown-code-streaming-line-number').text()).toBe('1');
             expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
 
             await wrapper.setProps({ node: { ...node, loading: false } });

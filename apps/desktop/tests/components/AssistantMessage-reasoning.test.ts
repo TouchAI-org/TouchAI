@@ -216,6 +216,29 @@ describe('user reads the reasoning behind an answer', () => {
         expect(section.find('.markdown').exists()).toBe(false);
     });
 
+    it('user collapses live reasoning and reopens it without restarting the rendered content', async () => {
+        const wrapper = render({
+            isStreaming: true,
+            parts: [{ id: 'r1', type: 'reasoning', content: 'Live thought', isStreaming: true }],
+        });
+        const section = wrapper.find('.reasoning-section');
+        const button = section.get('button');
+        const markdown = section.get('.markdown').element;
+        const rendered = section.get('.reasoning-trace .flow-root');
+
+        await button.trigger('click');
+
+        expect(section.get('.reasoning-trace').attributes('aria-hidden')).toBe('true');
+        expect(rendered.isVisible()).toBe(false);
+        expect(section.get('.markdown').element).toBe(markdown);
+
+        await button.trigger('click');
+
+        expect(section.get('.reasoning-trace').attributes('aria-hidden')).toBe('false');
+        expect(rendered.isVisible()).toBe(true);
+        expect(section.get('.markdown').element).toBe(markdown);
+    });
+
     it('user previews the beginning of collapsed reasoning and shows the full text on expansion', async () => {
         const wrapper = render({
             parts: [

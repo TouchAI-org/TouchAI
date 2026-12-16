@@ -4,6 +4,7 @@
     import {
         splitStreamCharacters,
         STREAMED_TEXT_BLUR_DURATION_MS,
+        STREAMED_TEXT_RENDER_INTERVAL_MS,
     } from '@/composables/usePacedStreamText';
 
     interface Props {
@@ -13,13 +14,17 @@
 
     const props = defineProps<Props>();
     const birthTimes = ref(new Map<number, number>());
+    const characters = ref<string[]>([]);
+    const characterOffsets = ref<number[]>([0]);
     let previousText: string | undefined;
+    let previousUpdateTime: number | null = null;
     let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
 
     interface CharacterSegment {
         key: string;
         text: string;
         active: boolean;
+        animationDelay?: string;
     }
 
     interface DisplayGroup {
@@ -35,14 +40,15 @@
     }
 
     const segments = computed<DisplayGroup[]>(() => {
-        const characters = splitStreamCharacters(props.text);
+        const currentCharacters = characters.value;
         const activeIndexes = birthTimes.value;
-        if (characters.length === 0) return [];
+        const renderTime = now();
+        if (currentCharacters.length === 0) return [];
 
-        let start = characters.length;
+        let start = currentCharacters.length;
         for (const index of activeIndexes.keys()) start = Math.min(start, index);
-        if (start < characters.length) {
-            while (start > 0 && isWordCharacter(characters[start - 1] ?? ' ')) start -= 1;
+        if (start < currentCharacters.length) {
+            while (start > 0 && isWordCharacter(currentCharacters[start - 1] ?? ' ')) start -= 1;
         }
 
         const result: DisplayGroup[] = [];
@@ -53,7 +59,7 @@
                 segments: [
                     {
                         key: 'settled-prefix-text',
-                        text: characters.slice(0, start).join(''),
+                        text: props.text.slice(0, characterOffsets.value[start] ?? 0),
                         active: false,
                     },
                 ],
@@ -61,15 +67,16 @@
         }
 
         let index = start;
-        while (index < characters.length) {
+        while (index < currentCharacters.length) {
             const group: DisplayGroup = {
                 key: `group-${index}`,
-                nowrap: isWordCharacter(characters[index] ?? ' '),
+                nowrap: isWordCharacter(currentCharacters[index] ?? ' '),
                 segments: [],
             };
             const appendCharacter = (characterIndex: number) => {
-                const character = characters[characterIndex] ?? '';
+                const character = currentCharacters[characterIndex] ?? '';
                 const active = activeIndexes.has(characterIndex);
+                const bornAt = activeIndexes.get(characterIndex);
                 const previous = group.segments[group.segments.length - 1];
                 if (!active && previous && !previous.active) {
                     previous.text += character;
@@ -78,6 +85,10 @@
                         key: `character-${characterIndex}`,
                         text: character,
                         active,
+                        animationDelay:
+                            active && bornAt !== undefined
+                                ? `${Math.min(0, bornAt - renderTime)}ms`
+                                : undefined,
                     });
                 }
             };
@@ -86,8 +97,8 @@
             index += 1;
             while (
                 group.nowrap &&
-                index < characters.length &&
-                isWordCharacter(characters[index] ?? ' ')
+                index < currentCharacters.length &&
+                isWordCharacter(currentCharacters[index] ?? ' ')
             ) {
                 appendCharacter(index);
                 index += 1;
@@ -132,25 +143,65 @@
         ([nextText, animate]) => {
             const previous = previousText ?? '';
             const nextBirthTimes = new Map(birthTimes.value);
+            const updatedAt = now();
+            const previousCount = characters.value.length;
+            let nextCharacters = characters.value;
 
             if (nextText.startsWith(previous)) {
+                const suffix = nextText.slice(previous.length);
+                if (suffix.length > 0) {
+                    const previousLastCharacter = nextCharacters.pop() ?? '';
+                    if (previousLastCharacter) characterOffsets.value.pop();
+                    const newTail = splitStreamCharacters(previousLastCharacter + suffix);
+                    for (const character of newTail) {
+                        nextCharacters.push(character);
+                        characterOffsets.value.push(
+                            (characterOffsets.value[characterOffsets.value.length - 1] ?? 0) +
+                                character.length
+                        );
+                    }
+                }
                 if (animate) {
-                    const previousCount = splitStreamCharacters(previous).length;
-                    const nextCharacters = splitStreamCharacters(nextText);
+                    const newCount = nextCharacters.length - previousCount;
+                    const elapsed =
+                        previousUpdateTime === null
+                            ? STREAMED_TEXT_RENDER_INTERVAL_MS
+                            : updatedAt - previousUpdateTime;
+                    const characterInterval = newCount > 0 ? elapsed / newCount : 0;
                     for (let index = previousCount; index < nextCharacters.length; index += 1) {
-                        nextBirthTimes.set(index, now());
+                        const positionInBatch = index - previousCount;
+                        nextBirthTimes.set(
+                            index,
+                            updatedAt - (newCount - positionInBatch - 1) * characterInterval
+                        );
                     }
                 }
             } else {
+                nextCharacters = splitStreamCharacters(nextText);
+                characters.value = nextCharacters;
+                characterOffsets.value = [0];
+                for (const character of nextCharacters) {
+                    characterOffsets.value.push(
+                        (characterOffsets.value[characterOffsets.value.length - 1] ?? 0) +
+                            character.length
+                    );
+                }
                 nextBirthTimes.clear();
                 if (animate) {
-                    splitStreamCharacters(nextText).forEach((_, index) => {
-                        nextBirthTimes.set(index, now());
+                    const characterInterval =
+                        STREAMED_TEXT_RENDER_INTERVAL_MS / Math.max(1, nextCharacters.length);
+                    nextCharacters.forEach((_, index) => {
+                        nextBirthTimes.set(
+                            index,
+                            updatedAt - (nextCharacters.length - index - 1) * characterInterval
+                        );
                     });
                 }
             }
 
+            characters.value = nextCharacters;
             previousText = nextText;
+            previousUpdateTime = updatedAt;
             birthTimes.value = nextBirthTimes;
             scheduleCleanup();
         },
@@ -167,14 +218,22 @@
         <template v-for="group in segments" :key="group.key">
             <span v-if="group.nowrap" class="touchai-stream-word">
                 <template v-for="segment in group.segments" :key="segment.key">
-                    <span v-if="segment.active" class="touchai-stream-blur-unit">
+                    <span
+                        v-if="segment.active"
+                        class="touchai-stream-blur-unit"
+                        :style="{ '--stream-unit-delay': segment.animationDelay }"
+                    >
                         {{ segment.text }}
                     </span>
                     <template v-else>{{ segment.text }}</template>
                 </template>
             </span>
             <template v-for="segment in group.segments" v-else :key="segment.key">
-                <span v-if="segment.active" class="touchai-stream-blur-unit">
+                <span
+                    v-if="segment.active"
+                    class="touchai-stream-blur-unit"
+                    :style="{ '--stream-unit-delay': segment.animationDelay }"
+                >
                     {{ segment.text }}
                 </span>
                 <template v-else>{{ segment.text }}</template>

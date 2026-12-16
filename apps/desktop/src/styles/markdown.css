@@ -579,7 +579,8 @@
 }
 
 .touchai-stream-blur-unit {
-    animation: t-stream-blur-in var(--stream-blur-duration) var(--ease-stream-reveal) both;
+    animation: t-stream-blur-in var(--stream-blur-duration) var(--ease-stream-reveal)
+        var(--stream-unit-delay, 0ms) both;
 }
 
 .touchai-stream-word {
@@ -592,8 +593,33 @@
     padding: 0;
     background: transparent;
     font-family: var(--stream-code-font-family, var(--font-mono));
-    font-size: var(--stream-code-font-size);
-    line-height: var(--stream-code-line-height);
+    font-size: var(--touchai-markdown-secondary-size);
+    line-height: var(--touchai-code-line-height);
+    white-space: pre;
+}
+
+.touchai-markdown .markdown-code-streaming-pre code {
+    display: block;
+    min-width: 100%;
+    font: inherit;
+    white-space: inherit;
+}
+
+.touchai-markdown .markdown-code-streaming-line {
+    display: inline-grid;
+    grid-template-columns: var(--code-block-leading-width) max-content;
+    line-height: inherit;
+    vertical-align: top;
+}
+
+.touchai-markdown .markdown-code-streaming-line-number {
+    padding-inline-end: var(--code-block-column-gap);
+    color: var(--color-text-tertiary);
+    text-align: center;
+    user-select: none;
+}
+
+.touchai-markdown .markdown-code-streaming-line-content {
     white-space: pre;
 }
 

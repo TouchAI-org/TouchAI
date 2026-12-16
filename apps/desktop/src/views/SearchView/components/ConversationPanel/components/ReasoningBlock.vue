@@ -159,7 +159,12 @@
             <div class="reasoning-trace-clip">
                 <div class="reasoning-trace-inner">
                     <div ref="viewport" class="reasoning-content" @scroll="handleContentScroll">
-                        <div v-if="isExpanded" ref="rendered" class="flow-root">
+                        <div
+                            v-if="isExpanded || isStreaming"
+                            v-show="isExpanded"
+                            ref="rendered"
+                            class="flow-root"
+                        >
                             <MarkdownContent
                                 :content="content"
                                 :final="!isStreaming"
