@@ -9,9 +9,14 @@ import { CONFIG_KEY } from '../src/config.js';
 const HTML = readFileSync(new URL('../options.html', import.meta.url), 'utf8');
 const SCRIPT = readFileSync(new URL('../options.js', import.meta.url), 'utf8');
 const STYLE = readFileSync(new URL('../options.css', import.meta.url), 'utf8');
-const MANIFEST = JSON.parse(
-    readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')
-);
+const MANIFEST = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+const SCRIPT_ELEMENT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/giu;
+
+function inlineScriptBodies(markup) {
+    return [...markup.matchAll(SCRIPT_ELEMENT_RE)]
+        .filter((match) => !/\bsrc\s*=/iu.test(match[1]))
+        .map((match) => match[2].trim());
+}
 
 function node(tag) {
     const el = {
@@ -30,14 +35,14 @@ function node(tag) {
             el.listeners[name] = handler;
         },
         // A disabled or hidden control gives the user no event to cause, so the mock agrees.
-        fire: (name) => (el.disabled || el.hidden ? undefined : el.listeners[name]?.())
+        fire: (name) => (el.disabled || el.hidden ? undefined : el.listeners[name]?.()),
     };
     Object.defineProperty(el, 'textContent', {
         get: () => el.text,
         set: (value) => {
             el.text = String(value);
             el.children = [];
-        }
+        },
     });
     return el;
 }
@@ -131,8 +136,8 @@ function storageStub(flags) {
             removeListener: (handler) => {
                 const index = listeners.indexOf(handler);
                 if (index >= 0) listeners.splice(index, 1);
-            }
-        }
+            },
+        },
     };
     return storage;
 }
@@ -145,12 +150,12 @@ async function openPage({ answers = [], flags = {} } = {}) {
         sites: node('tbody'),
         status: node('p'),
         enabled: node('input'),
-        retry: node('button')
+        retry: node('button'),
     };
     const dom = {
         getElementById: (id) => byId[id] ?? null,
         createElement: (tag) => node(tag),
-        createTextNode: (text) => ({ text })
+        createTextNode: (text) => ({ text }),
     };
     const storage = storageStub(flags);
     const contains = [];
@@ -176,8 +181,8 @@ async function openPage({ answers = [], flags = {} } = {}) {
                 return gate.promise;
             },
             onAdded: { addListener: (handler) => permissionListeners.added.push(handler) },
-            onRemoved: { addListener: (handler) => permissionListeners.removed.push(handler) }
-        }
+            onRemoved: { addListener: (handler) => permissionListeners.removed.push(handler) },
+        },
     };
     globalThis.document = dom;
     globalThis.chrome = chrome;
@@ -200,7 +205,7 @@ async function openPage({ answers = [], flags = {} } = {}) {
                 auth: row.children[1].children[0].text,
                 button: row.children[1].children[1],
                 exclude: row.children[2].children[0].children[0],
-                link: row.children[3].text
+                link: row.children[3].text,
             }));
         },
         revoke: () => permissionListeners.removed.forEach((handler) => handler()),
@@ -211,15 +216,14 @@ async function openPage({ answers = [], flags = {} } = {}) {
         releaseGet: (index) => storage.releaseGet(index),
         finishSets: () => storage.finishSets(),
         externalWrite: (value) => storage.externalWrite(value),
-        silentWrite: (value) => storage.silentWrite(value)
+        silentWrite: (value) => storage.silentWrite(value),
     };
 }
 
 describe('user opens a settings page that asks for nothing on its own', () => {
-    it('page carries no inline script, no inline handler and no remote asset', () => {
-        for (const match of HTML.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gu)) {
-            assert.equal(match[1].trim(), '', 'an inline script body was found');
-        }
+    it('user is protected from inline scripts even when a script tag is uppercase', () => {
+        assert.deepEqual(inlineScriptBodies(HTML), []);
+        assert.deepEqual(inlineScriptBodies('<SCRIPT>unexpected()</SCRIPT>'), ['unexpected()']);
         assert.match(HTML, /<script src="options\.js" type="module"><\/script>/u);
         assert.ok(!/\son[a-z]+\s*=/u.test(HTML), 'inline event handler found');
         for (const match of HTML.matchAll(/(?:src|href)="([^"]+)"/gu)) {
@@ -265,7 +269,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page holds the switch closed until storage has answered', async () => {
         const page = await openPage({
             answers: Array(5).fill(true),
-            flags: { holdGet: true }
+            flags: { holdGet: true },
         });
 
         assert.equal(page.master.disabled, true, 'an unreadable setting is not editable');
@@ -326,7 +330,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.status(), '已保存');
         assert.deepEqual(page.storage.stored[CONFIG_KEY], {
             enabled: true,
-            excludedSites: []
+            excludedSites: [],
         });
         assert.equal(page.master.checked, true);
     });
@@ -350,7 +354,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.status(), '已保存');
         assert.deepEqual(page.storage.stored[CONFIG_KEY], {
             enabled: true,
-            excludedSites: []
+            excludedSites: [],
         });
     });
 
@@ -367,7 +371,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.master.checked, false);
         assert.deepEqual(page.storage.stored[CONFIG_KEY], {
             enabled: false,
-            excludedSites: []
+            excludedSites: [],
         });
     });
 
@@ -408,7 +412,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
 
     it('page clears its own grant notice when a later query answers', async () => {
         const page = await openPage({
-            answers: [...Array(5).fill('reject'), ...Array(5).fill(true)]
+            answers: [...Array(5).fill('reject'), ...Array(5).fill(true)],
         });
 
         assert.match(page.status(), /授权状态读不到/u);
@@ -424,7 +428,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page lets a newer save verdict stand over an older grant answer', async () => {
         const page = await openPage({
             answers: [undefined, undefined, undefined, undefined, undefined],
-            flags: {}
+            flags: {},
         });
 
         page.master.checked = true;
@@ -477,14 +481,14 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         await settle();
 
         assert.deepEqual(page.requests, [
-            { origins: ['https://www.youtube.com/*', 'https://youtu.be/*'] }
+            { origins: ['https://www.youtube.com/*', 'https://youtu.be/*'] },
         ]);
     });
 
     it('page keeps a retry that answered usable over the read it replaced', async () => {
         const page = await openPage({
             answers: Array(5).fill(true),
-            flags: { holdGet: true, getFails: true }
+            flags: { holdGet: true, getFails: true },
         });
 
         assert.equal(page.master.disabled, true, 'nothing is editable before a read answers');
@@ -529,7 +533,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page one retry recovers both reads the user was told were missing', async () => {
         const page = await openPage({
             answers: Array(5).fill('reject'),
-            flags: { getFails: true }
+            flags: { getFails: true },
         });
 
         assert.equal(page.master.disabled, true);
@@ -573,7 +577,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.match(page.status(), /读不到/u);
         assert.deepEqual(page.storage.stored[CONFIG_KEY], {
             enabled: true,
-            excludedSites: ['x.com']
+            excludedSites: ['x.com'],
         });
     });
 
@@ -596,10 +600,14 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         await page.master.fire('change');
         await settle();
 
-        assert.deepEqual(page.storage.writes.at(-1)[CONFIG_KEY], {
-            enabled: false,
-            excludedSites: ['x.com']
-        }, 'the switch off keeps an exclusion the page had not read');
+        assert.deepEqual(
+            page.storage.writes.at(-1)[CONFIG_KEY],
+            {
+                enabled: false,
+                excludedSites: ['x.com'],
+            },
+            'the switch off keeps an exclusion the page had not read'
+        );
     });
 
     it('page clears the read error when storage answers the same value again', async () => {
@@ -641,7 +649,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page does not call a save another page overwrote one that never happened', async () => {
         const page = await openPage({
             answers: Array(5).fill(true),
-            flags: { echo: false, holdSet: true }
+            flags: { echo: false, holdSet: true },
         });
 
         page.master.checked = true;
@@ -662,7 +670,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page retries the authorisation status while the settings read is still open', async () => {
         const page = await openPage({
             answers: Array(5).fill('reject'),
-            flags: { holdGet: true }
+            flags: { holdGet: true },
         });
 
         assert.equal(page.retry.text, '重试设置和授权状态');
@@ -683,7 +691,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page recovers the settings while the authorisation status is still open', async () => {
         const page = await openPage({
             answers: Array(5).fill(undefined),
-            flags: { getFails: true }
+            flags: { getFails: true },
         });
 
         assert.equal(page.retry.text, '重试设置和授权状态');
