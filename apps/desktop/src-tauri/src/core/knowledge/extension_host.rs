@@ -81,10 +81,16 @@ fn expected_host_path(error: &VerifyError) -> &Path {
     }
 }
 
+fn browser_host_path(path: &Path) -> String {
+    dunce::simplified(path).to_string_lossy().into_owned()
+}
+
 fn same_path(value: &str, expected: &Path) -> bool {
     if cfg!(windows) {
         let key = |path: &Path| {
-            path.iter()
+            let normalized = browser_host_path(path);
+            Path::new(&normalized)
+                .iter()
                 .map(|part| part.to_string_lossy().to_lowercase())
                 .collect::<Vec<_>>()
                 .join("\\")
@@ -109,7 +115,7 @@ fn manifest_json(host: &Path) -> String {
     serde_json::json!({
         "name": HOST_NAME,
         "description": "TouchAI knowledge capture bridge",
-        "path": host.to_string_lossy(),
+        "path": browser_host_path(host),
         "type": "stdio",
         "allowed_origins": [format!("chrome-extension://{EXTENSION_ID}/")],
     })
@@ -471,6 +477,36 @@ mod tests {
             .as_str()
             .unwrap()
             .ends_with("touchai-native-host.exe"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn user_gets_a_launchable_path_given_a_verbatim_windows_path_when_registering_the_host() {
+        for (host, expected) in [
+            (
+                r"\\?\D:\TouchAI\tools\touchai-native-host.exe",
+                r"D:\TouchAI\tools\touchai-native-host.exe",
+            ),
+            (
+                r"\\?\UNC\server\share\TouchAI\tools\touchai-native-host.exe",
+                r"\\?\UNC\server\share\TouchAI\tools\touchai-native-host.exe",
+            ),
+        ] {
+            let host = Path::new(host);
+            let manifest = serde_json::from_str::<serde_json::Value>(&manifest_json(host))
+                .expect("generated manifest");
+            let path = manifest["path"].as_str().expect("host path");
+
+            assert_eq!(path, expected);
+            #[cfg(windows)]
+            {
+                assert!(same_path(path, host));
+                assert!(same_path(
+                    host.to_string_lossy().as_ref(),
+                    Path::new(expected)
+                ));
+            }
+        }
     }
 
     #[test]
