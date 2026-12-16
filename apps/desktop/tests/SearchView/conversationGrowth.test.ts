@@ -552,6 +552,31 @@ describe('given a conversation growing from the compact search bar', () => {
         }
     );
 
+    it('user keeps their reading position when streamed text grows below them', async () => {
+        const { scroller, viewport } = await startAutomaticReading();
+        let scrollHeight = 1_200;
+        Object.defineProperty(viewport, 'scrollHeight', {
+            configurable: true,
+            get: () => scrollHeight,
+        });
+
+        viewport.scrollTop = 792;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -8, bubbles: true }));
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await nextTick();
+
+        expect(scroller.vm.getState().following).toBe(false);
+        const readingTop = viewport.scrollTop;
+
+        scrollHeight += 182;
+        viewport.scrollTop = readingTop - 32;
+        scroller.vm.recalculate();
+        await nextTick();
+
+        expect(viewport.scrollTop).toBe(readingTop);
+    });
+
     it.each(['auto', 'follow_output'])(
         'user in %s mode starts an answer and only automatic reading reserves the window before work folds',
         async (mode) => {
