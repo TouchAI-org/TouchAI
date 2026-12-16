@@ -5,7 +5,7 @@
         splitStreamCharacters,
         STREAMED_TEXT_BLUR_DURATION_MS,
         STREAMED_TEXT_RENDER_INTERVAL_MS,
-    } from '@/composables/usePacedStreamText';
+    } from '@/composables/useStreamedText';
 
     interface Props {
         text: string;
