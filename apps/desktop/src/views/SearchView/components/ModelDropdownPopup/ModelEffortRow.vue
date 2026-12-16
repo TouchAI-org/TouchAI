@@ -8,6 +8,7 @@
     import { Button } from '@/components/ui/button';
     import { Keycap } from '@/components/ui/keycap';
     import { ListRow } from '@/components/ui/list-row';
+    import { Tooltip } from '@/components/ui/tooltip';
     import { t } from '@/i18n';
     import { formatShortcutForDisplay } from '@/utils/shortcuts';
 
@@ -36,8 +37,8 @@
     const levelIndex = computed(() => Math.max(0, levels.value.indexOf(props.level ?? 'off')));
     const dragging = ref(false);
     const state = computed(() => {
-        if (props.current) return 'selected';
         if ((props.highlighted && props.keyboard) || dragging.value) return 'active';
+        if (props.current) return 'selected';
         return 'default';
     });
     const shortcutLabel = computed(() => formatShortcutForDisplay(props.shortcut));
@@ -147,7 +148,7 @@
         :data-highlighted="highlighted"
         :data-effort-slider="adjustable || undefined"
         :data-effort="level"
-        class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 shrink-0 cursor-pointer touch-pan-y items-center overflow-hidden py-0 text-body select-none focus-visible:bg-model-picker-selection data-[state=active]:bg-model-picker-selection data-[state=selected]:bg-model-picker-selection"
+        class="model-dropdown-row t-dropdown-option group/effort relative isolate h-10 shrink-0 cursor-pointer touch-pan-y items-center overflow-hidden py-0 text-body select-none data-[state=active]:bg-row-active data-[state=selected]:bg-model-picker-selection"
         @focusin="emit('highlight', 'keyboard')"
         @pointerdown="beginGesture"
         @pointermove="moveGesture"
@@ -234,7 +235,14 @@
             :class="state === 'default' ? 'text-text-secondary' : 'text-text-primary'"
         >
             <Keycap v-if="showShortcuts && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
-            <template v-else>{{ levelLabel }}</template>
+            <Tooltip
+                v-else-if="adjustable && level"
+                as-child
+                :text="t('popup.modelDropdown.effortHelp')"
+            >
+                <span>{{ levelLabel }}</span>
+            </Tooltip>
+            <span v-else>{{ levelLabel }}</span>
         </span>
     </ListRow>
 </template>
