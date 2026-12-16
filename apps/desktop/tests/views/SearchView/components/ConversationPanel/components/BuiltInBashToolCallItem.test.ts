@@ -472,7 +472,7 @@ describe('user reviews a bash command in the conversation', () => {
         expect(scrollTop).toBe(480);
     });
 
-    it('user follows output revealed between transport updates while staying at the bottom', async () => {
+    it('user follows the latest buffered output while staying at the bottom', async () => {
         const initialOutput = 'starting output';
         const outputText = Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n');
         const wrapper = mountTracked(BuiltInBashToolCallItem, {
@@ -515,7 +515,7 @@ describe('user reviews a bash command in the conversation', () => {
         await nextTick();
 
         expect(output.textContent).toContain(initialOutput);
-        expect(output.textContent).not.toContain('line 39');
+        expect(output.textContent).toContain(outputText);
         expect(scrollTop).toBe(120);
     });
 
