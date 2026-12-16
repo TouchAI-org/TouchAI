@@ -274,19 +274,23 @@ describe('given an assistant restores a protected value in its reply', () => {
 
     it('user clears privacy review during a reply then existing and late restored values lose their annotation without changing the text', async () => {
         const { wrapper, append, placeholder } = await conversation();
-        await append(placeholder);
+        await append(`Reply: ${placeholder}.`);
         await vi.waitFor(() =>
             expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(true)
         );
         await wrapper.get('[data-testid="privacy-protected-text"]').trigger('click');
         clearPrivacyReview();
-        await append(`，${placeholder}`, true);
+        await append(` Next ${placeholder}`, true);
         await vi.waitFor(() =>
-            expect(wrapper.get('.touchai-markdown').text()).toBe(`${original}，${original}`)
+            expect(wrapper.get('.touchai-markdown').text()).toBe(
+                `Reply: ${original}. Next ${original}`
+            )
         );
         expect(wrapper.find('[data-testid="privacy-protected-text"]').exists()).toBe(false);
         expect(document.querySelector('[data-testid="privacy-protection-tooltip"]')).toBeNull();
-        expect(wrapper.get('.touchai-markdown').text()).toBe(`${original}，${original}`);
+        expect(wrapper.get('.touchai-markdown').text()).toBe(
+            `Reply: ${original}. Next ${original}`
+        );
     });
 
     it('user disables privacy filtering then the reply marker disappears while the reply stays readable', async () => {
