@@ -1,13 +1,13 @@
 # 收藏 hook 验证记录：只观察浏览器可见 UI
 
-配套[产品设计](knowledge-collection-design.md)，最近核对于 2026-12-16。离线实验验证浏览器能否关联用户的收藏动作和页面回执。实站记录逐站核对回执是否足以启用联动。
+配套[产品设计](knowledge-collection-design.md)，最近核对于 2026-12-16。离线实验验证浏览器能否关联用户手动点击站内收藏后的页面回执。实站记录逐站核对该次动作的回执是否足以启用联动。
 
 ## 2026-12-16 验证进展
 
 | 平台 | 本轮实站观察 | 仍需核对 |
 |---|---|---|
-| LINUX DO | 匿名浏览可看到主题和楼层结构。站点条款限制使用浏览器扩展自动监控论坛。固定提交的 Discourse 桌面端在创建请求尚未完成时可以渲染 `.bookmark-menu__title` 的成功文案，移动端等创建完成才显示的 toast 属于全局通知。 | 在获准的登录态核对同一主题或同一楼层可归属的成功回执，分别覆盖保存前取消和保存后关闭提醒菜单。[站点条款](https://linux.do/tos) · [上游组件](https://github.com/discourse/discourse/blob/ac77474119d494def39d3f7d24487d1cddfbac04/frontend/discourse/app/components/bookmark-menu.gjs) |
-| NodeSeek | 匿名详情页展示「收藏」入口和楼层自己的永久链接。回复由 `.content-item[data-comment-id]` 标识，楼层链接位于 `.floor-link-wrapper a.floor-link`。站点规则要求自动化采集事先获得书面许可。 | 获准后核对登录态真实新增、取消和失败反馈，以及详情或本人收藏列表中的对象身份。[站点规则和公开详情](https://www.nodeseek.com/post-1-1) |
+| LINUX DO | 匿名浏览可看到主题和楼层结构。固定提交的 Discourse 桌面端在创建请求尚未完成时可以渲染 `.bookmark-menu__title` 的成功文案，移动端等创建完成才显示的 toast 属于全局通知。 | 在登录态由用户手动点击同一主题或楼层的站内书签，核对可归属的成功回执，并分别覆盖保存前取消和保存后关闭提醒菜单。[站点条款](https://linux.do/tos) · [上游组件](https://github.com/discourse/discourse/blob/ac77474119d494def39d3f7d24487d1cddfbac04/frontend/discourse/app/components/bookmark-menu.gjs) |
+| NodeSeek | 匿名详情页展示「收藏」入口和楼层自己的永久链接。回复由 `.content-item[data-comment-id]` 标识，楼层链接位于 `.floor-link-wrapper a.floor-link`。待验证路径仅从用户手动点击详情页的「收藏」开始。 | 在登录态由用户点击一次收藏，核对新增、取消和失败反馈，以及详情页或本人收藏列表中的对象身份。不会读取既有收藏列表来补录历史条目。[公开详情](https://www.nodeseek.com/post-1-1) |
 | V2EX | 本轮访问公开主题时遇到浏览器挑战。 | 登录态下确认收藏发生在同页更新还是整页返回，以及成功状态与主题的对应关系。 |
 | X | 本轮访问帖子时遇到登录提示。 | 登录态下核对书签反馈与被操作卡片自身的 status ID 是否绑定。 |
 | YouTube | 匿名样本能打开播放器。 | 登录态下核对添加至「稍后观看」的确认、移除与其他播放列表的区别，以及所操作视频的身份。 |
@@ -24,13 +24,13 @@ Chrome `159.0.8154.58` 和 Edge `159.0.4402.55` 各通过 **12/12**。Playwright
 
 Chrome `159.0.8154.58` 和 Edge `159.0.4402.55` 还各完成一次产品扩展到真实 Tauri 桌面程序和隔离 SQLite 文件的端到端验证。桌面程序验证打包宿主后注册当前用户的 Chrome/Edge 原生消息入口；浏览器打开本地合成 V2EX 页面并执行工具栏收藏，数据库新增了与主题键、标题、正文和原始 URL 匹配的一条记录。再次收藏保持相同记录 ID 且没有重复行。关闭桌面程序后，Chrome 显示“TouchAI 未运行”，数据库内容保持不变。临时注册表入口已清理，测试未使用真实网站登录态、账户内容或站点网络请求。
 
-这项验证确认了浏览器、Native Messaging、桌面回执和 SQLite 保存链路，不确认任何站点原生收藏动作与 TouchAI 记录之间的自动关联。五站的登录态实测仍待完成，当前自动联动门均关闭。[联动状态](../apps/browser-extension/src/auto-gate.js)
+这项验证确认了浏览器、Native Messaging、桌面回执和 SQLite 保存链路，不确认任何站点原生收藏动作与 TouchAI 记录之间的用户触发联动。五站的登录态实测仍待完成，当前逐站联动门均关闭。[联动状态](../apps/browser-extension/src/auto-gate.js)
 
 ## 证据与候选观察点
 
 | 平台 | 本次读到的证据 | 适配器可以试什么；什么不能当作结论 |
 |---|---|---|
-| NodeSeek | [NodeSeek 收藏文章搜索 v1.0.0 的公开源码](https://greasyfork.org/zh-CN/scripts/590074/code)中 `currentPageItems()` 读取 `.discussion-wrapper .discussion-item` 的可见标题与 `href`，页面为个人空间 `#/collections`；[Nodeseek Pro 的公开源码](https://greasyfork.org/zh-CN/scripts/567109/code)含 `/post-${id}-1` 和 `.floor-link-wrapper`。只静态核对 DOM 部分，没有运行第三方脚本。直接访问[公开主题入口](https://www.nodeseek.com/post-1-1)返回 403，未绕过。 | 可定位 `post-<主题ID>-<页码>`；主题去重，页/楼作为定位。**收藏列表行有社区证据，详情页成功控件未证实**。优先在获准样本中验证语义按钮和新增回执；缺即时回执时只匹配待确认主题在同一用户自然打开的当前收藏页出现。不知道是不是“新增”或不是同一用户就不自动导入。不遍历空间、不翻页、不照搬脚本的「搜索全部」路径。 |
+| NodeSeek | [NodeSeek 收藏文章搜索 v1.0.0 的公开源码](https://greasyfork.org/zh-CN/scripts/590074/code)中 `currentPageItems()` 读取 `.discussion-wrapper .discussion-item` 的可见标题与 `href`，页面为个人空间 `#/collections`；[Nodeseek Pro 的公开源码](https://greasyfork.org/zh-CN/scripts/567109/code)含 `/post-${id}-1` 和 `.floor-link-wrapper`。只静态核对 DOM 部分，没有运行第三方脚本。直接访问[公开主题入口](https://www.nodeseek.com/post-1-1)返回 403，未绕过。 | 可定位 `post-<主题ID>-<页码>`；主题去重，页/楼作为定位。**收藏列表行有社区证据，详情页成功控件未证实**。优先验证用户点击详情页收藏后的对象身份和新增回执；缺即时回执时，只能核对该次待确认主题是否出现在同一用户自然打开的当前收藏页。不知道是不是本次新增或不是同一对象，就不录入。不遍历空间、不翻页、不照搬脚本的「搜索全部」路径。 |
 | V2EX | [公开主题 `/t/1`](https://www.v2ex.com/t/1) 的匿名 HTML 返回 200：`link[rel=canonical]` 为 `/t/1`，正文 `.topic_content`，回复 `id="r_5" data-reply-id="5"` 对应展示楼号 **4**。该样本未给登录态「加入收藏 → 取消收藏」的完整交互。 | 以 `/t/<ID>` 为主题键，回复优先用当前可见的实际链接或稳定 `r_<replyId>`，保留分页上下文；不要用显示楼号冒充回复 ID。候选：在**主题**操作区识别新增意图，用户动作后若发生同标签页整页跳转，在返回的同一主题核对已收藏/可取消状态；若是局部刷新则走 DOM 回执。两种生命周期都需登录实测，不能推定 V2EX 一定使用某一种。不会跟随或复制带临时动作参数的链接。 |
 | LINUX DO | Discourse 固定提交的[系统测试](https://github.com/discourse/discourse/blob/ac77474119d494def39d3f7d24487d1cddfbac04/spec/system/bookmarks_spec.rb)、[主题页对象](https://github.com/discourse/discourse/blob/ac77474119d494def39d3f7d24487d1cddfbac04/spec/system/page_objects/pages/topic.rb)分别验证了新增成功文案、具体帖内 `.bookmark.bookmarked`、主题菜单 `.bookmark-menu-trigger.bookmarked`。历史调研中 [LINUX DO 规则页](https://linux.do/guidelines)返回 403；这是上游测试，不是部署站测试。 | 在部分版本，点击已创建书签，随后弹出提醒菜单；关掉**已创建后的**提醒框不应撤销 TouchAI 收藏。另一些交互可能在保存前取消：没有成功状态就不入库。先用同一主题/楼层的可见 permalink 绑定对象；主题页脚列出已有楼层书签、修改提醒、键盘打开弹框都不等于新建。 |
 | X | 已发布的浏览器扩展 [Control Panel for Twitter 源码](https://github.com/insin/control-panel-for-twitter/blob/master/script.js)引用 `data-testid="tweet"` 和 `bookmark` / `removeBookmark` 控件。它证明这些标记曾被扩展使用，**不证明变色发生在服务端提交之后**。[X 服务条款](https://x.com/en/tos)与站方授权另行审查。 | 对真实书签动作，用被操作卡片**自身**的时间/永久链接绑定 status ID，而非信息流 URL 或被引用帖 ID。控件转换仅作候选，另需绑定对象的可靠成功呈现；不能据无归属 toast、一个 CSS 类或固定延时判成功。文章/媒体只读用户已打开、允许处理的可见部分。 |

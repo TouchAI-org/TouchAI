@@ -8,12 +8,12 @@
     </head>
     <body>
         <main>
-            <h1>自动联动</h1>
-            <p class="hint">自动联动只同步已验证的站点，不会替你点击站点的任何按钮。</p>
+            <h1>站内收藏联动</h1>
+            <p class="hint">手动点击收藏且确认成功后，才录入当前对象。</p>
 
             <label class="switch">
                 <input id="enabled" type="checkbox" />
-                <span>允许已验证站点的自动联动</span>
+                <span>允许已验证站点的收藏联动</span>
             </label>
             <p class="hint">工具栏、选中文字和“记下这个时刻”随时可用，不受这里的开关和排除影响。</p>
 
@@ -23,7 +23,7 @@
                         <th scope="col">站点</th>
                         <th scope="col">浏览器授权</th>
                         <th scope="col">排除此站点</th>
-                        <th scope="col">自动联动</th>
+                        <th scope="col">联动状态</th>
                     </tr>
                 </thead>
                 <tbody id="sites"></tbody>
@@ -31,9 +31,7 @@
 
             <p id="status" class="status" role="status" aria-live="polite"></p>
             <button id="retry" type="button" hidden>重试读取设置</button>
-            <p class="boundary">
-                这些站点的自动联动尚未完成验证，目前不会自动发送任何内容。
-            </p>
+            <p class="boundary">这些站点的联动尚未完成验证，当前不会录入站内收藏。</p>
         </main>
         <script src="options.js" type="module"></script>
     </body>

@@ -249,14 +249,18 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.ok(!SCRIPT.includes('chrome.permissions.request'), 'a raw permission request');
     });
 
-    it('page never reads the saved switch as browser authorisation or as a verified link', () => {
+    it('user sees browser authorisation and site verification remain separate from the saved switch', () => {
         assert.match(SCRIPT, /sites = await grantedSites\(chrome\.permissions\)/u);
         assert.match(SCRIPT, /authorized = new Set\(sites\)/u);
         assert.match(SCRIPT, /LINK_TEXT\[reason\]/u);
         assert.ok(!SCRIPT.includes('浏览器已授权'), 'the row states a grant');
-        assert.match(HTML, /不会自动发送任何内容/u);
         assert.ok(!SCRIPT.includes('联动已可用'), 'authorisation was labelled as a working link');
         assert.ok(!SCRIPT.includes('真实保存的回执'), 'a single save was promised as proof');
+    });
+
+    it('user sees site linkage starts only after their own favorite click and a verified success', () => {
+        assert.match(HTML, /手动点击收藏且确认成功后，才录入当前对象/u);
+        assert.match(HTML, /当前不会录入站内收藏/u);
     });
 
     it('page styles every state it draws', () => {
