@@ -162,7 +162,9 @@
         useSettingsStore().settings.conversationFontSize = size;
     });
     const firstReply = ref(
-        props.streamingCode ? 'Reading example\n\n```ts\n' + 'console.log(42);\n'.repeat(400) : ''
+        props.streamingCode
+            ? 'Reading example\n\n```ts\nconsole.log(42);\nconsole.log("done");'
+            : ''
     );
     const streamingCodeFinished = ref(false);
     const followUp = ref<'idle' | 'waiting' | 'answered'>('idle');

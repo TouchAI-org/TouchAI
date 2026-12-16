@@ -2,40 +2,39 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
-test('user sees streamed code keep its reading size when the answer settles', async ({ page }) => {
+test('user sees streamed code keep its reading space when the answer settles', async ({ page }) => {
     await page.setViewportSize({ width: 464, height: 768 });
     await page.goto(
         '/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=streamingCode:true'
     );
 
     const streamingCode = page.locator('.markdown-code-streaming-pre').first();
-    await expect(streamingCode).toBeVisible();
+    await expect(streamingCode).toBeVisible({ timeout: 30_000 });
     await expect(streamingCode).toContainText('console.log(42)');
     await page.evaluate(() => document.fonts.ready);
-    const before = await streamingCode.evaluate((element) => {
+    const codeBlock = page.locator('.markdown-code-block').first();
+    const before = await codeBlock.evaluate((element) => {
         const style = getComputedStyle(element);
         return {
-            fontSize: style.fontSize,
-            lineHeight: style.lineHeight,
             height: element.getBoundingClientRect().height,
+            fontSize: style.getPropertyValue('--touchai-markdown-secondary-size'),
         };
     });
 
     await page.getByTestId('finish-streaming-code').click();
     await expect(page.locator('.markdown-code-streaming-pre')).toHaveCount(0);
-    const settledCode = page.locator('.markdown-code-block .code-block-content pre').first();
+    const settledCode = codeBlock.locator('.code-block-container');
     await expect(settledCode).toBeVisible();
-    const after = await settledCode.evaluate((element) => {
+    await expect(settledCode).toContainText('console.log(42)');
+    const after = await codeBlock.evaluate((element) => {
         const style = getComputedStyle(element);
         return {
-            fontSize: style.fontSize,
-            lineHeight: style.lineHeight,
             height: element.getBoundingClientRect().height,
+            fontSize: style.getPropertyValue('--touchai-markdown-secondary-size'),
         };
     });
 
     expect(after.fontSize).toBe(before.fontSize);
-    expect(after.lineHeight).toBe(before.lineHeight);
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
 });
 

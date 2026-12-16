@@ -473,12 +473,13 @@ describe('user reviews a bash command in the conversation', () => {
     });
 
     it('user follows output revealed between transport updates while staying at the bottom', async () => {
+        const initialOutput = 'starting output';
         const outputText = Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n');
         const wrapper = mountTracked(BuiltInBashToolCallItem, {
             props: {
                 toolCall: createToolCall({
                     status: 'executing',
-                    result: createBashResult(outputText),
+                    result: createBashResult(initialOutput),
                 }),
                 verbText: '正在执行',
                 summaryText: 'Write-Output "stream-1"',
@@ -493,7 +494,7 @@ describe('user reviews a bash command in the conversation', () => {
             clientHeight: { configurable: true, value: 80 },
             scrollHeight: {
                 configurable: true,
-                get: () => (output.textContent ? 200 : 80),
+                get: () => (output.textContent && output.textContent.length > 10 ? 200 : 80),
             },
             scrollTop: {
                 configurable: true,
@@ -504,10 +505,17 @@ describe('user reviews a bash command in the conversation', () => {
             },
         });
 
-        await advanceAnimationFrames(4);
+        await wrapper.setProps({
+            toolCall: createToolCall({
+                status: 'executing',
+                result: createBashResult(`${initialOutput}\n${outputText}`),
+            }),
+        });
+        await advanceAnimationFrames(12);
         await nextTick();
 
-        expect(output.textContent).not.toBe('');
+        expect(output.textContent).toContain(initialOutput);
+        expect(output.textContent).not.toContain('line 39');
         expect(scrollTop).toBe(120);
     });
 
