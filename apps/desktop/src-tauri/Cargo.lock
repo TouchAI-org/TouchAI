@@ -7002,6 +7002,7 @@ dependencies = [
  "cssparser",
  "dirs 7.0.0",
  "dispatch2",
+ "dunce",
  "encoding_rs",
  "flate2",
  "futures",
