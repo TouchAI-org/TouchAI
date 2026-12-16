@@ -105,13 +105,15 @@
         if (!start || event.pointerId !== start.pointer) return;
         start = undefined;
         if (!dragging.value) return;
+        const level = props.level;
         dragging.value = false;
         ignoreClick = true;
         (event.currentTarget as HTMLElement)
             .querySelector<HTMLElement>('[role="slider"]')
             ?.focus({ preventScroll: true });
-        emit('select', props.level, false);
+        emit('select', level, false);
         emit('preview');
+        emit('highlight', 'pointer');
     }
 
     function selectAtPosition(event: MouseEvent) {

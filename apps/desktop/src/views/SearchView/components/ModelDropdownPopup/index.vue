@@ -20,6 +20,7 @@
     import { Button } from '@/components/ui/button';
     import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
     import { SearchField } from '@/components/ui/search-field';
+    import { Tooltip } from '@/components/ui/tooltip';
     import { tooltipSurfaceClass } from '@/components/ui/tooltip/presentation';
     import { useAlert } from '@/composables/useAlert';
     import { useMotion } from '@/composables/useMotion';
@@ -153,6 +154,23 @@
     const actionModifier = isMac ? 'Ctrl' : 'Alt';
     const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
     const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
+    const keyboardHelp = computed(() =>
+        t('popup.modelDropdown.keyboardHelp', { modifier: isMac ? '⌘' : 'Ctrl' })
+    );
+    const fastKeyboardHelp = computed(() =>
+        speedShortcut.value
+            ? t('popup.modelDropdown.speed.shortcutHelp', {
+                  shortcut: formatShortcutForDisplay(speedShortcut.value),
+              })
+            : t('popup.modelDropdown.speed.modelShortcutHelp')
+    );
+    const permissionKeyboardHelp = computed(() =>
+        permissionShortcut.value
+            ? t('popup.modelDropdown.permissions.shortcutHelp', {
+                  shortcut: formatShortcutForDisplay(permissionShortcut.value),
+              })
+            : t('popup.modelDropdown.permissions.modelShortcutHelp')
+    );
     const rows = computed(() =>
         models.value.map((model, index) => ({
             model,
@@ -165,10 +183,6 @@
 
     function availableShortcut(shortcut: string) {
         return reservedShortcuts.value.has(shortcut) ? null : shortcut;
-    }
-
-    function actionTitle(label: string, shortcut: string | null) {
-        return shortcut ? `${label} (${formatShortcutForDisplay(shortcut)})` : label;
     }
 
     function clearPreview() {
@@ -293,15 +307,30 @@
         return (current + (backward ? -1 : 1) + count) % count;
     }
 
-    function cycleProvider(backward: boolean, fromModel: boolean) {
+    function canCycleProvider(backward: boolean) {
+        const list = providers.value;
+        const current = list.findIndex((provider) => provider.id === selectedProviderId.value);
+        const next = list[cycleIndex(current, list.length, backward)];
+        return Boolean(next && next.id !== selectedProviderId.value);
+    }
+
+    function cycleProvider(backward: boolean, target: Element | null) {
         const list = providers.value;
         const current = list.findIndex((provider) => provider.id === selectedProviderId.value);
         const next = list[cycleIndex(current, list.length, backward)];
         if (!next || next.id === selectedProviderId.value) return;
+        const row = target?.closest<HTMLElement>('[data-model-index]');
+        const providerButton = target?.closest<HTMLButtonElement>('[data-provider-index]');
         setProviderFilter(next.id, backward);
         navigationMode.value = 'keyboard';
-        if (fromModel) void scrollToHighlighted(true);
-        else searchInputRef.value?.focus();
+        if (row) void scrollToHighlighted(true);
+        else if (providerButton) {
+            void nextTick(() =>
+                providerNavRef.value
+                    ?.querySelector<HTMLButtonElement>(`[data-provider-index="${next.id}"]`)
+                    ?.focus({ preventScroll: true })
+            );
+        }
     }
 
     function headerActions() {
@@ -407,6 +436,8 @@
         )
             return;
         if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            if (!canCycleProvider(event.shiftKey) && !event.target.closest('[data-model-index]'))
+                return;
             event.stopPropagation();
             handleKeyDown(event);
             return;
@@ -445,8 +476,11 @@
         }
         const row = target?.closest<HTMLElement>('[data-model-index]');
         if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            const canCycle = canCycleProvider(event.shiftKey);
+            if (!canCycle && !row) return;
             event.preventDefault();
-            if (!event.repeat && !selecting.value) cycleProvider(event.shiftKey, Boolean(row));
+            if (!event.repeat && !selecting.value && canCycle)
+                cycleProvider(event.shiftKey, target);
             return;
         }
         if (selecting.value) return;
@@ -739,38 +773,52 @@
                 </nav>
                 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
                     <header class="popover-search-header flex h-13 items-center gap-1 px-0.75 py-0">
-                        <SearchField
-                            ref="searchInputRef"
-                            class="flex-1"
-                            type="search"
-                            :model-value="localSearchQuery"
-                            :placeholder="t('popup.modelDropdown.searchPlaceholder')"
-                            :aria-label="t('popup.modelDropdown.searchPlaceholder')"
-                            :aria-controls="listId"
-                            @update:model-value="handleSearchInput"
-                        />
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            class="shrink-0"
-                            data-speed-toggle
-                            :aria-label="t('popup.modelDropdown.speed.fast')"
-                            :title="actionTitle(t('popup.modelDropdown.speed.fast'), speedShortcut)"
-                            :aria-keyshortcuts="
-                                speedShortcut
-                                    ? `F ${speedShortcut.replace('Ctrl', 'Control')}`
-                                    : 'F'
-                            "
-                            :aria-pressed="fast"
-                            :disabled="!onSpeedModeSelect"
-                            @click="toggleSpeedMode"
+                        <Tooltip
+                            as-child
+                            :text="keyboardHelp"
+                            content-class="pointer-events-none"
+                            :delay="350"
                         >
-                            <AppIcon
-                                name="zap"
-                                class="size-4 text-search-control"
-                                :class="{ 'fill-icon': fast }"
+                            <SearchField
+                                ref="searchInputRef"
+                                class="flex-1"
+                                type="search"
+                                :model-value="localSearchQuery"
+                                :placeholder="t('popup.modelDropdown.searchPlaceholder')"
+                                :aria-label="t('popup.modelDropdown.searchPlaceholder')"
+                                :aria-controls="listId"
+                                @update:model-value="handleSearchInput"
                             />
-                        </Button>
+                        </Tooltip>
+                        <Tooltip
+                            as-child
+                            :text="fastKeyboardHelp"
+                            content-class="pointer-events-none"
+                            :delay="250"
+                            side="bottom"
+                        >
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                class="shrink-0"
+                                data-speed-toggle
+                                :aria-label="t('popup.modelDropdown.speed.fast')"
+                                :aria-keyshortcuts="
+                                    speedShortcut
+                                        ? `F ${speedShortcut.replace('Ctrl', 'Control')}`
+                                        : 'F'
+                                "
+                                :aria-pressed="fast"
+                                :disabled="!onSpeedModeSelect"
+                                @click="toggleSpeedMode"
+                            >
+                                <AppIcon
+                                    name="zap"
+                                    class="size-4 text-search-control"
+                                    :class="{ 'fill-icon': fast }"
+                                />
+                            </Button>
+                        </Tooltip>
                         <PermissionModePicker
                             v-model:open="permissionOpen"
                             compact
@@ -781,28 +829,30 @@
                             @update:model-value="handlePermissionModeChange"
                         >
                             <template #trigger="{ disabled, icon, label }">
-                                <Button
-                                    variant="chrome"
-                                    size="icon-sm"
-                                    class="mr-2 shrink-0 focus-visible:bg-focus-surface"
-                                    data-permission-mode-trigger
-                                    data-testid="model-picker-permission-mode"
-                                    :aria-label="`${t('popup.modelDropdown.permissions')} · ${label}`"
-                                    :title="
-                                        actionTitle(
-                                            `${t('popup.modelDropdown.permissions')} · ${label}`,
-                                            permissionShortcut
-                                        )
-                                    "
-                                    :aria-keyshortcuts="
-                                        permissionShortcut
-                                            ? `P ${permissionShortcut.replace('Ctrl', 'Control')}`
-                                            : 'P'
-                                    "
-                                    :disabled="disabled"
+                                <Tooltip
+                                    as-child
+                                    :text="permissionKeyboardHelp"
+                                    content-class="pointer-events-none"
+                                    :delay="250"
+                                    side="bottom"
                                 >
-                                    <AppIcon :name="icon" class="size-4" />
-                                </Button>
+                                    <Button
+                                        variant="chrome"
+                                        size="icon-sm"
+                                        class="mr-2 shrink-0 focus-visible:bg-focus-surface"
+                                        data-permission-mode-trigger
+                                        data-testid="model-picker-permission-mode"
+                                        :aria-label="`${t('popup.modelDropdown.permissions')} · ${label}`"
+                                        :aria-keyshortcuts="
+                                            permissionShortcut
+                                                ? `P ${permissionShortcut.replace('Ctrl', 'Control')}`
+                                                : 'P'
+                                        "
+                                        :disabled="disabled"
+                                    >
+                                        <AppIcon :name="icon" class="size-4" />
+                                    </Button>
+                                </Tooltip>
                             </template>
                         </PermissionModePicker>
                     </header>
