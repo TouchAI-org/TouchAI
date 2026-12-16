@@ -7,6 +7,38 @@ async function expectControlIcon(icon: Locator, color: string, filled: boolean) 
     await expect(path).toHaveCSS(filled ? 'fill' : 'stroke', color);
 }
 
+for (const { theme, color } of [
+    { theme: 'light', color: 'rgb(247, 247, 244)' },
+    { theme: 'dark', color: 'rgb(47, 46, 41)' },
+]) {
+    test(`user given a ${theme} model picker when focusing the current model then sees a distinct focus surface`, async ({
+        page,
+    }) => {
+        await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+        const picker = page.locator('[data-model-dropdown-popover]');
+        await expect(picker).toBeVisible({ timeout: 30_000 });
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+        }, theme);
+
+        const selectedModel = picker.locator('[data-model-id="1"]');
+        await expect(selectedModel).toHaveCSS('background-color', color);
+        const activeColor = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.backgroundColor = 'var(--color-row-active)';
+            document.body.append(probe);
+            const result = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return result;
+        });
+        await picker.locator('input').press('ArrowRight');
+        await expect(selectedModel).toHaveCSS('background-color', activeColor);
+        const effortFill = selectedModel.locator('[data-effort-fill]');
+        await expect(effortFill).toBeVisible();
+        await expect(effortFill).toHaveCSS('background-color', color);
+    });
+}
+
 test('user given a focused model when changing effort and providers then sees intermediate positions without waiting for keyboard selection', async ({
     page,
 }) => {
