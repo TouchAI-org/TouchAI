@@ -181,6 +181,61 @@ async function startAutomaticReading({ deferSmooth = false, reducedMotion = fals
 }
 
 describe('given a conversation growing from the compact search bar', () => {
+    it('user given a paused answer near the live edge when the viewport grows then keeps their position', async () => {
+        const { panel, scroller, viewport } = await startAutomaticReading();
+        const contentHeight = 1_200;
+        let clientHeight = 400;
+        let requestedTop = viewport.scrollTop;
+        const readingRoom = () =>
+            Number.parseFloat(viewport.style.getPropertyValue('--reading-scroll-room')) || 0;
+        Object.defineProperties(viewport, {
+            scrollHeight: {
+                configurable: true,
+                get: () => contentHeight + readingRoom(),
+            },
+            clientHeight: {
+                configurable: true,
+                get: () => clientHeight,
+            },
+            scrollTop: {
+                configurable: true,
+                get: () =>
+                    Math.min(
+                        requestedTop,
+                        Math.max(0, contentHeight + readingRoom() - clientHeight)
+                    ),
+                set: (value: number) => {
+                    requestedTop = value;
+                },
+            },
+        });
+        vi.spyOn(panel.get('[role="log"]').element, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, 0, 700, contentHeight)
+        );
+        const messages = turn('first', false, false);
+        messages[1]!.parts.push({
+            id: 'answer',
+            type: 'text',
+            phase: 'final_answer',
+            content: 'A long answer',
+        });
+        await panel.setProps({ messages, isLoading: true });
+        await flushPromises();
+
+        viewport.scrollTop = viewport.scrollHeight - viewport.clientHeight - 8;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -8, bubbles: true }));
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await nextTick();
+        const readingTop = viewport.scrollTop;
+
+        clientHeight += 32;
+        scroller.vm.recalculate();
+        await nextTick();
+
+        expect(viewport.scrollTop).toBe(readingTop);
+    });
+
     it.each([undefined, 'final_answer'] as const)(
         'user enters reading for %s text with a smooth scroll that new output does not restart',
         async (phase) => {
