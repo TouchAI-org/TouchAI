@@ -330,6 +330,7 @@
     const messageVirtualizer = ref<VirtualizerHandle | null>(null);
     const scrollViewport = ref<HTMLElement | null>(null);
     const viewportHeight = ref(0);
+    let lastScrollerScrollTop: number | null = null;
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
     const conversationMessages = computed(() =>
         props.messages.filter((message) => !message.pendingDelivery)
@@ -676,11 +677,38 @@
 
     function handleScrollerStateChange(state: MessageScrollerState) {
         if (viewportHeight.value !== state.clientHeight) {
+            const previousViewportHeight = viewportHeight.value;
             viewportHeight.value = state.clientHeight;
+            if (
+                previousViewportHeight > 0 &&
+                state.clientHeight > previousViewportHeight &&
+                !state.following &&
+                !navigationTarget.value &&
+                lastScrollerScrollTop !== null &&
+                state.scrollTop < lastScrollerScrollTop
+            ) {
+                preserveReadingPositionAfterViewportGrowth(lastScrollerScrollTop);
+            }
             scheduleNavigationMeasure();
         }
+        lastScrollerScrollTop = scrollViewport.value?.scrollTop ?? state.scrollTop;
         showScrollToBottom.value = state.overflowing && !state.atEnd;
         emit('latestContentVisibilityChange', state.atEnd);
+    }
+
+    function preserveReadingPositionAfterViewportGrowth(top: number): void {
+        const viewport = scrollViewport.value;
+        if (!viewport || navigationTarget.value) return;
+
+        const requiredRoom = requiredReadingScrollRoom(top, getContentHeight(), viewport);
+        if (requiredRoom > readingScrollRoom) setReadingScrollRoom(requiredRoom);
+
+        if (viewport.scrollTop >= top - 1) return;
+        if (Math.max(0, viewport.scrollHeight - viewport.clientHeight) < top - 1) return;
+
+        viewport.scrollTop = top;
+        lastScrollerScrollTop = viewport.scrollTop;
+        conversationScroller.value?.recalculate();
     }
 
     function handleFollowChange(following: boolean) {
