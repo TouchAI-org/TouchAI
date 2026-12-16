@@ -482,6 +482,7 @@ beforeEach(async () => {
     card = document.createElement('div');
     card.dataset.testid = 'search-view-card';
     Object.defineProperty(card, 'clientWidth', { get: () => 750 });
+    Object.defineProperty(card, 'offsetWidth', { get: () => 750 });
     card.getBoundingClientRect = () => new DOMRect(0, 0, 750, 384);
     editor = document.createElement('input');
     editor.dataset.testid = 'search-bar';
