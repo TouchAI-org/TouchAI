@@ -1,8 +1,52 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { effectScope, ref } from 'vue';
 
-import { PacedTextBuffer } from '@/composables/usePacedStreamText';
+import { PacedTextBuffer, usePacedStreamText } from '@/composables/usePacedStreamText';
 
 describe('user reads a streamed answer', () => {
+    it.each(['Next answer', '中👩‍💻文?'])(
+        'user given a stream containing %s when pacing completes then sees every character',
+        (completeText) => {
+            let now = 0;
+            let nextFrameId = 0;
+            const frames = new Map<number, FrameRequestCallback>();
+            vi.spyOn(performance, 'now').mockImplementation(() => now);
+            vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+                const id = ++nextFrameId;
+                frames.set(id, callback);
+                return id;
+            });
+            vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+                frames.delete(id);
+            });
+
+            const scope = effectScope();
+            const source = ref('');
+            const paced = scope.run(() =>
+                usePacedStreamText(
+                    () => source.value,
+                    () => true
+                )
+            )!;
+            try {
+                source.value = completeText;
+                for (let frame = 0; frame < 120; frame += 1) {
+                    now += 16;
+                    const callbacks = [...frames.values()];
+                    frames.clear();
+                    callbacks.forEach((callback) => callback(now));
+                }
+
+                expect(paced.text.value).toBe(completeText);
+                expect(paced.settled.value).toBe(false);
+                expect(paced.active.value).toBe(true);
+            } finally {
+                scope.stop();
+                vi.restoreAllMocks();
+            }
+        }
+    );
+
     it('user given text before streaming starts then sees that existing text', () => {
         const existingText = 'Already available';
         const buffer = new PacedTextBuffer('', false);
