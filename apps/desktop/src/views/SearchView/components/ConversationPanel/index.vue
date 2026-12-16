@@ -332,6 +332,7 @@
     const scrollViewport = ref<HTMLElement | null>(null);
     const viewportHeight = ref(0);
     let lastScrollerScrollTop: number | null = null;
+    let lastScrollerScrollHeight: number | null = null;
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
     const conversationMessages = computed(() =>
         props.messages.filter((message) => !message.pendingDelivery)
@@ -678,7 +679,28 @@
 
     function handleScrollerStateChange(state: MessageScrollerState) {
         handleScrollerViewportResize(state.clientHeight, state);
-        lastScrollerScrollTop = scrollViewport.value?.scrollTop ?? state.scrollTop;
+        const viewport = scrollViewport.value;
+        const previousScrollTop = lastScrollerScrollTop;
+        const outputGrew =
+            lastScrollerScrollHeight !== null && state.scrollHeight > lastScrollerScrollHeight;
+        const preserveReadingPosition = Boolean(
+            props.isLoading &&
+            !state.following &&
+            !navigationTarget.value &&
+            outputGrew &&
+            previousScrollTop !== null &&
+            viewport &&
+            state.scrollTop < previousScrollTop
+        );
+
+        if (preserveReadingPosition && viewport && previousScrollTop !== null) {
+            const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+            viewport.scrollTop = Math.min(previousScrollTop, maxScrollTop);
+        }
+
+        lastScrollerScrollTop = viewport?.scrollTop ?? state.scrollTop;
+        lastScrollerScrollHeight = state.scrollHeight;
+        if (preserveReadingPosition) conversationScroller.value?.recalculate();
         showScrollToBottom.value = state.overflowing && !state.atEnd;
         emit('latestContentVisibilityChange', state.atEnd);
     }
