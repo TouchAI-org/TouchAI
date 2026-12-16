@@ -62,9 +62,8 @@ async function modelSnapshot(
             preserveReasoningCache:
                 operation === 'language' &&
                 (driver === 'anthropic' || driver === 'anthropic-compatible'),
-            ...(operation === 'language'
-                ? { speedModes: readDeclaredSpeedModes(model.upstream_metadata) }
-                : {}),
+            speedModes:
+                operation === 'language' ? readDeclaredSpeedModes(model.upstream_metadata) : [],
         },
     };
 }

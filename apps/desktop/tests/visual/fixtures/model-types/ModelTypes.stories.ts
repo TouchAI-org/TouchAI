@@ -55,6 +55,8 @@ const models: Model[] = [
 }));
 
 const data: ModelDropdownData = {
+    permissionMode: 'ask',
+    speedMode: 'standard',
     activeModelId: 'gpt-chat',
     activeProviderId: 1,
     selectedModelId: 'gpt-image',

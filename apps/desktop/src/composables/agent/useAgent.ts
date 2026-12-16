@@ -341,6 +341,7 @@ export function useAgent(options: UseAiRequestOptions = {}) {
             model?.providerId,
             prompt.id,
             undefined,
+            undefined,
             permissionMode,
             speedMode
         );

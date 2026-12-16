@@ -1476,6 +1476,7 @@
                 providerName: model.provider_name,
                 providerDriver: model.provider_driver,
                 providerLogo: model.provider_logo,
+                types: getModelTypes(model),
                 reasoningLevel:
                     lastModelEffort.value[model.id] ??
                     availableReasoning.value?.defaultLevels[model.id],
@@ -3839,117 +3840,90 @@
                                             "
                                         >
                                             <div
-                                                v-show="
-                                                    quickSearchOpen &&
-                                                    fileSearchEnabled &&
-                                                    !imageSettingsOpen
-                                                "
+                                                v-show="quickSearchOpen && fileSearchEnabled"
                                                 class="quick-search-handoff-slot"
                                                 :class="
                                                     floatingPicker
-                                                        ? 'composer-overlay'
-                                                        : 'flex min-h-0 flex-1 flex-col justify-end'
+                                                        ? ''
+                                                        : 'flex min-h-0 flex-1 flex-col'
                                                 "
                                             >
                                                 <div
-                                                    v-show="quickSearchOpen && fileSearchEnabled"
-                                                    class="quick-search-handoff-slot"
-                                                    :class="
-                                                        floatingPicker
-                                                            ? ''
-                                                            : 'flex min-h-0 flex-1 flex-col'
+                                                    v-if="
+                                                        sessionHistory.length === 0 ||
+                                                        fileAutocompleteQuery !== null ||
+                                                        quickSearchHandoff
                                                     "
+                                                    v-show="quickSearchOpen && fileSearchEnabled"
+                                                    ref="quickSearchHandoffShell"
+                                                    data-testid="quick-search-handoff-shell"
+                                                    :class="[
+                                                        floatingPicker
+                                                            ? 'w-full'
+                                                            : 'quick-search-handoff-shell w-full flex-1',
+                                                        quickSearchRevealPhase === 'measuring'
+                                                            ? 'quick-search-handoff-shell--measuring'
+                                                            : '',
+                                                        quickSearchRevealPhase === 'open' &&
+                                                        quickSearchOpen
+                                                            ? 'quick-search-handoff-shell--open'
+                                                            : '',
+                                                        quickSearchRevealPhase === 'folding'
+                                                            ? 'quick-search-handoff-shell--folding'
+                                                            : '',
+                                                        quickSearchRevealPhase === 'handoff'
+                                                            ? 'quick-search-handoff-shell--handoff'
+                                                            : '',
+                                                    ]"
+                                                    :style="{
+                                                        visibility:
+                                                            quickSearchRevealPhase === 'measuring'
+                                                                ? 'hidden'
+                                                                : undefined,
+                                                    }"
                                                 >
                                                     <div
-                                                        v-if="
-                                                            sessionHistory.length === 0 ||
-                                                            fileAutocompleteQuery !== null ||
-                                                            quickSearchHandoff
-                                                        "
-                                                        v-show="
-                                                            quickSearchOpen && fileSearchEnabled
-                                                        "
-                                                        ref="quickSearchHandoffShell"
-                                                        data-testid="quick-search-handoff-shell"
-                                                        :class="[
+                                                        :class="
                                                             floatingPicker
-                                                                ? 'w-full'
-                                                                : 'quick-search-handoff-shell w-full flex-1',
-                                                            quickSearchRevealPhase === 'measuring'
-                                                                ? 'quick-search-handoff-shell--measuring'
-                                                                : '',
-                                                            quickSearchRevealPhase === 'open' &&
-                                                            quickSearchOpen
-                                                                ? 'quick-search-handoff-shell--open'
-                                                                : '',
-                                                            quickSearchRevealPhase === 'folding'
-                                                                ? 'quick-search-handoff-shell--folding'
-                                                                : '',
-                                                            quickSearchRevealPhase === 'handoff'
-                                                                ? 'quick-search-handoff-shell--handoff'
-                                                                : '',
-                                                        ]"
-                                                        :style="{
-                                                            visibility:
-                                                                quickSearchRevealPhase ===
-                                                                'measuring'
-                                                                    ? 'hidden'
-                                                                    : undefined,
-                                                        }"
+                                                                ? ''
+                                                                : 'quick-search-handoff-shell__content flex min-h-0 flex-col justify-end overflow-hidden'
+                                                        "
                                                     >
-                                                        <div
-                                                            :class="
-                                                                floatingPicker
-                                                                    ? ''
-                                                                    : 'quick-search-handoff-shell__content flex min-h-0 flex-col justify-end overflow-hidden'
+                                                        <QuickSearchPanel
+                                                            ref="quickSearchPanel"
+                                                            :open="quickSearchOpen"
+                                                            :search-query="
+                                                                fileAutocompleteQuery ?? queryText
                                                             "
-                                                        >
-                                                            <QuickSearchPanel
-                                                                ref="quickSearchPanel"
-                                                                :open="quickSearchOpen"
-                                                                :search-query="
-                                                                    fileAutocompleteQuery ??
-                                                                    queryText
-                                                                "
-                                                                :enabled="quickSearchEligible"
-                                                                :get-activation-context="
-                                                                    captureSearchActivationContext
-                                                                "
-                                                                :reference-mode="
-                                                                    fileAutocompleteQuery !== null
-                                                                "
-                                                                :max-height="filePickerMaxHeight"
-                                                                :compact="floatingPicker"
-                                                                :handoff="quickSearchHandoff"
-                                                                @action-outcome="
-                                                                    handleSearchActionOutcome
-                                                                "
-                                                                @reference="handleFileReference"
-                                                                @content-resize="
-                                                                    scheduleContentMeasurement()
-                                                                "
-                                                                @reference-state-change="
-                                                                    filePickerContext = $event
-                                                                "
-                                                                @blank-click="
-                                                                    handleQuickSearchBlankClick
-                                                                "
-                                                                @update:open="
-                                                                    handleQuickSearchOpenChange
-                                                                "
-                                                            />
-                                                        </div>
+                                                            :enabled="quickSearchEligible"
+                                                            :get-activation-context="
+                                                                captureSearchActivationContext
+                                                            "
+                                                            :reference-mode="
+                                                                fileAutocompleteQuery !== null
+                                                            "
+                                                            :max-height="filePickerMaxHeight"
+                                                            :compact="floatingPicker"
+                                                            :handoff="quickSearchHandoff"
+                                                            @action-outcome="
+                                                                handleSearchActionOutcome
+                                                            "
+                                                            @reference="handleFileReference"
+                                                            @content-resize="
+                                                                scheduleContentMeasurement()
+                                                            "
+                                                            @reference-state-change="
+                                                                filePickerContext = $event
+                                                            "
+                                                            @blank-click="
+                                                                handleQuickSearchBlankClick
+                                                            "
+                                                            @update:open="
+                                                                handleQuickSearchOpenChange
+                                                            "
+                                                        />
                                                     </div>
                                                 </div>
-                                                <SkillPickerPanel
-                                                    v-if="skillPicker"
-                                                    ref="skillPickerPanel"
-                                                    :picker="skillPicker"
-                                                    :max-height="skillPickerMaxHeight"
-                                                    :compact="floatingPicker"
-                                                    @select="selectSkill"
-                                                    @content-resize="scheduleContentMeasurement()"
-                                                />
                                             </div>
                                             <SkillPickerPanel
                                                 v-if="skillPicker"
@@ -4023,7 +3997,6 @@
                                     :style="{ maxHeight: `${askUserMaxHeight}px` }"
                                 >
                                     <AskUserPanel floating :max-height="askUserMaxHeight" />
-                                </div>
                                 </div>
                             </div>
                         </div>

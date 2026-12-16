@@ -7,6 +7,7 @@ import { createPinia, disposePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPurposeBinding } from '@/app/api/models/operations';
+import { modelReasoningKey } from '@/app/api/models/selection';
 import { AppEvent } from '@/app/api/search/events';
 import type { DatabaseQueryRequest } from '@/platform/native/database';
 import SearchView from '@/views/SearchView/index.vue';
@@ -59,7 +60,7 @@ beforeEach(async () => {
             if (
                 call.cmd === 'database_query' &&
                 request?.method === 'all' &&
-                request.sql.includes('from "models" inner join')
+                /order by\s+"models"\."is_default"\s+desc/i.test(request.sql)
             ) {
                 const rows = await new Promise<Array<Record<string, unknown>>>((resolve) => {
                     reads.push((name) =>
@@ -110,11 +111,17 @@ afterEach(async () => {
 });
 
 async function openView() {
+    const provide = {
+        ...clients.provide,
+        [modelReasoningKey]: {
+            read: async () => ({ levels: {}, defaultLevels: {}, speedModes: {} }),
+        },
+    };
     wrapper = mount(SearchView, {
         attachTo: document.body,
         global: {
             plugins: [pinia],
-            provide: clients.provide,
+            provide,
         },
     });
     await flushPromises();

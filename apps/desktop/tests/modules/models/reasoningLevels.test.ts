@@ -124,6 +124,7 @@ describe('given a conversation with configurable reasoning', () => {
                 undefined,
                 undefined,
                 undefined,
+                undefined,
                 'low'
             );
             expect(network.requests).toHaveLength(1);
