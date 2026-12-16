@@ -41,6 +41,7 @@ zip = { version = "9.1", default-features = false, features = ["deflate"] }
 
 [dependencies]
 tar = "0.4"
+dunce = "1"
 tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "test", "tray-icon"] }
 libloading = "0.9"
 tauri-plugin-log = { version = "2", features = ["colored"] }
