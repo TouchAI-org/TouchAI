@@ -48,10 +48,11 @@
     const codeStreaming = computed(() => Boolean(props.node.loading) && streamActive.value);
     const streamingCodeVisible = ref(codeStreaming.value);
     const streamingCodeStyle = computed(() => ({
-        '--stream-code-font-size': `${Number(props.codeBlockOptions?.fontSize ?? 14)}px`,
-        '--stream-code-line-height': `${Number(props.codeBlockOptions?.lineHeight ?? 19)}px`,
         '--stream-code-font-family': props.codeBlockOptions?.fontFamily ?? 'var(--font-mono)',
+        maxHeight:
+            longCode.value && !expanded.value ? `${rendererOptions.value.maxHeight}px` : 'none',
     }));
+    const streamingCodeLines = computed(() => props.node.code.split('\n'));
     const rendererOptions = computed<CodeBlockOptions>(() => ({
         ...props.codeBlockOptions,
         // Ordinary code follows the document. Only a labelled long preview is bounded.
@@ -164,7 +165,7 @@
                 <pre
                     class="markdown-code-streaming-pre"
                     :style="streamingCodeStyle"
-                ><code><StreamedTextContent :text="props.node.code" :animate="streamingCodeVisible" /></code></pre>
+                ><code><template v-for="(line, index) in streamingCodeLines" :key="index"><span class="markdown-code-streaming-line"><span class="markdown-code-streaming-line-number" aria-hidden="true">{{ index + 1 }}</span><StreamedTextContent class="markdown-code-streaming-line-content" :text="line" :animate="streamingCodeVisible" /></span><br v-if="index < streamingCodeLines.length - 1" /></template></code></pre>
             </div>
             <CodeBlockNode
                 v-else

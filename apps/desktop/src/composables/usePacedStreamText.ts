@@ -3,6 +3,7 @@ import { onScopeDispose, type Ref, ref, watch } from 'vue';
 export const STREAMED_TEXT_SPEED_CHARS_PER_SECOND = 300;
 export const STREAMED_TEXT_END_FLUSH_MS = 260;
 export const STREAMED_TEXT_BLUR_DURATION_MS = 400;
+export const STREAMED_TEXT_RENDER_INTERVAL_MS = 1000 / 30;
 
 const graphemeSegmenter =
     typeof Intl.Segmenter === 'function'
@@ -26,6 +27,7 @@ export class PacedTextBuffer {
     private source = '';
     private characters: string[] = [];
     private visibleCharacters = 0;
+    private visibleText = '';
     private fractionalCharacters = 0;
     private rate = 0;
     private streaming: boolean;
@@ -33,11 +35,12 @@ export class PacedTextBuffer {
     private previousFrame: number | null = null;
     private finishDeadline: number | null = null;
 
-    constructor(source: string, streaming: boolean) {
+    constructor(source: string, streaming: boolean, showExistingText = false) {
         this.streaming = streaming;
         this.source = source;
         this.characters = splitStreamCharacters(source);
-        this.visibleCharacters = streaming ? 0 : this.characters.length;
+        this.visibleCharacters = streaming && !showExistingText ? 0 : this.characters.length;
+        this.visibleText = streaming && !showExistingText ? '' : source;
         this.settled = !streaming;
     }
 
@@ -49,6 +52,7 @@ export class PacedTextBuffer {
             if (!source.startsWith(this.source)) {
                 this.characters = splitStreamCharacters(source);
                 this.visibleCharacters = streaming ? 0 : this.characters.length;
+                this.visibleText = streaming ? '' : source;
                 this.fractionalCharacters = 0;
                 this.rate = 0;
                 this.previousFrame = null;
@@ -56,6 +60,7 @@ export class PacedTextBuffer {
                 this.settled = !streaming;
             } else {
                 this.characters = splitStreamCharacters(source);
+                this.visibleText = this.characters.slice(0, this.visibleCharacters).join('');
                 if (wasCaughtUp) this.previousFrame = now;
                 if (!streaming && !wasStreaming && this.settled) {
                     this.visibleCharacters = this.characters.length;
@@ -95,6 +100,7 @@ export class PacedTextBuffer {
         this.previousFrame = now;
 
         const backlog = this.characters.length - this.visibleCharacters;
+        const previousVisibleCharacters = this.visibleCharacters;
         if (backlog > 0 && deltaSeconds > 0) {
             const targetRate = Math.max(STREAMED_TEXT_SPEED_CHARS_PER_SECOND * 0.4, backlog / 0.4);
             this.rate += (targetRate - this.rate) * Math.min(1, deltaSeconds * 5);
@@ -105,10 +111,16 @@ export class PacedTextBuffer {
                 this.characters.length,
                 this.visibleCharacters + wholeCharacters
             );
+            if (this.visibleCharacters > previousVisibleCharacters) {
+                this.visibleText += this.characters
+                    .slice(previousVisibleCharacters, this.visibleCharacters)
+                    .join('');
+            }
         }
 
         if (!this.streaming && this.finishDeadline !== null && now >= this.finishDeadline) {
             this.visibleCharacters = this.characters.length;
+            this.visibleText = this.source;
             this.fractionalCharacters = 0;
         }
 
@@ -122,7 +134,7 @@ export class PacedTextBuffer {
 
     snapshot(): PacedTextSnapshot {
         return {
-            text: this.characters.slice(0, this.visibleCharacters).join(''),
+            text: this.visibleText,
             settled: this.settled,
         };
     }
@@ -130,6 +142,7 @@ export class PacedTextBuffer {
     finishImmediately(): PacedTextSnapshot {
         this.streaming = false;
         this.visibleCharacters = this.characters.length;
+        this.visibleText = this.source;
         this.fractionalCharacters = 0;
         this.finishDeadline = null;
         this.settled = true;
@@ -147,21 +160,28 @@ interface PacedTextClient {
     buffer: PacedTextBuffer;
     onChange: (snapshot: PacedTextSnapshot) => void;
     snapshot: PacedTextSnapshot;
+    lastPublishedAt: number;
 }
 
 class PagePacedTextScheduler {
     private readonly active = new Set<PacedTextClient>();
     private frame: number | null = null;
 
-    subscribe(source: string, streaming: boolean, onChange: (snapshot: PacedTextSnapshot) => void) {
-        const buffer = new PacedTextBuffer(source, streaming);
+    subscribe(
+        source: string,
+        streaming: boolean,
+        onChange: (snapshot: PacedTextSnapshot) => void,
+        showExistingText: boolean
+    ) {
+        const buffer = new PacedTextBuffer(source, streaming, showExistingText);
         const client: PacedTextClient = {
             buffer,
             onChange,
             snapshot: buffer.snapshot(),
+            lastPublishedAt: this.now(),
         };
 
-        if (!client.snapshot.settled) this.active.add(client);
+        if (buffer.needsFrames()) this.active.add(client);
         this.requestFrame();
 
         return {
@@ -200,7 +220,12 @@ class PagePacedTextScheduler {
             this.frame = null;
             for (const client of this.active) {
                 const snapshot = client.buffer.advance(timestamp);
-                this.publish(client, snapshot);
+                if (
+                    snapshot.settled ||
+                    timestamp - client.lastPublishedAt >= STREAMED_TEXT_RENDER_INTERVAL_MS
+                ) {
+                    this.publish(client, snapshot, timestamp);
+                }
                 if (client.buffer.needsFrames()) this.active.add(client);
                 else this.active.delete(client);
             }
@@ -208,9 +233,14 @@ class PagePacedTextScheduler {
         });
     }
 
-    private publish(client: PacedTextClient, next: PacedTextSnapshot): void {
+    private publish(
+        client: PacedTextClient,
+        next: PacedTextSnapshot,
+        timestamp = this.now()
+    ): void {
         if (client.snapshot.text === next.text && client.snapshot.settled === next.settled) return;
         client.snapshot = next;
+        client.lastPublishedAt = timestamp;
         client.onChange(next);
     }
 }
@@ -219,33 +249,41 @@ const pageScheduler = new PagePacedTextScheduler();
 
 export function usePacedStreamText(
     source: () => string,
-    streaming: () => boolean
+    streaming: () => boolean,
+    options: { showExistingText?: boolean } = {}
 ): { text: Ref<string>; settled: Ref<boolean>; active: Ref<boolean> } {
     const initialStreaming = streaming();
-    const text = ref(initialStreaming ? '' : source());
+    const initialSource = source();
+    const showExistingText = options.showExistingText ?? false;
+    const text = ref(initialStreaming && !showExistingText ? '' : initialSource);
     const settled = ref(!initialStreaming);
     const active = ref(initialStreaming);
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
-    const client = pageScheduler.subscribe(source(), initialStreaming, (snapshot) => {
-        text.value = snapshot.text;
-        settled.value = snapshot.settled;
+    const client = pageScheduler.subscribe(
+        initialSource,
+        initialStreaming,
+        (snapshot) => {
+            text.value = snapshot.text;
+            settled.value = snapshot.settled;
 
-        if (!snapshot.settled) {
-            if (settleTimer !== null) {
-                clearTimeout(settleTimer);
-                settleTimer = null;
-            }
-            active.value = true;
-        } else if (snapshot.text.length > 0 && active.value) {
-            if (settleTimer !== null) clearTimeout(settleTimer);
-            settleTimer = setTimeout(() => {
-                settleTimer = null;
+            if (!snapshot.settled) {
+                if (settleTimer !== null) {
+                    clearTimeout(settleTimer);
+                    settleTimer = null;
+                }
+                active.value = true;
+            } else if (snapshot.text.length > 0 && active.value) {
+                if (settleTimer !== null) clearTimeout(settleTimer);
+                settleTimer = setTimeout(() => {
+                    settleTimer = null;
+                    active.value = false;
+                }, STREAMED_TEXT_BLUR_DURATION_MS);
+            } else {
                 active.value = false;
-            }, STREAMED_TEXT_BLUR_DURATION_MS);
-        } else {
-            active.value = false;
-        }
-    });
+            }
+        },
+        showExistingText
+    );
 
     watch(
         [source, streaming],

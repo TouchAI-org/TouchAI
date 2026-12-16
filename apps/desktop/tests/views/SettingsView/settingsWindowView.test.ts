@@ -72,9 +72,9 @@ vi.mock('@components/AppIcon.vue', () => ({
 vi.mock('@components/LoadingState.vue', () => ({
     default: {
         name: 'LoadingState',
-        props: ['message', 'fill', 'variant'],
+        props: ['message', 'fill'],
         template:
-            '<div data-testid="loading-state" :data-message="message" :data-fill="fill" :data-variant="variant">{{ message }}</div>',
+            '<div data-testid="loading-state" :data-message="message" :data-fill="fill">{{ message }}</div>',
     },
 }));
 
@@ -481,30 +481,24 @@ describe('user opens the settings window', () => {
         const nav = wrapper.findComponent({ name: 'NavigationSidebar' });
         const loadingState = () => wrapper.get('loading-state-stub');
 
-        expect(loadingState().attributes('variant')).toBe('brand');
         expect(loadingState().attributes('fill')).toBe('min');
         expect(loadingState().attributes('message')).toBeUndefined();
 
         nav.vm.$emit('navigate', 'shortcuts');
         await flushPromises();
         expect(loadingState().attributes('message')).toBeUndefined();
-        expect(loadingState().attributes('variant')).toBe('brand');
 
         nav.vm.$emit('navigate', 'ai-services');
         await flushPromises();
-        expect(loadingState().attributes('variant')).toBe('brand');
 
         nav.vm.$emit('navigate', 'built-in-tools');
         await flushPromises();
-        expect(loadingState().attributes('variant')).toBe('brand');
 
         nav.vm.$emit('navigate', 'mcp-tools');
         await flushPromises();
-        expect(loadingState().attributes('variant')).toBe('brand');
 
         nav.vm.$emit('navigate', 'data-management');
         await flushPromises();
-        expect(loadingState().attributes('variant')).toBe('brand');
     });
 
     it('user switches between the ready section views inside the shared shell card', async () => {

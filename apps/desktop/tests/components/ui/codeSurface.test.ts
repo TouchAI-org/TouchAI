@@ -77,4 +77,13 @@ describe('user sees a code surface', () => {
             vi.useRealTimers();
         }
     });
+
+    it('user opening live output sees text received before the output panel mounted', () => {
+        const alreadyReceived = 'first command result';
+        const wrapper = mountCode({ text: alreadyReceived, streaming: true });
+
+        expect(wrapper.text()).toBe(alreadyReceived);
+
+        wrapper.unmount();
+    });
 });

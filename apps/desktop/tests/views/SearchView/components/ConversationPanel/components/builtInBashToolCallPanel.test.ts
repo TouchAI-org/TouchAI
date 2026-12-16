@@ -5,6 +5,8 @@ import { nextTick } from 'vue';
 import type { ToolCallInfo } from '@/app/api/agent/history';
 import BuiltInBashToolCallItem from '@/views/SearchView/components/ConversationPanel/components/BuiltInBashToolCallItem.vue';
 
+const mountedWrappers: Array<ReturnType<typeof mount>> = [];
+
 /*
  * The existing BuiltInBashToolCallItem test covers expansion, the live timer and
  * scroll following. What is left is what the user reads inside the panel: the
@@ -42,7 +44,7 @@ function createToolCall(overrides: Partial<ToolCallInfo> = {}): ToolCallInfo {
 }
 
 function mountItem(toolCall: Partial<ToolCallInfo> = {}, props: Record<string, unknown> = {}) {
-    return mount(BuiltInBashToolCallItem, {
+    const wrapper = mount(BuiltInBashToolCallItem, {
         props: {
             toolCall: createToolCall(toolCall),
             verbText: '已执行',
@@ -51,6 +53,14 @@ function mountItem(toolCall: Partial<ToolCallInfo> = {}, props: Record<string, u
             ...props,
         },
     });
+    mountedWrappers.push(wrapper);
+    return wrapper;
+}
+
+function unmountTracked(wrapper: ReturnType<typeof mountItem>): void {
+    const index = mountedWrappers.indexOf(wrapper);
+    if (index >= 0) mountedWrappers.splice(index, 1);
+    wrapper.unmount();
 }
 
 function statusText(wrapper: ReturnType<typeof mountItem>) {
@@ -67,6 +77,7 @@ async function expandPanel(wrapper: ReturnType<typeof mountItem>) {
 }
 
 afterEach(() => {
+    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     vi.useRealTimers();
     vi.restoreAllMocks();
 });
@@ -90,10 +101,10 @@ describe('user reviews a bash call in the conversation log', () => {
         expect(wrapper.get('.tool-call-bash-shell-text').text()).toBe('powershell');
         expect(statusText(wrapper)).toBe('成功');
         expect(output(wrapper).text()).toBe('done');
-        wrapper.unmount();
+        unmountTracked(wrapper);
     });
 
-    it('user sees the running action and command summary while live output is open', async () => {
+    it('user given a running bash stream then sees output already received before opening its panel', async () => {
         const wrapper = mountItem(
             { status: 'executing', result: createBashResult('partial line') },
             { verbText: '正在执行' }
@@ -110,7 +121,7 @@ describe('user reviews a bash call in the conversation log', () => {
 
         expect(summary.attributes('aria-expanded')).toBe('false');
         expect(summary.text()).toContain('正在执行');
-        wrapper.unmount();
+        unmountTracked(wrapper);
     });
 });
 
@@ -219,7 +230,7 @@ describe('user reads the output of a finished command', () => {
         expect(output(wrapper).text()).toBe('命令执行中...');
     });
 
-    it('user sees the live output of a running command as soon as it arrives', async () => {
+    it('user sees live command output immediately when its details panel mounts', async () => {
         const wrapper = mountItem({
             status: 'executing',
             result: createBashResult('partial line'),

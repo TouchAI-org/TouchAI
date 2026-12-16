@@ -150,28 +150,6 @@
     }
 }
 
-/* Shared brand cursor loading stroke (moved from CursorLoadingIndicator.vue). */
-.t-cursor-draw {
-    stroke-dasharray: 1;
-    animation: t-cursor-draw var(--motion-loading-cycle) var(--ease-in-out) infinite;
-}
-
-@keyframes t-cursor-draw {
-    0% {
-        stroke-dashoffset: 1;
-        opacity: 0.3;
-    }
-    45%,
-    75% {
-        stroke-dashoffset: 0;
-        opacity: 1;
-    }
-    100% {
-        stroke-dashoffset: -1;
-        opacity: 0.3;
-    }
-}
-
 /* Shared computer-use perimeter breathe (moved from ComputerUseGlowView). */
 @keyframes t-glow-breathe {
     0%,
@@ -752,12 +730,6 @@
     -webkit-text-fill-color: currentColor;
     animation: none;
 }
-:root[data-reduced-motion] .t-cursor-draw {
-    animation: none;
-    stroke: var(--color-text-tertiary);
-    stroke-dasharray: none;
-}
-
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
     .t-text-shimmer {
         background-image: none;
@@ -792,10 +764,5 @@
     }
     .t-press:active {
         scale: 1;
-    }
-    .t-cursor-draw {
-        animation: none;
-        stroke: var(--color-text-tertiary);
-        stroke-dasharray: none;
     }
 }

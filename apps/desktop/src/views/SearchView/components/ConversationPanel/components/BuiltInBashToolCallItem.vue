@@ -101,6 +101,7 @@
                                 :text="bashOutputText"
                                 :streaming="isStreamingOutput"
                                 @scroll="handleOutputScroll"
+                                @content-growth="syncExpandedOutput"
                             />
                         </div>
                     </CodeBlock>
