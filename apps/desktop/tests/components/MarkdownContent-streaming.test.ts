@@ -282,7 +282,9 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
 
-            await vi.advanceTimersByTimeAsync(80);
+            // Allow the 50 ms snapshot cadence, one RAF boundary, and the
+            // parser's own 16 ms coalescing window to finish.
+            await vi.advanceTimersByTimeAsync(100);
             expect(renderer.props('content')).toBeUndefined();
             expect(JSON.stringify(renderer.props('nodes'))).toContain(completeText);
 

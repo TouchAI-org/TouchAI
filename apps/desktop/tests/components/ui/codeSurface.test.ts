@@ -58,11 +58,10 @@ describe('user sees a code surface', () => {
 
         try {
             await wrapper.setProps({ text: completeText });
-            await vi.advanceTimersByTimeAsync(120);
+            expect(wrapper.text()).toBe('');
+            await vi.advanceTimersByTimeAsync(100);
 
-            const partiallyShown = wrapper.text();
-            expect(partiallyShown.length).toBeGreaterThan(0);
-            expect(partiallyShown.length).toBeLessThan(completeText.length);
+            expect(wrapper.text()).toBe(completeText);
             expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
 
             await wrapper.setProps({ streaming: false });

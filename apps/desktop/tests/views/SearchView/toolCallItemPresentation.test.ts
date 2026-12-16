@@ -188,7 +188,7 @@ describe('user reads what state the tool call is in', () => {
         wrapper.unmount();
     });
 
-    it('user sees the partial tool output with its leading whitespace while the call executes', async () => {
+    it('user sees new tool output within the render window with leading whitespace while the call executes', async () => {
         vi.useFakeTimers();
         const existingOutput = ' previous line\n';
         const nextOutput = ' first line\n';
@@ -204,8 +204,7 @@ describe('user reads what state the tool call is in', () => {
 
             const output = wrapper.find('.tool-call-terminal-output[data-slot="code-surface"]');
             expect(output.element.textContent?.startsWith(' ')).toBe(true);
-            expect(output.element.textContent).toContain(existingOutput);
-            expect(output.element.textContent).not.toBe(`${existingOutput}${nextOutput}`);
+            expect(output.element.textContent).toBe(`${existingOutput}${nextOutput}`);
             expect(
                 wrapper.find('.tool-call-terminal-output .touchai-stream-blur-unit').exists()
             ).toBe(true);
