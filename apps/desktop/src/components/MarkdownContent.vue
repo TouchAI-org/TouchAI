@@ -165,7 +165,7 @@
 </script>
 
 <script setup lang="ts">
-    import { usePacedStreamText } from '@composables/usePacedStreamText';
+    import { useStreamedText } from '@composables/useStreamedText';
     import MarkdownRender, {
         type CodeBlockOptions,
         type ParsedNode,
@@ -298,14 +298,14 @@
     }
 
     const privacyPrefix = `\uE000${useId()}:`;
-    const pacedStream = usePacedStreamText(
+    const streamedText = useStreamedText(
         () => props.content,
         () => props.streaming
     );
-    const markdownStreamActive = computed(() => pacedStream.active.value);
+    const markdownStreamActive = computed(() => streamedText.active.value);
     provide(MARKDOWN_STREAM_ACTIVE_KEY, markdownStreamActive);
     const contentForDisplay = computed(() =>
-        pacedStream.active.value ? pacedStream.text.value : props.content
+        streamedText.active.value ? streamedText.text.value : props.content
     );
     const privacyMarkdown = computed(() =>
         preparePrivacyMarkdown(contentForDisplay.value, props.privacyAnnotations, privacyPrefix)

@@ -270,9 +270,9 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user given an active stream sees every paced character and the completed answer after its remainder flushes', async () => {
+    it('user given a fast stream when the render window expires then sees all received Markdown without an animation backlog', async () => {
         vi.useFakeTimers();
-        const completeText = 'streamed answer';
+        const completeText = 'streamed answer '.repeat(500);
         const wrapper = mount(MarkdownContent, {
             props: { content: '', final: false, streaming: true },
         });
@@ -282,20 +282,43 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
 
-            await vi.advanceTimersByTimeAsync(120);
+            await vi.advanceTimersByTimeAsync(80);
             expect(renderer.props('content')).toBeUndefined();
-            const partiallyRendered = renderer.props('nodes') as ParsedNode[];
-            expect(partiallyRendered.length).toBeGreaterThan(0);
-            expect(JSON.stringify(partiallyRendered)).not.toContain(completeText);
-
-            await wrapper.setProps({ final: true, streaming: false });
-            await vi.advanceTimersByTimeAsync(300);
             expect(JSON.stringify(renderer.props('nodes'))).toContain(completeText);
+
+            const finalText = completeText + 'Finished.';
+            await wrapper.setProps({ content: finalText, final: true, streaming: false });
+            await vi.advanceTimersByTimeAsync(20);
+            expect(JSON.stringify(renderer.props('nodes'))).toContain(finalText);
             expect(renderer.props('final')).toBe(false);
             expect(renderer.props('fade')).toBe(false);
 
             await vi.advanceTimersByTimeAsync(420);
             expect(renderer.props('final')).toBe(true);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
+    it('user given several chunks inside one render window when it expires then sees the latest Markdown snapshot', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'First', final: false, streaming: true },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+        try {
+            const firstNodes = JSON.stringify(renderer.props('nodes'));
+            await wrapper.setProps({ content: 'First intermediate' });
+            await vi.advanceTimersByTimeAsync(10);
+            await wrapper.setProps({ content: 'First and **latest**' });
+            expect(JSON.stringify(renderer.props('nodes'))).toBe(firstNodes);
+
+            await vi.advanceTimersByTimeAsync(70);
+            const nodes = JSON.stringify(renderer.props('nodes'));
+            expect(nodes).toContain('latest');
+            expect(nodes).toContain('strong');
+            expect(nodes).not.toContain('intermediate');
         } finally {
             wrapper.unmount();
             vi.useRealTimers();

@@ -13,7 +13,7 @@
     import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
     import { writeClipboardText } from '@/app/api/windows/clipboard';
     import { notify } from '@/app/api/windows/notifications';
-    import { STREAMED_TEXT_BLUR_DURATION_MS } from '@/composables/usePacedStreamText';
+    import { STREAMED_TEXT_BLUR_DURATION_MS } from '@/composables/useStreamedText';
     import { t } from '@/i18n';
 
     import { MARKDOWN_STREAM_ACTIVE_KEY } from './markdown/streamingContext';

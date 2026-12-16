@@ -6,7 +6,7 @@
     });
 
     import StreamedTextContent from '@components/StreamedTextContent.vue';
-    import { usePacedStreamText } from '@composables/usePacedStreamText';
+    import { useStreamedText } from '@composables/useStreamedText';
     import { cva, type VariantProps } from 'class-variance-authority';
     import type { HTMLAttributes } from 'vue';
     import { computed, ref, watch } from 'vue';
@@ -74,13 +74,13 @@
         'content-growth': [];
     }>();
 
-    const pacedStream = usePacedStreamText(
+    const streamedText = useStreamedText(
         () => props.text,
         () => props.streaming,
         { showExistingText: true }
     );
     const textForDisplay = computed(() =>
-        pacedStream.active.value ? pacedStream.text.value : props.text
+        streamedText.active.value ? streamedText.text.value : props.text
     );
     watch(textForDisplay, () => emit('content-growth'), { flush: 'post' });
 
@@ -105,5 +105,5 @@
         ref="element"
         data-slot="code-surface"
         :class="resolvedClass"
-    ><StreamedTextContent :text="textForDisplay" :animate="pacedStream.active.value" /></pre>
+    ><StreamedTextContent :text="textForDisplay" :animate="streamedText.active.value" /></pre>
 </template>
