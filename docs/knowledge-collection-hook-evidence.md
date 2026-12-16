@@ -20,7 +20,11 @@ node --test apps/desktop/tests/browser-extension/native-bookmark-confirmation.br
 
 Chrome `159.0.8154.58` 和 Edge `159.0.4402.55` 各通过 **12/12**。Playwright 在离线上下文内拦截 `.invalid` 夹具导航并直接返回本地 HTML。真实鼠标和 Enter 产生的收藏动作只有在同对象出现新的可见回执后确认一次。提前显示的成功标题、单独变色、旧提示、全局或其他对象通知、隐藏通知、取消、卡片替换、再利用、整页导航、同页路由跳转和脚本点击均无法单独确认。夹具使用自写的 `data-*` 字段以及 CDP 回执绑定。[测试脚本](../apps/desktop/tests/browser-extension/native-bookmark-confirmation.browser.js)
 
-同轮独立原生宿主通过 19 项单元测试及 6 项 Windows 命名管道集成测试，覆盖同一会话两次保存、请求关联、配对失败和回执超时。真实浏览器加载产品扩展到实际 Tauri 入库的端到端验证仍待完成。五站当前均处于待验证状态。[原生宿主测试](../apps/desktop/native-host/tests/knowledge_native_host.rs) · [联动状态](../apps/browser-extension/src/auto-gate.js)
+同轮独立原生宿主通过 19 项单元测试及 6 项 Windows 命名管道集成测试，覆盖同一会话两次保存、请求关联、配对失败和回执超时。[原生宿主测试](../apps/desktop/native-host/tests/knowledge_native_host.rs)
+
+Chrome `159.0.8154.58` 和 Edge `159.0.4402.55` 还各完成一次产品扩展到真实 Tauri 桌面程序和隔离 SQLite 文件的端到端验证。桌面程序验证打包宿主后注册当前用户的 Chrome/Edge 原生消息入口；浏览器打开本地合成 V2EX 页面并执行工具栏收藏，数据库新增了与主题键、标题、正文和原始 URL 匹配的一条记录。再次收藏保持相同记录 ID 且没有重复行。关闭桌面程序后，Chrome 显示“TouchAI 未运行”，数据库内容保持不变。临时注册表入口已清理，测试未使用真实网站登录态、账户内容或站点网络请求。
+
+这项验证确认了浏览器、Native Messaging、桌面回执和 SQLite 保存链路，不确认任何站点原生收藏动作与 TouchAI 记录之间的自动关联。五站的登录态实测仍待完成，当前自动联动门均关闭。[联动状态](../apps/browser-extension/src/auto-gate.js)
 
 ## 证据与候选观察点
 
