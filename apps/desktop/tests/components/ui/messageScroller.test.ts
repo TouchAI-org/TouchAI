@@ -19,6 +19,7 @@ import {
     MessageScroller,
     type MessageScrollerHandle,
     type MessageScrollerItem,
+    type MessageScrollerScrollOptions,
     type MessageScrollerState,
 } from '@/components/ui/message-scroller';
 
@@ -86,6 +87,7 @@ function mountScroller(
         scrollerItems?: MessageScrollerItem[];
         slotHtml?: string;
         footerHtml?: string;
+        itemScrollTarget?: (id: string, options: MessageScrollerScrollOptions) => boolean;
     } = {}
 ) {
     const scrollerItems = options.scrollerItems ?? items;
@@ -100,6 +102,7 @@ function mountScroller(
             followOutput: options.followOutput ?? false,
             preserveScrollPosition: options.preserveScrollPosition ?? false,
             smooth: options.smooth ?? false,
+            itemScrollTarget: options.itemScrollTarget,
         },
         slots: {
             default:
@@ -1295,6 +1298,55 @@ describe('user follows streamed output', () => {
         await settleLayout();
 
         expect(viewport.scrollTop).toBe(599);
+    });
+
+    it('user scrolls with the toolbar while reading then stays at the requested position', async () => {
+        const wrapper = mountScroller({ followOutput: true, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, { scrollTop: 600 });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        (wrapper.vm as unknown as MessageScrollerHandle).scrollBy(-80);
+        viewport.dispatchEvent(new Event('scroll'));
+
+        expect(viewport.scrollTop).toBe(510);
+    });
+
+    it('user jumps to a message after scrolling then keeps the selected message in view during output', async () => {
+        const wrapper = mountScroller({
+            followOutput: true,
+            preserveScrollPosition: true,
+            itemScrollTarget: () => {
+                const viewport = document.querySelector<HTMLElement>(
+                    '[data-slot="message-scroller-viewport"]'
+                );
+                if (!viewport) return false;
+                viewport.scrollTop = 420;
+                return true;
+            },
+        });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, { scrollTop: 600 });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect((wrapper.vm as unknown as MessageScrollerHandle).scrollToItem('m2')).toBe(true);
+        viewport.dispatchEvent(new Event('scroll'));
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(420);
     });
 
     it.each(['wheel', 'keyboard', 'toolbar'])(

@@ -8,9 +8,9 @@
         :controls="scrollerId"
         @commit="saveContentWidth"
         @scroll-by="scrollByDelta"
-        @wheel.capture.passive="cancelNavigation"
-        @touchstart.capture.passive="cancelNavigation"
-        @pointerdown.capture="cancelNavigation"
+        @wheel.capture.passive="handleUserNavigationIntent"
+        @touchstart.capture.passive="handleUserNavigationIntent"
+        @pointerdown.capture="handleUserNavigationIntent"
         @keydown.capture="handleNavigationKeydown"
     >
         <ConversationToolbar
@@ -165,7 +165,7 @@
                         :fallback-on-body="true"
                         :fallback-tolerance="4"
                         ghost-class="invisible"
-                        @start="cancelNavigation"
+                        @start="cancelNavigationForUser"
                     >
                         <div
                             v-for="message in queuedDisplayMessages"
@@ -634,7 +634,7 @@
     }
 
     function scrollByDelta(deltaY: number) {
-        cancelNavigation();
+        handleUserNavigationIntent();
         conversationScroller.value?.scrollBy(deltaY);
     }
 
@@ -886,6 +886,10 @@
         );
     }
 
+    function handleUserNavigationIntent(): void {
+        cancelNavigationForUser();
+    }
+
     function clearNavigationScrollSettleTimer(): void {
         if (navigationScrollSettleTimer === null) return;
         clearTimeout(navigationScrollSettleTimer);
@@ -950,6 +954,13 @@
         releaseNavigationScrollRoom();
     }
 
+    function cancelNavigationForUser(): void {
+        if (outputScrollBehavior.value === 'auto' && latestRowKey.value) {
+            automaticReadingKey.value = latestRowKey.value;
+        }
+        cancelNavigation();
+    }
+
     function resetNavigation(): void {
         cancelNavigation();
         setReadingScrollRoom(0);
@@ -960,7 +971,7 @@
         if (
             ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
         ) {
-            cancelNavigation();
+            cancelNavigationForUser();
         }
     }
 

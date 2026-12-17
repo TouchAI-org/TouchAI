@@ -295,11 +295,36 @@ test('user given a long streamed URL when it appears then sees wrapping during t
     const output = page.getByTestId('streamed-code-output');
     await expect(output).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => document.fonts.ready);
+    const activeUnitReady = output.evaluate(
+        (element) =>
+            new Promise<void>((resolve) => {
+                const pauseFirstAnimatedUnit = () => {
+                    const unit = element.querySelector<HTMLElement>('.touchai-stream-blur-unit');
+                    const animation = unit
+                        ?.getAnimations()
+                        .find(
+                            (candidate) =>
+                                Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0
+                        );
+                    if (!unit || !animation) return false;
+                    observer.disconnect();
+                    unit.setAttribute('data-streaming-test-unit', '');
+                    animation.pause();
+                    animation.currentTime = 0;
+                    resolve();
+                    return true;
+                };
+                const observer = new MutationObserver(pauseFirstAnimatedUnit);
+                observer.observe(element, { childList: true, subtree: true });
+                pauseFirstAnimatedUnit();
+            })
+    );
     await page.getByTestId('append-long-url').click();
     const url = `https://example.test/${'long-path-segment/'.repeat(5)}`;
+    await activeUnitReady;
     await expect(output).toHaveText(`Output: ${url}`);
 
-    const activeUnit = output.locator('.touchai-stream-blur-unit').first();
+    const activeUnit = output.locator('[data-streaming-test-unit]');
     await expect(activeUnit).toBeVisible();
     const reveal = await activeUnit.evaluate((target) => {
         const animation = target
@@ -352,6 +377,21 @@ test('user given a long streamed URL when it appears then sees wrapping during t
         .poll(() => output.evaluate((element) => element.getAnimations({ subtree: true }).length))
         .toBe(0);
     await expect(output).toHaveText(`Output: ${url}`);
+    await expect(output.locator('.touchai-stream-blur-unit')).toHaveCount(0);
+    const settledLayout = await output.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lineTops = new Set(
+            Array.from(range.getClientRects(), (rect) => Math.round(rect.top))
+        );
+        return {
+            lineCount: lineTops.size,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+        };
+    });
+    expect(settledLayout.lineCount).toBeGreaterThan(1);
+    expect(settledLayout.scrollWidth).toBeLessThanOrEqual(settledLayout.clientWidth);
 });
 
 for (const width of [420, 750]) {
