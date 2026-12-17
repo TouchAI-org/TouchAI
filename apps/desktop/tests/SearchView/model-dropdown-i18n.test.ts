@@ -149,6 +149,87 @@ describe('user opens the model picker', () => {
         expect(normalizedText).toContain('Settings');
     });
 
+    it('user sees only usable close guidance when no models are available', () => {
+        setLocale('en-US');
+
+        const wrapper = mount(ModelDropdownPopup, {
+            props: {
+                data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
+                    toggleShortcut: 'Mod+M',
+                    activeModelId: '',
+                    activeProviderId: null,
+                    selectedModelId: '',
+                    selectedProviderId: null,
+                    searchQuery: '',
+                    models: [],
+                },
+            },
+        });
+
+        expect(wrapper.get('[data-keyboard-hints]').text()).toContain('Esc');
+        expect(wrapper.get('[data-keyboard-hints]').text()).toContain('Close');
+        expect(wrapper.find('[data-keyboard-hint="providers"]').exists()).toBe(false);
+        expect(wrapper.find('[data-keyboard-hint="models"]').exists()).toBe(false);
+        expect(wrapper.find('[data-keyboard-hint="effort"]').exists()).toBe(false);
+        expect(wrapper.find('[data-keyboard-hint="select"]').exists()).toBe(false);
+    });
+
+    it('user sees model picker shortcuts when providers and adjustable models are available', () => {
+        setLocale('en-US');
+
+        const wrapper = mount(ModelDropdownPopup, {
+            props: {
+                data: {
+                    permissionMode: 'ask',
+                    speedMode: 'standard',
+                    toggleShortcut: 'Mod+M',
+                    activeModelId: 'gpt-4o',
+                    activeProviderId: 1,
+                    selectedModelId: 'gpt-4o',
+                    selectedProviderId: 1,
+                    searchQuery: '',
+                    models: [
+                        {
+                            id: 10,
+                            modelId: 'gpt-4o',
+                            name: 'GPT-4o',
+                            providerId: 1,
+                            providerName: 'OpenAI',
+                            reasoning: 1,
+                            reasoningLevels: ['low', 'high'],
+                            tool_call: 1,
+                            modalities: null,
+                            attachment: 1,
+                            open_weights: 0,
+                        },
+                        {
+                            id: 20,
+                            modelId: 'claude-sonnet',
+                            name: 'Claude Sonnet',
+                            providerId: 2,
+                            providerName: 'Anthropic',
+                            reasoning: 0,
+                            tool_call: 1,
+                            modalities: null,
+                            attachment: 1,
+                            open_weights: 0,
+                        },
+                    ],
+                },
+            },
+        });
+
+        expect(wrapper.get('[data-keyboard-hint="providers"]').text()).toContain('Tab');
+        expect(wrapper.get('[data-keyboard-hint="models"]').text()).toContain('↑');
+        expect(wrapper.get('[data-keyboard-hint="models"]').text()).toContain('↓');
+        expect(wrapper.get('[data-keyboard-hint="effort"]').text()).toContain('←');
+        expect(wrapper.get('[data-keyboard-hint="effort"]').text()).toContain('→');
+        expect(wrapper.get('[data-keyboard-hint="select"]').text()).toContain('Enter');
+        expect(wrapper.get('[data-keyboard-hint="close"]').text()).toContain('Esc');
+    });
+
     it('user uses the configured toggle shortcut and ignores the old default', () => {
         const wrapper = mount(ModelDropdownPopup, {
             props: {
