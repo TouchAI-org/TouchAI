@@ -949,7 +949,7 @@
                 data-keyboard-hints
                 role="group"
                 :aria-label="t('popup.modelDropdown.keyboardHints')"
-                class="flex min-h-8 shrink-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-2.5 py-1 text-micro leading-4 text-text-tertiary"
+                class="flex min-h-8 shrink-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1 bg-search-footer px-2.5 py-1 text-micro leading-4 text-text-tertiary"
             >
                 <span
                     v-for="hint in keyboardHints"
