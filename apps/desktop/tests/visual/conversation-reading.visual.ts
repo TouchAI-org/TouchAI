@@ -2,41 +2,8 @@ import { expect, type Locator, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
-async function renderedCodeFontSize(container: Locator): Promise<string | null> {
-    return container.evaluate((element) => {
-        const roots: Array<Element | ShadowRoot> = [element];
-        const seenShadows = new Set<ShadowRoot>();
-
-        for (let index = 0; index < roots.length; index += 1) {
-            const root = roots[index]!;
-            if (root instanceof Element && root.shadowRoot && !seenShadows.has(root.shadowRoot)) {
-                seenShadows.add(root.shadowRoot);
-                roots.push(root.shadowRoot);
-            }
-            const textWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-            let text = textWalker.nextNode();
-            while (text) {
-                if (text.textContent?.trim()) {
-                    const range = document.createRange();
-                    range.selectNodeContents(text);
-                    const parent = text.parentElement;
-                    if (parent && range.getClientRects().length > 0) {
-                        return getComputedStyle(parent).fontSize;
-                    }
-                }
-                text = textWalker.nextNode();
-            }
-
-            for (const host of root.querySelectorAll('*')) {
-                if (host.shadowRoot && !seenShadows.has(host.shadowRoot)) {
-                    seenShadows.add(host.shadowRoot);
-                    roots.push(host.shadowRoot);
-                }
-            }
-        }
-
-        return null;
-    });
+async function renderedCodeFontSize(code: Locator): Promise<string> {
+    return code.evaluate((element) => getComputedStyle(element).fontSize);
 }
 
 test('user sees streamed code reveal as it arrives then settle without a line-height change', async ({
@@ -72,7 +39,8 @@ test('user sees streamed code reveal as it arrives then settle without a line-he
     expect(reveal!.filter).toMatch(/blur\(/);
     await page.evaluate(() => document.fonts.ready);
     const codeBlock = page.locator('.markdown-code-block').first();
-    const streamingFontSize = await renderedCodeFontSize(streamingCode);
+    const streamingText = streamingCode.locator('.markdown-code-streaming-line-content').first();
+    const streamingFontSize = await renderedCodeFontSize(streamingText);
     const before = await codeBlock.evaluate((element) => {
         return {
             height: element.getBoundingClientRect().height,
@@ -89,12 +57,12 @@ test('user sees streamed code reveal as it arrives then settle without a line-he
             settledCode.evaluate((element) => element.getAnimations({ subtree: true }).length)
         )
         .toBe(0);
-    const settledFontSize = await renderedCodeFontSize(settledCode);
+    const settledText = settledCode.locator('pre code').first();
+    const settledFontSize = await renderedCodeFontSize(settledText);
     const after = await codeBlock.evaluate((element) => {
         return { height: element.getBoundingClientRect().height };
     });
 
-    expect(streamingFontSize).not.toBeNull();
     expect(settledFontSize).toBe(streamingFontSize);
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
 });

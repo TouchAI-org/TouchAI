@@ -51,7 +51,7 @@ describe('user sees a code surface', () => {
         }
     });
 
-    it('user sees live code advance from the buffer and settle as plain text', async () => {
+    it('user given a live code stream when it ends then sees the complete output', async () => {
         vi.useFakeTimers();
         const completeText = 'line one\nline two';
         const wrapper = mountCode({ text: '', streaming: true });
@@ -62,33 +62,13 @@ describe('user sees a code surface', () => {
             await vi.advanceTimersByTimeAsync(100);
 
             expect(wrapper.text()).toBe(completeText);
-            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
 
             await wrapper.setProps({ streaming: false });
             await vi.advanceTimersByTimeAsync(300);
             expect(wrapper.text()).toBe(completeText);
-            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
 
             await vi.advanceTimersByTimeAsync(420);
-            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(false);
-        } finally {
-            wrapper.unmount();
-            vi.useRealTimers();
-        }
-    });
-
-    it('user sees a long live URL wrap while its characters reveal', async () => {
-        vi.useFakeTimers();
-        const url = `https://example.test/${'long-path/'.repeat(12)}`;
-        const wrapper = mountCode({ text: '', streaming: true });
-
-        try {
-            await wrapper.setProps({ text: url });
-            await vi.advanceTimersByTimeAsync(100);
-
-            expect(wrapper.text()).toBe(url);
-            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
-            expect(wrapper.find('.touchai-stream-word').exists()).toBe(false);
+            expect(wrapper.text()).toBe(completeText);
         } finally {
             wrapper.unmount();
             vi.useRealTimers();
