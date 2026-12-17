@@ -329,6 +329,7 @@
     const viewportHeight = ref(0);
     let lastScrollerScrollTop: number | null = null;
     let lastScrollerScrollHeight: number | null = null;
+    let lastUserScrollRevision = 0;
     provide(MARKDOWN_SCROLL_ROOT_KEY, () => scrollViewport.value);
     const conversationMessages = computed(() =>
         props.messages.filter((message) => !message.pendingDelivery)
@@ -479,10 +480,12 @@
     } = storeToRefs(settingsStore);
     // The row key survives the live message being replaced by its saved version.
     const automaticReadingKey = ref<string>();
+    const userPausedOutput = ref(false);
     const followsOutput = computed(
         () =>
             outputScrollBehavior.value === 'follow_output' ||
             (outputScrollBehavior.value === 'auto' &&
+                !userPausedOutput.value &&
                 (!automaticReadingKey.value || automaticReadingKey.value !== latestRowKey.value))
     );
     const scrollerId = useId();
@@ -623,9 +626,11 @@
     }
 
     function revealLatestContent(behavior: 'auto' | 'smooth' = 'auto') {
+        userPausedOutput.value = false;
+        automaticReadingKey.value = undefined;
         resetNavigation();
-        conversationScroller.value?.scrollToEnd(behavior);
         showScrollToBottom.value = false;
+        void nextTick(() => conversationScroller.value?.scrollToEnd(behavior));
     }
 
     function scrollByDelta(deltaY: number) {
@@ -674,7 +679,8 @@
     }
 
     function handleScrollerStateChange(state: MessageScrollerState) {
-        handleScrollerViewportResize(state.clientHeight, state);
+        const userScrolled = recordUserScroll(state);
+        handleScrollerViewportResize(state.clientHeight, state, userScrolled);
         const viewport = scrollViewport.value;
         const previousScrollTop = lastScrollerScrollTop;
         const outputGrew =
@@ -682,6 +688,7 @@
         const preserveReadingPosition = Boolean(
             props.isLoading &&
             !state.following &&
+            !userScrolled &&
             !navigationTarget.value &&
             outputGrew &&
             previousScrollTop !== null &&
@@ -703,8 +710,11 @@
 
     function handleScrollerViewportResize(
         clientHeight: number,
-        state = conversationScroller.value?.getState()
+        state = conversationScroller.value?.getState(),
+        userScrolled?: boolean
     ): void {
+        const acceptedUserScroll =
+            userScrolled ?? Boolean(state && state.userScrollRevision > lastUserScrollRevision);
         if (viewportHeight.value === clientHeight) return;
 
         const previousViewportHeight = viewportHeight.value;
@@ -713,6 +723,7 @@
             previousViewportHeight > 0 &&
             clientHeight > previousViewportHeight &&
             state &&
+            !acceptedUserScroll &&
             !state.following &&
             !navigationTarget.value &&
             lastScrollerScrollTop !== null &&
@@ -721,6 +732,23 @@
             preserveReadingPositionAfterViewportGrowth(lastScrollerScrollTop);
         }
         scheduleNavigationMeasure();
+    }
+
+    function recordUserScroll(state: MessageScrollerState): boolean {
+        const userScrolled = state.userScrollRevision > lastUserScrollRevision;
+        lastUserScrollRevision = state.userScrollRevision;
+        if (userScrolled && outputScrollBehavior.value === 'auto') {
+            if (state.atEnd) {
+                userPausedOutput.value = false;
+                automaticReadingKey.value = undefined;
+            } else {
+                userPausedOutput.value = true;
+                if (!state.following && latestRowKey.value) {
+                    automaticReadingKey.value = latestRowKey.value;
+                }
+            }
+        }
+        return userScrolled;
     }
 
     function preserveReadingPositionAfterViewportGrowth(top: number): void {
@@ -882,7 +910,7 @@
     }
 
     function handleUserNavigationIntent(): void {
-        cancelNavigationForUser();
+        cancelNavigation();
     }
 
     function clearNavigationScrollSettleTimer(): void {
@@ -950,8 +978,9 @@
     }
 
     function cancelNavigationForUser(): void {
-        if (outputScrollBehavior.value === 'auto' && latestRowKey.value) {
-            automaticReadingKey.value = latestRowKey.value;
+        if (outputScrollBehavior.value === 'auto') {
+            userPausedOutput.value = true;
+            if (latestRowKey.value) automaticReadingKey.value = latestRowKey.value;
         }
         cancelNavigation();
     }
@@ -966,7 +995,7 @@
         if (
             ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
         ) {
-            cancelNavigationForUser();
+            cancelNavigation();
         }
     }
 
@@ -989,7 +1018,11 @@
         revealLatestContent('smooth');
     }
 
-    watch(firstRowKey, resetNavigation);
+    watch(firstRowKey, () => {
+        automaticReadingKey.value = undefined;
+        userPausedOutput.value = false;
+        resetNavigation();
+    });
     watch(navigationMessageId, scheduleNavigationMeasure);
 
     watch(conversationMessages, async (messages, previousMessages) => {
@@ -1038,6 +1071,7 @@
         async (mode) => {
             if (mode !== 'auto') {
                 automaticReadingKey.value = undefined;
+                userPausedOutput.value = false;
                 setReadingScrollRoom(0);
                 if (navigationTarget.value && 'replyKey' in navigationTarget.value) {
                     cancelNavigation();

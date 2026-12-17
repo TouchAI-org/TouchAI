@@ -15,7 +15,14 @@
     import { providePreviewCapabilities } from './previewDeps';
     import SearchInputPreview from './SearchInputPreview.vue';
 
-    const props = defineProps<{
+    const {
+        mode = 'approval',
+        width = 750,
+        height = 384,
+        questions = undefined,
+        initialAttachments = undefined,
+        streamingCode: streamingCodeProp = false,
+    } = defineProps<{
         mode?: 'approval' | 'questions' | 'skills' | 'files' | 'caret' | 'code';
         width?: number;
         height?: number;
@@ -23,13 +30,6 @@
         initialAttachments?: Index[];
         streamingCode?: boolean;
     }>();
-    const {
-        mode = 'approval',
-        width = 750,
-        height = 384,
-        questions = undefined,
-        initialAttachments = undefined,
-    } = props;
     providePreviewCapabilities();
     setLocale('zh-CN');
     const requestMaxHeight = computed(() => resolveAskUserMaxHeight(height, 60));
@@ -66,11 +66,11 @@
         '"',
     ].join('\n');
     const streamingCodeOutput = ref('Output: ');
-    const streamingCode = ref(props.streamingCode ?? false);
+    const streamingCode = ref(streamingCodeProp);
     const longStreamedUrl = `https://example.test/${'long-path-segment/'.repeat(5)}`;
 
     watch(
-        () => props.streamingCode,
+        () => streamingCodeProp,
         (enabled) => {
             streamingCode.value = enabled ?? false;
         }
@@ -97,7 +97,7 @@
                     <div class="px-3 py-2 text-sm">Bash</div>
                     <CodeBlock variant="flush">
                         <CodeSurface
-                            v-if="props.streamingCode"
+                            v-if="streamingCodeProp"
                             data-testid="streamed-code-output"
                             variant="plain"
                             :text="streamingCodeOutput"
@@ -105,7 +105,7 @@
                         />
                         <CodeSurface v-else variant="plain" text="printf 'TouchAI'" />
                     </CodeBlock>
-                    <div v-if="props.streamingCode" class="flex gap-2 p-2">
+                    <div v-if="streamingCodeProp" class="flex gap-2 p-2">
                         <button data-testid="append-long-url" @click="appendLongStreamedUrl">
                             Append output
                         </button>

@@ -595,6 +595,121 @@ describe('given a conversation growing from the compact search bar', () => {
         expect(viewport.scrollTop).toBe(readingTop);
     });
 
+    it('user keeps an accepted wheel destination when streamed text grows before measurement', async () => {
+        const { scroller, viewport } = await startAutomaticReading();
+        let scrollHeight = 1_200;
+        Object.defineProperty(viewport, 'scrollHeight', {
+            configurable: true,
+            get: () => scrollHeight,
+        });
+
+        viewport.scrollTop = 590;
+        scroller.vm.recalculate();
+        await nextTick();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        viewport.scrollTop = 550;
+        scrollHeight += 182;
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await nextTick();
+
+        expect(viewport.scrollTop).toBe(550);
+        expect(scroller.vm.getState().following).toBe(false);
+    });
+
+    it('user keeps an accepted wheel destination when the viewport grows before measurement', async () => {
+        const { scroller, viewport } = await startAutomaticReading();
+        let clientHeight = 400;
+        Object.defineProperty(viewport, 'clientHeight', {
+            configurable: true,
+            get: () => clientHeight,
+        });
+
+        viewport.scrollTop = 590;
+        scroller.vm.recalculate();
+        await nextTick();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        viewport.scrollTop = 550;
+        viewport.dispatchEvent(new Event('scroll'));
+        clientHeight = 450;
+        notifySize(viewport);
+        await nextTick();
+
+        expect(viewport.scrollTop).toBe(550);
+        expect(scroller.vm.getState().following).toBe(false);
+    });
+
+    it('user keeps automatic reading when a pointer or wheel gesture does not move the viewport', async () => {
+        const { scroller, viewport } = await startAutomaticReading();
+        viewport.scrollTop = 0;
+        scroller.vm.recalculate();
+        await nextTick();
+
+        viewport.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, buttons: 1, pointerType: 'mouse' })
+        );
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        await nextTick();
+
+        expect(scroller.vm.getState().following).toBe(true);
+    });
+
+    it('user keeps their reading position when a new streamed answer starts', async () => {
+        const { panel, scroller, viewport } = await startAutomaticReading();
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
+        viewport.scrollTop = 400;
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await nextTick();
+
+        const readingTop = viewport.scrollTop;
+        expect(scroller.vm.getState().following).toBe(false);
+
+        const messages = turn('first', false, false);
+        messages.push({
+            id: 'next-reply',
+            role: 'assistant',
+            content: 'The next answer',
+            isStreaming: true,
+            timestamp: 3,
+            parts: [
+                {
+                    id: 'next-answer',
+                    type: 'text',
+                    phase: 'final_answer',
+                    content: 'The next answer',
+                },
+            ],
+        });
+        await panel.setProps({ messages, isLoading: true });
+        await flushPromises();
+
+        expect(viewport.scrollTop).toBe(readingTop);
+        expect(scroller.vm.getState().following).toBe(false);
+    });
+
+    it('user resumes following after scrolling back to the live edge', async () => {
+        const { scroller, viewport } = await startAutomaticReading();
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
+        viewport.scrollTop = 400;
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await nextTick();
+        expect(scroller.vm.getState().following).toBe(false);
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true }));
+        viewport.scrollTop = 800;
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await flushPromises();
+
+        expect(scroller.vm.getState().atEnd).toBe(true);
+        expect(scroller.vm.getState().following).toBe(true);
+        expect(viewport.scrollTop).toBe(800);
+    });
+
     it.each(['auto', 'follow_output'])(
         'user in %s mode starts an answer and only automatic reading reserves the window before work folds',
         async (mode) => {

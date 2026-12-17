@@ -288,18 +288,23 @@ test('user given a long streamed URL when it appears then sees wrapping during t
 }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize({ width: 468, height: 640 });
+    await page.clock.install();
     await page.goto(
         '/iframe.html?id=views-searchview-compact-controls--code&viewMode=story&args=streamingCode:true'
     );
 
     const output = page.getByTestId('streamed-code-output');
+    const url = `https://example.test/${'long-path-segment/'.repeat(5)}`;
     await expect(output).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => document.fonts.ready);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const activeUnitReady = output.evaluate(
         (element) =>
             new Promise<void>((resolve) => {
                 const pauseFirstAnimatedUnit = () => {
-                    const unit = element.querySelector<HTMLElement>('.touchai-stream-blur-unit');
+                    const unit = Array.from(
+                        element.querySelectorAll<HTMLElement>('.touchai-stream-blur-unit')
+                    ).find((candidate) => candidate.textContent === 'h');
                     const animation = unit
                         ?.getAnimations()
                         .find(
@@ -320,7 +325,7 @@ test('user given a long streamed URL when it appears then sees wrapping during t
             })
     );
     await page.getByTestId('append-long-url').click();
-    const url = `https://example.test/${'long-path-segment/'.repeat(5)}`;
+    await page.clock.runFor(60);
     await activeUnitReady;
     await expect(output).toHaveText(`Output: ${url}`);
 
@@ -373,9 +378,10 @@ test('user given a long streamed URL when it appears then sees wrapping during t
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
 
     await page.getByTestId('finish-code-stream').click();
-    await expect
-        .poll(() => output.evaluate((element) => element.getAnimations({ subtree: true }).length))
-        .toBe(0);
+    await page.clock.runFor(401);
+    await expect(
+        output.evaluate((element) => element.getAnimations({ subtree: true }).length)
+    ).resolves.toBe(0);
     await expect(output).toHaveText(`Output: ${url}`);
     await expect(output.locator('.touchai-stream-blur-unit')).toHaveCount(0);
     const settledLayout = await output.evaluate((element) => {

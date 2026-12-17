@@ -12,10 +12,22 @@
     const root = ref<HTMLElement | null>(null);
     const preview = useImagePreview();
     const privacy = usePrivacyStore();
+
+    function isRemoteImageSource(source: string): boolean {
+        try {
+            const base = new URL(document.baseURI);
+            const resolved = new URL(source.trim(), base);
+            return (
+                !['asset:', 'blob:', 'data:', 'tauri:'].includes(resolved.protocol) &&
+                resolved.origin !== base.origin
+            );
+        } catch {
+            return true;
+        }
+    }
+
     const suppressRemoteImage = computed(
-        () =>
-            privacy.privacyFilterSettings.enabled &&
-            /^(?:https?:)?\/\//i.test(props.node.src.trim())
+        () => privacy.privacyFilterSettings.enabled && isRemoteImageSource(props.node.src)
     );
 
     watch(

@@ -615,6 +615,51 @@ describe('user navigates a long conversation', () => {
 });
 
 describe('user follows streamed output', () => {
+    it('user reverses a wheel attempt at the top without losing the valid scroll destination', async () => {
+        const wrapper = mountScroller({ followOutput: false, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        await settleLayout();
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -600, bubbles: true }));
+        viewport.scrollTop = 0;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }));
+        setScrollHeight(viewport, 1_200);
+        viewport.scrollTop = 40;
+        viewport.dispatchEvent(new Event('scroll'));
+        triggerResize();
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(40);
+    });
+
+    it('user keeps following when a wheel gesture does not move the viewport', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+        viewport.scrollTop = 0;
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(true);
+    });
+
     it('user receives a new message without briefly being reported away from the live edge', async () => {
         const wrapper = mountScroller({ followOutput: true });
         const viewport = viewportOf(wrapper);
@@ -820,6 +865,86 @@ describe('user follows streamed output', () => {
 
         expect(viewport.scrollTop).toBe(100);
         expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('user presses Home while an answer streams and reaches the first virtualized message', async () => {
+        const itemScrollTarget = vi.fn((id: string) => {
+            if (id !== 'm1') return false;
+            const viewport = document.querySelector<HTMLElement>(
+                '[data-slot="message-scroller-viewport"]'
+            );
+            if (!viewport) return false;
+            viewport.scrollTop = 0;
+            return true;
+        });
+        const wrapper = mountScroller({
+            followOutput: true,
+            preserveScrollPosition: true,
+            itemScrollTarget,
+        });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+        await settleLayout();
+
+        expect(itemScrollTarget).toHaveBeenCalledWith('m1', {
+            align: 'start',
+            behavior: 'auto',
+        });
+        expect(viewport.scrollTop).toBe(0);
+        expect(wrapper.emitted('followChange')).toContainEqual([false]);
+    });
+
+    it('user presses Home in a mounted conversation and reaches the viewport origin', async () => {
+        const itemScrollTarget = vi.fn(() => false);
+        const wrapper = mountScroller({
+            followOutput: true,
+            itemScrollTarget,
+        });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+        await settleLayout();
+
+        expect(itemScrollTarget).toHaveBeenCalledWith('m1', {
+            align: 'start',
+            behavior: 'auto',
+        });
+        expect(viewport.scrollTop).toBe(0);
+    });
+
+    it('user presses Home without moving and keeps following output', async () => {
+        const wrapper = mountScroller({ followOutput: true });
+        const viewport = viewportOf(wrapper);
+        stubScrollTo(viewport);
+        await settleLayout();
+        setScrollMetrics(viewport, {
+            scrollTop: 0,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        wrapper.vm.recalculate();
+        await nextTick();
+
+        viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(0);
+        expect(wrapper.vm.getState().following).toBe(true);
     });
 
     it('user drags the scrollbar upward and keeps that position when output grows before the next frame', async () => {
