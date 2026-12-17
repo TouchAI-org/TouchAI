@@ -258,6 +258,7 @@ describe('given a conversation growing from the compact search bar', () => {
 
         viewport.scrollTop = viewport.scrollHeight - viewport.clientHeight - 8;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -8, bubbles: true }));
+        viewport.scrollTop -= 8;
         viewport.dispatchEvent(new Event('scroll'));
         scroller.vm.recalculate();
         await nextTick();
@@ -535,8 +536,14 @@ describe('given a conversation growing from the compact search bar', () => {
         async ({ phase, pause }) => {
             const { panel, scroller, viewport } = await startAutomaticReading();
             const scrollUp = async () => {
-                viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
-                viewport.scrollTop = 40;
+                const destination = 40;
+                viewport.dispatchEvent(
+                    new WheelEvent('wheel', {
+                        deltaY: destination - viewport.scrollTop,
+                        bubbles: true,
+                    })
+                );
+                viewport.scrollTop = destination;
                 viewport.dispatchEvent(new Event('scroll'));
                 await nextTick();
                 expect(scroller.vm.getState().following).toBe(false);

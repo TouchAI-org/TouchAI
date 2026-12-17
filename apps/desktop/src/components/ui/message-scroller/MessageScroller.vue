@@ -423,13 +423,17 @@
         return reducedMotion.value || !props.smooth ? 'auto' : 'smooth';
     }
 
+    function clearWheelScrollAnchor(): void {
+        wheelScrollTarget = null;
+        wheelScrollPending = false;
+        scrollIntentUntil = 0;
+    }
+
     function scrollViewportTo(top: number, behavior: MessageScrollerScrollBehavior): void {
         const element = viewport.value;
         if (!element) return;
 
-        wheelScrollTarget = null;
-        wheelScrollPending = false;
-        scrollIntentUntil = 0;
+        clearWheelScrollAnchor();
         const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
         const boundedTop = Math.min(Math.max(0, top), maxTop);
         const effectiveBehavior = reducedMotion.value ? 'auto' : behavior;
@@ -480,7 +484,11 @@
     }
 
     function scrollToItem(id: string, options: MessageScrollerScrollOptions = {}): boolean {
-        if (props.itemScrollTarget?.(id, options)) return true;
+        if (props.itemScrollTarget?.(id, options)) {
+            clearWheelScrollAnchor();
+            lastObservedScrollTop = viewport.value?.scrollTop ?? lastObservedScrollTop;
+            return true;
+        }
         const element = viewport.value;
         const target = findItemElement(id);
         if (!element || !target) return false;
@@ -506,12 +514,11 @@
     function scrollBy(deltaY: number): void {
         const element = viewport.value;
         if (!element || deltaY === 0) return;
-        wheelScrollTarget = null;
-        wheelScrollPending = false;
-        scrollIntentUntil = 0;
+        clearWheelScrollAnchor();
         interruptProgrammaticScroll();
         if (deltaY < 0) setFollowing(false);
         element.scrollTop += deltaY;
+        lastObservedScrollTop = element.scrollTop;
         scheduleMeasure(deltaY > 0);
     }
 
