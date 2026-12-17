@@ -217,11 +217,14 @@
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
     let lastObservedScrollTop: number | null = null;
+    let userScrollRevision = 0;
     let touchStartScrollTop = 0;
     let touchOwnsNestedScroll = false;
     let scrollIntentUntil = 0;
     let wheelScrollTarget: number | null = null;
     let wheelScrollPending = false;
+    let wheelScrollStartTop: number | null = null;
+    let wheelScrollRequestedMove = false;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -250,6 +253,7 @@
                 scrollTop: 0,
                 scrollHeight: 0,
                 clientHeight: 0,
+                userScrollRevision,
             };
         }
 
@@ -272,6 +276,7 @@
             scrollTop,
             scrollHeight,
             clientHeight,
+            userScrollRevision,
         };
 
         overflowing.value = nextState.overflowing;
@@ -283,6 +288,8 @@
         if (shouldFollow) {
             wheelScrollTarget = null;
             wheelScrollPending = false;
+            wheelScrollStartTop = null;
+            wheelScrollRequestedMove = false;
         }
         if (!shouldFollow) measureUpdatesFollowing = false;
         if (following.value === shouldFollow) return;
@@ -298,6 +305,7 @@
             state.scrollTop,
             state.scrollHeight,
             state.clientHeight,
+            state.userScrollRevision,
         ].join(':');
         if (key === lastEmittedState) return;
         lastEmittedState = key;
@@ -426,6 +434,8 @@
     function clearWheelScrollAnchor(): void {
         wheelScrollTarget = null;
         wheelScrollPending = false;
+        wheelScrollStartTop = null;
+        wheelScrollRequestedMove = false;
         scrollIntentUntil = 0;
     }
 
@@ -516,8 +526,13 @@
         if (!element || deltaY === 0) return;
         clearWheelScrollAnchor();
         interruptProgrammaticScroll();
-        if (deltaY < 0) setFollowing(false);
+        const previousScrollTop = element.scrollTop;
         element.scrollTop += deltaY;
+        const moved = element.scrollTop !== previousScrollTop;
+        if (moved) {
+            userScrollRevision += 1;
+            if (element.scrollTop < previousScrollTop) setFollowing(false);
+        }
         lastObservedScrollTop = element.scrollTop;
         scheduleMeasure(deltaY > 0);
     }
@@ -572,6 +587,14 @@
             !readState().atEnd &&
             lastObservedScrollTop !== null
         );
+        if (
+            positionChanged &&
+            hasScrollIntent &&
+            !programmaticScroll &&
+            (wheelScrollTarget === null || wheelScrollRequestedMove)
+        ) {
+            userScrollRevision += 1;
+        }
 
         if (preserveWheelDestination && wheelScrollTarget !== null) {
             const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
@@ -605,12 +628,14 @@
             // Retain the reading anchor for the whole stream; virtualizer
             // compensation can arrive after each resize notification.
             wheelScrollPending = false;
+            wheelScrollRequestedMove = false;
             scrollIntentUntil = 0;
         } else if (wheelScrollTarget !== null && wheelScrollPending && positionChanged) {
             // The first native scroll event records the browser's actual
             // destination before any later virtualizer adjustment.
             if (!layoutChanged) wheelScrollTarget = element.scrollTop;
             wheelScrollPending = false;
+            wheelScrollRequestedMove = false;
         } else if (positionChanged && hasScrollIntent && wheelScrollTarget === null) {
             scrollIntentUntil = 0;
         } else if (!hasScrollIntent) {
@@ -622,6 +647,8 @@
     function markScrollIntent(): void {
         wheelScrollTarget = null;
         wheelScrollPending = false;
+        wheelScrollStartTop = null;
+        wheelScrollRequestedMove = false;
         scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
     }
 
@@ -660,6 +687,9 @@
         if (direction !== 0) {
             const withinWheelSequence =
                 wheelScrollTarget !== null && Date.now() <= scrollIntentUntil;
+            const initialTop = withinWheelSequence
+                ? (wheelScrollStartTop ?? element?.scrollTop ?? 0)
+                : (element?.scrollTop ?? 0);
             const base = withinWheelSequence
                 ? (wheelScrollTarget ?? element?.scrollTop ?? 0)
                 : (element?.scrollTop ?? 0);
@@ -669,13 +699,23 @@
                     : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
                       ? event.deltaY * (element?.clientHeight ?? 0)
                       : event.deltaY;
-            wheelScrollTarget = base + delta;
+            const destination = base + delta;
+            const maxScrollTop = element
+                ? Math.max(0, element.scrollHeight - element.clientHeight)
+                : 0;
+            wheelScrollTarget = Math.min(Math.max(0, destination), maxScrollTop);
+            wheelScrollStartTop = initialTop;
+            wheelScrollRequestedMove = wheelScrollTarget !== initialTop;
             wheelScrollPending = true;
             scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
         }
         interruptProgrammaticScroll();
-        if (event.deltaY < 0) setFollowing(false);
-        else if (event.deltaY > 0 && readState().atEnd) setFollowing(true);
+        if (wheelScrollRequestedMove && wheelScrollTarget !== null) {
+            const maxScrollTop = element
+                ? Math.max(0, element.scrollHeight - element.clientHeight)
+                : 0;
+            setFollowing(maxScrollTop - wheelScrollTarget <= END_TOLERANCE);
+        }
     }
 
     function handleTouchStart(event: TouchEvent): void {
@@ -688,6 +728,7 @@
     function handleTouchMove(): void {
         const element = viewport.value;
         if (!touchOwnsNestedScroll && element && element.scrollTop !== touchStartScrollTop) {
+            userScrollRevision += 1;
             markScrollIntent();
             if (element.scrollTop < touchStartScrollTop) setFollowing(false);
         }
@@ -709,14 +750,32 @@
             markScrollIntent();
             interruptProgrammaticScroll();
         }
-        if (
-            event.key === 'ArrowUp' ||
-            event.key === 'PageUp' ||
-            event.key === 'Home' ||
-            (event.key === ' ' && event.shiftKey)
-        ) {
-            setFollowing(false);
-        } else if (['ArrowDown', 'PageDown', 'End', ' '].includes(event.key) && readState().atEnd) {
+        if (event.key === 'Home') {
+            event.preventDefault();
+            const movedAwayFromLiveEdge = readState().scrollTop > 1;
+            if (movedAwayFromLiveEdge) {
+                userScrollRevision += 1;
+                setFollowing(false);
+            }
+            const firstItem = props.items[0];
+            if (
+                !firstItem ||
+                !props.itemScrollTarget?.(firstItem.id, { align: 'start', behavior: 'auto' })
+            ) {
+                scrollViewportTo(0, 'auto');
+            } else {
+                clearWheelScrollAnchor();
+                lastObservedScrollTop = viewport.value?.scrollTop ?? lastObservedScrollTop;
+            }
+            return;
+        }
+        if (event.key === 'End') {
+            event.preventDefault();
+            if (!readState().atEnd) userScrollRevision += 1;
+            scrollToEnd('auto');
+            return;
+        }
+        if (['ArrowDown', 'PageDown', ' '].includes(event.key) && readState().atEnd) {
             setFollowing(true);
         }
     }

@@ -40,12 +40,31 @@ describe('user reads text as it arrives', () => {
             clock = 5_000;
             await vi.advanceTimersByTimeAsync(5_000);
             await wrapper.setProps({ text: 'first second', animate: true });
+            clock = 5_001;
+            await vi.advanceTimersByTimeAsync(1);
 
             expect(wrapper.text()).toBe('first second');
             expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(7);
         } finally {
             wrapper.unmount();
             vi.restoreAllMocks();
+        }
+    });
+
+    it('user receives a character after a long code line then keeps settled text in one compact run', async () => {
+        const settledText = 'x'.repeat(2_000);
+        const wrapper = mount(StreamedTextContent, {
+            props: { text: settledText, animate: false, keepWordsTogether: false },
+        });
+
+        try {
+            await wrapper.setProps({ text: `${settledText}x`, animate: true });
+
+            const renderedText = wrapper.get('.touchai-streamed-text');
+            expect(renderedText.element.textContent).toBe(`${settledText}x`);
+            expect(renderedText.element.childNodes.length).toBeLessThan(20);
+        } finally {
+            wrapper.unmount();
         }
     });
 });

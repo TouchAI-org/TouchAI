@@ -48,7 +48,7 @@
 
         let start = currentCharacters.length;
         for (const index of activeIndexes.keys()) start = Math.min(start, index);
-        if (start < currentCharacters.length) {
+        if (props.keepWordsTogether && start < currentCharacters.length) {
             while (start > 0 && isWordCharacter(currentCharacters[start - 1] ?? ' ')) start -= 1;
         }
 

