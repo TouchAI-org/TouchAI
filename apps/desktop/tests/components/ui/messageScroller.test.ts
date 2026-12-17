@@ -936,8 +936,9 @@ describe('user follows streamed output', () => {
         await settleLayout();
         scrollTo.mockClear();
 
-        viewport.scrollTop = 590;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new Event('scroll'));
         setScrollHeight(viewport, 1_200);
         triggerResize();
         await settleLayout();
@@ -958,8 +959,8 @@ describe('user follows streamed output', () => {
         await settleLayout();
         scrollTo.mockClear();
 
-        viewport.scrollTop = 590;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
 
@@ -982,8 +983,8 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
-        viewport.scrollTop = 590;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
 
@@ -997,8 +998,8 @@ describe('user follows streamed output', () => {
 
         expect(viewport.scrollTop).toBe(590);
 
-        viewport.scrollTop = 550;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        viewport.scrollTop = 550;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
 
@@ -1016,8 +1017,8 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
-        viewport.scrollTop = 590;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
 
@@ -1040,8 +1041,8 @@ describe('user follows streamed output', () => {
         stubScrollTo(viewport);
         await settleLayout();
 
-        viewport.scrollTop = 590;
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
         viewport.dispatchEvent(new Event('scroll'));
         await settleLayout();
 
@@ -1055,6 +1056,87 @@ describe('user follows streamed output', () => {
             await settleLayout();
 
             expect(viewport.scrollTop).toBe(590);
+        }
+    });
+
+    it('user given a wheel scroll when output resizes in the same frame then keeps the requested position', async () => {
+        const wrapper = mountScroller({ followOutput: true, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        setScrollHeight(viewport, 1_200);
+        viewport.scrollTop = 558;
+        triggerResize();
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(590);
+    });
+
+    it('user given a completed wheel scroll before output resizes then keeps the wheel destination', async () => {
+        const wrapper = mountScroller({ followOutput: true, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+        expect(viewport.scrollTop).toBe(590);
+
+        setScrollHeight(viewport, 1_200);
+        viewport.scrollTop = 558;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(viewport.scrollTop).toBe(590);
+    });
+
+    it('user keeps their reading position when streamed output resizes after the wheel gesture settles', async () => {
+        const wrapper = mountScroller({ followOutput: true, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        stubScrollTo(viewport);
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true }));
+        viewport.scrollTop = 590;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        const futureNow = Date.now() + 1_000;
+        const now = vi.spyOn(Date, 'now').mockReturnValue(futureNow);
+        try {
+            for (const [scrollHeight, compensation] of [
+                [1_200, 32],
+                [1_400, 64],
+            ] as const) {
+                setScrollHeight(viewport, scrollHeight);
+                viewport.scrollTop = 590 - compensation;
+                triggerResize();
+                await settleLayout();
+
+                expect(viewport.scrollTop).toBe(590);
+            }
+        } finally {
+            now.mockRestore();
         }
     });
 

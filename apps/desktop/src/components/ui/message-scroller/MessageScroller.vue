@@ -220,6 +220,8 @@
     let touchStartScrollTop = 0;
     let touchOwnsNestedScroll = false;
     let scrollIntentUntil = 0;
+    let wheelScrollTarget: number | null = null;
+    let wheelScrollPending = false;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -278,6 +280,10 @@
 
     function setFollowing(next: boolean): void {
         const shouldFollow = props.followOutput && next;
+        if (shouldFollow) {
+            wheelScrollTarget = null;
+            wheelScrollPending = false;
+        }
         if (!shouldFollow) measureUpdatesFollowing = false;
         if (following.value === shouldFollow) return;
         following.value = shouldFollow;
@@ -421,6 +427,9 @@
         const element = viewport.value;
         if (!element) return;
 
+        wheelScrollTarget = null;
+        wheelScrollPending = false;
+        scrollIntentUntil = 0;
         const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
         const boundedTop = Math.min(Math.max(0, top), maxTop);
         const effectiveBehavior = reducedMotion.value ? 'auto' : behavior;
@@ -497,6 +506,9 @@
     function scrollBy(deltaY: number): void {
         const element = viewport.value;
         if (!element || deltaY === 0) return;
+        wheelScrollTarget = null;
+        wheelScrollPending = false;
+        scrollIntentUntil = 0;
         interruptProgrammaticScroll();
         if (deltaY < 0) setFollowing(false);
         element.scrollTop += deltaY;
@@ -535,6 +547,15 @@
         const positionChanged = previousScrollTop !== element.scrollTop;
         const scrolledDown = element.scrollTop > previousScrollTop;
         const hasScrollIntent = Date.now() <= scrollIntentUntil;
+        const preserveWheelDestination = Boolean(
+            props.preserveScrollPosition &&
+            !following.value &&
+            !programmaticScroll &&
+            positionChanged &&
+            (!wheelScrollPending || layoutChanged) &&
+            wheelScrollTarget !== null &&
+            !readState().atEnd
+        );
         const preserveReadingPosition = Boolean(
             props.preserveScrollPosition &&
             !following.value &&
@@ -545,7 +566,10 @@
             lastObservedScrollTop !== null
         );
 
-        if (preserveReadingPosition && lastObservedScrollTop !== null) {
+        if (preserveWheelDestination && wheelScrollTarget !== null) {
+            const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+            element.scrollTop = Math.min(Math.max(0, wheelScrollTarget), maxScrollTop);
+        } else if (preserveReadingPosition && lastObservedScrollTop !== null) {
             const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
             element.scrollTop = Math.min(lastObservedScrollTop, maxScrollTop);
         }
@@ -570,11 +594,27 @@
         const keepFollowing = following.value && (layoutChanged || compensating);
         if (keepFollowing && !programmaticScroll) scrollToEndIfNeeded('auto');
         lastObservedScrollTop = element.scrollTop;
-        if (positionChanged && hasScrollIntent) scrollIntentUntil = 0;
+        if (preserveWheelDestination) {
+            // Retain the reading anchor for the whole stream; virtualizer
+            // compensation can arrive after each resize notification.
+            wheelScrollPending = false;
+            scrollIntentUntil = 0;
+        } else if (wheelScrollTarget !== null && wheelScrollPending && positionChanged) {
+            // The first native scroll event records the browser's actual
+            // destination before any later virtualizer adjustment.
+            if (!layoutChanged) wheelScrollTarget = element.scrollTop;
+            wheelScrollPending = false;
+        } else if (positionChanged && hasScrollIntent && wheelScrollTarget === null) {
+            scrollIntentUntil = 0;
+        } else if (!hasScrollIntent) {
+            scrollIntentUntil = 0;
+        }
         scheduleMeasure(false, keepFollowing);
     }
 
     function markScrollIntent(): void {
+        wheelScrollTarget = null;
+        wheelScrollPending = false;
         scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
     }
 
@@ -609,7 +649,23 @@
     function handleWheel(event: WheelEvent): void {
         const direction = event.deltaY < 0 ? -1 : event.deltaY > 0 ? 1 : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
-        if (direction !== 0) markScrollIntent();
+        const element = viewport.value;
+        if (direction !== 0) {
+            const withinWheelSequence =
+                wheelScrollTarget !== null && Date.now() <= scrollIntentUntil;
+            const base = withinWheelSequence
+                ? (wheelScrollTarget ?? element?.scrollTop ?? 0)
+                : (element?.scrollTop ?? 0);
+            const delta =
+                event.deltaMode === WheelEvent.DOM_DELTA_LINE
+                    ? event.deltaY * 16
+                    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+                      ? event.deltaY * (element?.clientHeight ?? 0)
+                      : event.deltaY;
+            wheelScrollTarget = base + delta;
+            wheelScrollPending = true;
+            scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
+        }
         interruptProgrammaticScroll();
         if (event.deltaY < 0) setFollowing(false);
         else if (event.deltaY > 0 && readState().atEnd) setFollowing(true);
@@ -660,6 +716,18 @@
 
     function handleResize(): void {
         const element = viewport.value;
+        if (
+            element &&
+            props.preserveScrollPosition &&
+            !following.value &&
+            !programmaticScroll &&
+            wheelScrollTarget !== null
+        ) {
+            const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+            element.scrollTop = Math.min(Math.max(0, wheelScrollTarget), maxScrollTop);
+            lastObservedScrollTop = element.scrollTop;
+            wheelScrollPending = false;
+        }
         if (element && measuredState && measuredState.clientHeight !== element.clientHeight) {
             emit('viewportResize', element.clientHeight);
         }

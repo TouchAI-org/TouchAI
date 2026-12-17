@@ -283,6 +283,77 @@ test('user given a rounded command card when reading its last line then sees all
     await card.screenshot({ path: testInfo.outputPath('code-corners.png') });
 });
 
+test('user given a long streamed URL when it appears then sees wrapping during the reveal and after completion', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 468, height: 640 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-compact-controls--code&viewMode=story&args=streamingCode:true'
+    );
+
+    const output = page.getByTestId('streamed-code-output');
+    await expect(output).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.getByTestId('append-long-url').click();
+    const url = `https://example.test/${'long-path-segment/'.repeat(5)}`;
+    await expect(output).toHaveText(`Output: ${url}`);
+
+    const activeUnit = output.locator('.touchai-stream-blur-unit').first();
+    await expect(activeUnit).toBeVisible();
+    const reveal = await activeUnit.evaluate((target) => {
+        const animation = target
+            .getAnimations()
+            .find((candidate) => Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0);
+        const effect = animation?.effect as KeyframeEffect | null;
+        if (!animation || !effect) return null;
+
+        animation.pause();
+        animation.currentTime = 0;
+        const blurred = getComputedStyle(target);
+        const blurredOpacity = Number.parseFloat(blurred.opacity);
+        const blur = blurred.filter;
+        animation.currentTime = 200;
+        const sharp = getComputedStyle(target);
+        const result = {
+            blurredOpacity,
+            blur,
+            sharpOpacity: Number.parseFloat(sharp.opacity),
+            sharpFilter: sharp.filter,
+        };
+        animation.play();
+        return result;
+    });
+    expect(reveal).not.toBeNull();
+    expect(reveal!.blurredOpacity).toBeGreaterThan(0);
+    expect(reveal!.blurredOpacity).toBeLessThan(1);
+    expect(reveal!.blur).toMatch(/blur\(/);
+    expect(reveal!.sharpOpacity).toBeGreaterThan(0);
+    expect(reveal!.sharpOpacity).toBeLessThan(1);
+    expect(reveal!.sharpFilter).toBe('none');
+
+    const layout = await output.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lineTops = new Set(
+            Array.from(range.getClientRects(), (rect) => Math.round(rect.top))
+        );
+        return {
+            lineCount: lineTops.size,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+        };
+    });
+    expect(layout.lineCount).toBeGreaterThan(1);
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
+
+    await page.getByTestId('finish-code-stream').click();
+    await expect
+        .poll(() => output.evaluate((element) => element.getAnimations({ subtree: true }).length))
+        .toBe(0);
+    await expect(output).toHaveText(`Output: ${url}`);
+});
+
 for (const width of [420, 750]) {
     test(`user given a ${width}px input when selecting a model then types on the same line as its tag`, async ({
         page,
