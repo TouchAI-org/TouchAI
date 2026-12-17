@@ -18,6 +18,7 @@
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
     import { Button } from '@/components/ui/button';
+    import { Keycap } from '@/components/ui/keycap';
     import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
     import { SearchField } from '@/components/ui/search-field';
     import { Tooltip } from '@/components/ui/tooltip';
@@ -171,6 +172,39 @@
               })
             : t('popup.modelDropdown.permissions.modelShortcutHelp')
     );
+    const keyboardHints = computed(() => {
+        const hints: { id: string; keys: string[]; label: string }[] = [];
+        if (providers.value.length > 1)
+            hints.push({
+                id: 'providers',
+                keys: ['Tab'],
+                label: t('popup.modelDropdown.keyboardHint.providers'),
+            });
+        if (models.value.length) {
+            hints.push({
+                id: 'models',
+                keys: ['↑', '↓'],
+                label: t('popup.modelDropdown.keyboardHint.models'),
+            });
+            if (models.value.some((model) => model.reasoningLevels?.length))
+                hints.push({
+                    id: 'effort',
+                    keys: ['←', '→'],
+                    label: t('popup.modelDropdown.keyboardHint.effort'),
+                });
+            hints.push({
+                id: 'select',
+                keys: ['Enter'],
+                label: t('popup.modelDropdown.keyboardHint.select'),
+            });
+        }
+        hints.push({
+            id: 'close',
+            keys: ['Esc'],
+            label: t('popup.modelDropdown.keyboardHint.close'),
+        });
+        return hints;
+    });
     const rows = computed(() =>
         models.value.map((model, index) => ({
             model,
@@ -910,6 +944,24 @@
                         </EmptyState>
                     </div>
                 </div>
+            </div>
+            <div
+                data-keyboard-hints
+                role="group"
+                :aria-label="t('popup.modelDropdown.keyboardHints')"
+                class="flex min-h-8 shrink-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-2.5 py-1 text-micro leading-4 text-text-tertiary"
+            >
+                <span
+                    v-for="hint in keyboardHints"
+                    :key="hint.id"
+                    :data-keyboard-hint="hint.id"
+                    class="inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                    <Keycap v-for="key in hint.keys" :key="key" tone="subtle" aria-hidden="true">
+                        {{ key }}
+                    </Keycap>
+                    <span>{{ hint.label }}</span>
+                </span>
             </div>
             <div
                 v-if="previewPosition && !(showShortcuts && rows[highlightedIndex]?.shortcut)"
