@@ -5,6 +5,8 @@ import type { CodeBlockNodeProps } from 'markstream-vue';
 import { describe, expect, it, vi } from 'vitest';
 import { computed } from 'vue';
 
+import { STREAMED_TEXT_BLUR_DURATION_MS } from '@/composables/useStreamedText';
+
 const code = 'const value = 1;';
 
 describe('user reads a streaming Markdown code block', () => {
@@ -48,7 +50,7 @@ describe('user reads a streaming Markdown code block', () => {
             expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(true);
 
             await wrapper.setProps({ node: { ...node, loading: false } });
-            await vi.advanceTimersByTimeAsync(399);
+            await vi.advanceTimersByTimeAsync(STREAMED_TEXT_BLUR_DURATION_MS - 1);
             expect(wrapper.find('.markdown-code-streaming-pre').exists()).toBe(true);
 
             await vi.advanceTimersByTimeAsync(1);
