@@ -16,7 +16,7 @@
     --duration-slow-base: 360ms;
     --duration-morph-base: 640ms;
     --duration-very-slow-base: 500ms;
-    --stream-blur-duration: 400ms;
+    --stream-blur-duration: 150ms;
     --stream-blur-radius: 1.5px;
     --stream-reduced-fade-duration: 150ms;
 

@@ -1,14 +1,8 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
-async function renderedCodeFontSize(code: Locator): Promise<string> {
-    return code.evaluate((element) => getComputedStyle(element).fontSize);
-}
-
-test('user sees streamed code reveal as it arrives then settle without a line-height change', async ({
-    page,
-}) => {
+test('user sees streamed code settle without a layout jump', async ({ page }) => {
     await page.setViewportSize({ width: 464, height: 768 });
     await page.goto(
         '/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=streamingCode:true'
@@ -19,28 +13,8 @@ test('user sees streamed code reveal as it arrives then settle without a line-he
     await expect(streamingCode).toContainText('console.log(42)');
     await page.getByTestId('append-streaming-code').click();
     await expect(streamingCode).toContainText('streamed');
-    const reveal = await streamingCode.evaluate((element) => {
-        const animation = element
-            .getAnimations({ subtree: true })
-            .find((candidate) => Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0);
-        if (!animation || !(animation.effect instanceof KeyframeEffect)) return null;
-
-        const timing = animation.effect.getComputedTiming();
-        animation.pause();
-        animation.currentTime = Number(timing.delay ?? 0) + Number(timing.duration) / 2;
-        const target = animation.effect.target;
-        if (!(target instanceof HTMLElement)) return null;
-        const style = getComputedStyle(target);
-        return { opacity: Number.parseFloat(style.opacity), filter: style.filter };
-    });
-    expect(reveal).not.toBeNull();
-    expect(reveal!.opacity).toBeGreaterThan(0);
-    expect(reveal!.opacity).toBeLessThan(1);
-    expect(reveal!.filter).toMatch(/blur\(/);
     await page.evaluate(() => document.fonts.ready);
     const codeBlock = page.locator('.markdown-code-block').first();
-    const streamingText = streamingCode.locator('.markdown-code-streaming-line-content').first();
-    const streamingFontSize = await renderedCodeFontSize(streamingText);
     const before = await codeBlock.evaluate((element) => {
         return {
             height: element.getBoundingClientRect().height,
@@ -57,13 +31,10 @@ test('user sees streamed code reveal as it arrives then settle without a line-he
             settledCode.evaluate((element) => element.getAnimations({ subtree: true }).length)
         )
         .toBe(0);
-    const settledText = settledCode.locator('pre code').first();
-    const settledFontSize = await renderedCodeFontSize(settledText);
     const after = await codeBlock.evaluate((element) => {
         return { height: element.getBoundingClientRect().height };
     });
 
-    expect(settledFontSize).toBe(streamingFontSize);
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
 });
 

@@ -1,6 +1,6 @@
 import { onScopeDispose, type Ref, ref, watch } from 'vue';
 
-export const STREAMED_TEXT_BLUR_DURATION_MS = 400;
+export const STREAMED_TEXT_BLUR_DURATION_MS = 150;
 /** Coalesce incoming chunks to one UI snapshot per 50 ms, independent of text length. */
 export const STREAMED_TEXT_RENDER_INTERVAL_MS = 50;
 
