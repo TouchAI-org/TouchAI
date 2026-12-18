@@ -274,7 +274,9 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
     const sourceX = Math.round(sourceRect.left + sourceRect.width / 2);
     const sourceY = Math.round(sourceRect.top + sourceRect.height / 2);
     const targetX = Math.round(targetRect.left + targetRect.width / 2);
-    const targetY = Math.round(targetRect.top + targetRect.height / 2);
+    const targetY = Math.round(
+        targetRect.top + targetRect.height * (sourceRect.top > targetRect.top ? 0.25 : 0.75)
+    );
 
     await browser.performActions([
         {
