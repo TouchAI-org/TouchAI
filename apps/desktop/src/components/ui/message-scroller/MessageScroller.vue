@@ -684,6 +684,18 @@
         const direction = event.deltaY < 0 ? -1 : event.deltaY > 0 ? 1 : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
         const element = viewport.value;
+        // Chromium can apply the compositor scroll before a passive wheel handler runs.
+        // At the live edge, the current top is then already the destination, so adding
+        // deltaY appears to request no movement. Still record the user's return intent;
+        // otherwise ConversationPanel keeps output paused even if scroll handling sees
+        // the viewport at the end.
+        if (direction > 0 && readState().atEnd) {
+            userScrollRevision += 1;
+            setFollowing(true);
+            scrollIntentUntil = 0;
+            scheduleMeasure();
+            return;
+        }
         if (direction !== 0) {
             const withinWheelSequence =
                 wheelScrollTarget !== null && Date.now() <= scrollIntentUntil;
@@ -757,16 +769,8 @@
                 userScrollRevision += 1;
                 setFollowing(false);
             }
-            const firstItem = props.items[0];
-            if (
-                !firstItem ||
-                !props.itemScrollTarget?.(firstItem.id, { align: 'start', behavior: 'auto' })
-            ) {
-                scrollViewportTo(0, 'auto');
-            } else {
-                clearWheelScrollAnchor();
-                lastObservedScrollTop = viewport.value?.scrollTop ?? lastObservedScrollTop;
-            }
+            // The first navigation item can start below the viewport's origin.
+            scrollViewportTo(0, 'auto');
             return;
         }
         if (event.key === 'End') {

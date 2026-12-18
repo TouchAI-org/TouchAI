@@ -710,6 +710,37 @@ describe('given a conversation growing from the compact search bar', () => {
         expect(viewport.scrollTop).toBe(800);
     });
 
+    it('user scrolls back to the bottom before the wheel listener runs and sees the next streamed paragraph', async () => {
+        const { scroller, viewport } = await startAutomaticReading();
+        let scrollHeight = 1_200;
+        Object.defineProperty(viewport, 'scrollHeight', {
+            configurable: true,
+            get: () => scrollHeight,
+        });
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -64, bubbles: true }));
+        viewport.scrollTop = 736;
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await nextTick();
+
+        scrollHeight += 1_070;
+        notifySize(viewport);
+        scroller.vm.recalculate();
+        expect(viewport.scrollTop).toBe(736);
+
+        // WebView2 can apply a new wheel gesture before dispatching the passive listener.
+        viewport.scrollTop = scrollHeight - viewport.clientHeight;
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: scrollHeight, bubbles: true }));
+        viewport.dispatchEvent(new Event('scroll'));
+        scroller.vm.recalculate();
+        await flushPromises();
+
+        scrollHeight += 222;
+        notifySize(viewport);
+        await flushPromises();
+        expect(viewport.scrollTop).toBe(scrollHeight - viewport.clientHeight);
+    });
+
     it.each(['auto', 'follow_output'])(
         'user in %s mode starts an answer and only automatic reading reserves the window before work folds',
         async (mode) => {
