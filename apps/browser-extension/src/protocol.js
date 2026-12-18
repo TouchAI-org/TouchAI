@@ -21,9 +21,19 @@ export function createRequestId() {
  * retry key and must not be reused after the response is lost.
  */
 export function createCaptureEnvelope(payload, id = createRequestId()) {
-    if (!id || typeof id !== 'string' || id.length > 128) throw new CaptureError('invalid-id');
+    assertRequestId(id);
     assertCapturePayload(payload);
     return { v: PROTOCOL_VERSION, id, method: 'capture', payload };
+}
+
+/** A read-only Native Messaging handshake that writes no knowledge item. */
+export function createStatusEnvelope(id = createRequestId()) {
+    assertRequestId(id);
+    return { v: PROTOCOL_VERSION, id, method: 'status' };
+}
+
+function assertRequestId(id) {
+    if (!id || typeof id !== 'string' || id.length > 128) throw new CaptureError('invalid-id');
 }
 
 export function assertCapturePayload(payload) {

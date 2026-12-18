@@ -151,6 +151,8 @@ async function openPage({ answers = [], flags = {} } = {}) {
         status: node('p'),
         enabled: node('input'),
         retry: node('button'),
+        pair: node('button'),
+        'pair-status': node('span'),
     };
     const dom = {
         getElementById: (id) => byId[id] ?? null,
@@ -162,7 +164,26 @@ async function openPage({ answers = [], flags = {} } = {}) {
     const requests = [];
     const requestGates = [];
     const permissionListeners = { added: [], removed: [] };
+    const nativeRequests = [];
     const chrome = {
+        runtime: {
+            connectNative: () => {
+                const messageListeners = [];
+                return {
+                    onMessage: { addListener: (handler) => messageListeners.push(handler) },
+                    onDisconnect: { addListener: () => {} },
+                    postMessage: (envelope) => {
+                        nativeRequests.push(envelope);
+                        queueMicrotask(() =>
+                            messageListeners.forEach((handler) =>
+                                handler({ v: 1, id: envelope.id, ok: true })
+                            )
+                        );
+                    },
+                    disconnect: () => {},
+                };
+            },
+        },
         storage: { local: storage },
         permissions: {
             contains: () => {
@@ -198,6 +219,9 @@ async function openPage({ answers = [], flags = {} } = {}) {
         status: () => byId.status.text,
         master: byId.enabled,
         retry: byId.retry,
+        pair: byId.pair,
+        pairStatus: () => byId['pair-status'].text,
+        nativeRequests,
         // Read the page each time, because the assertions happen after later renders.
         get rows() {
             return byId.sites.children.map((row) => ({
@@ -261,6 +285,19 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('user sees site linkage starts only after their own favorite click and a verified success', () => {
         assert.match(HTML, /手动点击收藏且确认成功后，才录入当前对象/u);
         assert.match(HTML, /当前不会录入站内收藏/u);
+    });
+
+    it('user checks the native connection without sending a knowledge capture', async () => {
+        const page = await openPage({ answers: Array(5).fill(false) });
+
+        await page.pair.fire('click');
+        await settle();
+
+        assert.equal(page.pairStatus(), '已连接');
+        assert.equal(page.nativeRequests.length, 1);
+        assert.equal(page.nativeRequests[0].method, 'status');
+        assert.equal('payload' in page.nativeRequests[0], false);
+        assert.equal(page.storage.writes.length, 0);
     });
 
     it('page styles every state it draws', () => {

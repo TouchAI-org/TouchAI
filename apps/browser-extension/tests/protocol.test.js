@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CaptureError, createCaptureEnvelope, feedbackFor, responseCode } from '../src/protocol.js';
+import {
+    CaptureError,
+    createCaptureEnvelope,
+    createStatusEnvelope,
+    feedbackFor,
+    responseCode,
+} from '../src/protocol.js';
 
 const payload = {
     site_instance: 'linux.do',
@@ -24,6 +30,15 @@ describe('user saves a page object through the extension', () => {
         assert.notEqual(first.id, second.id);
     });
 
+    it('user checks the paired native host without submitting a knowledge item', () => {
+        assert.deepEqual(createStatusEnvelope('status-check'), {
+            v: 1,
+            id: 'status-check',
+            method: 'status',
+        });
+        assert.throws(() => createStatusEnvelope(''), CaptureError);
+    });
+
     it('user is refused before sending when identity or coverage is missing', () => {
         assert.throws(() => createCaptureEnvelope({ ...payload, object_key: '' }), CaptureError);
         assert.throws(
@@ -41,7 +56,10 @@ describe('user reads feedback for a capture result', () => {
     it('user sees saved only when the desktop confirms the item', () => {
         assert.equal(responseCode({ ok: true, itemId: 'kb-1' }), null);
         assert.equal(feedbackFor(null).text, '已保存');
-        assert.equal(responseCode({ ok: true, itemId: 'kb-1', alreadySaved: true }), 'already-saved');
+        assert.equal(
+            responseCode({ ok: true, itemId: 'kb-1', alreadySaved: true }),
+            'already-saved'
+        );
         assert.equal(feedbackFor('already-saved').text, '已在知识库');
         assert.equal(responseCode({ ok: false, error: 'bridge-timeout' }), 'bridge-timeout');
         assert.equal(feedbackFor('bridge-timeout').text, '未获确认');

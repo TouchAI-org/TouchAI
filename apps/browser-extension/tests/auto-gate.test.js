@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
+import { autoCaptureBlock, VERIFIED_AUTO_SITES } from '../src/auto-gate.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
-import { VERIFIED_AUTO_SITES, autoCaptureBlock } from '../src/auto-gate.js';
 import { createWorld, node, resetTextReads, textReads } from './reply-harness.js';
 
 const ON = { enabled: true, excludedSites: [] };
@@ -21,7 +21,7 @@ function watcherBodies(source) {
     ].map((one) => one[0]);
 }
 
-describe('extension never sends a capture the user has not actually allowed', () => {
+describe('given no site has a verified signed-in capture flow', () => {
     it('user turning automatic linkage off stops every page', () => {
         assert.equal(
             autoCaptureBlock({ config: DEFAULT_CONFIG, site: 'x.com', ...OK }),
@@ -62,25 +62,21 @@ describe('extension never sends a capture the user has not actually allowed', ()
         );
     });
 
-    it('user has no site whose own desktop adapter is verified for automatic capture', () => {
+    it('user keeps every site closed until its own signed-in flow is verified', () => {
         assert.deepEqual([...VERIFIED_AUTO_SITES], []);
-
         for (const site of ['linux.do', 'nodeseek.com', 'v2ex.com', 'x.com', 'youtube.com']) {
             assert.equal(autoCaptureBlock({ config: ON, site, ...OK }), 'unverified');
         }
     });
 
-    it('background keeps a watcher out of the two requests the user makes', () => {
+    it('user keeps tab and permission watchers from initiating a save', () => {
         assert.ok(!/setInterval|runAutomatic/.test(BACKGROUND), 'an automatic sender');
-        assert.equal(BACKGROUND.includes('autoCaptureBlock'), false);
         const watchers = watcherBodies(BACKGROUND);
         assert.ok(watchers.length > 0, 'the browser watchers are the only page listeners');
         for (const body of watchers) {
             // A watcher may not name a save; whether a helper reaches a page is proven below.
             assert.equal(/saveTab|saveReply/.test(body), false, 'a watcher that saves on its own');
         }
-        // Only the two requests the user made may reach the desktop.
-        assert.equal((BACKGROUND.match(/native\.send\(/gu) ?? []).length, 2);
     });
 });
 

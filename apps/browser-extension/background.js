@@ -1,10 +1,17 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import { autoCaptureBlock } from './src/auto-gate.js';
+import { CONFIG_KEY, normaliseConfig } from './src/config.js';
 import { captureLinuxDo, locateLinuxDo } from './src/linuxdo.js';
 import { createNativeClient } from './src/native.js';
 import { captureNodeSeek, locateNodeSeek, readNodeSeekPage } from './src/nodeseek.js';
 import { readLinuxDoPage } from './src/page-reader.js';
-import { createCaptureEnvelope, feedbackFor, responseCode } from './src/protocol.js';
+import {
+    createCaptureEnvelope,
+    createStatusEnvelope,
+    feedbackFor,
+    responseCode,
+} from './src/protocol.js';
 import {
     REPLY_MENU_ID,
     REPLY_MENU_PATTERNS,
@@ -31,6 +38,8 @@ const SAVE_YOUTUBE_TIME = 'touchai-save-time';
 const REPLY_TICKET_LIMIT = 32;
 const REPLY_TOKEN_CHARS = 64;
 const REPLY_ID_CHARS = 64;
+const LINUX_DO_BOOKMARK_MESSAGE = 'touchai-linuxdo-bookmark-confirmed';
+const FAVORITE_CANDIDATE_LIMIT = 128;
 
 const ADAPTERS = [
     { locate: locateLinuxDo, read: readLinuxDoPage, capture: captureLinuxDo },
@@ -44,6 +53,8 @@ const ADAPTERS = [
 const replyTickets = new Map();
 const replyInFlight = new Set();
 const replySiteGenerations = new Map();
+const favoriteCandidates = new Map();
+const seenFavoriteCandidates = new Set();
 let replySync = Promise.resolve();
 let replyOrder = 0;
 
@@ -96,11 +107,13 @@ chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
     // A document that moved on cannot answer for the reply the user pointed at.
     if (changeInfo?.status === 'loading' || changeInfo?.url || changeInfo?.status === 'complete') {
         retireReplyTab(tabId);
+        retireFavoriteTab(tabId);
     }
 });
 
 chrome.tabs?.onRemoved?.addListener((tabId) => {
     retireReplyTab(tabId);
+    retireFavoriteTab(tabId);
 });
 
 chrome.action.onClicked.addListener((tab) => {
@@ -123,8 +136,13 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 // What the page reports is a request only: sender, URL and the browser's own answer decide.
 chrome.runtime?.onMessage?.addListener((message, sender) => {
-    if (message?.type !== REPLY_TARGET_MESSAGE) return false;
-    void acceptReplyTarget(message, sender);
+    if (message?.type === REPLY_TARGET_MESSAGE) {
+        void acceptReplyTarget(message, sender);
+        return false;
+    }
+    if (message?.type === LINUX_DO_BOOKMARK_MESSAGE) {
+        void acceptLinuxDoBookmark(message, sender);
+    }
     return false;
 });
 
@@ -310,6 +328,16 @@ async function notifyReplyReset(site) {
         } catch {
             // A tab with no script has nothing to clear.
         }
+        if (site.key === 'linuxdo') {
+            try {
+                await chrome.tabs.sendMessage(tabId, {
+                    type: 'touchai-linuxdo-bookmark-reset',
+                    site: site.key,
+                });
+            } catch {
+                // The LINUX DO favorite listener may not have been injected in this tab.
+            }
+        }
     }
 }
 
@@ -322,6 +350,127 @@ function retireReplyTab(tabId) {
         if (ticket.tabId === tabId) ticket.retired = true;
     });
     replyTickets.delete(tabId);
+}
+
+function retireFavoriteTab(tabId) {
+    for (const candidate of favoriteCandidates.values()) {
+        if (candidate.tabId === tabId) candidate.retired = true;
+    }
+}
+
+function favoriteCandidateIsCurrent(candidate) {
+    return (
+        !candidate.retired &&
+        favoriteCandidates.get(candidate.key) === candidate &&
+        !candidate.completed
+    );
+}
+
+async function readLinkageConfig() {
+    try {
+        const stored = await chrome.storage.local.get(CONFIG_KEY);
+        return normaliseConfig(stored?.[CONFIG_KEY]);
+    } catch {
+        return null;
+    }
+}
+
+function validPairingStatus(response, requestId) {
+    return (
+        response?.v === 1 &&
+        response.id === requestId &&
+        response.ok === true &&
+        !Object.hasOwn(response, 'itemId')
+    );
+}
+
+async function acceptLinuxDoBookmark(message, sender) {
+    const tabId = sender?.tab?.id;
+    const site = replySiteByKey('linuxdo');
+    const candidateId = String(message?.candidateId ?? '');
+    const postNumber = String(message?.postNumber ?? '');
+    const url = String(message?.url ?? '');
+    if (!site || !Number.isSafeInteger(tabId) || !Number.isSafeInteger(sender?.frameId)) return;
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
+    if (!sender.documentId || !site.page.test(url) || !sameReplyPage(sender.url, url)) return;
+    if (!/^[A-Za-z0-9_-]{1,64}$/u.test(candidateId) || !/^\d{1,12}$/u.test(postNumber)) {
+        return;
+    }
+
+    const key = `${tabId}:${sender.documentId}:${candidateId}`;
+    if (seenFavoriteCandidates.has(key)) return;
+    seenFavoriteCandidates.add(key);
+    if (seenFavoriteCandidates.size > FAVORITE_CANDIDATE_LIMIT) {
+        seenFavoriteCandidates.delete(seenFavoriteCandidates.values().next().value);
+    }
+    const candidate = {
+        key,
+        tabId,
+        documentId: String(sender.documentId),
+        postNumber,
+        url,
+        retired: false,
+        completed: false,
+    };
+    favoriteCandidates.set(key, candidate);
+
+    let feedback = null;
+    try {
+        const config = await readLinkageConfig();
+        if (!favoriteCandidateIsCurrent(candidate) || !config) return;
+        const granted = await grantedOnce(site);
+        const blocked = autoCaptureBlock({
+            config,
+            site: 'linux.do',
+            granted,
+            paired: true,
+        });
+        if (['disabled', 'excluded', 'not-granted'].includes(blocked)) return;
+        if (blocked) throw failure(blocked);
+
+        const statusRequest = createStatusEnvelope();
+        const status = await native.send(statusRequest);
+        if (!validPairingStatus(status, statusRequest.id)) throw failure('pairing-rejected');
+        if (!favoriteCandidateIsCurrent(candidate)) return;
+
+        const currentConfig = await readLinkageConfig();
+        if (!currentConfig || !granted || !(await grantedOnce(site))) {
+            throw failure('not-authorized');
+        }
+        const stillAllowed = autoCaptureBlock({
+            config: currentConfig,
+            site: 'linux.do',
+            granted: true,
+            paired: true,
+        });
+        if (stillAllowed) return;
+        const results = await chrome.scripting.executeScript({
+            target: { tabId, documentIds: [candidate.documentId], allFrames: false },
+            func: readLinuxDoPage,
+            args: ['favorite', null, candidate.postNumber],
+        });
+        const result = results?.[0];
+        if (!result || result.frameId !== 0 || result.documentId !== candidate.documentId) {
+            throw failure('target-stale');
+        }
+        if (!favoriteCandidateIsCurrent(candidate)) return;
+        const snapshot = result.result;
+        if (!snapshot || !sameReplyPage(snapshot.url, candidate.url)) throw failure('target-stale');
+        const payload = captureLinuxDo(snapshot, '', {
+            intent: 'favorite',
+            reply: { id: candidate.postNumber },
+        });
+        if (!favoriteCandidateIsCurrent(candidate)) return;
+        feedback = feedbackFor(responseCode(await native.send(createCaptureEnvelope(payload))));
+    } catch (error) {
+        if (favoriteCandidateIsCurrent(candidate)) {
+            feedback = feedbackFor(error?.code ?? 'capture-failed');
+        }
+    } finally {
+        candidate.completed = true;
+        favoriteCandidates.delete(key);
+    }
+    if (feedback) await showFeedback(tabId, feedback);
 }
 
 function retireReplySite(siteKey) {

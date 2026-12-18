@@ -70,6 +70,28 @@ export function captureLinuxDo(snapshot, selectionText = '', options = {}) {
         };
     }
 
+    if (options.intent === 'favorite') {
+        const favorite = snapshot?.favoritePost;
+        const number = String(options?.reply?.id ?? '');
+        if (!favorite || !number || String(favorite.id ?? '') !== number) {
+            throw new CaptureError('no-reply-target');
+        }
+        const anchored = locateLinuxDo(snapshot.url, number);
+        if (!anchored) throw new CaptureError('no-reply-target');
+        const body = requireFullBody(favorite.body);
+        return {
+            ...anchored,
+            title: requireTitle(snapshot?.title, firstLine(body)),
+            author: clean(favorite.author, 200) || null,
+            body,
+            body_origin: '作者原文',
+            content_hash: null,
+            note: null,
+            selector_kind: 'post',
+            selector_value: number,
+        };
+    }
+
     const selection = resolveSelection(selectionText, snapshot, options.intent ?? null);
 
     const title = clean(snapshot.title, 500);
