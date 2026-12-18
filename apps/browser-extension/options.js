@@ -1,7 +1,9 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { KNOWLEDGE_SITES, createConfigStore } from './src/config.js';
 import { autoCaptureBlock } from './src/auto-gate.js';
+import { createConfigStore, KNOWLEDGE_SITES } from './src/config.js';
+import { createNativeClient } from './src/native.js';
+import { createStatusEnvelope } from './src/protocol.js';
 import { grantedSites, requestSite, watchPermissionChanges } from './src/site-access.js';
 
 const SITE_LABELS = {
@@ -9,7 +11,7 @@ const SITE_LABELS = {
     'nodeseek.com': 'NodeSeek',
     'v2ex.com': 'V2EX',
     'x.com': 'X',
-    'youtube.com': 'YouTube'
+    'youtube.com': 'YouTube',
 };
 
 const LINK_TEXT = {
@@ -18,7 +20,7 @@ const LINK_TEXT = {
     'not-granted': '未授权',
     'not-paired': '未验证',
     unverified: '未验证',
-    'unknown-site': '未验证'
+    'unknown-site': '未验证',
 };
 
 const store = createConfigStore({ area: chrome.storage.local });
@@ -26,10 +28,17 @@ const body = document.getElementById('sites');
 const statusLine = document.getElementById('status');
 const master = document.getElementById('enabled');
 const retry = document.getElementById('retry');
+const pair = document.getElementById('pair');
+const pairStatus = document.getElementById('pair-status');
 const rows = new Map();
+const native = createNativeClient({
+    connectNative: (name) => chrome.runtime.connectNative(name),
+});
 // null means the browser has not answered, which is never drawn as a grant.
 let authorized = null;
 let grantQuery = 0;
+let paired = null;
+let pairing = false;
 // Only the newest save may speak for the notice line, and only its own concern may clear it.
 let action = 0;
 // A retry owns its own verdict, so a read the page stopped waiting for says nothing.
@@ -93,6 +102,8 @@ function render() {
     master.checked = readable && config.enabled;
     retry.hidden = missing.length === 0;
     retry.textContent = `重试${missing.join('和')}`;
+    pair.disabled = pairing;
+    pairStatus.textContent = paired === true ? '已连接' : paired === false ? '未连接' : '未检查';
     for (const site of KNOWLEDGE_SITES) {
         const row = rows.get(site);
         if (!row) continue;
@@ -105,12 +116,14 @@ function render() {
         row.exclude.disabled = !readable;
         row.exclude.indeterminate = !readable;
         row.exclude.checked = readable && config.excludedSites.includes(site);
-        const reason = autoCaptureBlock({ config, site, granted, paired: false });
+        const reason = autoCaptureBlock({ config, site, granted, paired: paired === true });
         row.link.textContent = !readable
             ? '未知'
             : unknown || !reason
               ? '未验证'
-              : LINK_TEXT[reason];
+              : reason === 'not-paired' && paired === null
+                ? '未检查'
+                : LINK_TEXT[reason];
     }
 }
 
@@ -194,6 +207,36 @@ async function grant(site) {
     await refreshGrants();
 }
 
+async function checkPairing() {
+    pairing = true;
+    paired = null;
+    render();
+    try {
+        const request = createStatusEnvelope();
+        const response = await native.send(request);
+        if (
+            response?.v !== 1 ||
+            response.id !== request.id ||
+            response.ok !== true ||
+            Object.hasOwn(response, 'itemId')
+        ) {
+            throw new Error('pairing-rejected');
+        }
+        paired = true;
+        endWorry('save');
+        say('TouchAI 已连接');
+    } catch (error) {
+        paired = false;
+        note(
+            'save',
+            error?.code === 'bridge-config-missing' ? '请先在 TouchAI 设置连接' : 'TouchAI 未连接'
+        );
+    } finally {
+        pairing = false;
+        render();
+    }
+}
+
 async function readConfig() {
     const query = ++readQuery;
     render();
@@ -220,6 +263,7 @@ async function init() {
     buildRows();
     master.addEventListener('change', () => void apply({ enabled: master.checked }));
     retry.addEventListener('click', () => void retryReads());
+    pair.addEventListener('click', () => void checkPairing());
     store.watch((config, reason) => {
         render();
         if (reason === 'unreadable') note('read', '设置读不到，请重试');

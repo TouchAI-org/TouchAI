@@ -5,7 +5,7 @@
  * no imports, no closures, no Chrome APIs. It reads only what the user can already see.
  * The save entry decides whether a page selection may be read at all.
  */
-export function readLinuxDoPage(intent, token) {
+export function readLinuxDoPage(intent, token, favoritePostNumber) {
     const match = location.pathname.match(
         /^\/t\/(?:(\d+)(?:\/(\d+))?|[^/]+\/(\d+)(?:\/(\d+))?)\/?$/u
     );
@@ -27,7 +27,10 @@ export function readLinuxDoPage(intent, token) {
         );
     }
     // The reply entry owns its target, so a range left on screen never feeds it.
-    const selection = intent === 'parent' || intent === 'reply' ? null : window.getSelection();
+    const selection =
+        intent === 'parent' || intent === 'reply' || intent === 'favorite'
+            ? null
+            : window.getSelection();
     const copied =
         selection && !selection.isCollapsed
             ? String(selection.toString()).replace(/\r\n?/gu, '\n').trim()
@@ -45,7 +48,12 @@ export function readLinuxDoPage(intent, token) {
         !anchor?.closest(fields) &&
         !focus?.closest(fields);
     const selectedPostNumber = oneFloor ? Number(floor.id.replace(/^post_/u, '')) || null : null;
-    const anchored = selectedPostNumber || postNumber;
+    const favoriteNumber =
+        intent === 'favorite' && /^\d+$/u.test(String(favoritePostNumber ?? ''))
+            ? String(favoritePostNumber)
+            : null;
+    const anchored =
+        intent === 'favorite' ? Number(favoriteNumber ?? 0) : selectedPostNumber || postNumber;
     const post = document.querySelector(`#post_${anchored || 1}`);
     // A whole-reply read touches the page text the user pointed at, and nothing else.
     const body = intent === 'reply' ? '' : (post?.querySelector('.cooked')?.innerText ?? '').trim();
@@ -65,6 +73,14 @@ export function readLinuxDoPage(intent, token) {
               author: authorOf(replyRoot),
           }
         : null;
+    const favoritePost =
+        favoriteNumber && post?.id === `post_${favoriteNumber}`
+            ? {
+                  id: favoriteNumber,
+                  body,
+                  author: authorOf(post),
+              }
+            : null;
     return {
         url: location.href,
         title,
@@ -76,6 +92,7 @@ export function readLinuxDoPage(intent, token) {
         selectedPostNumber,
         selectionInvalid: intent !== 'parent' && Boolean(marked) && !oneFloor,
         reply,
+        favoritePost,
         replyReason: intent === 'reply' ? (held?.reason ?? 'no-slot') : null,
     };
 }
