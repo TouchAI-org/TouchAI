@@ -867,20 +867,15 @@ describe('user follows streamed output', () => {
         expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it('user presses Home while an answer streams and reaches the first virtualized message', async () => {
-        const itemScrollTarget = vi.fn((id: string) => {
-            if (id !== 'm1') return false;
-            const viewport = document.querySelector<HTMLElement>(
-                '[data-slot="message-scroller-viewport"]'
-            );
-            if (!viewport) return false;
-            viewport.scrollTop = 0;
-            return true;
-        });
+    it('user presses Home during a stream and sees the space above the first virtualized message', async () => {
         const wrapper = mountScroller({
             followOutput: true,
             preserveScrollPosition: true,
-            itemScrollTarget,
+            itemScrollTarget: () => {
+                // Aligning the first row with the viewport hides the conversation's top inset.
+                viewport.scrollTop = 56;
+                return true;
+            },
         });
         const viewport = viewportOf(wrapper);
         setScrollMetrics(viewport, {
@@ -894,20 +889,16 @@ describe('user follows streamed output', () => {
         viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
         await settleLayout();
 
-        expect(itemScrollTarget).toHaveBeenCalledWith('m1', {
-            align: 'start',
-            behavior: 'auto',
-        });
         expect(viewport.scrollTop).toBe(0);
-        expect(wrapper.emitted('followChange')).toContainEqual([false]);
+        setScrollHeight(viewport, 1_200);
+        triggerResize();
+        await settleLayout();
+        expect(viewport.scrollTop).toBe(0);
+        expect(wrapper.vm.getState().following).toBe(false);
     });
 
     it('user presses Home in a mounted conversation and reaches the viewport origin', async () => {
-        const itemScrollTarget = vi.fn(() => false);
-        const wrapper = mountScroller({
-            followOutput: true,
-            itemScrollTarget,
-        });
+        const wrapper = mountScroller({ followOutput: true });
         const viewport = viewportOf(wrapper);
         setScrollMetrics(viewport, {
             scrollTop: 600,
@@ -920,10 +911,6 @@ describe('user follows streamed output', () => {
         viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
         await settleLayout();
 
-        expect(itemScrollTarget).toHaveBeenCalledWith('m1', {
-            align: 'start',
-            behavior: 'auto',
-        });
         expect(viewport.scrollTop).toBe(0);
     });
 

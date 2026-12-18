@@ -305,6 +305,30 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
     ]);
 
     try {
+        await browser.waitUntil(
+            () =>
+                browser.execute(
+                    (sourceId, targetId) => {
+                        const list = document.querySelector('[data-testid="pending-queue-list"]');
+                        if (!list) return false;
+                        const ids = Array.from(list.children)
+                            .filter((element) => element.hasAttribute('data-queue-message'))
+                            .map((element) => element.getAttribute('data-queue-message'));
+                        return (
+                            ids.indexOf(sourceId) >= 0 &&
+                            ids.indexOf(targetId) >= 0 &&
+                            ids.indexOf(sourceId) < ids.indexOf(targetId)
+                        );
+                    },
+                    source.id,
+                    target.id
+                ),
+            {
+                timeout: 5000,
+                interval: 50,
+                timeoutMsg: 'The queue did not move its drop placeholder above the target.',
+            }
+        );
         await beforeDrop?.();
     } finally {
         await browser.performActions([
