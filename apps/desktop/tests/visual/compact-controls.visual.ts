@@ -343,7 +343,7 @@ test('user given a long streamed URL when it appears then sees wrapping during t
         const blurred = getComputedStyle(target);
         const blurredOpacity = Number.parseFloat(blurred.opacity);
         const blur = blurred.filter;
-        animation.currentTime = 200;
+        animation.currentTime = Number(animation.effect?.getComputedTiming().duration ?? 0) * 0.65;
         const sharp = getComputedStyle(target);
         const result = {
             blurredOpacity,
@@ -378,7 +378,7 @@ test('user given a long streamed URL when it appears then sees wrapping during t
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
 
     await page.getByTestId('finish-code-stream').click();
-    await page.clock.runFor(401);
+    await page.clock.runFor(151);
     await expect(
         output.evaluate((element) => element.getAnimations({ subtree: true }).length)
     ).resolves.toBe(0);

@@ -152,6 +152,37 @@ describe('user reads the latency figures at the top of the usage page', () => {
         expect(summary.decodeSpeed).toBeCloseTo(50);
     });
 
+    it('user sees provider flow speed without counting waiting and tool time', async () => {
+        const database = openMigratedDatabase();
+        routeQueriesTo(database);
+        seed(database);
+        seedTurn(database, {
+            id: 1,
+            modelId: 1,
+            createdAt: '2026-05-01 09:10:00',
+            outputTokens: 100,
+            durationMs: 5_000,
+        });
+        database.exec(`
+            INSERT INTO messages (id, session_id, role)
+            VALUES (1, 1, 'assistant');
+            UPDATE session_turns SET response_message_id = 1 WHERE id = 1;
+            INSERT INTO message_parts (message_id, type, content, data, sort_order)
+            VALUES (
+                1,
+                'llm_call',
+                '',
+                '{"usage":{"outputTokens":100},"timing":{"flowMs":400,"durationMs":5000}}',
+                1
+            );
+        `);
+
+        const { summary } = await getUsageDashboardSnapshot(WIDE, []);
+
+        // flowMs covers 10%-90% of output, so count its corresponding 80 tokens.
+        expect(summary.decodeSpeed).toBeCloseTo(200);
+    });
+
     it('user gets no decode speed when no duration was recorded', async () => {
         const database = openMigratedDatabase();
         routeQueriesTo(database);
