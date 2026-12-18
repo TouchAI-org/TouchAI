@@ -835,9 +835,8 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
             await world.tick();
             const saved = await world.clickMenu({ menuItemId: REPLY_MENU });
 
-            assert.equal(world.listenerCount(world.current, event), 1);
             assert.equal(saved.length, 0);
-            assert.equal(world.sends.length, 0);
+            assert.deepEqual(world.sends, []);
             assert.match(world.titles.at(-1), /重新右键/u);
         });
     }

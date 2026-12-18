@@ -76,18 +76,27 @@ fn error_response(id: &str, code: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-fn request_identity(payload: &[u8]) -> Result<(String, Vec<u8>), &'static str> {
+fn request_identity(payload: &[u8]) -> Result<(String, Option<Vec<u8>>), &'static str> {
     let value: serde_json::Value = serde_json::from_slice(payload).map_err(|_| "invalid-json")?;
     let object = value.as_object().ok_or("invalid-envelope")?;
     let version = object.get("v").and_then(|value| value.as_u64());
     let id = object.get("id").and_then(|value| value.as_str());
     let method = object.get("method").and_then(|value| value.as_str());
-    if version != Some(PROTOCOL_VERSION as u64) || method != Some("capture") {
+    if version != Some(PROTOCOL_VERSION as u64) {
         return Err("unsupported-envelope");
     }
     let id = id
         .filter(|value| !value.is_empty() && value.len() <= MAX_ID_BYTES)
         .ok_or("invalid-id")?;
+    if method == Some("status") {
+        if object.contains_key("payload") {
+            return Err("invalid-payload");
+        }
+        return Ok((id.to_string(), None));
+    }
+    if method != Some("capture") {
+        return Err("unsupported-envelope");
+    }
     object
         .get("payload")
         .and_then(|value| value.as_object())
@@ -101,7 +110,17 @@ fn request_identity(payload: &[u8]) -> Result<(String, Vec<u8>), &'static str> {
     if size > MAX_PAYLOAD_BYTES {
         return Err("payload-too-large");
     }
-    Ok((id.to_string(), request))
+    Ok((id.to_string(), Some(request)))
+}
+
+fn status_response(id: &str) -> Vec<u8> {
+    serde_json::json!({
+        "v": PROTOCOL_VERSION,
+        "id": id,
+        "ok": true,
+    })
+    .to_string()
+    .into_bytes()
 }
 
 fn receipt_id(payload: &[u8]) -> String {
@@ -330,6 +349,11 @@ fn forward(bridge: BufReader<Box<dyn Duplex>>) -> io::Result<()> {
             }
         };
 
+        let Some(request) = request else {
+            write_frame(&mut output, &status_response(&id))?;
+            continue;
+        };
+
         if requests.send(request).is_err() {
             write_frame(&mut output, &error_response(&id, "bridge-closed"))?;
             return Ok(());
@@ -491,11 +515,36 @@ mod tests {
     }
 
     #[test]
+    fn user_checks_pairing_without_a_capture_payload() {
+        let request = br#"{"v":1,"id":"status-check","method":"status"}"#;
+        let (id, forwarded) = request_identity(request).expect("status request is valid");
+        assert_eq!(id, "status-check");
+        assert!(
+            forwarded.is_none(),
+            "status must stay inside the native host"
+        );
+
+        let response: serde_json::Value =
+            serde_json::from_slice(&status_response(&id)).expect("status response");
+        assert_eq!(response["v"], PROTOCOL_VERSION);
+        assert_eq!(response["id"], id);
+        assert_eq!(response["ok"], true);
+        assert!(response.get("itemId").is_none());
+
+        let with_payload = br#"{"v":1,"id":"status-check","method":"status","payload":{}}"#;
+        assert_eq!(
+            request_identity(with_payload).expect_err("payload refused"),
+            "invalid-payload"
+        );
+    }
+
+    #[test]
     fn user_gets_a_pretty_request_forwarded_as_one_bounded_line() {
         let pretty = "{\n  \"v\": 1,\n  \"id\": \"a\",\n  \"method\": \"capture\",\n  \
                       \"payload\": {\"text\": \"line1\\nline2\", \"title\": \"\\u4e2d \\u6587\"}\n}";
         let (id, compact) = request_identity(pretty.as_bytes()).expect("valid");
         assert_eq!(id, "a");
+        let compact = compact.expect("capture gets forwarded");
         assert!(
             !compact.contains(&b'\n'),
             "a pretty envelope must not smuggle a raw newline into the line bridge"

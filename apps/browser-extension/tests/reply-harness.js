@@ -16,7 +16,7 @@ const ORIGIN_BY_SITE = {
 };
 
 // The intents a desktop capture may be asked for, which is how a page reader announces itself.
-const INTENTS = ['parent', 'selection', 'time', 'reply'];
+const INTENTS = ['parent', 'selection', 'time', 'reply', 'favorite'];
 
 const reads = [];
 let docSeq = 0;
@@ -686,7 +686,9 @@ export function createWorld() {
                     world.sends.push(envelope);
                     const fallback = { v: 1, id: envelope.id, ok: true, itemId: 'kb-1' };
                     const answer = world.nativeReply ? world.nativeReply(envelope) : fallback;
-                    queueMicrotask(() => world.nativeAck?.(answer));
+                    Promise.resolve(answer).then((reply) =>
+                        queueMicrotask(() => world.nativeAck?.(reply))
+                    );
                 },
             }),
         },

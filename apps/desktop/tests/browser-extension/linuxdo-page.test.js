@@ -89,6 +89,35 @@ describe('given a LINUX DO topic stream can contain several loaded posts', () =>
         });
     });
 
+    it('user bookmarks one reply from the topic stream and saves that exact reply', () => {
+        page('/t/topic/1234', posts);
+
+        const snapshot = readLinuxDoPage('favorite', null, '12');
+        const capture = captureLinuxDo(snapshot, '', {
+            intent: 'favorite',
+            reply: { id: '12' },
+        });
+
+        expect(capture).toMatchObject({
+            object_key: 'topic:1234',
+            target_key: 'post:12/whole',
+            author: 'reply-author',
+            body: '目标回复正文与补充',
+            open_url: 'https://linux.do/t/1234/12',
+        });
+    });
+
+    it('user does not save the first post when the clicked reply has left the page', () => {
+        page('/t/topic/1234', [posts[0]]);
+
+        expect(() =>
+            captureLinuxDo(readLinuxDoPage('favorite', null, '12'), '', {
+                intent: 'favorite',
+                reply: { id: '12' },
+            })
+        ).toThrow('no-reply-target');
+    });
+
     it('user cannot save a reply before its body has loaded even if the first post is available', () => {
         page('/t/topic/1234/12', [posts[0]]);
 

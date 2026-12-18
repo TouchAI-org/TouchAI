@@ -84,6 +84,10 @@ async fn capture(input: &mut ChildStdin, id: &str) {
     .await;
 }
 
+async fn status(input: &mut ChildStdin, id: &str) {
+    send_frame(input, &json!({"v":1,"id":id,"method":"status"}).to_string()).await;
+}
+
 async fn receipt(output: &mut ChildStdout, seconds: u64) -> Value {
     tokio::time::timeout(Duration::from_secs(seconds), async {
         // Native Messaging lengths are native byte order, and tokio's read_u32 is big-endian.
@@ -96,7 +100,7 @@ async fn receipt(output: &mut ChildStdout, seconds: u64) -> Value {
         serde_json::from_slice(&payload).unwrap()
     })
     .await
-    .expect("user must receive a bounded capture receipt")
+    .expect("user must receive a bounded response")
 }
 
 async fn exits_cleanly(child: &mut Child) {
@@ -105,6 +109,34 @@ async fn exits_cleanly(child: &mut Child) {
         .unwrap()
         .unwrap()
         .success());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn user_checks_pairing_without_forwarding_a_knowledge_save() {
+    let (mut child, server) = start_host();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let desktop = tokio::spawn(async move {
+        let mut bridge = pair(server).await;
+        let mut request = String::new();
+        let forwarded =
+            tokio::time::timeout(Duration::from_millis(500), bridge.read_line(&mut request)).await;
+        assert!(
+            !matches!(forwarded, Ok(Ok(read)) if read > 0),
+            "a pairing check must not forward a knowledge request: {request}"
+        );
+    });
+
+    status(&mut input, "status-check").await;
+    let response = receipt(&mut output, 3).await;
+    assert_eq!(response["v"], 1);
+    assert_eq!(response["id"], "status-check");
+    assert_eq!(response["ok"], true);
+    assert!(response.get("itemId").is_none());
+
+    drop(input);
+    exits_cleanly(&mut child).await;
+    desktop.await.unwrap();
 }
 
 async fn read_request(bridge: &mut BufReader<NamedPipeServer>) -> Value {

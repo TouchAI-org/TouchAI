@@ -2,7 +2,7 @@
 
 import { KNOWLEDGE_SITES } from './config.js';
 
-// Verified means a site's own desktop adapter accepted automatic capture, not that a user saved.
+// A site stays closed until its authenticated, user-triggered flow is validated end to end.
 export const VERIFIED_AUTO_SITES = Object.freeze([]);
 
 /** Why automatic linkage would refuse a site; the settings page reads it and nothing sends. */
@@ -11,7 +11,7 @@ export function autoCaptureBlock({
     site,
     granted,
     paired,
-    verified = VERIFIED_AUTO_SITES.includes(site)
+    verified = VERIFIED_AUTO_SITES.includes(site),
 }) {
     if (!KNOWLEDGE_SITES.includes(site)) return 'unknown-site';
     if (config?.enabled !== true) return 'disabled';
