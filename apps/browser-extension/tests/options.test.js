@@ -9,6 +9,8 @@ import { CONFIG_KEY } from '../src/config.js';
 const HTML = readFileSync(new URL('../options.html', import.meta.url), 'utf8');
 const SCRIPT = readFileSync(new URL('../options.js', import.meta.url), 'utf8');
 const STYLE = readFileSync(new URL('../options.css', import.meta.url), 'utf8');
+const FONT = readFileSync(new URL('../fonts/TouchAI-Serif-SC-VF.woff2', import.meta.url));
+const FONT_LICENSE = readFileSync(new URL('../fonts/OFL.txt', import.meta.url), 'utf8');
 const MANIFEST = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
 const SCRIPT_ELEMENT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/giu;
 
@@ -289,6 +291,13 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.ok(!MANIFEST.content_security_policy, 'a page CSP would have been widened');
     });
 
+    it('user sees the bundled serif typeface without a remote font request', () => {
+        assert.match(STYLE, /src:\s*url\('fonts\/TouchAI-Serif-SC-VF\.woff2'\) format\('woff2'\)/u);
+        assert.match(STYLE, /font-weight:\s*250 900/u);
+        assert.equal(FONT.subarray(0, 4).toString('ascii'), 'wOF2');
+        assert.match(FONT_LICENSE, /SIL Open Font License,\s*Version 1\.1/u);
+    });
+
     it('user opens TouchAI settings from the toolbar and sees one all-sites permission', () => {
         assert.equal(MANIFEST.action.default_popup, 'options.html');
         assert.deepEqual(MANIFEST.options_ui, { page: 'options.html', open_in_tab: false });
@@ -342,9 +351,8 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.ok(!SCRIPT.includes('真实保存的回执'), 'a single save was promised as proof');
     });
 
-    it('user sees site linkage starts only after their own favorite click and a verified success', () => {
-        assert.match(HTML, /手动点击收藏且确认成功后，才录入当前对象/u);
-        assert.match(HTML, /当前不会自动录入站内收藏/u);
+    it('user sees linkage wait for a manual favorite and a verified site response', () => {
+        assert.match(HTML, /仅在你手动收藏且站点确认成功后，才录入当前对象/u);
     });
 
     it('user checks the native connection without sending a knowledge capture', async () => {
