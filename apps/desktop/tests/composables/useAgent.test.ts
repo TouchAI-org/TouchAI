@@ -56,7 +56,7 @@ describe('given a conversation uses the real main execution host', () => {
             mounted.unmount();
             await fixture.window.dispose();
         }
-    }, 15_000);
+    });
 
     it('user leaves a question awaiting model setup when opening another session then retry cannot submit it there', async () => {
         const fixture = createAgentWindowFixture();
