@@ -4,7 +4,12 @@ import { autoCaptureBlock } from './src/auto-gate.js';
 import { createConfigStore, KNOWLEDGE_SITES } from './src/config.js';
 import { createNativeClient } from './src/native.js';
 import { createStatusEnvelope } from './src/protocol.js';
-import { grantedSites, requestSite, watchPermissionChanges } from './src/site-access.js';
+import {
+    allWebsitesGranted,
+    grantedSites,
+    requestAllWebsites,
+    watchPermissionChanges,
+} from './src/site-access.js';
 
 const SITE_LABELS = {
     'linux.do': 'Linux.do',
@@ -30,13 +35,20 @@ const master = document.getElementById('enabled');
 const retry = document.getElementById('retry');
 const pair = document.getElementById('pair');
 const pairStatus = document.getElementById('pair-status');
+const websiteAccess = document.getElementById('request-all-websites');
+const accessStatus = document.getElementById('access-status');
+const saveCurrent = document.getElementById('save-current');
+const saveStatus = document.getElementById('save-status');
 const rows = new Map();
 const native = createNativeClient({
     connectNative: (name) => chrome.runtime.connectNative(name),
 });
 // null means the browser has not answered, which is never drawn as a grant.
 let authorized = null;
+let allWebsiteAccess = null;
 let grantQuery = 0;
+let requestingWebsiteAccess = false;
+let savingPage = false;
 let paired = null;
 let pairing = false;
 // Only the newest save may speak for the notice line, and only its own concern may clear it.
@@ -66,18 +78,14 @@ function labelledCheck(text) {
 function buildRows() {
     body.textContent = '';
     for (const site of KNOWLEDGE_SITES) {
-        const exclude = labelledCheck(' 排除');
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = '申请授权';
-        button.addEventListener('click', () => void grant(site));
+        const exclude = labelledCheck('排除');
         const authState = document.createElement('span');
         const auth = document.createElement('td');
-        auth.append(authState, button);
+        auth.append(authState);
         const row = document.createElement('tr');
         row.append(cell(SITE_LABELS[site] ?? site), auth, exclude.td, cell(''));
         exclude.input.addEventListener('change', () => void applyExclusions());
-        rows.set(site, { auth: authState, exclude: exclude.input, link: row.children[3], button });
+        rows.set(site, { auth: authState, exclude: exclude.input, link: row.children[3] });
         body.append(row);
     }
 }
@@ -97,13 +105,20 @@ function render() {
     const missing = [];
     if (!readable) missing.push('设置');
     if (authorized === null) missing.push('授权状态');
+    if (allWebsiteAccess === null) missing.push('全站权限');
     master.disabled = !readable;
     master.indeterminate = !readable;
     master.checked = readable && config.enabled;
     retry.hidden = missing.length === 0;
-    retry.textContent = `重试${missing.join('和')}`;
+    retry.textContent = '重试' + missing.join('和');
     pair.disabled = pairing;
     pairStatus.textContent = paired === true ? '已连接' : paired === false ? '未连接' : '未检查';
+    websiteAccess.disabled = requestingWebsiteAccess || allWebsiteAccess === true;
+    websiteAccess.hidden = allWebsiteAccess === true;
+    websiteAccess.textContent = requestingWebsiteAccess ? '正在授权' : '允许所有网站';
+    accessStatus.textContent =
+        allWebsiteAccess === null ? '未知' : allWebsiteAccess ? '已授权' : '未授权';
+    saveCurrent.disabled = savingPage;
     for (const site of KNOWLEDGE_SITES) {
         const row = rows.get(site);
         if (!row) continue;
@@ -111,8 +126,6 @@ function render() {
         const unknown = authorized === null;
         row.auth.textContent = unknown ? '未知' : granted ? '已授权' : '未授权';
         row.auth.className = unknown ? 'unknown' : granted ? 'granted' : 'pending';
-        row.button.disabled = granted;
-        row.button.hidden = granted;
         row.exclude.disabled = !readable;
         row.exclude.indeterminate = !readable;
         row.exclude.checked = readable && config.excludedSites.includes(site);
@@ -150,24 +163,43 @@ function say(text) {
 
 async function refreshGrants({ drop = false } = {}) {
     const query = ++grantQuery;
-    // A re-query means the browser no longer stands by the answer the page is showing.
-    if (drop && authorized !== null) {
+    // A re-query means the browser no longer stands by either answer the page is showing.
+    if (drop && (authorized !== null || allWebsiteAccess !== null)) {
         authorized = null;
+        allWebsiteAccess = null;
         render();
     }
-    let sites;
-    try {
-        sites = await grantedSites(chrome.permissions);
-    } catch {
-        if (query !== grantQuery) return;
-        authorized = null;
-        render();
-        note('grant', '授权状态读不到，请重试');
-        return;
-    }
+    const siteCheck = grantedSites(chrome.permissions).then(
+        (sites) => {
+            if (query !== grantQuery) return;
+            authorized = new Set(sites);
+            render();
+        },
+        () => {
+            if (query !== grantQuery) return;
+            authorized = null;
+            render();
+        }
+    );
+    const allWebsiteCheck = allWebsitesGranted(chrome.permissions).then(
+        (granted) => {
+            if (query !== grantQuery) return;
+            allWebsiteAccess = granted;
+            render();
+        },
+        () => {
+            if (query !== grantQuery) return;
+            allWebsiteAccess = null;
+            render();
+        }
+    );
+    await Promise.all([siteCheck, allWebsiteCheck]);
     if (query !== grantQuery) return;
-    authorized = new Set(sites);
-    endWorry('grant');
+    if (authorized === null || allWebsiteAccess === null) {
+        note('grant', '授权状态读不到，请重试');
+    } else {
+        endWorry('grant');
+    }
     render();
 }
 
@@ -196,15 +228,43 @@ async function apply(patch) {
     }
 }
 
-async function grant(site) {
-    // The site row and the next status read speak for the answer, so this writes no verdict.
+async function grantAllWebsites() {
+    if (allWebsiteAccess === true || requestingWebsiteAccess) return;
+    requestingWebsiteAccess = true;
+    render();
     try {
-        await requestSite(chrome.permissions, site, { userGesture: true });
+        await requestAllWebsites(chrome.permissions, { userGesture: true });
     } catch (error) {
-        note('grant', error.code === 'unknown-site' ? '这个站点不在列表里' : '请点击按钮申请授权');
-        return;
+        note('grant', error.code === 'requires-gesture' ? '请点击授权按钮' : '授权失败');
+    } finally {
+        requestingWebsiteAccess = false;
+        render();
     }
     await refreshGrants();
+}
+
+async function saveCurrentPage() {
+    if (savingPage) return;
+    savingPage = true;
+    saveCurrent.textContent = '正在保存';
+    saveCurrent.className = 'save-current';
+    render();
+    try {
+        const feedback = await chrome.runtime.sendMessage({ type: 'touchai-save-current-page' });
+        const success = feedback?.tone === 'ok';
+        const message = typeof feedback?.text === 'string' ? feedback.text : '未保存';
+        saveCurrent.textContent = message;
+        saveCurrent.className = success ? 'save-current success' : 'save-current failure';
+        saveStatus.textContent = message;
+    } catch (error) {
+        console.warn('touchai: popup save failed', error);
+        saveCurrent.textContent = '未保存';
+        saveCurrent.className = 'save-current failure';
+        saveStatus.textContent = '未保存';
+    } finally {
+        savingPage = false;
+        render();
+    }
 }
 
 async function checkPairing() {
@@ -255,13 +315,15 @@ async function retryReads() {
     // Retrying asks for a status again; it never asks the user to authorise a second time.
     const again = [];
     if (!store.known()) again.push(readConfig());
-    if (authorized === null) again.push(refreshGrants());
+    if (authorized === null || allWebsiteAccess === null) again.push(refreshGrants());
     await Promise.all(again);
 }
 
 async function init() {
     buildRows();
     master.addEventListener('change', () => void apply({ enabled: master.checked }));
+    websiteAccess.addEventListener('click', () => void grantAllWebsites());
+    saveCurrent.addEventListener('click', () => void saveCurrentPage());
     retry.addEventListener('click', () => void retryReads());
     pair.addEventListener('click', () => void checkPairing());
     store.watch((config, reason) => {
