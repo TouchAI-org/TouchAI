@@ -176,7 +176,7 @@ describe('user opens the model picker', () => {
         expect(wrapper.find('[data-keyboard-hint="select"]').exists()).toBe(false);
     });
 
-    it('user sees the same shortcut presentation as quick search when models are available', () => {
+    it('user given models when viewing shortcuts then sees balanced navigation and action rows', () => {
         setLocale('en-US');
 
         const wrapper = mount(ModelDropdownPopup, {
@@ -229,6 +229,10 @@ describe('user opens the model picker', () => {
         expect(wrapper.get('[data-keyboard-hint="select"]').text()).toContain('Enter');
         expect(wrapper.get('[data-keyboard-hint="close"]').text()).toContain('Esc');
         expect(wrapper.get('[data-keyboard-hints]').classes()).toContain('bg-search-footer');
+        const hintRows = wrapper.findAll('[data-keyboard-hint-row]');
+        expect(hintRows).toHaveLength(2);
+        expect(hintRows[0]!.findAll('[data-keyboard-hint]')).toHaveLength(3);
+        expect(hintRows[1]!.findAll('[data-keyboard-hint]')).toHaveLength(2);
         expect(wrapper.findAll('[data-keyboard-hint] [data-slot="result-shortcut"]')).toHaveLength(
             5
         );
