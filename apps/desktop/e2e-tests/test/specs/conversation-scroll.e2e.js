@@ -476,7 +476,7 @@ describe('user reads earlier text while a real answer continues streaming', () =
                 const afterChunk = await readScrollState();
                 assertVisible(
                     Math.abs(afterChunk.scrollTop - reading.scrollTop) <= 2,
-                    `The stream moved the reading viewport after a ${distance}px wheel: ${JSON.stringify({ reading, beforeChunk, afterChunk })}.`
+                    `The stream pulled the user back after a ${distance}px wheel: ${reading.scrollTop} -> ${afterChunk.scrollTop}.`
                 );
             }
             const continued = await readScrollState();

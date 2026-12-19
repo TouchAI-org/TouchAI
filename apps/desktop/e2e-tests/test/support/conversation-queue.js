@@ -274,47 +274,7 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
     const sourceX = Math.round(sourceRect.left + sourceRect.width / 2);
     const sourceY = Math.round(sourceRect.top + sourceRect.height / 2);
     const targetX = Math.round(targetRect.left + targetRect.width / 2);
-    const targetY = Math.round(
-        targetRect.top + targetRect.height * (sourceRect.top > targetRect.top ? 0.25 : 0.75)
-    );
-
-    await browser.execute(() => {
-        const types = [
-            'pointerdown',
-            'pointermove',
-            'pointerup',
-            'mousedown',
-            'mousemove',
-            'mouseup',
-        ];
-        const events = [];
-        const describe = (element) => {
-            if (!(element instanceof Element)) return null;
-            const item = element.closest('[data-queue-message]');
-            const handle = element.closest('[data-queue-drag-handle]');
-            return {
-                tag: element.tagName,
-                queueMessage: item?.getAttribute('data-queue-message') ?? null,
-                queueHandle: Boolean(handle),
-            };
-        };
-        const handler = (event) => {
-            events.push({
-                type: event.type,
-                phase: event.eventPhase,
-                x: event.clientX,
-                y: event.clientY,
-                button: event.button,
-                defaultPrevented: event.defaultPrevented,
-                target: describe(event.target),
-                hit: describe(document.elementFromPoint(event.clientX, event.clientY)),
-            });
-            if (events.length > 160) events.shift();
-        };
-        for (const type of types) document.addEventListener(type, handler, true);
-        for (const type of types) document.addEventListener(type, handler);
-        window.__TOUCHAI_QUEUE_DRAG_DIAGNOSTICS__ = { events, handler, types };
-    });
+    const targetY = Math.round(targetRect.top + targetRect.height / 2);
 
     try {
         await browser.performActions([
@@ -339,6 +299,39 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
                         x: sourceX,
                         y: sourceY - 12,
                     },
+                ],
+            },
+        ]);
+
+        // Sortable creates the fallback clone on a zero-delay task after the
+        // tolerance is crossed. Wait for that state before moving to the target;
+        // otherwise a fast WebDriver action sequence can finish before the
+        // first drag-over interval receives a usable pointer position.
+        await browser.waitUntil(
+            () =>
+                browser.execute(() =>
+                    Array.from(document.querySelectorAll('.sortable-fallback')).some((element) => {
+                        const style = getComputedStyle(element);
+                        return (
+                            style.display !== 'none' &&
+                            style.visibility !== 'hidden' &&
+                            Number.parseFloat(style.opacity) > 0
+                        );
+                    })
+                ),
+            {
+                timeout: 5000,
+                interval: 50,
+                timeoutMsg: 'The queued-message drag ghost did not become active.',
+            }
+        );
+
+        await browser.performActions([
+            {
+                type: 'pointer',
+                id: 'pending-queue-drag',
+                parameters: { pointerType: 'mouse' },
+                actions: [
                     {
                         type: 'pointerMove',
                         duration: 280,
@@ -375,69 +368,14 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
             }
         );
         await beforeDrop?.();
-    } catch (error) {
-        const diagnostics = await browser.execute(() => {
-            const rect = (element) => {
-                if (!element) return null;
-                const { left, top, width, height } = element.getBoundingClientRect();
-                return { left, top, width, height };
-            };
-            const list = document.querySelector('[data-testid="pending-queue-list"]');
-            const scrollViewport = document.querySelector('.reading-viewport');
-            const fallback = document.querySelector('.sortable-fallback');
-            const drag = window.__TOUCHAI_QUEUE_DRAG_DIAGNOSTICS__;
-            return {
-                viewport: { width: innerWidth, height: innerHeight, devicePixelRatio },
-                listChildren: list
-                    ? Array.from(list.children).map((element) => ({
-                          id: element.getAttribute('data-queue-message'),
-                          className: element.className,
-                          rect: rect(element),
-                      }))
-                    : null,
-                scroll: scrollViewport
-                    ? {
-                          top: scrollViewport.scrollTop,
-                          height: scrollViewport.scrollHeight,
-                          clientHeight: scrollViewport.clientHeight,
-                      }
-                    : null,
-                fallback: fallback
-                    ? { rect: rect(fallback), transform: getComputedStyle(fallback).transform }
-                    : null,
-                events: drag?.events ?? [],
-            };
-        });
-        throw new Error(
-            `${error.message}\nQueue drag bounds: ${JSON.stringify({
-                sourceId: source.id,
-                targetId: target.id,
-                sourceRect,
-                targetRect,
-                pointer: { sourceX, sourceY, targetX, targetY },
-            })}\nQueue drag diagnostics: ${JSON.stringify(diagnostics)}`,
-            { cause: error }
-        );
     } finally {
-        try {
-            await browser.performActions([
-                {
-                    type: 'pointer',
-                    id: 'pending-queue-drag',
-                    actions: [{ type: 'pointerUp', button: 0 }],
-                },
-            ]);
-            await browser.releaseActions();
-        } finally {
-            await browser.execute(() => {
-                const drag = window.__TOUCHAI_QUEUE_DRAG_DIAGNOSTICS__;
-                if (!drag) return;
-                for (const type of drag.types) {
-                    document.removeEventListener(type, drag.handler, true);
-                    document.removeEventListener(type, drag.handler);
-                }
-                delete window.__TOUCHAI_QUEUE_DRAG_DIAGNOSTICS__;
-            });
-        }
+        await browser.performActions([
+            {
+                type: 'pointer',
+                id: 'pending-queue-drag',
+                actions: [{ type: 'pointerUp', button: 0 }],
+            },
+        ]);
+        await browser.releaseActions();
     }
 }
