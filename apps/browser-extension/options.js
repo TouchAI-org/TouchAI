@@ -1,6 +1,5 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { autoCaptureBlock } from './src/auto-gate.js';
 import { createConfigStore, KNOWLEDGE_SITES } from './src/config.js';
 import { createNativeClient } from './src/native.js';
 import { createStatusEnvelope } from './src/protocol.js';
@@ -19,17 +18,21 @@ const SITE_LABELS = {
     'youtube.com': 'YouTube',
 };
 
-const LINK_TEXT = {
-    disabled: '总开关已关闭',
-    excluded: '已排除',
-    'not-granted': '未授权',
-    'not-paired': '未验证',
-    unverified: '未验证',
-    'unknown-site': '未验证',
+const SITE_ICONS = {
+    'linux.do': 'icons/sites/linuxdo.png',
+    'nodeseek.com': 'icons/sites/nodeseek.png',
+    'v2ex.com': 'icons/sites/v2ex.jpg',
+    'x.com': 'icons/sites/x.png',
+    'youtube.com': 'icons/sites/youtube.png',
 };
 
 const store = createConfigStore({ area: chrome.storage.local });
-const body = document.getElementById('sites');
+const enabledBody = document.getElementById('enabled-sites');
+const disabledBody = document.getElementById('disabled-sites');
+const unknownBody = document.getElementById('unknown-sites');
+const enabledGroup = document.getElementById('enabled-site-group');
+const disabledGroup = document.getElementById('disabled-site-group');
+const unknownGroup = document.getElementById('unknown-site-group');
 const statusLine = document.getElementById('status');
 const master = document.getElementById('enabled');
 const retry = document.getElementById('retry');
@@ -39,7 +42,7 @@ const websiteAccess = document.getElementById('request-all-websites');
 const accessStatus = document.getElementById('access-status');
 const saveCurrent = document.getElementById('save-current');
 const saveStatus = document.getElementById('save-status');
-const rows = new Map();
+const siteTiles = new Map();
 const native = createNativeClient({
     connectNative: (name) => chrome.runtime.connectNative(name),
 });
@@ -65,50 +68,51 @@ function cell(text) {
     return node;
 }
 
-function labelledCheck(siteName) {
+function siteTile(site, siteName) {
     const input = document.createElement('input');
     input.type = 'checkbox';
-    input.className = 'site-checkbox';
+    input.className = 'site-toggle';
+    input.setAttribute('aria-label', `启用 ${siteName} 收藏接管`);
+
+    const icon = document.createElement('img');
+    icon.className = 'site-icon';
+    icon.src = SITE_ICONS[site];
+    icon.alt = '';
+    icon.draggable = false;
+    icon.setAttribute('aria-hidden', 'true');
+
+    const name = cell(siteName);
+    name.className = 'site-name';
+
+    const auth = document.createElement('span');
+    auth.className = 'site-auth';
+    auth.setAttribute('aria-hidden', 'true');
+
     const label = document.createElement('label');
-    label.className = 'checkbox-label';
-    const labelText = document.createElement('span');
-    labelText.className = 'checkbox-text';
-    labelText.textContent = `排除 ${siteName}`;
-    label.append(input, labelText);
-    const wrapper = document.createElement('span');
-    wrapper.className = 'site-exclusion';
-    wrapper.append(label);
-    return { wrapper, input };
+    label.className = 'site-tile';
+    label.append(input, icon, name, auth);
+
+    const item = document.createElement('li');
+    item.className = 'site-item';
+    item.append(label);
+    return { item, auth, input, siteName };
 }
 
-function buildRows() {
-    body.textContent = '';
+function buildSiteTiles() {
     for (const site of KNOWLEDGE_SITES) {
         const siteName = SITE_LABELS[site] ?? site;
-        const name = cell(siteName);
-        name.className = 'site-name';
-        const exclude = labelledCheck(siteName);
-        const authState = document.createElement('span');
-        const auth = document.createElement('span');
-        auth.className = 'site-state';
-        auth.append(authState);
-        const link = cell('');
-        link.className = 'site-link';
-        const row = document.createElement('li');
-        row.className = 'site-row';
-        row.append(name, auth, exclude.wrapper, link);
-        exclude.input.addEventListener('change', () => void applyExclusions());
-        rows.set(site, { auth: authState, exclude: exclude.input, link: link });
-        body.append(row);
+        const tile = siteTile(site, siteName);
+        tile.input.addEventListener('change', () => void applySiteSelection());
+        siteTiles.set(site, tile);
     }
 }
 
-function excludedNow() {
-    return KNOWLEDGE_SITES.filter((site) => rows.get(site).exclude.checked);
+function excludedSitesNow() {
+    return KNOWLEDGE_SITES.filter((site) => !siteTiles.get(site).input.checked);
 }
 
-function applyExclusions() {
-    return apply({ excludedSites: excludedNow() });
+function applySiteSelection() {
+    return apply({ excludedSites: excludedSitesNow() });
 }
 
 function render() {
@@ -125,45 +129,71 @@ function render() {
     retry.hidden = missing.length === 0;
     retry.textContent = '重试' + missing.join('和');
     pair.disabled = pairing;
-    pairStatus.textContent = paired === true ? '已连接' : paired === false ? '未连接' : '未检查';
+    const connectionLabel = paired === true ? '已连接' : paired === false ? '未连接' : '未检查';
+    pairStatus.textContent = connectionLabel;
     pairStatus.className =
-        'connection-status ' +
+        'connection-status visually-hidden ' +
         (paired === true
             ? 'connection-online'
             : paired === false
               ? 'connection-offline'
               : 'connection-unknown');
+    pair.title = `检查连接，当前${connectionLabel}`;
     websiteAccess.disabled = requestingWebsiteAccess || allWebsiteAccess === true;
     websiteAccess.hidden = allWebsiteAccess === true;
     websiteAccess.textContent = requestingWebsiteAccess ? '正在授权' : '允许所有网站';
+    const allSupportedSitesGranted = authorized?.size === KNOWLEDGE_SITES.length;
     accessStatus.textContent =
-        allWebsiteAccess === null ? '未知' : allWebsiteAccess ? '已授权' : '未授权';
+        authorized === null
+            ? '未知'
+            : authorized.size === 0
+              ? '未授权'
+              : allWebsiteAccess === true
+                ? '已授权'
+                : allSupportedSitesGranted
+                  ? '已授权当前站点'
+                  : '部分授权';
     accessStatus.className =
         'status-pill ' +
-        (allWebsiteAccess === null
+        (authorized === null
             ? 'status-unknown'
-            : allWebsiteAccess
+            : allWebsiteAccess === true
               ? 'status-granted'
               : 'status-pending');
     saveCurrent.disabled = savingPage;
+    enabledBody.textContent = '';
+    disabledBody.textContent = '';
+    unknownBody.textContent = '';
+    enabledGroup.hidden = true;
+    disabledGroup.hidden = true;
+    unknownGroup.hidden = readable;
+
     for (const site of KNOWLEDGE_SITES) {
-        const row = rows.get(site);
-        if (!row) continue;
+        const tile = siteTiles.get(site);
+        if (!tile) continue;
         const granted = authorized?.has(site) === true;
         const unknown = authorized === null;
-        row.auth.textContent = unknown ? '未知' : granted ? '已授权' : '未授权';
-        row.auth.className = (unknown ? 'unknown' : granted ? 'granted' : 'pending') + ' site-auth';
-        row.exclude.disabled = !readable;
-        row.exclude.indeterminate = !readable;
-        row.exclude.checked = readable && config.excludedSites.includes(site);
-        const reason = autoCaptureBlock({ config, site, granted, paired: paired === true });
-        row.link.textContent = !readable
-            ? '未知'
-            : unknown || !reason
-              ? '未验证'
-              : reason === 'not-paired' && paired === null
-                ? '未检查'
-                : LINK_TEXT[reason];
+        const excluded = readable && config.excludedSites.includes(site);
+        const permissionLabel = unknown ? '未知' : granted ? '已授权' : '未授权';
+        tile.auth.textContent = '';
+        tile.auth.title = permissionLabel;
+        tile.auth.className =
+            (unknown ? 'unknown' : granted ? 'granted' : 'pending') + ' site-auth';
+        tile.input.title = permissionLabel;
+        tile.input.setAttribute('aria-label', `${tile.siteName} 收藏接管，${permissionLabel}`);
+        tile.input.disabled = !readable;
+        tile.input.indeterminate = !readable;
+        tile.input.checked = readable && !excluded;
+
+        if (!readable) {
+            unknownBody.append(tile.item);
+        } else if (excluded) {
+            disabledBody.append(tile.item);
+            disabledGroup.hidden = false;
+        } else {
+            enabledBody.append(tile.item);
+            enabledGroup.hidden = false;
+        }
     }
 }
 
@@ -347,7 +377,7 @@ async function retryReads() {
 }
 
 async function init() {
-    buildRows();
+    buildSiteTiles();
     master.addEventListener('change', () => void apply({ enabled: master.checked }));
     websiteAccess.addEventListener('click', () => void grantAllWebsites());
     saveCurrent.addEventListener('click', () => void saveCurrentPage());

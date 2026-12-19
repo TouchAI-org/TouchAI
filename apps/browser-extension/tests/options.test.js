@@ -31,8 +31,12 @@ function node(tag) {
         hidden: false,
         checked: false,
         indeterminate: false,
+        attributes: {},
         listeners: {},
         append: (...items) => el.children.push(...items),
+        setAttribute: (name, value) => {
+            el.attributes[name] = String(value);
+        },
         addEventListener: (name, handler) => {
             el.listeners[name] = handler;
         },
@@ -148,8 +152,14 @@ let cases = 0;
 
 // The real module runs against a bounded DOM and I/O that answer whenever the test says so.
 async function openPage({ answers = [], flags = {} } = {}) {
+    const siteOrder = ['Linux.do', 'NodeSeek', 'V2EX', 'X', 'YouTube'];
     const byId = {
-        sites: node('tbody'),
+        'enabled-site-group': node('section'),
+        'disabled-site-group': node('section'),
+        'unknown-site-group': node('section'),
+        'enabled-sites': node('ul'),
+        'disabled-sites': node('ul'),
+        'unknown-sites': node('ul'),
         status: node('p'),
         enabled: node('input'),
         retry: node('button'),
@@ -251,14 +261,32 @@ async function openPage({ answers = [], flags = {} } = {}) {
         saveMessages,
         pairStatus: () => byId['pair-status'].text,
         nativeRequests,
+        enabledSites: () =>
+            byId['enabled-sites'].children.map((item) => item.children[0].children[2].text),
+        disabledSites: () =>
+            byId['disabled-sites'].children.map((item) => item.children[0].children[2].text),
+        enabledGroup: byId['enabled-site-group'],
+        disabledGroup: byId['disabled-site-group'],
+        unknownGroup: byId['unknown-site-group'],
         // Read the page each time, because the assertions happen after later renders.
         get rows() {
-            return byId.sites.children.map((row) => ({
-                site: row.children[0].text,
-                auth: row.children[1].children[0].text,
-                exclude: row.children[2].children[0].children[0],
-                link: row.children[3].text,
-            }));
+            const lists = ['enabled-sites', 'disabled-sites', 'unknown-sites'];
+            const rows = lists.flatMap((id) =>
+                byId[id].children.map((item) => {
+                    const tile = item.children[0];
+                    return {
+                        site: tile.children[2].text,
+                        icon: tile.children[1].src,
+                        auth: tile.children[3].title,
+                        authText: tile.children[3].text,
+                        permissionLabel: tile.children[0].attributes['aria-label'],
+                        enabled: tile.children[0],
+                    };
+                })
+            );
+            return rows.sort(
+                (left, right) => siteOrder.indexOf(left.site) - siteOrder.indexOf(right.site)
+            );
         },
         revoke: () => {
             permissionRevision += 1;
@@ -308,6 +336,64 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.match(HTML, /id="request-all-websites"/u);
     });
 
+    it('user sees supported sites in enabled and disabled icon grids', async () => {
+        const page = await openPage({ answers: Array(5).fill(false) });
+
+        assert.match(HTML, /<h1 id="linkage-title">收藏接管<\/h1>/u);
+        assert.doesNotMatch(HTML, /收藏联动/u);
+        assert.doesNotMatch(HTML, /class="connection-row"/u);
+        assert.match(HTML, /id="linkage-status"/u);
+        assert.match(HTML, /id="enabled-sites" class="site-grid"/u);
+        assert.match(HTML, /id="disabled-sites" class="site-grid"/u);
+        assert.deepEqual(page.enabledSites(), ['Linux.do', 'NodeSeek', 'V2EX', 'X', 'YouTube']);
+        assert.deepEqual(page.disabledSites(), []);
+        assert.equal(page.enabledGroup.hidden, false);
+        assert.equal(page.disabledGroup.hidden, true);
+        assert.ok(page.rows.every((row) => row.auth === '未授权'));
+    });
+
+    it('user sees bundled site icons and one concise authorization summary', async () => {
+        const page = await openPage({ answers: [true, false, true, false, false] });
+
+        assert.deepEqual(
+            page.rows.map((row) => row.icon),
+            [
+                'icons/sites/linuxdo.png',
+                'icons/sites/nodeseek.png',
+                'icons/sites/v2ex.jpg',
+                'icons/sites/x.png',
+                'icons/sites/youtube.png',
+            ]
+        );
+        for (const row of page.rows) {
+            const icon = readFileSync(new URL(`../${row.icon}`, import.meta.url));
+            assert.ok(['89504e47', 'ffd8ffe0'].includes(icon.subarray(0, 4).toString('hex')));
+        }
+        assert.equal(page.accessStatus(), '部分授权');
+        assert.deepEqual(
+            page.rows.map((row) => row.auth),
+            ['已授权', '未授权', '已授权', '未授权', '未授权']
+        );
+        assert.ok(page.rows.every((row) => row.authText === ''));
+        assert.deepEqual(
+            page.rows.map((row) => row.permissionLabel),
+            [
+                'Linux.do 收藏接管，已授权',
+                'NodeSeek 收藏接管，未授权',
+                'V2EX 收藏接管，已授权',
+                'X 收藏接管，未授权',
+                'YouTube 收藏接管，未授权',
+            ]
+        );
+    });
+
+    it('user distinguishes current site permission from all-sites permission', async () => {
+        const page = await openPage({ answers: Array(5).fill(true) });
+
+        assert.equal(page.accessStatus(), '已授权当前站点');
+        assert.equal(page.websiteAccess.hidden, false);
+    });
+
     it('user grants website access only after clicking the all-sites control', () => {
         assert.equal(SCRIPT.match(/requestAllWebsites\(/gu)?.length, 1);
         assert.match(SCRIPT, /requestAllWebsites\(chrome\.permissions, \{ userGesture: true \}\)/u);
@@ -342,17 +428,17 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.saveStatus(), '此页面不支持保存');
     });
 
-    it('user sees browser authorisation and site verification remain separate from the saved switch', () => {
+    it('user sees one shared takeover verification status above the supported sites', () => {
+        assert.match(HTML, /id="linkage-status"/u);
+        assert.match(HTML, /待验收/u);
         assert.match(SCRIPT, /grantedSites\(chrome\.permissions\)/u);
         assert.match(SCRIPT, /authorized = new Set\(sites\)/u);
-        assert.match(SCRIPT, /LINK_TEXT\[reason\]/u);
-        assert.ok(!SCRIPT.includes('浏览器已授权'), 'the row states a grant');
-        assert.ok(!SCRIPT.includes('联动已可用'), 'authorisation was labelled as a working link');
+        assert.ok(!HTML.includes('收藏联动'), 'the popup uses the takeover name');
         assert.ok(!SCRIPT.includes('真实保存的回执'), 'a single save was promised as proof');
     });
 
-    it('user sees linkage wait for a manual favorite and a verified site response', () => {
-        assert.match(HTML, /仅在你手动收藏且站点确认成功后，才录入当前对象/u);
+    it('user sees takeover wait for a manual favorite and a verified site response', () => {
+        assert.match(HTML, /手动收藏后，站点确认成功才录入/u);
     });
 
     it('user checks the native connection without sending a knowledge capture', async () => {
@@ -368,17 +454,45 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.storage.writes.length, 0);
     });
 
-    it('page styles every state it draws', () => {
-        const states = SCRIPT.match(/row\.auth\.className = [^;]+;/u)?.[0];
+    it('user sees every authorization state styled', () => {
+        const states = SCRIPT.match(/tile\.auth\.className =[\s\S]*?;/u)?.[0];
         const names = [...states.matchAll(/'([a-z]+)'/gu)].map((match) => match[1]);
 
         assert.deepEqual(names, ['unknown', 'granted', 'pending']);
         for (const name of names) {
-            assert.ok(STYLE.includes(`.${name} {`), `${name} is drawn without a rule`);
+            assert.ok(STYLE.includes('.' + name), name + ' is drawn without a rule');
         }
     });
 
-    it('page holds the switch closed until storage has answered', async () => {
+    it('user moves a site between enabled and disabled icon grids', async () => {
+        const page = await openPage({ answers: Array(5).fill(false) });
+        const selection = page.rows[3].enabled;
+
+        selection.checked = false;
+        await selection.fire('change');
+        await settle();
+
+        assert.deepEqual(page.enabledSites(), ['Linux.do', 'NodeSeek', 'V2EX', 'YouTube']);
+        assert.deepEqual(page.disabledSites(), ['X']);
+        assert.equal(page.disabledGroup.hidden, false);
+        assert.deepEqual(page.storage.stored[CONFIG_KEY], {
+            enabled: false,
+            excludedSites: ['x.com'],
+        });
+
+        selection.checked = true;
+        await selection.fire('change');
+        await settle();
+
+        assert.deepEqual(page.disabledSites(), []);
+        assert.equal(page.disabledGroup.hidden, true);
+        assert.deepEqual(page.storage.stored[CONFIG_KEY], {
+            enabled: false,
+            excludedSites: [],
+        });
+    });
+
+    it('user sees known site access while settings remain unread', async () => {
         const page = await openPage({
             answers: Array(5).fill(true),
             flags: { holdGet: true },
@@ -386,8 +500,9 @@ describe('user opens a settings page that asks for nothing on its own', () => {
 
         assert.equal(page.master.disabled, true, 'an unreadable setting is not editable');
         assert.equal(page.master.indeterminate, true, 'an unreadable switch is not drawn off');
-        assert.equal(page.rows[0].exclude.indeterminate, true);
-        assert.equal(page.rows[0].link, '未知');
+        assert.equal(page.rows[0].enabled.indeterminate, true);
+        assert.equal(page.rows[0].auth, '已授权');
+        assert.equal(page.unknownGroup.hidden, false);
         assert.equal(page.retry.hidden, false, 'the page offers a way to ask again');
         assert.equal(page.storage.writes.length, 0, 'nothing was written behind the read');
 
@@ -400,14 +515,15 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.storage.writes.length, 0, 'a click while unknown saved nothing');
     });
 
-    it('page writes nothing it has not read and a same-page retry settles it', async () => {
+    it('user sees known site access after a settings read fails', async () => {
         const page = await openPage({ answers: Array(5).fill(true), flags: { getFails: true } });
 
         assert.equal(page.master.disabled, true);
         assert.match(page.status(), /读不到/u);
         assert.equal(page.retry.hidden, false);
-        assert.equal(page.rows[0].exclude.checked, false, 'an unreadable list is not drawn empty');
-        assert.equal(page.rows[0].link, '未知');
+        assert.equal(page.rows[0].enabled.checked, false, 'an unreadable list is not drawn empty');
+        assert.equal(page.rows[0].enabled.indeterminate, true);
+        assert.equal(page.rows[0].auth, '已授权');
 
         page.flags.getFails = false;
         await page.retry.fire('click');
@@ -561,7 +677,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         await settle();
 
         assert.equal(page.master.checked, true);
-        assert.equal(page.rows[3].exclude.checked, true);
+        assert.equal(page.rows[3].enabled.checked, false);
         assert.match(page.status(), /别处/u);
     });
 
@@ -660,7 +776,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.requests.length, 0, 'reading a status is never an authorisation prompt');
     });
 
-    it('page closes the editor when a change elsewhere cannot be read back', async () => {
+    it('user sees known site access while an external setting change is unreadable', async () => {
         const page = await openPage({ answers: Array(5).fill(true) });
 
         page.flags.getFails = true;
@@ -670,8 +786,8 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.master.disabled, true, 'a lost config is not offered for editing');
         assert.equal(page.master.indeterminate, true, 'the lost config is not drawn as its past');
         assert.match(page.status(), /读不到/u);
-        assert.equal(page.rows[3].exclude.indeterminate, true);
-        assert.equal(page.rows[3].link, '未知');
+        assert.equal(page.rows[3].enabled.indeterminate, true);
+        assert.equal(page.rows[3].auth, '已授权');
 
         page.master.checked = true;
         await page.master.fire('change');
@@ -703,7 +819,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
 
         assert.equal(page.status(), '');
         assert.equal(page.master.checked, true);
-        assert.equal(page.rows[3].exclude.checked, true, 'storage answers, so the list is real');
+        assert.equal(page.rows[3].enabled.checked, false, 'storage answers, so the list is real');
 
         page.master.checked = false;
         await page.master.fire('change');
@@ -772,7 +888,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.match(page.status(), /未能确认保存/u);
         assert.ok(!/未生效|从未/u.test(page.status()), 'the page cannot know it never landed');
         assert.equal(page.master.checked, false, 'the line points at what storage holds now');
-        assert.equal(page.rows[3].exclude.checked, true, 'the other value is shown, not hidden');
+        assert.equal(page.rows[3].enabled.checked, false, 'the other value is shown, not hidden');
         assert.equal(page.requests.length, 0);
     });
 

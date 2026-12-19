@@ -28,29 +28,41 @@
 
             <section class="linkage" aria-labelledby="linkage-title">
                 <div class="panel-heading">
-                    <h1 id="linkage-title">收藏联动</h1>
-                    <label class="switch">
-                        <span class="switch-label">启用</span>
-                        <input id="enabled" type="checkbox" />
-                        <span class="switch-track" aria-hidden="true"></span>
-                    </label>
-                </div>
-                <div class="connection-row">
-                    <span class="connection-dot" aria-hidden="true"></span>
-                    <div class="connection-copy">
-                        <span class="connection-title">TouchAI</span>
+                    <h1 id="linkage-title">收藏接管</h1>
+                    <span
+                        id="linkage-status"
+                        class="linkage-status status-pending"
+                        title="收藏接管仍待登录态验证"
+                    >
+                        待验收
+                    </span>
+                    <span class="connection-check">
                         <span
                             id="pair-status"
-                            class="connection-status"
+                            class="connection-status visually-hidden"
                             role="status"
                             aria-live="polite"
                         >
                             未检查
                         </span>
-                    </div>
-                    <button id="pair" class="button button-secondary" type="button">
-                        检查连接
+                    </span>
+                    <button
+                        id="pair"
+                        class="button button-secondary button-icon"
+                        type="button"
+                        aria-label="检查连接"
+                        title="检查连接"
+                    >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path
+                                d="M8 6.25H6.5a3.25 3.25 0 0 0 0 6.5H8M12 6.25h1.5a3.25 3.25 0 0 1 0 6.5H12M7.5 10h5"
+                            />
+                        </svg>
                     </button>
+                    <label class="switch">
+                        <input id="enabled" type="checkbox" aria-label="启用收藏接管" />
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
                 </div>
             </section>
 
@@ -70,17 +82,37 @@
                     </button>
                 </div>
 
-                <div class="site-columns" aria-hidden="true">
-                    <span>站点</span>
-                    <span>授权</span>
-                    <span>排除</span>
-                    <span>联动</span>
-                </div>
-                <ul id="sites" class="site-list" aria-label="支持平台"></ul>
+                <section
+                    id="enabled-site-group"
+                    class="site-group"
+                    aria-labelledby="enabled-site-title"
+                    hidden
+                >
+                    <h3 id="enabled-site-title">已启用</h3>
+                    <ul id="enabled-sites" class="site-grid" aria-label="已启用站点"></ul>
+                </section>
+                <section
+                    id="disabled-site-group"
+                    class="site-group"
+                    aria-labelledby="disabled-site-title"
+                    hidden
+                >
+                    <h3 id="disabled-site-title">未启用</h3>
+                    <ul id="disabled-sites" class="site-grid" aria-label="未启用站点"></ul>
+                </section>
+                <section
+                    id="unknown-site-group"
+                    class="site-group"
+                    aria-labelledby="unknown-site-title"
+                    hidden
+                >
+                    <h3 id="unknown-site-title" class="visually-hidden">站点设置</h3>
+                    <ul id="unknown-sites" class="site-grid" aria-label="站点设置"></ul>
+                </section>
             </section>
 
             <footer class="boundary">
-                <p>仅在你手动收藏且站点确认成功后，才录入当前对象。</p>
+                <p>手动收藏后，站点确认成功才录入。</p>
             </footer>
             <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
             <button id="retry" class="button button-secondary retry" type="button" hidden>
