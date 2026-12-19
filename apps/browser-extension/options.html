@@ -3,37 +3,60 @@
 <html lang="zh-CN">
     <head>
         <meta charset="utf-8" />
-        <title>TouchAI 知识库联动设置</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>TouchAI</title>
         <link rel="stylesheet" href="options.css" />
     </head>
     <body>
-        <main>
-            <h1>站内收藏联动</h1>
-            <p class="hint">手动点击收藏且确认成功后，才录入当前对象。</p>
+        <main class="popup">
+            <header class="brand">
+                <img src="icons/32x32.png" width="24" height="24" alt="" />
+                <span>TouchAI</span>
+            </header>
 
-            <label class="switch">
-                <input id="enabled" type="checkbox" />
-                <span>允许已验证站点的收藏联动</span>
-            </label>
-            <button id="pair" type="button">检查连接</button>
-            <span id="pair-status" role="status">未检查</span>
-            <p class="hint">工具栏、选中文字和“记下这个时刻”随时可用，不受这里的开关和排除影响。</p>
+            <button id="save-current" class="save-current" type="button">保存当前网页</button>
+            <span id="save-status" class="visually-hidden" role="status" aria-live="polite"></span>
+
+            <section class="linkage" aria-labelledby="linkage-title">
+                <div class="section-heading">
+                    <h1 id="linkage-title">收藏联动</h1>
+                    <label class="switch">
+                        <input id="enabled" type="checkbox" />
+                        <span>启用</span>
+                    </label>
+                </div>
+                <div class="pair-row">
+                    <button id="pair" type="button">检查连接</button>
+                    <span id="pair-status" role="status" aria-live="polite">未检查</span>
+                </div>
+            </section>
+
+            <section class="website-access" aria-labelledby="website-access-title">
+                <div class="section-heading">
+                    <h2 id="website-access-title">站点访问</h2>
+                    <span id="access-status" role="status" aria-live="polite">未知</span>
+                </div>
+                <p class="hint">覆盖后续平台，仅在你手动操作时读取。</p>
+                <button id="request-all-websites" type="button">允许所有网站</button>
+            </section>
 
             <table>
                 <thead>
                     <tr>
                         <th scope="col">站点</th>
-                        <th scope="col">浏览器授权</th>
-                        <th scope="col">排除此站点</th>
-                        <th scope="col">联动状态</th>
+                        <th scope="col">访问</th>
+                        <th scope="col">排除</th>
+                        <th scope="col">联动</th>
                     </tr>
                 </thead>
                 <tbody id="sites"></tbody>
             </table>
 
-            <p id="status" class="status" role="status" aria-live="polite"></p>
-            <button id="retry" type="button" hidden>重试读取设置</button>
-            <p class="boundary">这些站点的联动尚未完成验证，当前不会录入站内收藏。</p>
+            <p class="boundary">
+                当前不会自动录入站内收藏。手动点击收藏且确认成功后，才录入当前对象。
+            </p>
+            <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+            <button id="retry" class="retry" type="button" hidden>重试</button>
         </main>
         <script src="options.js" type="module"></script>
     </body>

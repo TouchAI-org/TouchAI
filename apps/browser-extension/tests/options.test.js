@@ -153,6 +153,10 @@ async function openPage({ answers = [], flags = {} } = {}) {
         retry: node('button'),
         pair: node('button'),
         'pair-status': node('span'),
+        'request-all-websites': node('button'),
+        'save-current': node('button'),
+        'save-status': node('span'),
+        'access-status': node('span'),
     };
     const dom = {
         getElementById: (id) => byId[id] ?? null,
@@ -165,8 +169,16 @@ async function openPage({ answers = [], flags = {} } = {}) {
     const requestGates = [];
     const permissionListeners = { added: [], removed: [] };
     const nativeRequests = [];
+    const saveMessages = [];
+    let allWebsitesGranted = flags.allWebsitesGranted === true;
+    let permissionRevision = 0;
     const chrome = {
         runtime: {
+            sendMessage: async (message) => {
+                saveMessages.push(message);
+                if (flags.saveFails === true) throw new Error('bridge unavailable');
+                return flags.saveFeedback ?? { tone: 'ok', text: '已保存' };
+            },
             connectNative: () => {
                 const messageListeners = [];
                 return {
@@ -186,11 +198,15 @@ async function openPage({ answers = [], flags = {} } = {}) {
         },
         storage: { local: storage },
         permissions: {
-            contains: () => {
+            contains: (permission) => {
+                if (permission.origins.includes('http://*/*')) {
+                    return Promise.resolve(allWebsitesGranted);
+                }
                 const gate = deferred();
                 contains.push(gate);
                 const answer = answers.shift();
                 if (answer === 'reject') gate.reject(new Error('io'));
+                else if (allWebsitesGranted) gate.resolve(true);
                 else if (answer !== undefined) gate.resolve(answer);
                 return gate.promise;
             },
@@ -199,7 +215,13 @@ async function openPage({ answers = [], flags = {} } = {}) {
                 requests.push(permissions);
                 const gate = deferred();
                 requestGates.push(gate);
-                return gate.promise;
+                const requestedAtRevision = permissionRevision;
+                return gate.promise.then((granted) => {
+                    if (granted && requestedAtRevision === permissionRevision) {
+                        allWebsitesGranted = true;
+                    }
+                    return granted;
+                });
             },
             onAdded: { addListener: (handler) => permissionListeners.added.push(handler) },
             onRemoved: { addListener: (handler) => permissionListeners.removed.push(handler) },
@@ -220,6 +242,11 @@ async function openPage({ answers = [], flags = {} } = {}) {
         master: byId.enabled,
         retry: byId.retry,
         pair: byId.pair,
+        websiteAccess: byId['request-all-websites'],
+        accessStatus: () => byId['access-status'].text,
+        save: byId['save-current'],
+        saveStatus: () => byId['save-status'].text,
+        saveMessages,
         pairStatus: () => byId['pair-status'].text,
         nativeRequests,
         // Read the page each time, because the assertions happen after later renders.
@@ -227,12 +254,15 @@ async function openPage({ answers = [], flags = {} } = {}) {
             return byId.sites.children.map((row) => ({
                 site: row.children[0].text,
                 auth: row.children[1].children[0].text,
-                button: row.children[1].children[1],
                 exclude: row.children[2].children[0].children[0],
                 link: row.children[3].text,
             }));
         },
-        revoke: () => permissionListeners.removed.forEach((handler) => handler()),
+        revoke: () => {
+            permissionRevision += 1;
+            allWebsitesGranted = false;
+            permissionListeners.removed.forEach((handler) => handler());
+        },
         granted: () => permissionListeners.added.forEach((handler) => handler()),
         // The user's answer to the dialog arrives when the test says it does.
         finishRequest: (index = 0, granted = true) => requestGates[index]?.resolve(granted),
@@ -259,22 +289,52 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.ok(!MANIFEST.content_security_policy, 'a page CSP would have been widened');
     });
 
-    it('manifest opens that page as extension options and asks for nothing new', () => {
-        assert.deepEqual(MANIFEST.options_ui, { page: 'options.html', open_in_tab: true });
+    it('user opens TouchAI settings from the toolbar and sees one all-sites permission', () => {
+        assert.equal(MANIFEST.action.default_popup, 'options.html');
+        assert.deepEqual(MANIFEST.options_ui, { page: 'options.html', open_in_tab: false });
         assert.equal(MANIFEST.permissions.includes('tabs'), false);
         assert.equal(MANIFEST.permissions.includes('webRequest'), false);
-        assert.equal(MANIFEST.optional_host_permissions.length, 6);
+        assert.deepEqual(MANIFEST.optional_host_permissions, ['http://*/*', 'https://*/*']);
+        assert.match(HTML, /id="save-current"/u);
+        assert.match(HTML, /id="request-all-websites"/u);
     });
 
-    it('page asks the browser for a site only when the user clicks that button', () => {
-        assert.equal(SCRIPT.match(/requestSite\(/gu)?.length, 1);
-        assert.match(SCRIPT, /requestSite\(chrome\.permissions, site, \{ userGesture: true \}\)/u);
-        assert.match(SCRIPT, /'click', \(\) => void grant\(site\)\)/u);
+    it('user grants website access only after clicking the all-sites control', () => {
+        assert.equal(SCRIPT.match(/requestAllWebsites\(/gu)?.length, 1);
+        assert.match(SCRIPT, /requestAllWebsites\(chrome\.permissions, \{ userGesture: true \}\)/u);
+        assert.match(
+            SCRIPT,
+            /websiteAccess\.addEventListener\('click', \(\) => void grantAllWebsites\(\)\)/u
+        );
         assert.ok(!SCRIPT.includes('chrome.permissions.request'), 'a raw permission request');
     });
 
+    it('user saves the current page from the toolbar popup and sees the desktop response', async () => {
+        const page = await openPage();
+
+        await page.save.fire('click');
+        await settle();
+
+        assert.deepEqual(page.saveMessages, [{ type: 'touchai-save-current-page' }]);
+        assert.equal(page.save.text, '已保存');
+        assert.equal(page.saveStatus(), '已保存');
+    });
+
+    it('user sees an unsuccessful page save without a false success state', async () => {
+        const page = await openPage({
+            flags: { saveFeedback: { tone: 'warn', text: '此页面不支持保存' } },
+        });
+
+        await page.save.fire('click');
+        await settle();
+
+        assert.equal(page.save.text, '此页面不支持保存');
+        assert.match(page.save.className, /failure/u);
+        assert.equal(page.saveStatus(), '此页面不支持保存');
+    });
+
     it('user sees browser authorisation and site verification remain separate from the saved switch', () => {
-        assert.match(SCRIPT, /sites = await grantedSites\(chrome\.permissions\)/u);
+        assert.match(SCRIPT, /grantedSites\(chrome\.permissions\)/u);
         assert.match(SCRIPT, /authorized = new Set\(sites\)/u);
         assert.match(SCRIPT, /LINK_TEXT\[reason\]/u);
         assert.ok(!SCRIPT.includes('浏览器已授权'), 'the row states a grant');
@@ -284,7 +344,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
 
     it('user sees site linkage starts only after their own favorite click and a verified success', () => {
         assert.match(HTML, /手动点击收藏且确认成功后，才录入当前对象/u);
-        assert.match(HTML, /当前不会录入站内收藏/u);
+        assert.match(HTML, /当前不会自动录入站内收藏/u);
     });
 
     it('user checks the native connection without sending a knowledge capture', async () => {
@@ -352,16 +412,16 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.equal(page.storage.writes.length, 0);
     });
 
-    it('page keeps authorisation usable while the settings read is unknown', async () => {
+    it('user can grant all websites while the settings read is unknown', async () => {
         const page = await openPage({ answers: Array(5).fill(false), flags: { getFails: true } });
 
-        assert.equal(page.rows[0].button.hidden, false);
-        assert.equal(page.rows[0].button.disabled, false);
+        assert.equal(page.websiteAccess.hidden, false);
+        assert.equal(page.websiteAccess.disabled, false);
 
-        await page.rows[0].button.fire('click');
+        await page.websiteAccess.fire('click');
         await settle();
 
-        assert.deepEqual(page.requests, [{ origins: ['https://linux.do/*'] }]);
+        assert.deepEqual(page.requests, [{ origins: ['http://*/*', 'https://*/*'] }]);
     });
 
     it('page tells the user saved once storage reads the change back', async () => {
@@ -429,7 +489,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         await settle();
 
         assert.equal(page.rows[3].auth, '未授权');
-        assert.equal(page.rows[3].button.hidden, false);
+        assert.equal(page.websiteAccess.hidden, false);
     });
 
     it('page drops an affirmative grant as soon as the browser says it changed', async () => {
@@ -466,7 +526,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
 
         assert.equal(page.status(), '');
         assert.equal(page.rows[0].auth, '已授权');
-        assert.equal(page.rows[0].button.hidden, true);
+        assert.equal(page.websiteAccess.hidden, false, 'old site grants do not mean all websites');
     });
 
     it('page lets a newer save verdict stand over an older grant answer', async () => {
@@ -515,18 +575,15 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         assert.match(page.status(), /别处/u);
     });
 
-    it('page asks the browser for a site only from that site button', async () => {
+    it('user requests both web schemes once from the all-sites control', async () => {
         const page = await openPage({ answers: [true, true, true, true, false] });
 
-        assert.equal(page.rows[4].button.hidden, false, 'an ungranted site shows its button');
-        assert.equal(page.rows[3].button.disabled, true, 'a granted site offers no click');
-        await page.rows[3].button.fire('click');
-        await page.rows[4].button.fire('click');
+        await page.websiteAccess.fire('click');
+        page.finishRequest(0, true);
         await settle();
 
-        assert.deepEqual(page.requests, [
-            { origins: ['https://www.youtube.com/*', 'https://youtu.be/*'] },
-        ]);
+        assert.deepEqual(page.requests, [{ origins: ['http://*/*', 'https://*/*'] }]);
+        assert.equal(page.websiteAccess.hidden, true);
     });
 
     it('page keeps a retry that answered usable over the read it replaced', async () => {
@@ -822,7 +879,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page stops claiming an authorisation the browser has taken back', async () => {
         const page = await openPage({ answers: Array(5).fill(false) });
 
-        await page.rows[3].button.fire('click');
+        await page.websiteAccess.fire('click');
         page.finishRequest(0, true);
         await settle();
         page.contains.slice(5).forEach((gate) => gate.resolve(true));
@@ -847,7 +904,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page keeps a lost authorisation read from reviving the grant it once showed', async () => {
         const page = await openPage({ answers: Array(5).fill(false) });
 
-        await page.rows[3].button.fire('click');
+        await page.websiteAccess.fire('click');
         page.finishRequest(0, true);
         await settle();
         page.contains.slice(5).forEach((gate) => gate.resolve(true));
@@ -873,7 +930,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page lets the row speak for a refusal instead of keeping the old answer', async () => {
         const page = await openPage({ answers: Array(5).fill(false) });
 
-        await page.rows[3].button.fire('click');
+        await page.websiteAccess.fire('click');
         page.finishRequest(0, false);
         await settle();
         page.contains.slice(5).forEach((gate) => gate.resolve(false));
@@ -894,7 +951,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
     it('page lets the newest status answer outrank a request reply that lands late', async () => {
         const page = await openPage({ answers: Array(5).fill(false) });
 
-        await page.rows[3].button.fire('click');
+        await page.websiteAccess.fire('click');
         await settle();
         page.revoke();
         page.contains.slice(5).forEach((gate) => gate.resolve(false));
@@ -918,7 +975,7 @@ describe('user opens a settings page that asks for nothing on its own', () => {
         await settle();
         assert.equal(page.status(), failure);
 
-        await page.rows[3].button.fire('click');
+        await page.websiteAccess.fire('click');
         page.finishRequest(0, true);
         await settle();
         page.contains.slice(5).forEach((gate) => gate.resolve(true));

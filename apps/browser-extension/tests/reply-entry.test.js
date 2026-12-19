@@ -1057,6 +1057,33 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
         assert.equal(saved.length, 1);
     });
 
+    it('user revoking all websites removes reply listeners from every granted site', async () => {
+        const world = createWorld();
+        world.grantAllWebsites();
+        await world.boot();
+        const linux = linuxDoTree();
+        const v2ex = v2exTree();
+        const linuxDoc = world.openTab({
+            url: 'https://linux.do/t/topic/1234',
+            root: linux.root,
+        }).doc;
+        const v2exDoc = world.openTab({
+            url: 'https://www.v2ex.com/t/1234',
+            root: v2ex.root,
+        }).doc;
+        await world.tick(100);
+
+        assert.equal(world.listenerCount(linuxDoc, 'contextmenu'), 1);
+        assert.equal(world.listenerCount(v2exDoc, 'contextmenu'), 1);
+
+        world.revokeAllWebsites();
+        await world.tick(100);
+
+        assert.equal(world.listenerCount(linuxDoc, 'contextmenu'), 0);
+        assert.equal(world.listenerCount(v2exDoc, 'contextmenu'), 0);
+        assert.equal(world.sends.length, 0);
+    });
+
     it('user teardown whose unregister fails still takes the page entry away', async () => {
         const world = createWorld();
         const tree = linuxDoTree();
@@ -1142,9 +1169,7 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
             'contextMenus',
             'nativeMessaging',
         ]);
-        for (const origin of Object.values(siteOrigins)) {
-            assert.ok(manifest.optional_host_permissions.includes(origin), origin);
-        }
+        assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
         assert.equal(manifest.content_scripts, undefined);
         for (const forbidden of ['tabs', 'webNavigation', 'webRequest']) {
             assert.equal(manifest.permissions.includes(forbidden), false, forbidden);
