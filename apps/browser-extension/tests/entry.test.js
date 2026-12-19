@@ -91,7 +91,7 @@ function v2exPage({
     replies = [],
     body = '主楼正文',
     title = '主题',
-    topicNodes = []
+    topicNodes = [],
 }) {
     const byId = new Map(replies.map((reply) => [`#${reply.id}`, reply]));
     const topic = {
@@ -161,7 +161,13 @@ function nodeSeekPage({ topicBody = '首帖', floors = [] }) {
     };
 }
 
-function xCard({ statusId, handle = 'zhiyu', text = null, author = '纸屿 @zhiyu', inField = false }) {
+function xCard({
+    statusId,
+    handle = 'zhiyu',
+    text = null,
+    author = '纸屿 @zhiyu',
+    inField = false,
+}) {
     const inside = inField ? field() : null;
     const byline = { innerText: author };
     const card = {
@@ -196,7 +202,7 @@ function xPage({
     articleAuthor = null,
     articleNodes = [],
     articleByline,
-    rootCards = []
+    rootCards = [],
 }) {
     // A card nested in the read view is contained by it, so containment alone proves nothing.
     const bylineInRoot =
@@ -240,7 +246,7 @@ function youTubePage({
     hasPlayer = true,
     playerHasVideo = true,
     hasPageVideo = true,
-    hasDescription = true
+    hasDescription = true,
 }) {
     // Only a video the located player itself holds may stand for the addressed video's position.
     const playerVideo = { duration };
@@ -297,6 +303,7 @@ const titles = [];
 let waiting = null;
 let page = null;
 let listener = null;
+let runtimeMessageListener = null;
 
 globalThis.setTimeout = (handler, ms) => {
     const id = realSetTimeout(handler, ms);
@@ -323,9 +330,20 @@ const configArea = {
 globalThis.chrome = {
     storage: { local: configArea },
     runtime: {
+        id: 'touchai-fixture',
         onInstalled: { addListener: () => {} },
+        getURL: (file) => 'chrome-extension://touchai-fixture/' + file,
+        onMessage: {
+            addListener: (handler) => {
+                runtimeMessageListener = handler;
+            },
+        },
         connectNative: () => ({
-            onMessage: { addListener: (handler) => { listener = handler } },
+            onMessage: {
+                addListener: (handler) => {
+                    listener = handler;
+                },
+            },
             onDisconnect: { addListener: () => {} },
             postMessage: (envelope) => {
                 captures.push(envelope);
@@ -334,7 +352,11 @@ globalThis.chrome = {
         }),
     },
     action: {
-        onClicked: { addListener: (handler) => { handlers.push(handler) } },
+        onClicked: {
+            addListener: (handler) => {
+                handlers.push(handler);
+            },
+        },
         setBadgeBackgroundColor: async () => {},
         setBadgeText: async () => {},
         setTitle: async ({ title }) => {
@@ -342,8 +364,15 @@ globalThis.chrome = {
             waiting?.();
         },
     },
+    tabs: {
+        query: async () => [{ id: 7, url: page.url }],
+    },
     contextMenus: {
-        onClicked: { addListener: (handler) => { handlers.push(handler) } },
+        onClicked: {
+            addListener: (handler) => {
+                handlers.push(handler);
+            },
+        },
         removeAll: (done) => done?.(),
         create: () => {},
     },
@@ -387,16 +416,70 @@ async function toolbarSave(nextPage) {
     return finish(feedback);
 }
 
+async function popupSave(
+    nextPage,
+    sender = {
+        id: 'touchai-fixture',
+        url: 'chrome-extension://touchai-fixture/options.html',
+    }
+) {
+    const completion = start(nextPage);
+    const message = new Promise((resolve) => {
+        const handled = runtimeMessageListener(
+            { type: 'touchai-save-current-page' },
+            sender,
+            resolve
+        );
+        if (handled !== true) resolve({ handled: false });
+    });
+    const response = await message;
+    if (response?.handled === false) {
+        waiting = null;
+        return response;
+    }
+    await completion;
+    waiting = null;
+    return response;
+}
+
 async function menuSave(nextPage, info) {
     const feedback = start(nextPage);
-    await menuClicked({ menuItemId: info.menuItemId, selectionText: info.selectionText ?? '' }, {
-        id: 7,
-    });
+    await menuClicked(
+        { menuItemId: info.menuItemId, selectionText: info.selectionText ?? '' },
+        {
+            id: 7,
+        }
+    );
     return finish(feedback);
 }
 
 // The page below is a bounded DOM stand-in run in a vm, not Chrome, Edge or a real site.
 describe('user decides what gets saved through the entry they used (DOM stand-in)', () => {
+    it('user saves the active page from the toolbar popup after native confirmation', async () => {
+        const topic = linuxDoPost({ number: 1, text: '首帖正文', author: '楼主' });
+        const reply = linuxDoPost({ number: 15, text: '当前楼层正文', author: '折页' });
+
+        const feedback = await popupSave(linuxDoPage({ posts: [topic, reply] }));
+
+        assert.deepEqual(feedback, { tone: 'ok', text: '已保存' });
+        assert.equal(captures.length, 1);
+        assert.equal(captures[0].method, 'capture');
+        assert.equal(captures[0].payload.target_key, 'topic/whole');
+    });
+
+    it('user cannot trigger popup saving from a website page', async () => {
+        const topic = linuxDoPost({ number: 1, text: '首帖正文', author: '楼主' });
+
+        const feedback = await popupSave(linuxDoPage({ posts: [topic] }), {
+            id: 'touchai-fixture',
+            url: 'https://linux.do/t/topic/1234',
+        });
+
+        assert.deepEqual(feedback, { handled: false });
+        assert.equal(captures.length, 0);
+        assert.equal(executed.length, 0);
+    });
+
     it('user saving from the toolbar keeps the topic while a reply stays selected', async () => {
         const topic = linuxDoPost({ number: 1, text: '首帖正文', author: '楼主' });
         const reply = linuxDoPost({ number: 15, text: '我想单独留下这一条。', author: '折页' });

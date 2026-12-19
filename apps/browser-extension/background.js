@@ -35,6 +35,7 @@ const native = createNativeClient({
 });
 const SAVE_SELECTION = 'touchai-save-selection';
 const SAVE_YOUTUBE_TIME = 'touchai-save-time';
+const SAVE_CURRENT_PAGE_MESSAGE = 'touchai-save-current-page';
 const REPLY_TICKET_LIMIT = 32;
 const REPLY_TOKEN_CHARS = 64;
 const REPLY_ID_CHARS = 64;
@@ -93,13 +94,27 @@ chrome.permissions?.onAdded?.addListener(() => {
 });
 
 chrome.permissions?.onRemoved?.addListener((permissions) => {
+    const removedOrigins = permissions?.origins ?? [];
+    const affectedSites = [];
     for (const site of REPLY_SITES) {
         // A host grant lives in `origins`; `permissions` only ever names API permissions.
-        if (!permissions?.origins?.includes(site.origin)) continue;
+        const schemeWildcard = site.origin.startsWith('https://') ? 'https://*/*' : 'http://*/*';
+        if (
+            !removedOrigins.includes(site.origin) &&
+            !removedOrigins.includes(schemeWildcard) &&
+            !removedOrigins.includes('<all_urls>')
+        ) {
+            continue;
+        }
         // Retire now, so a registration answer still on its way cannot arm the site it lost.
         bumpReplyGeneration(site.key);
         retireReplySite(site.key);
-        void queueReplySync(site.key);
+        affectedSites.push(site);
+    }
+    if (affectedSites.length === REPLY_SITES.length) {
+        void queueReplySync();
+    } else {
+        for (const site of affectedSites) void queueReplySync(site.key);
     }
 });
 
@@ -135,7 +150,23 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 // What the page reports is a request only: sender, URL and the browser's own answer decide.
-chrome.runtime?.onMessage?.addListener((message, sender) => {
+chrome.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
+    if (message?.type === SAVE_CURRENT_PAGE_MESSAGE) {
+        if (
+            sender?.id !== chrome.runtime.id ||
+            sender.url !== chrome.runtime.getURL('options.html')
+        ) {
+            return false;
+        }
+        void saveCurrentPageFromPopup().then(
+            (feedback) => sendResponse(feedback),
+            (error) => {
+                console.warn('touchai: popup save failed', error);
+                sendResponse(feedbackFor('capture-failed'));
+            }
+        );
+        return true;
+    }
     if (message?.type === REPLY_TARGET_MESSAGE) {
         void acceptReplyTarget(message, sender);
         return false;
@@ -170,7 +201,7 @@ async function readSnapshot(tabId, adapter, intent, token = null) {
 }
 
 async function saveTab(tab, intent, selectionText = '') {
-    if (!tab?.id) return;
+    if (!tab?.id) return feedbackFor('capture-failed');
     let feedback;
     try {
         const adapter = adapterFor(await resolveTabUrl(tab));
@@ -187,6 +218,14 @@ async function saveTab(tab, intent, selectionText = '') {
         feedback = feedbackFor(error?.code ?? 'capture-failed');
     }
     await showFeedback(tab.id, feedback);
+    return feedback;
+}
+
+async function saveCurrentPageFromPopup() {
+    const tabs = await chrome.tabs?.query?.({ active: true, lastFocusedWindow: true });
+    const tab = tabs?.[0];
+    if (!tab?.id) return feedbackFor('capture-failed');
+    return saveTab(tab, 'parent');
 }
 
 function failure(code) {

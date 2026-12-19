@@ -612,10 +612,26 @@ export function createWorld() {
         for (const handler of world.listeners.permissionAdded) handler(event);
     };
 
+    world.grantAllWebsites = () => {
+        const origins = ['http://*/*', 'https://*/*'];
+        for (const origin of origins) world.grants.add(origin);
+        for (const handler of world.listeners.permissionAdded) {
+            handler({ permissions: [], origins });
+        }
+    };
+
     world.revoke = (site, options = {}) => {
         const event = permissionEvent(site, options);
         if (!options.misplaced) world.grants.delete(ORIGIN_BY_SITE[site]);
         for (const handler of world.listeners.permissionRemoved) handler(event);
+    };
+
+    world.revokeAllWebsites = () => {
+        const origins = ['http://*/*', 'https://*/*'];
+        for (const origin of origins) world.grants.delete(origin);
+        for (const handler of world.listeners.permissionRemoved) {
+            handler({ permissions: [], origins });
+        }
     };
 
     world.tabsUpdated = (tabId, changeInfo) => {
@@ -735,7 +751,16 @@ export function createWorld() {
                 // Chrome answers this call with a plain boolean, never an object.
                 return gate(
                     'contains',
-                    async () => world.grants.has(permission.origins[0]),
+                    async () =>
+                        permission.origins.every(
+                            (origin) =>
+                                world.grants.has(origin) ||
+                                [...world.grants].some((grant) =>
+                                    grant === 'https://*/*'
+                                        ? origin.startsWith('https://')
+                                        : grant === 'http://*/*' && origin.startsWith('http://')
+                                )
+                        ),
                     permission
                 );
             },
