@@ -231,6 +231,8 @@ describe('user opens the model picker', () => {
         expect(wrapper.get('[data-keyboard-hints]').classes()).toContain('bg-search-footer');
         const hintRows = wrapper.findAll('[data-keyboard-hint-row]');
         expect(hintRows).toHaveLength(2);
+        expect(hintRows[0]!.classes()).toContain('grid-cols-3');
+        expect(hintRows[1]!.classes()).toContain('grid-cols-2');
         expect(hintRows[0]!.findAll('[data-keyboard-hint]')).toHaveLength(3);
         expect(hintRows[1]!.findAll('[data-keyboard-hint]')).toHaveLength(2);
         expect(wrapper.findAll('[data-keyboard-hint] [data-slot="result-shortcut"]')).toHaveLength(

@@ -959,13 +959,14 @@
                     v-for="row in keyboardHintRows"
                     :key="row.id"
                     :data-keyboard-hint-row="row.id"
-                    class="flex items-center justify-center gap-x-2.5"
+                    class="grid w-full items-center gap-x-2.5"
+                    :class="row.hints.length === 2 ? 'grid-cols-2' : 'grid-cols-3'"
                 >
                     <span
                         v-for="hint in row.hints"
                         :key="hint.id"
                         :data-keyboard-hint="hint.id"
-                        class="inline-flex items-center gap-1 whitespace-nowrap"
+                        class="inline-flex items-center gap-1 justify-self-center whitespace-nowrap"
                     >
                         <ResultShortcut :keys="hint.keys" :label="hint.label" />
                     </span>
