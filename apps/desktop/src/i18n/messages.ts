@@ -1413,7 +1413,7 @@ const zhCNMessages = {
     'popup.sessionHistory.status.failed': '会话执行失败，点击后会隐藏该状态',
     'popup.modelDropdown.searchPlaceholder': '搜索模型...',
     'popup.modelDropdown.keyboardHelp':
-        'Tab / Shift+Tab 切换供应商 · ↑/↓ 切换模型 · ←/→ 调整深度 · Enter 选择 · Space 收藏 · 按住 {modifier} 预览 1–9 快捷键',
+        'Tab / Shift+Tab 切供应商 · ↑/↓ 切模型，→ 聚焦当前模型 · ←/→ 调深度 · 模型聚焦后 F Fast / P 权限 / S 收藏 · Enter 选择 · 按住 {modifier} 预览 1–9',
     'popup.modelDropdown.keyboardHints': '模型选择快捷操作',
     'popup.modelDropdown.keyboardHint.providers': '供应商',
     'popup.modelDropdown.keyboardHint.models': '模型',
@@ -3202,7 +3202,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'popup.sessionHistory.status.failed': 'Session failed. Open it to hide this status',
     'popup.modelDropdown.searchPlaceholder': 'Search models...',
     'popup.modelDropdown.keyboardHelp':
-        'Tab / Shift+Tab switches providers · ↑/↓ moves models · ←/→ adjusts effort · Enter selects · Space favorites · Hold {modifier} to preview 1–9 shortcuts',
+        'Tab/Shift+Tab providers · ↑/↓ models, → focuses current model · ←/→ effort · focused model: F Fast / P permissions / S favorite · Enter selects · Hold {modifier} to preview 1–9',
     'popup.modelDropdown.keyboardHints': 'Model picker keyboard shortcuts',
     'popup.modelDropdown.keyboardHint.providers': 'Providers',
     'popup.modelDropdown.keyboardHint.models': 'Models',

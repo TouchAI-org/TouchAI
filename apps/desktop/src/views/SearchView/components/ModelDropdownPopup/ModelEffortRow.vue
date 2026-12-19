@@ -25,6 +25,7 @@
         showShortcuts: boolean;
         disabled: boolean;
         shortcut: string | null;
+        favoriteShortcut: string | null;
         level?: SelectableReasoningLevel;
     }>();
     const emit = defineEmits<{
@@ -43,6 +44,21 @@
         return 'default';
     });
     const shortcutLabel = computed(() => formatShortcutForDisplay(props.shortcut));
+    const favoriteShortcutLabel = computed(() =>
+        [props.favoriteShortcut, 'Space']
+            .filter(Boolean)
+            .map((shortcut) => formatShortcutForDisplay(shortcut))
+            .join(' / ')
+    );
+    const rowShortcutLabel = computed(() =>
+        [
+            props.shortcut ? `Control+${props.index + 1} Meta+${props.index + 1}` : null,
+            props.favoriteShortcut,
+            'Space',
+        ]
+            .filter(Boolean)
+            .join(' ')
+    );
     const favoriteLabel = computed(() =>
         t('popup.modelDropdown.favorite', { model: props.model.name })
     );
@@ -147,7 +163,7 @@
         :state="state"
         :aria-label="`${model.name}, ${model.providerName}`"
         :aria-current="current || undefined"
-        :aria-keyshortcuts="shortcut ? `Control+${index + 1} Meta+${index + 1}` : undefined"
+        :aria-keyshortcuts="rowShortcutLabel || undefined"
         :disabled="disabled"
         :data-model-id="model.id"
         :data-model-index="index"
@@ -219,8 +235,8 @@
                 size="icon-sm"
                 class="pointer-events-none shrink-0 opacity-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 group-has-focus-visible/effort:opacity-100 disabled:opacity-0"
                 :aria-label="favoriteLabel"
-                :title="`${favoriteLabel} (${formatShortcutForDisplay('Space')})`"
-                aria-keyshortcuts="Space"
+                :title="`${favoriteLabel} (${favoriteShortcutLabel})`"
+                :aria-keyshortcuts="[favoriteShortcut, 'Space'].filter(Boolean).join(' ')"
                 :aria-pressed="favorite"
                 :data-favorite-model="model.id"
                 :tabindex="highlighted ? 0 : -1"

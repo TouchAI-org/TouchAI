@@ -38,10 +38,12 @@ test('user given search and icon controls when hovering them then sees keyboard 
     const tooltip = page.locator('[data-slot="tooltip-content"]');
 
     await picker.locator('input').hover();
-    await expect(tooltip).toContainText('Tab / Shift+Tab');
+    await expect(tooltip).toContainText('Tab/Shift+Tab providers');
+    await expect(tooltip).toContainText(
+        '→ focuses current model · ←/→ effort · focused model: F Fast / P permissions / S favorite'
+    );
     await expect(tooltip).toContainText('Hold Ctrl');
-    await expect(tooltip).toContainText('Space favorites');
-    await expect(tooltip).toContainText('preview 1–9 shortcuts');
+    await expect(tooltip).toContainText('Hold Ctrl to preview 1–9');
 
     await picker.locator('[data-speed-toggle]').hover();
     await expect(tooltip).toContainText('Alt+F');

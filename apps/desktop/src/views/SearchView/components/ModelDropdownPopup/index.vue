@@ -155,6 +155,7 @@
     const actionModifier = isMac ? 'Ctrl' : 'Alt';
     const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
     const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
+    const favoriteShortcut = computed(() => availableShortcut('S'));
     const keyboardHelp = computed(() =>
         t('popup.modelDropdown.keyboardHelp', { modifier: isMac ? '⌘' : 'Ctrl' })
     );
@@ -172,41 +173,65 @@
               })
             : t('popup.modelDropdown.permissions.modelShortcutHelp')
     );
+    const keyboardHintGridClasses: Record<number, string> = {
+        1: 'grid-cols-1',
+        2: 'grid-cols-2',
+        3: 'grid-cols-3',
+        4: 'grid-cols-4',
+    };
     const keyboardHintRows = computed(() => {
-        const navigation: { id: string; keys: string[]; label: string }[] = [];
-        const actions: { id: string; keys: string[]; label: string }[] = [];
+        const hints: { id: string; keys: string[]; label: string }[] = [];
         if (providers.value.length > 1)
-            navigation.push({
+            hints.push({
                 id: 'providers',
                 keys: ['Tab'],
                 label: t('popup.modelDropdown.keyboardHint.providers'),
             });
         if (models.value.length) {
-            navigation.push({
+            hints.push({
                 id: 'models',
                 keys: ['↑', '↓'],
                 label: t('popup.modelDropdown.keyboardHint.models'),
             });
             if (models.value.some((model) => model.reasoningLevels?.length))
-                navigation.push({
+                hints.push({
                     id: 'effort',
                     keys: ['←', '→'],
                     label: t('popup.modelDropdown.keyboardHint.effort'),
                 });
-            actions.push({
+            if (props.onSpeedModeSelect)
+                hints.push({
+                    id: 'speed',
+                    keys: ['F'],
+                    label: t('popup.modelDropdown.speed.fast'),
+                });
+            if (props.onPermissionModeSelect)
+                hints.push({
+                    id: 'permissions',
+                    keys: ['P'],
+                    label: t('popup.modelDropdown.permissions'),
+                });
+            if (props.onFavoritesChange && favoriteShortcut.value)
+                hints.push({
+                    id: 'favorite',
+                    keys: [favoriteShortcut.value],
+                    label: t('popup.modelDropdown.favorites'),
+                });
+            hints.push({
                 id: 'select',
                 keys: ['Enter'],
                 label: t('popup.modelDropdown.keyboardHint.select'),
             });
         }
-        actions.push({
+        hints.push({
             id: 'close',
             keys: ['Esc'],
             label: t('popup.modelDropdown.keyboardHint.close'),
         });
+        const splitAt = Math.ceil(hints.length / 2);
         return [
-            { id: 'navigation', hints: navigation },
-            { id: 'actions', hints: actions },
+            { id: 'first', hints: hints.slice(0, splitAt) },
+            { id: 'second', hints: hints.slice(splitAt) },
         ].filter((row) => row.hints.length > 0);
     });
     const rows = computed(() =>
@@ -523,15 +548,24 @@
         }
         if (selecting.value) return;
         const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
+        const model = models.value[index];
         const toggleSpeed =
-            matchShortcut(speedShortcut.value, event) || (row && matchShortcut('F', event));
+            props.onSpeedModeSelect &&
+            (matchShortcut(speedShortcut.value, event) || (row && matchShortcut('F', event)));
         const openPermissions =
-            matchShortcut(permissionShortcut.value, event) || (row && matchShortcut('P', event));
-        if (toggleSpeed || openPermissions) {
+            props.onPermissionModeSelect &&
+            (matchShortcut(permissionShortcut.value, event) || (row && matchShortcut('P', event)));
+        const favoriteShortcutPressed =
+            row &&
+            props.onFavoritesChange &&
+            favoriteShortcut.value &&
+            matchShortcut(favoriteShortcut.value, event);
+        if (toggleSpeed || openPermissions || favoriteShortcutPressed) {
             event.preventDefault();
             if (event.repeat) return;
             if (toggleSpeed) void toggleSpeedMode();
-            else if (props.onPermissionModeSelect) permissionOpen.value = true;
+            else if (openPermissions) permissionOpen.value = true;
+            else if (model && props.onFavoritesChange) void toggleFavorite(model.id);
             return;
         }
         if (
@@ -912,6 +946,7 @@
                             v-bind="row"
                             :highlighted="row.index === highlightedIndex"
                             :favorite="favoriteIds.has(row.model.id)"
+                            :favorite-shortcut="favoriteShortcut"
                             :level="
                                 row.index === highlightedIndex
                                     ? (draftLevel ?? row.level)
@@ -960,7 +995,7 @@
                     :key="row.id"
                     :data-keyboard-hint-row="row.id"
                     class="grid w-full items-center gap-x-2.5"
-                    :class="row.hints.length === 2 ? 'grid-cols-2' : 'grid-cols-3'"
+                    :class="keyboardHintGridClasses[row.hints.length] ?? 'grid-cols-1'"
                 >
                     <span
                         v-for="hint in row.hints"

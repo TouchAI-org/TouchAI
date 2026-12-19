@@ -311,6 +311,36 @@ describe('given a conversation with models offering different reasoning levels',
         expect(onModelSelect).not.toHaveBeenCalled();
     });
 
+    it('user given a focused model depth then pressing S bookmarks without selecting it', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const onFavoritesChange = vi.fn().mockResolvedValue(undefined);
+        await wrapper.setProps({ onFavoritesChange });
+        const slider = wrapper.get('[data-model-id="10"] [role="slider"]');
+        (slider.element as HTMLElement).focus();
+
+        await slider.trigger('keydown', { key: 's' });
+        await flushPromises();
+
+        expect(onFavoritesChange).toHaveBeenCalledExactlyOnceWith([10]);
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.emitted('close')).toBeUndefined();
+        expect(document.activeElement).toBe(slider.element);
+        expect(wrapper.get('[data-favorite-model="10"]').attributes('title')).toBe(
+            'Favorite GPT-6 (S / Space)'
+        );
+    });
+
+    it('user sees single-key hints for each enabled model action', async () => {
+        const { wrapper } = renderPicker();
+        await wrapper.setProps({ onFavoritesChange: vi.fn() });
+
+        expect(wrapper.get('[data-keyboard-hint="speed"]').text()).toContain('F');
+        expect(wrapper.get('[data-keyboard-hint="permissions"]').text()).toContain('P');
+        expect(wrapper.get('[data-keyboard-hint="favorite"]').text()).toContain('S');
+        expect(wrapper.get('[data-keyboard-hint-row="first"]').classes()).toContain('grid-cols-4');
+        expect(wrapper.get('[data-keyboard-hint-row="second"]').classes()).toContain('grid-cols-4');
+    });
+
     it('user sees icon-only controls and can identify Fast and the current session permission', () => {
         const { wrapper } = renderPicker();
         const speed = wrapper.get('[data-speed-toggle]');
@@ -360,14 +390,18 @@ describe('given a conversation with models offering different reasoning levels',
 
     it('user types f and p in search without changing speed or opening permissions', async () => {
         const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
+        const onFavoritesChange = vi.fn();
+        await wrapper.setProps({ onFavoritesChange });
         const search = wrapper.get('input');
         await search.trigger('keydown', { key: 'f' });
         await search.trigger('keydown', { key: 'p' });
+        await search.trigger('keydown', { key: 's' });
         await search.trigger('keydown', { key: 'p', isComposing: true, altKey: true });
         await flushPromises();
 
         expect(onModelSelect).not.toHaveBeenCalled();
         expect(onSpeedModeSelect).not.toHaveBeenCalled();
+        expect(onFavoritesChange).not.toHaveBeenCalled();
         expect(wrapper.find('[data-permission-mode-options]').exists()).toBe(false);
     });
 
