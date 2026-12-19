@@ -176,7 +176,7 @@ describe('user opens the model picker', () => {
         expect(wrapper.find('[data-keyboard-hint="select"]').exists()).toBe(false);
     });
 
-    it('user sees model picker shortcuts when providers and adjustable models are available', () => {
+    it('user sees the same shortcut presentation as quick search when models are available', () => {
         setLocale('en-US');
 
         const wrapper = mount(ModelDropdownPopup, {
@@ -228,6 +228,13 @@ describe('user opens the model picker', () => {
         expect(wrapper.get('[data-keyboard-hint="effort"]').text()).toContain('→');
         expect(wrapper.get('[data-keyboard-hint="select"]').text()).toContain('Enter');
         expect(wrapper.get('[data-keyboard-hint="close"]').text()).toContain('Esc');
+        expect(wrapper.get('[data-keyboard-hints]').classes()).toContain('bg-search-footer');
+        expect(wrapper.findAll('[data-keyboard-hint] [data-slot="result-shortcut"]')).toHaveLength(
+            5
+        );
+        const closeHint = wrapper.get('[data-keyboard-hint="close"] [data-slot="result-shortcut"]');
+        expect(closeHint.classes()).toContain('text-search-control');
+        expect(closeHint.get('[data-slot="keycap"]').classes()).toContain('bg-keycap');
     });
 
     it('user uses the configured toggle shortcut and ignores the old default', () => {

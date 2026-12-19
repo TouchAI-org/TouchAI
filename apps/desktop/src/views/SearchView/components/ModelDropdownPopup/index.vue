@@ -18,8 +18,8 @@
     import { log } from '@/app/api/diagnostics';
     import { useSearchWindowApi } from '@/app/api/windows/presentation';
     import { Button } from '@/components/ui/button';
-    import { Keycap } from '@/components/ui/keycap';
     import PermissionModePicker from '@/components/ui/permission-mode-picker/PermissionModePicker.vue';
+    import { ResultShortcut } from '@/components/ui/result-panel';
     import { SearchField } from '@/components/ui/search-field';
     import { Tooltip } from '@/components/ui/tooltip';
     import { tooltipSurfaceClass } from '@/components/ui/tooltip/presentation';
@@ -957,10 +957,7 @@
                     :data-keyboard-hint="hint.id"
                     class="inline-flex items-center gap-1 whitespace-nowrap"
                 >
-                    <Keycap v-for="key in hint.keys" :key="key" tone="subtle" aria-hidden="true">
-                        {{ key }}
-                    </Keycap>
-                    <span>{{ hint.label }}</span>
+                    <ResultShortcut :keys="hint.keys" :label="hint.label" />
                 </span>
             </div>
             <div
