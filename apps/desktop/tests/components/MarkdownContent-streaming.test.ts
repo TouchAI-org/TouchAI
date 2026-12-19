@@ -243,7 +243,7 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user given streaming text gets incoming chunks without a typewriter cursor or character pacing', async () => {
+    it('user given an inactive stream sees settled content without legacy typing effects', async () => {
         const wrapper = mount(MarkdownContent, {
             props: { content: 'Streaming answer', final: false },
         });
@@ -257,7 +257,7 @@ describe('MarkdownContent with the real streaming parser', () => {
             ) => unknown;
             expect(customizeParser({})).toBe(streamingMarkdownParser);
             expect(renderer.props('smoothStreaming')).toBe(false);
-            expect(renderer.props('typewriter')).toBe(false);
+            expect(renderer.props('typewriter')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
             expect(renderer.props('batchRendering')).toBe(false);
             expect(renderer.props('parseCoalesceMs')).toBe(16);

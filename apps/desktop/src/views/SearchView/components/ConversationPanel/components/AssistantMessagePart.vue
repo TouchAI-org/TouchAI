@@ -27,6 +27,7 @@
             :content="part.content"
             :privacy-annotations="part.privacyAnnotations"
             :final="!isStreaming"
+            :streaming="part.isStreaming"
         />
         <GeneratedImage
             v-else-if="part.type === 'image'"

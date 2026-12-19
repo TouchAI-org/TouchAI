@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { computed, ref } from 'vue';
+    import { computed, ref, watch } from 'vue';
 
     import type { Index } from '@/app/api/attachments/presentation';
     import { Card } from '@/components/ui/card';
@@ -21,12 +21,14 @@
         height = 384,
         questions = undefined,
         initialAttachments = undefined,
+        streamingCode: streamingCodeProp = false,
     } = defineProps<{
         mode?: 'approval' | 'questions' | 'skills' | 'files' | 'caret' | 'code';
         width?: number;
         height?: number;
         questions?: AskUserQuestion[];
         initialAttachments?: Index[];
+        streamingCode?: boolean;
     }>();
     providePreviewCapabilities();
     setLocale('zh-CN');
@@ -63,6 +65,24 @@
         'print(lin2xyz(247, 246, 243))',
         '"',
     ].join('\n');
+    const streamingCodeOutput = ref('Output: ');
+    const streamingCode = ref(streamingCodeProp);
+    const longStreamedUrl = `https://example.test/${'long-path-segment/'.repeat(5)}`;
+
+    watch(
+        () => streamingCodeProp,
+        (enabled) => {
+            streamingCode.value = enabled ?? false;
+        }
+    );
+
+    function appendLongStreamedUrl() {
+        streamingCodeOutput.value += longStreamedUrl;
+    }
+
+    function finishStreamedCode() {
+        streamingCode.value = false;
+    }
 </script>
 
 <template>
@@ -76,8 +96,23 @@
                 <Card padding="none" data-testid="flush-code-card">
                     <div class="px-3 py-2 text-sm">Bash</div>
                     <CodeBlock variant="flush">
-                        <CodeSurface variant="plain" text="printf 'TouchAI'" />
+                        <CodeSurface
+                            v-if="streamingCodeProp"
+                            data-testid="streamed-code-output"
+                            variant="plain"
+                            :text="streamingCodeOutput"
+                            :streaming="streamingCode"
+                        />
+                        <CodeSurface v-else variant="plain" text="printf 'TouchAI'" />
                     </CodeBlock>
+                    <div v-if="streamingCodeProp" class="flex gap-2 p-2">
+                        <button data-testid="append-long-url" @click="appendLongStreamedUrl">
+                            Append output
+                        </button>
+                        <button data-testid="finish-code-stream" @click="finishStreamedCode">
+                            Finish output
+                        </button>
+                    </div>
                 </Card>
             </div>
             <SearchInputPreview

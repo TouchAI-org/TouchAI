@@ -2,6 +2,42 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
+test('user sees streamed code settle without a layout jump', async ({ page }) => {
+    await page.setViewportSize({ width: 464, height: 768 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=streamingCode:true'
+    );
+
+    const streamingCode = page.locator('.markdown-code-streaming-pre').first();
+    await expect(streamingCode).toBeVisible({ timeout: 30_000 });
+    await expect(streamingCode).toContainText('console.log(42)');
+    await page.getByTestId('append-streaming-code').click();
+    await expect(streamingCode).toContainText('streamed');
+    await page.evaluate(() => document.fonts.ready);
+    const codeBlock = page.locator('.markdown-code-block').first();
+    const before = await codeBlock.evaluate((element) => {
+        return {
+            height: element.getBoundingClientRect().height,
+        };
+    });
+
+    await page.getByTestId('finish-streaming-code').click();
+    await expect(page.locator('.markdown-code-streaming-pre')).toHaveCount(0);
+    const settledCode = codeBlock.locator('.code-block-container');
+    await expect(settledCode).toBeVisible();
+    await expect(settledCode).toContainText('console.log(42)');
+    await expect
+        .poll(() =>
+            settledCode.evaluate((element) => element.getAnimations({ subtree: true }).length)
+        )
+        .toBe(0);
+    const after = await codeBlock.evaluate((element) => {
+        return { height: element.getBoundingClientRect().height };
+    });
+
+    expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
+});
+
 test('user changes conversation size and existing questions and replies reflow without resizing the editor', async ({
     page,
 }) => {

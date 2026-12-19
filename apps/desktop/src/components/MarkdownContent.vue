@@ -18,7 +18,7 @@
             :custom-markdown-it="customizeMarkstreamMarkdownParser"
             :content="preparsedMarkdown ? undefined : markdownParseInput.content"
             :nodes="preparsedMarkdown ? renderedNodes : undefined"
-            :final="props.final"
+            :final="markdownParseInput.final"
             :is-dark="false"
             :themes="codeBlockThemes"
             :code-block-light-theme="codeBlockLightTheme"
@@ -28,7 +28,6 @@
             :render-code-blocks-as-pre="renderCodeBlocksAsPre"
             :max-live-nodes="maxLiveNodes"
             :batch-rendering="false"
-            :typewriter="false"
             :smooth-streaming="false"
             :parse-coalesce-ms="props.parseCoalesceMs"
             :fade="false"
@@ -133,6 +132,8 @@
                 image: MarkdownRemoteImage,
                 link: WebSearchCitationLink,
                 code_block: MarkdownCodeBlock,
+                text: MarkdownPrivacyText,
+                inline_code: MarkdownPrivacyText,
             });
             setCustomComponents?.('touchai-privacy', {
                 html_inline: MarkdownSafeHtml,
@@ -164,12 +165,13 @@
 </script>
 
 <script setup lang="ts">
+    import { useStreamedText } from '@composables/useStreamedText';
     import MarkdownRender, {
         type CodeBlockOptions,
         type ParsedNode,
         parseMarkdownToStructure,
     } from 'markstream-vue';
-    import { computed, inject, onUnmounted, ref, useId, watch } from 'vue';
+    import { computed, inject, onUnmounted, provide, ref, useId, watch } from 'vue';
 
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
@@ -180,6 +182,8 @@
     import codeSurfaceStyles from '@/styles/markdown-code-surface.css?inline';
     import { containsLongCodeBlock } from '@/utils/markdownCodeBlock';
     import { hasUnclosedMathDelimiterOutsideCode } from '@/utils/markdownMathDetection';
+
+    import { MARKDOWN_STREAM_ACTIVE_KEY } from './markdown/streamingContext';
     const { runResultAction } = useProductAnalyticsApi();
 
     /** 流式阶段代码块超过该长度时先用纯文本 pre 渲染。 */
@@ -190,6 +194,7 @@
         privacyAnnotations?: PrivacyReviewAnnotation[];
         variant?: 'default' | 'reasoning';
         final?: boolean;
+        streaming?: boolean;
         /** 非终态流式更新合并窗口（ms）；0 表示每次内容变化立即重新解析。 */
         parseCoalesceMs?: number;
     }
@@ -197,6 +202,7 @@
     const props = withDefaults(defineProps<Props>(), {
         variant: 'default',
         final: true,
+        streaming: false,
         parseCoalesceMs: 16,
         privacyAnnotations: () => [],
     });
@@ -292,12 +298,21 @@
     }
 
     const privacyPrefix = `\uE000${useId()}:`;
+    const streamedText = useStreamedText(
+        () => props.content,
+        () => props.streaming
+    );
+    const markdownStreamActive = computed(() => streamedText.active.value);
+    provide(MARKDOWN_STREAM_ACTIVE_KEY, markdownStreamActive);
+    const contentForDisplay = computed(() =>
+        streamedText.active.value ? streamedText.text.value : props.content
+    );
     const privacyMarkdown = computed(() =>
-        preparePrivacyMarkdown(props.content, props.privacyAnnotations, privacyPrefix)
+        preparePrivacyMarkdown(contentForDisplay.value, props.privacyAnnotations, privacyPrefix)
     );
     const markdownParseInput = computed(() => ({
         content: escapeShellVariablesOutsideCode(privacyMarkdown.value.content),
-        final: props.final,
+        final: props.final && !markdownStreamActive.value,
         locale: locale.value,
     }));
     const markdownRenderKey = computed(() => `${markdownParseInput.value.locale}:${props.variant}`);
@@ -315,7 +330,7 @@
         scrollRootResolver
             ? {
                   enabled: true,
-                  sessionKey: `touchai:${props.variant}:${props.final ? 'final' : 'stream'}`,
+                  sessionKey: `touchai:${props.variant}:${markdownParseInput.value.final ? 'final' : 'stream'}`,
                   scrollRoot: scrollRootResolver,
                   settleMode: 'auto' as const,
               }
@@ -399,9 +414,9 @@
     // 初始化高亮/编辑器 renderer；消息结束后恢复正常渲染。
     const renderCodeBlocksAsPre = computed(
         () =>
-            !props.final &&
+            !markdownParseInput.value.final &&
             !privacyMarkdown.value.hasAnnotations &&
-            containsLongCodeBlock(props.content, LONG_CODE_BLOCK_STREAMING_THRESHOLD)
+            containsLongCodeBlock(contentForDisplay.value, LONG_CODE_BLOCK_STREAMING_THRESHOLD)
     );
 
     const codeBlockProps = Object.freeze({
@@ -515,6 +530,12 @@
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function isTransparentStreamElement(element: HTMLElement): boolean {
+        return element.matches(
+            '.touchai-streamed-text, .touchai-stream-word, .touchai-stream-blur-unit'
+        );
     }
 
     function normalizeClipboardCellText(cell: HTMLTableCellElement): string {
@@ -867,6 +888,9 @@
         if (isClipboardSkippedElement(node)) {
             return '';
         }
+        if (isTransparentStreamElement(node)) {
+            return escapeClipboardHtml(node.textContent ?? '');
+        }
         if (node instanceof HTMLTableElement) {
             return serializeTableForClipboard(node).html;
         }
@@ -1158,6 +1182,9 @@
         const tagName = node.tagName.toLowerCase();
         if (isClipboardSkippedElement(node)) {
             return '';
+        }
+        if (isTransparentStreamElement(node)) {
+            return node.textContent ?? '';
         }
         if (tagName === 'br') {
             return '\n';

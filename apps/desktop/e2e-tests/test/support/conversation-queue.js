@@ -276,35 +276,97 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
     const targetX = Math.round(targetRect.left + targetRect.width / 2);
     const targetY = Math.round(targetRect.top + targetRect.height / 2);
 
-    await browser.performActions([
-        {
-            type: 'pointer',
-            id: 'pending-queue-drag',
-            parameters: { pointerType: 'mouse' },
-            actions: [
-                { type: 'pointerMove', duration: 0, origin: 'viewport', x: sourceX, y: sourceY },
-                { type: 'pointerDown', button: 0 },
-                { type: 'pause', duration: 150 },
-                {
-                    type: 'pointerMove',
-                    duration: 120,
-                    origin: 'viewport',
-                    x: sourceX,
-                    y: sourceY - 12,
-                },
-                {
-                    type: 'pointerMove',
-                    duration: 280,
-                    origin: 'viewport',
-                    x: targetX,
-                    y: targetY,
-                },
-                { type: 'pause', duration: 120 },
-            ],
-        },
-    ]);
-
     try {
+        await browser.performActions([
+            {
+                type: 'pointer',
+                id: 'pending-queue-drag',
+                parameters: { pointerType: 'mouse' },
+                actions: [
+                    {
+                        type: 'pointerMove',
+                        duration: 0,
+                        origin: 'viewport',
+                        x: sourceX,
+                        y: sourceY,
+                    },
+                    { type: 'pointerDown', button: 0 },
+                    { type: 'pause', duration: 150 },
+                    {
+                        type: 'pointerMove',
+                        duration: 120,
+                        origin: 'viewport',
+                        x: sourceX,
+                        y: sourceY - 12,
+                    },
+                ],
+            },
+        ]);
+
+        // Sortable creates the fallback clone on a zero-delay task after the
+        // tolerance is crossed. Wait for that state before moving to the target;
+        // otherwise a fast WebDriver action sequence can finish before the
+        // first drag-over interval receives a usable pointer position.
+        await browser.waitUntil(
+            () =>
+                browser.execute(() =>
+                    Array.from(document.querySelectorAll('.sortable-fallback')).some((element) => {
+                        const style = getComputedStyle(element);
+                        return (
+                            style.display !== 'none' &&
+                            style.visibility !== 'hidden' &&
+                            Number.parseFloat(style.opacity) > 0
+                        );
+                    })
+                ),
+            {
+                timeout: 5000,
+                interval: 50,
+                timeoutMsg: 'The queued-message drag ghost did not become active.',
+            }
+        );
+
+        await browser.performActions([
+            {
+                type: 'pointer',
+                id: 'pending-queue-drag',
+                parameters: { pointerType: 'mouse' },
+                actions: [
+                    {
+                        type: 'pointerMove',
+                        duration: 280,
+                        origin: 'viewport',
+                        x: targetX,
+                        y: targetY,
+                    },
+                    { type: 'pause', duration: 120 },
+                ],
+            },
+        ]);
+        await browser.waitUntil(
+            () =>
+                browser.execute(
+                    (sourceId, targetId) => {
+                        const list = document.querySelector('[data-testid="pending-queue-list"]');
+                        if (!list) return false;
+                        const ids = Array.from(list.children)
+                            .filter((element) => element.hasAttribute('data-queue-message'))
+                            .map((element) => element.getAttribute('data-queue-message'));
+                        return (
+                            ids.indexOf(sourceId) >= 0 &&
+                            ids.indexOf(targetId) >= 0 &&
+                            ids.indexOf(sourceId) < ids.indexOf(targetId)
+                        );
+                    },
+                    source.id,
+                    target.id
+                ),
+            {
+                timeout: 5000,
+                interval: 50,
+                timeoutMsg: 'The queue did not move its drop placeholder above the target.',
+            }
+        );
         await beforeDrop?.();
     } finally {
         await browser.performActions([

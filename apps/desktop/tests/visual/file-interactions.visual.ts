@@ -206,16 +206,23 @@ test('user given command approval when tabbing then can cancel or allow with hig
     await expect(approval).toHaveCount(0);
 });
 
-test('user given an image in the assistant reply when activating with Space then previews and returns focus with Escape', async ({
+test('user given an image in the assistant reply when loading it then previews and returns focus with Escape', async ({
     page,
 }) => {
     await page.goto(
         '/iframe.html?id=views-searchview-main-window-showcase--conversation&viewMode=story'
     );
     const trigger = page.getByRole('button', { name: '预览 回复中的参考图' });
-    await page.getByRole('button', { name: /加载远程图片.*回复中的参考图/ }).click();
     await page.locator('[data-markdown-image]').scrollIntoViewIfNeeded();
     await expect(trigger.locator('img')).toBeVisible();
+    await expect
+        .poll(() =>
+            trigger.locator('img').evaluate((image) => {
+                const loadedImage = image as HTMLImageElement;
+                return loadedImage.complete && loadedImage.naturalWidth > 0;
+            })
+        )
+        .toBe(true);
     await trigger.focus();
     await page.keyboard.press('Space');
     const viewer = page.getByRole('dialog', { name: '图片预览' });

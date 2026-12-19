@@ -16,6 +16,9 @@
     --duration-slow-base: 360ms;
     --duration-morph-base: 640ms;
     --duration-very-slow-base: 500ms;
+    --stream-blur-duration: 150ms;
+    --stream-blur-radius: 1.5px;
+    --stream-reduced-fade-duration: 150ms;
 
     --duration-stagger: calc(var(--duration-stagger-base) * var(--motion-duration-scale));
     --duration-micro: calc(var(--duration-micro-base) * var(--motion-duration-scale));
@@ -31,6 +34,7 @@
     --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-exit: cubic-bezier(0.4, 0, 1, 1);
     --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+    --ease-stream-reveal: cubic-bezier(0, 0, 0.2, 1);
     --ease-linear: linear;
     /* Backwards-compatible aliases pointing at the locked curves. */
     --ease-smooth-out: var(--ease-enter);
@@ -124,25 +128,25 @@
     }
 }
 
-/* Shared brand cursor loading stroke (moved from CursorLoadingIndicator.vue). */
-.t-cursor-draw {
-    stroke-dasharray: 1;
-    animation: t-cursor-draw var(--motion-loading-cycle) var(--ease-in-out) infinite;
-}
-
-@keyframes t-cursor-draw {
-    0% {
-        stroke-dashoffset: 1;
-        opacity: 0.3;
+@keyframes t-stream-blur-in {
+    from {
+        opacity: 0;
+        filter: blur(var(--stream-blur-radius));
     }
-    45%,
-    75% {
-        stroke-dashoffset: 0;
+    60% {
+        filter: none;
+    }
+    to {
         opacity: 1;
     }
-    100% {
-        stroke-dashoffset: -1;
-        opacity: 0.3;
+}
+
+@keyframes t-stream-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
     }
 }
 
@@ -726,12 +730,6 @@
     -webkit-text-fill-color: currentColor;
     animation: none;
 }
-:root[data-reduced-motion] .t-cursor-draw {
-    animation: none;
-    stroke: var(--color-text-tertiary);
-    stroke-dasharray: none;
-}
-
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
     .t-text-shimmer {
         background-image: none;
@@ -766,10 +764,5 @@
     }
     .t-press:active {
         scale: 1;
-    }
-    .t-cursor-draw {
-        animation: none;
-        stroke: var(--color-text-tertiary);
-        stroke-dasharray: none;
     }
 }

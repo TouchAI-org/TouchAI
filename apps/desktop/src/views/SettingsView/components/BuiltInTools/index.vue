@@ -255,7 +255,7 @@
         </div>
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <LoadingState v-if="loading" variant="brand" fill="min" />
+            <LoadingState v-if="loading" fill="min" />
 
             <div v-else-if="!selectedTool" class="flex flex-1 items-center justify-center px-6">
                 <EmptyState

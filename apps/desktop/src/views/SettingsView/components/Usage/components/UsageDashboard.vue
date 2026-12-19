@@ -649,7 +649,7 @@
      * Throughput readout: live speed while streaming, range mean when idle.
      *
      * Leaving the header empty when idle would hide how fast the period was;
-     * `decodeSpeed` (output tokens over mean duration) answers exactly that.
+     * `decodeSpeed` uses provider flow windows, excluding first-token and tool waits.
      */
     const speedDisplay = computed(() => {
         const value = anyStreaming.value

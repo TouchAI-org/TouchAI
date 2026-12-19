@@ -3,18 +3,14 @@
 <script setup lang="ts">
     import { t } from '@/i18n';
 
-    import CursorLoadingIndicator from './CursorLoadingIndicator.vue';
-
     interface Props {
         message?: string;
         fill?: 'screen' | 'full' | 'min';
-        variant?: 'spinner' | 'brand';
     }
 
     const props = withDefaults(defineProps<Props>(), {
         fill: 'full',
         message: undefined,
-        variant: 'spinner',
     });
 </script>
 
@@ -31,9 +27,7 @@
                   : 'h-full w-full bg-surface-raised',
         ]"
     >
-        <CursorLoadingIndicator v-if="props.variant === 'brand'" />
         <div
-            v-else
             aria-hidden="true"
             class="h-10 w-10 animate-spin rounded-full border-3 border-border border-t-focus"
         ></div>

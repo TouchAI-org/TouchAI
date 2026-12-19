@@ -5,9 +5,11 @@
         name: 'UiCodeSurface',
     });
 
+    import StreamedTextContent from '@components/StreamedTextContent.vue';
+    import { useStreamedText } from '@composables/useStreamedText';
     import { cva, type VariantProps } from 'class-variance-authority';
     import type { HTMLAttributes } from 'vue';
-    import { computed, ref } from 'vue';
+    import { computed, ref, watch } from 'vue';
 
     import { cn } from '@/lib/utils';
 
@@ -57,6 +59,8 @@
         variant?: NonNullable<CodeSurfaceVariants['variant']>;
         size?: NonNullable<CodeSurfaceVariants['size']>;
         scrollable?: NonNullable<CodeSurfaceVariants['scrollable']>;
+        streaming?: boolean;
+        keepWordsTogether?: boolean;
         class?: HTMLAttributes['class'];
     }
 
@@ -64,8 +68,23 @@
         variant: 'inset',
         size: 'dense',
         scrollable: false,
+        streaming: false,
+        keepWordsTogether: false,
         class: '',
     });
+    const emit = defineEmits<{
+        'content-growth': [];
+    }>();
+
+    const streamedText = useStreamedText(
+        () => props.text,
+        () => props.streaming,
+        { showExistingText: true }
+    );
+    const textForDisplay = computed(() =>
+        streamedText.active.value ? streamedText.text.value : props.text
+    );
+    watch(textForDisplay, () => emit('content-growth'), { flush: 'post' });
 
     const resolvedClass = computed(() =>
         cn(
@@ -84,5 +103,9 @@
 </script>
 
 <template>
-    <pre ref="element" data-slot="code-surface" :class="resolvedClass">{{ props.text }}</pre>
+    <pre ref="element" data-slot="code-surface" :class="resolvedClass"><StreamedTextContent
+        :text="textForDisplay"
+        :animate="streamedText.active.value"
+        :keep-words-together="props.keepWordsTogether"
+    /></pre>
 </template>

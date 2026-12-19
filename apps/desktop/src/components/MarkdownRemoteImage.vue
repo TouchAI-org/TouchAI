@@ -2,21 +2,33 @@
     import { ImageNode, type ImageNodeProps } from 'markstream-vue';
     import { computed, nextTick, ref, watch } from 'vue';
 
-    import { Button } from '@/components/ui/button';
     import { useImagePreview } from '@/components/ui/image-preview/useImagePreview';
     import { t } from '@/i18n';
+    import { usePrivacyStore } from '@/stores/privacy';
 
     defineOptions({ inheritAttrs: false });
     const props = defineProps<ImageNodeProps>();
-    const approvedSource = ref('');
     const loaded = ref(false);
     const root = ref<HTMLElement | null>(null);
     const preview = useImagePreview();
-    // This boundary also covers reopened history whose review annotations are gone.
-    const localSource = computed(() =>
-        /^(?:data:image\/(?:png|jpeg|gif|webp);|blob:|asset:)/i.test(props.node.src)
+    const privacy = usePrivacyStore();
+
+    function isRemoteImageSource(source: string): boolean {
+        try {
+            const base = new URL(document.baseURI);
+            const resolved = new URL(source.trim(), base);
+            return (
+                !['asset:', 'blob:', 'data:', 'tauri:'].includes(resolved.protocol) &&
+                resolved.origin !== base.origin
+            );
+        } catch {
+            return true;
+        }
+    }
+
+    const suppressRemoteImage = computed(
+        () => privacy.privacyFilterSettings.enabled && isRemoteImageSource(props.node.src)
     );
-    const canRender = computed(() => localSource.value || approvedSource.value === props.node.src);
 
     watch(
         () => props.node.src,
@@ -50,7 +62,16 @@
 
 <template>
     <span
-        v-if="canRender"
+        v-if="suppressRemoteImage"
+        class="inline-block max-w-full rounded-card"
+        data-markdown-image
+        role="img"
+        :aria-label="node.alt || undefined"
+    >
+        {{ node.alt }}
+    </span>
+    <span
+        v-else
         ref="root"
         :role="loaded ? 'button' : undefined"
         :tabindex="loaded ? 0 : undefined"
@@ -69,8 +90,4 @@
     >
         <ImageNode v-bind="props" @load="onLoad" @error="loaded = false" />
     </span>
-    <Button v-else variant="outline" :title="node.src" @click="approvedSource = node.src">
-        {{ t('conversation.image.loadRemote') }}
-        <span v-if="node.alt">({{ node.alt }})</span>
-    </Button>
 </template>
