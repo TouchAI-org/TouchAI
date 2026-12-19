@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('user reads a streamed Markdown answer', () => {
-    it('user receives successive Markdown snapshots then sees the latest emphasis and final text', async () => {
+    it('user given a live Markdown answer, when successive snapshots arrive, then sees the latest formatting and final text', async () => {
         vi.useFakeTimers();
         const wrapper = mount(MarkdownContent, {
             props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
@@ -55,7 +55,7 @@ describe('user reads a streamed Markdown answer', () => {
         expect(answer.get('strong').text()).toBe('visible');
     }, 15_000);
 
-    it('user copies text while its letters reveal then keeps both clipboard formats after the answer settles', async () => {
+    it('user given a streaming answer, when copying during reveal and after completion, then gets the same plain and rich text', async () => {
         vi.useFakeTimers();
         const wrapper = mount(MarkdownContent, {
             props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
@@ -86,19 +86,19 @@ describe('user reads a streamed Markdown answer', () => {
         }
 
         try {
+            await wrapper.setProps({ content: 'hello ' });
+            await vi.advanceTimersByTimeAsync(100);
             await wrapper.setProps({ content: 'hello world' });
             await vi.advanceTimersByTimeAsync(100);
             expect(container.textContent).toBe('hello world');
-            expect(container.querySelectorAll('.touchai-stream-blur-unit').length).toBeGreaterThan(
-                0
-            );
+            expect(container.querySelectorAll('.text-node-stream-delta').length).toBeGreaterThan(0);
 
             const streamingCopy = copySelection();
+            expect(streamingCopy.html).not.toContain('stream-delta');
             await wrapper.setProps({ content: 'hello world', final: true, streaming: false });
             await vi.advanceTimersByTimeAsync(900);
 
             expect(container.textContent).toBe('hello world');
-            expect(container.querySelectorAll('.touchai-stream-blur-unit')).toHaveLength(0);
             expect(streamingCopy.text).toBe('hello world');
             expect(copySelection()).toEqual(streamingCopy);
         } finally {

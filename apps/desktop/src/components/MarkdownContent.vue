@@ -534,7 +534,15 @@
 
     function isTransparentStreamElement(element: HTMLElement): boolean {
         return element.matches(
-            '.touchai-streamed-text, .touchai-stream-word, .touchai-stream-blur-unit'
+            [
+                '.touchai-streamed-text',
+                '.touchai-stream-word',
+                '.touchai-stream-blur-unit',
+                '.text-node-stream-delta',
+                '.text-node-stream-final',
+                '.inline-code-stream-delta',
+                '.inline-code-stream-final',
+            ].join(', ')
         );
     }
 

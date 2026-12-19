@@ -1,8 +1,8 @@
 import { onScopeDispose, type Ref, ref, watch } from 'vue';
 
 export const STREAMED_TEXT_BLUR_DURATION_MS = 150;
-/** Coalesce incoming chunks to one UI snapshot per 50 ms, independent of text length. */
-export const STREAMED_TEXT_RENDER_INTERVAL_MS = 50;
+/** Fallback time span used to align a new reveal with its first rendered frame. */
+export const STREAMED_TEXT_FRAME_INTERVAL_MS = 1000 / 60;
 
 const graphemeSegmenter =
     typeof Intl.Segmenter === 'function'
@@ -47,12 +47,8 @@ export class StreamedTextBuffer {
         return this.snapshot();
     }
 
-    advance(now: number, lastPublishedAt: number): StreamedTextSnapshot {
-        if (this.streaming && this.source !== this.visibleText) {
-            if (now - lastPublishedAt >= STREAMED_TEXT_RENDER_INTERVAL_MS) {
-                this.visibleText = this.source;
-            }
-        }
+    advance(): StreamedTextSnapshot {
+        if (this.streaming) this.visibleText = this.source;
 
         return this.snapshot();
     }
@@ -75,7 +71,6 @@ interface StreamedTextClient {
     buffer: StreamedTextBuffer;
     onChange: (snapshot: StreamedTextSnapshot) => void;
     snapshot: StreamedTextSnapshot;
-    lastPublishedAt: number;
 }
 
 class PageStreamedTextScheduler {
@@ -93,7 +88,6 @@ class PageStreamedTextScheduler {
             buffer,
             onChange,
             snapshot: buffer.snapshot(),
-            lastPublishedAt: this.now(),
         };
 
         if (buffer.needsFrames()) this.active.add(client);
@@ -118,10 +112,6 @@ class PageStreamedTextScheduler {
         };
     }
 
-    private now(): number {
-        return typeof performance === 'undefined' ? Date.now() : performance.now();
-    }
-
     private requestFrame(): void {
         if (this.active.size === 0 || this.frame !== null) return;
         if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
@@ -132,17 +122,12 @@ class PageStreamedTextScheduler {
             return;
         }
 
-        this.frame = window.requestAnimationFrame((timestamp) => {
+        this.frame = window.requestAnimationFrame(() => {
             this.frame = null;
             for (const client of this.active) {
-                const snapshot = client.buffer.advance(timestamp, client.lastPublishedAt);
+                const snapshot = client.buffer.advance();
                 const needsFrames = client.buffer.needsFrames();
-                if (
-                    !needsFrames ||
-                    timestamp - client.lastPublishedAt >= STREAMED_TEXT_RENDER_INTERVAL_MS
-                ) {
-                    this.publish(client, snapshot, timestamp);
-                }
+                this.publish(client, snapshot);
                 if (needsFrames) this.active.add(client);
                 else this.active.delete(client);
             }
@@ -150,14 +135,9 @@ class PageStreamedTextScheduler {
         });
     }
 
-    private publish(
-        client: StreamedTextClient,
-        next: StreamedTextSnapshot,
-        timestamp = this.now()
-    ): void {
+    private publish(client: StreamedTextClient, next: StreamedTextSnapshot): void {
         if (client.snapshot.text === next.text && client.snapshot.settled === next.settled) return;
         client.snapshot = next;
-        client.lastPublishedAt = timestamp;
         client.onChange(next);
     }
 }

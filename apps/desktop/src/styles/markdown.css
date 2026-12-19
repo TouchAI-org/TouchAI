@@ -284,6 +284,8 @@
 }
 
 .touchai-markdown .markstream-vue {
+    --stream-update-fade-duration: var(--stream-blur-duration);
+    --stream-update-fade-ease: var(--ease-stream-reveal);
     --link-color: var(--color-link);
     --blockquote-border: var(--color-border);
     --hr-border: var(--color-border);

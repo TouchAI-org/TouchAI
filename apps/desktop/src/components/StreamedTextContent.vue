@@ -4,7 +4,7 @@
     import {
         splitStreamCharacters,
         STREAMED_TEXT_BLUR_DURATION_MS,
-        STREAMED_TEXT_RENDER_INTERVAL_MS,
+        STREAMED_TEXT_FRAME_INTERVAL_MS,
     } from '@/composables/useStreamedText';
 
     interface Props {
@@ -201,9 +201,9 @@
                     const newCount = nextCharacters.length - newStart;
                     const elapsed = Math.min(
                         previousUpdateTime === null
-                            ? STREAMED_TEXT_RENDER_INTERVAL_MS
+                            ? STREAMED_TEXT_FRAME_INTERVAL_MS
                             : updatedAt - previousUpdateTime,
-                        STREAMED_TEXT_RENDER_INTERVAL_MS
+                        STREAMED_TEXT_FRAME_INTERVAL_MS
                     );
                     const characterInterval = newCount > 0 ? elapsed / newCount : 0;
                     const batchId = newCount > 0 ? nextBatchId++ : undefined;
@@ -234,7 +234,7 @@
                 nextBatchDelays.clear();
                 if (animate) {
                     const characterInterval =
-                        STREAMED_TEXT_RENDER_INTERVAL_MS / Math.max(1, nextCharacters.length);
+                        STREAMED_TEXT_FRAME_INTERVAL_MS / Math.max(1, nextCharacters.length);
                     const batchId = nextCharacters.length > 0 ? nextBatchId++ : undefined;
                     if (batchId !== undefined) {
                         const firstBornAt =

@@ -7,7 +7,6 @@ function createStream(initialText = '', initialStreaming = true, showExistingTex
     let now = 0;
     let nextFrameId = 0;
     const frames = new Map<number, FrameRequestCallback>();
-    vi.spyOn(performance, 'now').mockImplementation(() => now);
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
         const id = ++nextFrameId;
         frames.set(id, callback);
@@ -48,7 +47,27 @@ afterEach(() => {
 });
 
 describe('user reads output at the model delivery speed', () => {
-    it('user given a large burst when the render window expires then sees all received text', () => {
+    it('user given fast output, when updates arrive on adjacent frames, then sees the latest text on every frame without queued playback', () => {
+        const stream = createStream();
+
+        try {
+            stream.source.value = 'First batch';
+            stream.frame();
+            expect(stream.display.text.value).toBe('First batch');
+
+            stream.source.value = 'First batch, second';
+            stream.frame();
+            expect(stream.display.text.value).toBe('First batch, second');
+
+            stream.source.value = 'First batch, latest';
+            stream.frame();
+            expect(stream.display.text.value).toBe('First batch, latest');
+        } finally {
+            stream.dispose();
+        }
+    });
+
+    it('user given a large output burst, when the next display frame arrives, then sees all received text', () => {
         const stream = createStream();
         const text = '中文👩‍💻 streamed output\n'.repeat(500);
         try {
@@ -64,7 +83,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given continuous fast output when reading then stays within one render window of the source', () => {
+    it('user given continuous fast output, when reading, then stays within one render window of the source', () => {
         const stream = createStream();
         const snapshots: string[] = [];
         try {
@@ -85,7 +104,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given pending text when the model finishes then sees the full answer immediately', () => {
+    it('user given pending text, when the model finishes, then sees the full answer immediately', () => {
         vi.useFakeTimers();
         const stream = createStream();
         try {
@@ -103,7 +122,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given an open live panel when it mounts then sees output received before opening', () => {
+    it('user given an open live panel, when it mounts, then sees output received before opening', () => {
         const stream = createStream('Already received', true, true);
         try {
             expect(stream.display.text.value).toBe('Already received');
@@ -115,7 +134,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given a paused stream when a new burst arrives then sees the latest text inside the render window', () => {
+    it('user given a paused stream, when a new burst arrives, then sees the latest text inside the render window', () => {
         const stream = createStream('First');
         try {
             for (let frame = 0; frame < 60; frame += 1) stream.frame();
@@ -127,7 +146,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given non-streaming text when it changes then sees the new text without a render delay', () => {
+    it('user given non-streaming text, when it changes, then sees the new text without a render delay', () => {
         const stream = createStream('Before', false);
         try {
             stream.source.value = 'After';
@@ -138,7 +157,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given a replaced answer when the next render arrives then sees only the replacement', () => {
+    it('user given a replaced answer, when the next display frame arrives, then sees only the replacement', () => {
         const stream = createStream('Old answer');
         try {
             stream.source.value = 'Discarded pending text';
@@ -150,7 +169,7 @@ describe('user reads output at the model delivery speed', () => {
         }
     });
 
-    it('user given text when the render window reaches its limit then sees it without waiting for another chunk', () => {
+    it('user given text, when the next display frame arrives, then sees it without waiting for another chunk', () => {
         const stream = createStream();
         try {
             stream.source.value = 'Latest';

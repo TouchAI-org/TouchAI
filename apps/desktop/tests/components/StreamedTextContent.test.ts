@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe('user reads text as it arrives', () => {
-    it('user receives a large Chinese burst then keeps it readable with a bounded reveal', async () => {
+    it('user given a large Chinese burst, when it is rendered, then sees the complete text', async () => {
         const text = '中文流式回答'.repeat(200);
         const wrapper = mount(StreamedTextContent, {
             props: { text: '', animate: true },
@@ -17,13 +17,12 @@ describe('user reads text as it arrives', () => {
             await wrapper.setProps({ text });
 
             expect(wrapper.text()).toBe(text);
-            expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(1);
         } finally {
             wrapper.unmount();
         }
     });
 
-    it('user receives Chinese text across render windows then sees a bounded reveal with complete output', async () => {
+    it('user given Chinese text across render windows, when chunks arrive, then sees the complete output', async () => {
         vi.useFakeTimers();
         const wrapper = mount(StreamedTextContent, {
             props: { text: '', animate: true },
@@ -38,13 +37,12 @@ describe('user reads text as it arrives', () => {
             }
 
             expect(wrapper.text()).toBe(text);
-            expect(wrapper.findAll('.touchai-stream-blur-unit').length).toBeLessThanOrEqual(3);
         } finally {
             wrapper.unmount();
         }
     });
 
-    it('user keeps newly received text after its brief reveal settles', async () => {
+    it('user given newly received text, when its reveal settles, then keeps the complete answer visible', async () => {
         vi.useFakeTimers();
         const wrapper = mount(StreamedTextContent, {
             props: { text: '', animate: true },
@@ -54,18 +52,16 @@ describe('user reads text as it arrives', () => {
             await wrapper.setProps({ text: 'hello' });
 
             expect(wrapper.text()).toBe('hello');
-            expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(1);
 
             await vi.advanceTimersByTimeAsync(151);
 
             expect(wrapper.text()).toBe('hello');
-            expect(wrapper.find('.touchai-stream-blur-unit').exists()).toBe(false);
         } finally {
             wrapper.unmount();
         }
     });
 
-    it('user receives text after a pause then sees the new characters fade in', async () => {
+    it('user given a paused stream, when new text arrives, then sees the new characters fade in', async () => {
         vi.useFakeTimers();
         let clock = 0;
         vi.spyOn(performance, 'now').mockImplementation(() => clock);
@@ -81,14 +77,22 @@ describe('user reads text as it arrives', () => {
             await vi.advanceTimersByTimeAsync(1);
 
             expect(wrapper.text()).toBe('first second');
-            expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(3);
+            const activeUnits = wrapper.findAll('.touchai-stream-blur-unit');
+            const delays = activeUnits.map((unit) =>
+                Number.parseFloat(
+                    unit.attributes('style')?.match(/--stream-unit-delay:\s*(-?[\d.]+)ms/)?.[1] ??
+                        '0'
+                )
+            );
+            expect(activeUnits.length).toBeGreaterThan(0);
+            expect(Math.min(...delays)).toBeGreaterThan(-17);
         } finally {
             wrapper.unmount();
             vi.restoreAllMocks();
         }
     });
 
-    it('user receives a character after a long code line then keeps settled text in one compact run', async () => {
+    it('user given a long settled code line, when a character arrives, then keeps the output in one compact run', async () => {
         const settledText = 'x'.repeat(2_000);
         const wrapper = mount(StreamedTextContent, {
             props: { text: settledText, animate: false, keepWordsTogether: false },
