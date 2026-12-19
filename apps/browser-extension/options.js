@@ -69,8 +69,13 @@ function labelledCheck(text) {
     const td = document.createElement('td');
     const input = document.createElement('input');
     input.type = 'checkbox';
+    input.className = 'site-checkbox';
     const label = document.createElement('label');
-    label.append(input, document.createTextNode(text));
+    label.className = 'checkbox-label';
+    const labelText = document.createElement('span');
+    labelText.className = 'checkbox-text';
+    labelText.textContent = text;
+    label.append(input, labelText);
     td.append(label);
     return { td, input };
 }
@@ -113,11 +118,25 @@ function render() {
     retry.textContent = '重试' + missing.join('和');
     pair.disabled = pairing;
     pairStatus.textContent = paired === true ? '已连接' : paired === false ? '未连接' : '未检查';
+    pairStatus.className =
+        'connection-status ' +
+        (paired === true
+            ? 'connection-online'
+            : paired === false
+              ? 'connection-offline'
+              : 'connection-unknown');
     websiteAccess.disabled = requestingWebsiteAccess || allWebsiteAccess === true;
     websiteAccess.hidden = allWebsiteAccess === true;
     websiteAccess.textContent = requestingWebsiteAccess ? '正在授权' : '允许所有网站';
     accessStatus.textContent =
         allWebsiteAccess === null ? '未知' : allWebsiteAccess ? '已授权' : '未授权';
+    accessStatus.className =
+        'status-pill ' +
+        (allWebsiteAccess === null
+            ? 'status-unknown'
+            : allWebsiteAccess
+              ? 'status-granted'
+              : 'status-pending');
     saveCurrent.disabled = savingPage;
     for (const site of KNOWLEDGE_SITES) {
         const row = rows.get(site);
