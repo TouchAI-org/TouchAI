@@ -60,13 +60,12 @@ const worries = { read: '', save: '', grant: '' };
 let latest = '';
 
 function cell(text) {
-    const node = document.createElement('td');
+    const node = document.createElement('span');
     node.textContent = text;
     return node;
 }
 
-function labelledCheck(text) {
-    const td = document.createElement('td');
+function labelledCheck(siteName) {
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.className = 'site-checkbox';
@@ -74,23 +73,32 @@ function labelledCheck(text) {
     label.className = 'checkbox-label';
     const labelText = document.createElement('span');
     labelText.className = 'checkbox-text';
-    labelText.textContent = text;
+    labelText.textContent = `排除 ${siteName}`;
     label.append(input, labelText);
-    td.append(label);
-    return { td, input };
+    const wrapper = document.createElement('span');
+    wrapper.className = 'site-exclusion';
+    wrapper.append(label);
+    return { wrapper, input };
 }
 
 function buildRows() {
     body.textContent = '';
     for (const site of KNOWLEDGE_SITES) {
-        const exclude = labelledCheck('排除');
+        const siteName = SITE_LABELS[site] ?? site;
+        const name = cell(siteName);
+        name.className = 'site-name';
+        const exclude = labelledCheck(siteName);
         const authState = document.createElement('span');
-        const auth = document.createElement('td');
+        const auth = document.createElement('span');
+        auth.className = 'site-state';
         auth.append(authState);
-        const row = document.createElement('tr');
-        row.append(cell(SITE_LABELS[site] ?? site), auth, exclude.td, cell(''));
+        const link = cell('');
+        link.className = 'site-link';
+        const row = document.createElement('li');
+        row.className = 'site-row';
+        row.append(name, auth, exclude.wrapper, link);
         exclude.input.addEventListener('change', () => void applyExclusions());
-        rows.set(site, { auth: authState, exclude: exclude.input, link: row.children[3] });
+        rows.set(site, { auth: authState, exclude: exclude.input, link: link });
         body.append(row);
     }
 }
@@ -144,7 +152,7 @@ function render() {
         const granted = authorized?.has(site) === true;
         const unknown = authorized === null;
         row.auth.textContent = unknown ? '未知' : granted ? '已授权' : '未授权';
-        row.auth.className = unknown ? 'unknown' : granted ? 'granted' : 'pending';
+        row.auth.className = (unknown ? 'unknown' : granted ? 'granted' : 'pending') + ' site-auth';
         row.exclude.disabled = !readable;
         row.exclude.indeterminate = !readable;
         row.exclude.checked = readable && config.excludedSites.includes(site);
