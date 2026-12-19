@@ -14,24 +14,21 @@
                     <img src="icons/32x32.png" width="24" height="24" alt="" />
                     <span>TouchAI</span>
                 </div>
-                <span class="topbar-label">收藏</span>
             </header>
 
-            <section class="save-panel" aria-labelledby="save-title">
-                <div class="save-panel-heading">
-                    <span id="save-title" class="eyebrow">当前页面</span>
-                    <span class="save-panel-hint">手动保存</span>
-                </div>
-                <button id="save-current" class="save-current" type="button">保存当前网页</button>
+            <section class="save-panel" aria-label="当前页面">
+                <button id="save-current" class="save-current" type="button">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M5 3.75h10a1 1 0 0 1 1 1v11.5l-6-3.5-6 3.5V4.75a1 1 0 0 1 1-1Z" />
+                    </svg>
+                    <span>保存当前网页</span>
+                </button>
             </section>
             <span id="save-status" class="visually-hidden" role="status" aria-live="polite"></span>
 
             <section class="linkage" aria-labelledby="linkage-title">
                 <div class="panel-heading">
-                    <div>
-                        <h1 id="linkage-title">收藏联动</h1>
-                        <span class="panel-note">手动收藏后联动入库</span>
-                    </div>
+                    <h1 id="linkage-title">收藏联动</h1>
                     <label class="switch">
                         <span class="switch-label">启用</span>
                         <input id="enabled" type="checkbox" />
@@ -39,19 +36,17 @@
                     </label>
                 </div>
                 <div class="connection-row">
-                    <div class="connection-meta">
-                        <span class="connection-dot" aria-hidden="true"></span>
-                        <div>
-                            <span class="connection-title">本地连接</span>
-                            <span
-                                id="pair-status"
-                                class="connection-status"
-                                role="status"
-                                aria-live="polite"
-                            >
-                                未检查
-                            </span>
-                        </div>
+                    <span class="connection-dot" aria-hidden="true"></span>
+                    <div class="connection-copy">
+                        <span class="connection-title">TouchAI</span>
+                        <span
+                            id="pair-status"
+                            class="connection-status"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            未检查
+                        </span>
                     </div>
                     <button id="pair" class="button button-secondary" type="button">
                         检查连接
@@ -60,11 +55,8 @@
             </section>
 
             <section class="website-access" aria-labelledby="website-access-title">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="website-access-title">站点访问</h2>
-                        <span class="panel-note">手动收藏时读取页面</span>
-                    </div>
+                <div class="site-heading">
+                    <h2 id="website-access-title">站点访问</h2>
                     <span
                         id="access-status"
                         class="status-pill status-unknown"
@@ -73,31 +65,22 @@
                     >
                         未知
                     </span>
-                </div>
-                <div class="access-summary">
                     <button id="request-all-websites" class="button button-secondary" type="button">
                         允许所有网站
                     </button>
                 </div>
 
-                <div class="site-table-wrap">
-                    <table class="site-table" aria-label="支持平台">
-                        <thead>
-                            <tr>
-                                <th scope="col">站点</th>
-                                <th scope="col">访问</th>
-                                <th scope="col">排除</th>
-                                <th scope="col">联动</th>
-                            </tr>
-                        </thead>
-                        <tbody id="sites"></tbody>
-                    </table>
+                <div class="site-columns" aria-hidden="true">
+                    <span>站点</span>
+                    <span>授权</span>
+                    <span>排除</span>
+                    <span>联动</span>
                 </div>
+                <ul id="sites" class="site-list" aria-label="支持平台"></ul>
             </section>
 
             <footer class="boundary">
-                <span class="boundary-mark" aria-hidden="true"></span>
-                <p>当前不会自动录入站内收藏。手动点击收藏且确认成功后，才录入当前对象。</p>
+                <p>仅在你手动收藏且站点确认成功后，才录入当前对象。</p>
             </footer>
             <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
             <button id="retry" class="button button-secondary retry" type="button" hidden>
