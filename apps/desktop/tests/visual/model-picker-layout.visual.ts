@@ -7,6 +7,24 @@ async function expectControlIcon(icon: Locator, color: string, filled: boolean) 
     await expect(path).toHaveCSS(filled ? 'fill' : 'stroke', color);
 }
 
+async function expectKeyboardHintSpacing(picker: Locator) {
+    const keyboardHints = picker.locator('[data-keyboard-hints]');
+    const keyboardHintRows = keyboardHints.locator('[data-keyboard-hint-row]');
+    await expect(keyboardHintRows).toHaveCount(2);
+
+    const footer = (await keyboardHints.boundingBox())!;
+    const firstHintRow = (await keyboardHintRows.first().boundingBox())!;
+    const lastHintRow = (await keyboardHintRows.last().boundingBox())!;
+    const rightFooterInset = footer.x + footer.width - firstHintRow.x - firstHintRow.width;
+    const bottomFooterInset = footer.y + footer.height - lastHintRow.y - lastHintRow.height;
+
+    expect(firstHintRow.x - footer.x).toBeGreaterThanOrEqual(16);
+    expect(rightFooterInset).toBeGreaterThanOrEqual(16);
+    expect(firstHintRow.y - footer.y).toBeGreaterThanOrEqual(8);
+    expect(bottomFooterInset).toBeGreaterThanOrEqual(8);
+    expect(lastHintRow.y - firstHintRow.y - firstHintRow.height).toBeGreaterThanOrEqual(8);
+}
+
 for (const { theme, color } of [
     { theme: 'light', color: 'rgb(247, 247, 244)' },
     { theme: 'dark', color: 'rgb(47, 46, 41)' },
@@ -300,6 +318,20 @@ for (const theme of ['light', 'dark']) {
 }
 
 for (const width of [420, 750]) {
+    test(`user given a ${width}px model picker when opening it then sees balanced keyboard hint spacing`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 640 });
+        await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+        const picker = page.locator('[data-model-dropdown-popover]');
+        await expect(picker).toBeVisible({ timeout: 30_000 });
+        await page.evaluate(() => document.fonts.ready);
+        await expectKeyboardHintSpacing(picker);
+        await expect(picker).toHaveScreenshot(`model-picker-layout-${width}.png`);
+    });
+}
+
+for (const width of [420, 750]) {
     test(`user given a ${width}px light window when opening the model picker then sees the provider rail, model list, and effort slider`, async ({
         page,
     }) => {
@@ -319,8 +351,10 @@ for (const width of [420, 750]) {
         const row = picker.locator('[data-model-id="1"]');
         const bounds = (await row.boundingBox())!;
         const last = (await picker.locator('[data-model-id]').last().boundingBox())!;
-        expect(popup.y + popup.height - last.y - last.height).toBeGreaterThanOrEqual(6);
-        expect(popup.y + popup.height - last.y - last.height).toBeLessThanOrEqual(18);
+        const keyboardHints = picker.locator('[data-keyboard-hints]');
+        const footer = (await keyboardHints.boundingBox())!;
+        await expectKeyboardHintSpacing(picker);
+        expect(footer.y).toBeGreaterThanOrEqual(last.y + last.height);
         expect(bounds.height).toBe(40);
         expect(bounds.width).toBe(popup.width - 82);
         const provider = (await picker.getByRole('button', { name: 'Anthropic' }).boundingBox())!;
