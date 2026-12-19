@@ -1,0 +1,29 @@
+{
+    "manifest_version": 3,
+    "name": "TouchAI",
+    "version": "0.1.0",
+    "description": "把当前网页对象保存到本机 TouchAI 知识库。",
+    "icons": {
+        "32": "icons/32x32.png",
+        "128": "icons/128x128.png"
+    },
+    "permissions": ["activeTab", "scripting", "storage", "contextMenus", "nativeMessaging"],
+    "background": {
+        "service_worker": "background.js",
+        "type": "module"
+    },
+    "action": {
+        "default_popup": "options.html",
+        "default_icon": {
+            "32": "icons/32x32.png",
+            "128": "icons/128x128.png"
+        },
+        "default_title": "TouchAI 知识库"
+    },
+    "options_ui": {
+        "page": "options.html",
+        "open_in_tab": false
+    },
+    "optional_host_permissions": ["http://*/*", "https://*/*"],
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4vK/sMFb9s5q1JFJDPwj89wQHY8+lPZyqwR+fLiRxTEXKPguBXDdzKcndGVxXOLYnaJAMzUbmvBMAzg7YZugNB537xo038zjzC5dhTkTynjMIRNeUozNeUBV8jb9bYy+HP0/94mqeVtNyrvpHGqP7V9KmaKeMU2L7nIpBenK7Hc7KMd8VBqqLvp2XJaFuNkPAffKTuUkNoswWVsJPmDxg/wZbf4spkwbs1NPix6NpMpva0gAdJIuXPe9j8tg+9Xogk00XU0YzM2s3FNrTMOYPKl7PpBrXVQtWBVVgKEAy8dMdYibN1jhULzNWMjBtOhcnPdMTIBwgJ3Up30PeM2ISwIDAQAB"
+}

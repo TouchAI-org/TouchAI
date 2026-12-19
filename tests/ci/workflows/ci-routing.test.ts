@@ -9,9 +9,11 @@ const afterSha = 'b'.repeat(40);
 const ciFallback = {
     docs_only: 'false',
     desktop_changed: 'true',
+    native_host_changed: 'true',
     site_changed: 'true',
     release_notes_changed: 'true',
     rust_changed: 'true',
+    native_host_changed: 'true',
 };
 const e2eFallback = {
     docs_only: 'false',
@@ -116,8 +118,10 @@ describe('user changes prose under the existing allowlist', () => {
             expect((await runClassifier('ci.yml', options)).outputs).toEqual({
                 docs_only: 'true',
                 desktop_changed: 'false',
+                native_host_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
@@ -143,8 +147,10 @@ describe('user changes prose under the existing allowlist', () => {
         expect((await runClassifier('ci.yml', pushOptions(files))).outputs).toEqual({
             docs_only: 'true',
             desktop_changed: 'false',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            native_host_changed: 'false',
             rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pushOptions(files))).outputs).toEqual({
@@ -169,8 +175,10 @@ describe('user changes prose under the existing allowlist', () => {
         expect((await runClassifier('ci.yml', pullRequestOptions(files))).outputs).toEqual({
             docs_only: 'false',
             desktop_changed: 'true',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            native_host_changed: 'false',
             rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pullRequestOptions(files))).outputs).toEqual({
@@ -197,6 +205,7 @@ describe('user changes prose under the existing allowlist', () => {
             rust_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            native_host_changed: 'false',
         });
     });
 
@@ -206,8 +215,10 @@ describe('user changes prose under the existing allowlist', () => {
         expect((await runClassifier('ci.yml', pullRequestOptions(files))).outputs).toEqual({
             docs_only: 'false',
             desktop_changed: 'false',
+            native_host_changed: 'false',
             site_changed: 'true',
             release_notes_changed: 'false',
+            native_host_changed: 'false',
             rust_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', pullRequestOptions(files))).outputs).toEqual({
@@ -244,8 +255,10 @@ describe('user renames files across documentation and build inputs', () => {
             expect((await runClassifier('ci.yml', options)).outputs).toEqual({
                 docs_only: 'false',
                 desktop_changed: 'true',
+                native_host_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'true',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
@@ -281,8 +294,10 @@ describe('user renames files across documentation and build inputs', () => {
             expect((await runClassifier('ci.yml', options)).outputs).toEqual({
                 docs_only: 'false',
                 desktop_changed: 'true',
+                native_host_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
@@ -318,8 +333,10 @@ describe('user renames files across documentation and build inputs', () => {
             expect((await runClassifier('ci.yml', options)).outputs).toEqual({
                 docs_only: 'false',
                 desktop_changed: 'false',
+                native_host_changed: 'false',
                 site_changed: 'true',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
@@ -338,6 +355,15 @@ describe('user renames files across documentation and build inputs', () => {
 });
 
 describe('user changes shared workspace and workflow inputs', () => {
+    it.each([
+        { path: 'apps/desktop/native-host/src/main.rs', label: 'native messaging host source' },
+        { path: 'apps/desktop/native-host/Cargo.lock', label: 'native messaging host lockfile' },
+        { path: '.github/workflows/ci.yml', label: 'CI workflow' },
+    ])('user sees standalone native host validation when the $label changes', async ({ path }) => {
+        const options = pullRequestOptions([{ status: 'modified', filename: path }]);
+        expect((await runClassifier('ci.yml', options)).outputs.native_host_changed).toBe('true');
+    });
+
     const sharedFrontendCases = [
         { path: 'packages/ui/src/index.ts', label: 'shared UI package' },
         { path: 'package.json', label: 'root package configuration' },
@@ -353,8 +379,10 @@ describe('user changes shared workspace and workflow inputs', () => {
             expect((await runClassifier('ci.yml', options)).outputs).toEqual({
                 docs_only: 'false',
                 desktop_changed: 'true',
+                native_host_changed: 'false',
                 site_changed: 'true',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'false',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
@@ -387,8 +415,10 @@ describe('user changes shared workspace and workflow inputs', () => {
             expect((await runClassifier('ci.yml', options)).outputs).toEqual({
                 docs_only: 'false',
                 desktop_changed: 'true',
+                native_host_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'true',
             });
             expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
@@ -404,6 +434,29 @@ describe('user changes shared workspace and workflow inputs', () => {
             });
         }
     );
+
+    it.each([
+        {
+            path: 'apps/desktop/native-host/src/main.rs',
+            label: 'native messaging host source',
+        },
+        {
+            path: 'apps/desktop/native-host/Cargo.lock',
+            label: 'native messaging host lockfile',
+        },
+    ])('user sees the native-host CI gate run when the $label changes', async ({ path }) => {
+        const { outputs } = await runClassifier(
+            'ci.yml',
+            pullRequestOptions([{ status: 'modified', filename: path }])
+        );
+
+        expect(outputs).toMatchObject({
+            docs_only: 'false',
+            desktop_changed: 'true',
+            rust_changed: 'false',
+            native_host_changed: 'true',
+        });
+    });
 
     it('user sees a Storybook font helper change run the component visual tests', async () => {
         const options = pullRequestOptions([
@@ -639,8 +692,10 @@ describe('user relies on complete GitHub file inventories', () => {
         expect(result.outputs).toEqual({
             docs_only: 'true',
             desktop_changed: 'false',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            native_host_changed: 'false',
             rust_changed: 'false',
         });
         // No live pull request listing: only the immutable pair from the event.
@@ -682,8 +737,10 @@ describe('user relies on complete GitHub file inventories', () => {
             outputs: {
                 docs_only: 'true',
                 desktop_changed: 'false',
+                native_host_changed: 'false',
                 site_changed: 'false',
                 release_notes_changed: 'false',
+                native_host_changed: 'false',
                 rust_changed: 'false',
             },
         },
@@ -737,8 +794,10 @@ describe('user relies on complete GitHub file inventories', () => {
         expect((await runClassifier('ci.yml', options)).outputs).toEqual({
             docs_only: 'true',
             desktop_changed: 'false',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'false',
+            native_host_changed: 'false',
             rust_changed: 'false',
         });
         expect((await runClassifier('security.yml', options)).outputs).toEqual({
@@ -785,8 +844,10 @@ describe('user relies on complete GitHub file inventories', () => {
                     ? {
                           docs_only: 'true',
                           desktop_changed: 'false',
+                          native_host_changed: 'false',
                           site_changed: 'false',
                           release_notes_changed: 'false',
+                          native_host_changed: 'false',
                           rust_changed: 'false',
                       }
                     : filename === 'e2e-smoke.yml'
@@ -815,9 +876,11 @@ describe('user changes release notes without runtime code', () => {
         expect((await runClassifier('ci.yml', options)).outputs).toEqual({
             docs_only: 'true',
             desktop_changed: 'false',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
             rust_changed: 'false',
+            native_host_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
             docs_only: 'true',
@@ -841,9 +904,11 @@ describe('user changes release notes without runtime code', () => {
         expect((await runClassifier('ci.yml', options)).outputs).toEqual({
             docs_only: 'false',
             desktop_changed: 'true',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
             rust_changed: 'false',
+            native_host_changed: 'false',
         });
         expect((await runClassifier('e2e-smoke.yml', options)).outputs).toEqual({
             docs_only: 'false',
@@ -867,9 +932,11 @@ describe('user changes release notes without runtime code', () => {
         expect(ci.outputs).toEqual({
             docs_only: 'true',
             desktop_changed: 'false',
+            native_host_changed: 'false',
             site_changed: 'false',
             release_notes_changed: 'true',
             rust_changed: 'false',
+            native_host_changed: 'false',
         });
         expect(e2e.outputs).toEqual({
             docs_only: 'true',

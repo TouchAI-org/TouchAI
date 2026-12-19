@@ -16,7 +16,7 @@ description: Runs tooling/ci/classify.mjs against the pull request, push or merg
 
 inputs:
     domains:
-        description: Comma-separated outputs to produce (docs, desktop-ci, desktop-e2e, rust, site, release-notes, ui).
+        description: Comma-separated outputs to produce (docs, desktop-ci, desktop-e2e, rust, native-host, site, release-notes, ui).
         required: true
     events:
         description: Comma-separated events worth classifying. Any other event is treated as "assume everything changed".
@@ -33,6 +33,9 @@ outputs:
     rust_changed:
         description: Rust has to compile again.
         value: ${{ steps.classify.outputs.rust_changed }}
+    native_host_changed:
+        description: The separately compiled native messaging host changed.
+        value: ${{ steps.classify.outputs.native_host_changed }}
     site_changed:
         description: The marketing site build is affected.
         value: ${{ steps.classify.outputs.site_changed }}

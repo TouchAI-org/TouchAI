@@ -32,6 +32,7 @@ const leaves = {
     computerUse: 'Computer control',
     conversations: 'Conversations',
     searchHistory: 'Search history',
+    knowledge: 'Knowledge base',
 };
 
 async function click(testId) {

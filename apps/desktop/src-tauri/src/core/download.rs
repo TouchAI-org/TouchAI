@@ -21,7 +21,7 @@ const MAX_ATTEMPTS: usize = 2;
 const MIN_TRANSFER_BYTES_PER_SECOND: u64 = 128 * 1024;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// Timeouts for a transfer.
 #[derive(Debug, Clone, Copy)]
@@ -50,6 +50,7 @@ pub enum DownloadError {
     InvalidUrl(String),
     InvalidRequest(String),
     Http(reqwest::Error),
+    ResponseBody(std::io::Error),
     Io(std::io::Error),
     Status(StatusCode),
     InvalidRange(String),
@@ -65,6 +66,9 @@ impl fmt::Display for DownloadError {
             Self::InvalidUrl(error) => write!(formatter, "invalid download URL: {error}"),
             Self::InvalidRequest(error) => write!(formatter, "{error}"),
             Self::Http(error) => write!(formatter, "download request failed: {error}"),
+            Self::ResponseBody(error) => {
+                write!(formatter, "download response body read failed: {error}")
+            }
             Self::Io(error) => write!(formatter, "download file operation failed: {error}"),
             Self::Status(status) => write!(formatter, "unexpected download response: {status}"),
             Self::InvalidRange(value) => write!(formatter, "invalid Content-Range: {value}"),
@@ -224,7 +228,9 @@ pub fn download_to_path(
         let mut buffer = [0_u8; BUFFER_SIZE];
         report_progress(&mut progress, downloaded);
         loop {
-            let count = response.read(&mut buffer)?;
+            let count = response
+                .read(&mut buffer)
+                .map_err(DownloadError::ResponseBody)?;
             if count == 0 {
                 break;
             }

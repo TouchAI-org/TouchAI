@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Copyright (c) 2026. 千诚. Licensed under GPL v3 -->
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>TouchAI</title>
+        <link rel="stylesheet" href="options.css" />
+    </head>
+    <body>
+        <main class="popup">
+            <header class="topbar">
+                <div class="brand">
+                    <img src="icons/32x32.png" width="24" height="24" alt="" />
+                    <span>TouchAI</span>
+                </div>
+            </header>
+
+            <section class="save-panel" aria-label="当前页面">
+                <button id="save-current" class="save-current" type="button">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M5 3.75h10a1 1 0 0 1 1 1v11.5l-6-3.5-6 3.5V4.75a1 1 0 0 1 1-1Z" />
+                    </svg>
+                    <span>保存当前网页</span>
+                </button>
+            </section>
+            <span id="save-status" class="visually-hidden" role="status" aria-live="polite"></span>
+
+            <section class="linkage" aria-labelledby="linkage-title">
+                <div class="panel-heading">
+                    <h1 id="linkage-title">收藏联动</h1>
+                    <label class="switch">
+                        <span class="switch-label">启用</span>
+                        <input id="enabled" type="checkbox" />
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                </div>
+                <div class="connection-row">
+                    <span class="connection-dot" aria-hidden="true"></span>
+                    <div class="connection-copy">
+                        <span class="connection-title">TouchAI</span>
+                        <span
+                            id="pair-status"
+                            class="connection-status"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            未检查
+                        </span>
+                    </div>
+                    <button id="pair" class="button button-secondary" type="button">
+                        检查连接
+                    </button>
+                </div>
+            </section>
+
+            <section class="website-access" aria-labelledby="website-access-title">
+                <div class="site-heading">
+                    <h2 id="website-access-title">站点访问</h2>
+                    <span
+                        id="access-status"
+                        class="status-pill status-unknown"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        未知
+                    </span>
+                    <button id="request-all-websites" class="button button-secondary" type="button">
+                        允许所有网站
+                    </button>
+                </div>
+
+                <div class="site-columns" aria-hidden="true">
+                    <span>站点</span>
+                    <span>授权</span>
+                    <span>排除</span>
+                    <span>联动</span>
+                </div>
+                <ul id="sites" class="site-list" aria-label="支持平台"></ul>
+            </section>
+
+            <footer class="boundary">
+                <p>仅在你手动收藏且站点确认成功后，才录入当前对象。</p>
+            </footer>
+            <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+            <button id="retry" class="button button-secondary retry" type="button" hidden>
+                重试
+            </button>
+        </main>
+        <script src="options.js" type="module"></script>
+    </body>
+</html>
