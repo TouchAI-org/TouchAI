@@ -317,10 +317,7 @@
     }));
     const markdownRenderKey = computed(() => `${markdownParseInput.value.locale}:${props.variant}`);
     const preparsedMarkdown = computed(
-        () =>
-            privacyMarkdown.value.hasAnnotations ||
-            props.parseCoalesceMs <= 0 ||
-            markdownStreamActive.value
+        () => privacyMarkdown.value.hasAnnotations || props.parseCoalesceMs <= 0
     );
 
     // 外层滚动 owner 由会话面板 provide；只有存在时才启用 markstream 的虚拟适配，
