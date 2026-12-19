@@ -304,7 +304,7 @@ test('user given a long streamed URL when it appears then sees wrapping during t
                 const pauseFirstAnimatedUnit = () => {
                     const unit = Array.from(
                         element.querySelectorAll<HTMLElement>('.touchai-stream-blur-unit')
-                    ).find((candidate) => candidate.textContent === 'h');
+                    ).find((candidate) => candidate.textContent?.includes('https://example.test/'));
                     const animation = unit
                         ?.getAnimations()
                         .find(

@@ -15,16 +15,20 @@
 
     const props = withDefaults(defineProps<Props>(), { keepWordsTogether: true });
     const birthTimes = ref(new Map<number, number>());
+    const batchIds = ref(new Map<number, number>());
+    const batchDelays = ref(new Map<number, string>());
     const characters = ref<string[]>([]);
     const characterOffsets = ref<number[]>([0]);
     let previousText: string | undefined;
     let previousUpdateTime: number | null = null;
+    let nextBatchId = 0;
     let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
 
     interface CharacterSegment {
         key: string;
         text: string;
         active: boolean;
+        batchId?: number;
         animationDelay?: string;
     }
 
@@ -43,7 +47,7 @@
     const segments = computed<DisplayGroup[]>(() => {
         const currentCharacters = characters.value;
         const activeIndexes = birthTimes.value;
-        const renderTime = now();
+        const activeBatchIds = batchIds.value;
         if (currentCharacters.length === 0) return [];
 
         let start = currentCharacters.length;
@@ -77,19 +81,22 @@
             const appendCharacter = (characterIndex: number) => {
                 const character = currentCharacters[characterIndex] ?? '';
                 const active = activeIndexes.has(characterIndex);
-                const bornAt = activeIndexes.get(characterIndex);
+                const batchId = activeBatchIds.get(characterIndex);
                 const previous = group.segments[group.segments.length - 1];
-                if (!active && previous && !previous.active) {
+                if (
+                    previous &&
+                    previous.active === active &&
+                    (!active || previous.batchId === batchId)
+                ) {
                     previous.text += character;
                 } else {
                     group.segments.push({
-                        key: `character-${characterIndex}`,
+                        key: `${active ? `batch-${batchId}` : 'character'}-${characterIndex}`,
                         text: character,
                         active,
+                        batchId,
                         animationDelay:
-                            active && bornAt !== undefined
-                                ? `${Math.min(0, bornAt - renderTime)}ms`
-                                : undefined,
+                            batchId === undefined ? undefined : batchDelays.value.get(batchId),
                     });
                 }
             };
@@ -97,9 +104,9 @@
             appendCharacter(index);
             index += 1;
             while (
-                group.nowrap &&
                 index < currentCharacters.length &&
-                isWordCharacter(currentCharacters[index] ?? ' ')
+                (!props.keepWordsTogether ||
+                    isWordCharacter(currentCharacters[index] ?? ' ') === group.nowrap)
             ) {
                 appendCharacter(index);
                 index += 1;
@@ -130,8 +137,22 @@
             () => {
                 cleanupTimer = null;
                 const threshold = now() - STREAMED_TEXT_BLUR_DURATION_MS;
-                birthTimes.value = new Map(
+                const retained = new Map(
                     Array.from(birthTimes.value).filter(([, bornAt]) => bornAt > threshold)
+                );
+                const retainedIndexes = new Set(retained.keys());
+                const retainedBatchIds = new Set<number>();
+                for (const [index, batchId] of batchIds.value) {
+                    if (retainedIndexes.has(index)) retainedBatchIds.add(batchId);
+                }
+                birthTimes.value = retained;
+                batchIds.value = new Map(
+                    Array.from(batchIds.value).filter(([index]) => retainedIndexes.has(index))
+                );
+                batchDelays.value = new Map(
+                    Array.from(batchDelays.value).filter(([batchId]) =>
+                        retainedBatchIds.has(batchId)
+                    )
                 );
                 scheduleCleanup();
             },
@@ -144,15 +165,29 @@
         ([nextText, animate]) => {
             const previous = previousText ?? '';
             const nextBirthTimes = new Map(birthTimes.value);
+            const nextBatchIds = new Map(batchIds.value);
+            const nextBatchDelays = new Map(batchDelays.value);
             const updatedAt = now();
             const previousCount = characters.value.length;
             let nextCharacters = characters.value;
 
+            if (!animate) {
+                nextBirthTimes.clear();
+                nextBatchIds.clear();
+                nextBatchDelays.clear();
+            }
+
             if (nextText.startsWith(previous)) {
                 const suffix = nextText.slice(previous.length);
+                let newStart = previousCount;
                 if (suffix.length > 0) {
                     const previousLastCharacter = nextCharacters.pop() ?? '';
                     if (previousLastCharacter) characterOffsets.value.pop();
+                    if (previousLastCharacter) {
+                        newStart = previousCount - 1;
+                        nextBirthTimes.delete(newStart);
+                        nextBatchIds.delete(newStart);
+                    }
                     const newTail = splitStreamCharacters(previousLastCharacter + suffix);
                     for (const character of newTail) {
                         nextCharacters.push(character);
@@ -163,7 +198,7 @@
                     }
                 }
                 if (animate) {
-                    const newCount = nextCharacters.length - previousCount;
+                    const newCount = nextCharacters.length - newStart;
                     const elapsed = Math.min(
                         previousUpdateTime === null
                             ? STREAMED_TEXT_RENDER_INTERVAL_MS
@@ -171,12 +206,17 @@
                         STREAMED_TEXT_RENDER_INTERVAL_MS
                     );
                     const characterInterval = newCount > 0 ? elapsed / newCount : 0;
-                    for (let index = previousCount; index < nextCharacters.length; index += 1) {
-                        const positionInBatch = index - previousCount;
-                        nextBirthTimes.set(
-                            index,
-                            updatedAt - (newCount - positionInBatch - 1) * characterInterval
-                        );
+                    const batchId = newCount > 0 ? nextBatchId++ : undefined;
+                    if (batchId !== undefined) {
+                        const firstBornAt = updatedAt - (newCount - 1) * characterInterval;
+                        nextBatchDelays.set(batchId, `${Math.min(0, firstBornAt - updatedAt)}ms`);
+                    }
+                    for (let index = newStart; index < nextCharacters.length; index += 1) {
+                        const positionInBatch = index - newStart;
+                        const bornAt =
+                            updatedAt - (newCount - positionInBatch - 1) * characterInterval;
+                        nextBirthTimes.set(index, bornAt);
+                        if (batchId !== undefined) nextBatchIds.set(index, batchId);
                     }
                 }
             } else {
@@ -190,14 +230,23 @@
                     );
                 }
                 nextBirthTimes.clear();
+                nextBatchIds.clear();
+                nextBatchDelays.clear();
                 if (animate) {
                     const characterInterval =
                         STREAMED_TEXT_RENDER_INTERVAL_MS / Math.max(1, nextCharacters.length);
+                    const batchId = nextCharacters.length > 0 ? nextBatchId++ : undefined;
+                    if (batchId !== undefined) {
+                        const firstBornAt =
+                            updatedAt - (nextCharacters.length - 1) * characterInterval;
+                        nextBatchDelays.set(batchId, `${Math.min(0, firstBornAt - updatedAt)}ms`);
+                    }
                     nextCharacters.forEach((_, index) => {
                         nextBirthTimes.set(
                             index,
                             updatedAt - (nextCharacters.length - index - 1) * characterInterval
                         );
+                        if (batchId !== undefined) nextBatchIds.set(index, batchId);
                     });
                 }
             }
@@ -206,6 +255,8 @@
             previousText = nextText;
             previousUpdateTime = updatedAt;
             birthTimes.value = nextBirthTimes;
+            batchIds.value = nextBatchIds;
+            batchDelays.value = nextBatchDelays;
             scheduleCleanup();
         },
         { immediate: true, flush: 'sync' }

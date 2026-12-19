@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { computed } from 'vue';
 
 describe('user reads streamed Markdown text', () => {
-    it('user given a live Latin word sees independently styled letters kept together', () => {
+    it('user given a live Latin word sees it stay together during reveal', () => {
         const wrapper = mount(MarkdownPrivacyText, {
             props: { node: { type: 'text', content: 'hello', raw: 'hello' } },
             global: {
@@ -13,12 +13,12 @@ describe('user reads streamed Markdown text', () => {
             },
         });
 
-        expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(5);
+        expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(1);
         expect(wrapper.find('.touchai-stream-word').text()).toBe('hello');
         wrapper.unmount();
     });
 
-    it('user given live CJK text sees individual characters that can wrap independently', () => {
+    it('user given live CJK text sees the complete text while it can wrap naturally', () => {
         const wrapper = mount(MarkdownPrivacyText, {
             props: { node: { type: 'text', content: '你好', raw: '你好' } },
             global: {
@@ -26,7 +26,8 @@ describe('user reads streamed Markdown text', () => {
             },
         });
 
-        expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(2);
+        expect(wrapper.text()).toBe('你好');
+        expect(wrapper.findAll('.touchai-stream-blur-unit')).toHaveLength(1);
         expect(wrapper.find('.touchai-stream-word').exists()).toBe(false);
         wrapper.unmount();
     });
