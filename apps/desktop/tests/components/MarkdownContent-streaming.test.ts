@@ -14,6 +14,7 @@ vi.mock('markstream-vue', async (importOriginal) => {
                 'nodes',
                 'final',
                 'mode',
+                'customId',
                 'customMarkdownIt',
                 'renderCodeBlocksAsPre',
                 'smoothStreaming',
@@ -31,7 +32,7 @@ vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
 
 import MarkdownContent from '@components/MarkdownContent.vue';
 
-import { streamingMarkdownParser } from '@/utils/markdown/parserSetup';
+import { finishedMarkdownParser } from '@/utils/markdown/parserSetup';
 
 const mathSource =
     '用两�?`$$` 包裹：\n\n' +
@@ -252,10 +253,11 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBe('Streaming answer');
             expect(renderer.props('nodes')).toBeUndefined();
             expect(renderer.props('mode')).toBe('chat');
+            expect(renderer.props('customId')).toBe('touchai');
             const customizeParser = renderer.props('customMarkdownIt') as (
                 markdown: unknown
             ) => unknown;
-            expect(customizeParser({})).toBe(streamingMarkdownParser);
+            expect(customizeParser({})).toBe(finishedMarkdownParser);
             expect(renderer.props('smoothStreaming')).toBe(false);
             expect(renderer.props('typewriter')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
@@ -265,6 +267,23 @@ describe('MarkdownContent with the real streaming parser', () => {
             const burst = 'Streaming answer ' + 'Received text. '.repeat(100);
             await wrapper.setProps({ content: burst });
             expect(renderer.props('content')).toBe(burst);
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given an active stream, when content arrives, then renders through the incremental path', async () => {
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Streaming answer', final: false, streaming: true },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+        try {
+            expect(renderer.props('customId')).toBe('touchai-stream');
+            expect(renderer.props('customMarkdownIt')).toBeUndefined();
+            expect(renderer.props('fade')).toBe(true);
+
+            await wrapper.setProps({ content: 'Streaming answer with more text' });
+            expect(renderer.props('customMarkdownIt')).toBeUndefined();
         } finally {
             wrapper.unmount();
         }

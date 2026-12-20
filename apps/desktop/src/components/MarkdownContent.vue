@@ -14,8 +14,14 @@
         <MarkdownRender
             :key="markdownRenderKey"
             mode="chat"
-            :custom-id="privacyMarkdown.hasAnnotations ? 'touchai-privacy' : 'touchai'"
-            :custom-markdown-it="customizeMarkstreamMarkdownParser"
+            :custom-id="
+                privacyMarkdown.hasAnnotations
+                    ? 'touchai-privacy'
+                    : props.streaming
+                      ? 'touchai-stream'
+                      : 'touchai'
+            "
+            :custom-markdown-it="props.streaming ? undefined : customizeMarkstreamMarkdownParser"
             :content="preparsedMarkdown ? undefined : markdownParseInput.content"
             :nodes="preparsedMarkdown ? renderedNodes : undefined"
             :final="markdownParseInput.final"
@@ -30,7 +36,7 @@
             :batch-rendering="false"
             :smooth-streaming="false"
             :parse-coalesce-ms="props.parseCoalesceMs"
-            :fade="false"
+            :fade="markdownStreamActive"
             :code-block-props="codeBlockProps"
             :virtual-scroll="virtualScrollOptions"
         />
@@ -135,6 +141,18 @@
                 text: MarkdownPrivacyText,
                 inline_code: MarkdownPrivacyText,
             });
+            // Keep ordinary streaming text on markstream's native TextNode and
+            // InlineCodeNode paths. Custom text components disable stable-node
+            // reuse for the whole document, which turns every appended chunk
+            // into a full component tree rebuild. The stream still uses the
+            // TouchAI components for links, images, HTML, and code blocks.
+            setCustomComponents?.('touchai-stream', {
+                html_inline: MarkdownSafeHtml,
+                html_block: MarkdownSafeHtml,
+                image: MarkdownRemoteImage,
+                link: WebSearchCitationLink,
+                code_block: MarkdownCodeBlock,
+            });
             setCustomComponents?.('touchai-privacy', {
                 html_inline: MarkdownSafeHtml,
                 html_block: MarkdownSafeHtml,
@@ -155,7 +173,7 @@
      */
     function customizeMarkstreamMarkdownParser(): MarkdownIt {
         ensureMarkdownConfigured();
-        return streamingMarkdownParser;
+        return finishedMarkdownParser;
     }
 
     function getTouchAiMarkdownParser(final = false): MarkdownIt {
@@ -215,6 +233,7 @@
     });
 
     configureMarkstreamLabels(getLocale());
+    ensureMarkdownConfigured();
     watch(locale, (nextLocale) => {
         configureMarkstreamLabels(nextLocale);
     });

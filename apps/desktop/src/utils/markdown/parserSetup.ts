@@ -9,13 +9,7 @@
  */
 
 import { full as markdownItEmoji } from 'markdown-it-emoji';
-import {
-    enableKatex,
-    enableMermaid,
-    getMarkdown,
-    type MarkdownIt,
-    registerMarkdownPlugin,
-} from 'markstream-vue';
+import { enableKatex, enableMermaid, getMarkdown, type MarkdownIt } from 'markstream-vue';
 
 /** 流式内容用的解析器（增量缓存）。 */
 export const streamingMarkdownParser = getMarkdown('touchai-markdown-stream', {
@@ -48,8 +42,10 @@ export function applyMarkdownBasePlugins(): void {
     }
 
     basePluginsApplied = true;
-    registerMarkdownPlugin(markdownEmojiPlugin);
-    streamingMarkdownParser.use(markdownEmojiPlugin);
+    // Keep the streaming parser free of MarkdownIt extensions. markstream uses
+    // that untouched parser as the signal that its incremental tokenizer and
+    // tail cache are safe to reuse. The final parser can add emoji after the
+    // answer settles, when a full parse is expected anyway.
     finishedMarkdownParser.use(markdownEmojiPlugin);
     enableKatex(() => import('katex'));
     enableMermaid(() => import('mermaid'));
