@@ -10,19 +10,55 @@ async function expectControlIcon(icon: Locator, color: string, filled: boolean) 
 async function expectKeyboardHintSpacing(picker: Locator) {
     const keyboardHints = picker.locator('[data-keyboard-hints]');
     const keyboardHintRows = keyboardHints.locator('[data-keyboard-hint-row]');
-    await expect(keyboardHintRows).toHaveCount(2);
+    await expect(keyboardHintRows).toHaveCount(1);
 
     const footer = (await keyboardHints.boundingBox())!;
-    const firstHintRow = (await keyboardHintRows.first().boundingBox())!;
     const lastHintRow = (await keyboardHintRows.last().boundingBox())!;
-    const rightFooterInset = footer.x + footer.width - firstHintRow.x - firstHintRow.width;
+    const hintBounds = await keyboardHintRows.evaluateAll((rows) =>
+        rows.map((row) =>
+            Array.from(row.querySelectorAll('[data-keyboard-hint]')).map((hint) => {
+                const bounds = hint.getBoundingClientRect();
+                return {
+                    left: bounds.left,
+                    right: bounds.right,
+                    top: bounds.top,
+                    bottom: bounds.bottom,
+                };
+            })
+        )
+    );
+    const allHints = hintBounds.flat();
+    const firstHint = hintBounds[0]![0]!;
+    const lastHint = hintBounds.at(-1)!.at(-1)!;
+    const rightFooterInset = footer.x + footer.width - lastHint.right;
     const bottomFooterInset = footer.y + footer.height - lastHintRow.y - lastHintRow.height;
 
-    expect(firstHintRow.x - footer.x).toBeGreaterThanOrEqual(16);
+    expect(firstHint.left - footer.x).toBeGreaterThanOrEqual(16);
     expect(rightFooterInset).toBeGreaterThanOrEqual(16);
-    expect(firstHintRow.y - footer.y).toBeGreaterThanOrEqual(8);
-    expect(bottomFooterInset).toBeGreaterThanOrEqual(8);
-    expect(lastHintRow.y - firstHintRow.y - firstHintRow.height).toBeGreaterThanOrEqual(8);
+    expect(firstHint.top - footer.y).toBeGreaterThanOrEqual(4);
+    expect(bottomFooterInset).toBeGreaterThanOrEqual(4);
+    for (const row of hintBounds) {
+        for (let index = 1; index < row.length; index++) {
+            expect(row[index]!.left - row[index - 1]!.right).toBeGreaterThanOrEqual(12);
+        }
+    }
+    expect(allHints).toHaveLength(3);
+
+    await expect(picker.locator('[data-keyboard-hint="speed"]')).toHaveCount(0);
+    await expect(picker.locator('[data-keyboard-hint="permissions"]')).toHaveCount(0);
+    await expect(picker.locator('[data-keyboard-hint="favorite"]')).toHaveCount(0);
+    await expect(picker.locator('[data-speed-toggle]')).toHaveAttribute(
+        'aria-description',
+        /Ctrl\+F/
+    );
+    await expect(picker.getByTestId('model-picker-permission-mode')).toHaveAttribute(
+        'aria-description',
+        /Ctrl\+P/
+    );
+    await expect(picker.locator('[data-favorite-model="1"]')).toHaveAttribute(
+        'aria-description',
+        /Ctrl\+S/
+    );
 }
 
 for (const { theme, color } of [
@@ -57,22 +93,23 @@ for (const { theme, color } of [
     });
 }
 
-test('user given a focused model when changing effort and providers then sees intermediate positions without waiting for keyboard selection', async ({
+test('user given a focused editor when changing effort and providers then sees eased positions without moving focus', async ({
     page,
 }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
     const picker = page.locator('[data-model-dropdown-popover]');
     await expect(picker).toBeVisible({ timeout: 30_000 });
-    await picker.locator('input').press('ArrowRight');
+    const search = picker.locator('input');
+    await search.press('ArrowRight');
     const slider = picker.getByRole('slider').first();
-    await expect(slider).toBeFocused();
-    const effort = await slider.evaluate(async (element) => {
-        const fill = element.closest('[data-model-id]')!.querySelector('[data-effort-fill]')!;
+    const effort = await search.evaluate(async (element) => {
+        const row = element.closest('[role="dialog"]')!.querySelector('[data-model-id]')!;
+        const fill = row.querySelector('[data-effort-fill]')!;
         const start = fill.getBoundingClientRect().width;
         element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
         await new Promise(requestAnimationFrame);
-        const selected = element.getAttribute('aria-valuetext');
+        const selected = row.querySelector('[role="slider"]')!.getAttribute('aria-valuetext');
         const widths = [];
         do {
             await new Promise(requestAnimationFrame);
@@ -86,6 +123,7 @@ test('user given a focused model when changing effort and providers then sees in
     ).toBe(true);
     const positions = await slider.evaluate(async (element) => {
         const picker = element.closest('[role="dialog"]')!;
+        const search = picker.querySelector('input')!;
         const measure = () => picker.querySelector('[data-model-id]')!.getBoundingClientRect().left;
         const start = measure();
         const indicator = () =>
@@ -94,14 +132,12 @@ test('user given a focused model when changing effort and providers then sees in
         const destination = picker
             .querySelector('[data-provider-index="2"]')!
             .getBoundingClientRect().top;
-        element.dispatchEvent(
+        search.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
         );
         await new Promise(requestAnimationFrame);
         const first = measure();
-        const focused = document.activeElement
-            ?.closest('[data-model-id]')
-            ?.getAttribute('data-model-id');
+        const focused = document.activeElement === search;
         const offsets = [indicator()];
         do {
             await new Promise(requestAnimationFrame);
@@ -109,7 +145,7 @@ test('user given a focused model when changing effort and providers then sees in
         } while (picker.getAnimations({ subtree: true }).length);
         return { start, first, end: measure(), focused, offsets, top, destination };
     });
-    expect(positions.focused).toBe('10');
+    expect(positions.focused).toBe(true);
     expect(positions.first).toBeGreaterThan(positions.start);
     expect(positions.end).toBeCloseTo(positions.start, 0);
     expect(Math.min(...positions.offsets)).toBeGreaterThanOrEqual(positions.top - 1);
@@ -117,10 +153,8 @@ test('user given a focused model when changing effort and providers then sees in
         positions.offsets.some((offset) => offset > positions.top && offset < positions.destination)
     ).toBe(true);
     expect(positions.offsets.at(-1)).toBeCloseTo(positions.destination, 0);
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Enter');
-    await expect(slider).toBeFocused();
-    await expect(slider).toHaveAttribute('aria-valuetext', 'High');
+    await expect(search).toBeFocused();
+    expect(effort.selected).toBe('Extra High');
 });
 
 for (const theme of ['light', 'dark']) {
@@ -191,28 +225,24 @@ for (const theme of ['light', 'dark']) {
         await expect(fills).toHaveCount(0);
         await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await search.press('ArrowRight');
-        await expect(next.getByRole('slider')).toBeFocused();
+        await expect(search).toBeFocused();
         await expect(next.getByText('Claude Sonnet 5.5')).toHaveCSS('text-decoration-line', 'none');
         await expect(next).toHaveCSS('text-decoration-line', 'none');
         await expect(fills).toHaveCount(1);
         await page.keyboard.press('ArrowDown');
-        await expect(picker.locator('[data-model-id="3"] [data-effort-fill]')).toBeVisible();
+        const highlighted = picker.locator('[data-model-id][data-highlighted="true"]');
+        await expect(highlighted).toHaveCount(1);
+        const favorite = highlighted.getByRole('button', { name: /^Favorite / });
+        await page.keyboard.press('Control+s');
+        await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+        await expect(search).toBeFocused();
         await expect(fills).toHaveCount(1);
-        await page.keyboard.press('Space');
-        await expect(
-            picker.getByRole('button', { name: 'Favorite Claude Fable 5.2' })
-        ).toHaveAttribute('aria-pressed', 'true');
-        await expect(picker.locator('[data-model-id="3"] [role="slider"]')).toBeFocused();
-        await expect(fills).toHaveCount(1);
-        await page.keyboard.press('ArrowUp');
-        await page.keyboard.press('ArrowUp');
-        await page.keyboard.press('ArrowUp');
-        await expect(picker.getByRole('button', { name: 'Fast' })).toBeFocused();
-        await expect(fills).toHaveCount(0);
         await search.fill('Fable');
         await expect(picker.locator('[data-model-id]')).toHaveCount(1);
-        await picker.getByTestId('model-picker-permission-mode').press('Enter');
+        await picker.getByTestId('model-picker-permission-mode').click();
         await expect(picker.getByRole('menuitemradio').last()).toBeVisible();
+        await expect(search).toBeFocused();
+        await expect(picker.getByRole('menuitemradio').last()).not.toBeFocused();
         const menu = (await picker.getByRole('menu').boundingBox())!;
         const popup = (await picker.boundingBox())!;
         expect(menu.y + menu.height).toBeLessThanOrEqual(popup.y + popup.height);
@@ -236,6 +266,7 @@ for (const theme of ['light', 'dark']) {
         const favorites = picker.getByRole('button', { name: 'Favorites' });
         const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
         const fast = picker.getByRole('button', { name: 'Fast' });
+        const search = picker.locator('input');
         const controlColor = await picker
             .getByTestId('model-picker-permission-mode')
             .locator('svg')
@@ -243,12 +274,13 @@ for (const theme of ['light', 'dark']) {
         await expectControlIcon(favorites, controlColor, false);
         await fast.hover();
         await expectControlIcon(fast, controlColor, false);
-        await fast.press('Enter');
+        await fast.click();
         await expectControlIcon(fast, controlColor, true);
+        await expect(search).toBeFocused();
         await expect(picker.locator('[data-model-list]').getByLabel('Fast')).toHaveCount(0);
-        await picker.locator('input').hover();
+        await search.hover();
         await expect(bookmark).toHaveCSS('opacity', '0');
-        await picker.locator('input').press('ArrowRight');
+        await search.press('ArrowRight');
         await page.keyboard.press('ArrowRight');
         const effortPreview = picker.locator('[data-current-model-settings]');
         await expect(effortPreview).toHaveText('Extra High');
@@ -267,6 +299,7 @@ for (const theme of ['light', 'dark']) {
         await expect(shortcut).toBeVisible();
         await expect(effort).toBeHidden();
         await expect(effortPreview).toBeHidden();
+        await expect(search).toBeFocused();
         const shortcutBounds = (await shortcut.boundingBox())!;
         expect(shortcutBounds.x + shortcutBounds.width).toBeCloseTo(
             effortBounds.x + effortBounds.width,
@@ -282,12 +315,11 @@ for (const theme of ['light', 'dark']) {
         await expect(shortcut).toBeHidden();
         await expect(effort).toBeVisible();
         await expect(effortPreview).toHaveText('Extra High');
-        await expect(row.getByRole('slider')).toBeFocused();
-        await expect(bookmark).toHaveCSS('opacity', '1');
+        await expect(search).toBeFocused();
+        await expect(bookmark).toHaveCSS('opacity', '0');
         await expect(fast).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await expectControlIcon(bookmark, controlColor, false);
-        await page.keyboard.press('Space');
-        await expect(row.getByRole('slider')).toBeFocused();
+        await search.press('Control+s');
         await expect(effort).toBeVisible();
         await expectControlIcon(bookmark, controlColor, true);
         const name = (await picker.getByText('Claude Opus 5.5', { exact: true }).boundingBox())!;
@@ -295,7 +327,7 @@ for (const theme of ['light', 'dark']) {
         expect(icon.x - name.x - name.width).toBeGreaterThanOrEqual(0);
         expect(icon.x - name.x - name.width).toBeLessThanOrEqual(10);
         expect(icon.y + icon.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
-        await picker.locator('input').focus();
+        await search.focus();
         await expect(bookmark).toHaveCSS('opacity', '0');
         await picker.getByText('Claude Opus 5.5', { exact: true }).hover();
         await expect(bookmark).toHaveCSS('opacity', '1');
@@ -304,7 +336,7 @@ for (const theme of ['light', 'dark']) {
         await expect(bookmark).toHaveAttribute('aria-pressed', 'false');
         await bookmark.click();
         await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
-        await picker.locator('input').hover();
+        await search.hover();
         await expect(bookmark).toHaveCSS('opacity', '0');
         await favorites.click();
         await expectControlIcon(favorites, controlColor, true);
@@ -328,6 +360,15 @@ for (const width of [420, 750]) {
         await page.evaluate(() => document.fonts.ready);
         await expectKeyboardHintSpacing(picker);
         await expect(picker).toHaveScreenshot(`model-picker-layout-${width}.png`);
+        const search = picker.locator('input');
+        await page.keyboard.down('Control');
+        await expect(picker.locator('[data-keyboard-hint-row]')).toHaveCount(1);
+        await expect(picker.locator('[data-keyboard-hint="speed"]')).toBeVisible();
+        await expect(picker.locator('[data-keyboard-hint="permissions"]')).toBeVisible();
+        await expect(picker.locator('[data-keyboard-hint="favorite"]')).toBeVisible();
+        await expect(search).toBeFocused();
+        await expect(picker).toHaveScreenshot(`model-picker-shortcuts-${width}.png`);
+        await page.keyboard.up('Control');
     });
 }
 
@@ -346,7 +387,7 @@ for (const width of [420, 750]) {
         await expect(picker.locator('[data-model-id]')).toHaveCount(5);
         await expect(picker.locator('[data-effort-slider] [role="slider"]')).toHaveCount(5);
         const popup = (await picker.boundingBox())!;
-        expect(popup.width).toBe(Math.min(width - 32, 420));
+        expect(popup.width).toBe(Math.min(width - 32, 640));
         expect((await picker.locator('[data-provider-nav]').boundingBox())!.width).toBe(52);
         const row = picker.locator('[data-model-id="1"]');
         const bounds = (await row.boundingBox())!;
@@ -355,6 +396,13 @@ for (const width of [420, 750]) {
         const footer = (await keyboardHints.boundingBox())!;
         await expectKeyboardHintSpacing(picker);
         expect(footer.y).toBeGreaterThanOrEqual(last.y + last.height);
+        if (width > 420) {
+            const longestName = picker.locator('[data-model-id="5"] span[data-no-i18n="true"]');
+            const nameFits = await longestName.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth
+            );
+            expect(nameFits).toBe(true);
+        }
         expect(bounds.height).toBe(40);
         expect(bounds.width).toBe(popup.width - 82);
         const provider = (await picker.getByRole('button', { name: 'Anthropic' }).boundingBox())!;
@@ -418,6 +466,7 @@ for (const width of [420, 750]) {
         await expect(row.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Max');
         await expect(effort).toBeHidden();
         await fastToggle.click();
+        await expect(search).toBeFocused();
         await search.hover();
         await expect(fastToggle).toHaveAttribute('aria-pressed', 'true');
         await picker.screenshot({
@@ -432,36 +481,27 @@ for (const width of [420, 750]) {
         await expect(search).toBeFocused();
         await expect(otherModel).toHaveAttribute('data-highlighted', 'true');
         await expect(otherModel).not.toHaveAttribute('aria-current', 'true');
-        await page.keyboard.press('ArrowRight');
-        await expect(otherModel.getByRole('slider')).toBeFocused();
-        await page.keyboard.press('Shift+Tab');
-        await expect(row.getByRole('slider')).toBeFocused();
-        await expect(row).toHaveAttribute('aria-current', 'true');
-        await page.keyboard.press('Tab');
-        await expect(otherModel.getByRole('slider')).toBeFocused();
-        await page.keyboard.press('Enter');
+        await search.press('Enter');
         await expect(otherModel).toHaveAttribute('aria-current', 'true');
-        await page.keyboard.press('Tab');
-        await expect(row.getByRole('slider')).toBeFocused();
-        await page.keyboard.press('Enter');
-        await expect(row).toHaveAttribute('aria-current', 'true');
-        await search.press('ArrowUp');
-        await expect(fastToggle).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(search).toBeFocused();
+        await expect(picker.getByRole('button', { name: 'Anthropic' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+        await expect(row).toHaveAttribute('data-highlighted', 'true');
+        await expect(row).not.toHaveAttribute('aria-current', 'true');
         for (const pressed of ['false', 'true']) {
-            await page.keyboard.press('Enter');
+            await search.press('Control+f');
             await expect(fastToggle).toHaveAttribute('aria-pressed', pressed);
-            await expect(fastToggle).toBeFocused();
-            await expect(picker.getByRole('menu')).toBeHidden();
+            await expect(search).toBeFocused();
         }
-        await page.keyboard.press('Space');
-        await expect(fastToggle).toHaveAttribute('aria-pressed', 'false');
-        await page.keyboard.press('ArrowRight');
-        await expect(permission).toBeFocused();
-        await page.keyboard.press('Enter');
+        await search.press('Control+p');
         const menu = picker.getByRole('menu');
         const options = menu.getByRole('menuitemradio');
         await expect(options).toHaveCount(4);
-        await expect(options.first()).toBeFocused();
+        await expect(search).toBeFocused();
+        await expect(options.first()).not.toBeFocused();
         await expect(options.first()).toHaveCSS('font-family', /TouchAI Source Han Serif SC/);
         const menuBounds = (await menu.boundingBox())!;
         expect(menuBounds.width).toBeLessThanOrEqual(200);
@@ -472,45 +512,14 @@ for (const width of [420, 750]) {
             path: test.info().outputPath('permissions.png'),
             animations: 'disabled',
         });
-        await page.keyboard.press('ArrowDown');
-        await expect(options.nth(1)).toBeFocused();
-        await page.keyboard.press('Home');
-        await page.keyboard.press('Enter');
+        await search.press('ArrowDown');
+        await search.press('Home');
+        await search.press('Enter');
         await expect(permission).toHaveAccessibleName(/Permissions.*Needs approval/);
-        await expect(permission).toBeFocused();
-        await page.keyboard.press('ArrowDown');
-        await expect(row.getByRole('slider')).toBeFocused();
+        await expect(search).toBeFocused();
         const bookmark = picker.getByRole('button', { name: 'Favorite Claude Opus 5.5' });
-        await expect(bookmark).toHaveCSS('opacity', '1');
-        await page.keyboard.press('Space');
-        await expect(row.getByRole('slider')).toBeFocused();
+        await search.press('Control+s');
         await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
-        await search.press('Alt+p');
-        await expect(picker.getByRole('menuitemradio').first()).toBeFocused();
-        await page.keyboard.press('Escape');
-        await expect(permission).toBeFocused();
-        await page.keyboard.press('ArrowLeft');
-        await expect(fastToggle).toBeFocused();
-        await page.keyboard.press('ArrowLeft');
         await expect(search).toBeFocused();
-        await page.keyboard.press('ArrowLeft');
-        await expect(picker.getByRole('button', { name: 'Anthropic' })).toBeFocused();
-        await page.keyboard.press('ArrowUp');
-        await expect(picker.getByRole('button', { name: 'Favorites' })).toBeFocused();
-        await expect(picker.locator('[data-model-id]')).toHaveCount(1);
-        await page.keyboard.press('ArrowDown');
-        await page.keyboard.press('End');
-        await expect(picker.getByRole('button', { name: 'Settings' })).toBeFocused();
-        await page.keyboard.press('ArrowRight');
-        await expect(search).toBeFocused();
-        for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowDown');
-        await page.keyboard.press('ArrowRight');
-        await expect(picker.locator('[data-model-id="5"] [role="slider"]')).toBeFocused();
-        await page.keyboard.press('p');
-        await expect(options.first()).toBeFocused();
-        await page.keyboard.press('Escape');
-        await expect(permission).toBeFocused();
-        await page.keyboard.press('ArrowDown');
-        await expect(picker.locator('[data-model-id="5"] [role="slider"]')).toBeFocused();
     });
 }

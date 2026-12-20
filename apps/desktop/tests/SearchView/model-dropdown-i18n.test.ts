@@ -176,7 +176,7 @@ describe('user opens the model picker', () => {
         expect(wrapper.find('[data-keyboard-hint="select"]').exists()).toBe(false);
     });
 
-    it('user given models when viewing shortcuts then sees balanced navigation and action rows', () => {
+    it('user given models when opening the picker then sees a compact navigation row and modifier shortcut preview', async () => {
         setLocale('en-US');
 
         const wrapper = mount(ModelDropdownPopup, {
@@ -224,23 +224,20 @@ describe('user opens the model picker', () => {
         expect(wrapper.get('[data-keyboard-hint="providers"]').text()).toContain('Tab');
         expect(wrapper.get('[data-keyboard-hint="models"]').text()).toContain('↑');
         expect(wrapper.get('[data-keyboard-hint="models"]').text()).toContain('↓');
-        expect(wrapper.get('[data-keyboard-hint="effort"]').text()).toContain('←');
-        expect(wrapper.get('[data-keyboard-hint="effort"]').text()).toContain('→');
         expect(wrapper.get('[data-keyboard-hint="select"]').text()).toContain('Enter');
-        expect(wrapper.get('[data-keyboard-hint="close"]').text()).toContain('Esc');
         expect(wrapper.get('[data-keyboard-hints]').classes()).toContain('bg-search-footer');
-        const hintRows = wrapper.findAll('[data-keyboard-hint-row]');
-        expect(hintRows).toHaveLength(2);
-        expect(hintRows[0]!.classes()).toContain('grid-cols-3');
-        expect(hintRows[1]!.classes()).toContain('grid-cols-2');
-        expect(hintRows[0]!.findAll('[data-keyboard-hint]')).toHaveLength(3);
-        expect(hintRows[1]!.findAll('[data-keyboard-hint]')).toHaveLength(2);
+        const hintRow = wrapper.get('[data-keyboard-hint-row="primary"]');
+        expect(hintRow.classes()).toContain('justify-evenly');
+        expect(hintRow.findAll('[data-keyboard-hint]')).toHaveLength(3);
         expect(wrapper.findAll('[data-keyboard-hint] [data-slot="result-shortcut"]')).toHaveLength(
-            5
+            3
         );
-        const closeHint = wrapper.get('[data-keyboard-hint="close"] [data-slot="result-shortcut"]');
-        expect(closeHint.classes()).toContain('text-search-control');
-        expect(closeHint.get('[data-slot="keycap"]').classes()).toContain('bg-keycap');
+
+        await wrapper.get('input').trigger('keydown', { key: 'Control', ctrlKey: true });
+        expect(wrapper.get('[data-model-id="10"]').text()).toContain('Ctrl+1');
+        expect(wrapper.get('[data-model-id="10"]').text()).not.toContain('Ctrl+2');
+        expect(wrapper.text()).not.toContain('Ctrl+9');
+        expect(wrapper.findAll('[data-keyboard-hint-row]')).toHaveLength(0);
     });
 
     it('user uses the configured toggle shortcut and ignores the old default', () => {

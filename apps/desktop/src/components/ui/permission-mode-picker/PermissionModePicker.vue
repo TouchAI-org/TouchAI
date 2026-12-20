@@ -18,6 +18,7 @@
         modelValue: ToolPermissionMode;
         disabled?: boolean;
         compact?: boolean;
+        keyboardHighlightedValue?: ToolPermissionMode;
         boundary?: HTMLElement | null;
         align?: 'start' | 'center' | 'end';
     }>();
@@ -53,6 +54,10 @@
 
     function selectMode(value: ToolPermissionMode) {
         emit('update:modelValue', value);
+    }
+
+    function keepEditorFocus(event: Event) {
+        if (props.compact) event.preventDefault();
     }
 </script>
 
@@ -91,6 +96,8 @@
             :style="{ maxHeight: 'var(--reka-dropdown-menu-content-available-height)' }"
             :class="compact ? 'w-48 p-1.5' : 'w-72 p-1'"
             data-permission-mode-options
+            @open-auto-focus="keepEditorFocus"
+            @close-auto-focus="keepEditorFocus"
         >
             <DropdownMenuItem
                 v-for="option in options"
@@ -99,9 +106,10 @@
                 :aria-checked="modelValue === option.value"
                 :aria-description="compact ? option.description : undefined"
                 :data-permission-mode="option.value"
+                :data-keyboard-highlighted="keyboardHighlightedValue === option.value || undefined"
                 :class="
                     compact
-                        ? 'h-8 rounded-control-sm px-2 py-1.5 text-compact'
+                        ? 'h-8 rounded-control-sm px-2 py-1.5 text-compact data-[keyboard-highlighted=true]:bg-row-active'
                         : 'h-auto min-h-12 items-start gap-3 rounded-control px-3 py-2.5'
                 "
                 @select="selectMode(option.value)"

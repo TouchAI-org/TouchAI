@@ -11,7 +11,11 @@
     import { ListRow } from '@/components/ui/list-row';
     import { Tooltip } from '@/components/ui/tooltip';
     import { t } from '@/i18n';
-    import { formatShortcutForDisplay } from '@/utils/shortcuts';
+    import {
+        formatShortcutForDisplay,
+        isMacPlatform,
+        normalizeLocalShortcutString,
+    } from '@/utils/shortcuts';
 
     import type { ModelDropdownItem } from '../../types';
 
@@ -45,16 +49,20 @@
     });
     const shortcutLabel = computed(() => formatShortcutForDisplay(props.shortcut));
     const favoriteShortcutLabel = computed(() =>
-        [props.favoriteShortcut, 'Space']
+        [props.favoriteShortcut]
             .filter(Boolean)
             .map((shortcut) => formatShortcutForDisplay(shortcut))
-            .join(' / ')
+            .join('')
+    );
+    const favoriteTooltip = computed(() =>
+        favoriteShortcutLabel.value
+            ? `${favoriteLabel.value} (${favoriteShortcutLabel.value})`
+            : favoriteLabel.value
     );
     const rowShortcutLabel = computed(() =>
         [
-            props.shortcut ? `Control+${props.index + 1} Meta+${props.index + 1}` : null,
-            props.favoriteShortcut,
-            'Space',
+            props.shortcut ? ariaShortcut(props.shortcut) : null,
+            props.favoriteShortcut ? ariaShortcut(props.favoriteShortcut) : null,
         ]
             .filter(Boolean)
             .join(' ')
@@ -65,6 +73,13 @@
     const levelLabel = computed(() =>
         props.level ? t(`popup.modelDropdown.level.${props.level}`) : ''
     );
+
+    function ariaShortcut(shortcut: string) {
+        return (normalizeLocalShortcutString(shortcut) ?? shortcut).replace(
+            'Mod',
+            isMacPlatform() ? 'Meta' : 'Control'
+        );
+    }
     let start:
         | {
               pointer: number;
@@ -125,9 +140,6 @@
         const level = props.level;
         dragging.value = false;
         ignoreClick = true;
-        (event.currentTarget as HTMLElement)
-            .querySelector<HTMLElement>('[role="slider"]')
-            ?.focus({ preventScroll: true });
         emit('select', level, false);
         emit('preview');
         emit('highlight', 'pointer');
@@ -196,15 +208,14 @@
                 :aria-valuetext="levelLabel"
                 aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter"
             >
-                <span class="sr-only" :tabindex="highlighted && !disabled ? 0 : -1" />
+                <span class="sr-only" tabindex="-1" />
             </SliderThumb>
         </SliderRoot>
         <span
             v-if="adjustable && highlighted"
             class="t-progress pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-control bg-model-picker-selection"
             :class="{
-                invisible: !dragging,
-                'peer-focus-within/slider:visible': keyboard,
+                invisible: !dragging && !keyboard,
                 'group-hover/effort:visible': !keyboard,
             }"
             :style="{ width: `${((levelIndex + 1) / levels.length) * 100}%` }"
@@ -225,32 +236,35 @@
                 data-focus-managed
                 :role="adjustable ? undefined : 'option'"
                 :aria-selected="adjustable ? undefined : current"
-                :tabindex="adjustable ? undefined : highlighted && !disabled ? 0 : -1"
+                tabindex="-1"
             >
                 {{ model.name }}
             </span>
+            <Tooltip as-child :text="favoriteTooltip" :delay="250">
+                <Button
+                    variant="quiet"
+                    size="icon-sm"
+                    class="pointer-events-none shrink-0 opacity-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 disabled:opacity-0"
+                    :aria-label="favoriteLabel"
+                    :aria-keyshortcuts="
+                        favoriteShortcut ? ariaShortcut(favoriteShortcut) : undefined
+                    "
+                    :aria-pressed="favorite"
+                    :data-favorite-model="model.id"
+                    tabindex="-1"
+                    :disabled="disabled"
+                    @focusin.stop
+                    @pointerdown.stop
+                    @click.stop="emit('favorite')"
+                >
+                    <AppIcon
+                        name="bookmark"
+                        class="size-3.5 text-search-control"
+                        :class="{ 'fill-icon': favorite }"
+                    />
+                </Button>
+            </Tooltip>
             <ModelTypeIcons :types="model.types" />
-            <Button
-                variant="quiet"
-                size="icon-sm"
-                class="pointer-events-none shrink-0 opacity-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 group-has-focus-visible/effort:opacity-100 disabled:opacity-0"
-                :aria-label="favoriteLabel"
-                :title="`${favoriteLabel} (${favoriteShortcutLabel})`"
-                :aria-keyshortcuts="[favoriteShortcut, 'Space'].filter(Boolean).join(' ')"
-                :aria-pressed="favorite"
-                :data-favorite-model="model.id"
-                :tabindex="highlighted ? 0 : -1"
-                :disabled="disabled"
-                @focusin.stop
-                @pointerdown.stop
-                @click.stop="emit('favorite')"
-            >
-                <AppIcon
-                    name="bookmark"
-                    class="size-3.5 text-search-control"
-                    :class="{ 'fill-icon': favorite }"
-                />
-            </Button>
         </span>
         <span
             v-if="shortcut || level"

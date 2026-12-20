@@ -26,7 +26,7 @@
     import { useAlert } from '@/composables/useAlert';
     import { useMotion } from '@/composables/useMotion';
     import { MOTION_DURATIONS } from '@/config/motion';
-    import type { ToolPermissionMode } from '@/config/permissions';
+    import { TOOL_PERMISSION_MODES, type ToolPermissionMode } from '@/config/permissions';
     import {
         MODEL_PICKER_MIN_HEIGHT,
         SEARCH_SURFACE_EASING,
@@ -81,6 +81,7 @@
     );
     const highlightedIndex = ref(0);
     const navigationMode = ref<'pointer' | 'keyboard'>('pointer');
+    const keyboardTarget = ref<'search' | 'model' | 'effort'>('search');
     const showShortcuts = ref(false);
     const selecting = ref(false);
     const savingFavorites = ref(false);
@@ -152,10 +153,10 @@
     );
     const isMac = isMacPlatform();
     const shortcutModifier = isMac ? 'Meta' : 'Control';
-    const actionModifier = isMac ? 'Ctrl' : 'Alt';
-    const speedShortcut = computed(() => availableShortcut(`${actionModifier}+F`));
-    const permissionShortcut = computed(() => availableShortcut(`${actionModifier}+P`));
-    const favoriteShortcut = computed(() => availableShortcut('S'));
+    const speedShortcut = computed(() => availableShortcut('Mod+F'));
+    const permissionShortcut = computed(() => availableShortcut('Mod+P'));
+    const favoriteShortcut = computed(() => availableShortcut('Mod+S'));
+    const permissionHighlight = ref<ToolPermissionMode>(props.data?.permissionMode ?? 'ask');
     const keyboardHelp = computed(() =>
         t('popup.modelDropdown.keyboardHelp', { modifier: isMac ? '⌘' : 'Ctrl' })
     );
@@ -164,75 +165,67 @@
             ? t('popup.modelDropdown.speed.shortcutHelp', {
                   shortcut: formatShortcutForDisplay(speedShortcut.value),
               })
-            : t('popup.modelDropdown.speed.modelShortcutHelp')
+            : t('popup.modelDropdown.speed.fast')
     );
     const permissionKeyboardHelp = computed(() =>
         permissionShortcut.value
             ? t('popup.modelDropdown.permissions.shortcutHelp', {
                   shortcut: formatShortcutForDisplay(permissionShortcut.value),
               })
-            : t('popup.modelDropdown.permissions.modelShortcutHelp')
+            : t('popup.modelDropdown.permissions')
     );
-    const keyboardHintGridClasses: Record<number, string> = {
-        1: 'grid-cols-1',
-        2: 'grid-cols-2',
-        3: 'grid-cols-3',
-        4: 'grid-cols-4',
-    };
     const keyboardHintRows = computed(() => {
         const hints: { id: string; keys: string[]; label: string }[] = [];
-        if (providers.value.length > 1)
-            hints.push({
-                id: 'providers',
-                keys: ['Tab'],
-                label: t('popup.modelDropdown.keyboardHint.providers'),
-            });
-        if (models.value.length) {
+        if (showShortcuts.value) {
+            if (props.onSpeedModeSelect && speedShortcut.value)
+                hints.push({
+                    id: 'speed',
+                    keys: [formatShortcutForDisplay(speedShortcut.value)],
+                    label: t('popup.modelDropdown.speed.fast'),
+                });
+            if (props.onPermissionModeSelect && permissionShortcut.value)
+                hints.push({
+                    id: 'permissions',
+                    keys: [formatShortcutForDisplay(permissionShortcut.value)],
+                    label: t('popup.modelDropdown.keyboardHint.permission'),
+                });
+            if (props.onFavoritesChange && favoriteShortcut.value)
+                hints.push({
+                    id: 'favorite',
+                    keys: [formatShortcutForDisplay(favoriteShortcut.value)],
+                    label: t('popup.modelDropdown.keyboardHint.favorite'),
+                });
+        } else if (models.value.length) {
+            if (providers.value.length > 1)
+                hints.push({
+                    id: 'providers',
+                    keys: ['Tab'],
+                    label: t('popup.modelDropdown.keyboardHint.providers'),
+                });
             hints.push({
                 id: 'models',
                 keys: ['↑', '↓'],
                 label: t('popup.modelDropdown.keyboardHint.models'),
             });
-            if (models.value.some((model) => model.reasoningLevels?.length))
-                hints.push({
-                    id: 'effort',
-                    keys: ['←', '→'],
-                    label: t('popup.modelDropdown.keyboardHint.effort'),
-                });
-            if (props.onSpeedModeSelect)
-                hints.push({
-                    id: 'speed',
-                    keys: ['F'],
-                    label: t('popup.modelDropdown.speed.fast'),
-                });
-            if (props.onPermissionModeSelect)
-                hints.push({
-                    id: 'permissions',
-                    keys: ['P'],
-                    label: t('popup.modelDropdown.permissions'),
-                });
-            if (props.onFavoritesChange && favoriteShortcut.value)
-                hints.push({
-                    id: 'favorite',
-                    keys: [favoriteShortcut.value],
-                    label: t('popup.modelDropdown.favorites'),
-                });
             hints.push({
                 id: 'select',
                 keys: ['Enter'],
                 label: t('popup.modelDropdown.keyboardHint.select'),
             });
+        } else {
+            hints.push({
+                id: 'close',
+                keys: ['Esc'],
+                label: t('popup.modelDropdown.keyboardHint.close'),
+            });
         }
-        hints.push({
-            id: 'close',
-            keys: ['Esc'],
-            label: t('popup.modelDropdown.keyboardHint.close'),
-        });
+        if (!hints.length) return [];
+        if (hints.length <= 3) return [{ id: 'primary', hints }];
         const splitAt = Math.ceil(hints.length / 2);
         return [
             { id: 'first', hints: hints.slice(0, splitAt) },
             { id: 'second', hints: hints.slice(splitAt) },
-        ].filter((row) => row.hints.length > 0);
+        ];
     });
     const rows = computed(() =>
         models.value.map((model, index) => ({
@@ -246,6 +239,14 @@
 
     function availableShortcut(shortcut: string) {
         return reservedShortcuts.value.has(shortcut) ? null : shortcut;
+    }
+
+    function ariaShortcut(shortcut: string | null) {
+        if (!shortcut) return undefined;
+        return normalizeLocalShortcutString(shortcut)
+            ?.split('+')
+            .map((part) => (part === 'Mod' ? (isMac ? 'Meta' : 'Control') : part))
+            .join('+');
     }
 
     function clearPreview() {
@@ -272,6 +273,18 @@
             left: `${Math.max(inset, Math.min(right - inset, center))}px`,
             top: `${Math.max(34, row.top - bounds.top - 8)}px`,
         };
+    }
+
+    function adjustHighlightedEffort(direction: -1 | 1) {
+        const model = highlightedModel.value;
+        const levels = model?.reasoningLevels ?? [];
+        if (!model || levels.length < 2) return false;
+        const currentLevel = draftLevel.value ?? savedLevel(model) ?? levels[0]!;
+        const currentIndex = Math.max(0, levels.indexOf(currentLevel));
+        const nextLevel = levels[currentIndex + direction];
+        if (!nextLevel) return false;
+        preview(nextLevel);
+        return true;
     }
 
     async function handleSelect(model: ModelDropdownItem, level = savedLevel(model), close = true) {
@@ -321,6 +334,8 @@
 
     async function handlePermissionModeChange(mode: ToolPermissionMode) {
         if (!props.onPermissionModeSelect || selecting.value) return;
+        permissionHighlight.value = mode;
+        permissionOpen.value = false;
         selecting.value = true;
         try {
             await props.onPermissionModeSelect(mode);
@@ -345,6 +360,7 @@
     async function handleSearchInput(query: string) {
         localSearchQuery.value = query;
         navigationMode.value = query ? 'keyboard' : 'pointer';
+        keyboardTarget.value = 'search';
         try {
             await props.onSearchQueryChange?.(query);
         } catch (error) {
@@ -377,75 +393,15 @@
         return Boolean(next && next.id !== selectedProviderId.value);
     }
 
-    function cycleProvider(backward: boolean, target: Element | null) {
+    function cycleProvider(backward: boolean) {
         const list = providers.value;
         const current = list.findIndex((provider) => provider.id === selectedProviderId.value);
         const next = list[cycleIndex(current, list.length, backward)];
         if (!next || next.id === selectedProviderId.value) return;
-        const row = target?.closest<HTMLElement>('[data-model-index]');
-        const providerButton = target?.closest<HTMLButtonElement>('[data-provider-index]');
         setProviderFilter(next.id, backward);
         navigationMode.value = 'keyboard';
-        if (row) void scrollToHighlighted(true);
-        else if (providerButton) {
-            void nextTick(() =>
-                providerNavRef.value
-                    ?.querySelector<HTMLButtonElement>(`[data-provider-index="${next.id}"]`)
-                    ?.focus({ preventScroll: true })
-            );
-        }
-    }
-
-    function headerActions() {
-        return [
-            ...(pickerRef.value?.querySelectorAll<HTMLButtonElement>('header button:enabled') ??
-                []),
-        ];
-    }
-
-    function handleActionNavigation(event: KeyboardEvent, action: HTMLButtonElement) {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.key)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.key === 'ArrowDown') {
-            if (highlightedModel.value) void scrollToHighlighted(true);
-            else searchInputRef.value?.focus();
-            return;
-        }
-        const actions = headerActions();
-        const index = actions.indexOf(action) + (event.key === 'ArrowRight' ? 1 : -1);
-        if (index < 0) searchInputRef.value?.focus();
-        else actions[index]?.focus();
-    }
-
-    function handleProviderNavigation(event: KeyboardEvent) {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing)
-            return;
-        const nav = event.currentTarget as HTMLElement;
-        const buttons = [...nav.querySelectorAll<HTMLButtonElement>('button:enabled')];
-        const active = buttons.indexOf(event.target as HTMLButtonElement);
-        if (active < 0) return;
-        if (event.key === 'ArrowRight') {
-            event.preventDefault();
-            searchInputRef.value?.focus();
-            return;
-        }
-        const index =
-            event.key === 'ArrowDown'
-                ? (active + 1) % buttons.length
-                : event.key === 'ArrowUp'
-                  ? (active + buttons.length - 1) % buttons.length
-                  : event.key === 'Home'
-                    ? 0
-                    : event.key === 'End'
-                      ? buttons.length - 1
-                      : active;
-        if (index === active) return;
-        event.preventDefault();
-        const button = buttons[index]!;
-        if (button.hasAttribute('data-provider-index')) button.click();
-        button.focus();
-        navigationMode.value = 'keyboard';
+        keyboardTarget.value = 'model';
+        void scrollToHighlighted();
     }
 
     function highlightedRow() {
@@ -454,14 +410,10 @@
         );
     }
 
-    async function scrollToHighlighted(focus = false) {
+    async function scrollToHighlighted() {
         await nextTick();
         const row = highlightedRow();
         if (!row) return;
-        if (focus)
-            row.querySelector<HTMLElement>('[role="slider"], [role="option"]')?.focus({
-                preventScroll: true,
-            });
         row.scrollIntoView?.({ block: 'nearest' });
     }
 
@@ -476,7 +428,22 @@
         highlightedIndex.value = hasFilter.value
             ? 0
             : Math.max(0, models.value.findIndex(isCurrent));
+        keyboardTarget.value = 'search';
         void scrollToHighlighted();
+    }
+
+    function focusEditor() {
+        searchInputRef.value?.focus({ preventScroll: true });
+    }
+
+    function keepEditorFocused(event: FocusEvent) {
+        const search = searchInputRef.value?.$el.querySelector('input');
+        if (event.target !== search) focusEditor();
+    }
+
+    function preventControlFocus(event: PointerEvent) {
+        if (!(event.target instanceof Element)) return;
+        if (event.target.closest('button, [role="menuitemradio"]')) event.preventDefault();
     }
 
     function hideShortcuts() {
@@ -487,159 +454,173 @@
         if (event.key === shortcutModifier) hideShortcuts();
     }
 
-    onMounted(() => window.addEventListener('blur', hideShortcuts));
+    onMounted(() => {
+        window.addEventListener('blur', hideShortcuts);
+        focusEditor();
+    });
     onBeforeUnmount(() => window.removeEventListener('blur', hideShortcuts));
 
-    function handleKeyDownCapture(event: KeyboardEvent) {
-        if (
-            permissionOpen.value ||
-            event.isComposing ||
-            event.keyCode === 229 ||
-            !(event.target instanceof Element)
-        )
+    watch(permissionOpen, (opened) => {
+        if (opened) permissionHighlight.value = props.data?.permissionMode ?? 'ask';
+        else focusEditor();
+    });
+    watch(
+        () => props.data?.permissionMode,
+        (mode) => {
+            if (!permissionOpen.value) permissionHighlight.value = mode ?? 'ask';
+        }
+    );
+
+    function handlePermissionKeyDown(event: KeyboardEvent) {
+        if (event.key === shortcutModifier) showShortcuts.value = true;
+        if (handleShortcutAction(event)) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            permissionOpen.value = false;
             return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            event.stopPropagation();
+            const index = TOOL_PERMISSION_MODES.indexOf(permissionHighlight.value);
+            const nextIndex = cycleIndex(
+                index,
+                TOOL_PERMISSION_MODES.length,
+                event.key === 'ArrowUp'
+            );
+            permissionHighlight.value = TOOL_PERMISSION_MODES[nextIndex]!;
+            return;
+        }
+        if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            event.stopPropagation();
+            permissionHighlight.value =
+                TOOL_PERMISSION_MODES[event.key === 'Home' ? 0 : TOOL_PERMISSION_MODES.length - 1]!;
+            return;
+        }
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            void handlePermissionModeChange(permissionHighlight.value);
+            return;
+        }
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            permissionOpen.value = false;
+            return;
+        }
         if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-            if (!canCycleProvider(event.shiftKey) && !event.target.closest('[data-model-index]'))
-                return;
+            event.preventDefault();
             event.stopPropagation();
-            handleKeyDown(event);
+            permissionOpen.value = false;
+            if (!selecting.value && canCycleProvider(event.shiftKey)) cycleProvider(event.shiftKey);
             return;
         }
-        if (
-            event.target instanceof HTMLButtonElement &&
-            event.target.matches('[data-speed-toggle], [data-permission-mode-trigger]') &&
-            !event.ctrlKey &&
-            !event.metaKey &&
-            !event.altKey &&
-            !event.shiftKey
-        ) {
-            handleActionNavigation(event, event.target);
-            return;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') permissionOpen.value = false;
+    }
+
+    function handleShortcutAction(event: KeyboardEvent) {
+        const speedPressed = props.onSpeedModeSelect && matchShortcut(speedShortcut.value, event);
+        const permissionsPressed =
+            props.onPermissionModeSelect && matchShortcut(permissionShortcut.value, event);
+        const favoritePressed =
+            props.onFavoritesChange && matchShortcut(favoriteShortcut.value, event);
+        if (speedPressed || permissionsPressed || favoritePressed) {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (speedPressed) void toggleSpeedMode();
+            else if (permissionsPressed) permissionOpen.value = !permissionOpen.value;
+            else if (highlightedModel.value) void toggleFavorite(highlightedModel.value.id);
+            return true;
         }
-        if (!event.target.closest('[role="slider"]')) return;
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            event.stopPropagation();
-            handleKeyDown(event);
-        } else if (
-            ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageDown', 'PageUp'].includes(event.key)
-        ) {
-            const row = event.target.closest<HTMLElement>('[data-model-index]');
-            if (row) highlight(Number(row.dataset.modelIndex), 'keyboard');
+        const shortcut = rows.value.slice(0, 9).find((item) => matchShortcut(item.shortcut, event));
+        if (!shortcut) return false;
+        event.preventDefault();
+        if (!event.repeat) {
+            permissionOpen.value = false;
+            void handleSelect(
+                shortcut.model,
+                shortcut.index === highlightedIndex.value ? draftLevel.value : undefined
+            );
         }
+        return true;
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (permissionOpen.value || event.isComposing || event.keyCode === 229) return;
-        const target = event.target instanceof Element ? event.target : document.activeElement;
-        if (target?.closest('[data-permission-mode-options]')) return;
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === shortcutModifier) {
+            showShortcuts.value = true;
+            return;
+        }
+        if (permissionOpen.value) {
+            handlePermissionKeyDown(event);
+            return;
+        }
+        if (handleShortcutAction(event)) return;
         if (event.key === 'Escape' || matchShortcut(props.data?.toggleShortcut, event)) {
             event.preventDefault();
             emit('close');
             return;
         }
-        const row = target?.closest<HTMLElement>('[data-model-index]');
         if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-            const canCycle = canCycleProvider(event.shiftKey);
-            if (!canCycle && !row) return;
             event.preventDefault();
-            if (!event.repeat && !selecting.value && canCycle)
-                cycleProvider(event.shiftKey, target);
+            if (!event.repeat && !selecting.value && canCycleProvider(event.shiftKey))
+                cycleProvider(event.shiftKey);
             return;
         }
-        if (selecting.value) return;
-        const index = row ? Number(row.dataset.modelIndex) : highlightedIndex.value;
-        const model = models.value[index];
-        const toggleSpeed =
-            props.onSpeedModeSelect &&
-            (matchShortcut(speedShortcut.value, event) || (row && matchShortcut('F', event)));
-        const openPermissions =
-            props.onPermissionModeSelect &&
-            (matchShortcut(permissionShortcut.value, event) || (row && matchShortcut('P', event)));
-        const favoriteShortcutPressed =
-            row &&
-            props.onFavoritesChange &&
-            favoriteShortcut.value &&
-            matchShortcut(favoriteShortcut.value, event);
-        if (toggleSpeed || openPermissions || favoriteShortcutPressed) {
-            event.preventDefault();
-            if (event.repeat) return;
-            if (toggleSpeed) void toggleSpeedMode();
-            else if (openPermissions) permissionOpen.value = true;
-            else if (model && props.onFavoritesChange) void toggleFavorite(model.id);
+        if (selecting.value || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
             return;
-        }
-        if (
-            target?.closest(
-                '[data-provider-nav], [data-permission-mode-trigger], [data-favorite-model], [data-speed-toggle], [data-settings-action]'
-            )
-        )
-            return;
-        if (event.key === shortcutModifier) {
-            showShortcuts.value = true;
-            return;
-        }
-        const shortcut = rows.value.slice(0, 9).find((item) => matchShortcut(item.shortcut, event));
-        if (shortcut) {
-            event.preventDefault();
-            if (!event.repeat)
-                void handleSelect(
-                    shortcut.model,
-                    shortcut.index === highlightedIndex.value ? draftLevel.value : undefined
-                );
-            return;
-        }
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (!models.value.length) return;
             event.preventDefault();
-            if (event.key === 'ArrowUp' && index === 0) {
-                if (!event.repeat) (headerActions()[0] ?? searchInputRef.value)?.focus();
+            const index = highlightedIndex.value;
+            const next =
+                keyboardTarget.value === 'search' && hasFilter.value
+                    ? 0
+                    : index + (event.key === 'ArrowDown' ? 1 : -1);
+            highlight(Math.min(models.value.length - 1, Math.max(0, next)), 'keyboard');
+            keyboardTarget.value = 'model';
+            void scrollToHighlighted();
+            return;
+        }
+        const model = highlightedModel.value;
+        const levels = model?.reasoningLevels ?? [];
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            if (keyboardTarget.value !== 'search' && levels.length > 1) {
+                event.preventDefault();
+                keyboardTarget.value = 'effort';
+                adjustHighlightedEffort(event.key === 'ArrowLeft' ? -1 : 1);
                 return;
             }
-            if (!models.value.length) return;
-            const next = index + (event.key === 'ArrowDown' ? 1 : -1);
-            highlight(Math.min(models.value.length - 1, Math.max(0, next)), 'keyboard');
-            void scrollToHighlighted(Boolean(row));
-        } else if (row && event.key === ' ') {
+            const input = event.target instanceof HTMLInputElement ? event.target : null;
+            if (
+                event.key === 'ArrowRight' &&
+                keyboardTarget.value === 'search' &&
+                input &&
+                model &&
+                input.selectionEnd === input.value.length &&
+                levels.length > 1
+            ) {
+                event.preventDefault();
+                navigationMode.value = 'keyboard';
+                keyboardTarget.value = 'effort';
+                preview(savedLevel(model));
+            }
+            return;
+        }
+        if (event.key === 'Enter') {
             event.preventDefault();
-            const model = models.value[index];
-            if (model && !event.repeat) void toggleFavorite(model.id);
-        } else if (event.key === 'Enter') {
-            event.preventDefault();
-            const model = models.value[index];
             if (model && !event.repeat)
                 void handleSelect(
                     model,
-                    index === highlightedIndex.value ? draftLevel.value : undefined
+                    keyboardTarget.value === 'effort' ? draftLevel.value : undefined
                 );
-        } else if (
-            !row &&
-            event.key === 'ArrowRight' &&
-            (!(target instanceof HTMLInputElement) || target.selectionStart === target.value.length)
-        ) {
-            event.preventDefault();
-            void scrollToHighlighted(true);
-        } else if (
-            event.key === 'ArrowLeft' &&
-            !hasFilter.value &&
-            target instanceof HTMLInputElement &&
-            target.selectionStart === 0 &&
-            target.selectionEnd === 0
-        ) {
-            event.preventDefault();
-            const nav = providerNavRef.value;
-            const provider = nav?.querySelector<HTMLButtonElement>(
-                `[data-provider-index="${selectedProviderId.value}"]`
-            );
-            (provider ?? nav?.querySelector<HTMLButtonElement>('button'))?.focus();
-        } else if (event.key === 'ArrowLeft' && row && !row.hasAttribute('data-effort-slider')) {
-            event.preventDefault();
-            searchInputRef.value?.focus();
         }
     }
 
     function handleOverlayShown() {
         resetHighlight();
-        searchInputRef.value?.focus();
+        focusEditor();
     }
 
     watch(
@@ -667,7 +648,13 @@
         if (reduced) stopMotion();
     });
     watch(
-        [hasFilter, () => models.value.length, () => providers.value.length, selectedProviderId],
+        [
+            hasFilter,
+            () => models.value.length,
+            () => providers.value.length,
+            selectedProviderId,
+            showShortcuts,
+        ],
         async ([filtered, , , provider], [, , , previousProvider]) => {
             const picker = pickerRef.value;
             const layout = layoutRef.value;
@@ -757,17 +744,17 @@
             data-search-controls="true"
             role="dialog"
             :aria-label="t('popup.modelDropdown.title')"
-            class="model-dropdown-popover search-surface-elevated flex flex-col overflow-hidden rounded-panel font-serif text-text-primary"
-            :class="hasFilter ? 'w-92' : 'w-105'"
+            class="model-dropdown-popover search-surface-elevated flex w-160 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
             :style="{
                 minHeight: `min(${MODEL_PICKER_MIN_HEIGHT}px, var(--search-overlay-max-height, ${MODEL_PICKER_MIN_HEIGHT}px))`,
                 maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
                 maxWidth: 'var(--search-overlay-max-width, 100%)',
             }"
-            @keydown.capture="handleKeyDownCapture"
             @keydown="handleKeyDown"
             @keyup.capture="handleKeyUp"
             @focusout="hideShortcuts"
+            @focusin.capture="keepEditorFocused"
+            @pointerdown.capture="preventControlFocus"
         >
             <div ref="layoutRef" class="flex min-h-0 min-w-0 grow">
                 <nav
@@ -776,7 +763,6 @@
                     data-provider-nav
                     aria-keyshortcuts="Tab Shift+Tab"
                     :aria-label="t('popup.modelDropdown.providers')"
-                    @keydown="handleProviderNavigation"
                 >
                     <div
                         ref="providerNavRef"
@@ -845,23 +831,17 @@
                 </nav>
                 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
                     <header class="popover-search-header flex h-13 items-center gap-1 px-0.75 py-0">
-                        <Tooltip
-                            as-child
-                            :text="keyboardHelp"
-                            content-class="pointer-events-none"
-                            :delay="350"
-                        >
-                            <SearchField
-                                ref="searchInputRef"
-                                class="flex-1"
-                                type="search"
-                                :model-value="localSearchQuery"
-                                :placeholder="t('popup.modelDropdown.searchPlaceholder')"
-                                :aria-label="t('popup.modelDropdown.searchPlaceholder')"
-                                :aria-controls="listId"
-                                @update:model-value="handleSearchInput"
-                            />
-                        </Tooltip>
+                        <SearchField
+                            ref="searchInputRef"
+                            class="flex-1"
+                            type="search"
+                            :model-value="localSearchQuery"
+                            :placeholder="t('popup.modelDropdown.searchPlaceholder')"
+                            :aria-label="t('popup.modelDropdown.searchPlaceholder')"
+                            :aria-description="keyboardHelp"
+                            :aria-controls="listId"
+                            @update:model-value="handleSearchInput"
+                        />
                         <Tooltip
                             as-child
                             :text="fastKeyboardHelp"
@@ -875,11 +855,7 @@
                                 class="shrink-0"
                                 data-speed-toggle
                                 :aria-label="t('popup.modelDropdown.speed.fast')"
-                                :aria-keyshortcuts="
-                                    speedShortcut
-                                        ? `F ${speedShortcut.replace('Ctrl', 'Control')}`
-                                        : 'F'
-                                "
+                                :aria-keyshortcuts="ariaShortcut(speedShortcut)"
                                 :aria-pressed="fast"
                                 :disabled="!onSpeedModeSelect"
                                 @click="toggleSpeedMode"
@@ -896,6 +872,7 @@
                             compact
                             :boundary="pickerRef"
                             :model-value="data?.permissionMode ?? 'ask'"
+                            :keyboard-highlighted-value="permissionHighlight"
                             :disabled="selecting || !onPermissionModeSelect"
                             align="end"
                             @update:model-value="handlePermissionModeChange"
@@ -915,11 +892,7 @@
                                         data-permission-mode-trigger
                                         data-testid="model-picker-permission-mode"
                                         :aria-label="`${t('popup.modelDropdown.permissions')} · ${label}`"
-                                        :aria-keyshortcuts="
-                                            permissionShortcut
-                                                ? `P ${permissionShortcut.replace('Ctrl', 'Control')}`
-                                                : 'P'
-                                        "
+                                        :aria-keyshortcuts="ariaShortcut(permissionShortcut)"
                                         :disabled="disabled"
                                     >
                                         <AppIcon :name="icon" class="size-4" />
@@ -985,17 +958,17 @@
                 </div>
             </div>
             <div
+                v-if="keyboardHintRows.length"
                 data-keyboard-hints
                 role="group"
                 :aria-label="t('popup.modelDropdown.keyboardHints')"
-                class="flex min-h-8 shrink-0 flex-col items-center justify-center gap-y-2 bg-search-footer px-4 py-2 text-micro leading-4 text-text-tertiary"
+                class="flex min-h-8 shrink-0 flex-col items-center justify-center gap-y-1 bg-search-footer px-4 py-1.5 text-micro leading-4 text-text-tertiary"
             >
                 <div
                     v-for="row in keyboardHintRows"
                     :key="row.id"
                     :data-keyboard-hint-row="row.id"
-                    class="grid w-full items-center gap-x-2.5"
-                    :class="keyboardHintGridClasses[row.hints.length] ?? 'grid-cols-1'"
+                    class="flex w-full items-center justify-evenly gap-x-3"
                 >
                     <span
                         v-for="hint in row.hints"
