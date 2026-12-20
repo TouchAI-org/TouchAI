@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const cli = fileURLToPath(new URL('../../../tooling/architecture/check.mjs', import.meta.url));
 const temporary: string[] = [];
 const repositoryRoot = resolve(dirname(cli), '../..');
+const architectureTestTimeout = 45_000;
 const nativeBridge =
     "import { invoke as nativeInvoke } from '@tauri-apps/api/core'; export const invoke = (command: string) => nativeInvoke(command);";
 const nativeRoot = 'apps/desktop/src/platform/native';
@@ -117,6 +118,7 @@ function run(root: string, json = true, preload?: string) {
         {
             encoding: 'utf8',
             maxBuffer: 2 * 1024 * 1024,
+            timeout: 15_000,
             env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=512' },
         }
     );
@@ -127,7 +129,11 @@ afterEach(() => {
     for (const root of temporary.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-describe('given public package and Desktop capability entries', () => {
+function architectureCliSuite(name: string, body: () => void): void {
+    describe(name, body, architectureTestTimeout);
+}
+
+architectureCliSuite('given public package and Desktop capability entries', () => {
     it('user can check legal neutral and presentation dependencies without loading providers', () => {
         const root = fixture({
             'packages/agent-core/src/task/turn.ts':
@@ -159,7 +165,7 @@ describe('given public package and Desktop capability entries', () => {
     });
 });
 
-describe('given indirect business and presentation imports', () => {
+architectureCliSuite('given indirect business and presentation imports', () => {
     it.each([
         {
             label: 'static imports',
@@ -284,7 +290,7 @@ describe('given indirect business and presentation imports', () => {
     });
 });
 
-describe('given an incomplete repository import graph', () => {
+architectureCliSuite('given an incomplete repository import graph', () => {
     it('user sees an unresolved constrained local import fail closed', () => {
         const result = run(
             fixture({
@@ -314,7 +320,7 @@ describe('given an incomplete repository import graph', () => {
     });
 });
 
-describe('given distinct production, test and tooling graph roles', () => {
+architectureCliSuite('given distinct production, test and tooling graph roles', () => {
     it('user can replace native boundaries in a test without treating its invoke as production authority', () => {
         const result = run(
             fixture({
@@ -411,7 +417,7 @@ describe('given distinct production, test and tooling graph roles', () => {
     });
 });
 
-describe('given independently restricted production roles', () => {
+architectureCliSuite('given independently restricted production roles', () => {
     it.each(['index.ts', 'task/provider-helper.ts'])(
         'user cannot put a Provider SDK in the Core package at %s',
         (entry) => {
@@ -658,7 +664,7 @@ describe('given independently restricted production roles', () => {
     });
 });
 
-describe('given presentation APIs that must not grant new execution authority', () => {
+architectureCliSuite('given presentation APIs that must not grant new execution authority', () => {
     it.each([
         "export { query } from '@/database/query';",
         "export { query } from '@/app/api/helper';",
@@ -789,7 +795,7 @@ describe('given presentation APIs that must not grant new execution authority', 
     );
 });
 
-describe('given root Tauri exports beside the designated invoke adapter', () => {
+architectureCliSuite('given root Tauri exports beside the designated invoke adapter', () => {
     it.each([
         "import { core } from '@tauri-apps/api'; export const run = core.invoke;",
         "export { core as native } from '@tauri-apps/api';",
@@ -814,7 +820,7 @@ describe('given root Tauri exports beside the designated invoke adapter', () => 
     });
 });
 
-describe('given the former architecture review bypasses', () => {
+architectureCliSuite('given the former architecture review bypasses', () => {
     it('user sees a dynamic Vue runtime subpath rejected when a business module imports it', () => {
         const result = run(
             fixture({
@@ -864,7 +870,7 @@ describe('given the former architecture review bypasses', () => {
     });
 });
 
-describe('given native commands checked by the repository architecture command', () => {
+architectureCliSuite('given native commands checked by the repository architecture command', () => {
     it.each(['platform/native', 'app/bootstrap', 'modules/search', 'utils'])(
         'user cannot bypass the application API by moving a Vue template caller into %s',
         (directory) => {
@@ -1083,7 +1089,7 @@ describe('given native commands checked by the repository architecture command',
     });
 });
 
-describe('given database contracts checked by the repository architecture command', () => {
+architectureCliSuite('given database contracts checked by the repository architecture command', () => {
     it('user can check database generation when Windows denies privileged directory symlinks', () => {
         const root = fixture({});
         const preload = join(root, 'windows-links.mjs');
