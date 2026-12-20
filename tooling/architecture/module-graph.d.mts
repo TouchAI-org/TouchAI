@@ -75,4 +75,8 @@ export function describeSource(
     absolute: string,
     roots: { projectRoot: string; srcRoot: string }
 ): { absolute: string; repoRel: string; srcRel: string | null };
-export function buildModuleGraph(options: { projectRoot: string; srcRoot: string }): ModuleGraph;
+export function buildModuleGraph(options: {
+    projectRoot: string;
+    srcRoot: string;
+    entryPoints?: string[];
+}): ModuleGraph;

@@ -343,7 +343,7 @@ export function describeSource(absolute, { projectRoot, srcRoot }) {
     return { absolute: normalized, repoRel, srcRel, isVue };
 }
 
-export function buildModuleGraph({ projectRoot, srcRoot }) {
+export function buildModuleGraph({ projectRoot, srcRoot, entryPoints }) {
     const resolver = createModuleResolver(projectRoot, { srcRoot });
     const files = listSourceFiles(srcRoot);
     if (files.length === 0) {
@@ -362,16 +362,30 @@ export function buildModuleGraph({ projectRoot, srcRoot }) {
         described.set(info.srcRel, info);
     }
 
+    const roots =
+        entryPoints === undefined
+            ? [...described.keys()]
+            : entryPoints.map((entryPoint) => {
+                  const absolute = path.resolve(srcRoot, entryPoint);
+                  const { srcRel } = describeSource(absolute, { projectRoot, srcRoot });
+                  if (srcRel === null || !described.has(srcRel)) {
+                      throw new Error(`[missing-entry-point] ${entryPoint} is not a source file`);
+                  }
+                  return srcRel;
+              });
+
     const nodes = new Map();
-    for (const [srcRel, info] of described) {
-        nodes.set(srcRel, {
-            id: srcRel,
-            srcRel,
-            absolute: info.absolute,
-            isVue: info.isVue,
-            external: false,
-            virtual: false,
-        });
+    if (entryPoints === undefined) {
+        for (const [srcRel, info] of described) {
+            nodes.set(srcRel, {
+                id: srcRel,
+                srcRel,
+                absolute: info.absolute,
+                isVue: info.isVue,
+                external: false,
+                virtual: false,
+            });
+        }
     }
 
     const adjacency = new Map();
@@ -380,8 +394,29 @@ export function buildModuleGraph({ projectRoot, srcRoot }) {
     const sourceErrors = [];
     const unresolvedLocal = [];
     const unresolvedDynamic = [];
+    const pending = [...new Set(roots)];
+    const processed = new Set();
 
-    for (const [srcRel, info] of described) {
+    for (let next = 0; next < pending.length; next += 1) {
+        const srcRel = pending[next];
+        if (processed.has(srcRel)) continue;
+        processed.add(srcRel);
+        const info = described.get(srcRel);
+        if (info === undefined) {
+            throw new Error(`[missing-source-node] ${srcRel} was not discovered under ${srcRoot}`);
+        }
+        if (!nodes.has(srcRel)) {
+            nodes.set(srcRel, {
+                id: srcRel,
+                srcRel,
+                absolute: info.absolute,
+                isVue: info.isVue,
+                external: false,
+                virtual: false,
+            });
+        }
+        if (!adjacency.has(srcRel)) adjacency.set(srcRel, []);
+
         let code;
         try {
             code = fs.readFileSync(info.absolute, 'utf8');
@@ -448,6 +483,7 @@ export function buildModuleGraph({ projectRoot, srcRoot }) {
                         virtual: resolution.virtual,
                     });
                 }
+                pending.push(targetId);
             }
             adjacency.get(srcRel).push({
                 from: srcRel,
@@ -489,6 +525,7 @@ export function buildModuleGraph({ projectRoot, srcRoot }) {
                             virtual: false,
                         });
                     }
+                    pending.push(target.srcRel);
                     adjacency.get(srcRel).push({
                         from: srcRel,
                         to: target.srcRel,

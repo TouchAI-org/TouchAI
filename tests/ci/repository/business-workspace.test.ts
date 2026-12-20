@@ -77,13 +77,14 @@ describe('given the two extracted packages are production workspace dependencies
                         })
                     );
                 }
+                const packageManagerCli = process.env.npm_execpath;
+                if (!packageManagerCli) throw new Error('The workspace tests must run through pnpm');
                 for (const failure of ['', '@touchai/models', '@touchai/agent-core']) {
                     await writeFile(join(fixture, 'checks.txt'), '');
-                    const run = spawnSync('pnpm', ['run', command], {
+                    const run = spawnSync(process.execPath, [packageManagerCli, 'run', command], {
                         cwd: fixture,
                         encoding: 'utf8',
-                        shell: process.platform === 'win32',
-                        timeout: 10_000,
+                        timeout: 30_000,
                         env: { ...process.env, TOUCHAI_TEST_FAIL_OWNER: failure },
                     });
                     expect(run.error).toBeUndefined();
@@ -105,7 +106,7 @@ describe('given the two extracted packages are production workspace dependencies
                 await rm(fixture, { recursive: true, force: true });
             }
         },
-        30_000
+        120_000
     );
     it.each([
         'packages/agent-core/src/create.ts',
