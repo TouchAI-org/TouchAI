@@ -87,7 +87,7 @@
                     <CodeBlock variant="flush">
                         <CodeSurface
                             variant="plain"
-                            scrollable
+                            :scrollable="true"
                             :text="argumentsText"
                             class="tool-call-terminal-args"
                             data-no-i18n="true"
@@ -96,13 +96,15 @@
                         <CodeSurface
                             v-if="isResultPayload"
                             variant="plain"
-                            scrollable
-                            class="tool-call-terminal-output"
+                            :scrollable="true"
+                            class="tool-call-terminal-output hairline-t pt-3"
                             data-no-i18n="true"
                             translate="no"
                             :text="resultText"
                         />
-                        <p v-else class="tool-call-terminal-status">{{ resultText }}</p>
+                        <p v-else class="tool-call-terminal-status hairline-t pt-3">
+                            {{ resultText }}
+                        </p>
                     </CodeBlock>
                 </template>
             </ToolPanel>
@@ -489,14 +491,13 @@
     }
 
     .tool-call-terminal-output {
-        margin-top: calc(var(--spacing) * 1.8);
         max-height: calc(var(--spacing) * 64);
         color: var(--color-text-secondary);
     }
 
     /* A state, not a payload: keep it in the interface font, not the mono block. */
     .tool-call-terminal-status {
-        margin: calc(var(--spacing) * 1.8) 0 0;
+        margin: 0;
         color: var(--color-text-tertiary);
         font-size: var(--text-dense);
         line-height: 1.5;
