@@ -87,12 +87,19 @@ describe('release workflow deployment environments', () => {
         expect(workflow).not.toContain('check-nightly-release-needed.mjs');
     });
 
-    it('packs Windows releases as MSI without conflicting Velopack installer flags', async () => {
-        const workflow = await readWorkflow('velopack-build.yml');
+    describe('given a Windows release is built as a Velopack MSI', () => {
+        it('user has the VC++ runtime when installing TouchAI without it', async () => {
+            const workflow = await readWorkflow('velopack-build.yml');
+            const packStep =
+                workflow
+                    .split('            - name: Pack Velopack release\n')[1]
+                    ?.split('            - name: Normalize Velopack release asset names')[0] ?? '';
 
-        expect(workflow).toContain('--msi');
-        expect(workflow).toContain('--noPortable');
-        expect(workflow).not.toMatch(/--noInst[\s\S]*--noPortable|--noPortable[\s\S]*--noInst/);
+            expect(packStep).toContain('--msi');
+            expect(packStep).toContain('--noPortable');
+            expect(packStep).toContain('--framework "vcredist144-x64"');
+            expect(packStep).not.toMatch(/--noInst[\s\S]*--noPortable|--noPortable[\s\S]*--noInst/);
+        });
     });
 
     it('retries release Tauri builds when external binary downloads transiently fail', async () => {

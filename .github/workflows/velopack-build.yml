@@ -261,6 +261,7 @@ jobs:
                     --mainExe "$env:VELOPACK_MAIN_EXE" `
                     --noPortable `
                     --msi `
+                    --framework "vcredist144-x64" `
                     --instLocation Either `
                     --channel "${{ inputs.channel }}" `
                     --releaseNotes "$env:RELEASE_NOTES_PATH" `
