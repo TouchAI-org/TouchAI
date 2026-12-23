@@ -10,6 +10,7 @@
     import type { ToolCallInfo } from '@/app/api/agent/history';
     import ToolCallItem from '@/views/SearchView/components/ConversationPanel/components/ToolCallItem.vue';
 
+    const showStatusOnly = new URLSearchParams(window.location.search).get('output') === 'status';
     const toolCall: ToolCallInfo = {
         id: 'call-bash-error',
         name: 'bash',
@@ -22,7 +23,7 @@
                 (_, index) => `const vitePath${index} = await import('vite');`
             ).join('\n'),
         },
-        result: '未找到工具：bash',
+        result: showStatusOnly ? '' : '未找到工具：bash',
         isError: true,
         status: 'error',
         durationMs: 8,
