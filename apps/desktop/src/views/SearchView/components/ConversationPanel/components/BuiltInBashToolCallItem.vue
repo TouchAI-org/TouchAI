@@ -90,7 +90,7 @@
                             <CodeSurface
                                 ref="codeSurfaceRef"
                                 variant="plain"
-                                scrollable
+                                :scrollable="true"
                                 :class="
                                     hasBashOutput
                                         ? 'tool-call-bash-output'
