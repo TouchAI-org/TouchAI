@@ -277,13 +277,27 @@ for (const width of [420, 750]) {
         const highlighting = new Promise<void>((resolve) => {
             releaseHighlighting = resolve;
         });
-        await page.route(/(?:shiki|one-light)-.*\.js/, async (route) => {
-            await highlighting;
-            await route.continue().catch(() => {});
-        });
+        let interceptedHighlighterRequests = 0;
+        await page.route(
+            (url) =>
+                /\/(?:shiki|engine-(?:oniguruma|javascript)|langs(?:-bundle-full)?|themes|one-light)-[^/]+\.m?js$/i.test(
+                    url.pathname
+                ) || /\/themes\/one-light\.m?js$/i.test(url.pathname),
+            async (route) => {
+                interceptedHighlighterRequests += 1;
+                await highlighting;
+                await route.continue().catch(() => {});
+            }
+        );
 
         try {
             await page.goto('/iframe.html?id=primitives-scrollbars--all-surfaces&viewMode=story');
+            await expect
+                .poll(() => interceptedHighlighterRequests, {
+                    message: 'expected the fallback to hold a syntax-highlighting asset',
+                    timeout: 30_000,
+                })
+                .toBeGreaterThan(0);
             for (const [example, lineCount] of [
                 ['short-code', 2],
                 ['long-code', 120],
@@ -305,6 +319,27 @@ for (const width of [420, 750]) {
                     const numbersText = fallback.querySelector<HTMLElement>(
                         '.markstream-pre__line-numbers-text'
                     )!;
+                    const numbersNode = numbersText.firstChild!;
+                    const numbersValue = numbersNode.textContent ?? '';
+                    const lineStarts = [0];
+                    for (let index = 0; index < numbersValue.length; index += 1) {
+                        if (numbersValue[index] === '\n') lineStarts.push(index + 1);
+                    }
+                    const lineCount = numbersValue.split('\n').length;
+                    const sampledLineCenters = [
+                        ...new Set([1, Math.min(10, lineCount), lineCount]),
+                    ].map((lineNumber) => {
+                        const start = lineStarts[lineNumber - 1]!;
+                        const end =
+                            lineNumber < lineStarts.length
+                                ? lineStarts[lineNumber]! - 1
+                                : numbersValue.length;
+                        const range = document.createRange();
+                        range.setStart(numbersNode, start);
+                        range.setEnd(numbersNode, end);
+                        const rect = range.getBoundingClientRect();
+                        return rect.left + rect.width / 2;
+                    });
                     const code = fallback.querySelector<HTMLElement>('code.markstream-pre__code')!;
                     const iconRect = iconElement.getBoundingClientRect();
                     const labelRect = label.getBoundingClientRect();
@@ -318,7 +353,8 @@ for (const width of [420, 750]) {
                         numbersCenter: numbersRect.left + numbersRect.width / 2,
                         numbersRight: numbersRect.right,
                         codeStart: codeRange.getBoundingClientRect().left,
-                        lineCount: (numbersText.textContent ?? '').split('\n').length,
+                        lineCount,
+                        sampledLineCenters,
                     };
                 });
 
@@ -326,6 +362,9 @@ for (const width of [420, 750]) {
                 expect
                     .soft(Math.abs(layout.numbersCenter - layout.iconCenter))
                     .toBeLessThanOrEqual(1);
+                for (const lineCenter of layout.sampledLineCenters) {
+                    expect.soft(Math.abs(lineCenter - layout.iconCenter)).toBeLessThanOrEqual(1);
+                }
                 expect.soft(Math.abs(layout.codeStart - layout.labelStart)).toBeLessThanOrEqual(1);
                 expect.soft(layout.codeStart - layout.numbersRight).toBeGreaterThanOrEqual(4);
             }

@@ -191,11 +191,17 @@
         padding-left: 0 !important;
     }
 
-    .markdown-code-block :deep(.code-pre-fallback .markstream-pre__line-numbers) {
+    .markdown-code-block
+        :deep(pre.code-pre-fallback.markstream-pre--line-numbers > .markstream-pre__line-numbers) {
         align-items: center;
     }
 
-    .markdown-code-block :deep(.code-pre-fallback .markstream-pre__line-numbers-text) {
+    .markdown-code-block
+        :deep(
+            pre.code-pre-fallback.markstream-pre--line-numbers
+                > .markstream-pre__line-numbers
+                > .markstream-pre__line-numbers-text
+        ) {
         text-align: center;
     }
 
