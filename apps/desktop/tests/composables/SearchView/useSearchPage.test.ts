@@ -297,6 +297,111 @@ describe('useSearchPageLifecycle', () => {
         mounted.unmount();
     });
 
+    it('user given blur persistence disabled when lock is enabled then keeps the search surface visible after app blur', async () => {
+        let hideOnAppBlur = true;
+        let visible = true;
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            hideOnAppBlur = shouldHide;
+        });
+        nativeMock.window.hideSearchWindow.mockImplementation(async () => {
+            visible = false;
+        });
+        nativeMock.window.reconcileSearchWindowBlur.mockImplementation(async () => {
+            if (hideOnAppBlur) visible = false;
+        });
+
+        const mounted = await mountComposable(() => {
+            const pin = useSearchWindowPin();
+            const lifecycle = useSearchPageLifecycle({
+                controller: createController() as never,
+                viewReady: ref(true),
+                isDragging: ref(false),
+                isPinned: pin.isPinned,
+                pinnedForPolicy: pin.pinnedForPolicy,
+                keepVisibleOnBlur: pin.keepVisibleOnBlur,
+                interactionContext: createSearchInteractionContext(),
+                syncWindowPinState: pin.syncWindowPinState,
+                requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
+                clearSession: vi.fn(),
+            });
+            return { ...pin, ...lifecycle };
+        });
+        onTestFinished(mounted.unmount);
+        await flushLifecycle();
+        await mounted.result.handleSearchSurfaceShown(createShownEvent(1));
+        await flushLifecycle();
+
+        expect(hideOnAppBlur).toBe(true);
+        await mounted.result.setKeepVisibleOnBlur(true);
+        await flushLifecycle();
+
+        expect(mounted.result.keepVisibleOnBlur.value).toBe(true);
+        expect(hideOnAppBlur).toBe(false);
+
+        window.dispatchEvent(new Event('blur'));
+        await vi.advanceTimersByTimeAsync(50);
+        expect(visible).toBe(true);
+
+        window.dispatchEvent(new Event('focus'));
+        await mounted.result.setKeepVisibleOnBlur(false);
+        await flushLifecycle();
+
+        expect(hideOnAppBlur).toBe(true);
+        window.dispatchEvent(new Event('blur'));
+        await vi.advanceTimersByTimeAsync(50);
+        expect(visible).toBe(false);
+    });
+
+    it('user given a pinned window when lock is enabled then keeps it visible after unpinning until the lock is released', async () => {
+        let hideOnAppBlur = true;
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            hideOnAppBlur = shouldHide;
+        });
+
+        const mounted = await mountComposable(() => {
+            const pin = useSearchWindowPin();
+            const lifecycle = useSearchPageLifecycle({
+                controller: createController() as never,
+                viewReady: ref(true),
+                isDragging: ref(false),
+                isPinned: pin.isPinned,
+                pinnedForPolicy: pin.pinnedForPolicy,
+                keepVisibleOnBlur: pin.keepVisibleOnBlur,
+                interactionContext: createSearchInteractionContext(),
+                syncWindowPinState: pin.syncWindowPinState,
+                requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
+                clearSession: vi.fn(),
+            });
+            return { ...pin, ...lifecycle };
+        });
+        onTestFinished(mounted.unmount);
+        await flushLifecycle();
+
+        await mounted.result.setKeepVisibleOnBlur(true);
+        await mounted.result.setWindowPinned(true);
+        await mounted.result.setWindowPinned(false);
+        await flushLifecycle();
+
+        expect(hideOnAppBlur).toBe(false);
+
+        await mounted.result.setKeepVisibleOnBlur(false);
+        await flushLifecycle();
+        expect(hideOnAppBlur).toBe(true);
+    });
+
+    it('user given a failed blur policy write when enabling the lock then keeps the lock disabled', async () => {
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockRejectedValueOnce(
+            new Error('policy write failed')
+        );
+        const mounted = await mountComposable(() => useSearchWindowPin());
+        onTestFinished(mounted.unmount);
+
+        await expect(mounted.result.setKeepVisibleOnBlur(true)).rejects.toThrow(
+            'policy write failed'
+        );
+        expect(mounted.result.keepVisibleOnBlur.value).toBe(false);
+    });
+
     it('user keeps the window visible while pinned and restores blur-hide after unpinning despite stale readback', async () => {
         let hideOnAppBlur = true;
         let visible = true;

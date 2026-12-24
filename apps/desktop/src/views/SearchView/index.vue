@@ -416,9 +416,11 @@
     const { sessionStatuses, refreshAllStatuses: refreshSessionStatuses } = useSessionStatus();
     const {
         isPinned,
+        keepVisibleOnBlur,
         pinnedForPolicy,
         requestBlurPolicy,
         syncWindowPinState,
+        setKeepVisibleOnBlur,
         setWindowPinned,
         toggleWindowPin,
     } = useSearchWindowPin({
@@ -1560,6 +1562,7 @@
         isDragging,
         isPinned,
         pinnedForPolicy,
+        keepVisibleOnBlur,
         searchKeybindings,
         isSurfaceTransitioning: isSessionExpandAnimating,
         interactionContext: searchInteractionContext,
@@ -2229,6 +2232,18 @@
             await notify({
                 title: t('notification.pinToggleFailed.title'),
                 body: t('notification.pinToggleFailed.body'),
+            });
+        }
+    }
+
+    async function handleKeepVisibleOnBlurChange(value: boolean) {
+        try {
+            await setKeepVisibleOnBlur(value);
+        } catch (error) {
+            log.error('[SearchView] Failed to update the blur visibility policy:', error);
+            await notify({
+                title: t('notification.keepVisibleOnBlurToggleFailed.title'),
+                body: t('notification.keepVisibleOnBlurToggleFailed.body'),
             });
         }
     }
@@ -3583,6 +3598,7 @@
                                     :is-loading="isLoading"
                                     :error="error"
                                     :is-pinned="isPinned"
+                                    :keep-visible-on-blur="keepVisibleOnBlur"
                                     :is-maximized="isMaximized"
                                     :auto-collapse-content-height="
                                         conversationStartedCompact
@@ -3593,6 +3609,7 @@
                                     :preview-open="imagePreviewOpen"
                                     :start-dragging="startSearchPanelDragging"
                                     @pin-change="handlePinChange"
+                                    @keep-visible-on-blur-change="handleKeepVisibleOnBlurChange"
                                     @maximize-toggle="handleToggleMaximize"
                                     @new-session="handleStartNewSession"
                                     @history-open-change="handleHistoryOpenChange"

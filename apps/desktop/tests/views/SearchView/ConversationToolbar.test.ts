@@ -16,6 +16,7 @@ function mountToolbar(props = {}) {
         props: {
             startDragging: startDraggingMock,
             isPinned: false,
+            keepVisibleOnBlur: false,
             historyOpen: false,
             ...props,
         },
@@ -108,6 +109,36 @@ describe('user uses the conversation toolbar', () => {
         await buttonByLabel(wrapper, 'conversation.toolbar.newSession').trigger('click');
 
         expect(wrapper.emitted('newSession')).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it('user given blur persistence disabled when clicking the lock then requests keeping the window visible', async () => {
+        const wrapper = mountToolbar();
+
+        await buttonByLabel(wrapper, 'conversation.toolbar.keepVisibleOnBlur').trigger('click');
+
+        expect(wrapper.emitted('keepVisibleOnBlurChange')).toEqual([[true]]);
+        expect(
+            buttonByLabel(wrapper, 'conversation.toolbar.keepVisibleOnBlur').attributes(
+                'aria-pressed'
+            )
+        ).toBe('false');
+
+        wrapper.unmount();
+    });
+
+    it('user given blur persistence enabled when clicking the lock then requests restoring blur hiding', async () => {
+        const wrapper = mountToolbar({ keepVisibleOnBlur: true });
+
+        await buttonByLabel(wrapper, 'conversation.toolbar.keepVisibleOnBlur').trigger('click');
+
+        expect(wrapper.emitted('keepVisibleOnBlurChange')).toEqual([[false]]);
+        expect(
+            buttonByLabel(wrapper, 'conversation.toolbar.keepVisibleOnBlur').attributes(
+                'aria-pressed'
+            )
+        ).toBe('true');
+
         wrapper.unmount();
     });
 

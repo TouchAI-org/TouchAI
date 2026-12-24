@@ -16,6 +16,7 @@
         <ConversationToolbar
             ref="conversationToolbar"
             :is-pinned="isPinned"
+            :keep-visible-on-blur="keepVisibleOnBlur"
             :is-maximized="isMaximized"
             :can-pin="messages.length > 0"
             :disabled="toolbarDisabled"
@@ -24,6 +25,7 @@
             :start-dragging="startDragging"
             :keybindings="searchKeybindings"
             @pin-change="emit('pinChange', $event)"
+            @keep-visible-on-blur-change="emit('keepVisibleOnBlurChange', $event)"
             @maximize-toggle="emit('maximizeToggle')"
             @new-session="emit('newSession')"
             @history-open-change="emit('historyOpenChange', $event)"
@@ -277,6 +279,7 @@
         isLoading: boolean;
         error: Error | null;
         isPinned: boolean;
+        keepVisibleOnBlur?: boolean;
         isMaximized?: boolean;
         /** Folded content needed to fill the card; Infinity until the auto-sized window settles. */
         autoCollapseContentHeight?: number;
@@ -294,6 +297,7 @@
         previewOpen: false,
         toolbarDisabled: false,
         isMaximized: false,
+        keepVisibleOnBlur: false,
     });
 
     const emit = defineEmits<{
@@ -301,6 +305,7 @@
         retryModelSetup: [];
         chooseSetupModel: [];
         pinChange: [isPinned: boolean];
+        keepVisibleOnBlurChange: [keepVisibleOnBlur: boolean];
         maximizeToggle: [];
         newSession: [];
         historyOpenChange: [payload: { open: boolean; anchorElement: HTMLElement | null }];

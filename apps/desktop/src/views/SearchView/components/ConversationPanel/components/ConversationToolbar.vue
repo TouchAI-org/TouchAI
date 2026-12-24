@@ -21,6 +21,7 @@
 
     interface Props {
         isPinned: boolean;
+        keepVisibleOnBlur?: boolean;
         isMaximized?: boolean;
         historyOpen: boolean;
         previewOpen?: boolean;
@@ -31,6 +32,7 @@
     }
 
     const props = withDefaults(defineProps<Props>(), {
+        keepVisibleOnBlur: false,
         canPin: true,
         disabled: false,
         previewOpen: false,
@@ -39,6 +41,7 @@
 
     const emit = defineEmits<{
         pinChange: [isPinned: boolean];
+        keepVisibleOnBlurChange: [keepVisibleOnBlur: boolean];
         maximizeToggle: [];
         newSession: [];
         historyOpenChange: [payload: { open: boolean; anchorElement: HTMLElement | null }];
@@ -106,6 +109,10 @@
 
     function togglePinned() {
         emit('pinChange', !props.isPinned);
+    }
+
+    function toggleKeepVisibleOnBlur() {
+        emit('keepVisibleOnBlurChange', !props.keepVisibleOnBlur);
     }
 
     function toggleMaximized() {
@@ -251,6 +258,21 @@
                     @click.stop="togglePinned"
                 >
                     <AppIcon name="pin" class="size-4" />
+                </ShortcutButton>
+
+                <ShortcutButton
+                    v-if="canPin"
+                    expand="left"
+                    emphasize-pressed
+                    :variant="windowControlsVariant"
+                    :revealed="shortcutsRevealed"
+                    :aria-label="t('conversation.toolbar.keepVisibleOnBlur')"
+                    :aria-pressed="keepVisibleOnBlur"
+                    data-drag-exclude="true"
+                    @mousedown.stop
+                    @click.stop="toggleKeepVisibleOnBlur"
+                >
+                    <AppIcon name="lock" class="size-4" />
                 </ShortcutButton>
             </div>
         </Teleport>
