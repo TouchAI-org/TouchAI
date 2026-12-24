@@ -218,7 +218,7 @@ for (const width of [420, 750]) {
             (element as HTMLElement).style.width = `${windowWidth}px`;
         }, width);
         const newChat = card.getByRole('button', { name: 'New session' });
-        const pin = card.getByRole('button', { name: 'Keep window on top' });
+        const keepVisible = card.getByRole('button', { name: 'Keep visible when unfocused' });
         const field = card.getByTestId('search-bar');
         const geometry = () =>
             field.evaluate((element) => {
@@ -241,7 +241,7 @@ for (const width of [420, 750]) {
         const initial = await geometry();
         const cardBounds = (await card.boundingBox())!;
         const leftButton = (await newChat.boundingBox())!;
-        const rightButton = (await pin.boundingBox())!;
+        const rightButton = (await keepVisible.boundingBox())!;
         const draft = (await field.locator('.tiptap').boundingBox())!;
         const model = (await field.locator('.logo-container').boundingBox())!;
         const logo = (await field.locator('.logo-container img').boundingBox())!;

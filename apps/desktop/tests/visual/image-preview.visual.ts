@@ -37,7 +37,7 @@ for (const width of [420, 750]) {
         const previewActions = viewer.locator('[data-image-preview-toolbar] button');
         const windowControls = viewer.locator('.pswp__top-bar button');
         await expect(previewActions).toHaveCount(3);
-        await expect(windowControls).toHaveCount(3);
+        await expect(windowControls).toHaveCount(4);
         for (const button of [...(await previewActions.all()), ...(await windowControls.all())]) {
             await button.hover();
             expect
