@@ -110,7 +110,7 @@ for (const width of [420, 750]) {
             expect(bounds.radius).toBeGreaterThanOrEqual(bounds.height / 2);
         }
         const hoverColors: string[] = [];
-        for (const index of [2, 0, 1]) {
+        for (const index of [2, 0, 1, 3]) {
             const button = windowControls.nth(index);
             await button.hover();
             await button.evaluate(async (element) => {
@@ -125,6 +125,7 @@ for (const width of [420, 750]) {
         }
         expect(hoverColors[1]).toBe(hoverColors[0]);
         expect(hoverColors[2]).toBe(hoverColors[0]);
+        expect(hoverColors[3]).toBe(hoverColors[0]);
         await viewer.getByRole('button', { name: '下一张', exact: true }).click();
         await expect(
             currentSlide.getByRole('img', { name: '布局.png', exact: true })

@@ -318,7 +318,7 @@ describe('useSearchPageLifecycle', () => {
                 isDragging: ref(false),
                 isPinned: pin.isPinned,
                 pinnedForPolicy: pin.pinnedForPolicy,
-                keepVisibleOnBlur: pin.keepVisibleOnBlur,
+                keepVisibleOnBlurForPolicy: pin.keepVisibleOnBlurForPolicy,
                 interactionContext: createSearchInteractionContext(),
                 syncWindowPinState: pin.syncWindowPinState,
                 requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
@@ -366,7 +366,7 @@ describe('useSearchPageLifecycle', () => {
                 isDragging: ref(false),
                 isPinned: pin.isPinned,
                 pinnedForPolicy: pin.pinnedForPolicy,
-                keepVisibleOnBlur: pin.keepVisibleOnBlur,
+                keepVisibleOnBlurForPolicy: pin.keepVisibleOnBlurForPolicy,
                 interactionContext: createSearchInteractionContext(),
                 syncWindowPinState: pin.syncWindowPinState,
                 requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
@@ -400,6 +400,218 @@ describe('useSearchPageLifecycle', () => {
             'policy write failed'
         );
         expect(mounted.result.keepVisibleOnBlur.value).toBe(false);
+        expect(mounted.result.keepVisibleOnBlurForPolicy.value).toBe(false);
+    });
+
+    it('user given a pending lock when interaction ends then keeps the pending keep-visible policy', async () => {
+        let hideOnAppBlur = true;
+        let policyStarted = false;
+        let releasePolicy!: () => void;
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            if (shouldHide === false && !policyStarted) {
+                policyStarted = true;
+                await new Promise<void>((resolve) => {
+                    releasePolicy = resolve;
+                });
+            }
+            hideOnAppBlur = shouldHide;
+        });
+        const isDragging = ref(false);
+        const mounted = await mountComposable(() => {
+            const pin = useSearchWindowPin({
+                shouldHideOnAppBlur: (pinned) => !pinned && !isDragging.value,
+            });
+            const lifecycle = useSearchPageLifecycle({
+                controller: createController() as never,
+                viewReady: ref(true),
+                isDragging,
+                isPinned: pin.isPinned,
+                pinnedForPolicy: pin.pinnedForPolicy,
+                keepVisibleOnBlurForPolicy: pin.keepVisibleOnBlurForPolicy,
+                interactionContext: createSearchInteractionContext(),
+                syncWindowPinState: pin.syncWindowPinState,
+                requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
+                clearSession: vi.fn(),
+            });
+            return { ...pin, ...lifecycle };
+        });
+        onTestFinished(() => {
+            releasePolicy?.();
+            mounted.unmount();
+        });
+        await flushLifecycle();
+
+        const locking = mounted.result.setKeepVisibleOnBlur(true);
+        while (!policyStarted) await Promise.resolve();
+        isDragging.value = true;
+        await nextTick();
+        isDragging.value = false;
+        await nextTick();
+        releasePolicy();
+        await expect(locking).resolves.toBe(true);
+        await flushLifecycle();
+
+        expect(mounted.result.keepVisibleOnBlur.value).toBe(true);
+        expect(hideOnAppBlur).toBe(false);
+    });
+
+    it('user releases the lock after the window loses focus then hides the visible window immediately', async () => {
+        let hideOnAppBlur = true;
+        let visible = true;
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            hideOnAppBlur = shouldHide;
+        });
+        nativeMock.window.reconcileSearchWindowBlur.mockImplementation(async () => {
+            if (hideOnAppBlur) visible = false;
+        });
+        const mounted = await mountComposable(() => {
+            const pin = useSearchWindowPin();
+            const lifecycle = useSearchPageLifecycle({
+                controller: createController() as never,
+                viewReady: ref(true),
+                isDragging: ref(false),
+                isPinned: pin.isPinned,
+                pinnedForPolicy: pin.pinnedForPolicy,
+                keepVisibleOnBlurForPolicy: pin.keepVisibleOnBlurForPolicy,
+                interactionContext: createSearchInteractionContext(),
+                syncWindowPinState: pin.syncWindowPinState,
+                requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
+                clearSession: vi.fn(),
+            });
+            return { ...pin, ...lifecycle };
+        });
+        onTestFinished(mounted.unmount);
+        await flushLifecycle();
+        await mounted.result.handleSearchSurfaceShown(createShownEvent(1));
+        await flushLifecycle();
+
+        await mounted.result.setKeepVisibleOnBlur(true);
+        expect(hideOnAppBlur).toBe(false);
+        window.dispatchEvent(new Event('blur'));
+        await vi.advanceTimersByTimeAsync(50);
+        expect(visible).toBe(true);
+        nativeMock.window.reconcileSearchWindowBlur.mockClear();
+
+        await mounted.result.setKeepVisibleOnBlur(false);
+        await flushLifecycle();
+
+        expect(hideOnAppBlur).toBe(true);
+        expect(nativeMock.window.reconcileSearchWindowBlur).toHaveBeenCalledTimes(1);
+        expect(visible).toBe(false);
+    });
+
+    it('user refocuses while releasing the lock then skips the stale blur reconciliation', async () => {
+        let hideOnAppBlur = false;
+        let blockNextPolicy = false;
+        let policyStarted = false;
+        let releasePolicy!: () => void;
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            if (blockNextPolicy) {
+                blockNextPolicy = false;
+                policyStarted = true;
+                await new Promise<void>((resolve) => {
+                    releasePolicy = resolve;
+                });
+            }
+            hideOnAppBlur = shouldHide;
+        });
+        const mounted = await mountComposable(() => {
+            const pin = useSearchWindowPin();
+            const lifecycle = useSearchPageLifecycle({
+                controller: createController() as never,
+                viewReady: ref(true),
+                isDragging: ref(false),
+                isPinned: pin.isPinned,
+                pinnedForPolicy: pin.pinnedForPolicy,
+                keepVisibleOnBlurForPolicy: pin.keepVisibleOnBlurForPolicy,
+                interactionContext: createSearchInteractionContext(),
+                syncWindowPinState: pin.syncWindowPinState,
+                requestSearchSurfaceBlurPolicy: pin.requestBlurPolicy,
+                clearSession: vi.fn(),
+            });
+            return { ...pin, ...lifecycle };
+        });
+        onTestFinished(mounted.unmount);
+        await flushLifecycle();
+        await mounted.result.handleSearchSurfaceShown(createShownEvent(1));
+        await flushLifecycle();
+
+        await mounted.result.setKeepVisibleOnBlur(true);
+        window.dispatchEvent(new Event('blur'));
+        await vi.advanceTimersByTimeAsync(50);
+        nativeMock.window.reconcileSearchWindowBlur.mockClear();
+        blockNextPolicy = true;
+        const releasing = mounted.result.setKeepVisibleOnBlur(false);
+        while (!policyStarted) await Promise.resolve();
+        window.dispatchEvent(new Event('focus'));
+        releasePolicy();
+        await releasing;
+        await flushLifecycle();
+
+        expect(hideOnAppBlur).toBe(true);
+        expect(nativeMock.window.reconcileSearchWindowBlur).not.toHaveBeenCalled();
+    });
+
+    it('user rapidly disables a pending lock before it commits then leaves keep visible off', async () => {
+        let policyStarted = false;
+        let releasePolicy!: () => void;
+        const policyCalls: boolean[] = [];
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            policyCalls.push(shouldHide);
+            if (policyCalls.length === 1) {
+                policyStarted = true;
+                await new Promise<void>((resolve) => {
+                    releasePolicy = resolve;
+                });
+            }
+        });
+        const mounted = await mountComposable(() => useSearchWindowPin());
+        onTestFinished(() => {
+            releasePolicy?.();
+            mounted.unmount();
+        });
+
+        const enabling = mounted.result.setKeepVisibleOnBlur(true);
+        while (!policyStarted) await Promise.resolve();
+        expect(mounted.result.keepVisibleOnBlurForPolicy.value).toBe(true);
+
+        const disabling = mounted.result.setKeepVisibleOnBlur(false);
+        expect(mounted.result.keepVisibleOnBlurForPolicy.value).toBe(false);
+        releasePolicy();
+
+        await expect(enabling).resolves.toBe(false);
+        await expect(disabling).resolves.toBe(false);
+        expect(mounted.result.keepVisibleOnBlur.value).toBe(false);
+        expect(mounted.result.keepVisibleOnBlurForPolicy.value).toBe(false);
+        expect(policyCalls.at(-1)).toBe(true);
+    });
+
+    it('user supersedes a failing pending lock with a newer lock change then ignores the stale failure', async () => {
+        let policyStarted = false;
+        let rejectPolicy!: (error: Error) => void;
+        const policyCalls: boolean[] = [];
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async (shouldHide) => {
+            policyCalls.push(shouldHide);
+            if (policyCalls.length === 1) {
+                policyStarted = true;
+                await new Promise<void>((_resolve, reject) => {
+                    rejectPolicy = reject;
+                });
+            }
+        });
+        const mounted = await mountComposable(() => useSearchWindowPin());
+        onTestFinished(mounted.unmount);
+
+        const failing = mounted.result.setKeepVisibleOnBlur(true);
+        while (!policyStarted) await Promise.resolve();
+        const newer = mounted.result.setKeepVisibleOnBlur(false);
+
+        rejectPolicy(new Error('policy write failed'));
+        await expect(failing).resolves.toBe(false);
+        await expect(newer).resolves.toBe(false);
+        expect(mounted.result.keepVisibleOnBlur.value).toBe(false);
+        expect(mounted.result.keepVisibleOnBlurForPolicy.value).toBe(false);
+        expect(policyCalls.at(-1)).toBe(true);
     });
 
     it('user keeps the window visible while pinned and restores blur-hide after unpinning despite stale readback', async () => {
