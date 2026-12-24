@@ -213,6 +213,9 @@ export function useSearchWindowPin(options: SearchWindowPinOptions = {}) {
                         rollbackError
                     );
                 });
+            if (generation !== keepVisibleRequestGeneration) {
+                return keepVisibleOnBlurForPolicy.value;
+            }
             throw error;
         }
 

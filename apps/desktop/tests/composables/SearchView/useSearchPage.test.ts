@@ -614,6 +614,39 @@ describe('useSearchPageLifecycle', () => {
         expect(policyCalls.at(-1)).toBe(true);
     });
 
+    it('user retries a failing lock while rollback is pending then ignores the superseded failure', async () => {
+        let policyCallCount = 0;
+        let rejectInitialWrite!: (error: Error) => void;
+        let finishRollback!: () => void;
+        nativeMock.window.setSearchSurfaceHideOnAppBlur.mockImplementation(async () => {
+            policyCallCount += 1;
+            if (policyCallCount === 1) {
+                await new Promise<void>((_resolve, reject) => {
+                    rejectInitialWrite = reject;
+                });
+            } else if (policyCallCount === 2) {
+                await new Promise<void>((resolve) => {
+                    finishRollback = resolve;
+                });
+            }
+        });
+        const mounted = await mountComposable(() => useSearchWindowPin());
+        onTestFinished(mounted.unmount);
+
+        const failing = mounted.result.setKeepVisibleOnBlur(true);
+        while (!rejectInitialWrite) await Promise.resolve();
+        rejectInitialWrite(new Error('policy write failed'));
+        while (!finishRollback) await Promise.resolve();
+
+        const retry = mounted.result.setKeepVisibleOnBlur(true);
+        finishRollback();
+
+        await expect(failing).resolves.toBe(true);
+        await expect(retry).resolves.toBe(true);
+        expect(mounted.result.keepVisibleOnBlur.value).toBe(true);
+        expect(mounted.result.keepVisibleOnBlurForPolicy.value).toBe(true);
+    });
+
     it('user keeps the window visible while pinned and restores blur-hide after unpinning despite stale readback', async () => {
         let hideOnAppBlur = true;
         let visible = true;
