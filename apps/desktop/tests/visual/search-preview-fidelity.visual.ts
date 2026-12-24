@@ -269,6 +269,110 @@ for (const width of [420, 750]) {
         }
     });
 
+    test(`user reading numbered code at ${width}px while highlighting loads sees fallback line numbers clear of the code`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 900 });
+        let releaseHighlighting!: () => void;
+        const highlighting = new Promise<void>((resolve) => {
+            releaseHighlighting = resolve;
+        });
+        let interceptedHighlighterRequests = 0;
+        await page.route(
+            (url) =>
+                /\/(?:shiki|engine-(?:oniguruma|javascript)|langs(?:-bundle-full)?|themes|one-light)-[^/]+\.m?js$/i.test(
+                    url.pathname
+                ) || /\/themes\/one-light\.m?js$/i.test(url.pathname),
+            async (route) => {
+                interceptedHighlighterRequests += 1;
+                await highlighting;
+                await route.continue().catch(() => {});
+            }
+        );
+
+        try {
+            await page.goto('/iframe.html?id=primitives-scrollbars--all-surfaces&viewMode=story');
+            await expect
+                .poll(() => interceptedHighlighterRequests, {
+                    message: 'expected the fallback to hold a syntax-highlighting asset',
+                    timeout: 30_000,
+                })
+                .toBeGreaterThan(0);
+            for (const [example, lineCount] of [
+                ['short-code', 2],
+                ['long-code', 120],
+            ] as const) {
+                const block = page.getByTestId(example);
+                await block.scrollIntoViewIfNeeded();
+                await expect(block.locator('pre.code-pre-fallback')).toBeVisible({
+                    timeout: 30_000,
+                });
+                const icon = block.locator('.code-block__language-icon svg');
+                await expect(icon).toBeVisible();
+                await page.evaluate(() => document.fonts.ready);
+                const layout = await block.evaluate((element) => {
+                    const fallback = element.querySelector<HTMLElement>('pre.code-pre-fallback')!;
+                    const iconElement = element.querySelector<SVGElement>(
+                        '.code-block__language-icon svg'
+                    )!;
+                    const label = element.querySelector<HTMLElement>('.code-block__language')!;
+                    const numbersText = fallback.querySelector<HTMLElement>(
+                        '.markstream-pre__line-numbers-text'
+                    )!;
+                    const numbersNode = numbersText.firstChild!;
+                    const numbersValue = numbersNode.textContent ?? '';
+                    const lineStarts = [0];
+                    for (let index = 0; index < numbersValue.length; index += 1) {
+                        if (numbersValue[index] === '\n') lineStarts.push(index + 1);
+                    }
+                    const lineCount = numbersValue.split('\n').length;
+                    const sampledLineCenters = [
+                        ...new Set([1, Math.min(10, lineCount), lineCount]),
+                    ].map((lineNumber) => {
+                        const start = lineStarts[lineNumber - 1]!;
+                        const end =
+                            lineNumber < lineStarts.length
+                                ? lineStarts[lineNumber]! - 1
+                                : numbersValue.length;
+                        const range = document.createRange();
+                        range.setStart(numbersNode, start);
+                        range.setEnd(numbersNode, end);
+                        const rect = range.getBoundingClientRect();
+                        return rect.left + rect.width / 2;
+                    });
+                    const code = fallback.querySelector<HTMLElement>('code.markstream-pre__code')!;
+                    const iconRect = iconElement.getBoundingClientRect();
+                    const labelRect = label.getBoundingClientRect();
+                    const numbersRect = numbersText.getBoundingClientRect();
+                    const codeRange = document.createRange();
+                    codeRange.setStart(code.firstChild!, 0);
+                    codeRange.setEnd(code.firstChild!, 1);
+                    return {
+                        iconCenter: iconRect.left + iconRect.width / 2,
+                        labelStart: labelRect.left,
+                        numbersCenter: numbersRect.left + numbersRect.width / 2,
+                        numbersRight: numbersRect.right,
+                        codeStart: codeRange.getBoundingClientRect().left,
+                        lineCount,
+                        sampledLineCenters,
+                    };
+                });
+
+                expect(layout.lineCount).toBe(lineCount);
+                expect
+                    .soft(Math.abs(layout.numbersCenter - layout.iconCenter))
+                    .toBeLessThanOrEqual(1);
+                for (const lineCenter of layout.sampledLineCenters) {
+                    expect.soft(Math.abs(lineCenter - layout.iconCenter)).toBeLessThanOrEqual(1);
+                }
+                expect.soft(Math.abs(layout.codeStart - layout.labelStart)).toBeLessThanOrEqual(1);
+                expect.soft(layout.codeStart - layout.numbersRight).toBeGreaterThanOrEqual(4);
+            }
+        } finally {
+            releaseHighlighting();
+        }
+    });
+
     test(`user given inline formulas at ${width}px when reading mixed text then shares the surrounding text baseline`, async ({
         page,
     }, testInfo) => {

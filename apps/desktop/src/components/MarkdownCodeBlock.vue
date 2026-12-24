@@ -167,10 +167,42 @@
 
     .markdown-code-block :deep(.code-block-content),
     .markdown-code-block :deep(.code-editor-container),
-    .markdown-code-block :deep(.stream-diffs-shell),
-    .markdown-code-block :deep(.code-pre-fallback) {
+    .markdown-code-block :deep(.stream-diffs-shell) {
         padding: 0 !important;
         background: transparent !important;
+    }
+
+    /* The fallback pre keeps its inline left padding, which is derived from
+       these gutter values. Map that gutter to the CodeBlock header geometry. */
+    .markdown-code-block :deep(.code-pre-fallback) {
+        padding-top: 0 !important;
+        padding-right: 0 !important;
+        padding-bottom: 0 !important;
+        background: transparent !important;
+        --markstream-pre-line-number-top: 0px !important;
+        --markstream-pre-line-number-width: var(--code-block-leading-width) !important;
+        --markstream-pre-line-number-padding-left: 0px !important;
+        --markstream-pre-line-number-padding-right: var(--code-block-column-gap) !important;
+        --markstream-pre-line-number-separator-width: 0px !important;
+        --markstream-pre-line-number-gap-to-code: 0px !important;
+    }
+
+    .markdown-code-block :deep(.code-pre-fallback:not(.markstream-pre--line-numbers)) {
+        padding-left: 0 !important;
+    }
+
+    .markdown-code-block
+        :deep(pre.code-pre-fallback.markstream-pre--line-numbers > .markstream-pre__line-numbers) {
+        align-items: center;
+    }
+
+    .markdown-code-block
+        :deep(
+            pre.code-pre-fallback.markstream-pre--line-numbers
+                > .markstream-pre__line-numbers
+                > .markstream-pre__line-numbers-text
+        ) {
+        text-align: center;
     }
 
     /* A measured fixed height omits the native horizontal gutter and creates a
