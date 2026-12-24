@@ -82,7 +82,7 @@ test('user given the conversation toolbar when focusing each action with the key
     );
     const buttons = page.locator('.toolbar-fade-overlay').getByRole('button');
     await buttons.first().waitFor();
-    await expect(buttons).toHaveCount(4);
+    await expect(buttons).toHaveCount(5);
     await page.keyboard.press('Tab');
     for (const button of await buttons.all()) {
         await button.focus();
@@ -113,7 +113,7 @@ for (const width of [420, 750]) {
         const buttons = toolbar.getByRole('button');
         const icons = toolbar.locator('[data-slot="shortcut-icon"]');
         const hints = toolbar.locator('[data-slot="shortcut-label"]');
-        await expect(icons).toHaveCount(4);
+        await expect(icons).toHaveCount(5);
         const geometry = () =>
             icons.evaluateAll((elements) =>
                 elements.map((element) => {
@@ -158,17 +158,23 @@ for (const width of [420, 750]) {
             expect(spacing.left).toBe(spacing.right);
             expect(spacing.gap).toBeCloseTo(spacing.end, 0);
         }
-        await expect(toolbar.locator('[data-slot="shortcut-background"]').first()).toHaveCSS(
+        const backgrounds = toolbar.locator('[data-slot="shortcut-background"]');
+        await expect(backgrounds.first()).toHaveCSS(
             'background-color',
             await resolveUtilityColor(page, 'bg-shortcut-surface')
         );
-        await expect(toolbar.locator('[data-slot="shortcut-background"]').last()).toHaveCSS(
+        await expect(backgrounds.nth(3)).toHaveCSS(
             'background-color',
             await resolveUtilityColor(page, 'bg-surface-selected')
+        );
+        await expect(backgrounds.nth(4)).toHaveCSS(
+            'background-color',
+            await resolveUtilityColor(page, 'bg-shortcut-surface')
         );
         const expanded = await geometry();
         expect(expanded[0]!.x).toBeCloseTo(resting[0]!.x, 0);
         expect(expanded[3]!.x).toBeCloseTo(resting[3]!.x, 0);
+        expect(expanded[4]!.x).toBeCloseTo(resting[4]!.x, 0);
         expect(expanded[1]!.x).toBeGreaterThan(resting[1]!.x + 20);
         expect(expanded[2]!.x).toBeLessThan(resting[2]!.x - 20);
         for (let index = 0; index < resting.length; index++) {

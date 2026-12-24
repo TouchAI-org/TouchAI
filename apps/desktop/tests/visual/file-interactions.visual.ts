@@ -84,7 +84,7 @@ for (const width of [420, 750]) {
         await expect(position.locator('[data-active]')).toHaveCount(1);
         await expect(viewer.getByRole('button', { name: /^预览 / })).toHaveCount(0);
         const windowControls = viewer.locator('.pswp__top-bar').getByRole('button');
-        await expect(windowControls).toHaveCount(3);
+        await expect(windowControls).toHaveCount(4);
         const controlsBounds = await windowControls.evaluateAll((buttons) =>
             buttons.map((button) => {
                 const rect = button.getBoundingClientRect();
@@ -100,15 +100,17 @@ for (const width of [420, 750]) {
         );
         expect(controlsBounds[0]!.top).toBeCloseTo(controlsBounds[1]!.top, 0);
         expect(controlsBounds[1]!.top).toBeCloseTo(controlsBounds[2]!.top, 0);
+        expect(controlsBounds[2]!.top).toBeCloseTo(controlsBounds[3]!.top, 0);
         expect(controlsBounds[0]!.right).toBeLessThan(controlsBounds[1]!.left);
         expect(controlsBounds[1]!.right).toBeLessThan(controlsBounds[2]!.left);
+        expect(controlsBounds[2]!.right).toBeLessThan(controlsBounds[3]!.left);
         for (const bounds of controlsBounds) {
             expect(bounds.width).toBe(controlsBounds[2]!.width);
             expect(bounds.height).toBe(controlsBounds[2]!.height);
             expect(bounds.radius).toBeGreaterThanOrEqual(bounds.height / 2);
         }
         const hoverColors: string[] = [];
-        for (const index of [2, 0, 1]) {
+        for (const index of [2, 0, 1, 3]) {
             const button = windowControls.nth(index);
             await button.hover();
             await button.evaluate(async (element) => {
@@ -123,6 +125,7 @@ for (const width of [420, 750]) {
         }
         expect(hoverColors[1]).toBe(hoverColors[0]);
         expect(hoverColors[2]).toBe(hoverColors[0]);
+        expect(hoverColors[3]).toBe(hoverColors[0]);
         await viewer.getByRole('button', { name: '下一张', exact: true }).click();
         await expect(
             currentSlide.getByRole('img', { name: '布局.png', exact: true })
@@ -149,9 +152,10 @@ for (const width of [420, 750]) {
         await expect(viewer).toHaveCount(0);
         await expect(trigger).toBeFocused();
         const conversationToolbar = page.locator('.toolbar-fade-overlay').getByRole('button');
-        await expect(conversationToolbar).toHaveCount(4);
+        await expect(conversationToolbar).toHaveCount(5);
         await expect(conversationToolbar.nth(2)).toHaveAttribute('aria-pressed', 'false');
         await expect(conversationToolbar.nth(3)).toHaveAttribute('aria-pressed', 'true');
+        await expect(conversationToolbar.nth(4)).toHaveAttribute('aria-pressed', 'false');
         await expect(page.locator('.tiptap')).toBeVisible();
     });
 }
@@ -231,6 +235,8 @@ test('user given an image in the assistant reply when activating with Space then
     await expect(viewer.getByRole('button', { name: '最大化窗口' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(viewer.getByRole('button', { name: '窗口置顶' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(viewer.getByRole('button', { name: '失焦后保持显示' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(viewer.getByRole('button', { name: '关闭预览（Esc）' })).toBeFocused();
     await page.keyboard.press('Escape');

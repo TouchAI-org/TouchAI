@@ -51,6 +51,7 @@ import IconKeyboard from '~icons/lucide/keyboard';
 import IconLeaf from '~icons/lucide/leaf';
 import IconListOrdered from '~icons/lucide/list-ordered';
 import IconLoader from '~icons/lucide/loader-circle';
+import IconLock from '~icons/lucide/lock';
 import IconMaximize from '~icons/lucide/maximize';
 import IconMenu from '~icons/lucide/menu';
 import IconChatHistory from '~icons/lucide/messages-square';
@@ -147,6 +148,7 @@ export const appIconMap = {
     leaf: IconLeaf,
     loader: IconLoader,
     loading: IconLoader,
+    lock: IconLock,
     'external-link': IconLinkExternal,
     mcp: IconBlocks,
     minimize: IconMinus,

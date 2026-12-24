@@ -38,6 +38,7 @@ const BoundedPreviewHost = defineComponent({
         const controlsTarget = ref<HTMLElement | null>(null);
         const previewOpen = ref(false);
         const pinned = ref(false);
+        const keepVisibleOnBlur = ref(false);
         const maximized = ref(false);
         provide(imagePreviewBoundaryKey, {
             element: card,
@@ -55,12 +56,16 @@ const BoundedPreviewHost = defineComponent({
             h('div', [
                 h(ConversationToolbar, {
                     isPinned: pinned.value,
+                    keepVisibleOnBlur: keepVisibleOnBlur.value,
                     isMaximized: maximized.value,
                     historyOpen: false,
                     previewOpen: previewOpen.value,
                     startDragging: async () => {},
                     onPinChange: (value: boolean) => {
                         pinned.value = value;
+                    },
+                    onKeepVisibleOnBlurChange: (value: boolean) => {
+                        keepVisibleOnBlur.value = value;
                     },
                     onMaximizeToggle: () => {
                         maximized.value = !maximized.value;
@@ -654,7 +659,7 @@ describe('given a card with window controls and an enlarged image', () => {
         const wrapper = mount(BoundedPreviewHost, { attachTo: document.body });
         const originalButtons = wrapper
             .findAll('button')
-            .slice(0, 4)
+            .slice(0, 5)
             .map((button) => button.element);
         const trigger = wrapper.get('[data-testid="thumbnail"]').element as HTMLElement;
         const consumer = wrapper.getComponent(PreviewConsumer).vm as unknown as {
@@ -682,7 +687,7 @@ describe('given a card with window controls and an enlarged image', () => {
         expect(viewer?.parentElement).toBe(wrapper.get('[data-testid="preview-surface"]').element);
         await vi.waitFor(() => {
             const bar = viewer?.querySelector('.pswp__top-bar');
-            expect(bar?.querySelectorAll('button')).toHaveLength(3);
+            expect(bar?.querySelectorAll('button')).toHaveLength(4);
         });
         const bar = viewer!.querySelector('.pswp__top-bar')!;
         expect(
@@ -692,10 +697,11 @@ describe('given a card with window controls and an enlarged image', () => {
         ).toEqual([
             t('conversation.toolbar.maximizeWindow'),
             t('conversation.toolbar.pinWindow'),
+            t('conversation.toolbar.keepVisibleOnBlur'),
             t('imagePreview.close'),
         ]);
-        expect(Array.from(bar.querySelectorAll('button')).slice(0, 2)).toEqual(
-            originalButtons.slice(2)
+        expect(Array.from(bar.querySelectorAll('button')).slice(0, 3)).toEqual(
+            originalButtons.slice(2, 5)
         );
         for (const button of originalButtons.slice(0, 2)) {
             expect(button.isConnected).toBe(true);
@@ -704,13 +710,16 @@ describe('given a card with window controls and an enlarged image', () => {
         }
         const maximize = bar.querySelectorAll('button')[0]!;
         const pin = bar.querySelectorAll('button')[1]!;
+        const lock = bar.querySelectorAll('button')[2]!;
         maximize.click();
         pin.click();
+        lock.click();
         await vi.waitFor(() => {
             expect(maximize.getAttribute('aria-label')).toBe(
                 t('conversation.toolbar.restoreWindow')
             );
             expect(pin.getAttribute('aria-pressed')).toBe('true');
+            expect(lock.getAttribute('aria-pressed')).toBe('true');
         });
         pin.focus();
         expect(document.activeElement).toBe(pin);
@@ -720,7 +729,7 @@ describe('given a card with window controls and an enlarged image', () => {
         expect(
             wrapper
                 .findAll('button')
-                .slice(0, 4)
+                .slice(0, 5)
                 .map((button) => button.element)
         ).toEqual(originalButtons);
         expect(

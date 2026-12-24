@@ -65,6 +65,10 @@
                 <EditorContent v-if="editor" :editor="editor" />
             </div>
         </div>
+
+        <div v-if="$slots.actions" class="flex shrink-0 items-center self-center">
+            <slot name="actions" />
+        </div>
     </div>
     <slot name="results" :skill-picker="skillPickerState" :select-skill="selectSkillCandidate" />
 </template>

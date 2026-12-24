@@ -124,12 +124,18 @@ interface SearchWindowPinOptions {
 export function useSearchWindowPin(options: SearchWindowPinOptions = {}) {
     const currentWindow = useSearchWindowApi();
     const isPinned = ref(false);
+    const keepVisibleOnBlur = ref(false);
     const pendingPinTarget = ref<boolean | null>(null);
+    const pendingKeepVisibleTarget = ref<boolean | null>(null);
     const pinnedForPolicy = computed(() => pendingPinTarget.value ?? isPinned.value);
+    const keepVisibleOnBlurForPolicy = computed(
+        () => pendingKeepVisibleTarget.value ?? keepVisibleOnBlur.value
+    );
     const blurPolicy = createSearchSurfaceBlurPolicy(currentWindow);
     let hasPinIntent = false;
     let lastOperation: Promise<void> = Promise.resolve();
     const shouldHideOnAppBlur = options.shouldHideOnAppBlur ?? ((pinned: boolean) => !pinned);
+    let keepVisibleRequestGeneration = 0;
 
     function queuePinOperation<T>(operation: () => Promise<T>): Promise<T> {
         const run = lastOperation.catch(() => undefined).then(operation);
@@ -153,12 +159,16 @@ export function useSearchWindowPin(options: SearchWindowPinOptions = {}) {
     async function applyWindowPinned(value: boolean): Promise<boolean> {
         pendingPinTarget.value = value;
         try {
-            await blurPolicy.request(shouldHideOnAppBlur(value));
+            await blurPolicy.request(
+                shouldHideOnAppBlur(value) && !keepVisibleOnBlurForPolicy.value
+            );
             try {
                 await currentWindow.setAlwaysOnTop(value);
             } catch (error) {
                 await blurPolicy
-                    .request(shouldHideOnAppBlur(isPinned.value))
+                    .request(
+                        shouldHideOnAppBlur(isPinned.value) && !keepVisibleOnBlurForPolicy.value
+                    )
                     .catch((rollbackError) => {
                         log.error(
                             '[SearchView] Failed to restore the search surface app-blur policy:',
@@ -183,13 +193,56 @@ export function useSearchWindowPin(options: SearchWindowPinOptions = {}) {
         return queuePinOperation(() => applyWindowPinned(!isPinned.value));
     }
 
+    async function applyKeepVisibleOnBlur(value: boolean, generation: number): Promise<boolean> {
+        if (generation !== keepVisibleRequestGeneration) {
+            return keepVisibleOnBlurForPolicy.value;
+        }
+
+        try {
+            await blurPolicy.request(shouldHideOnAppBlur(pinnedForPolicy.value) && !value);
+        } catch (error) {
+            if (generation !== keepVisibleRequestGeneration) {
+                return keepVisibleOnBlurForPolicy.value;
+            }
+            pendingKeepVisibleTarget.value = null;
+            await blurPolicy
+                .request(shouldHideOnAppBlur(pinnedForPolicy.value) && !keepVisibleOnBlur.value)
+                .catch((rollbackError) => {
+                    log.error(
+                        '[SearchView] Failed to restore the search surface app-blur policy:',
+                        rollbackError
+                    );
+                });
+            if (generation !== keepVisibleRequestGeneration) {
+                return keepVisibleOnBlurForPolicy.value;
+            }
+            throw error;
+        }
+
+        if (generation === keepVisibleRequestGeneration) {
+            keepVisibleOnBlur.value = value;
+            pendingKeepVisibleTarget.value = null;
+            return value;
+        }
+        return keepVisibleOnBlurForPolicy.value;
+    }
+
+    function setKeepVisibleOnBlur(value: boolean): Promise<boolean> {
+        const generation = ++keepVisibleRequestGeneration;
+        pendingKeepVisibleTarget.value = value;
+        return queuePinOperation(() => applyKeepVisibleOnBlur(value, generation));
+    }
+
     return {
         isPinned,
+        keepVisibleOnBlur,
+        keepVisibleOnBlurForPolicy,
         pinnedForPolicy,
         requestBlurPolicy: blurPolicy.request,
         syncWindowPinState,
         setWindowPinned,
         toggleWindowPin,
+        setKeepVisibleOnBlur,
     };
 }
 
@@ -510,6 +563,8 @@ interface UseSearchPageLifecycleOptions {
     isDragging: Ref<boolean>;
     isPinned: Ref<boolean>;
     pinnedForPolicy?: Readonly<Ref<boolean>>;
+    keepVisibleOnBlur?: Readonly<Ref<boolean>>;
+    keepVisibleOnBlurForPolicy?: Readonly<Ref<boolean>>;
     searchKeybindings?: Readonly<Ref<SearchKeybindings>>;
     /** Native host resize can transiently blur WebView2 during a CSS handoff. */
     isSurfaceTransitioning?: Readonly<Ref<boolean>>;
@@ -541,6 +596,8 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         isDragging,
         isPinned,
         pinnedForPolicy = isPinned,
+        keepVisibleOnBlur = ref(false),
+        keepVisibleOnBlurForPolicy = keepVisibleOnBlur,
         searchKeybindings,
         isSurfaceTransitioning,
         interactionContext,
@@ -579,6 +636,7 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
     let blurReconcileAfterTransition = false;
     let stopBlurTransitionWatch: (() => void) | null = null;
     let previousDragging = isDragging.value;
+    let previousKeepVisibleOnBlur = keepVisibleOnBlurForPolicy.value;
     const sessionStatusReminderCoordinator = createSessionStatusReminderCoordinator({
         isSearchSurfaceForegrounded: () =>
             interactionContext.state.windowVisible &&
@@ -945,7 +1003,13 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                     // confirmed app-blur state. Pinned surfaces still
                     // dismiss their overlays but remain visible.
                     return Promise.resolve(reconcileSearchOverlays?.(false)).then(() => {
-                        if (!isCurrent() || pinnedForPolicy.value || isDragging.value) return;
+                        if (
+                            !isCurrent() ||
+                            pinnedForPolicy.value ||
+                            keepVisibleOnBlurForPolicy.value ||
+                            isDragging.value
+                        )
+                            return;
                         if (isSurfaceTransitioning?.value) {
                             blurReconcileAfterTransition = true;
                             return;
@@ -993,22 +1057,28 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
         }
 
         stopPinnedWatch = watch(
-            [isPinned, pinnedForPolicy, isDragging],
-            ([nextPinned, nextPinnedForPolicy, dragging]) => {
+            [isPinned, pinnedForPolicy, keepVisibleOnBlurForPolicy, isDragging],
+            ([nextPinned, nextPinnedForPolicy, nextKeepVisibleOnBlur, dragging]) => {
                 const wasDragging = previousDragging;
                 previousDragging = dragging;
+                const wasKeepVisibleOnBlur = previousKeepVisibleOnBlur;
+                previousKeepVisibleOnBlur = nextKeepVisibleOnBlur;
                 interactionContext.state.isPinned = nextPinned;
-                const shouldHideOnAppBlur = !nextPinnedForPolicy && !dragging;
+                const shouldHideOnAppBlur =
+                    !nextPinnedForPolicy && !nextKeepVisibleOnBlur && !dragging;
                 const policyOperation = requestBlurPolicy(shouldHideOnAppBlur);
 
-                const interactionEndedWhileUnfocused =
-                    wasDragging &&
-                    !dragging &&
-                    !nextPinnedForPolicy &&
+                const windowIsUnfocused =
                     interactionContext.state.windowVisible &&
                     (!interactionContext.state.windowFocused ||
                         !interactionContext.state.appFocused);
-                if (interactionEndedWhileUnfocused) {
+                const shouldReconcileAfterPolicy =
+                    !nextPinnedForPolicy &&
+                    !nextKeepVisibleOnBlur &&
+                    windowIsUnfocused &&
+                    ((wasDragging && !dragging) ||
+                        (wasKeepVisibleOnBlur && !nextKeepVisibleOnBlur));
+                if (shouldReconcileAfterPolicy) {
                     const epoch = blurReconcileEpoch;
                     void policyOperation
                         .catch((error) => {
@@ -1022,6 +1092,7 @@ export function useSearchPageLifecycle(options: UseSearchPageLifecycleOptions) {
                                 !disposed &&
                                 epoch === blurReconcileEpoch &&
                                 !pinnedForPolicy.value &&
+                                !keepVisibleOnBlurForPolicy.value &&
                                 !isDragging.value &&
                                 interactionContext.state.windowVisible &&
                                 (!interactionContext.state.windowFocused ||

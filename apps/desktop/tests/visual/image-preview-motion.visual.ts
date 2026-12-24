@@ -382,7 +382,7 @@ for (const width of [420, 750]) {
         await expect(viewer).toBeFocused();
         await expect(viewer.locator('.pswp__top-bar')).toHaveCSS('opacity', '1');
         await expect(viewer.locator('[data-image-preview-toolbar]')).toHaveCSS('opacity', '1');
-        await expect(viewer.locator('.pswp__top-bar button')).toHaveCount(3);
+        await expect(viewer.locator('.pswp__top-bar button')).toHaveCount(4);
         const leftActions = page.locator('.toolbar-fade-overlay button');
         await expect(leftActions).toHaveCount(2);
         for (const button of await leftActions.all()) {
@@ -432,12 +432,12 @@ for (const width of [420, 750]) {
         const trace = await page.evaluate(() => (window as MotionWindow).previewMotionTrace!);
         const controls = await viewer.locator('.pswp__top-bar button').all();
         const spacing = trace.origin[3]!.x - trace.origin[2]!.x;
-        await expect(controls[2]!).toHaveCSS('width', `${trace.origin[3]!.width}px`);
-        const settled = await controls[2]!.boundingBox();
-        const previewColor = await controls[2]!.evaluate(
+        await expect(controls[3]!).toHaveCSS('width', `${trace.origin[4]!.width}px`);
+        const settled = await controls[3]!.boundingBox();
+        const previewColor = await controls[3]!.evaluate(
             (element) => getComputedStyle(element).color
         );
-        for (const index of [2, 3]) {
+        for (const index of [2, 3, 4]) {
             expect((await controls[index - 2]!.boundingBox())!.x).toBeCloseTo(
                 trace.origin[index]!.x - spacing,
                 0
@@ -468,16 +468,16 @@ for (const width of [420, 750]) {
         });
         for (const phase of ['enter', 'exit'] as const) {
             const visibleFrames = frames.filter((frame) => frame.phase === phase);
-            for (const index of [2, 3]) {
+            for (const index of [2, 3, 4]) {
                 expect(
                     visibleFrames.some(
                         (frame) =>
                             frame.closeWidth > 1 &&
-                            frame.closeWidth < trace.origin[3]!.width - 1 &&
+                            frame.closeWidth < trace.origin[4]!.width - 1 &&
                             frame.buttons[index]!.color !== trace.origin[index]!.color &&
                             frame.buttons[index]!.color !== previewColor
                     ),
-                    `the window control color blends while the controls move during ${phase}`
+                    `window control ${index} blends while controls move during ${phase}`
                 ).toBe(true);
                 expect(
                     new Set(visibleFrames.map((frame) => frame.buttons[index]!.color)).size
@@ -504,10 +504,10 @@ for (const width of [420, 750]) {
                 .soft(
                     visibleFrames.some(
                         (frame) =>
-                            frame.buttons[3]!.x > trace.origin[3]!.x - spacing + 1 &&
-                            frame.buttons[3]!.x < trace.origin[3]!.x - 1 &&
+                            frame.buttons[4]!.x > trace.origin[4]!.x - spacing + 1 &&
+                            frame.buttons[4]!.x < trace.origin[4]!.x - 1 &&
                             frame.closeWidth > 0 &&
-                            frame.closeWidth < trace.origin[3]!.width &&
+                            frame.closeWidth < trace.origin[4]!.width &&
                             frame.closeX > settled!.x + 1 &&
                             frame.closeOpacity > 0 &&
                             frame.closeOpacity < 0.98
@@ -533,7 +533,7 @@ for (const width of [420, 750]) {
                 .toBe(true);
         }
         const restoredControls = page.locator('.toolbar-fade-overlay button');
-        for (const index of [2, 3]) {
+        for (const index of [2, 3, 4]) {
             await expect(restoredControls.nth(index)).toHaveCSS(
                 'color',
                 trace.origin[index]!.color
@@ -639,7 +639,7 @@ for (const width of [420, 750]) {
                     Math.abs(bounds.y + bounds.height / 2 - (surface.y + surface.height / 2))
                 ).toBeLessThanOrEqual(1);
                 await expect(viewer.locator('[data-image-preview-toolbar] button')).toHaveCount(3);
-                await expect(viewer.locator('.pswp__top-bar button')).toHaveCount(3);
+                await expect(viewer.locator('.pswp__top-bar button')).toHaveCount(4);
                 if (resolution === '1024 × 768') await expect(next).toBeDisabled();
             }
             await expect(previous).toBeDisabled();

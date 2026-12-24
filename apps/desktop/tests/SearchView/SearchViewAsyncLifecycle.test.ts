@@ -38,6 +38,7 @@ const {
     runtimeModeState,
     startupState,
     surfacePreparationState,
+    windowPinState,
 } = vi.hoisted(() => ({
     askUserState: {
         current: null,
@@ -136,6 +137,11 @@ const {
         start: vi.fn<() => Promise<boolean>>(),
         notifyViewportChanged: vi.fn(),
         dispose: vi.fn(),
+    },
+    windowPinState: {
+        keepVisibleOnBlur: { value: false } as Ref<boolean>,
+        keepVisibleOnBlurForPolicy: { value: false } as Ref<boolean>,
+        setKeepVisibleOnBlur: vi.fn(),
     },
 }));
 
@@ -246,7 +252,7 @@ vi.mock('@/views/SearchView/composables/useSearchInput', () => ({
 }));
 
 vi.mock('@/views/SearchView/composables/useSearchPage', async () => {
-    const { ref } = await import('vue');
+    const { computed, ref } = await import('vue');
     return {
         filterModelDropdownItems: (models: unknown[]) => models,
         useSearchKeyboard: (options: { hideSearchWindow: () => Promise<void> }) => {
@@ -267,14 +273,37 @@ vi.mock('@/views/SearchView/composables/useSearchPage', async () => {
         useSearchPanelFocusRestore: () => ({
             handleQuickSearchBlankClick: vi.fn(),
         }),
-        useSearchWindowPin: () => ({
-            isPinned: ref(false),
-            pinnedForPolicy: ref(false),
-            requestBlurPolicy: vi.fn().mockResolvedValue(undefined),
-            syncWindowPinState: vi.fn().mockResolvedValue(undefined),
-            setWindowPinned: vi.fn().mockResolvedValue(undefined),
-            toggleWindowPin: vi.fn().mockResolvedValue(undefined),
-        }),
+        useSearchWindowPin: () => {
+            const keepVisibleOnBlur = ref(windowPinState.keepVisibleOnBlur.value);
+            const pendingKeepVisibleTarget = ref<boolean | null>(null);
+            const keepVisibleOnBlurForPolicy = computed(
+                () => pendingKeepVisibleTarget.value ?? keepVisibleOnBlur.value
+            );
+            const setKeepVisibleOnBlur = vi.fn(async (value: boolean) => {
+                pendingKeepVisibleTarget.value = value;
+                try {
+                    await Promise.resolve();
+                    keepVisibleOnBlur.value = value;
+                    return value;
+                } finally {
+                    pendingKeepVisibleTarget.value = null;
+                }
+            });
+            windowPinState.keepVisibleOnBlur = keepVisibleOnBlur;
+            windowPinState.keepVisibleOnBlurForPolicy = keepVisibleOnBlurForPolicy;
+            windowPinState.setKeepVisibleOnBlur = setKeepVisibleOnBlur;
+            return {
+                isPinned: ref(false),
+                keepVisibleOnBlur,
+                keepVisibleOnBlurForPolicy,
+                pinnedForPolicy: ref(false),
+                requestBlurPolicy: vi.fn().mockResolvedValue(undefined),
+                syncWindowPinState: vi.fn().mockResolvedValue(undefined),
+                setKeepVisibleOnBlur,
+                setWindowPinned: vi.fn().mockResolvedValue(undefined),
+                toggleWindowPin: vi.fn().mockResolvedValue(undefined),
+            };
+        },
     };
 });
 
@@ -522,6 +551,13 @@ describe('SearchView async overlay and listener lifecycle', () => {
         lifecycleState.hideSearchWindow.mockResolvedValue(undefined);
         requestFlowState.current = null;
         runtimeModeState.isE2eTestMode.mockResolvedValue(false);
+        windowPinState.keepVisibleOnBlur = ref(false);
+        windowPinState.keepVisibleOnBlurForPolicy = ref(false);
+        windowPinState.setKeepVisibleOnBlur = vi.fn(async (value: boolean) => {
+            (windowPinState.keepVisibleOnBlur as Ref<boolean>).value = value;
+            (windowPinState.keepVisibleOnBlurForPolicy as Ref<boolean>).value = value;
+            return value;
+        });
         resizeState.remeasureTargetHeight.mockResolvedValue(undefined);
         resizeState.cardHeight.value = 60;
         resizeState.scheduleMeasurement.mockClear();
@@ -635,6 +671,11 @@ describe('SearchView async overlay and listener lifecycle', () => {
                             );
                             return () => [
                                 h('div', { 'data-testid': 'test-search-editor' }),
+                                h(
+                                    'div',
+                                    { 'data-testid': 'test-search-actions' },
+                                    slots.actions?.()
+                                ),
                                 slots.results?.({
                                     skillPicker: skillPicker.value,
                                     selectSkill: () => undefined,
@@ -647,11 +688,21 @@ describe('SearchView async overlay and listener lifecycle', () => {
                     SessionHistoryPopover: overlayContent,
                     ConversationPanel: defineComponent({
                         name: 'ConversationPanel',
-                        props: { autoCollapseContentHeight: { type: Number, default: undefined } },
+                        props: {
+                            autoCollapseContentHeight: { type: Number, default: undefined },
+                            keepVisibleOnBlur: Boolean,
+                        },
                         emits: ['contentResize', 'pendingAction', 'newSession'],
                         setup(_, { expose }) {
                             expose({ getContentHeight: () => 340, focus: conversationFocus });
                             return () => h('div', 'Conversation');
+                        },
+                    }),
+                    ShortcutButton: defineComponent({
+                        name: 'ShortcutButton',
+                        inheritAttrs: false,
+                        setup(_, { attrs, slots }) {
+                            return () => h('button', attrs, slots.default?.());
                         },
                     }),
                     QuickSearchPanel: defineComponent({
@@ -1941,6 +1992,51 @@ describe('SearchView async overlay and listener lifecycle', () => {
         expect(requestFlowState.current!.openSession).not.toHaveBeenCalled();
         expect(requestFlowState.current!.abandonHistorySelection).toHaveBeenCalledWith(selection);
         expect(setup.surfaceMeasurementHold).toBe(false);
+    });
+
+    it('user given an empty session when clicking the idle lock then enables keep visible after blur', async () => {
+        const wrapper = mountSearchView();
+        await flushPromises();
+
+        const idleLock = wrapper.get('[data-testid="test-search-actions"] button');
+        expect(idleLock.attributes('aria-pressed')).toBe('false');
+        await idleLock.trigger('click');
+        await flushPromises();
+
+        expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenCalledWith(true);
+        expect(
+            wrapper.get('[data-testid="test-search-actions"] button').attributes('aria-pressed')
+        ).toBe('true');
+    });
+
+    it('user given a conversation and a pending lock when clearing the session then releases the lock from the idle bar', async () => {
+        const wrapper = mountSearchView();
+        await flushPromises();
+        requestFlowState.current!.sessionHistory.value = [
+            { id: 'prior', role: 'user', content: 'previous', parts: [], timestamp: 1 },
+        ];
+        await nextTick();
+
+        const conversation = wrapper.findComponent({ name: 'ConversationPanel' });
+        expect(conversation.props('keepVisibleOnBlur')).toBe(false);
+        conversation.vm.$emit('keepVisibleOnBlurChange', true);
+        await flushPromises();
+
+        expect(conversation.props('keepVisibleOnBlur')).toBe(true);
+        expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenCalledWith(true);
+
+        requestFlowState.current!.sessionHistory.value = [];
+        await nextTick();
+        const idleLock = wrapper.get('[data-testid="test-search-actions"] button');
+        expect(idleLock.attributes('aria-pressed')).toBe('true');
+
+        await idleLock.trigger('click');
+        await flushPromises();
+
+        expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenLastCalledWith(false);
+        expect(
+            wrapper.get('[data-testid="test-search-actions"] button').attributes('aria-pressed')
+        ).toBe('false');
     });
 
     it('does not install the E2E bridge when unmount wins a pending mode check', async () => {

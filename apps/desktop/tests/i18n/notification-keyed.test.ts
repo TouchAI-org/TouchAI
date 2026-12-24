@@ -21,6 +21,7 @@ const REQUIRED_KEYS = [
     'common.copyFailed',
     'notification.pinToggleFailed.title',
     'notification.pinToggleFailed.body',
+    'notification.keepVisibleOnBlurToggleFailed.title',
     'notification.openSessionFailed.title',
     'notification.openSessionFailed.missing',
     'notification.openSessionFailed.generic',
@@ -37,6 +38,15 @@ describe('user sees a notification', () => {
             expect(messages['zh-CN'][key], key).toBeTruthy();
             expect(messages['en-US'][key], key).toBeTruthy();
         }
+    });
+
+    it('user sees keep-visible failure titles without an app-name prefix', () => {
+        expect(messages['zh-CN']['notification.keepVisibleOnBlurToggleFailed.title']).toBe(
+            '保持显示切换失败'
+        );
+        expect(messages['en-US']['notification.keepVisibleOnBlurToggleFailed.title']).toBe(
+            'Keep-visible toggle failed'
+        );
     });
 
     it('user sees copy notification bodies through keyed vue-i18n messages', () => {

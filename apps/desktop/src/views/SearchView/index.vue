@@ -1,6 +1,8 @@
 <script setup lang="ts">
     // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 
+    import AppIcon from '@components/AppIcon.vue';
+    import { ShortcutButton } from '@components/ui/button';
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
     import { storeToRefs } from 'pinia';
@@ -416,9 +418,11 @@
     const { sessionStatuses, refreshAllStatuses: refreshSessionStatuses } = useSessionStatus();
     const {
         isPinned,
+        keepVisibleOnBlurForPolicy,
         pinnedForPolicy,
         requestBlurPolicy,
         syncWindowPinState,
+        setKeepVisibleOnBlur,
         setWindowPinned,
         toggleWindowPin,
     } = useSearchWindowPin({
@@ -1560,6 +1564,7 @@
         isDragging,
         isPinned,
         pinnedForPolicy,
+        keepVisibleOnBlurForPolicy,
         searchKeybindings,
         isSurfaceTransitioning: isSessionExpandAnimating,
         interactionContext: searchInteractionContext,
@@ -2229,6 +2234,18 @@
             await notify({
                 title: t('notification.pinToggleFailed.title'),
                 body: t('notification.pinToggleFailed.body'),
+            });
+        }
+    }
+
+    async function handleKeepVisibleOnBlurChange(value: boolean) {
+        try {
+            await setKeepVisibleOnBlur(value);
+        } catch (error) {
+            log.error('[SearchView] Failed to update the blur visibility policy:', error);
+            await notify({
+                title: t('notification.keepVisibleOnBlurToggleFailed.title'),
+                body: t('notification.keepVisibleOnBlurToggleFailed.body'),
             });
         }
     }
@@ -3583,6 +3600,7 @@
                                     :is-loading="isLoading"
                                     :error="error"
                                     :is-pinned="isPinned"
+                                    :keep-visible-on-blur="keepVisibleOnBlurForPolicy"
                                     :is-maximized="isMaximized"
                                     :auto-collapse-content-height="
                                         conversationStartedCompact
@@ -3593,6 +3611,7 @@
                                     :preview-open="imagePreviewOpen"
                                     :start-dragging="startSearchPanelDragging"
                                     @pin-change="handlePinChange"
+                                    @keep-visible-on-blur-change="handleKeepVisibleOnBlurChange"
                                     @maximize-toggle="handleToggleMaximize"
                                     @new-session="handleStartNewSession"
                                     @history-open-change="handleHistoryOpenChange"
@@ -3673,6 +3692,25 @@
                                     @drag-start="handleSearchPanelDragStart"
                                     @drag-end="handleSearchPanelDragEnd"
                                 >
+                                    <template v-if="sessionHistory.length === 0" #actions>
+                                        <ShortcutButton
+                                            variant="chrome"
+                                            emphasize-pressed
+                                            :revealed="false"
+                                            :aria-label="
+                                                t('conversation.toolbar.keepVisibleOnBlur')
+                                            "
+                                            :aria-pressed="keepVisibleOnBlurForPolicy"
+                                            @mousedown.stop
+                                            @click.stop="
+                                                handleKeepVisibleOnBlurChange(
+                                                    !keepVisibleOnBlurForPolicy
+                                                )
+                                            "
+                                        >
+                                            <AppIcon name="lock" class="size-4" />
+                                        </ShortcutButton>
+                                    </template>
                                     <template #results="{ skillPicker, selectSkill }">
                                         <div
                                             v-if="
