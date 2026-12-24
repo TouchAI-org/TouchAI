@@ -147,7 +147,7 @@ const zhCNMessages = {
     'notification.update.ignoreVersion': '忽略该版本',
     'notification.pinToggleFailed.title': 'TouchAI - 置顶切换失败',
     'notification.pinToggleFailed.body': '窗口置顶状态更新失败，请稍后重试',
-    'notification.keepVisibleOnBlurToggleFailed.title': 'TouchAI - 保持显示切换失败',
+    'notification.keepVisibleOnBlurToggleFailed.title': '保持显示切换失败',
     'notification.keepVisibleOnBlurToggleFailed.body': '窗口失焦显示策略更新失败，请稍后重试',
     'notification.openSessionFailed.title': 'TouchAI - 打开会话失败',
     'notification.openSessionFailed.missing': '该会话不存在，历史列表已刷新',
@@ -1781,7 +1781,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'notification.update.ignoreVersion': 'Ignore this version',
     'notification.pinToggleFailed.title': 'TouchAI - Pin toggle failed',
     'notification.pinToggleFailed.body': 'Failed to update always-on-top. Try again later.',
-    'notification.keepVisibleOnBlurToggleFailed.title': 'TouchAI - Keep-visible toggle failed',
+    'notification.keepVisibleOnBlurToggleFailed.title': 'Keep-visible toggle failed',
     'notification.keepVisibleOnBlurToggleFailed.body':
         'Failed to update visibility after focus loss. Try again later.',
     'notification.openSessionFailed.title': 'TouchAI - Failed to open session',
