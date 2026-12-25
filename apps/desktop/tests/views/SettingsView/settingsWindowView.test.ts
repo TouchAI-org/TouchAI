@@ -5,7 +5,7 @@ import { config } from '@vue/test-utils';
 import { enableAutoUnmount, flushPromises, mount, shallowMount } from '@vue/test-utils';
 import { beforeEach as beforePresentation } from 'vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { h, onMounted, ref } from 'vue';
+import { h, onMounted, ref, type VNodeChild } from 'vue';
 
 import { AppEvent } from '@/app/api/settings/events';
 import { updatesApiKey } from '@/app/api/updates';
@@ -91,7 +91,8 @@ vi.mock('@/views/SettingsView/components/General/index.vue', () => ({
             expose({ checkAndOpenUpdates: updateServiceMock.checkAndOpenUpdates });
             return {};
         },
-        template: '<section data-testid="general-view-stub" />',
+        template:
+            '<section data-testid="general-view-stub"><div data-settings-update-section="true" /></section>',
     },
 }));
 
@@ -722,6 +723,106 @@ describe('user opens the settings window', () => {
         } finally {
             wrapper.unmount();
             querySelectorSpy.mockRestore();
+            window.history.replaceState(null, '', originalUrl);
+        }
+    });
+
+    it('user opens the updates section before the lazy General view resolves then scrolls once it appears', async () => {
+        const originalUrl = window.location.href;
+        window.history.replaceState(null, '', '#/settings?section=updates');
+        const scrollIntoView = vi.fn();
+        const originalScrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrollIntoView;
+        const resolved = ref(false);
+        const wrapper = mount(SettingsWindowView, {
+            attachTo: document.body,
+            global: {
+                stubs: {
+                    NavigationSidebar: navigationSidebarStub,
+                    Suspense: {
+                        name: 'SuspenseStub',
+                        emits: ['resolve'],
+                        setup(
+                            _: unknown,
+                            {
+                                slots,
+                            }: {
+                                slots: Record<string, (() => VNodeChild) | undefined>;
+                            }
+                        ) {
+                            return () =>
+                                resolved.value
+                                    ? h('div', [slots.default?.()])
+                                    : h('div', [slots.fallback?.()]);
+                        },
+                    },
+                },
+            },
+        });
+
+        try {
+            await flushPromises();
+            await vi.runOnlyPendingTimersAsync();
+            expect(scrollIntoView).not.toHaveBeenCalled();
+
+            resolved.value = true;
+            await flushPromises();
+            expect(wrapper.find('[data-settings-update-section="true"]').exists()).toBe(true);
+            wrapper.findComponent({ name: 'SuspenseStub' }).vm.$emit('resolve');
+            await flushPromises();
+
+            expect(scrollIntoView).toHaveBeenCalledWith({
+                block: 'start',
+                behavior: 'smooth',
+            });
+            expect(scrollIntoView.mock.contexts[scrollIntoView.mock.contexts.length - 1]).toBe(
+                wrapper.get('[data-settings-update-section="true"]').element
+            );
+        } finally {
+            wrapper.unmount();
+            Element.prototype.scrollIntoView = originalScrollIntoView;
+            window.history.replaceState(null, '', originalUrl);
+        }
+    });
+
+    it('user leaves the updates section before General resolves then does not scroll back on return', async () => {
+        const originalUrl = window.location.href;
+        window.history.replaceState(null, '', '#/settings?section=updates');
+        const scrollIntoView = vi.fn();
+        const originalScrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrollIntoView;
+        const wrapper = mount(SettingsWindowView, {
+            attachTo: document.body,
+            global: {
+                stubs: {
+                    NavigationSidebar: navigationSidebarStub,
+                    Suspense: {
+                        name: 'SuspenseStub',
+                        emits: ['resolve'],
+                        template: '<div><slot /></div>',
+                    },
+                },
+            },
+        });
+
+        try {
+            await flushPromises();
+            await vi.runOnlyPendingTimersAsync();
+            scrollIntoView.mockClear();
+
+            const sidebar = wrapper.findComponent({ name: 'NavigationSidebar' });
+            sidebar.vm.$emit('navigate', 'shortcuts');
+            await flushPromises();
+            sidebar.vm.$emit('navigate', 'general');
+            await flushPromises();
+            wrapper.findComponent({ name: 'SuspenseStub' }).vm.$emit('resolve');
+            await flushPromises();
+            await vi.runOnlyPendingTimersAsync();
+
+            expect(scrollIntoView).not.toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+            Element.prototype.scrollIntoView = originalScrollIntoView;
             window.history.replaceState(null, '', originalUrl);
         }
     });
