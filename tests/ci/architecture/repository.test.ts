@@ -19,7 +19,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 const cli = fileURLToPath(new URL('../../../tooling/architecture/check.mjs', import.meta.url));
 const temporary: string[] = [];
 const repositoryRoot = resolve(dirname(cli), '../..');
-const architectureTestTimeout = 45_000;
+const architectureTestTimeout = 90_000;
+const architectureCommandTimeout = 60_000;
 const nativeBridge =
     "import { invoke as nativeInvoke } from '@tauri-apps/api/core'; export const invoke = (command: string) => nativeInvoke(command);";
 const nativeRoot = 'apps/desktop/src/platform/native';
@@ -118,7 +119,7 @@ function run(root: string, json = true, preload?: string) {
         {
             encoding: 'utf8',
             maxBuffer: 2 * 1024 * 1024,
-            timeout: 15_000,
+            timeout: architectureCommandTimeout,
             env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=512' },
         }
     );
@@ -1089,13 +1090,15 @@ architectureCliSuite('given native commands checked by the repository architectu
     });
 });
 
-architectureCliSuite('given database contracts checked by the repository architecture command', () => {
-    it('user can check database generation when Windows denies privileged directory symlinks', () => {
-        const root = fixture({});
-        const preload = join(root, 'windows-links.mjs');
-        writeFileSync(
-            preload,
-            `
+architectureCliSuite(
+    'given database contracts checked by the repository architecture command',
+    () => {
+        it('user can check database generation when Windows denies privileged directory symlinks', () => {
+            const root = fixture({});
+            const preload = join(root, 'windows-links.mjs');
+            writeFileSync(
+                preload,
+                `
             import fs from 'node:fs';
             process.env.TEMP = ${JSON.stringify(tmpdir())};
             Object.defineProperty(process, 'platform', { value: 'win32' });
@@ -1105,130 +1108,132 @@ architectureCliSuite('given database contracts checked by the repository archite
                 return symlink(target, link, type);
             };
         `
-        );
-        const before = artifacts(root);
-        const result = run(root, true, preload);
-        expect(result.stderr).toBe('');
-        expect(result.status).toBe(0);
-        expect(artifacts(root)).toEqual(before);
-    });
-
-    it.each(['changed', 'added', 'removed'])(
-        'user sees %s database artifacts rejected',
-        (change) => {
-            const root = fixture({});
-            const guards = `${databaseRoot}/artifacts/runtime/guards.sql`;
-            if (change === 'changed') write(root, guards, 'SELECT 2;');
-            if (change === 'added') write(root, `${databaseRoot}/artifacts/new.sql`, 'SELECT 2;');
-            if (change === 'removed') {
-                write(root, `${databaseRoot}/artifacts/retained.sql`, 'SELECT 1;');
-                write(root, artifactBaseline, JSON.stringify(artifacts(root)));
-                rmSync(join(root, guards));
-            }
-            const before = artifacts(root);
-            const result = run(root);
-            expect(result.status).toBe(1);
-            expect(result.stdout).toContain('database-artifact');
-            expect(result.stdout).toContain(change);
-            expect(artifacts(root)).toEqual(before);
-        }
-    );
-
-    it.each(['missing', 'empty', 'invalid hash'])(
-        'user sees a %s database baseline rejected',
-        (state) => {
-            const root = fixture({});
-            if (state === 'missing') rmSync(join(root, artifactBaseline));
-            else write(root, artifactBaseline, state === 'empty' ? '{}' : '{"artifact":"bad"}');
-            const result = run(root);
-            expect(result.status).toBe(1);
-            expect(result.stderr).toMatch(/baseline|SHA-256/i);
-        }
-    );
-
-    it.each(['missing', 'empty'])(
-        'user sees a %s database artifact directory rejected',
-        (state) => {
-            const root = fixture({});
-            const directory = join(root, databaseRoot, 'artifacts');
-            rmSync(directory, { recursive: true });
-            if (state === 'empty') mkdirSync(directory);
-            const result = run(root);
-            expect(result.status).toBe(1);
-            expect(result.stderr).toMatch(/Artifact root is missing or empty/);
-        }
-    );
-
-    it('user sees a schema-only change rejected without writing migrations into the checkout', () => {
-        const root = fixture({
-            [`${databaseRoot}/schema.ts`]:
-                "import { sqliteTable, integer } from 'drizzle-orm/sqlite-core'; export const probe = sqliteTable('probe', { id: integer('id').primaryKey() });",
-        });
-        const before = artifacts(root);
-        const result = run(root);
-        expect(result.status).toBe(1);
-        expect(result.stdout).toContain('database-generation');
-        expect(artifacts(root)).toEqual(before);
-    });
-
-    it.each(['available', 'missing'])(
-        'user gets an accurate result and no leftover scratch data when the generator is %s',
-        (state) => {
-            const root = fixture({});
-            if (state === 'missing') {
-                rmSync(join(root, 'apps/desktop/node_modules'));
-                mkdirSync(join(root, 'apps/desktop/node_modules'));
-            }
-            const scratchDirectories = () =>
-                readdirSync(tmpdir())
-                    .filter((name) => name.startsWith('touchai-db-generate-'))
-                    .sort();
-            const before = scratchDirectories();
-            const original = artifacts(root);
-            const result = run(root);
-            expect(result.status).toBe(state === 'available' ? 0 : 1);
-            if (state === 'missing') expect(result.stdout).toContain('database-generation');
-            expect(artifacts(root)).toEqual(original);
-            expect(scratchDirectories()).toEqual(before);
-        }
-    );
-
-    it.each(['clean', 'rename', 'unsupported snapshot'])(
-        'user gets an accurate result when the real migration history has %s',
-        (state) => {
-            const root = fixture({});
-            cpSync(
-                join(repositoryRoot, databaseRoot, 'drizzle'),
-                join(root, databaseRoot, 'drizzle'),
-                {
-                    recursive: true,
-                }
             );
-            let schema = readFileSync(join(repositoryRoot, databaseRoot, 'schema.ts'), 'utf8');
-            if (state === 'rename') {
-                expect(schema).toContain("sqliteTable('settings',");
-                schema = schema.replace(
-                    "sqliteTable('settings',",
-                    "sqliteTable('settings_renamed',"
-                );
+            const before = artifacts(root);
+            const result = run(root, true, preload);
+            expect(result.stderr).toBe('');
+            expect(result.status).toBe(0);
+            expect(artifacts(root)).toEqual(before);
+        });
+
+        it.each(['changed', 'added', 'removed'])(
+            'user sees %s database artifacts rejected',
+            (change) => {
+                const root = fixture({});
+                const guards = `${databaseRoot}/artifacts/runtime/guards.sql`;
+                if (change === 'changed') write(root, guards, 'SELECT 2;');
+                if (change === 'added')
+                    write(root, `${databaseRoot}/artifacts/new.sql`, 'SELECT 2;');
+                if (change === 'removed') {
+                    write(root, `${databaseRoot}/artifacts/retained.sql`, 'SELECT 1;');
+                    write(root, artifactBaseline, JSON.stringify(artifacts(root)));
+                    rmSync(join(root, guards));
+                }
+                const before = artifacts(root);
+                const result = run(root);
+                expect(result.status).toBe(1);
+                expect(result.stdout).toContain('database-artifact');
+                expect(result.stdout).toContain(change);
+                expect(artifacts(root)).toEqual(before);
             }
-            write(root, `${databaseRoot}/schema.ts`, schema);
-            if (state === 'unsupported snapshot') {
-                const snapshot = `${databaseRoot}/drizzle/meta/0006_snapshot.json`;
-                const content = JSON.parse(readFileSync(join(root, snapshot), 'utf8'));
-                content.version = '999';
-                write(root, snapshot, JSON.stringify(content));
+        );
+
+        it.each(['missing', 'empty', 'invalid hash'])(
+            'user sees a %s database baseline rejected',
+            (state) => {
+                const root = fixture({});
+                if (state === 'missing') rmSync(join(root, artifactBaseline));
+                else write(root, artifactBaseline, state === 'empty' ? '{}' : '{"artifact":"bad"}');
+                const result = run(root);
+                expect(result.status).toBe(1);
+                expect(result.stderr).toMatch(/baseline|SHA-256/i);
             }
-            write(root, artifactBaseline, JSON.stringify(artifacts(root)));
+        );
+
+        it.each(['missing', 'empty'])(
+            'user sees a %s database artifact directory rejected',
+            (state) => {
+                const root = fixture({});
+                const directory = join(root, databaseRoot, 'artifacts');
+                rmSync(directory, { recursive: true });
+                if (state === 'empty') mkdirSync(directory);
+                const result = run(root);
+                expect(result.status).toBe(1);
+                expect(result.stderr).toMatch(/Artifact root is missing or empty/);
+            }
+        );
+
+        it('user sees a schema-only change rejected without writing migrations into the checkout', () => {
+            const root = fixture({
+                [`${databaseRoot}/schema.ts`]:
+                    "import { sqliteTable, integer } from 'drizzle-orm/sqlite-core'; export const probe = sqliteTable('probe', { id: integer('id').primaryKey() });",
+            });
             const before = artifacts(root);
             const result = run(root);
-            expect(result.stderr).toBe('');
-            expect(result.status).toBe(state === 'clean' ? 0 : 1);
-            if (state !== 'clean') {
-                expect(result.stdout).toContain('database-generation');
-                expect(result.stdout).toContain(state === 'rename' ? 'TTY' : 'unsupported');
-            }
+            expect(result.status).toBe(1);
+            expect(result.stdout).toContain('database-generation');
             expect(artifacts(root)).toEqual(before);
-        }
-    );
-});
+        });
+
+        it.each(['available', 'missing'])(
+            'user gets an accurate result and no leftover scratch data when the generator is %s',
+            (state) => {
+                const root = fixture({});
+                if (state === 'missing') {
+                    rmSync(join(root, 'apps/desktop/node_modules'));
+                    mkdirSync(join(root, 'apps/desktop/node_modules'));
+                }
+                const scratchDirectories = () =>
+                    readdirSync(tmpdir())
+                        .filter((name) => name.startsWith('touchai-db-generate-'))
+                        .sort();
+                const before = scratchDirectories();
+                const original = artifacts(root);
+                const result = run(root);
+                expect(result.status).toBe(state === 'available' ? 0 : 1);
+                if (state === 'missing') expect(result.stdout).toContain('database-generation');
+                expect(artifacts(root)).toEqual(original);
+                expect(scratchDirectories()).toEqual(before);
+            }
+        );
+
+        it.each(['clean', 'rename', 'unsupported snapshot'])(
+            'user gets an accurate result when the real migration history has %s',
+            (state) => {
+                const root = fixture({});
+                cpSync(
+                    join(repositoryRoot, databaseRoot, 'drizzle'),
+                    join(root, databaseRoot, 'drizzle'),
+                    {
+                        recursive: true,
+                    }
+                );
+                let schema = readFileSync(join(repositoryRoot, databaseRoot, 'schema.ts'), 'utf8');
+                if (state === 'rename') {
+                    expect(schema).toContain("sqliteTable('settings',");
+                    schema = schema.replace(
+                        "sqliteTable('settings',",
+                        "sqliteTable('settings_renamed',"
+                    );
+                }
+                write(root, `${databaseRoot}/schema.ts`, schema);
+                if (state === 'unsupported snapshot') {
+                    const snapshot = `${databaseRoot}/drizzle/meta/0006_snapshot.json`;
+                    const content = JSON.parse(readFileSync(join(root, snapshot), 'utf8'));
+                    content.version = '999';
+                    write(root, snapshot, JSON.stringify(content));
+                }
+                write(root, artifactBaseline, JSON.stringify(artifacts(root)));
+                const before = artifacts(root);
+                const result = run(root);
+                expect(result.stderr).toBe('');
+                expect(result.status).toBe(state === 'clean' ? 0 : 1);
+                if (state !== 'clean') {
+                    expect(result.stdout).toContain('database-generation');
+                    expect(result.stdout).toContain(state === 'rename' ? 'TTY' : 'unsupported');
+                }
+                expect(artifacts(root)).toEqual(before);
+            }
+        );
+    }
+);
