@@ -66,6 +66,68 @@ describe('given the main writer owns saved search shortcuts', () => {
         expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
     });
 
+    it('user upgrades legacy default focus and keep-visible shortcuts when no custom conflict exists', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                search_keybindings: JSON.stringify({
+                    'search.submit.queue': 'Enter',
+                    'search.submit.priority': 'Mod+Enter',
+                    'search.history.open': 'Mod+H',
+                    'search.input.focus': 'Mod+L',
+                    'search.session.new': 'Mod+N',
+                    'search.session.reopenLastClosed': 'Mod+Shift+T',
+                    'search.model.toggle': 'Mod+M',
+                    'search.quickSearch.toggleView': 'Mod+G',
+                    'search.window.pin': 'Mod+P',
+                    'search.window.maximize': 'F11',
+                    'search.settings.open': 'Mod+,',
+                }),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        const expected = createDefaultSearchKeybindings();
+        expect(expected['search.input.focus']).toBe('Mod+E');
+        expect(expected['search.window.keepVisibleOnBlur']).toBe('Mod+L');
+        expect(store.settings.searchKeybindings).toEqual(expected);
+        expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
+    });
+
+    it('user keeps a custom Mod+E shortcut when upgrading the legacy focus default', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                search_keybindings: JSON.stringify({
+                    'search.input.focus': 'Mod+L',
+                    'search.settings.open': 'Mod+E',
+                }),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        expect(store.settings.searchKeybindings).toEqual({
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+L',
+            'search.window.keepVisibleOnBlur': null,
+            'search.settings.open': 'Mod+E',
+        });
+    });
+
+    it('user keeps a deliberate Mod+L focus shortcut after saving the new keybinding shape', async () => {
+        const custom = {
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+L',
+            'search.window.keepVisibleOnBlur': null,
+        };
+        fixture = createSettingsWindowFixture({
+            values: {
+                search_keybindings: JSON.stringify(custom),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        expect(store.settings.searchKeybindings).toEqual(custom);
+    });
+
     it('user changes a shortcut and receives the same committed value in preferences and storage', async () => {
         fixture = createSettingsWindowFixture();
         const store = fixture.store();

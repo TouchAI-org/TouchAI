@@ -563,6 +563,7 @@ describe('when the user clicks around the search window', () => {
                     'search.model.toggle': null,
                     'search.quickSearch.toggleView': null,
                     'search.window.pin': null,
+                    'search.window.keepVisibleOnBlur': null,
                     'search.window.maximize': null,
                     'search.settings.open': null,
                 }),

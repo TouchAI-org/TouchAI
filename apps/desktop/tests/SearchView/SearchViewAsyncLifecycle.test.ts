@@ -84,6 +84,7 @@ const {
         options: null as {
             hideSearchWindow: () => Promise<void>;
             handleSubmit?: (query: string) => Promise<void>;
+            handleSearchKeybindingAction?: (actionId: string) => void | Promise<void>;
         } | null,
     },
     lifecycleState: {
@@ -185,6 +186,7 @@ vi.mock('pinia', async (importOriginal) => {
                 'search.model.toggle': null,
                 'search.quickSearch.toggleView': null,
                 'search.window.pin': null,
+                'search.window.keepVisibleOnBlur': null,
                 'search.window.maximize': null,
                 'search.settings.open': null,
             }),
@@ -255,7 +257,10 @@ vi.mock('@/views/SearchView/composables/useSearchPage', async () => {
     const { computed, ref } = await import('vue');
     return {
         filterModelDropdownItems: (models: unknown[]) => models,
-        useSearchKeyboard: (options: { hideSearchWindow: () => Promise<void> }) => {
+        useSearchKeyboard: (options: {
+            hideSearchWindow: () => Promise<void>;
+            handleSearchKeybindingAction?: (actionId: string) => void | Promise<void>;
+        }) => {
             keyboardState.options = options;
             return {
                 routeSearchSurfaceCommand: vi.fn(() => true),
@@ -696,13 +701,6 @@ describe('SearchView async overlay and listener lifecycle', () => {
                         setup(_, { expose }) {
                             expose({ getContentHeight: () => 340, focus: conversationFocus });
                             return () => h('div', 'Conversation');
-                        },
-                    }),
-                    ShortcutButton: defineComponent({
-                        name: 'ShortcutButton',
-                        inheritAttrs: false,
-                        setup(_, { attrs, slots }) {
-                            return () => h('button', attrs, slots.default?.());
                         },
                     }),
                     QuickSearchPanel: defineComponent({
@@ -1994,22 +1992,38 @@ describe('SearchView async overlay and listener lifecycle', () => {
         expect(setup.surfaceMeasurementHold).toBe(false);
     });
 
-    it('user given an empty session when clicking the idle lock then enables keep visible after blur', async () => {
+    it('user given an empty session sees no lock button and pressing the shortcut enables keep visible after blur', async () => {
         const wrapper = mountSearchView();
         await flushPromises();
+        expect(wrapper.find('[data-testid="test-search-actions"] button').exists()).toBe(false);
 
-        const idleLock = wrapper.get('[data-testid="test-search-actions"] button');
-        expect(idleLock.attributes('aria-pressed')).toBe('false');
-        await idleLock.trigger('click');
+        await keyboardState.options?.handleSearchKeybindingAction?.(
+            'search.window.keepVisibleOnBlur'
+        );
         await flushPromises();
 
         expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenCalledWith(true);
-        expect(
-            wrapper.get('[data-testid="test-search-actions"] button').attributes('aria-pressed')
-        ).toBe('true');
     });
 
-    it('user given a conversation and a pending lock when clearing the session then releases the lock from the idle bar', async () => {
+    it('user given keep-visible enabled presses the shortcut again and returns to hiding on blur', async () => {
+        const wrapper = mountSearchView();
+        await flushPromises();
+        await keyboardState.options?.handleSearchKeybindingAction?.(
+            'search.window.keepVisibleOnBlur'
+        );
+        await flushPromises();
+        expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenLastCalledWith(true);
+
+        await keyboardState.options?.handleSearchKeybindingAction?.(
+            'search.window.keepVisibleOnBlur'
+        );
+        await flushPromises();
+
+        expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenLastCalledWith(false);
+        expect(wrapper.find('[data-testid="test-search-actions"] button').exists()).toBe(false);
+    });
+
+    it('user given a conversation and clearing the session keeps the lock button off the idle bar', async () => {
         const wrapper = mountSearchView();
         await flushPromises();
         requestFlowState.current!.sessionHistory.value = [
@@ -2027,16 +2041,8 @@ describe('SearchView async overlay and listener lifecycle', () => {
 
         requestFlowState.current!.sessionHistory.value = [];
         await nextTick();
-        const idleLock = wrapper.get('[data-testid="test-search-actions"] button');
-        expect(idleLock.attributes('aria-pressed')).toBe('true');
-
-        await idleLock.trigger('click');
-        await flushPromises();
-
-        expect(windowPinState.setKeepVisibleOnBlur).toHaveBeenLastCalledWith(false);
-        expect(
-            wrapper.get('[data-testid="test-search-actions"] button').attributes('aria-pressed')
-        ).toBe('false');
+        expect(wrapper.find('[data-testid="test-search-actions"] button').exists()).toBe(false);
+        expect(conversation.props('keepVisibleOnBlur')).toBe(true);
     });
 
     it('does not install the E2E bridge when unmount wins a pending mode check', async () => {

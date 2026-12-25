@@ -185,7 +185,12 @@
             {
                 id: 'window',
                 title: t('settings.general.searchShortcutGroups.window'),
-                actionIds: ['search.window.pin', 'search.window.maximize', 'search.settings.open'],
+                actionIds: [
+                    'search.window.pin',
+                    'search.window.keepVisibleOnBlur',
+                    'search.window.maximize',
+                    'search.settings.open',
+                ],
             },
         ];
 

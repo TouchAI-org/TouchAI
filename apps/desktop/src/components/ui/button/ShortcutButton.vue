@@ -156,10 +156,16 @@
         >
             <span
                 ref="labelRef"
-                class="flex w-max shrink-0 items-center gap-1"
-                :class="expand === 'left' ? 'pl-1.5' : 'pr-1.5'"
+                class="flex w-max shrink-0 items-center gap-1 @max-xl:gap-0.5"
+                :class="expand === 'left' ? 'pl-1.5 @max-xl:pl-0.5' : 'pr-1.5 @max-xl:pr-0.5'"
             >
-                <Badge v-for="(key, index) in keys" :key="index" as="kbd" variant="shortcut">
+                <Badge
+                    v-for="(key, index) in keys"
+                    :key="index"
+                    as="kbd"
+                    variant="shortcut"
+                    class="@max-xl:px-0.5"
+                >
                     {{ keyLabels[key] ?? key }}
                 </Badge>
             </span>

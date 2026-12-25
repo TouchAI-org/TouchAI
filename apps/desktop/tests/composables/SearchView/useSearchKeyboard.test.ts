@@ -715,6 +715,7 @@ describe('useSearchKeyboard inline overlay inputs', () => {
         options.searchKeybindings = ref({
             ...createDefaultSearchKeybindings(),
             'search.window.pin': input.shortcut,
+            'search.window.keepVisibleOnBlur': null,
             'search.window.maximize': null,
         });
         options.handleSearchKeybindingAction = vi.fn();

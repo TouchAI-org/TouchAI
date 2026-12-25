@@ -4,10 +4,13 @@ import type { AnimationSpeed } from '@/config/motion';
 import type { OutputScrollBehavior } from '@/config/outputScrolling';
 import {
     createDefaultSearchKeybindings,
+    isSearchKeybindingShortcutAllowed,
     normalizeSearchKeybindings,
+    SEARCH_KEYBINDING_DEFINITIONS,
     type SearchKeybindings,
 } from '@/config/searchKeybindings';
 import type { SearchWindowDefaultSize, SearchWindowSizePreset } from '@/config/searchWindow';
+import { normalizeLocalShortcutString } from '@/utils/shortcuts';
 
 import {
     GENERAL_DERIVED_COMPUTED_BINDINGS,
@@ -194,13 +197,58 @@ function scalarUpdaterBindings(
     );
 }
 
+const LEGACY_SEARCH_INPUT_FOCUS_SHORTCUT = 'Mod+L';
+const SEARCH_INPUT_FOCUS_SHORTCUT = 'Mod+E';
+
+function migratePersistedSearchKeybindings(
+    parsed: Record<string, unknown>
+): Record<string, unknown> {
+    if ('search.window.keepVisibleOnBlur' in parsed) {
+        return parsed;
+    }
+
+    const focusShortcut = parsed['search.input.focus'];
+    if (
+        typeof focusShortcut !== 'string' ||
+        normalizeLocalShortcutString(focusShortcut) !== LEGACY_SEARCH_INPUT_FOCUS_SHORTCUT
+    ) {
+        return parsed;
+    }
+
+    const hasCustomConflict = SEARCH_KEYBINDING_DEFINITIONS.some((definition) => {
+        if (definition.id === 'search.input.focus') {
+            return false;
+        }
+        const shortcut = parsed[definition.id];
+        return (
+            typeof shortcut === 'string' &&
+            normalizeLocalShortcutString(shortcut) === SEARCH_INPUT_FOCUS_SHORTCUT &&
+            isSearchKeybindingShortcutAllowed(definition, shortcut)
+        );
+    });
+    if (hasCustomConflict) {
+        return parsed;
+    }
+
+    return {
+        ...parsed,
+        'search.input.focus': SEARCH_INPUT_FOCUS_SHORTCUT,
+    };
+}
+
 function parsePersistedSearchKeybindings(value: string | null): SearchKeybindings {
     if (!value) {
         return createDefaultSearchKeybindings();
     }
 
     try {
-        return normalizeSearchKeybindings(JSON.parse(value));
+        const parsed = JSON.parse(value);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return normalizeSearchKeybindings(
+                migratePersistedSearchKeybindings(parsed as Record<string, unknown>)
+            );
+        }
+        return normalizeSearchKeybindings(parsed);
     } catch {
         return createDefaultSearchKeybindings();
     }
@@ -213,11 +261,14 @@ function shouldRewritePersistedSearchKeybindings(value: string | null): boolean 
 
     try {
         const parsed = JSON.parse(value);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return false;
+        }
+        const candidates = parsed as Record<string, unknown>;
         return (
-            parsed &&
-            typeof parsed === 'object' &&
-            !Array.isArray(parsed) &&
-            ('search.request.cancel' in parsed || 'search.draft.clearAll' in parsed)
+            'search.request.cancel' in candidates ||
+            'search.draft.clearAll' in candidates ||
+            migratePersistedSearchKeybindings(candidates) !== candidates
         );
     } catch {
         return false;

@@ -185,7 +185,7 @@ describe('user changes a setting through the single owner', () => {
             });
 
             expect(result.status).toBe('rejected');
-            expect(owner.getSnapshot().searchKeybindings['search.input.focus']).toBe('Mod+L');
+            expect(owner.getSnapshot().searchKeybindings['search.input.focus']).toBe('Mod+E');
         });
     });
 
