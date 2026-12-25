@@ -41,6 +41,9 @@
     const levels = computed(() => props.model.reasoningLevels ?? []);
     const adjustable = computed(() => levels.value.length > 1);
     const levelIndex = computed(() => Math.max(0, levels.value.indexOf(props.level ?? 'off')));
+    const effortFillWidth = computed(() =>
+        props.level === 'off' ? 0 : ((levelIndex.value + 1) / levels.value.length) * 100
+    );
     const dragging = ref(false);
     const state = computed(() => {
         if ((props.highlighted && props.keyboard) || dragging.value) return 'active';
@@ -218,7 +221,7 @@
                 invisible: !dragging && !keyboard,
                 'group-hover/effort:visible': !keyboard,
             }"
-            :style="{ width: `${((levelIndex + 1) / levels.length) * 100}%` }"
+            :style="{ width: `${effortFillWidth}%` }"
             data-effort-fill
         />
         <ModelLogo
@@ -244,7 +247,12 @@
                 <Button
                     variant="quiet"
                     size="icon-sm"
-                    class="pointer-events-none shrink-0 opacity-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 disabled:opacity-0"
+                    class="shrink-0 transition-opacity group-hover/effort:pointer-events-auto group-hover/effort:opacity-100 disabled:opacity-0"
+                    :class="
+                        highlighted && keyboard
+                            ? 'pointer-events-auto opacity-100'
+                            : 'pointer-events-none opacity-0'
+                    "
                     :aria-label="favoriteLabel"
                     :aria-keyshortcuts="
                         favoriteShortcut ? ariaShortcut(favoriteShortcut) : undefined
@@ -269,7 +277,13 @@
         <span
             v-if="shortcut || level"
             class="flex w-18 shrink-0 justify-end text-compact font-medium whitespace-nowrap"
-            :class="state === 'default' ? 'text-text-secondary' : 'text-text-primary'"
+            :class="
+                state === 'active'
+                    ? 'text-text-heading'
+                    : state === 'selected'
+                      ? 'text-text-primary'
+                      : 'text-text-secondary'
+            "
         >
             <Keycap v-if="showShortcuts && shortcut" tone="subtle">{{ shortcutLabel }}</Keycap>
             <Tooltip
@@ -277,9 +291,20 @@
                 as-child
                 :text="t('popup.modelDropdown.effortHelp')"
             >
-                <span>{{ levelLabel }}</span>
+                <span
+                    data-effort-label
+                    :class="state === 'active' ? 'font-semibold text-text-heading' : ''"
+                >
+                    {{ levelLabel }}
+                </span>
             </Tooltip>
-            <span v-else>{{ levelLabel }}</span>
+            <span
+                v-else
+                data-effort-label
+                :class="state === 'active' ? 'font-semibold text-text-heading' : ''"
+            >
+                {{ levelLabel }}
+            </span>
         </span>
     </ListRow>
 </template>

@@ -90,6 +90,31 @@ test('user given ordinary model names when opening the picker then sees a compac
     await expectKeyboardHintSpacing(picker);
 });
 
+test('user given keyboard selection at Max then sees the effort label and favorite action clearly', async ({
+    page,
+}) => {
+    await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+    const picker = page.locator('[data-model-dropdown-popover]');
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    const search = picker.locator('input');
+    const row = picker.locator('[data-model-id="1"]');
+
+    await search.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+
+    const effort = row.locator('[data-effort-label]');
+    await expect(effort).toHaveText('Max');
+    await expect(effort).toHaveCSS('font-weight', '600');
+    await expect(row).toHaveAttribute('data-highlighted', 'true');
+    await expect(row.getByRole('button', { name: 'Favorite Claude Opus 5.5' })).toHaveCSS(
+        'opacity',
+        '1'
+    );
+    await expect(row.locator('[data-model-type-icon]')).toHaveAccessibleName('Unknown type');
+    await expect(search).toBeFocused();
+});
+
 test('user given longer model names when switching providers then sees an animated width with a cap and truncated overflow', async ({
     page,
 }) => {
@@ -312,6 +337,7 @@ for (const theme of ['light', 'dark']) {
         const highlighted = picker.locator('[data-model-id][data-highlighted="true"]');
         await expect(highlighted).toHaveCount(1);
         const favorite = highlighted.getByRole('button', { name: /^Favorite / });
+        await expect(favorite).toHaveCSS('opacity', '1');
         await page.keyboard.press('Control+s');
         await expect(favorite).toHaveAttribute('aria-pressed', 'true');
         await expect(search).toBeFocused();
@@ -395,7 +421,7 @@ for (const theme of ['light', 'dark']) {
         await expect(effort).toBeVisible();
         await expect(effortPreview).toHaveText('Extra High');
         await expect(search).toBeFocused();
-        await expect(bookmark).toHaveCSS('opacity', '0');
+        await expect(bookmark).toHaveCSS('opacity', '1');
         await expect(fast).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await expectControlIcon(bookmark, controlColor, false);
         await search.press('Control+s');
@@ -407,7 +433,7 @@ for (const theme of ['light', 'dark']) {
         expect(icon.x - name.x - name.width).toBeLessThanOrEqual(10);
         expect(icon.y + icon.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
         await search.focus();
-        await expect(bookmark).toHaveCSS('opacity', '0');
+        await expect(bookmark).toHaveCSS('opacity', '1');
         await picker.getByText('Claude Opus 5.5', { exact: true }).hover();
         await expect(bookmark).toHaveCSS('opacity', '1');
         await expectControlIcon(bookmark, controlColor, true);
@@ -416,7 +442,7 @@ for (const theme of ['light', 'dark']) {
         await bookmark.click();
         await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
         await search.hover();
-        await expect(bookmark).toHaveCSS('opacity', '0');
+        await expect(bookmark).toHaveCSS('opacity', '1');
         await favorites.click();
         await expectControlIcon(favorites, controlColor, true);
         await expect(bookmark).toHaveCSS('opacity', '0');

@@ -261,6 +261,42 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
+    it('user browses to the maximum effort with arrow keys then sees the selected depth clearly', async () => {
+        const { wrapper } = renderPicker();
+        const search = wrapper.get('input');
+        const row = wrapper.get('[data-model-id="10"]');
+
+        await search.trigger('keydown', { key: 'ArrowRight' });
+        await search.trigger('keydown', { key: 'ArrowRight' });
+
+        expect(row.get('[role="slider"]').attributes('aria-valuetext')).toBe('Max');
+        expect(row.text()).toContain('Max');
+        expect(row.get('[data-effort-fill]').attributes('style')).toContain('width: 100%');
+        expect(row.get('[data-effort-fill]').classes()).toContain('bg-model-picker-selection');
+        expect(row.get('[data-effort-label]').classes()).toContain('font-semibold');
+    });
+
+    it('user highlights a model with the keyboard then sees and can use its favorite action', async () => {
+        const { wrapper, onModelSelect } = renderPicker();
+        const onFavoritesChange = vi.fn().mockResolvedValue(undefined);
+        await wrapper.setProps({ onFavoritesChange });
+        const search = wrapper.get('input');
+        search.element.focus();
+
+        await search.trigger('keydown', { key: 'ArrowDown' });
+        const favorite = wrapper.get('[data-model-id="10"] [data-favorite-model="10"]');
+        expect(favorite.classes()).toContain('opacity-100');
+        expect(favorite.classes()).toContain('pointer-events-auto');
+
+        await favorite.trigger('click');
+        await flushPromises();
+
+        expect(onFavoritesChange).toHaveBeenCalledExactlyOnceWith([10]);
+        expect(onModelSelect).not.toHaveBeenCalled();
+        expect(wrapper.emitted('close')).toBeUndefined();
+        expect(document.activeElement).toBe(search.element);
+    });
+
     it('user given a highlighted model when clicking the lightning control then changes only the conversation speed', async () => {
         const { wrapper, onModelSelect, onSpeedModeSelect } = renderPicker();
         const toggle = wrapper.get('[data-speed-toggle]');
@@ -371,6 +407,22 @@ describe('given a conversation with models offering different reasoning levels',
         expect(onModelSelect).not.toHaveBeenCalled();
     });
 
+    it('user sees no effort fill when the model depth is Off', () => {
+        const pickerData = {
+            ...data,
+            reasoningLevel: 'off',
+            models: [
+                { ...data.models[0]!, reasoningLevels: ['off', 'low', 'medium', 'high', 'max'] },
+                ...data.models.slice(1),
+            ],
+        } satisfies ModelDropdownData;
+        const { wrapper } = renderPicker(vi.fn(), pickerData);
+
+        expect(
+            wrapper.get('[data-model-id="10"] [data-effort-fill]').attributes('style')
+        ).toContain('width: 0%');
+    });
+
     it('user bookmarks a model and finds it in Favorites without changing the session model', async () => {
         const { wrapper, onModelSelect } = renderPicker();
         const save = vi.fn();
@@ -420,7 +472,7 @@ describe('given a conversation with models offering different reasoning levels',
             'Ctrl+S'
         );
         expect(wrapper.get('[data-keyboard-hint-row="primary"]').classes()).toContain(
-            'justify-evenly'
+            'justify-start'
         );
         expect(
             wrapper.get('[data-keyboard-hint-row="primary"]').findAll('[data-keyboard-hint]')
