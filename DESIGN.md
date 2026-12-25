@@ -177,6 +177,7 @@ UI surfaces must never render raw `error.message`, HTTP status codes, network/TL
 
 Light-mode single-layer shadow alpha is capped at `<= 0.08` (CI guard `<= 0.09`), using warm charcoal `rgb(33 32 28 / ...)` only (retiring cool slate `15 23 42` and heavy brown `74 64 57`):
 
+- **Layered elevation:** For ambient lift, pair a restrained contact shadow with one or more softer layers that recede through greater offset and blur. Keep each light-mode layer within the alpha ceiling above and define compositions in the existing semantic shadow tokens. Reserve a single contact layer for compact L1 control lift.
 - **L0 Flat paper:** `--shadow-none` + `.hairline` (cards, settings groups, code blocks, tool panels).
 - **L1 Control lift:** `--shadow-control` (`0 1px 2px rgb(33 32 28 / 0.04), 0 0 0 var(--stroke-hairline) var(--color-hairline)` — gliding choice card, segmented thumb, switch knob).
 - **L2 Popover separation:** `--shadow-popover` (`0 1px 2px rgb(33 32 28 / 0.03), 0 4px 12px -2px rgb(33 32 28 / 0.06), 0 0 0 var(--stroke-hairline) var(--color-hairline)` — menus, selects, popovers, tooltips, dialogs, toasts). L1/L2 shadows supply the only contour: never combine their ring with `.hairline`, a physical border, or a second ring on the same surface.
