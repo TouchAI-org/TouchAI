@@ -318,7 +318,7 @@
     --color-message-rail-visible: color-mix(in srgb, var(--color-search-control) 58%, transparent);
     --color-search-loading-border: var(--color-border);
     --color-search-match: var(--color-text-primary);
-    --color-keycap: var(--color-ui-200);
+    --color-keycap: var(--color-search-surface);
     --color-keycap-foreground: var(--color-text-secondary);
     --color-keycap-inverse: color-mix(
         in srgb,

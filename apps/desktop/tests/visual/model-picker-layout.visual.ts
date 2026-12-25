@@ -363,6 +363,15 @@ for (const width of [420, 750]) {
         await expect(picker).toBeVisible({ timeout: 30_000 });
         await page.evaluate(() => document.fonts.ready);
         await expectKeyboardHintSpacing(picker);
+        const firstKeycap = picker.locator('[data-keyboard-hint="providers"] [data-slot="keycap"]');
+        await expect(firstKeycap).toHaveCSS('outline-style', 'solid');
+        await expect(firstKeycap).toHaveCSS('outline-offset', '0px');
+        await expect(firstKeycap).toHaveCSS('background-color', 'rgb(247, 246, 242)');
+        expect(
+            Number.parseFloat(
+                await firstKeycap.evaluate((element) => getComputedStyle(element).outlineWidth)
+            )
+        ).toBeGreaterThan(0);
         await expect(picker).toHaveScreenshot(`model-picker-layout-${width}.png`);
         const search = picker.locator('input');
         await page.keyboard.down('Control');
@@ -377,7 +386,7 @@ for (const width of [420, 750]) {
 }
 
 for (const width of [420, 750]) {
-    test(`user given a ${width}px light window when opening the model picker then sees the provider rail, model list, and effort slider`, async ({
+    test(`user given a ${width}px light window when opening the model picker then sees the compact provider rail, model list, and effort slider`, async ({
         page,
     }) => {
         await page.setViewportSize({ width, height: 640 });
@@ -391,7 +400,7 @@ for (const width of [420, 750]) {
         await expect(picker.locator('[data-model-id]')).toHaveCount(5);
         await expect(picker.locator('[data-effort-slider] [role="slider"]')).toHaveCount(5);
         const popup = (await picker.boundingBox())!;
-        expect(popup.width).toBe(Math.min(width - 32, 640));
+        expect(popup.width).toBe(Math.min(width - 32, 600));
         expect((await picker.locator('[data-provider-nav]').boundingBox())!.width).toBe(52);
         const row = picker.locator('[data-model-id="1"]');
         const bounds = (await row.boundingBox())!;

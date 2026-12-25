@@ -56,6 +56,12 @@
     z-index: var(--z-lightbox);
 }
 
+@utility hairline-outline {
+    outline: var(--stroke-hairline) solid var(--color-hairline);
+    outline-offset: 0px;
+    border: 1px solid transparent;
+}
+
 @utility max-h-dialog {
     max-height: calc(100dvh - calc(var(--spacing) * 16));
 }
