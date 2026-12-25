@@ -62,6 +62,12 @@
     border: 1px solid transparent;
 }
 
+@utility keycap-outline {
+    outline: var(--stroke-keycap) solid var(--color-keycap-border);
+    outline-offset: 0px;
+    border: 1px solid transparent;
+}
+
 @utility max-h-dialog {
     max-height: calc(100dvh - calc(var(--spacing) * 16));
 }

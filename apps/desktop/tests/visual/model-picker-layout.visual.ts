@@ -367,20 +367,16 @@ for (const width of [420, 750]) {
         await expect(firstKeycap).toHaveCSS('outline-style', 'solid');
         await expect(firstKeycap).toHaveCSS('outline-offset', '0px');
         await expect(firstKeycap).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-        const subtleBorder = await page.evaluate(() => {
+        const keycapBorder = await page.evaluate(() => {
             const probe = document.createElement('span');
-            probe.style.outlineColor = 'var(--color-border-subtle)';
+            probe.style.outlineColor = 'var(--color-keycap-border)';
             document.body.append(probe);
             const color = getComputedStyle(probe).outlineColor;
             probe.remove();
             return color;
         });
-        await expect(firstKeycap).toHaveCSS('outline-color', subtleBorder);
-        expect(
-            Number.parseFloat(
-                await firstKeycap.evaluate((element) => getComputedStyle(element).outlineWidth)
-            )
-        ).toBeGreaterThan(0);
+        await expect(firstKeycap).toHaveCSS('outline-color', keycapBorder);
+        await expect(firstKeycap).toHaveCSS('--stroke-keycap', '0.5px');
         await expect(picker).toHaveScreenshot(`model-picker-layout-${width}.png`);
         const search = picker.locator('input');
         await page.keyboard.down('Control');

@@ -184,6 +184,7 @@ export const CUSTOM_COLORS = [
     'ink-700',
     'ink-800',
     'keycap',
+    'keycap-border',
     'keycap-foreground',
     'keycap-inverse',
     'link',

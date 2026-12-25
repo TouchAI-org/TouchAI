@@ -319,6 +319,7 @@
     --color-search-loading-border: var(--color-border);
     --color-search-match: var(--color-text-primary);
     --color-keycap: var(--color-surface-elevated);
+    --color-keycap-border: color-mix(in srgb, var(--color-hairline) 50%, transparent);
     --color-keycap-foreground: var(--color-text-secondary);
     --color-keycap-inverse: color-mix(
         in srgb,

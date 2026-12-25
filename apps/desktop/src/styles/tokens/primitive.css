@@ -165,6 +165,7 @@
      */
     --spacing-window-gutter: 24px;
     --stroke-hairline: 1px;
+    --stroke-keycap: 0.5px;
     /*
      * Device-pixel hairline for surfaces that draw their own stroke instead of the
      * inset-shadow utilities: one device pixel at 1x, and the fractional equivalent above
