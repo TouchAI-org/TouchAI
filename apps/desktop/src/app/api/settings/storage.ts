@@ -21,11 +21,7 @@ export type {
     StorageScanProgress,
     StorageSummary,
 } from '@/contracts/storage';
-export {
-    CACHE_STORAGE_CATEGORIES,
-    isCacheOnlyStorageCleanup,
-    SAFE_STORAGE_CATEGORIES,
-} from '@/contracts/storage';
+export { CACHE_STORAGE_CATEGORIES, SAFE_STORAGE_CATEGORIES } from '@/contracts/storage';
 
 export const storageApiKey: InjectionKey<StorageApi> = Symbol('touchai.storage');
 

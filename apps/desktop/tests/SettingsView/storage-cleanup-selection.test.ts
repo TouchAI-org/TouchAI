@@ -1286,3 +1286,113 @@ describe('given managed content can be removed and settings are protected', () =
         expect(confirm.classList.contains('bg-control-danger')).toBe(false);
     });
 });
+
+describe('given storage is busy while cache categories have parts', () => {
+    it('user switches cache rows while busy then submits only the selected unused parts', async () => {
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            busy: true,
+            databaseFreeBytes: 0,
+            totalBytes: 7168,
+            reclaimableBytes: 3072,
+            categories: [
+                {
+                    id: 'clipboard',
+                    bytes: 3072,
+                    reclaimableBytes: 1024,
+                    fileCount: 2,
+                    unusedFileCount: 1,
+                    parts: [
+                        {
+                            id: 'referenced',
+                            bytes: 2048,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                        {
+                            id: 'unreferenced',
+                            bytes: 1024,
+                            reclaimableBytes: 1024,
+                            fileCount: 1,
+                            unusedFileCount: 1,
+                        },
+                    ],
+                },
+                {
+                    id: 'thumbnails',
+                    bytes: 1024,
+                    reclaimableBytes: 1024,
+                    fileCount: 1,
+                    unusedFileCount: 1,
+                },
+                {
+                    id: 'temporary',
+                    bytes: 3072,
+                    reclaimableBytes: 1024,
+                    fileCount: 2,
+                    unusedFileCount: 1,
+                    parts: [
+                        {
+                            id: 'screenshots',
+                            bytes: 1024,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                        {
+                            id: 'temporary_files',
+                            bytes: 2048,
+                            reclaimableBytes: 1024,
+                            fileCount: 1,
+                            unusedFileCount: 1,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        const control = (id: string) =>
+            dialog.querySelector<HTMLButtonElement>(`[data-testid="storage-${id}"]`)!;
+        expect(dialog.textContent).toMatch(/Expected to free\s+3 KB/);
+        expect(control('choice-unused').getAttribute('aria-checked')).toBe('true');
+        expect(control('choice-clipboard').getAttribute('aria-checked')).toBe('true');
+        expect(control('choice-thumbnails').getAttribute('aria-checked')).toBe('true');
+        expect(control('temporary-temporary_files').getAttribute('aria-checked')).toBe('true');
+
+        control('choice-clipboard').click();
+        await flushPromises();
+        expect(control('choice-clipboard').getAttribute('aria-checked')).toBe('false');
+        control('choice-clipboard').click();
+        await flushPromises();
+        expect(control('choice-clipboard').getAttribute('aria-checked')).toBe('true');
+
+        control('choice-thumbnails').click();
+        await flushPromises();
+        expect(control('choice-thumbnails').getAttribute('aria-checked')).toBe('false');
+        control('choice-thumbnails').click();
+        await flushPromises();
+        expect(control('choice-thumbnails').getAttribute('aria-checked')).toBe('true');
+
+        control('temporary-temporary_files').click();
+        await flushPromises();
+        expect(control('temporary-temporary_files').getAttribute('aria-checked')).toBe('false');
+        control('temporary-temporary_files').click();
+        await flushPromises();
+        expect(control('temporary-temporary_files').getAttribute('aria-checked')).toBe('true');
+
+        control('cleanup-confirm').click();
+        await flushPromises();
+        expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
+            selection: {
+                unused: true,
+                categories: ['clipboard', 'thumbnails', 'temporary'],
+                unusedScopes: {
+                    clipboard: ['unreferenced'],
+                    thumbnails: [],
+                    temporary: ['temporary_files'],
+                },
+            },
+        });
+    });
+});

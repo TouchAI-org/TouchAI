@@ -187,24 +187,3 @@ export const CACHE_STORAGE_CATEGORIES: readonly StorageCategory[] = [
     'thumbnails',
     'temporary',
 ];
-
-export function isCacheOnlyStorageCleanup(selection: StorageCleanupSelection): boolean {
-    return (
-        selection.categories.length > 0 &&
-        selection.categories.every((category) => CACHE_STORAGE_CATEGORIES.includes(category)) &&
-        selection.unused &&
-        selection.unusedScopes !== undefined &&
-        selection.categories.every(
-            (category) => selection.unusedScopes?.[category] !== undefined
-        ) &&
-        Object.keys(selection.olderThanDays ?? {}).length === 0 &&
-        Object.keys(selection.ageRanges ?? {}).length === 0 &&
-        Object.keys(selection.parts ?? {}).length === 0 &&
-        Object.keys(selection.items ?? {}).length === 0 &&
-        Object.keys(selection.excludedItems ?? {}).length === 0 &&
-        Object.keys(selection.itemPeriods ?? {}).length === 0 &&
-        Object.keys(selection.partAgeRanges ?? {}).length === 0 &&
-        selection.history == null &&
-        selection.logScope == null
-    );
-}
