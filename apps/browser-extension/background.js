@@ -18,7 +18,6 @@ import {
     REPLY_MENU_TITLE,
     REPLY_REGISTRATION_SHAPE,
     REPLY_RESET_MESSAGE,
-    REPLY_SCRIPT,
     REPLY_SITES,
     REPLY_TARGET_MESSAGE,
     replyRegistrationId,
@@ -299,7 +298,7 @@ async function activateReplyScript(site, marker) {
         try {
             await chrome.scripting.executeScript({
                 target: { tabId, documentIds: [documentId] },
-                files: [REPLY_SCRIPT],
+                files: REPLY_REGISTRATION_SHAPE(site).js,
             });
         } catch {
             // A tab that moved on mid-flight arms its next document when that document loads.
