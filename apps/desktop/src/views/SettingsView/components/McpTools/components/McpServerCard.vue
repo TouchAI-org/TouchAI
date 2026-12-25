@@ -110,34 +110,11 @@
         ]"
         @contextmenu="handleContextMenu"
     >
-        <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0 flex-1">
-                <h3 class="truncate text-compact font-normal text-text-heading">
-                    {{ server.name }}
-                </h3>
-                <div class="mt-1 flex items-center gap-2">
-                    <div class="flex items-center gap-1.5">
-                        <div :class="['h-2 w-2 rounded-full', statusColor]" />
-                        <span class="text-xs text-text-tertiary">{{ statusText }}</span>
-                    </div>
-                    <span
-                        :class="[
-                            'rounded-badge px-1.5 py-0.5 font-mono text-xs font-medium',
-                            'bg-badge-surface text-badge-foreground ring-1 ring-badge-border',
-                        ]"
-                    >
-                        {{ transportBadgeText }}
-                    </span>
-                    <span
-                        v-if="server.version"
-                        class="rounded-badge bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium text-text-secondary ring-1 ring-border"
-                    >
-                        {{ server.version }}
-                    </span>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-1">
+        <div class="flex items-center justify-between gap-2">
+            <h3 class="min-w-0 flex-1 truncate text-compact font-normal text-text-heading">
+                {{ server.name }}
+            </h3>
+            <div class="flex shrink-0 items-center gap-1">
                 <Switch
                     :aria-label="t('settings.builtInTools.toggleEnabled')"
                     size="sm"
@@ -146,6 +123,26 @@
                     @update:model-value="handleToggleEnabled"
                 />
             </div>
+        </div>
+        <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div class="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <div :class="['h-2 w-2 rounded-full', statusColor]" />
+                <span class="text-xs text-text-tertiary">{{ statusText }}</span>
+            </div>
+            <span
+                :class="[
+                    'shrink-0 rounded-badge px-1.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap',
+                    'bg-badge-surface text-badge-foreground ring-1 ring-badge-border',
+                ]"
+            >
+                {{ transportBadgeText }}
+            </span>
+            <span
+                v-if="server.version"
+                class="shrink-0 rounded-badge bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-text-secondary ring-1 ring-border"
+            >
+                {{ server.version }}
+            </span>
         </div>
     </Button>
 </template>

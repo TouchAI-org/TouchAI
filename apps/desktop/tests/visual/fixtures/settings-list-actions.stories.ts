@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
-import { provide, ref } from 'vue';
+import { defineComponent, h, provide, ref } from 'vue';
 
 import type { Provider } from '@/app/api/models/administration';
 import { mcpApiKey, type McpManagementApi } from '@/app/api/tools/mcp';
@@ -9,6 +9,7 @@ import {
     type McpServerEntity,
 } from '@/app/api/tools/mcpAdministration';
 import { setLocale } from '@/i18n';
+import { useMcpStore } from '@/stores/mcp';
 import ProviderList from '@/views/SettingsView/components/AiServices/components/ProviderList.vue';
 import McpServerList from '@/views/SettingsView/components/McpTools/components/McpServerList.vue';
 
@@ -61,6 +62,19 @@ const servers: McpServerEntity[] = [
     created_at: '',
     updated_at: '',
 }));
+const narrowServer: McpServerEntity = {
+    ...servers[0]!,
+    id: 1,
+    name: 'tapd',
+    enabled: 1,
+    version: '1.30.0',
+};
+const ConnectedServerSeed = defineComponent({
+    setup() {
+        useMcpStore().statuses[narrowServer.id] = 'connected';
+        return () => h('span', { hidden: true });
+    },
+});
 
 export default { title: 'Views/Settings/List actions' } satisfies Meta;
 
@@ -100,6 +114,36 @@ export const Lists: StoryObj = {
                     <McpServerList :selected-server="selectedServer" :toggling-servers="toggling" @select="selectedServer = $event" />
                 </div>
                 <output data-testid="selected-server">{{ selectedServer?.id }}</output>
+            </div>
+        </div>`,
+    }),
+};
+
+export const NarrowServerCard: StoryObj = {
+    render: () => ({
+        components: { ConnectedServerSeed, McpServerList },
+        setup() {
+            providePreviewCapabilities();
+            setLocale('zh-CN');
+            provide<Pick<McpAdministration, 'findAllMcpServers'>>(mcpAdministrationApiKey, {
+                findAllMcpServers: async () => [narrowServer],
+            });
+            provide<McpManagementApi>(mcpApiKey, {
+                listServers: async () => [narrowServer],
+                listTools: async () => [],
+                connectServer: async () => {},
+                disconnectServer: async () => {},
+                refreshAllServerStatuses: async () => [],
+            });
+            return {
+                toggling: new Set<number>(),
+                selectedServer: ref<McpServerEntity | null>(narrowServer),
+            };
+        },
+        template: `<div class="p-4">
+            <ConnectedServerSeed />
+            <div data-testid="narrow-mcp-panel" class="settings-side-panel h-64" style="width: 264px">
+                <McpServerList :selected-server="selectedServer" :toggling-servers="toggling" />
             </div>
         </div>`,
     }),
