@@ -17,11 +17,13 @@
             :custom-id="
                 privacyMarkdown.hasAnnotations
                     ? 'touchai-privacy'
-                    : props.streaming
+                    : markdownStreamActive
                       ? 'touchai-stream'
                       : 'touchai'
             "
-            :custom-markdown-it="props.streaming ? undefined : customizeMarkstreamMarkdownParser"
+            :custom-markdown-it="
+                markdownStreamActive ? undefined : customizeMarkstreamMarkdownParser
+            "
             :content="preparsedMarkdown ? undefined : markdownParseInput.content"
             :nodes="preparsedMarkdown ? renderedNodes : undefined"
             :final="markdownParseInput.final"
@@ -335,8 +337,46 @@
         locale: locale.value,
     }));
     const markdownRenderKey = computed(() => `${markdownParseInput.value.locale}:${props.variant}`);
+    /**
+     * Markstream still has to tokenize an open paragraph on every snapshot.
+     * Plain assistant prose is the common case, so keep that safe subset as
+     * typed paragraph nodes and let the renderer update only the last text
+     * node. Markdown control characters leave this path immediately and keep
+     * the library parser as the source of truth for formatting.
+     */
+    const plainStreamingMarkdown = computed(
+        () =>
+            markdownStreamActive.value &&
+            !privacyMarkdown.value.hasAnnotations &&
+            !markdownParseInput.value.final &&
+            !/[\\`*_~#$[\]!|{}<>=+\-&^:]/u.test(markdownParseInput.value.content)
+    );
+
+    function buildPlainStreamingNodes(content: string): ParsedNode[] {
+        const paragraphs = content
+            .replace(/\r\n?/gu, '\n')
+            .split(/\n[ \t]*\n+/u)
+            .filter((paragraph) => paragraph.trim().length > 0);
+
+        return paragraphs.map((paragraph) => ({
+            type: 'paragraph' as const,
+            children: [
+                {
+                    type: 'text' as const,
+                    content: paragraph,
+                    raw: paragraph,
+                    center: false,
+                },
+            ],
+            raw: paragraph,
+        }));
+    }
+
     const preparsedMarkdown = computed(
-        () => privacyMarkdown.value.hasAnnotations || props.parseCoalesceMs <= 0
+        () =>
+            privacyMarkdown.value.hasAnnotations ||
+            plainStreamingMarkdown.value ||
+            props.parseCoalesceMs <= 0
     );
 
     // 外层滚动 owner 由会话面板 provide；只有存在时才启用 markstream 的虚拟适配，
@@ -360,6 +400,10 @@
         const input = markdownParseInput.value;
         if (!input.content) {
             return [];
+        }
+
+        if (plainStreamingMarkdown.value) {
+            return buildPlainStreamingNodes(input.content);
         }
 
         return parseMarkdownToStructure(input.content, getTouchAiMarkdownParser(input.final), {

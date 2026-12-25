@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { type ParsedNode, parseMarkdownToStructure } from 'markstream-vue';
 import { describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 vi.mock('markstream-vue', async (importOriginal) => {
     const original = await importOriginal<typeof import('markstream-vue')>();
@@ -286,6 +287,78 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('customMarkdownIt')).toBeUndefined();
         } finally {
             wrapper.unmount();
+        }
+    });
+
+    it('user given a finished stream during its reveal window, when the answer settles, then keeps the incremental renderer until the reveal ends', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Streaming answer', final: false, streaming: true },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        try {
+            await wrapper.setProps({ final: true, streaming: false });
+            expect(renderer.props('customId')).toBe('touchai-stream');
+            expect(renderer.props('customMarkdownIt')).toBeUndefined();
+
+            await vi.advanceTimersByTimeAsync(151);
+            expect(renderer.props('customId')).toBe('touchai');
+            expect(renderer.props('customMarkdownIt')).toEqual(expect.any(Function));
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
+    it('user given a long plain answer, when text arrives continuously, then keeps the visible paragraphs responsive', async () => {
+        vi.useFakeTimers();
+        vi.mocked(parseMarkdownToStructure).mockClear();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        try {
+            let content = '';
+            for (let index = 0; index < 80; index += 1) {
+                content += '这是一段持续到达的普通回答，用于验证长文本不会反复阻塞界面。';
+                await wrapper.setProps({ content });
+            }
+            await vi.advanceTimersByTimeAsync(100);
+
+            const nodes = renderer.props('nodes') as ParsedNode[];
+            expect(nodes).toHaveLength(1);
+            expect(nodes[0]).toMatchObject({
+                type: 'paragraph',
+                raw: content,
+                children: [{ type: 'text', content, raw: content }],
+            });
+            expect(parseMarkdownToStructure).not.toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given plain text that resembles Markdown, when it arrives, then preserves Markdown structures through the parser', async () => {
+        vi.useFakeTimers();
+        vi.mocked(parseMarkdownToStructure).mockClear();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        try {
+            await wrapper.setProps({ content: '# Title' });
+            await vi.advanceTimersByTimeAsync(20);
+            await nextTick();
+            expect(renderer.props('nodes')).toEqual(
+                expect.arrayContaining([expect.objectContaining({ type: 'heading' })])
+            );
+            expect(parseMarkdownToStructure).toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
         }
     });
 
