@@ -30,6 +30,23 @@ function attribute(el, name) {
     return el.attrs[name] ?? null;
 }
 
+function notifyAttributeMutation(element, name) {
+    const observers = [...(element.ownerDocument?.mutationObservers ?? [])];
+    for (const observer of observers) {
+        if (!observer.active) continue;
+        const watched = observer.targets.some(({ target, options }) => {
+            const withinTarget =
+                target === element || (options.subtree === true && target.contains(element));
+            const attributeAllowed =
+                options.attributes === true &&
+                (!options.attributeFilter || options.attributeFilter.includes(name));
+            return withinTarget && attributeAllowed;
+        });
+        if (watched)
+            observer.callback([{ type: 'attributes', target: element, attributeName: name }]);
+    }
+}
+
 function matchPredicate(el, text) {
     if (text.startsWith('.')) return el.classes.includes(text.slice(1));
     if (text.startsWith('#')) return el.id === text.slice(1);
@@ -101,6 +118,31 @@ class FakeElement {
 
     getAttribute(name) {
         return attribute(this, name);
+    }
+
+    setAttribute(name, value) {
+        this.attrs[name] = String(value);
+        notifyAttributeMutation(this, name);
+    }
+
+    get classList() {
+        return {
+            contains: (name) => this.classes.includes(name),
+            add: (...names) => {
+                const next = [...new Set([...this.classes, ...names])];
+                if (next.length !== this.classes.length) {
+                    this.classes = next;
+                    notifyAttributeMutation(this, 'class');
+                }
+            },
+            remove: (...names) => {
+                const next = this.classes.filter((name) => !names.includes(name));
+                if (next.length !== this.classes.length) {
+                    this.classes = next;
+                    notifyAttributeMutation(this, 'class');
+                }
+            },
+        };
     }
 
     matches(selector) {
@@ -391,7 +433,26 @@ export function createWorld() {
         doc.window.chrome ??= scriptChrome(doc);
         doc.context = vm.createContext({
             Element: FakeElement,
+            MutationObserver: class {
+                constructor(callback) {
+                    this.callback = callback;
+                    this.targets = [];
+                    this.active = true;
+                    doc.mutationObservers.push(this);
+                }
+
+                observe(target, options) {
+                    this.targets.push({ target, options });
+                }
+
+                disconnect() {
+                    this.active = false;
+                    const remaining = doc.mutationObservers.filter((one) => one !== this);
+                    doc.mutationObservers.splice(0, doc.mutationObservers.length, ...remaining);
+                }
+            },
             URL,
+            crypto: { randomUUID: () => `favorite-${doc.documentId}` },
             document: doc.document,
             location: doc.location,
             window: doc.window,
@@ -411,6 +472,7 @@ export function createWorld() {
             status: 'complete',
             listeners: new Map(),
             windowListeners: new Map(),
+            mutationObservers: [],
             selection: null,
         };
         const record = (map) => (type, handler, options) => {
@@ -427,6 +489,8 @@ export function createWorld() {
         };
         doc.document = {
             title,
+            documentElement: root,
+            mutationObservers: doc.mutationObservers,
             addEventListener: record(doc.listeners),
             removeEventListener: forget(doc.listeners),
             querySelector: (selector) =>
@@ -439,6 +503,8 @@ export function createWorld() {
             getSelection: () => doc.selection,
             addEventListener: record(doc.windowListeners),
             removeEventListener: forget(doc.windowListeners),
+            setTimeout,
+            clearTimeout,
         };
         doc.window.top = doc.window;
         doc.window.self = doc.window;
@@ -530,6 +596,12 @@ export function createWorld() {
             entry.handler(event);
         }
         return event;
+    };
+
+    world.clickIn = async (doc, target, { trusted = true } = {}) => {
+        const event = { type: 'click', target, isTrusted: trusted };
+        for (const entry of [...(doc.listeners.get('click') ?? [])]) entry.handler(event);
+        await world.tick();
     };
 
     world.fireWindow = (doc, type) => {
@@ -795,7 +867,11 @@ export function createWorld() {
                 if (options.files) {
                     return gate(
                         'file',
-                        async () => world.injectFile(liveDoc(), options.files[0]),
+                        async () => {
+                            const doc = liveDoc();
+                            for (const file of options.files) world.injectFile(doc, file);
+                            return [];
+                        },
                         options
                     );
                 }

@@ -79,7 +79,8 @@
     function clickedBookmark(event) {
         if (!event.isTrusted || !(event.target instanceof Element)) return;
         const button = event.target.closest('.bookmark');
-        if (!button || button.closest('.bookmark-menu-trigger')) return;
+        const menuTrigger = button?.closest('.bookmark-menu-trigger');
+        if (!button || (menuTrigger && menuTrigger !== button)) return;
 
         if (pending?.button === button) {
             clearPending();

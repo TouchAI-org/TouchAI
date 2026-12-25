@@ -21,7 +21,7 @@ function watcherBodies(source) {
     ].map((one) => one[0]);
 }
 
-describe('given no site has a verified signed-in capture flow', () => {
+describe('given a site has user-enabled collection, permission, and a native connection', () => {
     it('user turning automatic linkage off stops every page', () => {
         assert.equal(
             autoCaptureBlock({ config: DEFAULT_CONFIG, site: 'x.com', ...OK }),
@@ -62,9 +62,10 @@ describe('given no site has a verified signed-in capture flow', () => {
         );
     });
 
-    it('user keeps every site closed until its own signed-in flow is verified', () => {
-        assert.deepEqual([...VERIFIED_AUTO_SITES], []);
-        for (const site of ['linux.do', 'nodeseek.com', 'v2ex.com', 'x.com', 'youtube.com']) {
+    it('user gets LINUX DO capture when enabled, authorized, and paired after the signed-in save flow succeeds', () => {
+        assert.deepEqual([...VERIFIED_AUTO_SITES], ['linux.do']);
+        assert.equal(autoCaptureBlock({ config: ON, site: 'linux.do', ...OK }), null);
+        for (const site of ['nodeseek.com', 'v2ex.com', 'x.com', 'youtube.com']) {
             assert.equal(autoCaptureBlock({ config: ON, site, ...OK }), 'unverified');
         }
     });
