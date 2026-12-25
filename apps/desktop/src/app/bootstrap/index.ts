@@ -204,12 +204,15 @@ function scheduleUsageMaintenance(pinia: ReturnType<typeof createPinia>): void {
  * 窗口卸载时释放设置所有者/客户端：所有者关闭会广播 `gone`，客户端据此快速失败，
  * 不会继续向已失效的所有者发请求。
  */
-function registerSettingsDisposal(pinia: ReturnType<typeof createPinia>): void {
+function registerSettingsDisposal(pinia: ReturnType<typeof createPinia>): () => boolean {
+    let disposed = false;
     const dispose = () => {
+        disposed = true;
         void useSettingsStore(pinia).dispose();
     };
-    window.addEventListener('beforeunload', dispose);
-    window.addEventListener('pagehide', dispose);
+    window.addEventListener('beforeunload', dispose, { once: true });
+    window.addEventListener('pagehide', dispose, { once: true });
+    return () => disposed;
 }
 
 export async function initializeApp() {
@@ -311,7 +314,22 @@ export async function initializeApp() {
     }
 
     void initializeFontLoader();
-    const settingsWindow = isSettingsWindow();
+
+    if (isSettingsWindow()) {
+        // Settings is a bounded client: paint the shell before the preference handshake so
+        // opening it never waits on the main window's settings owner.
+        app.mount('#app');
+        const wasDisposed = registerSettingsDisposal(pinia);
+        void useSettingsStore(pinia)
+            .initialize()
+            .then(() => {
+                if (!wasDisposed()) scheduleUsageMaintenance(pinia);
+            })
+            .catch((error) => {
+                log.error('Failed to initialize persisted settings during bootstrap.', error);
+            });
+        return;
+    }
 
     let settingsInitializeError: unknown;
     try {
@@ -331,7 +349,7 @@ export async function initializeApp() {
         );
     }
 
-    if (!settingsWindow && getNativeWindowLabel() === 'main') {
+    if (getNativeWindowLabel() === 'main') {
         // 后台能力：工具补种、Bash 预热、元数据同步。
         // 启动阶段不 await；首帧后的请求由能力就绪门按需等待。
         const metadataInitialization = isE2eTestMode().then(async (testMode) => {

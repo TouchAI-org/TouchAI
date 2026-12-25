@@ -304,11 +304,15 @@ describe('user opens the settings window', () => {
     it('user checks for updates each time a settings window mounts', async () => {
         const wrapper = mountSettingsWindow();
         await flushPromises();
+        await vi.advanceTimersToNextFrame();
+        await flushPromises();
 
         expect(updatesBoundary.checkNow).toHaveBeenCalledWith('settings-open');
         wrapper.unmount();
 
         const reopened = mountSettingsWindow();
+        await flushPromises();
+        await vi.advanceTimersToNextFrame();
         await flushPromises();
         expect(updatesBoundary.checkNow).toHaveBeenCalledTimes(2);
         reopened.unmount();
@@ -317,13 +321,26 @@ describe('user opens the settings window', () => {
     it('user checks again when an existing settings window is opened', async () => {
         const wrapper = mountSettingsWindow();
         await flushPromises();
+        await vi.advanceTimersToNextFrame();
+        await flushPromises();
         updatesBoundary.checkNow.mockClear();
 
         await emit(AppEvent.SETTINGS_WINDOW_OPENED, null);
         await flushPromises();
+        await vi.advanceTimersToNextFrame();
+        await flushPromises();
 
         expect(updatesBoundary.checkNow).toHaveBeenCalledWith('settings-open');
         wrapper.unmount();
+    });
+
+    it('user closes settings before the first frame and no update check starts', async () => {
+        const wrapper = mountSettingsWindow();
+        wrapper.unmount();
+        await vi.advanceTimersToNextFrame();
+        await flushPromises();
+
+        expect(updatesBoundary.checkNow).not.toHaveBeenCalled();
     });
 
     it('user sees the settings shell immediately without a full-window loading gate', async () => {

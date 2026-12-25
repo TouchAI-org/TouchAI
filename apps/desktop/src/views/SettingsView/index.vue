@@ -28,7 +28,6 @@
     } from '@/app/api/windows/presentation';
     import { locale, t } from '@/i18n';
 
-    import GeneralView from './components/General/index.vue';
     import NavigationSidebar, {
         type NavigationSection,
         type ShowUpdateSettingsOptions,
@@ -57,6 +56,10 @@
         return defineAsyncComponent(loader);
     }
 
+    const GeneralView = defineSectionView(
+        'general',
+        () => import('./components/General/index.vue')
+    );
     const ShortcutsView = defineSectionView(
         'shortcuts',
         () => import('./components/Shortcuts/index.vue')
@@ -173,7 +176,7 @@
         'SettingsSkillsSection',
         'SettingsDataManagementSection',
     ];
-    let preloadFrame: number | null = null;
+    let updateCheckFrame: number | null = null;
     let unlistenSettingsOpened: StopWindowListener | null = null;
     let unlistenShowUpdates: StopWindowListener | null = null;
     let unlistenShowModels: StopWindowListener | null = null;
@@ -416,8 +419,12 @@
     }
 
     function checkForUpdatesOnOpen() {
-        void updates.checkNow('settings-open').catch((error) => {
-            log.warn('[SettingsView] Failed to check for updates:', error);
+        if (updateCheckFrame !== null) return;
+        updateCheckFrame = requestAnimationFrame(() => {
+            updateCheckFrame = null;
+            void updates.checkNow('settings-open').catch((error) => {
+                log.warn('[SettingsView] Failed to check for updates:', error);
+            });
         });
     }
 
@@ -464,14 +471,6 @@
             .catch((error) => {
                 log.warn('[SettingsView] Failed to listen for settings opens:', error);
             });
-        // Warm code after the shell renders, one section at a time at idle priority.
-        // hover/focus prefetch can still jump ahead of this queue.
-        preloadFrame = requestAnimationFrame(() => {
-            preloadFrame = null;
-            for (const section of sectionLoaderBySection.keys()) {
-                sectionPreloader.prefetch(section);
-            }
-        });
     });
 
     watch(locale, syncNativeWindowTitle);
@@ -490,9 +489,9 @@
         unlistenSettingsOpened?.();
         unlistenShowUpdates?.();
         unlistenShowModels?.();
-        if (preloadFrame !== null) {
-            cancelAnimationFrame(preloadFrame);
-            preloadFrame = null;
+        if (updateCheckFrame !== null) {
+            cancelAnimationFrame(updateCheckFrame);
+            updateCheckFrame = null;
         }
     });
 </script>
