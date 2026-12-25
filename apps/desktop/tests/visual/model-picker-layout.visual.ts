@@ -367,6 +367,15 @@ for (const width of [420, 750]) {
         await expect(firstKeycap).toHaveCSS('outline-style', 'solid');
         await expect(firstKeycap).toHaveCSS('outline-offset', '0px');
         await expect(firstKeycap).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        const subtleBorder = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.outlineColor = 'var(--color-border-subtle)';
+            document.body.append(probe);
+            const color = getComputedStyle(probe).outlineColor;
+            probe.remove();
+            return color;
+        });
+        await expect(firstKeycap).toHaveCSS('outline-color', subtleBorder);
         expect(
             Number.parseFloat(
                 await firstKeycap.evaluate((element) => getComputedStyle(element).outlineWidth)
@@ -407,6 +416,15 @@ for (const width of [420, 750]) {
         const last = (await picker.locator('[data-model-id]').last().boundingBox())!;
         const keyboardHints = picker.locator('[data-keyboard-hints]');
         const footer = (await keyboardHints.boundingBox())!;
+        const softSurface = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.backgroundColor = 'var(--color-surface-neutral-soft)';
+            document.body.append(probe);
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+        });
+        await expect(keyboardHints).toHaveCSS('background-color', softSurface);
         await expectKeyboardHintSpacing(picker);
         expect(footer.y).toBeGreaterThanOrEqual(last.y + last.height);
         if (width > 420) {

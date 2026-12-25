@@ -225,9 +225,9 @@ describe('user opens the model picker', () => {
         expect(wrapper.get('[data-keyboard-hint="models"]').text()).toContain('↑');
         expect(wrapper.get('[data-keyboard-hint="models"]').text()).toContain('↓');
         expect(wrapper.get('[data-keyboard-hint="select"]').text()).toContain('Enter');
-        expect(wrapper.get('[data-keyboard-hints]').classes()).toContain('bg-search-footer');
+        expect(wrapper.get('[data-keyboard-hints]').classes()).toContain('bg-surface-neutral-soft');
         const hintRow = wrapper.get('[data-keyboard-hint-row="primary"]');
-        expect(hintRow.classes()).toContain('justify-evenly');
+        expect(hintRow.classes()).toContain('justify-start');
         expect(hintRow.findAll('[data-keyboard-hint]')).toHaveLength(3);
         expect(wrapper.findAll('[data-keyboard-hint] [data-slot="result-shortcut"]')).toHaveLength(
             3

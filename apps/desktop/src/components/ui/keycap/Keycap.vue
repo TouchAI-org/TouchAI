@@ -20,7 +20,8 @@
         {
             variants: {
                 tone: {
-                    default: 'hairline-outline bg-keycap text-keycap-foreground',
+                    default:
+                        'hairline-outline outline-border-subtle bg-keycap text-keycap-foreground',
                     subtle: 'bg-shortcut-keycap text-text-secondary',
                     neutral: 'bg-surface-neutral text-text-secondary',
                     inverted: 'bg-keycap-inverse text-text-inverse',
