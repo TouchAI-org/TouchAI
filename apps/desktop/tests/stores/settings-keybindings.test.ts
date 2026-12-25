@@ -189,6 +189,52 @@ describe('given the main writer owns saved search shortcuts', () => {
         expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
     });
 
+    it('user preserves a saved settings shortcut when it already owns Mod+L', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                search_keybindings: JSON.stringify(
+                    legacySearchKeybindings({
+                        'search.input.focus': 'Mod+K',
+                        'search.settings.open': 'Mod+L',
+                    })
+                ),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        const expected = {
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+K',
+            'search.window.keepVisibleOnBlur': null,
+            'search.settings.open': 'Mod+L',
+        };
+        expect(store.settings.searchKeybindings).toEqual(expected);
+        expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
+    });
+
+    it('user preserves a saved maximize shortcut when it already owns Mod+L', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                search_keybindings: JSON.stringify(
+                    legacySearchKeybindings({
+                        'search.input.focus': 'Mod+K',
+                        'search.window.maximize': 'Mod+L',
+                    })
+                ),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        const expected = {
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+K',
+            'search.window.keepVisibleOnBlur': null,
+            'search.window.maximize': 'Mod+L',
+        };
+        expect(store.settings.searchKeybindings).toEqual(expected);
+        expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
+    });
+
     it('user keeps a deliberate Mod+L focus shortcut after saving the new keybinding shape', async () => {
         const custom = {
             ...createDefaultSearchKeybindings(),

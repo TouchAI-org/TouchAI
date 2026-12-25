@@ -227,14 +227,30 @@ function migratePersistedSearchKeybindings(
             );
         });
 
-    const keepVisibleShortcut =
+    const migratedBindings = shouldMigrateFocus
+        ? { ...parsed, 'search.input.focus': SEARCH_INPUT_FOCUS_SHORTCUT }
+        : parsed;
+    const hasKeepVisibleConflict =
         normalizedGlobalShortcut === SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT
-            ? null
-            : SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT;
+            ? true
+            : SEARCH_KEYBINDING_DEFINITIONS.some((definition) => {
+                  if (definition.id === 'search.window.keepVisibleOnBlur') {
+                      return false;
+                  }
+                  const shortcut = migratedBindings[definition.id];
+                  return (
+                      typeof shortcut === 'string' &&
+                      normalizeLocalShortcutString(shortcut) ===
+                          SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT &&
+                      isSearchKeybindingShortcutAllowed(definition, shortcut)
+                  );
+              });
+    const keepVisibleShortcut = hasKeepVisibleConflict
+        ? null
+        : SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT;
 
     return {
-        ...parsed,
-        ...(shouldMigrateFocus ? { 'search.input.focus': SEARCH_INPUT_FOCUS_SHORTCUT } : {}),
+        ...migratedBindings,
         'search.window.keepVisibleOnBlur': keepVisibleShortcut,
     };
 }
