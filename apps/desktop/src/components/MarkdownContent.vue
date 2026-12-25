@@ -24,7 +24,7 @@
             :custom-markdown-it="
                 markdownStreamActive ? undefined : customizeMarkstreamMarkdownParser
             "
-            :content="preparsedMarkdown ? undefined : markdownParseInput.content"
+            :content="preparsedMarkdown ? undefined : markdownRenderContent"
             :nodes="preparsedMarkdown ? renderedNodes : undefined"
             :final="markdownParseInput.final"
             :is-dark="false"
@@ -379,6 +379,62 @@
             props.parseCoalesceMs <= 0
     );
 
+    // markstream's internal coalescer is disabled while smooth streaming is
+    // disabled. Keep the incremental renderer, but feed it one latest source
+    // snapshot per window so formatted answers do not re-tokenize every
+    // provider chunk.
+    const coalescedMarkdownContent = ref('');
+    let coalescedMarkdownContentTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasCoalescedMarkdownContent = false;
+
+    function cancelCoalescedMarkdownContent() {
+        if (coalescedMarkdownContentTimer !== null) {
+            clearTimeout(coalescedMarkdownContentTimer);
+            coalescedMarkdownContentTimer = null;
+        }
+    }
+
+    function publishCoalescedMarkdownContent(content: string, keepCoalescing = true) {
+        coalescedMarkdownContent.value = content;
+        hasCoalescedMarkdownContent = keepCoalescing;
+    }
+
+    const markdownRenderContent = computed(() => {
+        if (markdownStreamActive.value && !preparsedMarkdown.value && hasCoalescedMarkdownContent) {
+            return coalescedMarkdownContent.value;
+        }
+        return markdownParseInput.value.content;
+    });
+
+    watch(
+        [markdownParseInput, preparsedMarkdown, markdownStreamActive],
+        ([input, usePreparsedNodes, streamActive]) => {
+            const shouldCoalesceContent = streamActive && !usePreparsedNodes;
+            if (!shouldCoalesceContent) {
+                cancelCoalescedMarkdownContent();
+                publishCoalescedMarkdownContent(input.content, false);
+                return;
+            }
+
+            const coalesceMs = props.parseCoalesceMs;
+            if (!hasCoalescedMarkdownContent || coalesceMs <= 0 || props.final || input.final) {
+                cancelCoalescedMarkdownContent();
+                publishCoalescedMarkdownContent(input.content);
+                return;
+            }
+
+            if (coalescedMarkdownContentTimer !== null) return;
+
+            coalescedMarkdownContentTimer = setTimeout(() => {
+                coalescedMarkdownContentTimer = null;
+                const latestInput = markdownParseInput.value;
+                const latestShouldCoalesce = markdownStreamActive.value && !preparsedMarkdown.value;
+                publishCoalescedMarkdownContent(latestInput.content, latestShouldCoalesce);
+            }, coalesceMs);
+        },
+        { immediate: true, flush: 'sync' }
+    );
+
     // 外层滚动 owner 由会话面板 provide；只有存在时才启用 markstream 的虚拟适配，
     // 避免渲染器把溢出的 pre 误判为自己的滚动根；独立使用（设置页等）保持原样。
     const scrollRootResolver = inject<MarkdownScrollRootResolver | null>(
@@ -464,7 +520,10 @@
         { immediate: true, flush: 'post' }
     );
 
-    onUnmounted(cancelParseCoalesce);
+    onUnmounted(() => {
+        cancelParseCoalesce();
+        cancelCoalescedMarkdownContent();
+    });
 
     const maxLiveNodes = computed(() => {
         if (props.variant === 'reasoning') {

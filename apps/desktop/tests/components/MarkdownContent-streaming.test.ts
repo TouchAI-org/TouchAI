@@ -290,6 +290,60 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
+    it('user given a formatted streaming answer, when chunks arrive within one parse window, then renders the latest coalesced content', async () => {
+        vi.useFakeTimers();
+        let nextFrameId = 0;
+        const frames = new Map<number, FrameRequestCallback>();
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+            const id = ++nextFrameId;
+            frames.set(id, callback);
+            return id;
+        });
+        vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+            frames.delete(id);
+        });
+
+        const initial = 'Intro **bold**';
+        const firstChunk = `${initial} first`;
+        const latestChunk = `${initial} latest`;
+        const wrapper = mount(MarkdownContent, {
+            props: { content: initial, final: false, streaming: false, parseCoalesceMs: 80 },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        const advanceFrame = async () => {
+            const callbacks = [...frames.values()];
+            frames.clear();
+            callbacks.forEach((callback) => callback(16));
+            await nextTick();
+        };
+
+        try {
+            await wrapper.setProps({ streaming: true });
+            expect(renderer.props('content')).toBe(initial);
+
+            await wrapper.setProps({ content: firstChunk });
+            await advanceFrame();
+            expect(renderer.props('content')).toBe(initial);
+
+            await wrapper.setProps({ content: latestChunk });
+            await advanceFrame();
+            expect(renderer.props('content')).toBe(initial);
+
+            await vi.advanceTimersByTimeAsync(79);
+            expect(renderer.props('content')).toBe(initial);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(renderer.props('content')).toBe(latestChunk);
+
+            const terminal = `${latestChunk} terminal`;
+            await wrapper.setProps({ content: terminal, final: true, streaming: false });
+            expect(renderer.props('content')).toBe(terminal);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
     it('user given a finished stream during its reveal window, when the answer settles, then keeps the incremental renderer until the reveal ends', async () => {
         vi.useFakeTimers();
         const wrapper = mount(MarkdownContent, {
