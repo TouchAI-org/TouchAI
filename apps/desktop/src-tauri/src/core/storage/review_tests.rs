@@ -146,6 +146,30 @@ async fn user_given_a_retired_renderer_when_retaining_new_files_then_refuses_the
     database.pool().close().await;
 }
 
+#[tokio::test]
+async fn user_given_a_window_retired_while_cache_cleanup_holds_the_pin_gate_then_refuses_the_late_hold(
+) {
+    let (_root, database, storage) = fixture().await;
+    let clipboard = storage.cache.join("clipboard/123.png");
+    fs::create_dir_all(clipboard.parent().unwrap()).unwrap();
+    fs::write(&clipboard, b"retained draft image").unwrap();
+    let hold = storage
+        .hold_with_paths("main", Some(vec![clipboard.clone()]))
+        .await
+        .unwrap();
+    let lease = storage.exclusive_cache().await.unwrap();
+    let mut late = Box::pin(storage.hold_with_paths("main", None));
+    assert!(futures::poll!(late.as_mut()).is_pending());
+    let retirement = storage.abort_window("main");
+    retirement.await;
+    drop(lease);
+
+    assert_eq!(late.await.unwrap_err(), "storage_busy");
+    storage.release("main", &hold).await.unwrap_err();
+    let _exclusive = storage.exclusive().await.unwrap();
+    database.pool().close().await;
+}
+
 #[cfg(any(unix, windows))]
 #[tokio::test]
 async fn user_given_an_unrelated_recording_redirect_when_cleanup_finishes_then_keeps_its_result_and_reports_incomplete_usage(
@@ -299,6 +323,52 @@ async fn user_given_an_active_task_when_cleaning_cache_selected_then_removes_onl
 
     storage.release("main", &hold).await.unwrap();
     assert!(!storage.scan(Vec::new()).await.unwrap().busy);
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_a_pinned_clipboard_copy_when_cleaning_unreferenced_cache_selected_then_keeps_it(
+) {
+    let (_root, database, storage) = fixture().await;
+    let unreferenced = storage.cache.join("clipboard/123.png");
+    let pinned = storage.cache.join("clipboard/456.png");
+    for (path, content) in [
+        (&unreferenced, b"old clipboard".as_slice()),
+        (&pinned, b"pinned clipboard".as_slice()),
+    ] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+        old(path);
+    }
+    let hold = storage
+        .hold_with_paths("main", Some(vec![pinned.clone()]))
+        .await
+        .unwrap();
+    let selection = serde_json::from_value(serde_json::json!({
+        "unused": true,
+        "categories": ["clipboard"],
+        "unusedScopes": { "clipboard": ["unreferenced"] }
+    }))
+    .unwrap();
+    let result = storage
+        .cleanup_selected_cache(
+            selection,
+            Vec::new(),
+            storage.exclusive_cache().await.unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(result.removed_files, 1);
+    assert!(!unreferenced.exists());
+    assert_eq!(fs::read(&pinned).unwrap(), b"pinned clipboard");
+
+    storage.release("main", &hold).await.unwrap();
+    storage
+        .cleanup(vec![StorageCategory::Clipboard], Vec::new())
+        .await
+        .unwrap();
+    assert!(!pinned.exists());
     database.pool().close().await;
 }
 

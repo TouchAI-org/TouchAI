@@ -35,6 +35,7 @@ const {
     requestFlowState,
     resizeState,
     regionState,
+    searchAttachmentsState,
     runtimeModeState,
     startupState,
     surfacePreparationState,
@@ -124,6 +125,9 @@ const {
         measureTargetHeight: vi.fn(),
     },
     regionState: { flush: vi.fn<() => Promise<boolean>>() },
+    searchAttachmentsState: {
+        options: null as { retainedAttachmentPaths?: () => string[] } | null,
+    },
     runtimeModeState: {
         isE2eTestMode: vi.fn(),
     },
@@ -235,16 +239,19 @@ vi.mock('@/views/SearchView/composables/searchInteraction', async (importOrigina
 });
 
 vi.mock('@/views/SearchView/composables/useSearchInput', () => ({
-    useSearchAttachments: () => ({
-        handleModelChange: vi.fn(),
-        modelCapabilities: ref({ supportsImages: true, supportsFiles: true }),
-        createAttachmentFromClipboardPath: vi.fn(),
-        removeAttachment: vi.fn(),
-        clearAttachments: vi.fn(),
-        getSupportedAttachments: vi.fn(() => []),
-        getUnsupportedAttachmentMessage: vi.fn(() => null),
-        syncAttachmentSupport: vi.fn(),
-    }),
+    useSearchAttachments: (options?: { retainedAttachmentPaths?: () => string[] }) => {
+        searchAttachmentsState.options = options ?? null;
+        return {
+            handleModelChange: vi.fn(),
+            modelCapabilities: ref({ supportsImages: true, supportsFiles: true }),
+            createAttachmentFromClipboardPath: vi.fn(),
+            removeAttachment: vi.fn(),
+            clearAttachments: vi.fn(),
+            getSupportedAttachments: vi.fn(() => []),
+            getUnsupportedAttachmentMessage: vi.fn(() => null),
+            syncAttachmentSupport: vi.fn(),
+        };
+    },
     useSearchDraftController: () => ({
         clearDraft: draftState.clearDraft,
         importClipboardPayload: draftState.importClipboardPayload,
@@ -494,6 +501,10 @@ async function flushPromises() {
 interface SearchViewSetupState {
     activeOverlay: 'none' | 'model-dropdown' | 'session-history';
     renderedOverlay: 'none' | 'model-dropdown' | 'session-history';
+    draft: {
+        queryText: string;
+        attachments: InputHistorySnapshot['attachments'];
+    };
     modelOverride: { modelId: string | null; providerId: number | null };
     modelDropdownState: { isOpen: boolean };
     overlayAnchorElement: HTMLElement | null;
@@ -550,6 +561,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
         lifecycleState.options = null;
         lifecycleState.hideSearchWindow.mockResolvedValue(undefined);
         requestFlowState.current = null;
+        searchAttachmentsState.options = null;
         runtimeModeState.isE2eTestMode.mockResolvedValue(false);
         windowPinState.keepVisibleOnBlur = ref(false);
         windowPinState.keepVisibleOnBlurForPolicy = ref(false);
@@ -649,6 +661,7 @@ describe('SearchView async overlay and listener lifecycle', () => {
                             queryText: { type: String, default: '' },
                             modelOverride: { type: Object, required: true },
                             disabled: Boolean,
+                            attachments: { type: Array, default: () => [] },
                         },
                         emits: [
                             'update:queryText',
@@ -660,7 +673,11 @@ describe('SearchView async overlay and listener lifecycle', () => {
                         setup(props, { slots, emit, expose }) {
                             expose({
                                 captureInputHistorySnapshot: () =>
-                                    createInputHistorySnapshot({ text: props.queryText }),
+                                    createInputHistorySnapshot({
+                                        text: props.queryText,
+                                        attachments:
+                                            props.attachments as InputHistorySnapshot['attachments'],
+                                    }),
                                 restoreInputHistorySnapshot: (snapshot: InputHistorySnapshot) =>
                                     snapshot.text,
                             });
@@ -854,6 +871,58 @@ describe('SearchView async overlay and listener lifecycle', () => {
                     editing: undefined,
                 }),
             ]);
+        });
+
+        it('user edits a queued message then keeps the hidden unsent draft attachments retained until canceling', async () => {
+            const wrapper = mountSearchView();
+            await flushPromises();
+            const flow = requestFlowState.current!;
+            const message: PendingUserMessage = {
+                id: 'queued-message',
+                prompt: 'Queued prompt',
+                attachments: [],
+                delivery: 'queue',
+                createdAt: 1,
+            };
+            flow.pendingUserMessages.value = [message];
+            flow.sessionHistory.value = [
+                { id: 'prior', role: 'user', content: 'Previous prompt', parts: [], timestamp: 1 },
+            ];
+            const state = getSetupState(wrapper);
+            state.draft.attachments = [
+                {
+                    id: 'draft-attachment',
+                    type: 'image',
+                    path: '/cache/draft.png',
+                    originPath: '/cache/original.png',
+                    name: 'draft.png',
+                },
+            ];
+            await nextTick();
+            expect(searchAttachmentsState.options?.retainedAttachmentPaths?.()).toEqual([]);
+
+            wrapper
+                .findComponent({ name: 'ConversationPanel' })
+                .vm.$emit('pendingAction', 'edit', message.id);
+            await flushPromises();
+            expect(state.draft.attachments).toEqual([]);
+            expect(searchAttachmentsState.options?.retainedAttachmentPaths?.()).toEqual([
+                '/cache/draft.png',
+                '/cache/original.png',
+            ]);
+
+            wrapper
+                .findComponent({ name: 'ConversationPanel' })
+                .vm.$emit('pendingAction', 'cancelEdit', message.id);
+            await flushPromises();
+            expect(state.draft.attachments).toEqual([
+                expect.objectContaining({
+                    id: 'draft-attachment',
+                    path: '/cache/draft.png',
+                    originPath: '/cache/original.png',
+                }),
+            ]);
+            expect(searchAttachmentsState.options?.retainedAttachmentPaths?.()).toEqual([]);
         });
     });
 
