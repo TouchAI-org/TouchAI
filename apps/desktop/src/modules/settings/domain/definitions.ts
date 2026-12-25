@@ -66,14 +66,14 @@ type GeneralSettingUpdaterMap = Record<
 
 export interface GeneralSettingDefinition {
     key: GeneralSettingKey;
-    parsePersisted(raw: string | null): GeneralSettingFieldValue;
+    parsePersisted(raw: string | null, current?: GeneralSettingsData): GeneralSettingFieldValue;
     parseUpdate(value: GeneralSettingValue): GeneralSettingFieldValue;
     apply(target: GeneralSettingsData, value: GeneralSettingFieldValue): void;
     read(source: GeneralSettingsData): GeneralSettingFieldValue;
     serializeValue(value: GeneralSettingFieldValue): string;
     eventValue(value: GeneralSettingFieldValue): GeneralSettingValue;
     persistBeforeApply?: boolean;
-    shouldRewritePersisted?(raw: string | null): boolean;
+    shouldRewritePersisted?(raw: string | null, current?: GeneralSettingsData): boolean;
 }
 
 export interface GeneralSettingUpdaters {
@@ -199,62 +199,89 @@ function scalarUpdaterBindings(
 
 const LEGACY_SEARCH_INPUT_FOCUS_SHORTCUT = 'Mod+L';
 const SEARCH_INPUT_FOCUS_SHORTCUT = 'Mod+E';
+const SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT = 'Mod+L';
 
 function migratePersistedSearchKeybindings(
-    parsed: Record<string, unknown>
+    parsed: Record<string, unknown>,
+    globalShortcut: string | undefined
 ): Record<string, unknown> {
     if ('search.window.keepVisibleOnBlur' in parsed) {
         return parsed;
     }
 
+    const normalizedGlobalShortcut = normalizeLocalShortcutString(globalShortcut);
     const focusShortcut = parsed['search.input.focus'];
-    if (
-        typeof focusShortcut !== 'string' ||
-        normalizeLocalShortcutString(focusShortcut) !== LEGACY_SEARCH_INPUT_FOCUS_SHORTCUT
-    ) {
-        return parsed;
-    }
+    const shouldMigrateFocus =
+        typeof focusShortcut === 'string' &&
+        normalizeLocalShortcutString(focusShortcut) === LEGACY_SEARCH_INPUT_FOCUS_SHORTCUT &&
+        normalizedGlobalShortcut !== SEARCH_INPUT_FOCUS_SHORTCUT &&
+        !SEARCH_KEYBINDING_DEFINITIONS.some((definition) => {
+            if (definition.id === 'search.input.focus') {
+                return false;
+            }
+            const shortcut = parsed[definition.id];
+            return (
+                typeof shortcut === 'string' &&
+                normalizeLocalShortcutString(shortcut) === SEARCH_INPUT_FOCUS_SHORTCUT &&
+                isSearchKeybindingShortcutAllowed(definition, shortcut)
+            );
+        });
 
-    const hasCustomConflict = SEARCH_KEYBINDING_DEFINITIONS.some((definition) => {
-        if (definition.id === 'search.input.focus') {
-            return false;
-        }
-        const shortcut = parsed[definition.id];
-        return (
-            typeof shortcut === 'string' &&
-            normalizeLocalShortcutString(shortcut) === SEARCH_INPUT_FOCUS_SHORTCUT &&
-            isSearchKeybindingShortcutAllowed(definition, shortcut)
-        );
-    });
-    if (hasCustomConflict) {
-        return parsed;
-    }
+    const keepVisibleShortcut =
+        normalizedGlobalShortcut === SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT
+            ? null
+            : SEARCH_KEEP_VISIBLE_ON_BLUR_SHORTCUT;
 
     return {
         ...parsed,
-        'search.input.focus': SEARCH_INPUT_FOCUS_SHORTCUT,
+        ...(shouldMigrateFocus ? { 'search.input.focus': SEARCH_INPUT_FOCUS_SHORTCUT } : {}),
+        'search.window.keepVisibleOnBlur': keepVisibleShortcut,
     };
 }
 
-function parsePersistedSearchKeybindings(value: string | null): SearchKeybindings {
+function createLegacyDefaultSearchKeybindings(): Record<string, unknown> {
+    const bindings: Record<string, unknown> = { ...createDefaultSearchKeybindings() };
+    delete bindings['search.window.keepVisibleOnBlur'];
+    bindings['search.input.focus'] = LEGACY_SEARCH_INPUT_FOCUS_SHORTCUT;
+    return bindings;
+}
+
+function createMigratedDefaultSearchKeybindings(
+    globalShortcut: string | undefined
+): SearchKeybindings {
+    return normalizeSearchKeybindings(
+        migratePersistedSearchKeybindings(createLegacyDefaultSearchKeybindings(), globalShortcut)
+    );
+}
+
+function parsePersistedSearchKeybindings(
+    value: string | null,
+    current?: GeneralSettingsData
+): SearchKeybindings {
     if (!value) {
-        return createDefaultSearchKeybindings();
+        return createMigratedDefaultSearchKeybindings(current?.globalShortcut);
     }
 
     try {
         const parsed = JSON.parse(value);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             return normalizeSearchKeybindings(
-                migratePersistedSearchKeybindings(parsed as Record<string, unknown>)
+                migratePersistedSearchKeybindings(
+                    parsed as Record<string, unknown>,
+                    current?.globalShortcut
+                )
             );
         }
         return normalizeSearchKeybindings(parsed);
     } catch {
-        return createDefaultSearchKeybindings();
+        return createMigratedDefaultSearchKeybindings(current?.globalShortcut);
     }
 }
 
-function shouldRewritePersistedSearchKeybindings(value: string | null): boolean {
+function shouldRewritePersistedSearchKeybindings(
+    value: string | null,
+    current?: GeneralSettingsData
+): boolean {
     if (!value) {
         return false;
     }
@@ -268,7 +295,7 @@ function shouldRewritePersistedSearchKeybindings(value: string | null): boolean 
         return (
             'search.request.cancel' in candidates ||
             'search.draft.clearAll' in candidates ||
-            migratePersistedSearchKeybindings(candidates) !== candidates
+            migratePersistedSearchKeybindings(candidates, current?.globalShortcut) !== candidates
         );
     } catch {
         return false;
@@ -379,7 +406,7 @@ export function applyPersistedGeneralSettingValue(
     value: string | null
 ): void {
     const definition = requireGeneralSettingDefinition(key);
-    definition.apply(target, definition.parsePersisted(value));
+    definition.apply(target, definition.parsePersisted(value, target));
 }
 
 export function serializeGeneralSetting(

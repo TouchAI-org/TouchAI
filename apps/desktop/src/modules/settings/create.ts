@@ -76,13 +76,13 @@ export type { SettingsServiceOptions } from './contracts/host';
 
 interface SettingDefinition {
     key: string;
-    parsePersisted(raw: string | null): unknown;
+    parsePersisted(raw: string | null, current: GeneralSettingsData): unknown;
     parseUpdate(value: GeneralSettingValue): unknown;
     apply(target: GeneralSettingsData, value: unknown): void;
     read(source: GeneralSettingsData): unknown;
     serializeValue(value: unknown): string;
     eventValue(value: unknown): GeneralSettingValue;
-    shouldRewritePersisted?(raw: string | null): boolean;
+    shouldRewritePersisted?(raw: string | null, current: GeneralSettingsData): boolean;
 }
 
 function newRequestId(): string {
@@ -532,7 +532,7 @@ export class SettingsService {
         definitions.forEach((definition) => {
             definition.apply(
                 this.committed,
-                definition.parsePersisted(rows[definition.key] ?? null)
+                definition.parsePersisted(rows[definition.key] ?? null, this.committed)
             );
         });
         return rows;
@@ -544,7 +544,10 @@ export class SettingsService {
         const results = await Promise.allSettled(
             definitions.map((definition) => {
                 const persisted = rows[definition.key] ?? null;
-                if (definition.shouldRewritePersisted?.(persisted) || persisted === null) {
+                if (
+                    definition.shouldRewritePersisted?.(persisted, this.committed) ||
+                    persisted === null
+                ) {
                     return this.persistence.write(
                         definition.key,
                         definition.serializeValue(definition.read(this.committed))

@@ -2042,7 +2042,13 @@ describe('SearchView async overlay and listener lifecycle', () => {
         requestFlowState.current!.sessionHistory.value = [];
         await nextTick();
         expect(wrapper.find('[data-testid="test-search-actions"] button').exists()).toBe(false);
-        expect(conversation.props('keepVisibleOnBlur')).toBe(true);
+
+        requestFlowState.current!.sessionHistory.value = [
+            { id: 'next', role: 'user', content: 'next', parts: [], timestamp: 2 },
+        ];
+        await nextTick();
+        const nextConversation = wrapper.findComponent({ name: 'ConversationPanel' });
+        expect(nextConversation.props('keepVisibleOnBlur')).toBe(true);
     });
 
     it('does not install the E2E bridge when unmount wins a pending mode check', async () => {

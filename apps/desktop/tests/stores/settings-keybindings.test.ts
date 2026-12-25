@@ -11,6 +11,17 @@ afterEach(() => {
 
 import { createDefaultSearchKeybindings } from '@/config/searchKeybindings';
 
+function legacySearchKeybindings(
+    overrides: Partial<ReturnType<typeof createDefaultSearchKeybindings>> = {}
+) {
+    const keybindings: Record<string, string | null> = {
+        ...createDefaultSearchKeybindings(),
+        ...overrides,
+    };
+    delete keybindings['search.window.keepVisibleOnBlur'];
+    return keybindings;
+}
+
 describe('given the main writer owns saved search shortcuts', () => {
     it('user opens preferences with no saved shortcuts and receives persisted defaults', async () => {
         fixture = createSettingsWindowFixture();
@@ -110,6 +121,72 @@ describe('given the main writer owns saved search shortcuts', () => {
             'search.window.keepVisibleOnBlur': null,
             'search.settings.open': 'Mod+E',
         });
+    });
+
+    it('user keeps legacy focus when the saved global shortcut owns Mod+E', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                global_shortcut: 'Mod+E',
+                search_keybindings: JSON.stringify(
+                    legacySearchKeybindings({ 'search.input.focus': 'Mod+L' })
+                ),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        const expected = {
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+L',
+            'search.window.keepVisibleOnBlur': null,
+        };
+        expect(store.settings.globalShortcut).toBe('Mod+E');
+        expect(store.settings.searchKeybindings).toEqual(expected);
+        expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
+
+        await store.updateSearchKeybindings({
+            ...store.settings.searchKeybindings,
+            'search.history.open': 'Mod+Y',
+        });
+        expect(store.settings.searchKeybindings['search.history.open']).toBe('Mod+Y');
+    });
+
+    it('user keeps legacy focus defaults when no shortcuts are saved and global owns Mod+E', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                global_shortcut: 'Mod+E',
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        const expected = {
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+L',
+            'search.window.keepVisibleOnBlur': null,
+        };
+        expect(store.settings.globalShortcut).toBe('Mod+E');
+        expect(store.settings.searchKeybindings).toEqual(expected);
+        expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
+    });
+
+    it('user leaves keep-visible unbound when the saved global shortcut owns Mod+L', async () => {
+        fixture = createSettingsWindowFixture({
+            values: {
+                global_shortcut: 'Mod+L',
+                search_keybindings: JSON.stringify(
+                    legacySearchKeybindings({ 'search.input.focus': 'Mod+K' })
+                ),
+            },
+        });
+        const store = fixture.store();
+        await store.initialize();
+        const expected = {
+            ...createDefaultSearchKeybindings(),
+            'search.input.focus': 'Mod+K',
+            'search.window.keepVisibleOnBlur': null,
+        };
+        expect(store.settings.globalShortcut).toBe('Mod+L');
+        expect(store.settings.searchKeybindings).toEqual(expected);
+        expect(JSON.parse(fixture.values.get('search_keybindings')!)).toEqual(expected);
     });
 
     it('user keeps a deliberate Mod+L focus shortcut after saving the new keybinding shape', async () => {

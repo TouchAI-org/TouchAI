@@ -431,9 +431,12 @@ for (const width of [420, 750]) {
         }
         const trace = await page.evaluate(() => (window as MotionWindow).previewMotionTrace!);
         const controls = await viewer.locator('.pswp__top-bar button').all();
-        const spacing = trace.origin[3]!.x - trace.origin[2]!.x;
         await expect(controls[3]!).toHaveCSS('width', `${trace.origin[4]!.width}px`);
         const settled = await controls[3]!.boundingBox();
+        const closeMarginLeft = await controls[3]!.evaluate(
+            (element) => Number.parseFloat(getComputedStyle(element).marginLeft) || 0
+        );
+        const spacing = settled!.width + closeMarginLeft;
         const previewColor = await controls[3]!.evaluate(
             (element) => getComputedStyle(element).color
         );
