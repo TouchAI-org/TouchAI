@@ -19,6 +19,7 @@
     import CleanupResultDetails from './CleanupResultDetails.vue';
     import StorageCleanupDialog from './StorageCleanupDialog.vue';
     import { storageErrorKey } from './storageFeedback';
+    import { storageSummaryForUi } from './storageVisibility';
 
     defineOptions({
         name: 'SettingsStorageSection',
@@ -65,33 +66,37 @@
     const numberFormatter = computed(
         () => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 })
     );
+    const visibleSummary = computed(() =>
+        summary.value ? storageSummaryForUi(summary.value) : null
+    );
     const categories = computed(() => {
-        const measured = scanProgress.value?.categories ?? summary.value?.categories ?? [];
+        const measured = scanProgress.value?.categories ?? visibleSummary.value?.categories ?? [];
         return (Object.keys(CATEGORY_LABELS) as StorageCategory[])
             .map((key) => {
                 const category = measured.find((category) => category.id === key);
+                const value = category?.bytes ?? 0;
+                const logicalValue = category?.logicalBytes ?? value;
                 return {
                     key,
                     label: t(CATEGORY_LABELS[key]),
-                    value: category?.bytes ?? 0,
+                    value,
+                    logicalValue,
+                    countedElsewhere: value === 0 && logicalValue > 0,
                     fileCount: category?.fileCount ?? 0,
                 };
             })
             .sort((first, second) => second.value - first.value);
     });
     const totalBytes = computed(
-        () => scanProgress.value?.totalBytes ?? summary.value?.totalBytes ?? 0
+        () => scanProgress.value?.totalBytes ?? visibleSummary.value?.totalBytes ?? 0
     );
     const occupiedSlices = computed(() =>
-        categories.value.filter((category) => category.value > 0)
+        categories.value
+            .filter((category) => category.value > 0)
+            .map(({ key, label, value }) => ({ key, label, value }))
     );
     const unavailable = computed(
-        () =>
-            props.disabled ||
-            restartRequired.value ||
-            !summary.value ||
-            summary.value.busy ||
-            errorKey.value !== null
+        () => props.disabled || restartRequired.value || !summary.value || errorKey.value !== null
     );
     const actionsDisabled = computed(() => operation.value !== null || unavailable.value);
     const refreshLabel = computed(() =>
@@ -254,10 +259,6 @@
             />
         </div>
 
-        <p v-if="summary?.busy && !errorKey" class="text-compact text-text-secondary" role="status">
-            {{ t('settings.storage.errors.busy') }}
-        </p>
-
         <DonutChart
             data-testid="settings-storage-total"
             :data="occupiedSlices"
@@ -305,12 +306,25 @@
                         :data-settings-search-target="`storage-category-${category.key}`"
                         class="break-inside-avoid"
                     >
-                        <Button
-                            variant="ghost"
-                            class="flex w-full min-w-0 items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left enabled:hover:bg-surface-hover"
-                            :class="{ 'bg-surface-hover': activeKey === category.key }"
-                            :aria-description="`${tp('settings.storage.files', category.fileCount)} · ${shareOf(category.value)}`"
-                            :disabled="category.value === 0"
+                        <component
+                            :is="category.countedElsewhere ? 'div' : Button"
+                            :variant="category.countedElsewhere ? undefined : 'ghost'"
+                            class="flex w-full min-w-0 items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left"
+                            :class="{
+                                'enabled:hover:bg-surface-hover': category.value > 0,
+                                'bg-surface-hover':
+                                    category.value > 0 && activeKey === category.key,
+                            }"
+                            :aria-description="
+                                category.countedElsewhere
+                                    ? undefined
+                                    : `${tp('settings.storage.files', category.fileCount)} · ${shareOf(category.value)}`
+                            "
+                            :disabled="
+                                !category.countedElsewhere && category.value === 0
+                                    ? true
+                                    : undefined
+                            "
                             :data-settings-search-target="
                                 category.key === 'database'
                                     ? 'storage-compaction'
@@ -337,11 +351,19 @@
                                 </span>
                             </span>
                             <span
-                                class="shrink-0 text-right text-compact whitespace-nowrap text-settings-text tabular-nums"
+                                class="flex shrink-0 items-center gap-1.5 text-right text-compact whitespace-nowrap tabular-nums"
+                                :class="
+                                    category.countedElsewhere
+                                        ? 'text-muted-foreground'
+                                        : 'text-settings-text'
+                                "
                             >
-                                {{ formatBytes(category.value) }}
+                                <span v-if="category.countedElsewhere" class="text-2xs">
+                                    {{ t('settings.storage.countedElsewhere') }}
+                                </span>
+                                <template v-else>{{ formatBytes(category.value) }}</template>
                             </span>
-                        </Button>
+                        </component>
                     </li>
                 </ul>
             </template>
@@ -352,6 +374,7 @@
             :open="selectionOpen && !operationActive"
             :disabled="actionsDisabled"
             :busy="operation === 'cleanup'"
+            :storage-busy="summary?.busy === true"
             :summary="summary"
             :categories="categories"
             :format-bytes="formatBytes"

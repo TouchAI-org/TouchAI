@@ -83,6 +83,11 @@ const SAFE_CATEGORIES: [StorageCategory; 4] = [
     StorageCategory::Thumbnails,
     StorageCategory::Temporary,
 ];
+const CACHE_CATEGORIES: [StorageCategory; 3] = [
+    StorageCategory::Clipboard,
+    StorageCategory::Thumbnails,
+    StorageCategory::Temporary,
+];
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -131,6 +136,9 @@ pub struct StoragePartUsage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<StoragePart>,
     pub bytes: u64,
+    pub logical_bytes: u64,
+    pub shared_bytes: u64,
+    pub unused_bytes: u64,
     pub reclaimable_bytes: u64,
     pub file_count: usize,
     pub unused_file_count: usize,
@@ -142,6 +150,9 @@ pub struct StoragePartUsage {
 pub struct StorageCategoryUsage {
     pub id: StorageCategory,
     pub bytes: u64,
+    pub logical_bytes: u64,
+    pub shared_bytes: u64,
+    pub unused_bytes: u64,
     pub reclaimable_bytes: u64,
     pub file_count: usize,
     pub unused_file_count: usize,
@@ -254,13 +265,28 @@ struct Activity {
     generation: u64,
     _guard: Option<OwnedRwLockReadGuard<()>>,
     paths: Vec<PathBuf>,
+    cache_ready: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct StorageMaintenanceLease {
+    _activity: OwnedRwLockWriteGuard<()>,
+    _files: OwnedRwLockWriteGuard<()>,
+}
+
+#[derive(Debug)]
+pub(crate) struct StorageCacheLease {
+    _files: OwnedRwLockWriteGuard<()>,
+    _pins: OwnedRwLockWriteGuard<()>,
 }
 
 #[derive(Clone)]
 pub struct StorageRuntime {
     database: DatabaseRuntime,
     cache: PathBuf,
-    gate: Arc<RwLock<()>>,
+    activity_gate: Arc<RwLock<()>>,
+    file_gate: Arc<RwLock<()>>,
+    pin_gate: Arc<RwLock<()>>,
     activities: Arc<Mutex<HashMap<String, Activity>>>,
     activity_generations: Arc<HashMap<&'static str, AtomicU64>>,
     item_cache: Arc<Mutex<item_cache::ItemCache>>,
@@ -317,6 +343,33 @@ fn path_key(path: &Path) -> String {
     {
         value
     }
+}
+
+fn validate_pin_paths(
+    cache: &Path,
+    physical_cache: &Path,
+    paths: Vec<PathBuf>,
+) -> Result<Vec<PathBuf>, String> {
+    if paths.len() > MAX_PIN_PATHS {
+        return Err("storage_busy".into());
+    }
+    let bytes: usize = paths.iter().map(|path| path.as_os_str().len()).sum();
+    if bytes > MAX_PIN_BYTES {
+        return Err("storage_busy".into());
+    }
+    let roots = [path_key(cache), path_key(physical_cache)];
+    Ok(paths
+        .into_iter()
+        .filter(|path| {
+            let key = path_key(path);
+            roots
+                .iter()
+                .any(|root| key.starts_with(&format!("{}/", root.trim_end_matches('/'))))
+                && !path
+                    .components()
+                    .any(|part| matches!(part, std::path::Component::ParentDir))
+        })
+        .collect())
 }
 
 fn preview_path(cache: &Path, hash: &str) -> Result<PathBuf, String> {
@@ -410,7 +463,9 @@ impl StorageRuntime {
         Self {
             database,
             cache,
-            gate: Arc::new(RwLock::new(())),
+            activity_gate: Arc::new(RwLock::new(())),
+            file_gate: Arc::new(RwLock::new(())),
+            pin_gate: Arc::new(RwLock::new(())),
             activities: Arc::new(Mutex::new(HashMap::new())),
             activity_generations: Arc::new(HashMap::from([
                 ("main", AtomicU64::new(0)),
@@ -444,6 +499,7 @@ impl StorageRuntime {
     }
 
     pub async fn image_preview(&self, hash: &str) -> Result<String, String> {
+        let _guard = self.access().await;
         let cache = self.physical_cache_root().await?;
         let target = preview_path(&cache, hash)?;
         let check = target.clone();
@@ -492,6 +548,7 @@ impl StorageRuntime {
         if !files::is_hash(hash, 64) {
             return Err("storage_invalid_path".into());
         }
+        let _guard = self.access().await;
         let cache = self.physical_cache_root().await?;
         let hash = hash.to_owned();
         let _permit = self
@@ -528,35 +585,95 @@ impl StorageRuntime {
     }
 
     pub(crate) async fn access(&self) -> OwnedRwLockReadGuard<()> {
-        self.gate.clone().read_owned().await
+        self.file_gate.clone().read_owned().await
     }
 
     pub(crate) fn blocking_access(&self) -> tokio::sync::RwLockReadGuard<'_, ()> {
-        self.gate.blocking_read()
+        self.file_gate.blocking_read()
     }
 
-    pub(crate) async fn exclusive(&self) -> Result<OwnedRwLockWriteGuard<()>, String> {
-        let guard = self
-            .gate
+    pub(crate) async fn exclusive(&self) -> Result<StorageMaintenanceLease, String> {
+        let activity = self
+            .activity_gate
+            .clone()
+            .try_write_owned()
+            .map_err(|_| "storage_busy".to_string())?;
+        let files = self
+            .file_gate
             .clone()
             .try_write_owned()
             .map_err(|_| "storage_busy".to_string())?;
         self.clear_items().await;
-        Ok(guard)
+        Ok(StorageMaintenanceLease {
+            _activity: activity,
+            _files: files,
+        })
     }
 
+    pub(crate) async fn exclusive_cache(&self) -> Result<StorageCacheLease, String> {
+        let files = self.file_gate.clone().write_owned().await;
+        let pins = self.pin_gate.clone().write_owned().await;
+        if self
+            .activities
+            .lock()
+            .await
+            .values()
+            .any(|activity| activity._guard.is_some() && !activity.cache_ready)
+        {
+            return Err("storage_busy".into());
+        }
+        self.clear_items().await;
+        Ok(StorageCacheLease {
+            _files: files,
+            _pins: pins,
+        })
+    }
+
+    #[cfg(test)]
     pub async fn hold(&self, window: &str) -> Result<String, String> {
+        self.hold_with_paths(window, None).await
+    }
+
+    pub async fn hold_with_paths(
+        &self,
+        window: &str,
+        paths: Option<Vec<PathBuf>>,
+    ) -> Result<String, String> {
+        let _pin = self.pin_gate.read().await;
         let owner_generation = self
             .activity_generations
             .get(window)
             .ok_or("storage_invalid_path")?;
         let generation = owner_generation.load(Ordering::Acquire);
+        let paths = match paths {
+            Some(paths) => {
+                let physical_cache = self.physical_cache_root().await?;
+                Some(validate_pin_paths(&self.cache, &physical_cache, paths)?)
+            }
+            None => None,
+        };
         let guard = self
-            .gate
+            .activity_gate
             .clone()
             .try_read_owned()
             .map_err(|_| "storage_busy")?;
         let mut activities = self.activities.lock().await;
+        let cache_ready = paths.is_some();
+        let paths = paths.unwrap_or_default();
+        let retained: usize = activities
+            .values()
+            .flat_map(|activity| &activity.paths)
+            .map(|path| path.as_os_str().len())
+            .sum();
+        if retained.saturating_add(
+            paths
+                .iter()
+                .map(|path| path.as_os_str().len())
+                .sum::<usize>(),
+        ) > TOTAL_PIN_BUDGET
+        {
+            return Err("storage_busy".into());
+        }
         if activities.len() >= MAX_ACTIVITIES
             || owner_generation.load(Ordering::Acquire) != generation
         {
@@ -569,26 +686,22 @@ impl StorageRuntime {
                 window: window.to_string(),
                 generation,
                 _guard: Some(guard),
-                paths: Vec::new(),
+                paths,
+                cache_ready,
             },
         );
         Ok(id)
     }
 
     pub async fn pin_paths(&self, window: &str, paths: Vec<PathBuf>) -> Result<String, String> {
+        let _pin = self.pin_gate.read().await;
         let owner_generation = self
             .activity_generations
             .get(window)
             .ok_or("storage_invalid_path")?;
         let generation = owner_generation.load(Ordering::Acquire);
-        if paths.len() > MAX_PIN_PATHS {
-            return Err("storage_busy".into());
-        }
-        let bytes: usize = paths.iter().map(|path| path.as_os_str().len()).sum();
-        if bytes > MAX_PIN_BYTES {
-            return Err("storage_busy".into());
-        }
         let physical_cache = self.physical_cache_root().await?;
+        let paths = validate_pin_paths(&self.cache, &physical_cache, paths)?;
         let mut activities = self.activities.lock().await;
         if activities.len() >= MAX_ACTIVITIES
             || owner_generation.load(Ordering::Acquire) != generation
@@ -605,22 +718,10 @@ impl StorageRuntime {
             .flat_map(|activity| &activity.paths)
             .map(|path| path.as_os_str().len())
             .sum();
+        let bytes: usize = paths.iter().map(|path| path.as_os_str().len()).sum();
         if retained.saturating_add(bytes) > TOTAL_PIN_BUDGET {
             return Err("storage_busy".into());
         }
-        let roots = [path_key(&self.cache), path_key(&physical_cache)];
-        let paths = paths
-            .into_iter()
-            .filter(|path| {
-                let key = path_key(path);
-                roots
-                    .iter()
-                    .any(|root| key.starts_with(&format!("{}/", root.trim_end_matches('/'))))
-                    && !path
-                        .components()
-                        .any(|part| matches!(part, std::path::Component::ParentDir))
-            })
-            .collect();
         let id = uuid::Uuid::new_v4().to_string();
         activities.insert(
             id.clone(),
@@ -629,6 +730,7 @@ impl StorageRuntime {
                 generation,
                 _guard: None,
                 paths,
+                cache_ready: true,
             },
         );
         Ok(id)
@@ -779,6 +881,14 @@ impl StorageRuntime {
         self.scan_with_progress(extra, None).await
     }
 
+    async fn activity_busy(&self) -> bool {
+        self.activities
+            .lock()
+            .await
+            .values()
+            .any(|activity| activity._guard.is_some())
+    }
+
     pub async fn scan_with_progress(
         &self,
         extra: Vec<PathBuf>,
@@ -796,12 +906,7 @@ impl StorageRuntime {
             cache.generation
         };
         let _database_access = self.database.read_access().await;
-        let busy = self
-            .activities
-            .lock()
-            .await
-            .values()
-            .any(|activity| activity._guard.is_some());
+        let busy = self.activity_busy().await;
         self.scan_unlocked_with_progress(extra, busy, Some((generation, scan.clone())), progress)
             .await
     }
@@ -936,6 +1041,9 @@ impl StorageRuntime {
             id,
             parent: None,
             bytes,
+            logical_bytes: bytes,
+            shared_bytes: 0,
+            unused_bytes: 0,
             reclaimable_bytes: 0,
             file_count,
             unused_file_count: 0,
@@ -1215,7 +1323,7 @@ impl StorageRuntime {
             interval.tick().await;
             loop {
                 interval.tick().await;
-                let Ok(_guard) = runtime.exclusive().await else {
+                let Ok(_guard) = runtime.exclusive_cache().await else {
                     continue;
                 };
                 let Ok(_database_guard) = runtime.database.maintenance().await else {
@@ -1648,6 +1756,9 @@ fn default_parts(category: StorageCategory) -> Vec<StoragePartUsage> {
             id: *id,
             parent: classification::parent(*id),
             bytes: 0,
+            logical_bytes: 0,
+            shared_bytes: 0,
+            unused_bytes: 0,
             reclaimable_bytes: 0,
             file_count: 0,
             unused_file_count: 0,
@@ -1674,6 +1785,9 @@ fn summarize(
         .map(|id| StorageCategoryUsage {
             id,
             bytes: 0,
+            logical_bytes: 0,
+            shared_bytes: 0,
+            unused_bytes: 0,
             reclaimable_bytes: 0,
             file_count: 0,
             unused_file_count: 0,
@@ -1683,6 +1797,7 @@ fn summarize(
         .collect();
     let now = SystemTime::now();
     let mut groups: HashMap<&FileIdentity, PhysicalGroup<'_>> = HashMap::new();
+    let mut logical_seen: HashSet<(StorageCategory, String, FileIdentity)> = HashSet::new();
     for entry in entries {
         let usage = categories
             .iter_mut()
@@ -1712,6 +1827,28 @@ fn summarize(
                         false
                     }
                 });
+        let leaf = entry_part(entry);
+        let logical_unique =
+            if entry.category == StorageCategory::Recordings || leaf == Some(StoragePart::Skills) {
+                entry.physical.identity.as_ref().is_none_or(|identity| {
+                    logical_seen.insert((
+                        entry.category,
+                        path_key(details::group_path(entry)),
+                        identity.clone(),
+                    ))
+                })
+            } else {
+                true
+            };
+        if logical_unique {
+            usage.logical_bytes = usage.logical_bytes.saturating_add(entry.physical.allocated);
+            if unused {
+                usage.unused_bytes = usage.unused_bytes.saturating_add(entry.physical.allocated);
+            }
+            if entry.physical.links > 1 {
+                usage.shared_bytes = usage.shared_bytes.saturating_add(entry.physical.allocated);
+            }
+        }
         let age = now
             .duration_since(entry.modified)
             .unwrap_or_default()
@@ -1725,7 +1862,7 @@ fn summarize(
                 }
             }
         }
-        let mut current_part = entry_part(entry);
+        let mut current_part = leaf;
         while let Some(part_id) = current_part {
             let part = usage
                 .parts
@@ -1740,6 +1877,15 @@ fn summarize(
                     if age >= u64::from(*days) {
                         *bytes = bytes.saturating_add(entry.physical.allocated);
                     }
+                }
+            }
+            if logical_unique {
+                part.logical_bytes = part.logical_bytes.saturating_add(entry.physical.allocated);
+                if unused {
+                    part.unused_bytes = part.unused_bytes.saturating_add(entry.physical.allocated);
+                }
+                if entry.physical.links > 1 {
+                    part.shared_bytes = part.shared_bytes.saturating_add(entry.physical.allocated);
                 }
             }
             current_part = classification::parent(part_id);

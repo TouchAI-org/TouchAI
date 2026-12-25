@@ -52,6 +52,9 @@ export interface StorageCategoryPartUsage {
     id: StorageCategoryPart;
     parent?: StorageCategoryPart;
     bytes: number;
+    logicalBytes?: number;
+    sharedBytes?: number;
+    unusedBytes?: number;
     reclaimableBytes: number;
     fileCount: number;
     unusedFileCount?: number;
@@ -61,6 +64,9 @@ export interface StorageCategoryPartUsage {
 export interface StorageCategoryUsage {
     id: StorageCategory;
     bytes: number;
+    logicalBytes?: number;
+    sharedBytes?: number;
+    unusedBytes?: number;
     reclaimableBytes: number;
     fileCount: number;
     unusedFileCount?: number;
@@ -78,7 +84,10 @@ export interface StorageSummary {
 }
 
 export interface StorageScanProgress {
-    categories: Pick<StorageCategoryUsage, 'id' | 'bytes' | 'fileCount'>[];
+    categories: Pick<
+        StorageCategoryUsage,
+        'id' | 'bytes' | 'logicalBytes' | 'sharedBytes' | 'fileCount'
+    >[];
     totalBytes: number;
 }
 
@@ -116,6 +125,7 @@ export interface StorageItem {
     modifiedAt: number;
     fileCount: number;
     unused?: boolean;
+    shared?: boolean;
 }
 
 export interface StorageItemsQuery {
@@ -167,6 +177,12 @@ export interface StoragePublishedAttachment {
 
 export const SAFE_STORAGE_CATEGORIES: readonly StorageCategory[] = [
     'attachments',
+    'clipboard',
+    'thumbnails',
+    'temporary',
+];
+
+export const CACHE_STORAGE_CATEGORIES: readonly StorageCategory[] = [
     'clipboard',
     'thumbnails',
     'temporary',

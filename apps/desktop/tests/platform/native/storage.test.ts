@@ -6,7 +6,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { storage } from '@/platform/native/storage';
-import { withStorageActivity } from '@/platform/native/storageActivity';
+import { acquireStorageActivity, withStorageActivity } from '@/platform/native/storageActivity';
 
 const summary = {
     categories: [],
@@ -194,6 +194,23 @@ describe('user manages application storage', () => {
         ).rejects.toThrow('task failed');
         expect(getLastTauriInvokeCall('storage_release')?.payload).toEqual({
             activityId: 'activity-1',
+        });
+    });
+
+    it('user protects only the given draft paths and releases them when the draft closes', async () => {
+        mockTauriCommand('storage_hold', 'draft-activity');
+        mockTauriCommand('storage_release', undefined);
+        const release = await acquireStorageActivity([
+            '/cache/b.png',
+            '/cache/a.png',
+            '/cache/b.png',
+        ]);
+        expect(getLastTauriInvokeCall('storage_hold')?.payload).toEqual({
+            paths: ['/cache/b.png', '/cache/a.png'],
+        });
+        await release();
+        expect(getLastTauriInvokeCall('storage_release')?.payload).toEqual({
+            activityId: 'draft-activity',
         });
     });
 

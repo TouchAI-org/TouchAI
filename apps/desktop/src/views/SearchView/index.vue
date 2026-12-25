@@ -624,9 +624,14 @@
         syncAttachmentSupport,
     } = useSearchAttachments({
         attachments,
-        hasRetainedAttachments: () =>
-            inputHistoryBrowseState.value.activeBrowseSnapshot !== null &&
-            (inputHistoryBrowseState.value.draftBeforeBrowse?.attachments.length ?? 0) > 0,
+        retainedAttachmentPaths: () => {
+            const browse = inputHistoryBrowseState.value;
+            if (browse.activeBrowseSnapshot === null) return [];
+            return (browse.draftBeforeBrowse?.attachments ?? []).flatMap((attachment) => [
+                attachment.path,
+                attachment.originPath,
+            ]);
+        },
     });
 
     const { clearDraft: resetDraft, importClipboardPayload } = useSearchDraftController({

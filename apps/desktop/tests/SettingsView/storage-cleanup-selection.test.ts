@@ -215,7 +215,7 @@ describe('given managed content can be removed and settings are protected', () =
             expect(control('item-old-unused').getAttribute('aria-checked')).toBe('true');
             expect(control('item-old-used').getAttribute('aria-checked')).toBe('false');
             expect(control('choice-unused').getAttribute('aria-checked')).toBe('mixed');
-            expect(dialog.textContent).toMatch(/Total\s+1 KB/);
+            expect(dialog.textContent).toMatch(/Expected to free\s+1 KB/);
             if (restoreAll) {
                 control('range-images-trigger').click();
                 await flushPromises();
@@ -227,7 +227,7 @@ describe('given managed content can be removed and settings are protected', () =
                 expect(control('item-old-used').getAttribute('aria-checked')).toBe('false');
                 expect(control('item-new-used').getAttribute('aria-checked')).toBe('false');
                 expect(control('choice-unused').getAttribute('aria-checked')).toBe('true');
-                expect(dialog.textContent).toMatch(/Total\s+2 KB/);
+                expect(dialog.textContent).toMatch(/Expected to free\s+2 KB/);
             }
             control('cleanup-confirm').click();
             await flushPromises();
@@ -325,7 +325,7 @@ describe('given managed content can be removed and settings are protected', () =
                 .querySelector('[data-testid="storage-choice-unused"]')!
                 .getAttribute('aria-checked')
         ).toBe('mixed');
-        expect(dialog.textContent).toMatch(/Total\s+1 KB/);
+        expect(dialog.textContent).toMatch(/Expected to free\s+1 KB/);
         dialog.querySelector<HTMLButtonElement>('[data-testid="storage-cleanup-confirm"]')!.click();
         await flushPromises();
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
@@ -484,7 +484,7 @@ describe('given managed content can be removed and settings are protected', () =
         });
     });
 
-    it('user opens cleanup with every content type then sees five purpose groups and merged rows with expandable subtypes', async () => {
+    it('user opens cleanup with every user-facing content type then sees five purpose groups and merged rows with expandable subtypes', async () => {
         const catalog: Partial<Record<StorageCategory, StorageCategoryPart[]>> = {
             attachments: ['images', 'documents', 'originals'],
             clipboard: ['referenced', 'unreferenced'],
@@ -519,10 +519,7 @@ describe('given managed content can be removed and settings are protected', () =
         const dialog = await openSelection();
         const groups = [
             ['Conversation content', ['Conversations', 'Attachments', 'Attachment originals']],
-            [
-                'Browser data',
-                ['Web cache', 'Sign-in and site data', 'Browsing history', 'Browser screenshots'],
-            ],
+            ['Browser data', ['Web cache', 'Sign-in and site data', 'Browsing history']],
             [
                 'Activity records',
                 ['Call details', 'Usage statistics', 'Task records', 'Diagnostic logs'],
@@ -570,10 +567,9 @@ describe('given managed content can be removed and settings are protected', () =
                 .querySelector('[data-testid="storage-attachments-documents"]')
                 ?.getAttribute('aria-label')
         ).toBe('File attachments');
+        expect(dialog.querySelector('[data-testid*="screenshot"]')).toBeNull();
         choose(dialog, 'unused');
-        for (const id of ['storage-database-turns', 'storage-temporary-screenshots']) {
-            dialog.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();
-        }
+        dialog.querySelector<HTMLButtonElement>('[data-testid="storage-database-turns"]')!.click();
         dialog
             .querySelector<HTMLButtonElement>('[data-testid="storage-attachments-images"]')!
             .click();
@@ -593,13 +589,163 @@ describe('given managed content can be removed and settings are protected', () =
         const payload = getLastTauriInvokeCall('storage_cleanup_selected')?.payload as {
             selection: { unused: boolean; categories: string[]; parts: Record<string, string[]> };
         };
-        expect(new Set(payload.selection.categories)).toEqual(
-            new Set(['attachments', 'database', 'temporary'])
-        );
+        expect(new Set(payload.selection.categories)).toEqual(new Set(['attachments', 'database']));
         expect(payload.selection).toMatchObject({
             unused: false,
-            parts: { attachments: ['images'], database: ['turns'], temporary: ['screenshots'] },
+            parts: { attachments: ['images'], database: ['turns'] },
         });
+    });
+
+    it('user does not see shared browser screenshots and keeps the release estimate conservative', async () => {
+        const screenshotBytes = 140 * 1024;
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            totalBytes: screenshotBytes,
+            reclaimableBytes: 0,
+            databaseFreeBytes: 0,
+            categories: [
+                {
+                    id: 'attachments',
+                    bytes: screenshotBytes,
+                    logicalBytes: screenshotBytes,
+                    sharedBytes: screenshotBytes,
+                    reclaimableBytes: 0,
+                    fileCount: 1,
+                    unusedFileCount: 0,
+                    parts: [
+                        {
+                            id: 'images',
+                            bytes: screenshotBytes,
+                            logicalBytes: screenshotBytes,
+                            sharedBytes: screenshotBytes,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                    ],
+                },
+                {
+                    id: 'temporary',
+                    bytes: 0,
+                    logicalBytes: screenshotBytes,
+                    sharedBytes: screenshotBytes,
+                    reclaimableBytes: 0,
+                    fileCount: 1,
+                    unusedFileCount: 0,
+                    parts: [
+                        {
+                            id: 'screenshots',
+                            bytes: 0,
+                            logicalBytes: screenshotBytes,
+                            sharedBytes: screenshotBytes,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        expect(dialog.textContent).not.toContain('Browser screenshots');
+        expect(dialog.textContent).not.toContain('No space freed');
+        expect(dialog.textContent).not.toContain('No extra space');
+        expect(dialog.querySelector('[data-testid*="screenshot"]')).toBeNull();
+
+        dialog
+            .querySelector<HTMLButtonElement>('[data-testid="storage-attachments-images"]')!
+            .click();
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Selected files\s+140 KB/);
+        expect(dialog.textContent).not.toMatch(/Expected to free\s+140 KB/);
+
+        dialog
+            .querySelector<HTMLButtonElement>('[data-testid="storage-attachments-images"]')!
+            .click();
+        await flushPromises();
+        choose(dialog, 'all');
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Selected files\s+140 KB/);
+        expect(dialog.textContent).not.toMatch(/Expected to free\s+140 KB/);
+        dialog.querySelector<HTMLButtonElement>('[data-testid="storage-cleanup-confirm"]')!.click();
+        await flushPromises();
+        const payload = getLastTauriInvokeCall('storage_cleanup_selected')?.payload as {
+            selection: { categories: string[]; parts?: Record<string, string[]> };
+        };
+        expect(payload.selection.categories).toEqual(['attachments']);
+        expect(payload.selection.parts).toEqual({ attachments: ['images'] });
+        expect(JSON.stringify(payload.selection)).not.toContain('screenshots');
+    });
+
+    it('user unchecks one unused alias then sees expected release only while the full unused scope is selected', async () => {
+        const sharedBytes = 140 * 1024;
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            totalBytes: sharedBytes,
+            reclaimableBytes: sharedBytes,
+            databaseFreeBytes: 0,
+            categories: [
+                {
+                    id: 'attachments',
+                    bytes: 0,
+                    logicalBytes: sharedBytes,
+                    sharedBytes,
+                    unusedBytes: sharedBytes,
+                    reclaimableBytes: 0,
+                    fileCount: 1,
+                    unusedFileCount: 1,
+                    parts: [
+                        {
+                            id: 'images',
+                            bytes: 0,
+                            logicalBytes: sharedBytes,
+                            sharedBytes,
+                            unusedBytes: sharedBytes,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 1,
+                        },
+                    ],
+                },
+                {
+                    id: 'clipboard',
+                    bytes: sharedBytes,
+                    logicalBytes: sharedBytes,
+                    sharedBytes,
+                    unusedBytes: sharedBytes,
+                    reclaimableBytes: sharedBytes,
+                    fileCount: 1,
+                    unusedFileCount: 1,
+                    parts: [
+                        {
+                            id: 'unreferenced',
+                            bytes: sharedBytes,
+                            logicalBytes: sharedBytes,
+                            sharedBytes,
+                            unusedBytes: sharedBytes,
+                            reclaimableBytes: sharedBytes,
+                            fileCount: 1,
+                            unusedFileCount: 1,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        expect(dialog.textContent).toMatch(/Expected to free\s+140 KB/);
+
+        dialog
+            .querySelector<HTMLButtonElement>('[data-testid="storage-attachments-images"]')!
+            .click();
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Selected files\s+140 KB/);
+        expect(dialog.textContent).not.toMatch(/Expected to free\s+140 KB/);
+
+        dialog
+            .querySelector<HTMLButtonElement>('[data-testid="storage-attachments-images"]')!
+            .click();
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Expected to free\s+140 KB/);
     });
 
     it('user sees clipboard copies once and selecting the row removes used and unused copies together', async () => {
@@ -950,7 +1096,7 @@ describe('given managed content can be removed and settings are protected', () =
         const dialog = await openSelection();
         choose(dialog, 'all');
         await flushPromises();
-        expect(dialog.textContent).toMatch(/Total\s+3 KB/);
+        expect(dialog.textContent).toMatch(/Expected to free\s+3 KB/);
         expect(dialog.querySelector('[data-testid="storage-asset-system_skills"]')).toBeNull();
         for (const part of ['settings', 'preferences', 'models', 'tool_settings']) {
             expect(dialog.querySelector(`[data-testid="storage-database-${part}"]`)).toBeNull();
@@ -1092,6 +1238,160 @@ describe('given managed content can be removed and settings are protected', () =
                 categories: ['attachments'],
                 parts: { attachments: ['images'] },
                 items: { images: ['image-one'] },
+            },
+        });
+    });
+
+    it('user selects reference-only files when cleaning then sees the neutral cleanup action instead of a danger action', async () => {
+        const sharedBytes = 140 * 1024;
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            totalBytes: 0,
+            reclaimableBytes: 0,
+            databaseFreeBytes: 0,
+            categories: [
+                {
+                    id: 'attachments',
+                    bytes: 0,
+                    logicalBytes: sharedBytes,
+                    sharedBytes,
+                    reclaimableBytes: 0,
+                    fileCount: 1,
+                    unusedFileCount: 0,
+                    parts: [
+                        {
+                            id: 'images',
+                            bytes: 0,
+                            logicalBytes: sharedBytes,
+                            sharedBytes,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        dialog
+            .querySelector<HTMLButtonElement>('[data-testid="storage-attachments-images"]')!
+            .click();
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Expected to free\s+0 B/);
+        const confirm = dialog.querySelector<HTMLButtonElement>(
+            '[data-testid="storage-cleanup-confirm"]'
+        )!;
+        expect(confirm.textContent).toContain('Clean up');
+        expect(confirm.classList.contains('bg-control')).toBe(true);
+        expect(confirm.classList.contains('bg-control-danger')).toBe(false);
+    });
+});
+
+describe('given storage is busy while cache categories have parts', () => {
+    it('user switches cache rows while busy then submits only the selected unused parts', async () => {
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            busy: true,
+            databaseFreeBytes: 0,
+            totalBytes: 7168,
+            reclaimableBytes: 3072,
+            categories: [
+                {
+                    id: 'clipboard',
+                    bytes: 3072,
+                    reclaimableBytes: 1024,
+                    fileCount: 2,
+                    unusedFileCount: 1,
+                    parts: [
+                        {
+                            id: 'referenced',
+                            bytes: 2048,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                        {
+                            id: 'unreferenced',
+                            bytes: 1024,
+                            reclaimableBytes: 1024,
+                            fileCount: 1,
+                            unusedFileCount: 1,
+                        },
+                    ],
+                },
+                {
+                    id: 'thumbnails',
+                    bytes: 1024,
+                    reclaimableBytes: 1024,
+                    fileCount: 1,
+                    unusedFileCount: 1,
+                },
+                {
+                    id: 'temporary',
+                    bytes: 3072,
+                    reclaimableBytes: 1024,
+                    fileCount: 2,
+                    unusedFileCount: 1,
+                    parts: [
+                        {
+                            id: 'screenshots',
+                            bytes: 1024,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                        {
+                            id: 'temporary_files',
+                            bytes: 2048,
+                            reclaimableBytes: 1024,
+                            fileCount: 1,
+                            unusedFileCount: 1,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        const control = (id: string) =>
+            dialog.querySelector<HTMLButtonElement>(`[data-testid="storage-${id}"]`)!;
+        expect(dialog.textContent).toMatch(/Expected to free\s+3 KB/);
+        expect(control('choice-unused').getAttribute('aria-checked')).toBe('true');
+        expect(control('choice-clipboard').getAttribute('aria-checked')).toBe('true');
+        expect(control('choice-thumbnails').getAttribute('aria-checked')).toBe('true');
+        expect(control('temporary-temporary_files').getAttribute('aria-checked')).toBe('true');
+
+        control('choice-clipboard').click();
+        await flushPromises();
+        expect(control('choice-clipboard').getAttribute('aria-checked')).toBe('false');
+        control('choice-clipboard').click();
+        await flushPromises();
+        expect(control('choice-clipboard').getAttribute('aria-checked')).toBe('true');
+
+        control('choice-thumbnails').click();
+        await flushPromises();
+        expect(control('choice-thumbnails').getAttribute('aria-checked')).toBe('false');
+        control('choice-thumbnails').click();
+        await flushPromises();
+        expect(control('choice-thumbnails').getAttribute('aria-checked')).toBe('true');
+
+        control('temporary-temporary_files').click();
+        await flushPromises();
+        expect(control('temporary-temporary_files').getAttribute('aria-checked')).toBe('false');
+        control('temporary-temporary_files').click();
+        await flushPromises();
+        expect(control('temporary-temporary_files').getAttribute('aria-checked')).toBe('true');
+
+        control('cleanup-confirm').click();
+        await flushPromises();
+        expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
+            selection: {
+                unused: true,
+                categories: ['clipboard', 'thumbnails', 'temporary'],
+                unusedScopes: {
+                    clipboard: ['unreferenced'],
+                    thumbnails: [],
+                    temporary: ['temporary_files'],
+                },
             },
         });
     });

@@ -262,6 +262,79 @@ describe('given storage contains unused files and retained user data', () => {
         expect(document.querySelector('[role=dialog]')).toBeNull();
     });
 
+    it('user sees temporary files without shared browser screenshots in the storage overview', async () => {
+        const screenshotBytes = 2 * MIB;
+        mockTauriCommand('storage_scan', () =>
+            usage({
+                totalBytes: 123 * MIB,
+                categories: usage().categories.map((category) =>
+                    category.id === 'temporary'
+                        ? {
+                              ...category,
+                              bytes: MIB,
+                              logicalBytes: MIB + screenshotBytes,
+                              sharedBytes: screenshotBytes,
+                              reclaimableBytes: 0,
+                              fileCount: 2,
+                              unusedFileCount: 0,
+                              parts: [
+                                  {
+                                      id: 'screenshots' as const,
+                                      bytes: 0,
+                                      logicalBytes: screenshotBytes,
+                                      sharedBytes: screenshotBytes,
+                                      reclaimableBytes: 0,
+                                      fileCount: 1,
+                                      unusedFileCount: 0,
+                                  },
+                                  {
+                                      id: 'temporary_files' as const,
+                                      bytes: MIB,
+                                      logicalBytes: MIB,
+                                      reclaimableBytes: 0,
+                                      fileCount: 1,
+                                      unusedFileCount: 0,
+                                  },
+                              ],
+                          }
+                        : category
+                ),
+            })
+        );
+        const view = await openStorage();
+        const row = view.get('[data-testid=settings-storage-category-temporary]');
+        expect(row.text()).toContain('1 MB');
+        expect(row.text()).not.toContain('2 MB');
+        expect(row.text()).not.toContain('No extra space');
+        expect(view.get('[data-testid=settings-storage-total]').text()).toContain('123 MB');
+        await row.get('button').trigger('click');
+        expect(view.get('figure svg + div').text()).toContain('1 file');
+    });
+
+    it('user sees a shared clipboard category as no extra space without a disabled legend control', async () => {
+        mockTauriCommand('storage_scan', () =>
+            usage({
+                categories: usage().categories.map((category) =>
+                    category.id === 'clipboard'
+                        ? {
+                              ...category,
+                              bytes: 0,
+                              logicalBytes: 2 * MIB,
+                              sharedBytes: 2 * MIB,
+                              reclaimableBytes: 0,
+                              unusedFileCount: 0,
+                          }
+                        : category
+                ),
+            })
+        );
+        const view = await openStorage();
+        const row = view.get('[data-testid=settings-storage-category-clipboard]');
+        expect(row.text()).toContain('No extra space');
+        expect(row.text()).not.toContain('0 B');
+        expect(row.find('button').exists()).toBe(false);
+    });
+
     it('user refreshes usage and sees the latest native totals', async () => {
         const view = await openStorage();
         mockTauriCommand('storage_scan', () => usage({ totalBytes: 80 * MIB }));
@@ -273,7 +346,7 @@ describe('given storage contains unused files and retained user data', () => {
     it('user confirms the default unused selection and recovers files and database space in one action', async () => {
         const view = await openStorage();
         await openCleanup(view);
-        expect(dialog().textContent).toMatch(/Total\s+8 MB/);
+        expect(dialog().textContent).toMatch(/Expected to free\s+8 MB/);
         expect(control('storage-choice-unused').getAttribute('aria-checked')).toBe('true');
         for (const checkbox of dialog().querySelectorAll('[role="checkbox"]')) {
             const key = checkbox.getAttribute('data-testid')?.replace('storage-choice-', '');
@@ -368,7 +441,7 @@ describe('given storage contains unused files and retained user data', () => {
         await openCleanup(view);
         control('storage-choice-all').click();
         await flushPromises();
-        expect(dialog().textContent).toMatch(/Total\s+122 MB/);
+        expect(dialog().textContent).toMatch(/Expected to free\s+122 MB/);
         expect(control('storage-cleanup-confirm').textContent).toContain('Delete and restart');
         await confirm();
         const payload = getLastTauriInvokeCall('storage_cleanup_selected')?.payload as {
@@ -558,7 +631,7 @@ describe('given storage contains unused files and retained user data', () => {
         control('storage-log-activity').click();
         await flushPromises();
         await chooseRange('activity', '30');
-        expect(dialog().textContent).toMatch(/Total\s+3 MB/);
+        expect(dialog().textContent).toMatch(/Expected to free\s+3 MB/);
         await confirm();
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
             selection: {
@@ -578,7 +651,7 @@ describe('given storage contains unused files and retained user data', () => {
         await flushPromises();
         control('storage-choice-all').click();
         await flushPromises();
-        expect(dialog().textContent).toMatch(/Total\s+0 B/);
+        expect(dialog().textContent).toMatch(/Expected to free\s+0 B/);
         expect(control('storage-choice-unused').getAttribute('aria-checked')).toBe('false');
         expect(control('storage-cleanup-confirm').disabled).toBe(true);
         expect(control('storage-cleanup-confirm').textContent).toContain('Clean up');
@@ -821,16 +894,40 @@ describe('given storage cannot be changed yet', () => {
     });
 
     it.each([{ busy: true }, { busy: true, warnings: ['storage_scan_incomplete'] }])(
-        'user sees busy storage and can refresh after the active work finishes: %j',
+        'user cleans unused cache while storage is busy and refreshes after the active work finishes: %j',
         async (patch) => {
             mockTauriCommand('storage_scan', () => usage(patch));
             const view = await openStorage();
-            expect(action(view, 'cleanup').element.disabled).toBe(true);
-            if (patch.warnings?.length) expect(dialog().textContent).toContain('Scan incomplete');
+            expect(view.text()).not.toContain('Data is in use');
+            expect(action(view, 'cleanup').element.disabled).toBe(false);
+            if (patch.warnings?.length) {
+                expect(dialog().textContent).toContain('Scan incomplete');
+                control('data-operation-action').click();
+                await flushPromises();
+            }
+
+            await openCleanup(view);
+            expect(control('storage-choice-attachments').disabled).toBe(true);
+            expect(control('storage-choice-clipboard').disabled).toBe(false);
+            expect(control('storage-choice-thumbnails').disabled).toBe(false);
+            expect(control('storage-choice-unused').getAttribute('aria-checked')).toBe('true');
+            expect(dialog().textContent).toMatch(/Expected to free\s+4 MB/);
+            await confirm();
+            expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
+                selection: {
+                    unused: true,
+                    categories: ['clipboard', 'thumbnails', 'temporary'],
+                    unusedScopes: { clipboard: [], thumbnails: [], temporary: [] },
+                },
+            });
+
             mockTauriCommand('storage_scan', () => usage());
             await action(view, 'refresh').trigger('click');
             await flushPromises();
-            expect(action(view, 'cleanup').element.disabled).toBe(false);
+            await openCleanup(view);
+            expect(control('storage-choice-attachments').disabled).toBe(false);
+            expect(control('storage-choice-clipboard').disabled).toBe(false);
+            expect(dialog().textContent).toMatch(/Expected to free\s+8 MB/);
         }
     );
 

@@ -253,3 +253,121 @@ async fn user_given_a_prompt_with_only_an_attachment_id_when_cleaning_unused_fil
     );
     database.pool().close().await;
 }
+
+#[tokio::test]
+async fn user_given_an_active_task_when_cleaning_cache_selected_then_removes_only_unprotected_cache_files(
+) {
+    let (_root, database, storage) = fixture().await;
+    let clipboard = storage.cache.join("clipboard/123.png");
+    let pinned = storage.cache.join("clipboard/456.png");
+    let screenshot = storage.cache.join("temporary/browser-screenshot-old.png");
+    for (path, content) in [
+        (&clipboard, b"old clipboard".as_slice()),
+        (&pinned, b"pinned clipboard".as_slice()),
+        (&screenshot, b"old screenshot".as_slice()),
+    ] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+        old(path);
+    }
+    let hold = storage
+        .hold_with_paths("main", Some(vec![pinned.clone()]))
+        .await
+        .unwrap();
+    assert_eq!(storage.exclusive().await.unwrap_err(), "storage_busy");
+
+    let selection = serde_json::from_value(serde_json::json!({
+        "unused": true,
+        "categories": ["clipboard", "temporary"],
+        "unusedScopes": { "clipboard": [], "temporary": [] }
+    }))
+    .unwrap();
+    let result = storage
+        .cleanup_selected_cache(
+            selection,
+            Vec::new(),
+            storage.exclusive_cache().await.unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert!(!clipboard.exists());
+    assert!(!screenshot.exists());
+    assert_eq!(fs::read(&pinned).unwrap(), b"pinned clipboard");
+    assert!(result.summary.busy);
+    assert_eq!(storage.exclusive().await.unwrap_err(), "storage_busy");
+
+    storage.release("main", &hold).await.unwrap();
+    assert!(!storage.scan(Vec::new()).await.unwrap().busy);
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_an_unpinned_active_hold_when_cleaning_cache_selected_then_refuses_until_released(
+) {
+    let (_root, database, storage) = fixture().await;
+    let hold = storage.hold("main").await.unwrap();
+    assert_eq!(storage.exclusive_cache().await.unwrap_err(), "storage_busy");
+    storage.release("main", &hold).await.unwrap();
+    assert!(storage.exclusive_cache().await.is_ok());
+    database.pool().close().await;
+}
+
+#[tokio::test]
+async fn user_given_a_referenced_alias_when_cleaning_cache_selected_then_keeps_the_attachment_and_database_row(
+) {
+    let (root, database, storage) = fixture().await;
+    let original = root.path().join("original.png");
+    fs::write(&original, vec![7; 8192]).unwrap();
+    let screenshot = storage.cache.join("temporary/browser-screenshot-alias.png");
+    fs::create_dir_all(screenshot.parent().unwrap()).unwrap();
+    fs::write(&screenshot, vec![7; 8192]).unwrap();
+    let published = storage
+        .publish_with_alias(
+            "image".into(),
+            original.clone(),
+            None,
+            Some(screenshot.clone()),
+        )
+        .await
+        .unwrap();
+    files::make_writable(&screenshot).unwrap();
+    old(&screenshot);
+    files::mark_immutable(&screenshot).unwrap();
+    let cached = PathBuf::from(&published.path);
+    sqlx::query(
+        "INSERT INTO attachments (hash, type, original_name, origin_path, mime_type, size, created_at) VALUES (?, 'image', 'sample.png', ?, 'image/png', ?, datetime('now'))",
+    )
+    .bind(&published.hash)
+    .bind(original.to_string_lossy().as_ref())
+    .bind(published.size as i64)
+    .execute(database.pool())
+    .await
+    .unwrap();
+
+    let selection = serde_json::from_value(serde_json::json!({
+        "unused": true,
+        "categories": ["temporary"],
+        "unusedScopes": { "temporary": [] }
+    }))
+    .unwrap();
+    storage
+        .cleanup_selected_cache(
+            selection,
+            Vec::new(),
+            storage.exclusive_cache().await.unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert!(!screenshot.exists());
+    assert_eq!(fs::read(&cached).unwrap(), vec![7; 8192]);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM attachments")
+            .fetch_one(database.pool())
+            .await
+            .unwrap(),
+        1
+    );
+    database.pool().close().await;
+}

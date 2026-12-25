@@ -5,6 +5,100 @@ fn query(value: serde_json::Value) -> StorageItemsQuery {
 }
 
 #[tokio::test]
+async fn user_given_shared_screenshot_and_clipboard_aliases_when_viewing_storage_then_overview_and_items_agree(
+) {
+    let (root, database, storage) = fixture().await;
+    let original = root.path().join("original.png");
+    fs::write(&original, vec![9; 8192]).unwrap();
+    let (attachment, cached) = attach(&database, &storage, &original).await;
+    sqlx::query("UPDATE attachments SET created_at = datetime('now') WHERE id = ?")
+        .bind(attachment)
+        .execute(database.pool())
+        .await
+        .unwrap();
+    let clipboard = storage.cache.join("clipboard/123.png");
+    let screenshot = storage.cache.join("temporary/browser-screenshot-alias.png");
+    fs::create_dir_all(clipboard.parent().unwrap()).unwrap();
+    fs::create_dir_all(screenshot.parent().unwrap()).unwrap();
+    fs::hard_link(&cached, &clipboard).unwrap();
+    fs::hard_link(&cached, &screenshot).unwrap();
+    files::make_writable(&clipboard).unwrap();
+    old(&clipboard);
+    files::mark_immutable(&clipboard).unwrap();
+    let allocated = files::physical_file(&cached).unwrap().allocated;
+
+    let summary = storage.scan(Vec::new()).await.unwrap();
+    let category = |id| {
+        summary
+            .categories
+            .iter()
+            .find(|category| category.id == id)
+            .unwrap()
+    };
+    assert_eq!(category(StorageCategory::Attachments).bytes, allocated);
+    assert_eq!(category(StorageCategory::Clipboard).bytes, 0);
+    assert_eq!(category(StorageCategory::Clipboard).file_count, 1);
+    assert_eq!(category(StorageCategory::Temporary).bytes, 0);
+    assert_eq!(category(StorageCategory::Temporary).file_count, 1);
+
+    for (request, category_id) in [
+        (
+            serde_json::json!({"category":"temporary","part":"screenshots"}),
+            StorageCategory::Temporary,
+        ),
+        (
+            serde_json::json!({"category":"clipboard","part":"unreferenced"}),
+            StorageCategory::Clipboard,
+        ),
+    ] {
+        let usage = category(category_id);
+        assert_eq!(usage.bytes, 0);
+        assert_eq!(usage.logical_bytes, allocated);
+        assert_eq!(usage.shared_bytes, allocated);
+        let leaf = if category_id == StorageCategory::Temporary {
+            StoragePart::Screenshots
+        } else {
+            StoragePart::Unreferenced
+        };
+        let part = usage.parts.iter().find(|part| part.id == leaf).unwrap();
+        assert_eq!(part.logical_bytes, allocated);
+        assert_eq!(part.shared_bytes, allocated);
+        for warm in [true, false] {
+            if !warm {
+                storage.clear_items().await;
+            }
+            let page = storage
+                .list_items(query(request.clone()), Vec::new())
+                .await
+                .unwrap();
+            assert_eq!(page.total, 1);
+            assert_eq!(page.total_bytes, allocated);
+            assert_eq!(page.items[0].bytes, allocated);
+            assert!(page.items[0].shared);
+        }
+    }
+    let selection = serde_json::from_value(serde_json::json!({
+        "unused": true,
+        "categories": ["clipboard", "temporary"],
+        "unusedScopes": { "clipboard": [], "temporary": [] }
+    }))
+    .unwrap();
+    let cleaned = storage
+        .cleanup_selected_cache(
+            selection,
+            Vec::new(),
+            storage.exclusive_cache().await.unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cleaned.released_bytes, 0);
+    assert!(!clipboard.exists());
+    assert!(!screenshot.exists());
+    assert_eq!(fs::read(&cached).unwrap(), vec![9; 8192]);
+    database.pool().close().await;
+}
+
+#[tokio::test]
 async fn user_given_recordings_with_shared_files_when_refreshing_then_preserves_group_identifiers_counts_and_physical_sizes(
 ) {
     let (_root, database, storage) = fixture().await;
@@ -280,6 +374,7 @@ async fn user_given_one_hundred_thousand_items_when_opening_the_last_page_then_b
             modified_at: (MAX_ENTRIES - index) as u64,
             file_count: 1,
             unused: false,
+            shared: false,
         })
         .collect();
     let snapshot = super::super::item_cache::ItemSnapshot::new(

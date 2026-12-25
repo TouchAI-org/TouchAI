@@ -2,6 +2,29 @@ use super::*;
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
 impl StorageCleanupSelection {
+    pub(crate) fn is_cache_only(&self) -> bool {
+        !self.categories.is_empty()
+            && self
+                .categories
+                .iter()
+                .all(|category| CACHE_CATEGORIES.contains(category))
+            && self.unused
+            && self.unused_scopes.as_ref().is_some_and(|scopes| {
+                self.categories
+                    .iter()
+                    .all(|category| scopes.contains_key(category))
+            })
+            && self.older_than_days.is_empty()
+            && self.age_ranges.is_empty()
+            && self.parts.is_empty()
+            && self.items.is_empty()
+            && self.excluded_items.is_empty()
+            && self.item_periods.is_empty()
+            && self.part_age_ranges.is_empty()
+            && self.history.is_none()
+            && self.log_scope.is_none()
+    }
+
     pub(crate) fn validate(&self) -> Result<(), String> {
         let selection = self;
         if let Some(error) = selection
@@ -143,7 +166,7 @@ impl StorageRuntime {
         &self,
         selection: StorageCleanupSelection,
         extra: Vec<PathBuf>,
-        _lease: OwnedRwLockWriteGuard<()>,
+        _lease: StorageMaintenanceLease,
     ) -> Result<StorageCleanupResult, String> {
         selection.validate()?;
         operation::phase("scanning", None)?;
@@ -194,132 +217,14 @@ impl StorageRuntime {
         if !warnings.is_empty() {
             return Err("storage_scan_incomplete".into());
         }
-        for (part, ids) in selection.items.iter().chain(&selection.excluded_items) {
-            if matches!(part, StoragePart::Sessions | StoragePart::Turns) {
-                continue;
-            }
-            let available: HashSet<_> = entries
-                .iter()
-                .filter(|entry| {
-                    entry_part(entry).is_some_and(|leaf| classification::includes(*part, leaf))
-                })
-                .map(details::item_id)
-                .collect();
-            if ids.iter().any(|id| !available.contains(id)) {
-                return Err("storage_invalid_path".into());
-            }
-        }
+        ensure_selected_items(&entries, &selection)?;
         let before = summarize(&entries, Vec::new(), false, 0, Vec::new());
-        let now = SystemTime::now();
-        let selected_items: HashMap<_, HashSet<_>> = selection
-            .items
-            .iter()
-            .map(|(part, ids)| (*part, ids.iter().collect()))
-            .collect();
-        let excluded_items: HashMap<_, HashSet<_>> = selection
-            .excluded_items
-            .iter()
-            .map(|(part, ids)| (*part, ids.iter().collect()))
-            .collect();
-        for entry in &mut entries {
-            let leaf = entry_part(entry);
-            let item_id = std::cell::OnceCell::new();
-            let identifier = || item_id.get_or_init(|| details::item_id(entry));
-            let unused_scope = selection
-                .unused_scopes
-                .as_ref()
-                .and_then(|scopes| scopes.get(&entry.category))
-                .is_some_and(|parts| {
-                    parts.is_empty()
-                        || leaf.is_some_and(|actual| {
-                            parts
-                                .iter()
-                                .any(|part| classification::includes(*part, actual))
-                        })
-                });
-            let unused_candidate = unused_scope && entry.candidate;
-            let explicit_item = unused_scope
-                && leaf.is_some_and(|actual| {
-                    selected_items.iter().any(|(part, ids)| {
-                        classification::includes(*part, actual) && ids.contains(identifier())
-                    })
-                });
-            let mut in_range = selection
-                .older_than_days
-                .get(&entry.category)
-                .is_none_or(|days| {
-                    now.duration_since(entry.modified).unwrap_or_default()
-                        >= Duration::from_secs(u64::from(*days) * 86_400)
-                });
-            if let Some(ranges) = selection.age_ranges.get(&entry.category) {
-                in_range &= ranges.contains(&classification::age_range(entry.modified, now));
-            }
-            if entry.category == StorageCategory::Logs {
-                let crash = entry
-                    .path
-                    .strip_prefix(&entry.root)
-                    .ok()
-                    .is_some_and(|relative| {
-                        relative
-                            .components()
-                            .any(|part| part.as_os_str() == "crashes")
-                    });
-                in_range &= match selection.log_scope {
-                    Some(LogScope::Crashes) => crash,
-                    Some(LogScope::Activity) => !crash,
-                    None => true,
-                };
-            }
-            if entry.category != StorageCategory::Database {
-                if let Some(parts) = selection.parts.get(&entry.category) {
-                    in_range &= leaf.is_some_and(|actual| {
-                        parts
-                            .iter()
-                            .any(|part| classification::includes(*part, actual))
-                    });
-                }
-                for (part, ids) in &selected_items {
-                    if leaf.is_some_and(|leaf| classification::includes(*part, leaf)) {
-                        in_range &= unused_candidate
-                            || ids.contains(identifier())
-                            || selection.item_periods.get(part).is_some_and(|periods| {
-                                periods.iter().any(|period| {
-                                    period.contains(details::modified_at(entry.modified))
-                                })
-                            });
-                    }
-                }
-            }
-            for (part, ids) in &excluded_items {
-                if leaf.is_some_and(|leaf| classification::includes(*part, leaf)) {
-                    in_range &= !ids.contains(identifier());
-                }
-            }
-            for (part, periods) in &selection.item_periods {
-                if leaf.is_some_and(|leaf| classification::includes(*part, leaf)) {
-                    in_range &= periods
-                        .iter()
-                        .any(|period| period.contains(details::modified_at(entry.modified)))
-                        || selected_items
-                            .get(part)
-                            .is_some_and(|ids| ids.contains(identifier()));
-                }
-            }
-            entry.candidate = entry.category != StorageCategory::Database
-                && leaf
-                    .and_then(classification::cleanup_protection_error)
-                    .is_none()
-                && (if selection.categories.contains(&entry.category) {
-                    in_range && (!unused_scope || unused_candidate || explicit_item)
-                } else {
-                    selection.unused
-                        && selection.unused_scopes.is_none()
-                        && SAFE_CATEGORIES.contains(&entry.category)
-                        && entry.candidate
-                });
-        }
-        drop(selected_items);
-        drop(excluded_items);
+        select_entries(
+            &mut entries,
+            &selection,
+            selection.unused && selection.unused_scopes.is_none(),
+            SystemTime::now(),
+        );
         operation::check()?;
         let paths = entries
             .iter()
@@ -446,6 +351,77 @@ impl StorageRuntime {
             failures,
             summary,
             restart_required: selection.categories.contains(&StorageCategory::Assets),
+        })
+    }
+
+    pub async fn cleanup_selected_cache(
+        &self,
+        selection: StorageCleanupSelection,
+        extra: Vec<PathBuf>,
+        _lease: StorageCacheLease,
+    ) -> Result<StorageCleanupResult, String> {
+        selection.validate()?;
+        if !selection.is_cache_only() {
+            return Err("storage_invalid_path".into());
+        }
+        operation::phase("scanning", None)?;
+        let _database_access = self.database.read_access().await;
+        let physical_cache = self.physical_cache_root().await?;
+        let references = self
+            .references(extra.clone(), false, &physical_cache)
+            .await?;
+        let roots = self
+            .managed_roots(&physical_cache, &selection.categories)
+            .await?;
+        let (mut entries, warnings) =
+            tokio::task::spawn_blocking(move || scan_entries(roots, &references.protected))
+                .await
+                .map_err(|_| "storage_io_failed")?;
+        if !warnings.is_empty() {
+            return Err("storage_scan_incomplete".into());
+        }
+        ensure_selected_items(&entries, &selection)?;
+        let before = summarize(&entries, Vec::new(), false, 0, Vec::new());
+        select_entries(&mut entries, &selection, false, SystemTime::now());
+        operation::check()?;
+        operation::commit("deleting")?;
+        let categories = selection.categories.clone();
+        let context = operation::Operation::current();
+        let removed = tokio::task::spawn_blocking(move || {
+            operation::Operation::blocking(context, || {
+                remove_entries(entries, &categories, &physical_cache, false)
+            })
+        })
+        .await;
+        let (removed_files, released_bytes, pending_bytes, failures) = match removed {
+            Ok(Ok(result)) => result,
+            _ => (
+                0,
+                0,
+                0,
+                vec![StorageFailure {
+                    path: self.cache.to_string_lossy().into_owned(),
+                    code: "storage_io_failed".into(),
+                }],
+            ),
+        };
+        operation::phase("refreshing", None)?;
+        let busy = self.activity_busy().await;
+        let summary = match self.scan_unlocked(extra, busy, None).await {
+            Ok(summary) => summary,
+            Err(code) => StorageSummary {
+                warnings: vec![code, "storage_scan_incomplete".into()],
+                ..before
+            },
+        };
+        Ok(StorageCleanupResult {
+            removed_files,
+            released_bytes,
+            pending_bytes,
+            failed_files: failures.len(),
+            failures,
+            summary,
+            restart_required: false,
         })
     }
 
@@ -588,6 +564,140 @@ impl StorageRuntime {
             }
         }
         Ok(())
+    }
+}
+
+fn ensure_selected_items(
+    entries: &[Entry],
+    selection: &StorageCleanupSelection,
+) -> Result<(), String> {
+    for (part, ids) in selection.items.iter().chain(&selection.excluded_items) {
+        if matches!(part, StoragePart::Sessions | StoragePart::Turns) {
+            continue;
+        }
+        let available: HashSet<_> = entries
+            .iter()
+            .filter(|entry| {
+                entry_part(entry).is_some_and(|leaf| classification::includes(*part, leaf))
+            })
+            .map(details::item_id)
+            .collect();
+        if ids.iter().any(|id| !available.contains(id)) {
+            return Err("storage_invalid_path".into());
+        }
+    }
+    Ok(())
+}
+
+fn select_entries(
+    entries: &mut [Entry],
+    selection: &StorageCleanupSelection,
+    implicit_unused: bool,
+    now: SystemTime,
+) {
+    let selected_items: HashMap<_, HashSet<_>> = selection
+        .items
+        .iter()
+        .map(|(part, ids)| (*part, ids.iter().collect()))
+        .collect();
+    let excluded_items: HashMap<_, HashSet<_>> = selection
+        .excluded_items
+        .iter()
+        .map(|(part, ids)| (*part, ids.iter().collect()))
+        .collect();
+    for entry in entries {
+        let leaf = entry_part(entry);
+        let item_id = std::cell::OnceCell::new();
+        let identifier = || item_id.get_or_init(|| details::item_id(entry));
+        let unused_scope = selection
+            .unused_scopes
+            .as_ref()
+            .and_then(|scopes| scopes.get(&entry.category))
+            .is_some_and(|parts| {
+                parts.is_empty()
+                    || leaf.is_some_and(|actual| {
+                        parts
+                            .iter()
+                            .any(|part| classification::includes(*part, actual))
+                    })
+            });
+        let unused_candidate = unused_scope && entry.candidate;
+        let explicit_item = unused_scope
+            && leaf.is_some_and(|actual| {
+                selected_items.iter().any(|(part, ids)| {
+                    classification::includes(*part, actual) && ids.contains(identifier())
+                })
+            });
+        let mut in_range = selection
+            .older_than_days
+            .get(&entry.category)
+            .is_none_or(|days| {
+                now.duration_since(entry.modified).unwrap_or_default()
+                    >= Duration::from_secs(u64::from(*days) * 86_400)
+            });
+        if let Some(ranges) = selection.age_ranges.get(&entry.category) {
+            in_range &= ranges.contains(&classification::age_range(entry.modified, now));
+        }
+        if entry.category == StorageCategory::Logs {
+            let crash = entry
+                .path
+                .strip_prefix(&entry.root)
+                .ok()
+                .is_some_and(|relative| {
+                    relative
+                        .components()
+                        .any(|part| part.as_os_str() == "crashes")
+                });
+            in_range &= match selection.log_scope {
+                Some(LogScope::Crashes) => crash,
+                Some(LogScope::Activity) => !crash,
+                None => true,
+            };
+        }
+        if entry.category != StorageCategory::Database {
+            if let Some(parts) = selection.parts.get(&entry.category) {
+                in_range &= leaf.is_some_and(|actual| {
+                    parts
+                        .iter()
+                        .any(|part| classification::includes(*part, actual))
+                });
+            }
+            for (part, ids) in &selected_items {
+                if leaf.is_some_and(|leaf| classification::includes(*part, leaf)) {
+                    in_range &= unused_candidate
+                        || ids.contains(identifier())
+                        || selection.item_periods.get(part).is_some_and(|periods| {
+                            periods
+                                .iter()
+                                .any(|period| period.contains(details::modified_at(entry.modified)))
+                        });
+                }
+            }
+        }
+        for (part, ids) in &excluded_items {
+            if leaf.is_some_and(|leaf| classification::includes(*part, leaf)) {
+                in_range &= !ids.contains(identifier());
+            }
+        }
+        for (part, periods) in &selection.item_periods {
+            if leaf.is_some_and(|leaf| classification::includes(*part, leaf)) {
+                in_range &= periods
+                    .iter()
+                    .any(|period| period.contains(details::modified_at(entry.modified)))
+                    || selected_items
+                        .get(part)
+                        .is_some_and(|ids| ids.contains(identifier()));
+            }
+        }
+        entry.candidate = entry.category != StorageCategory::Database
+            && leaf
+                .and_then(classification::cleanup_protection_error)
+                .is_none()
+            && (if selection.categories.contains(&entry.category) {
+                in_range && (!unused_scope || unused_candidate || explicit_item)
+            } else {
+                implicit_unused && SAFE_CATEGORIES.contains(&entry.category) && entry.candidate
+            });
     }
 }
 

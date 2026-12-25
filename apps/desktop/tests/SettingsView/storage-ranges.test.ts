@@ -168,7 +168,9 @@ describe('given cleanup content has independent inline ranges', () => {
         control('storage-range-activity-30').click();
         await flushPromises();
         expect(control('storage-item-empty-old-file').getAttribute('aria-checked')).toBe('true');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+0 B/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+0 B/
+        );
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
     });
     it('user searches without a match then the range menu still offers ranges containing other files', async () => {
@@ -198,7 +200,9 @@ describe('given cleanup content has independent inline ranges', () => {
         expect(control('storage-range-activity-trigger').textContent).toContain(
             'Older than 30 days'
         );
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+2 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+2 KB/
+        );
         await click('storage-choice-all');
         expect(control('storage-range-activity-trigger').textContent).toContain(
             'Older than 30 days'
@@ -215,7 +219,9 @@ describe('given cleanup content has independent inline ranges', () => {
         expect(control('storage-range-activity-trigger').textContent).toContain(
             'Older than 30 days'
         );
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+2 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+2 KB/
+        );
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
             selection: {
@@ -254,10 +260,14 @@ describe('given cleanup content has independent inline ranges', () => {
         await open();
         await click('storage-log-activity');
         await chooseRange('30');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+2 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+2 KB/
+        );
         expect(document.querySelector('[data-testid="storage-item-log-0"]')).toBeNull();
         await click('storage-item-log-2');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+1 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+1 KB/
+        );
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
             selection: {
@@ -372,7 +382,9 @@ describe('given cleanup content has independent inline ranges', () => {
         await chooseRange('30');
         await openRange();
         await date('2026-11-01');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+2 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+2 KB/
+        );
         await click('storage-range-activity-all');
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('true');
@@ -396,7 +408,9 @@ describe('given cleanup content has independent inline ranges', () => {
             listing({ query: { period: { start: 0, end: now.getTime() / 1000 - 90 * 86400 } } })
         );
         await flushPromises();
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+4 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+4 KB/
+        );
         await click('storage-log-activity');
         expect(control('storage-cleanup-confirm').disabled).toBe(true);
         expect(document.querySelector('[data-testid="storage-range-activity-trigger"]')).toBeNull();

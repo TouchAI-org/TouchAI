@@ -251,6 +251,7 @@ mod tests {
                 modified_at: 1000,
                 file_count: 1,
                 unused: false,
+                shared: false,
             }],
         )
         .unwrap()

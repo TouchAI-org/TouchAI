@@ -12,6 +12,12 @@ pub struct StorageItem {
     pub modified_at: u64,
     pub file_count: usize,
     pub unused: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub shared: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -482,17 +488,19 @@ pub(super) fn file_snapshots(
                     modified_at: modified_at(entry.modified),
                     file_count: 0,
                     unused: entry.candidate && SAFE_CATEGORIES.contains(&entry.category),
+                    shared: false,
                 },
             )
         });
         item.file_count += 1;
         item.unused &= entry.candidate && SAFE_CATEGORIES.contains(&entry.category);
         item.modified_at = item.modified_at.max(modified_at(entry.modified));
+        item.shared |= entry.physical.links > 1;
         if entry
             .physical
             .identity
             .as_ref()
-            .is_none_or(|identity| seen.insert((digest, identity)))
+            .is_none_or(|identity| seen.insert((digest, identity.clone())))
         {
             item.bytes = item.bytes.saturating_add(entry.physical.allocated);
         }

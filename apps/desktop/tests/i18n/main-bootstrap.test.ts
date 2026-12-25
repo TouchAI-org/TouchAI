@@ -6,13 +6,19 @@ import {
     routeQueriesTo,
 } from '@tests/database/sqliteHarness';
 import { network } from '@tests/utils/agentWindow';
-import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
+import {
+    getTauriInvokeCalls,
+    interceptTauriInvoke,
+    mockTauriCommand,
+    type TauriInvokeCall,
+} from '@tests/utils/tauri';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type App, defineComponent, h } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { initializeApp } from '@/app/bootstrap';
+import { SETTINGS_TRANSPORT_EVENT } from '@/modules/settings';
 import { resetObservabilityForTests } from '@/platform/diagnostics';
 import router from '@/router';
 import { useSettingsStore } from '@/stores/settings';
@@ -107,6 +113,13 @@ function clickText(href: string) {
     const target = anchor.appendChild(document.createTextNode('docs'));
     document.body.append(anchor);
     return target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+function isSettingsSnapshotRequest(call: TauriInvokeCall): boolean {
+    if (call.cmd !== 'plugin:event|emit_to') return false;
+    const payload = call.payload as { event?: string; payload?: { kind?: string } } | undefined;
+    return (
+        payload?.event === SETTINGS_TRANSPORT_EVENT && payload.payload?.kind === 'snapshot-request'
+    );
 }
 
 describe('given the actual application bootstrap owns main startup', () => {
@@ -211,6 +224,40 @@ describe('given auxiliary windows use the same bootstrap as bounded clients', ()
                     .toBeGreaterThan(0);
         }
     );
+});
+
+describe('given the settings window is a bounded client', () => {
+    it('user opens settings and sees its frame before the owner snapshot arrives', async () => {
+        mockWindows('settings');
+        let waiting = false;
+        const barrier = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        interceptTauriInvoke(async (call, next) => {
+            if (isSettingsSnapshotRequest(call)) {
+                waiting = true;
+                await barrier;
+            }
+            return next();
+        });
+        const startup = initializeApp();
+        await expect.poll(() => waiting).toBe(true);
+        expect(root()?.textContent).toContain('route:/bootstrap-fixture');
+        expect(getTauriInvokeCalls('updater_check_for_updates')).toEqual([]);
+        release!();
+        await startup;
+    });
+    it('user opens settings and keeps its frame when the owner snapshot fails', async () => {
+        mockWindows('settings');
+        interceptTauriInvoke((call, next) => {
+            if (isSettingsSnapshotRequest(call))
+                throw new Error('fixture settings owner unavailable');
+            return next();
+        });
+        await expect(initializeApp()).resolves.toBeUndefined();
+        await flushPromises();
+        expect(root()?.textContent).toContain('route:/bootstrap-fixture');
+    });
 });
 
 describe('given links are handled by the actual application bootstrap', () => {

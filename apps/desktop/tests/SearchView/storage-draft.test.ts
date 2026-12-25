@@ -1,4 +1,4 @@
-import { mockTauriCommand } from '@tests/utils/tauri';
+import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type EffectScope, effectScope, ref } from 'vue';
@@ -64,60 +64,55 @@ afterEach(async () => {
 });
 
 describe('given a draft contains an app-owned attachment', () => {
-    it('user keeps draft content protected until removing its final attachment', async () => {
-        let protectedByHost = false;
-        mockTauriCommand('storage_hold', () => {
-            protectedByHost = true;
-            return 'draft-lease';
-        });
-        mockTauriCommand('storage_release', () => {
-            protectedByHost = false;
-        });
-        mockTauriCommand('storage_cleanup_selected', () => {
-            if (protectedByHost) throw new Error('storage_busy');
-            return result;
-        });
+    it('user pins draft attachment paths and keeps cache cleanup available until removing the last attachment', async () => {
+        mockTauriCommand('storage_hold', 'draft-lease');
+        mockTauriCommand('storage_release', undefined);
+        mockTauriCommand('storage_cleanup_selected', result);
         scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
+        expect(getTauriInvokeCalls('storage_hold').map((call) => call.payload)).toEqual([
+            { paths: ['/cache/file'] },
+        ]);
         await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
-        ).rejects.toThrow('storage_busy');
+            storageService.cleanupSelected({
+                unused: true,
+                categories: ['temporary'],
+                unusedScopes: { temporary: [] },
+            })
+        ).resolves.toEqual(result);
         draft.removeAttachment('draft');
         await flushPromises();
-        await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
-        ).resolves.toEqual(result);
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'draft-lease' },
+        ]);
     });
 
-    it('user keeps an unsent attachment while browsing text-only history and can recover it before discarding the draft', async () => {
-        let protectedByHost = false;
-        let fileExists = true;
-        mockTauriCommand('storage_hold', () => {
-            protectedByHost = true;
-            return 'draft-history-lease';
-        });
-        mockTauriCommand('storage_release', () => {
-            protectedByHost = false;
-        });
-        mockTauriCommand('storage_cleanup_selected', () => {
-            if (protectedByHost) throw new Error('storage_busy');
-            fileExists = false;
-            return result;
-        });
+    it('user keeps the hidden draft attachment pinned while browsing text-only history and releases it when discarding the draft', async () => {
+        mockTauriCommand('storage_hold', 'draft-history-lease');
+        mockTauriCommand('storage_release', undefined);
+        mockTauriCommand('storage_cleanup_selected', result);
         const entries = [createInputHistorySnapshot({ text: 'older text', attachments: [] })];
         const browse = ref(createSessionInputHistoryBrowseState(entries.length));
         scope = createDraftScope();
         const draft = scope.run(() =>
             useSearchAttachments({
-                hasRetainedAttachments: () =>
-                    browse.value.pointer < entries.length &&
-                    (browse.value.draftBeforeBrowse?.attachments.length ?? 0) > 0,
+                retainedAttachmentPaths: () => {
+                    if (browse.value.activeBrowseSnapshot === null) return [];
+                    return (browse.value.draftBeforeBrowse?.attachments ?? []).flatMap((item) => [
+                        item.path,
+                        item.originPath,
+                    ]);
+                },
             })
         )!;
         draft.attachments.value.push(attachment);
         await flushPromises();
+        expect(getTauriInvokeCalls('storage_hold').map((call) => call.payload)).toEqual([
+            { paths: ['/cache/file'] },
+        ]);
+
         const older = navigateSessionInputHistory({
             entries,
             currentDraft: createInputHistorySnapshot({
@@ -131,9 +126,18 @@ describe('given a draft contains an app-owned attachment', () => {
         draft.attachments.value = older.nextSnapshot.attachments;
         await flushPromises();
         expect(draft.attachments.value).toEqual([]);
+        expect(getTauriInvokeCalls('storage_hold').map((call) => call.payload)).toEqual([
+            { paths: ['/cache/file'] },
+        ]);
+        expect(getTauriInvokeCalls('storage_release')).toEqual([]);
         await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
-        ).rejects.toThrow('storage_busy');
+            storageService.cleanupSelected({
+                unused: true,
+                categories: ['temporary'],
+                unusedScopes: { temporary: [] },
+            })
+        ).resolves.toEqual(result);
+
         const newer = navigateSessionInputHistory({
             entries,
             currentDraft: older.nextSnapshot,
@@ -144,54 +148,53 @@ describe('given a draft contains an app-owned attachment', () => {
         draft.attachments.value = newer.nextSnapshot.attachments;
         await flushPromises();
         expect(draft.attachments.value[0]?.path).toBe(attachment.path);
-        expect(fileExists).toBe(true);
-        await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
-        ).rejects.toThrow('storage_busy');
+        expect(getTauriInvokeCalls('storage_hold')).toHaveLength(1);
+        expect(getTauriInvokeCalls('storage_release')).toEqual([]);
+
         draft.clearAttachments();
         await flushPromises();
-        await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
-        ).resolves.toEqual(result);
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'draft-history-lease' },
+        ]);
     });
 
-    it('user retries draft protection after temporary storage maintenance finishes', async () => {
+    it('user retries draft path protection after temporary storage maintenance finishes', async () => {
         vi.useFakeTimers();
         let attempts = 0;
-        let protectedByHost = false;
         try {
             mockTauriCommand('storage_hold', () => {
                 attempts += 1;
                 if (attempts === 1) throw new Error('storage_busy');
-                protectedByHost = true;
                 return 'retry-lease';
             });
-            mockTauriCommand('storage_release', () => {
-                protectedByHost = false;
-            });
-            mockTauriCommand('storage_cleanup_selected', () => {
-                if (protectedByHost) throw new Error('storage_busy');
-                return result;
-            });
+            mockTauriCommand('storage_release', undefined);
+            mockTauriCommand('storage_cleanup_selected', result);
             scope = createDraftScope();
             const draft = scope.run(() => useSearchAttachments())!;
             draft.attachments.value.push(attachment);
             await flushPromises();
             expect(attempts).toBe(1);
             await expect(
-                storageService.cleanupSelected({ unused: true, categories: [] })
+                storageService.cleanupSelected({
+                    unused: true,
+                    categories: ['temporary'],
+                    unusedScopes: { temporary: [] },
+                })
             ).resolves.toEqual(result);
 
             await vi.advanceTimersByTimeAsync(1500);
             await flushPromises();
             expect(attempts).toBe(2);
-            await expect(
-                storageService.cleanupSelected({ unused: true, categories: [] })
-            ).rejects.toThrow('storage_busy');
+            expect(getTauriInvokeCalls('storage_hold').map((call) => call.payload)).toEqual([
+                { paths: ['/cache/file'] },
+                { paths: ['/cache/file'] },
+            ]);
 
             draft.clearAttachments();
             await flushPromises();
-            expect(protectedByHost).toBe(false);
+            expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+                { activityId: 'retry-lease' },
+            ]);
         } finally {
             vi.useRealTimers();
         }
@@ -201,24 +204,28 @@ describe('given a draft contains an app-owned attachment', () => {
         mockTauriCommand('storage_hold', () => {
             throw new Error('storage_busy');
         });
-        mockTauriCommand('storage_cleanup_selected', () => result);
+        mockTauriCommand('storage_cleanup_selected', result);
         scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
         await flushPromises();
         await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
+            storageService.cleanupSelected({
+                unused: true,
+                categories: ['temporary'],
+                unusedScopes: { temporary: [] },
+            })
         ).resolves.toEqual(result);
         draft.clearAttachments();
         await flushPromises();
     });
 
     it('user can clean storage when releasing a draft lease fails', async () => {
-        mockTauriCommand('storage_hold', () => 'draft-lease');
+        mockTauriCommand('storage_hold', 'draft-lease');
         mockTauriCommand('storage_release', () => {
             throw new Error('storage_io_failed');
         });
-        mockTauriCommand('storage_cleanup_selected', () => result);
+        mockTauriCommand('storage_cleanup_selected', result);
         scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
@@ -226,12 +233,15 @@ describe('given a draft contains an app-owned attachment', () => {
         draft.clearAttachments();
         await flushPromises();
         await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
+            storageService.cleanupSelected({
+                unused: true,
+                categories: ['temporary'],
+                unusedScopes: { temporary: [] },
+            })
         ).resolves.toEqual(result);
     });
 
-    it('user leaves before protection resolves and the late response does not keep storage locked', async () => {
-        let protectedByHost = true;
+    it('user leaves before protection resolves and the late response releases the retired lease', async () => {
         let finish: (id: string) => void = () => {};
         mockTauriCommand(
             'storage_hold',
@@ -240,13 +250,8 @@ describe('given a draft contains an app-owned attachment', () => {
                     finish = resolve;
                 })
         );
-        mockTauriCommand('storage_release', () => {
-            protectedByHost = false;
-        });
-        mockTauriCommand('storage_cleanup_selected', () => {
-            if (protectedByHost) throw new Error('storage_busy');
-            return result;
-        });
+        mockTauriCommand('storage_release', undefined);
+        mockTauriCommand('storage_cleanup_selected', result);
         scope = createDraftScope();
         const draft = scope.run(() => useSearchAttachments())!;
         draft.attachments.value.push(attachment);
@@ -254,8 +259,15 @@ describe('given a draft contains an app-owned attachment', () => {
         scope.stop();
         finish('retired-draft-lease');
         await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'retired-draft-lease' },
+        ]);
         await expect(
-            storageService.cleanupSelected({ unused: true, categories: [] })
+            storageService.cleanupSelected({
+                unused: true,
+                categories: ['temporary'],
+                unusedScopes: { temporary: [] },
+            })
         ).resolves.toEqual(result);
     });
 });

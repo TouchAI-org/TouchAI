@@ -314,6 +314,14 @@ export function createAgentSessions(input: AgentSessionHost) {
             queue.starting?.controller.signal,
         ]);
         const { signal } = combined;
+        const storagePaths = [
+            ...new Set(
+                (options.attachments ?? []).flatMap((attachment) => [
+                    attachment.path,
+                    attachment.originPath,
+                ])
+            ),
+        ];
         let releaseStorage: (() => Promise<void>) | null = null;
         let releasePins: (() => Promise<void>) | null = null;
         let storageRunning = true;
@@ -327,7 +335,7 @@ export function createAgentSessions(input: AgentSessionHost) {
         };
         let history: Awaited<ReturnType<typeof loadHistory>>;
         try {
-            releaseStorage = (await input.storage?.acquire()) ?? null;
+            releaseStorage = (await input.storage?.acquire(storagePaths)) ?? null;
             signal.throwIfAborted();
             try {
                 await awaitAbortable(beforeStart, signal);
@@ -423,12 +431,7 @@ export function createAgentSessions(input: AgentSessionHost) {
                     storageRunning = false;
                     if (task && !disposed && input.storage) {
                         try {
-                            releasePins = await input.storage.retain(
-                                (options.attachments ?? []).flatMap((attachment) => [
-                                    attachment.path,
-                                    attachment.originPath,
-                                ])
-                            );
+                            releasePins = await input.storage.retain(storagePaths);
                         } catch (error) {
                             retained = true;
                             report(error);

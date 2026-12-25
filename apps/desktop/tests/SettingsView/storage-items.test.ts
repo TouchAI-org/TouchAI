@@ -245,7 +245,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('true');
         expect(document.querySelector('[data-testid^="storage-month-"]')).toBeNull();
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+60 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+60 KB/
+        );
         expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
     });
 
@@ -261,7 +263,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         await flushPromises();
         await click('storage-item-log-59');
         expect(control('storage-log-activity').getAttribute('aria-checked')).toBe('mixed');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+59 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+59 KB/
+        );
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
             selection: {
@@ -279,7 +283,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         await click('storage-log-activity');
         await search('Log 60');
         await click('storage-item-log-60');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+61 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+61 KB/
+        );
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
             selection: {
@@ -365,7 +371,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         );
         await search('');
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('false');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+2 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+2 KB/
+        );
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
             selection: {
@@ -401,7 +409,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         );
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('true');
         expect(document.querySelector('[data-testid="storage-item-log-60"]')).toBeNull();
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+2 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+2 KB/
+        );
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
@@ -438,7 +448,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         await flushPromises();
         expect(control('storage-item-log-0').getAttribute('aria-label')).toBe('Updated Log 0');
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('false');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+61 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+61 KB/
+        );
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
         expect(getTauriInvokeCalls('storage_cleanup_selected')).toEqual([]);
     });
@@ -486,7 +498,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('true');
         expect(document.querySelectorAll('[data-testid^="storage-item-log-"]')).toHaveLength(4);
         expect(document.querySelector('[data-testid="storage-items-more"]')).toBeNull();
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+4 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+4 KB/
+        );
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
     });
 
@@ -504,7 +518,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         });
         await search('Log 10');
         expect(control('storage-item-log-10').getAttribute('aria-checked')).toBe('true');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+3 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+3 KB/
+        );
         expect(
             document.querySelector<HTMLInputElement>('[data-testid="storage-items-search"]')?.value
         ).toBe('Log 10');
@@ -533,7 +549,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         await search('Log 10');
         await search('');
         expect(control('storage-item-log-10').getAttribute('aria-checked')).toBe('true');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+1 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+1 KB/
+        );
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
         await click('storage-cleanup-confirm');
         expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
@@ -560,7 +578,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         );
         expect(control('storage-item-log-0').getAttribute('aria-checked')).toBe('false');
         expect(control('storage-item-log-1').getAttribute('aria-checked')).toBe('true');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+59 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+59 KB/
+        );
     });
 
     it('user searches a recent file while an older range is active then sees no match and keeps the older selection', async () => {
@@ -570,7 +590,9 @@ describe('given cleanup items span ranges and multiple pages', () => {
         expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
             'No items in this range'
         );
-        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/Total\s+60 KB/);
+        expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(
+            /Expected to free\s+60 KB/
+        );
         expect(control('storage-cleanup-confirm').disabled).toBe(false);
         expect(
             document.querySelector<HTMLInputElement>('[data-testid="storage-items-search"]')?.value

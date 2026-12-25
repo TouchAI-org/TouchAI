@@ -108,6 +108,20 @@ describe('user reads the composition at a glance', () => {
         expect(legendButtons(wrapper)[0]!.text()).toContain('60 tok');
     });
 
+    it('user reads the logical display value while the ring keeps the physical share', async () => {
+        const wrapper = mountChart({
+            data: [{ key: 'shared', label: 'Shared', value: 40, displayValue: 80 }],
+            formatValue: (value: number) => `${value} KB`,
+        });
+        await flushPromises();
+
+        const row = legendButtons(wrapper)[0]!;
+        expect(row.text()).toContain('80 KB');
+        expect(row.text()).toContain('100.0%');
+        await row.trigger('mouseenter');
+        expect(centre(wrapper).text()).toContain('80 KB');
+    });
+
     it('user gets an approximate mark on values the caller says are estimated', async () => {
         const wrapper = mountChart({ estimatedKeys: ['claude'] });
         await flushPromises();

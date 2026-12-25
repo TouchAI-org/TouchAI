@@ -40,6 +40,7 @@ impl StorageRuntime {
                         .max(0) as u64,
                     file_count: 1,
                     unused: false,
+                    shared: false,
                 })
             })
             .collect()
@@ -93,6 +94,9 @@ impl StorageRuntime {
                 id,
                 parent: classification::parent(id),
                 bytes,
+                logical_bytes: bytes,
+                shared_bytes: 0,
+                unused_bytes: 0,
                 reclaimable_bytes: 0,
                 file_count: 0,
                 unused_file_count: 0,

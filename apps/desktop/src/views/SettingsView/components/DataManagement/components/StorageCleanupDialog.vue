@@ -7,6 +7,7 @@
 
     import { log } from '@/app/api/diagnostics';
     import {
+        CACHE_STORAGE_CATEGORIES,
         SAFE_STORAGE_CATEGORIES,
         type StorageCategory,
         type StorageCategoryPart,
@@ -23,32 +24,38 @@
     import type { ItemSelection } from './storageItemSelection';
     import StoragePartDetails from './StoragePartDetails.vue';
     import { cleanupPeriod, type CleanupRange, emptyRange } from './storageRange';
+    import { hasHiddenSharedStorage, storageSummaryForUi } from './storageVisibility';
 
-    const props = defineProps<{
-        open: boolean;
-        disabled: boolean;
-        busy: boolean;
-        summary: StorageSummary;
-        categories: Array<{
-            key: StorageCategory;
-            label: string;
-            value: number;
-            fileCount: number;
-        }>;
-        formatBytes: (bytes: number) => string;
-    }>();
+    const props = withDefaults(
+        defineProps<{
+            open: boolean;
+            disabled: boolean;
+            busy: boolean;
+            storageBusy?: boolean;
+            summary: StorageSummary;
+            categories: Array<{
+                key: StorageCategory;
+                label: string;
+                value: number;
+                logicalValue?: number;
+                fileCount: number;
+            }>;
+            formatBytes: (bytes: number) => string;
+        }>(),
+        { storageBusy: false }
+    );
     const emit = defineEmits<{
         close: [];
         confirm: [selection: StorageCleanupSelection];
         readingChange: [reading: boolean];
     }>();
-    const partKeys: Record<StorageCategoryPart, MessageKey> = {
+    type VisibleStoragePart = Exclude<StorageCategoryPart, 'screenshots'>;
+    const partKeys: Record<VisibleStoragePart, MessageKey> = {
         images: 'settings.storage.part.images',
         documents: 'settings.storage.part.documents',
         originals: 'settings.storage.part.originals',
         referenced: 'settings.storage.part.referenced',
         unreferenced: 'settings.storage.part.unreferenced',
-        screenshots: 'settings.storage.part.screenshots',
         temporary_files: 'settings.storage.part.temporaryFiles',
         cua_recordings: 'settings.storage.part.cuaRecordings',
         agent_desktop_recordings: 'settings.storage.part.agentDesktopRecordings',
@@ -85,7 +92,6 @@
         browser_site_data: 'settings.storage.part.siteDataDescription',
         skills: 'settings.storage.part.skillsDescription',
         referenced: 'settings.storage.part.referencedDescription',
-        screenshots: 'settings.storage.part.referencedDescription',
         usage: 'settings.storage.part.usageDescription',
         model_usage: 'settings.storage.part.usageDescription',
         search_usage: 'settings.storage.part.usageDescription',
@@ -104,7 +110,6 @@
         'originals',
         'referenced',
         'unreferenced',
-        'screenshots',
         'temporary_files',
         'cua_recordings',
         'agent_desktop_recordings',
@@ -122,7 +127,6 @@
         originals: 'settings.storage.items.consequence.originals',
         referenced: 'settings.storage.items.consequence.referenced',
         unreferenced: 'settings.storage.items.consequence.unreferenced',
-        screenshots: 'settings.storage.items.consequence.screenshots',
         temporary_files: 'settings.storage.items.consequence.temporaryFiles',
         cua_recordings: 'settings.storage.items.consequence.cuaRecordings',
         agent_desktop_recordings: 'settings.storage.items.consequence.agentDesktopRecordings',
@@ -205,13 +209,6 @@
                     category: 'browser',
                     parts: ['browser_history'],
                 },
-                {
-                    key: 'screenshots',
-                    labelKey: 'settings.storage.part.screenshots',
-                    descriptionKey: 'settings.storage.part.referencedDescription',
-                    category: 'temporary',
-                    parts: ['screenshots'],
-                },
             ],
         },
         {
@@ -274,7 +271,6 @@
                 {
                     key: 'temporary_files',
                     labelKey: 'settings.storage.part.temporaryFiles',
-                    descriptionKey: 'settings.storage.selection.descriptionTemporary',
                     category: 'temporary',
                     parts: ['temporary_files'],
                 },
@@ -360,10 +356,14 @@
     function isItemPart(part: StorageCategoryPart): part is StorageItemPart {
         return (itemParts as readonly StorageCategoryPart[]).includes(part);
     }
+    function partLabel(part: StorageCategoryPart) {
+        return t(partKeys[part as VisibleStoragePart]);
+    }
     function partConsequence(part: StorageCategoryPart) {
         return isItemPart(part) ? t(itemPartConsequenceKeys[part]) : undefined;
     }
     function setExpanded(row: CleanupRow, expanded: boolean) {
+        if (props.storageBusy) return;
         if (expanded) {
             expandedRows.value.add(row.key);
             const firstSelected = row.itemParts.find((part) =>
@@ -462,8 +462,18 @@
     const rangeFor = (part: StorageCategoryPart) => ranges.value[part] ?? emptyRange();
     const periodFor = (part: StorageCategoryPart) => cleanupPeriod(rangeFor(part), rangeNow.value);
 
+    const visibleSummary = computed(() => storageSummaryForUi(props.summary));
+    const hiddenSharedStorage = computed(() => hasHiddenSharedStorage(props.summary));
     const usage = (category: StorageCategory) =>
-        props.summary.categories.find((item) => item.id === category);
+        visibleSummary.value.categories.find((item) => item.id === category);
+    const isCacheCategory = (category: StorageCategory) =>
+        CACHE_STORAGE_CATEGORIES.includes(category);
+    const scopedUnusedCategories = computed<readonly StorageCategory[]>(() =>
+        props.storageBusy ? CACHE_STORAGE_CATEGORIES : SAFE_STORAGE_CATEGORIES
+    );
+    const scopedDatabaseFreeBytes = computed(() =>
+        props.storageBusy ? 0 : props.summary.databaseFreeBytes
+    );
     function parts(category: StorageCategory) {
         const values = usage(category)?.parts ?? [];
         const parents = new Set(values.map((part) => part.parent).filter(Boolean));
@@ -471,7 +481,28 @@
             (part) =>
                 !parents.has(part.id) &&
                 !protectedParts.has(part.id) &&
-                (part.bytes > 0 || part.fileCount > 0)
+                (part.bytes > 0 || part.fileCount > 0 || (part.logicalBytes ?? 0) > 0)
+        );
+    }
+    function partUsage(category: StorageCategory, part: StorageCategoryPart) {
+        return parts(category).find((entry) => entry.id === part);
+    }
+    function hasUnused(category: StorageCategory) {
+        const entry = usage(category);
+        if (!entry) return false;
+        return entry.unusedFileCount === undefined
+            ? (entry.unusedBytes ?? 0) > 0 || entry.reclaimableBytes > 0
+            : entry.unusedFileCount > 0;
+    }
+    function partHasUnused(part: StorageCategoryPartUsage) {
+        return part.unusedFileCount === undefined
+            ? (part.unusedBytes ?? 0) > 0 || part.reclaimableBytes > 0
+            : part.unusedFileCount > 0;
+    }
+    function partUnusedCount(part: StorageCategoryPartUsage) {
+        return (
+            part.unusedFileCount ??
+            ((part.unusedBytes ?? 0) > 0 || part.reclaimableBytes > 0 ? 1 : 0)
         );
     }
     const partSelection = (category: StorageCategory) =>
@@ -484,16 +515,29 @@
             return false;
         const items = pickedItems.value[part];
         if (items?.count === 0) return false;
-        if (items?.unused)
+        if (items?.unused) {
+            if (props.storageBusy) return items.count > 0;
             return items.count === parts(category).find((entry) => entry.id === part)?.fileCount
                 ? true
                 : 'indeterminate';
+        }
         return items && ((!items.all && !items.periods.length) || items.excluded.length > 0)
             ? 'indeterminate'
             : true;
     }
     function categoryState(category: StorageCategory): boolean | 'indeterminate' {
         if (!selected.value.includes(category)) return false;
+        if (props.storageBusy) {
+            if (unusedCategories.value.has(category)) return hasUnused(category);
+            const unusedChoices = parts(category).filter(partHasUnused);
+            if (!unusedChoices.length) return false;
+            const selectedUnused = unusedChoices.filter(
+                (part) =>
+                    partSelection(category).includes(part.id) && pickedItems.value[part.id]?.unused
+            );
+            if (!selectedUnused.length) return false;
+            return selectedUnused.length === unusedChoices.length ? true : 'indeterminate';
+        }
         if (unusedCategories.value.has(category))
             return usage(category)?.unusedFileCount === usage(category)?.fileCount
                 ? true
@@ -502,49 +546,78 @@
             ? 'indeterminate'
             : true;
     }
-    const partBytes = (part: StorageCategoryPartUsage) =>
-        pickedItems.value[part.id]?.bytes ?? part.bytes;
-    const categoryTotalBytes = (category: StorageCategory) =>
-        usage(category)?.parts?.length
-            ? parts(category).reduce((sum, part) => sum + part.bytes, 0)
-            : (usage(category)?.bytes ?? 0);
-    function categoryBytes(category: StorageCategory) {
-        if (unusedCategories.value.has(category)) return usage(category)?.reclaimableBytes ?? 0;
+    function partDisplayBytes(category: StorageCategory, part: StorageCategoryPart) {
+        const entry = partUsage(category, part);
+        if (!entry) return 0;
+        const items = pickedItems.value[part];
+        return Math.max(0, items ? items.bytes : (entry.logicalBytes ?? entry.bytes));
+    }
+    function partCleanupBytes(category: StorageCategory, part: StorageCategoryPart) {
+        const entry = partUsage(category, part);
+        if (!entry) return 0;
+        const total = entry.logicalBytes ?? entry.bytes;
+        const items = pickedItems.value[part];
+        if (!items) return total;
+        return Math.min(total, Math.max(0, items.bytes));
+    }
+    function categoryDisplayBytes(category: StorageCategory) {
+        const entry = usage(category);
+        if (!entry) return 0;
+        if (unusedCategories.value.has(category))
+            return entry.unusedBytes ?? entry.reclaimableBytes;
         const choices = parts(category);
-        return choices.length
-            ? choices
-                  .filter((part) => partSelection(category).includes(part.id))
-                  .reduce((sum, part) => sum + partBytes(part), 0)
-            : categoryTotalBytes(category);
+        if (choices.length) {
+            const chosen = selected.value.includes(category)
+                ? partSelection(category)
+                : choices.map((part) => part.id);
+            return choices
+                .filter((part) => chosen.includes(part.id))
+                .reduce((sum, part) => sum + partDisplayBytes(category, part.id), 0);
+        }
+        return entry.logicalBytes ?? entry.bytes;
+    }
+    function categoryCleanupBytes(category: StorageCategory) {
+        const entry = usage(category);
+        if (!entry) return 0;
+        if (unusedCategories.value.has(category))
+            return entry.unusedBytes ?? entry.reclaimableBytes;
+        const choices = parts(category);
+        if (choices.length) {
+            if (!selected.value.includes(category)) return 0;
+            const chosen = partSelection(category);
+            return choices
+                .filter((part) => chosen.includes(part.id))
+                .reduce((sum, part) => sum + partCleanupBytes(category, part.id), 0);
+        }
+        return selected.value.includes(category) ? (entry.logicalBytes ?? entry.bytes) : 0;
     }
     const unusedBytes = computed(() =>
-        props.summary.categories.reduce(
-            (sum, category) =>
-                sum +
-                (SAFE_STORAGE_CATEGORIES.includes(category.id) ? category.reclaimableBytes : 0),
-            props.summary.databaseFreeBytes
-        )
+        scopedUnusedCategories.value.reduce((sum, category) => {
+            const entry = usage(category);
+            return sum + (entry?.unusedBytes ?? entry?.reclaimableBytes ?? 0);
+        }, scopedDatabaseFreeBytes.value)
     );
     const hasUnusedFiles = computed(
         () =>
             unusedBytes.value > 0 ||
-            props.summary.categories.some((category) => (category.unusedFileCount ?? 0) > 0)
+            scopedUnusedCategories.value.some((category) => hasUnused(category))
     );
     const unusedState = computed<boolean | 'indeterminate'>(() => {
         const states: Array<boolean | 'indeterminate'> = [];
-        if (props.summary.databaseFreeBytes > 0) states.push(unused.value);
-        for (const category of SAFE_STORAGE_CATEGORIES) {
+        if (scopedDatabaseFreeBytes.value > 0) states.push(unused.value);
+        for (const category of scopedUnusedCategories.value) {
             const choices = parts(category);
-            if (!choices.length && (usage(category)?.unusedFileCount ?? 0) > 0)
+            if (!choices.length && hasUnused(category))
                 states.push(unusedCategories.value.has(category) || categoryState(category));
-            for (const part of choices.filter((part) => (part.unusedFileCount ?? 0) > 0)) {
+            for (const part of choices.filter(partHasUnused)) {
                 const state = partState(category, part.id);
                 const items = pickedItems.value[part.id];
+                const unusedCount = partUnusedCount(part);
                 const count =
                     state === false
                         ? 0
                         : !items || items.all
-                          ? part.unusedFileCount!
+                          ? unusedCount
                           : (items.unused?.count ?? items.unusedCount ?? 0) +
                             items.items.filter((item) => item.unused).length;
                 const covered = Math.max(
@@ -552,11 +625,7 @@
                     count - (items?.excluded.filter((item) => item.unused).length ?? 0)
                 );
                 states.push(
-                    covered === 0
-                        ? false
-                        : covered === part.unusedFileCount
-                          ? true
-                          : 'indeterminate'
+                    covered === 0 ? false : covered === unusedCount ? true : 'indeterminate'
                 );
             }
         }
@@ -566,24 +635,38 @@
               ? 'indeterminate'
               : false;
     });
-    const explicitSelection = computed(() =>
-        selected.value.some((category) =>
-            !parts(category).length
-                ? !unusedCategories.value.has(category)
-                : partSelection(category).some(
-                      (part) =>
-                          !pickedItems.value[part]?.unused ||
-                          pickedItems.value[part]!.items.length > 0
-                  )
-        )
+    const explicitSelection = computed(
+        () =>
+            !props.storageBusy &&
+            selected.value.some((category) =>
+                !parts(category).length
+                    ? !unusedCategories.value.has(category)
+                    : partSelection(category).some(
+                          (part) =>
+                              !pickedItems.value[part]?.unused ||
+                              pickedItems.value[part]!.items.length > 0
+                      )
+            )
     );
+    function categoryHasUnusedSelection(category: StorageCategory) {
+        if (!selected.value.includes(category)) return false;
+        if (unusedCategories.value.has(category)) return hasUnused(category);
+        return parts(category).some((part) => {
+            if (!partSelection(category).includes(part.id)) return false;
+            const items = pickedItems.value[part.id];
+            return !!items?.unused && items.count > 0;
+        });
+    }
     const availableKeys = computed(
         () =>
             new Set(
                 props.categories
                     .filter(
                         (category) =>
-                            (category.fileCount > 0 || category.value > 0) &&
+                            (!props.storageBusy || isCacheCategory(category.key)) &&
+                            (category.fileCount > 0 ||
+                                category.value > 0 ||
+                                (category.logicalValue ?? 0) > 0) &&
                             (!usage(category.key)?.parts?.length || parts(category.key).length > 0)
                     )
                     .map((category) => category.key)
@@ -608,7 +691,11 @@
         }
         if (!spec.categoryFallback || available.size) return null;
         const category = usage(spec.category);
-        if (!category || (category.bytes <= 0 && category.fileCount <= 0)) return null;
+        if (
+            !category ||
+            (category.bytes <= 0 && category.fileCount <= 0 && (category.logicalBytes ?? 0) <= 0)
+        )
+            return null;
         return { ...spec, parts: [], itemParts: [] };
     }
     const groups = computed(() =>
@@ -623,24 +710,257 @@
             .filter((group) => group.rows.length)
     );
     const allState = computed<boolean | 'indeterminate'>(() => {
+        if (props.storageBusy) return false;
         const available = [...availableKeys.value];
         if (!available.length) return false;
         const states = available.map((category) => categoryState(category));
         if (states.every((state) => state === false)) return false;
         return states.every((state) => state === true) ? true : 'indeterminate';
     });
+    function partFullySelected(category: StorageCategory, part: StorageCategoryPart) {
+        const items = pickedItems.value[part];
+        if (!items) return true;
+        const entry = partUsage(category, part);
+        if (items.unused) {
+            return (
+                !items.all &&
+                items.items.length === 0 &&
+                items.excluded.length === 0 &&
+                items.periods.length === 0 &&
+                !!entry &&
+                entry.fileCount > 0 &&
+                entry.unusedFileCount === entry.fileCount &&
+                partUnusedCount(entry) === entry.fileCount
+            );
+        }
+        return (
+            items.all &&
+            items.items.length === 0 &&
+            items.excluded.length === 0 &&
+            items.periods.length === 0
+        );
+    }
+    function categoryFullySelected(category: StorageCategory) {
+        if (!selected.value.includes(category)) return false;
+        if (unusedCategories.value.has(category)) {
+            const entry = usage(category);
+            return !!entry && entry.fileCount > 0 && entry.unusedFileCount === entry.fileCount;
+        }
+        const choices = parts(category);
+        if (!choices.length) return true;
+        const chosen = partSelection(category);
+        return choices.every(
+            (part) => chosen.includes(part.id) && partFullySelected(category, part.id)
+        );
+    }
+    const allSelectableFilesSelected = computed(() => {
+        const keys = [...availableKeys.value].filter((category) => category !== 'database');
+        return keys.length > 0 && keys.every((category) => categoryFullySelected(category));
+    });
+    const allUnusedFilesSelected = computed(() => {
+        if (!hasUnusedFiles.value) return false;
+        for (const category of scopedUnusedCategories.value) {
+            if (!hasUnused(category)) continue;
+            const choices = parts(category).filter(partHasUnused);
+            if (!choices.length) {
+                if (!selected.value.includes(category)) return false;
+                continue;
+            }
+            if (!selected.value.includes(category)) return false;
+            const chosen = partSelection(category);
+            for (const part of choices) {
+                if (!chosen.includes(part.id)) return false;
+                const items = pickedItems.value[part.id];
+                const fullySelected =
+                    !items ||
+                    (items.all &&
+                        items.items.length === 0 &&
+                        items.excluded.length === 0 &&
+                        items.periods.length === 0);
+                const untouchedUnused =
+                    !!items?.unused &&
+                    !items.all &&
+                    items.items.length === 0 &&
+                    items.excluded.length === 0 &&
+                    items.periods.length === 0 &&
+                    items.count === partUnusedCount(part);
+                if (!fullySelected && !untouchedUnused) return false;
+            }
+        }
+        return true;
+    });
+    function allSharedLinksSelected(category: StorageCategory) {
+        return (
+            allSelectableFilesSelected.value &&
+            !(hiddenSharedStorage.value && category === 'attachments')
+        );
+    }
+    function allUnusedSharedLinksSelected(category: StorageCategory) {
+        return (
+            allUnusedFilesSelected.value &&
+            !(hiddenSharedStorage.value && category === 'attachments')
+        );
+    }
+    function categoryPhysicalBytes(category: StorageCategory) {
+        const entry = usage(category);
+        if (!entry) return 0;
+        if (usage(category)?.parts?.length) {
+            return parts(category).reduce((sum, part) => sum + part.bytes, 0);
+        }
+        return entry.bytes;
+    }
     const allBytes = computed(() =>
-        [...availableKeys.value].reduce((sum, category) => sum + categoryTotalBytes(category), 0)
+        [...availableKeys.value].reduce((sum, category) => sum + categoryPhysicalBytes(category), 0)
     );
-    const restart = computed(() => selected.value.includes('assets'));
-    const estimate = computed(() =>
-        selected.value.reduce(
-            (sum, category) => sum + categoryBytes(category),
-            unused.value && !selected.value.includes('database')
-                ? props.summary.databaseFreeBytes
-                : 0
-        )
-    );
+    const restart = computed(() => !props.storageBusy && selected.value.includes('assets'));
+    function partReferenceOnly(entry?: StorageCategoryPartUsage) {
+        return !!entry && entry.bytes === 0 && (entry.sharedBytes ?? 0) > 0;
+    }
+    function categoryReferenceOnly(category: StorageCategory) {
+        const entry = usage(category);
+        return !!entry && entry.bytes === 0 && (entry.sharedBytes ?? 0) > 0;
+    }
+    function partSelectedBytes(category: StorageCategory, part: StorageCategoryPart) {
+        const entry = partUsage(category, part);
+        if (!entry || partReferenceOnly(entry)) return 0;
+        return Math.min(entry.bytes, partCleanupBytes(category, part));
+    }
+    function categorySelectedBytes(category: StorageCategory) {
+        const entry = usage(category);
+        if (!entry || categoryReferenceOnly(category)) return 0;
+        return Math.min(entry.bytes, categoryCleanupBytes(category));
+    }
+    interface ReleaseEstimate {
+        bytes: number;
+        known: boolean;
+        referenceOnly: boolean;
+    }
+    function partReleaseEstimate(
+        category: StorageCategory,
+        part: StorageCategoryPart
+    ): ReleaseEstimate {
+        const entry = partUsage(category, part);
+        if (!entry) return { bytes: 0, known: true, referenceOnly: false };
+        const items = pickedItems.value[part];
+        const referenceOnly = partReferenceOnly(entry);
+        if ((entry.sharedBytes ?? 0) === 0) {
+            return {
+                bytes: partCleanupBytes(category, part),
+                known: true,
+                referenceOnly: false,
+            };
+        }
+        if (referenceOnly) return { bytes: 0, known: true, referenceOnly: true };
+        if (items?.unused) {
+            const untouched =
+                !items.all &&
+                items.items.length === 0 &&
+                items.excluded.length === 0 &&
+                items.periods.length === 0 &&
+                items.count === partUnusedCount(entry);
+            if (!untouched) {
+                return { bytes: partCleanupBytes(category, part), known: false, referenceOnly };
+            }
+            if (entry.reclaimableBytes === 0) {
+                return { bytes: 0, known: true, referenceOnly };
+            }
+            return {
+                bytes: allUnusedSharedLinksSelected(category) ? entry.reclaimableBytes : 0,
+                known: allUnusedSharedLinksSelected(category),
+                referenceOnly: false,
+            };
+        }
+        if (partFullySelected(category, part) && allSharedLinksSelected(category)) {
+            return { bytes: entry.bytes, known: true, referenceOnly: false };
+        }
+        return { bytes: entry.bytes, known: false, referenceOnly: false };
+    }
+    function categoryReleaseEstimate(category: StorageCategory): ReleaseEstimate {
+        const entry = usage(category);
+        if (!entry) return { bytes: 0, known: true, referenceOnly: false };
+        if (categoryReferenceOnly(category)) {
+            return { bytes: 0, known: true, referenceOnly: true };
+        }
+        if (unusedCategories.value.has(category)) {
+            if ((entry.sharedBytes ?? 0) === 0) {
+                return { bytes: entry.reclaimableBytes, known: true, referenceOnly: false };
+            }
+            if (entry.reclaimableBytes === 0) {
+                return { bytes: 0, known: true, referenceOnly: false };
+            }
+            return {
+                bytes: allUnusedSharedLinksSelected(category) ? entry.reclaimableBytes : 0,
+                known: allUnusedSharedLinksSelected(category),
+                referenceOnly: false,
+            };
+        }
+        if ((entry.sharedBytes ?? 0) === 0) {
+            return { bytes: entry.bytes, known: true, referenceOnly: false };
+        }
+        if (allSharedLinksSelected(category)) {
+            return { bytes: entry.bytes, known: true, referenceOnly: false };
+        }
+        return { bytes: entry.bytes, known: false, referenceOnly: false };
+    }
+    const hasSelection = computed(() => {
+        if (props.storageBusy) {
+            return selected.value.some(
+                (category) => isCacheCategory(category) && categoryHasUnusedSelection(category)
+            );
+        }
+        return (
+            (unused.value && props.summary.databaseFreeBytes > 0) ||
+            selected.value.some(
+                (category) =>
+                    !parts(category).length ||
+                    partSelection(category).some(
+                        (part) => !pickedItems.value[part] || pickedItems.value[part]!.count > 0
+                    )
+            )
+        );
+    });
+    const selectionRelease = computed<ReleaseEstimate & { selectedBytes: number }>(() => {
+        let bytes = 0;
+        let known = true;
+        let referenceOnly = true;
+        let estimated = 0;
+        let selectedBytes = 0;
+        for (const category of selected.value) {
+            if (props.storageBusy && !isCacheCategory(category)) continue;
+            const choices = parts(category);
+            if (!choices.length || unusedCategories.value.has(category)) {
+                const estimate = categoryReleaseEstimate(category);
+                bytes += estimate.bytes;
+                if (!estimate.known) known = false;
+                if (!estimate.referenceOnly) referenceOnly = false;
+                selectedBytes += categorySelectedBytes(category);
+                estimated++;
+                continue;
+            }
+            const chosen = partSelection(category);
+            for (const part of chosen) {
+                if (!partUsage(category, part) || pickedItems.value[part]?.count === 0) continue;
+                const estimate = partReleaseEstimate(category, part);
+                bytes += estimate.bytes;
+                if (!estimate.known) known = false;
+                if (!estimate.referenceOnly) referenceOnly = false;
+                selectedBytes += partSelectedBytes(category, part);
+                estimated++;
+            }
+        }
+        let databaseFree = 0;
+        if (unused.value && !selected.value.includes('database') && !props.storageBusy) {
+            databaseFree = scopedDatabaseFreeBytes.value;
+        }
+        if (!hasSelection.value || (estimated === 0 && databaseFree === 0)) {
+            return { bytes: 0, known: true, referenceOnly: false, selectedBytes: 0 };
+        }
+        if (databaseFree > 0) {
+            bytes += databaseFree;
+            referenceOnly = false;
+        }
+        return { bytes, known, referenceOnly: referenceOnly && estimated > 0, selectedBytes };
+    });
     const onlyUnusedPart = (part: StorageCategoryPart) => {
         const items = pickedItems.value[part];
         return !!items?.unused && !items.items.some((item) => !item.unused);
@@ -658,11 +978,8 @@
         return states.every((state) => state === true) ? true : 'indeterminate';
     }
     function rowBytes(row: CleanupRow) {
-        if (!row.parts.length) return categoryBytes(row.category);
-        return row.parts.reduce((sum, part) => {
-            const usage = parts(row.category).find((entry) => entry.id === part);
-            return sum + (usage ? partBytes(usage) : 0);
-        }, 0);
+        if (!row.parts.length) return categoryDisplayBytes(row.category);
+        return row.parts.reduce((sum, part) => sum + partDisplayBytes(row.category, part), 0);
     }
     function rowDescription(row: CleanupRow) {
         if (rowState(row) === false) return undefined;
@@ -682,6 +999,28 @@
     }
     function isExpandableRow(row: CleanupRow) {
         return row.itemParts.length > 0 || row.parts.length > 1;
+    }
+    function rowDisabled(row: CleanupRow) {
+        if (props.disabled) return true;
+        if (!props.storageBusy) return false;
+        if (!isCacheCategory(row.category)) return true;
+        if (!row.parts.length) return !hasUnused(row.category);
+        return !row.parts.some((part) => {
+            const entry = partUsage(row.category, part);
+            return !!entry && partHasUnused(entry);
+        });
+    }
+    function rowReferenceOnly(row: CleanupRow) {
+        if (!row.parts.length) return categoryReferenceOnly(row.category);
+        return row.parts.every((part) => partReferenceOnly(partUsage(row.category, part)));
+    }
+    function rowReferenceBadge(row: CleanupRow) {
+        return rowReferenceOnly(row) ? t('settings.storage.referenceOnly') : undefined;
+    }
+    function partReferenceBadge(category: StorageCategory, part: StorageCategoryPart) {
+        return partReferenceOnly(partUsage(category, part))
+            ? t('settings.storage.referenceOnly')
+            : undefined;
     }
     function rowTestId(row: CleanupRow) {
         if (!row.parts.length) return `storage-choice-${row.category}`;
@@ -703,7 +1042,7 @@
         setChildExpanded(row, part, !childExpanded(row, part));
     }
     function parentDetailParts(row: CleanupRow) {
-        if (!expandedRows.value.has(row.key)) return [];
+        if (props.storageBusy || !expandedRows.value.has(row.key)) return [];
         if (row.parts.length !== 1 || row.itemParts.length !== 1) return [];
         return row.itemParts;
     }
@@ -712,8 +1051,9 @@
         part: StorageCategoryPart,
         checked: boolean | 'indeterminate'
     ) {
+        if (rowDisabled(row)) return;
         selectPart(row.category, part, checked);
-        if (checked === true) setChildExpanded(row, part, true);
+        if (checked === true && !props.storageBusy) setChildExpanded(row, part, true);
     }
     function rowConsequence(row: CleanupRow, part?: StorageCategoryPart) {
         return row.consequenceKey
@@ -723,25 +1063,15 @@
               : undefined;
     }
     function partSize(category: StorageCategory, part: StorageCategoryPart) {
-        const entry = parts(category).find((usage) => usage.id === part);
-        return entry ? props.formatBytes(partBytes(entry)) : '';
+        return partUsage(category, part) ? props.formatBytes(partDisplayBytes(category, part)) : '';
     }
-    const blocked = computed(() =>
-        selected.value.some((category) =>
-            partSelection(category).some(
-                (part) => rangeStatus.value[part] || periodFor(part) === null
-            )
-        )
-    );
-    const hasSelection = computed(
+    const blocked = computed(
         () =>
-            (unused.value && props.summary.databaseFreeBytes > 0) ||
-            selected.value.some(
-                (category) =>
-                    !parts(category).length ||
-                    partSelection(category).some(
-                        (part) => !pickedItems.value[part] || pickedItems.value[part]!.count > 0
-                    )
+            !props.storageBusy &&
+            selected.value.some((category) =>
+                partSelection(category).some(
+                    (part) => rangeStatus.value[part] || periodFor(part) === null
+                )
             )
     );
     const cannotConfirm = computed(
@@ -758,6 +1088,24 @@
         delete rangeStatus.value[part];
     }
 
+    function resetSelection() {
+        unused.value = false;
+        unusedCategories.value.clear();
+        selected.value = [];
+        selectedParts.value = {};
+        pickedItems.value = {};
+        expandedRows.value.clear();
+        expandedChildParts.value.clear();
+        blockedDetails.value.clear();
+        ranges.value = {};
+        rangeOptions.value = {};
+        listingGeneration++;
+        rangeStatus.value = {};
+        for (const part of revisions.keys()) invalidate(part);
+        rangeNow.value = Date.now();
+        selectUnused(true);
+    }
+
     watch(
         () => props.open,
         (open) => {
@@ -766,26 +1114,64 @@
                 clearListings();
                 return;
             }
-            unused.value = false;
-            unusedCategories.value.clear();
-            selected.value = [];
-            selectedParts.value = {};
-            pickedItems.value = {};
-            expandedRows.value.clear();
-            expandedChildParts.value.clear();
-            blockedDetails.value.clear();
-            ranges.value = {};
-            rangeOptions.value = {};
-            listingGeneration++;
-            rangeStatus.value = {};
-            for (const part of revisions.keys()) invalidate(part);
-            rangeNow.value = Date.now();
-            selectUnused(true);
+            resetSelection();
         },
         { immediate: true }
     );
 
+    watch(
+        () => props.storageBusy,
+        () => {
+            if (!props.open) return;
+            clearListings();
+            resetSelection();
+        }
+    );
+
+    function unusedSelection(part: StorageCategoryPartUsage): ItemSelection {
+        const bytes = part.unusedBytes ?? part.reclaimableBytes;
+        const count = partUnusedCount(part);
+        return {
+            all: false,
+            unused: { count, bytes },
+            items: [],
+            excluded: [],
+            periods: [],
+            bytes,
+            count,
+        };
+    }
+    function clearCategory(category: StorageCategory) {
+        unusedCategories.value.delete(category);
+        selected.value = selected.value.filter((key) => key !== category);
+        delete selectedParts.value[category];
+        for (const part of parts(category)) {
+            delete pickedItems.value[part.id];
+            invalidate(part.id);
+        }
+    }
+    function selectUnusedCategory(category: StorageCategory, checked: boolean | 'indeterminate') {
+        clearCategory(category);
+        if (checked !== true || !hasUnused(category)) return;
+        const choices = parts(category).filter(partHasUnused);
+        if (choices.length) {
+            selected.value.push(category);
+            selectedParts.value[category] = choices.map((part) => part.id);
+            for (const part of choices) {
+                ranges.value[part.id] = emptyRange();
+                pickedItems.value[part.id] = unusedSelection(part);
+            }
+        } else if (!parts(category).length) {
+            selected.value.push(category);
+            unusedCategories.value.add(category);
+        }
+    }
     function selectCategory(category: StorageCategory, checked: boolean | 'indeterminate') {
+        if (props.storageBusy) {
+            if (!isCacheCategory(category)) return;
+            selectUnusedCategory(category, checked);
+            return;
+        }
         unusedCategories.value.delete(category);
         selected.value = selected.value.filter((key) => key !== category);
         selectedParts.value[category] =
@@ -807,6 +1193,35 @@
         targets: StorageCategoryPart[],
         checked: boolean | 'indeterminate'
     ) {
+        if (props.storageBusy) {
+            if (!isCacheCategory(category)) return;
+            const previous =
+                selected.value.includes(category) && !unusedCategories.value.has(category)
+                    ? partSelection(category)
+                    : [];
+            const next = new Set(previous);
+            for (const part of targets) {
+                const entry = partUsage(category, part);
+                if (!entry || !partHasUnused(entry)) continue;
+                if (checked === true) {
+                    next.add(part);
+                    ranges.value[part] = emptyRange();
+                    pickedItems.value[part] = unusedSelection(entry);
+                } else {
+                    next.delete(part);
+                    blockedDetails.value.delete(part);
+                    delete pickedItems.value[part];
+                }
+                invalidate(part);
+            }
+            unusedCategories.value.delete(category);
+            selected.value = selected.value.filter((key) => key !== category);
+            if (next.size) {
+                selected.value.push(category);
+                selectedParts.value[category] = [...next];
+            } else delete selectedParts.value[category];
+            return;
+        }
         const previousRanges = new Map(targets.map((part) => [part, rangeFor(part)]));
         const previous = selected.value.includes(category) ? partSelection(category) : [];
         const next = new Set(previous);
@@ -842,50 +1257,48 @@
         selectParts(category, [part], checked);
     }
     function selectRow(row: CleanupRow, checked: boolean | 'indeterminate') {
+        if (rowDisabled(row)) return;
         if (!row.parts.length) selectCategory(row.category, checked);
         else selectParts(row.category, row.parts, checked);
-        setExpanded(row, checked === true);
+        if (!props.storageBusy) setExpanded(row, checked === true);
     }
     function selectAll(checked: boolean | 'indeterminate') {
+        if (props.storageBusy) return;
         unused.value = checked === true && hasUnusedFiles.value;
         for (const category of availableKeys.value) selectCategory(category, checked);
     }
     function selectUnused(checked: boolean | 'indeterminate') {
         unused.value = checked === true && hasUnusedFiles.value;
-        for (const category of SAFE_STORAGE_CATEGORIES) {
-            selectCategory(category, false);
-            if (checked !== true) continue;
-            const choices = parts(category).filter((part) => (part.unusedFileCount ?? 0) > 0);
+        if (props.storageBusy) {
+            for (const category of [...selected.value]) clearCategory(category);
+        }
+        for (const category of scopedUnusedCategories.value) {
+            clearCategory(category);
+            if (checked !== true || !hasUnused(category)) continue;
+            const choices = parts(category).filter(partHasUnused);
             if (choices.length) {
                 selected.value.push(category);
                 selectedParts.value[category] = choices.map((part) => part.id);
                 for (const part of choices) {
                     ranges.value[part.id] = emptyRange();
-                    pickedItems.value[part.id] = {
-                        all: false,
-                        unused: { count: part.unusedFileCount!, bytes: part.reclaimableBytes },
-                        items: [],
-                        excluded: [],
-                        periods: [],
-                        bytes: part.reclaimableBytes,
-                        count: part.unusedFileCount!,
-                    };
+                    pickedItems.value[part.id] = unusedSelection(part);
                 }
-            } else if (!parts(category).length && (usage(category)?.unusedFileCount ?? 0) > 0) {
+            } else if (!parts(category).length) {
                 selected.value.push(category);
                 unusedCategories.value.add(category);
             }
         }
     }
     function initialItems(category: StorageCategory, part: StorageCategoryPart): ItemSelection {
+        const entry = partUsage(category, part);
         return (
             pickedItems.value[part] ?? {
                 all: selected.value.includes(category) && partSelection(category).includes(part),
                 items: [],
                 excluded: [],
                 periods: [],
-                bytes: parts(category).find((entry) => entry.id === part)?.bytes ?? 0,
-                count: parts(category).find((entry) => entry.id === part)?.fileCount ?? 0,
+                bytes: entry?.logicalBytes ?? entry?.bytes ?? 0,
+                count: entry?.fileCount ?? 0,
             }
         );
     }
@@ -894,6 +1307,7 @@
         part: StorageCategoryPart,
         selection: ItemSelection
     ) {
+        if (props.storageBusy) return;
         if (selection.count === 0) {
             selectPart(category, part, false);
             delete pickedItems.value[part];
@@ -914,6 +1328,7 @@
     ) {
         if (
             props.disabled ||
+            props.storageBusy ||
             !selected.value.includes(category) ||
             !partSelection(category).includes(part)
         )
@@ -953,6 +1368,28 @@
     });
     function submit() {
         if (cannotConfirm.value) return;
+        if (props.storageBusy) {
+            const categories = selected.value.filter(
+                (category) => isCacheCategory(category) && categoryHasUnusedSelection(category)
+            );
+            if (!categories.length) return;
+            const unusedScopes: NonNullable<StorageCleanupSelection['unusedScopes']> = {};
+            for (const category of categories) {
+                if (unusedCategories.value.has(category)) {
+                    unusedScopes[category] = [];
+                    continue;
+                }
+                unusedScopes[category] = parts(category)
+                    .filter(
+                        (part) =>
+                            partSelection(category).includes(part.id) &&
+                            pickedItems.value[part.id]?.unused
+                    )
+                    .map((part) => part.id);
+            }
+            emit('confirm', { unused: true, categories, unusedScopes });
+            return;
+        }
         const selection: StorageCleanupSelection = {
             unused: unused.value && props.summary.databaseFreeBytes > 0,
             categories: selected.value.filter(
@@ -1003,11 +1440,15 @@
                 ? t('settings.storage.cleaning')
                 : restart
                   ? t('settings.storage.selection.deleteAndRestart')
-                  : explicitSelection
-                    ? t('settings.storage.selection.deleteSelected')
-                    : t('settings.storage.cleanup')
+                  : selectionRelease.referenceOnly
+                    ? t('settings.storage.cleanup')
+                    : explicitSelection
+                      ? t('settings.storage.selection.deleteSelected')
+                      : t('settings.storage.cleanup')
         "
-        :confirm-variant="explicitSelection ? 'danger' : 'strong'"
+        :confirm-variant="
+            explicitSelection && !selectionRelease.referenceOnly ? 'danger' : 'strong'
+        "
         :confirm-disabled="cannotConfirm"
         :cancel-disabled="busy"
         confirm-test-id="storage-cleanup-confirm"
@@ -1019,11 +1460,23 @@
             <span v-if="blocked">{{ t('settings.storage.scanning') }}</span>
             <span v-else class="inline-flex items-baseline gap-1.5">
                 <span class="text-caption text-muted-foreground">
-                    {{ t('settings.storage.selection.selected') }}
+                    {{
+                        t(
+                            selectionRelease.known
+                                ? 'settings.storage.selection.release'
+                                : 'settings.storage.selection.selected'
+                        )
+                    }}
                 </span>
                 {{ ' ' }}
                 <span class="text-reading leading-5 font-semibold text-text-heading tabular-nums">
-                    {{ formatBytes(estimate) }}
+                    {{
+                        formatBytes(
+                            selectionRelease.known
+                                ? selectionRelease.bytes
+                                : selectionRelease.selectedBytes
+                        )
+                    }}
                 </span>
             </span>
         </template>
@@ -1044,7 +1497,7 @@
                 :label="t('settings.storage.items.all')"
                 :trailing="formatBytes(allBytes)"
                 :checked="allState"
-                :disabled="disabled"
+                :disabled="disabled || storageBusy"
                 test-id="storage-choice-all"
                 @update:checked="selectAll"
             />
@@ -1066,14 +1519,15 @@
             <div class="settings-row-group divide-y divide-border-subtle">
                 <div v-for="row in group.rows" :key="row.key">
                     <CheckboxNavigationRow
-                        v-if="row.itemParts.length || row.parts.length > 1"
+                        v-if="!storageBusy && (row.itemParts.length || row.parts.length > 1)"
                         :expanded="expandedRows.has(row.key)"
                         :test-id="rowTestId(row)"
                         :label="t(row.labelKey)"
                         :description="rowDescription(row)"
                         :trailing="formatBytes(rowBytes(row))"
+                        :badge="rowReferenceBadge(row)"
                         :checked="rowState(row)"
-                        :disabled="disabled"
+                        :disabled="rowDisabled(row)"
                         @update:checked="selectRow(row, $event)"
                         @navigate="setExpanded(row, !expandedRows.has(row.key))"
                     />
@@ -1083,12 +1537,13 @@
                         :label="t(row.labelKey)"
                         :description="rowDescription(row)"
                         :trailing="formatBytes(rowBytes(row))"
+                        :badge="rowReferenceBadge(row)"
                         :checked="rowState(row)"
-                        :disabled="disabled"
+                        :disabled="rowDisabled(row)"
                         @update:checked="selectRow(row, $event)"
                     />
                     <div
-                        v-if="row.parts.length > 1 && expandedRows.has(row.key)"
+                        v-if="!storageBusy && row.parts.length > 1 && expandedRows.has(row.key)"
                         class="space-y-1 py-1"
                     >
                         <div v-for="part in row.parts" :key="part">
@@ -1097,10 +1552,11 @@
                                 nested
                                 :expanded="childExpanded(row, part)"
                                 :test-id="partTestId(row.category, part)"
-                                :label="t(partKeys[part])"
+                                :label="partLabel(part)"
                                 :trailing="partSize(row.category, part)"
+                                :badge="partReferenceBadge(row.category, part)"
                                 :checked="partState(row.category, part)"
-                                :disabled="disabled"
+                                :disabled="rowDisabled(row)"
                                 @update:checked="selectChildPart(row, part, $event)"
                                 @navigate="toggleChild(row, part)"
                             />
@@ -1108,18 +1564,23 @@
                                 v-else
                                 :depth="1"
                                 :test-id="`storage-row-part-${part}`"
-                                :label="t(partKeys[part])"
+                                :label="partLabel(part)"
                                 :trailing="partSize(row.category, part)"
+                                :badge="partReferenceBadge(row.category, part)"
                                 :checked="partState(row.category, part)"
-                                :disabled="disabled"
+                                :disabled="rowDisabled(row)"
                                 @update:checked="selectPart(row.category, part, $event)"
                             />
                             <StoragePartDetails
-                                v-if="row.itemParts.includes(part) && childExpanded(row, part)"
+                                v-if="
+                                    !storageBusy &&
+                                    row.itemParts.includes(part) &&
+                                    childExpanded(row, part)
+                                "
                                 :key="`${row.key}-${part}`"
                                 :category="row.category"
                                 :part="part"
-                                :part-label="t(partKeys[part])"
+                                :part-label="partLabel(part)"
                                 :selected="
                                     selected.includes(row.category) &&
                                     partSelection(row.category).includes(part)
@@ -1146,7 +1607,7 @@
                         <StoragePartDetails
                             :category="row.category"
                             :part="part"
-                            :part-label="t(partKeys[part])"
+                            :part-label="partLabel(part)"
                             :selected="
                                 selected.includes(row.category) &&
                                 partSelection(row.category).includes(part)

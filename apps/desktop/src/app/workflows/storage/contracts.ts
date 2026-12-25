@@ -20,7 +20,7 @@ export interface StorageApi {
     listItems(query: StorageItemsQuery): Promise<StorageItemsPage>;
     clearItems(): Promise<void>;
     cleanupSelected(selection: StorageCleanupSelection): Promise<StorageCleanupResult>;
-    acquireActivity(): Promise<() => Promise<void>>;
+    acquireActivity(paths?: string[]): Promise<() => Promise<void>>;
     chooseDestination(): Promise<string | string[] | null>;
     relaunch(): Promise<void>;
 }

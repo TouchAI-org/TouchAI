@@ -64,8 +64,8 @@ export const storage = {
     clearHistory(kind: StorageHistoryKind): Promise<void> {
         return invoke('storage_clear_history', { kind });
     },
-    hold(): Promise<string> {
-        return invoke('storage_hold');
+    hold(paths?: string[]): Promise<string> {
+        return paths === undefined ? invoke('storage_hold') : invoke('storage_hold', { paths });
     },
     pinPaths(paths: string[]): Promise<string> {
         return invoke('storage_pin_paths', { paths });

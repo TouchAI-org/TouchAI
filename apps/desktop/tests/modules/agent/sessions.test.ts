@@ -216,13 +216,15 @@ describe('given a Desktop session facade observes the real Core task owner', () 
         expect(cleared).toBe(true);
     });
 
-    it('user cannot clean storage during task writes and retains input files until the completed view is released', async () => {
+    it('user scopes task storage activity to input paths and retains those files until the completed view is released', async () => {
         let active = 0;
         const pins = new Set<string>();
+        const acquiredPaths: string[][] = [];
         const { sessions, saveBarrier } = fixture({
             storage: {
-                async acquire() {
+                async acquire(paths) {
                     active++;
+                    acquiredPaths.push([...(paths ?? [])]);
                     return async () => {
                         active--;
                     };
@@ -254,6 +256,7 @@ describe('given a Desktop session facade observes the real Core task owner', () 
         saveBarrier.resolve();
         await started.completion;
         expect(protectedDuringWrite).toBe(1);
+        expect(acquiredPaths).toEqual([['/cache/photo.png', '/external/photo.png']]);
         expect(active).toBe(0);
         expect([...pins]).toEqual(['/cache/photo.png', '/external/photo.png']);
         await sessions.dispose();
