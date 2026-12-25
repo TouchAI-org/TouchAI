@@ -941,7 +941,7 @@
             class="settings-scrollbar settings-scroll-fade min-w-0 flex-1 overflow-y-auto"
             :style="scrollFadeStyle"
         >
-            <LoadingState v-if="loading" fill="min" />
+            <LoadingState v-if="loading" variant="brand" fill="min" />
 
             <div v-else-if="error" class="flex h-full items-center justify-center">
                 <div class="settings-card text-text-secondary">

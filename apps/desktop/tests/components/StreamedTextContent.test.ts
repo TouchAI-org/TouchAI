@@ -3,10 +3,68 @@ import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
 });
 
 describe('user reads text as it arrives', () => {
+    it('user given settled text, when more text arrives, then only the appended text starts revealing', async () => {
+        const wrapper = mount(StreamedTextContent, {
+            props: { text: 'answer 👩‍💻', animate: false },
+        });
+        try {
+            await wrapper.setProps({ text: 'answer 👩‍💻 continues', animate: true });
+            expect(wrapper.text()).toBe('answer 👩‍💻 continues');
+            expect(
+                wrapper
+                    .findAll('.touchai-stream-blur-unit')
+                    .map((unit) => unit.element.textContent)
+                    .join('')
+            ).toBe(' continues');
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given overlapping reveals, when the earlier reveal finishes, then keeps the later reveal running', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+        vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
+        const wrapper = mount(StreamedTextContent, { props: { text: '甲乙', animate: true } });
+        try {
+            await vi.advanceTimersByTimeAsync(100);
+            await wrapper.setProps({ text: '甲乙丙丁' });
+            const laterReveal = wrapper
+                .findAll('.touchai-stream-blur-unit')
+                .find((unit) => unit.text().includes('丙丁'))!.element;
+
+            await vi.advanceTimersByTimeAsync(51);
+
+            expect(wrapper.text()).toBe('甲乙丙丁');
+            // Replacing this node would restart its in-flight CSS animation.
+            expect(
+                wrapper
+                    .findAll('.touchai-stream-blur-unit')
+                    .find((unit) => unit.text().includes('丙丁'))!.element
+            ).toBe(laterReveal);
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given a split grapheme, when its continuation arrives, then sees the joined character intact', async () => {
+        const wrapper = mount(StreamedTextContent, {
+            props: { text: '👩', animate: false, keepWordsTogether: false },
+        });
+        try {
+            await wrapper.setProps({ text: '👩‍💻 works', animate: true });
+            expect(wrapper.text()).toBe('👩‍💻 works');
+            expect(wrapper.get('.touchai-stream-blur-unit').element.textContent).toBe('👩‍💻 works');
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
     it('user given a large Chinese burst, when it is rendered, then sees the complete text', async () => {
         const text = '中文流式回答'.repeat(200);
         const wrapper = mount(StreamedTextContent, {

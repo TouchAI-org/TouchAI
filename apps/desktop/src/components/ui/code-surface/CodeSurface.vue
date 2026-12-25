@@ -81,10 +81,7 @@
         () => props.streaming,
         { showExistingText: true }
     );
-    const textForDisplay = computed(() =>
-        streamedText.active.value ? streamedText.text.value : props.text
-    );
-    watch(textForDisplay, () => emit('content-growth'), { flush: 'post' });
+    watch(streamedText.text, () => emit('content-growth'), { flush: 'post' });
 
     const resolvedClass = computed(() =>
         cn(
@@ -104,7 +101,7 @@
 
 <template>
     <pre ref="element" data-slot="code-surface" :class="resolvedClass"><StreamedTextContent
-        :text="textForDisplay"
+        :text="streamedText.text.value"
         :animate="streamedText.active.value"
         :keep-words-together="props.keepWordsTogether"
     /></pre>

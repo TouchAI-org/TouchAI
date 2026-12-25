@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { computed, onUnmounted, ref, watch } from 'vue';
+    import { computed, onUnmounted, shallowRef, watch } from 'vue';
 
     import {
         splitStreamCharacters,
@@ -7,259 +7,162 @@
         STREAMED_TEXT_FRAME_INTERVAL_MS,
     } from '@/composables/useStreamedText';
 
-    interface Props {
-        text: string;
-        animate: boolean;
-        keepWordsTogether?: boolean;
+    const props = withDefaults(
+        defineProps<{ text: string; animate: boolean; keepWordsTogether?: boolean }>(),
+        { keepWordsTogether: true }
+    );
+
+    interface RevealBatch {
+        id: number;
+        start: number;
+        end: number;
+        bornAt: number;
+        delay: string;
     }
 
-    const props = withDefaults(defineProps<Props>(), { keepWordsTogether: true });
-    const birthTimes = ref(new Map<number, number>());
-    const batchIds = ref(new Map<number, number>());
-    const batchDelays = ref(new Map<number, string>());
-    const characters = ref<string[]>([]);
-    const characterOffsets = ref<number[]>([0]);
-    let previousText: string | undefined;
-    let previousUpdateTime: number | null = null;
-    let nextBatchId = 0;
-    let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
-
-    interface CharacterSegment {
+    interface Segment {
         key: string;
         text: string;
-        active: boolean;
-        batchId?: number;
-        animationDelay?: string;
+        delay?: string;
     }
 
     interface DisplayGroup {
         key: string;
         nowrap: boolean;
-        segments: CharacterSegment[];
+        segments: Segment[];
     }
 
-    function isWordCharacter(character: string): boolean {
-        return !/[\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u.test(
-            character
-        );
-    }
+    const batches = shallowRef<RevealBatch[]>([]);
+    let previousText = '';
+    let lastGraphemeStart = 0;
+    let previousUpdateTime: number | null = null;
+    let nextBatchId = 0;
+    let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+    const wordPattern =
+        /[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]+/gu;
 
-    const segments = computed<DisplayGroup[]>(() => {
-        const currentCharacters = characters.value;
-        const activeIndexes = birthTimes.value;
-        const activeBatchIds = batchIds.value;
-        if (currentCharacters.length === 0) return [];
-
-        let start = currentCharacters.length;
-        for (const index of activeIndexes.keys()) start = Math.min(start, index);
-        if (props.keepWordsTogether && start < currentCharacters.length) {
-            while (start > 0 && isWordCharacter(currentCharacters[start - 1] ?? ' ')) start -= 1;
-        }
-
-        const result: DisplayGroup[] = [];
-        if (start > 0) {
-            result.push({
-                key: 'settled-prefix',
-                nowrap: false,
-                segments: [
-                    {
-                        key: 'settled-prefix-text',
-                        text: props.text.slice(0, characterOffsets.value[start] ?? 0),
-                        active: false,
-                    },
-                ],
+    function segmentsBetween(start: number, end: number): Segment[] {
+        const segments: Segment[] = [];
+        let cursor = start;
+        for (const batch of batches.value) {
+            if (batch.end <= cursor) continue;
+            if (batch.start >= end) break;
+            if (batch.start > cursor) {
+                segments.push({
+                    key: `text-${cursor}`,
+                    text: props.text.slice(cursor, batch.start),
+                });
+                cursor = batch.start;
+            }
+            const batchEnd = Math.min(batch.end, end);
+            segments.push({
+                key: `batch-${batch.id}`,
+                text: props.text.slice(cursor, batchEnd),
+                delay: batch.delay,
             });
+            cursor = batchEnd;
         }
+        if (cursor < end) {
+            segments.push({ key: `text-${cursor}`, text: props.text.slice(cursor, end) });
+        }
+        return segments;
+    }
 
-        let index = start;
-        while (index < currentCharacters.length) {
-            const group: DisplayGroup = {
-                key: `group-${index}`,
-                nowrap: props.keepWordsTogether && isWordCharacter(currentCharacters[index] ?? ' '),
-                segments: [],
-            };
-            const appendCharacter = (characterIndex: number) => {
-                const character = currentCharacters[characterIndex] ?? '';
-                const active = activeIndexes.has(characterIndex);
-                const batchId = activeBatchIds.get(characterIndex);
-                const previous = group.segments[group.segments.length - 1];
-                if (
-                    previous &&
-                    previous.active === active &&
-                    (!active || previous.batchId === batchId)
-                ) {
-                    previous.text += character;
+    const groups = computed<DisplayGroup[]>(() => {
+        const result: DisplayGroup[] = [];
+        const append = (start: number, end: number, nowrap = false) => {
+            if (start >= end) return;
+            for (const segment of segmentsBetween(start, end)) {
+                const previous = result[result.length - 1];
+                if (nowrap && previous?.nowrap && previous.key === `word-${start}`) {
+                    previous.segments.push(segment);
                 } else {
-                    group.segments.push({
-                        key: `${active ? `batch-${batchId}` : 'character'}-${characterIndex}`,
-                        text: character,
-                        active,
-                        batchId,
-                        animationDelay:
-                            batchId === undefined ? undefined : batchDelays.value.get(batchId),
+                    result.push({
+                        key: nowrap ? `word-${start}` : segment.key,
+                        nowrap,
+                        segments: [segment],
                     });
                 }
-            };
-
-            appendCharacter(index);
-            index += 1;
-            while (
-                index < currentCharacters.length &&
-                (!props.keepWordsTogether ||
-                    isWordCharacter(currentCharacters[index] ?? ' ') === group.nowrap)
-            ) {
-                appendCharacter(index);
-                index += 1;
             }
-            result.push(group);
+        };
+
+        if (!props.keepWordsTogether) {
+            append(0, props.text.length);
+            return result;
         }
 
+        let cursor = 0;
+        for (const word of props.text.matchAll(wordPattern)) {
+            const start = word.index;
+            const end = start + word[0].length;
+            append(cursor, start);
+            append(start, end, true);
+            cursor = end;
+        }
+        append(cursor, props.text.length);
         return result;
     });
 
-    function now(): number {
-        return typeof performance === 'undefined' ? Date.now() : performance.now();
-    }
+    const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
     function scheduleCleanup(): void {
-        if (cleanupTimer !== null) {
-            clearTimeout(cleanupTimer);
-            cleanupTimer = null;
-        }
-
-        let oldestBirth = Number.POSITIVE_INFINITY;
-        for (const bornAt of birthTimes.value.values()) {
-            oldestBirth = Math.min(oldestBirth, bornAt);
-        }
-        if (!Number.isFinite(oldestBirth)) return;
-
+        if (cleanupTimer !== null) clearTimeout(cleanupTimer);
+        cleanupTimer = null;
+        const oldest = batches.value[0];
+        if (!oldest) return;
         cleanupTimer = setTimeout(
             () => {
                 cleanupTimer = null;
                 const threshold = now() - STREAMED_TEXT_BLUR_DURATION_MS;
-                const retained = new Map(
-                    Array.from(birthTimes.value).filter(([, bornAt]) => bornAt > threshold)
-                );
-                const retainedIndexes = new Set(retained.keys());
-                const retainedBatchIds = new Set<number>();
-                for (const [index, batchId] of batchIds.value) {
-                    if (retainedIndexes.has(index)) retainedBatchIds.add(batchId);
-                }
-                birthTimes.value = retained;
-                batchIds.value = new Map(
-                    Array.from(batchIds.value).filter(([index]) => retainedIndexes.has(index))
-                );
-                batchDelays.value = new Map(
-                    Array.from(batchDelays.value).filter(([batchId]) =>
-                        retainedBatchIds.has(batchId)
-                    )
-                );
+                batches.value = batches.value.filter((batch) => batch.bornAt > threshold);
                 scheduleCleanup();
             },
-            Math.max(0, oldestBirth + STREAMED_TEXT_BLUR_DURATION_MS - now())
+            Math.max(0, oldest.bornAt + STREAMED_TEXT_BLUR_DURATION_MS - now())
         );
     }
 
     watch(
         () => [props.text, props.animate] as const,
-        ([nextText, animate]) => {
-            const previous = previousText ?? '';
-            const nextBirthTimes = new Map(birthTimes.value);
-            const nextBatchIds = new Map(batchIds.value);
-            const nextBatchDelays = new Map(batchDelays.value);
+        ([text, animate]) => {
             const updatedAt = now();
-            const previousCount = characters.value.length;
-            let nextCharacters = characters.value;
-
-            if (!animate) {
-                nextBirthTimes.clear();
-                nextBatchIds.clear();
-                nextBatchDelays.clear();
+            const appending = text.startsWith(previousText);
+            let start = appending ? previousText.length : 0;
+            if (text !== previousText) {
+                const suffix = splitStreamCharacters(text.slice(appending ? lastGraphemeStart : 0));
+                if (appending && suffix[0] !== previousText.slice(lastGraphemeStart)) {
+                    start = lastGraphemeStart;
+                }
+                lastGraphemeStart = text.length - (suffix[suffix.length - 1]?.length ?? 0);
             }
 
-            if (nextText.startsWith(previous)) {
-                const suffix = nextText.slice(previous.length);
-                let newStart = previousCount;
-                if (suffix.length > 0) {
-                    const previousLastCharacter = nextCharacters.pop() ?? '';
-                    if (previousLastCharacter) characterOffsets.value.pop();
-                    if (previousLastCharacter) {
-                        newStart = previousCount - 1;
-                        nextBirthTimes.delete(newStart);
-                        nextBatchIds.delete(newStart);
-                    }
-                    const newTail = splitStreamCharacters(previousLastCharacter + suffix);
-                    for (const character of newTail) {
-                        nextCharacters.push(character);
-                        characterOffsets.value.push(
-                            (characterOffsets.value[characterOffsets.value.length - 1] ?? 0) +
-                                character.length
-                        );
-                    }
-                }
-                if (animate) {
-                    const newCount = nextCharacters.length - newStart;
-                    const elapsed = Math.min(
-                        previousUpdateTime === null
-                            ? STREAMED_TEXT_FRAME_INTERVAL_MS
-                            : updatedAt - previousUpdateTime,
-                        STREAMED_TEXT_FRAME_INTERVAL_MS
-                    );
-                    const characterInterval = newCount > 0 ? elapsed / newCount : 0;
-                    const batchId = newCount > 0 ? nextBatchId++ : undefined;
-                    if (batchId !== undefined) {
-                        const firstBornAt = updatedAt - (newCount - 1) * characterInterval;
-                        nextBatchDelays.set(batchId, `${Math.min(0, firstBornAt - updatedAt)}ms`);
-                    }
-                    for (let index = newStart; index < nextCharacters.length; index += 1) {
-                        const positionInBatch = index - newStart;
-                        const bornAt =
-                            updatedAt - (newCount - positionInBatch - 1) * characterInterval;
-                        nextBirthTimes.set(index, bornAt);
-                        if (batchId !== undefined) nextBatchIds.set(index, batchId);
-                    }
-                }
-            } else {
-                nextCharacters = splitStreamCharacters(nextText);
-                characters.value = nextCharacters;
-                characterOffsets.value = [0];
-                for (const character of nextCharacters) {
-                    characterOffsets.value.push(
-                        (characterOffsets.value[characterOffsets.value.length - 1] ?? 0) +
-                            character.length
-                    );
-                }
-                nextBirthTimes.clear();
-                nextBatchIds.clear();
-                nextBatchDelays.clear();
-                if (animate) {
-                    const characterInterval =
-                        STREAMED_TEXT_FRAME_INTERVAL_MS / Math.max(1, nextCharacters.length);
-                    const batchId = nextCharacters.length > 0 ? nextBatchId++ : undefined;
-                    if (batchId !== undefined) {
-                        const firstBornAt =
-                            updatedAt - (nextCharacters.length - 1) * characterInterval;
-                        nextBatchDelays.set(batchId, `${Math.min(0, firstBornAt - updatedAt)}ms`);
-                    }
-                    nextCharacters.forEach((_, index) => {
-                        nextBirthTimes.set(
-                            index,
-                            updatedAt - (nextCharacters.length - index - 1) * characterInterval
-                        );
-                        if (batchId !== undefined) nextBatchIds.set(index, batchId);
-                    });
-                }
+            const retained = appending
+                ? batches.value
+                      .filter((batch) => batch.start < start)
+                      .map((batch) => ({ ...batch, end: Math.min(batch.end, start) }))
+                      .filter((batch) => batch.start < batch.end)
+                : [];
+            if (animate && start < text.length) {
+                const elapsed = Math.min(
+                    previousUpdateTime === null
+                        ? STREAMED_TEXT_FRAME_INTERVAL_MS
+                        : updatedAt - previousUpdateTime,
+                    STREAMED_TEXT_FRAME_INTERVAL_MS
+                );
+                retained.push({
+                    id: nextBatchId++,
+                    start,
+                    end: text.length,
+                    bornAt: updatedAt - elapsed,
+                    delay: `${-elapsed}ms`,
+                });
             }
 
-            characters.value = nextCharacters;
-            previousText = nextText;
+            batches.value = retained;
+            previousText = text;
             previousUpdateTime = updatedAt;
-            birthTimes.value = nextBirthTimes;
-            batchIds.value = nextBatchIds;
-            batchDelays.value = nextBatchDelays;
             scheduleCleanup();
         },
-        { immediate: true, flush: 'sync' }
+        { immediate: true }
     );
 
     onUnmounted(() => {
@@ -269,13 +172,13 @@
 
 <template>
     <span class="touchai-streamed-text">
-        <template v-for="group in segments" :key="group.key">
+        <template v-for="group in groups" :key="group.key">
             <span v-if="group.nowrap" class="touchai-stream-word">
                 <template v-for="segment in group.segments" :key="segment.key">
                     <span
-                        v-if="segment.active"
+                        v-if="segment.delay !== undefined"
                         class="touchai-stream-blur-unit"
-                        :style="{ '--stream-unit-delay': segment.animationDelay }"
+                        :style="{ '--stream-unit-delay': segment.delay }"
                     >
                         {{ segment.text }}
                     </span>
@@ -284,9 +187,9 @@
             </span>
             <template v-for="segment in group.segments" v-else :key="segment.key">
                 <span
-                    v-if="segment.active"
+                    v-if="segment.delay !== undefined"
                     class="touchai-stream-blur-unit"
-                    :style="{ '--stream-unit-delay': segment.animationDelay }"
+                    :style="{ '--stream-unit-delay': segment.delay }"
                 >
                     {{ segment.text }}
                 </span>

@@ -582,7 +582,7 @@
                                             "
                                         />
                                         <template #fallback>
-                                            <LoadingState fill="min" />
+                                            <LoadingState variant="brand" fill="min" />
                                         </template>
                                     </Suspense>
                                 </KeepAlive>

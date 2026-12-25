@@ -325,9 +325,7 @@
     );
     const markdownStreamActive = computed(() => streamedText.active.value);
     provide(MARKDOWN_STREAM_ACTIVE_KEY, markdownStreamActive);
-    const contentForDisplay = computed(() =>
-        streamedText.active.value ? streamedText.text.value : props.content
-    );
+    const contentForDisplay = streamedText.text;
     const privacyMarkdown = computed(() =>
         preparePrivacyMarkdown(contentForDisplay.value, props.privacyAnnotations, privacyPrefix)
     );
@@ -349,6 +347,7 @@
             markdownStreamActive.value &&
             !privacyMarkdown.value.hasAnnotations &&
             !markdownParseInput.value.final &&
+            !/^(?: {0,3}\d+[.)](?:\s|$))/mu.test(markdownParseInput.value.content) &&
             !/[\\`*_~#$[\]!|{}<>=+\-&^:]/u.test(markdownParseInput.value.content)
     );
 

@@ -220,7 +220,7 @@
         data-testid="settings-skills"
         :aria-busy="loading"
     >
-        <LoadingState v-if="loading" fill="full" :message="t('skills.loading')" />
+        <LoadingState v-if="loading" variant="brand" fill="full" :message="t('skills.loading')" />
         <template v-else>
             <aside
                 class="settings-side-panel"
@@ -416,6 +416,7 @@
                     >
                         <LoadingState
                             v-if="contentLoading && content === null"
+                            variant="brand"
                             fill="min"
                             :message="t('skills.contentLoading')"
                         />

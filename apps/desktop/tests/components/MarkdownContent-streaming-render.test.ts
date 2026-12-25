@@ -26,6 +26,28 @@ afterEach(() => {
 });
 
 describe('user reads a streamed Markdown answer', () => {
+    it.each([
+        ['1. First\n2. Second', 'ol li', ['First', 'Second']],
+        ['1) First\n2) Second', 'ol li', ['First', 'Second']],
+    ])(
+        'user given %j, when it streams and finishes, then sees the same Markdown structure',
+        async (content, selector, expected) => {
+            vi.useFakeTimers();
+            const wrapper = mount(MarkdownContent, {
+                props: { content: '', final: false, streaming: true },
+            });
+            await wrapper.setProps({ content });
+            await vi.advanceTimersByTimeAsync(100);
+
+            const displayedItems = () => wrapper.findAll(selector).map((item) => item.text());
+            expect(displayedItems()).toEqual(expected);
+
+            await wrapper.setProps({ final: true, streaming: false });
+            await vi.advanceTimersByTimeAsync(200);
+            expect(displayedItems()).toEqual(expected);
+        }
+    );
+
     it('user given a live Markdown answer, when successive snapshots arrive, then sees the latest formatting and final text', async () => {
         vi.useFakeTimers();
         const wrapper = mount(MarkdownContent, {
