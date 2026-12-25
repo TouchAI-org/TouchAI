@@ -270,4 +270,200 @@ describe('given a draft contains an app-owned attachment', () => {
             })
         ).resolves.toEqual(result);
     });
+
+    it('user keeps the prior draft lease when a replacement is pending and releases both after clearing', async () => {
+        let finishReplacement: (id: string) => void = () => {};
+        let attempts = 0;
+        mockTauriCommand('storage_hold', () => {
+            attempts += 1;
+            if (attempts === 1) return 'first-lease';
+            return new Promise<string>((resolve) => {
+                finishReplacement = resolve;
+            });
+        });
+        mockTauriCommand('storage_release', undefined);
+        scope = createDraftScope();
+        const draft = scope.run(() => useSearchAttachments())!;
+        draft.attachments.value.push({
+            ...attachment,
+            id: 'first',
+            path: '/cache/first',
+            originPath: '/cache/first',
+        });
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_hold')).toHaveLength(1);
+
+        draft.attachments.value = [
+            {
+                ...attachment,
+                id: 'second',
+                path: '/cache/second',
+                originPath: '/cache/second',
+            },
+        ];
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_hold')).toHaveLength(2);
+        expect(getTauriInvokeCalls('storage_release')).toEqual([]);
+
+        draft.clearAttachments();
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'first-lease' },
+        ]);
+
+        finishReplacement('replacement-lease');
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'first-lease' },
+            { activityId: 'replacement-lease' },
+        ]);
+    });
+
+    it('user keeps the prior draft lease when a replacement fails and retries until a new lease succeeds', async () => {
+        vi.useFakeTimers();
+        let attempts = 0;
+        try {
+            mockTauriCommand('storage_hold', () => {
+                attempts += 1;
+                if (attempts === 2) throw new Error('storage_busy');
+                return attempts === 1 ? 'first-lease' : 'retry-lease';
+            });
+            mockTauriCommand('storage_release', undefined);
+            scope = createDraftScope();
+            const draft = scope.run(() => useSearchAttachments())!;
+            draft.attachments.value.push({
+                ...attachment,
+                id: 'first',
+                path: '/cache/first',
+                originPath: '/cache/first',
+            });
+            await flushPromises();
+
+            draft.attachments.value = [
+                {
+                    ...attachment,
+                    id: 'second',
+                    path: '/cache/second',
+                    originPath: '/cache/second',
+                },
+            ];
+            await flushPromises();
+            expect(attempts).toBe(2);
+            expect(getTauriInvokeCalls('storage_release')).toEqual([]);
+
+            await vi.advanceTimersByTimeAsync(1500);
+            await flushPromises();
+            expect(attempts).toBe(3);
+            expect(getTauriInvokeCalls('storage_hold').map((call) => call.payload)).toEqual([
+                { paths: ['/cache/first'] },
+                { paths: ['/cache/second'] },
+                { paths: ['/cache/second'] },
+            ]);
+            expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+                { activityId: 'first-lease' },
+            ]);
+
+            draft.clearAttachments();
+            await flushPromises();
+            expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+                { activityId: 'first-lease' },
+                { activityId: 'retry-lease' },
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('user leaves the view while a replacement is pending and releases both leases', async () => {
+        let finishReplacement: (id: string) => void = () => {};
+        let attempts = 0;
+        mockTauriCommand('storage_hold', () => {
+            attempts += 1;
+            if (attempts === 1) return 'first-lease';
+            return new Promise<string>((resolve) => {
+                finishReplacement = resolve;
+            });
+        });
+        mockTauriCommand('storage_release', undefined);
+        scope = createDraftScope();
+        const draft = scope.run(() => useSearchAttachments())!;
+        draft.attachments.value.push({
+            ...attachment,
+            id: 'first',
+            path: '/cache/first',
+            originPath: '/cache/first',
+        });
+        await flushPromises();
+
+        draft.attachments.value = [
+            {
+                ...attachment,
+                id: 'second',
+                path: '/cache/second',
+                originPath: '/cache/second',
+            },
+        ];
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release')).toEqual([]);
+
+        scope.stop();
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'first-lease' },
+        ]);
+
+        finishReplacement('late-lease');
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'first-lease' },
+            { activityId: 'late-lease' },
+        ]);
+    });
+
+    it('user restores an attachment only after its path is protected and releases the pre-publish lease once the draft lease covers it', async () => {
+        let finishGuard: (id: string) => void = () => {};
+        let finishLease: (id: string) => void = () => {};
+        let attempts = 0;
+        mockTauriCommand('storage_hold', () => {
+            attempts += 1;
+            if (attempts === 1) {
+                return new Promise<string>((resolve) => {
+                    finishGuard = resolve;
+                });
+            }
+            return new Promise<string>((resolve) => {
+                finishLease = resolve;
+            });
+        });
+        mockTauriCommand('storage_release', undefined);
+        scope = createDraftScope();
+        const draft = scope.run(() => useSearchAttachments())!;
+
+        const restoring = draft.restoreAttachment(attachment);
+        await flushPromises();
+        expect(draft.attachments.value).toEqual([]);
+        expect(getTauriInvokeCalls('storage_hold').map((call) => call.payload)).toEqual([
+            { paths: ['/cache/file'] },
+        ]);
+
+        finishGuard('guard-lease');
+        await flushPromises();
+        expect(draft.attachments.value.map((item) => item.id)).toEqual(['draft']);
+        expect(getTauriInvokeCalls('storage_hold')).toHaveLength(2);
+        expect(getTauriInvokeCalls('storage_release')).toEqual([]);
+
+        finishLease('draft-lease');
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'guard-lease' },
+        ]);
+        await restoring;
+
+        draft.clearAttachments();
+        await flushPromises();
+        expect(getTauriInvokeCalls('storage_release').map((call) => call.payload)).toEqual([
+            { activityId: 'guard-lease' },
+            { activityId: 'draft-lease' },
+        ]);
+    });
 });

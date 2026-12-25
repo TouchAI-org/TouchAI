@@ -877,6 +877,7 @@ const zhCNMessages = {
     'settings.storage.items.consequence.originals': '删除后会话附件无法导出',
     'settings.storage.items.consequence.referenced': '删除后历史记录可能缺少附件',
     'settings.storage.items.consequence.unreferenced': '删除后不影响现有会话',
+    'settings.storage.items.consequence.screenshots': '删除后历史截图无法预览',
     'settings.storage.items.consequence.temporaryFiles': '删除后相关会话可能加载失败',
     'settings.storage.items.consequence.cuaRecordings': '删除后任务无法回放',
     'settings.storage.items.consequence.agentDesktopRecordings': '删除后任务无法回放',
@@ -898,6 +899,7 @@ const zhCNMessages = {
     'settings.storage.part.originals': '附件原件',
     'settings.storage.part.referenced': '剪贴板副本（使用中）',
     'settings.storage.part.unreferenced': '剪贴板副本（未使用）',
+    'settings.storage.part.screenshots': '网页截图',
     'settings.storage.part.temporaryFiles': '文件处理残留',
     'settings.storage.part.cuaRecordings': 'CUA Driver 任务记录',
     'settings.storage.part.agentDesktopRecordings': 'Agent Desktop 任务记录',
@@ -2588,6 +2590,8 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
         'After deletion, chat attachments cannot be exported',
     'settings.storage.items.consequence.referenced': 'After deletion, history may lack attachments',
     'settings.storage.items.consequence.unreferenced': 'After deletion, conversations stay intact',
+    'settings.storage.items.consequence.screenshots':
+        'After deletion, past search screenshots stop showing',
     'settings.storage.items.consequence.temporaryFiles':
         'After deletion, related chats may fail to load',
     'settings.storage.items.consequence.cuaRecordings': 'After deletion, tasks cannot be replayed',
@@ -2615,6 +2619,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'settings.storage.part.originals': 'Attachment originals',
     'settings.storage.part.referenced': 'Clipboard copies in use',
     'settings.storage.part.unreferenced': 'Unused clipboard copies',
+    'settings.storage.part.screenshots': 'Browser screenshots',
     'settings.storage.part.temporaryFiles': 'File processing leftovers',
     'settings.storage.part.cuaRecordings': 'CUA Driver task records',
     'settings.storage.part.agentDesktopRecordings': 'Agent Desktop task records',

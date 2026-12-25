@@ -610,6 +610,15 @@
         controller,
     });
 
+    interface PendingMessageEdit {
+        messageId: string;
+        previousDraft: InputHistorySnapshot;
+        previousModelOverride: SearchModelOverride;
+    }
+
+    const pendingMessageEdit = ref<PendingMessageEdit | null>(null);
+    const editingPendingMessageId = computed(() => pendingMessageEdit.value?.messageId ?? null);
+
     const {
         handleModelChange,
         modelCapabilities,
@@ -624,13 +633,20 @@
         syncAttachmentSupport,
     } = useSearchAttachments({
         attachments,
+        // Keep the previous draft of a queued-message edit reachable until the
+        // edit is saved or canceled; its attachments are hidden from the draft.
         retainedAttachmentPaths: () => {
+            const paths: string[] = [];
             const browse = inputHistoryBrowseState.value;
-            if (browse.activeBrowseSnapshot === null) return [];
-            return (browse.draftBeforeBrowse?.attachments ?? []).flatMap((attachment) => [
-                attachment.path,
-                attachment.originPath,
-            ]);
+            if (browse.activeBrowseSnapshot !== null) {
+                for (const attachment of browse.draftBeforeBrowse?.attachments ?? []) {
+                    paths.push(attachment.path, attachment.originPath);
+                }
+            }
+            for (const attachment of pendingMessageEdit.value?.previousDraft.attachments ?? []) {
+                paths.push(attachment.path, attachment.originPath);
+            }
+            return paths;
         },
     });
 
@@ -839,15 +855,6 @@
             imagePreviewOpen.value = false;
         },
     });
-
-    interface PendingMessageEdit {
-        messageId: string;
-        previousDraft: InputHistorySnapshot;
-        previousModelOverride: SearchModelOverride;
-    }
-
-    const pendingMessageEdit = ref<PendingMessageEdit | null>(null);
-    const editingPendingMessageId = computed(() => pendingMessageEdit.value?.messageId ?? null);
 
     function restorePendingMessageDraft(message: PendingUserMessage): void {
         const snapshot = createInputHistorySnapshot({

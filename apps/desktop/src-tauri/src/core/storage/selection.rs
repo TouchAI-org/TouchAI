@@ -223,6 +223,7 @@ impl StorageRuntime {
             &mut entries,
             &selection,
             selection.unused && selection.unused_scopes.is_none(),
+            false,
             SystemTime::now(),
         );
         operation::check()?;
@@ -382,7 +383,7 @@ impl StorageRuntime {
         }
         ensure_selected_items(&entries, &selection)?;
         let before = summarize(&entries, Vec::new(), false, 0, Vec::new());
-        select_entries(&mut entries, &selection, false, SystemTime::now());
+        select_entries(&mut entries, &selection, false, true, SystemTime::now());
         operation::check()?;
         operation::commit("deleting")?;
         let categories = selection.categories.clone();
@@ -593,6 +594,7 @@ fn select_entries(
     entries: &mut [Entry],
     selection: &StorageCleanupSelection,
     implicit_unused: bool,
+    cache_only: bool,
     now: SystemTime,
 ) {
     let selected_items: HashMap<_, HashSet<_>> = selection
@@ -694,7 +696,12 @@ fn select_entries(
                 .and_then(classification::cleanup_protection_error)
                 .is_none()
             && (if selection.categories.contains(&entry.category) {
-                in_range && (!unused_scope || unused_candidate || explicit_item)
+                in_range
+                    && if cache_only {
+                        unused_candidate
+                    } else {
+                        !unused_scope || unused_candidate || explicit_item
+                    }
             } else {
                 implicit_unused && SAFE_CATEGORIES.contains(&entry.category) && entry.candidate
             });

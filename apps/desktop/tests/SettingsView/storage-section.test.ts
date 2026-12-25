@@ -311,6 +311,54 @@ describe('given storage contains unused files and retained user data', () => {
         expect(view.get('figure svg + div').text()).toContain('1 file');
     });
 
+    it('user sees independently allocated browser screenshots in the temporary category and total', async () => {
+        const screenshotBytes = 2 * MIB;
+        mockTauriCommand('storage_scan', () =>
+            usage({
+                totalBytes: 125 * MIB,
+                categories: usage().categories.map((category) =>
+                    category.id === 'temporary'
+                        ? {
+                              ...category,
+                              bytes: 3 * MIB,
+                              logicalBytes: 3 * MIB,
+                              sharedBytes: 0,
+                              reclaimableBytes: MIB,
+                              fileCount: 2,
+                              unusedFileCount: 1,
+                              parts: [
+                                  {
+                                      id: 'screenshots' as const,
+                                      bytes: screenshotBytes,
+                                      logicalBytes: screenshotBytes,
+                                      sharedBytes: 0,
+                                      reclaimableBytes: 0,
+                                      fileCount: 1,
+                                      unusedFileCount: 0,
+                                  },
+                                  {
+                                      id: 'temporary_files' as const,
+                                      bytes: MIB,
+                                      logicalBytes: MIB,
+                                      sharedBytes: 0,
+                                      reclaimableBytes: MIB,
+                                      fileCount: 1,
+                                      unusedFileCount: 1,
+                                  },
+                              ],
+                          }
+                        : category
+                ),
+            })
+        );
+        const view = await openStorage();
+        const row = view.get('[data-testid=settings-storage-category-temporary]');
+        expect(row.text()).toContain('3 MB');
+        expect(view.get('[data-testid=settings-storage-total]').text()).toContain('125 MB');
+        await row.get('button').trigger('click');
+        expect(view.get('figure svg + div').text()).toContain('2 files');
+    });
+
     it('user sees a shared clipboard category as no extra space without a disabled legend control', async () => {
         mockTauriCommand('storage_scan', () =>
             usage({
