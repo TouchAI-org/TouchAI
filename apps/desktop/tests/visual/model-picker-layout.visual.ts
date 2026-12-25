@@ -14,6 +14,9 @@ async function expectKeyboardHintSpacing(picker: Locator) {
 
     const footer = (await keyboardHints.boundingBox())!;
     const lastHintRow = (await keyboardHintRows.last().boundingBox())!;
+    const rowLefts = await keyboardHintRows.evaluateAll((rows) =>
+        rows.map((row) => row.getBoundingClientRect().left)
+    );
     const hintBounds = await keyboardHintRows.evaluateAll((rows) =>
         rows.map((row) =>
             Array.from(row.querySelectorAll('[data-keyboard-hint]')).map((hint) => {
@@ -37,7 +40,8 @@ async function expectKeyboardHintSpacing(picker: Locator) {
     expect(rightFooterInset).toBeGreaterThanOrEqual(16);
     expect(firstHint.top - footer.y).toBeGreaterThanOrEqual(4);
     expect(bottomFooterInset).toBeGreaterThanOrEqual(4);
-    for (const row of hintBounds) {
+    for (const [rowIndex, row] of hintBounds.entries()) {
+        expect(row[0]!.left).toBeCloseTo(rowLefts[rowIndex]!, 0);
         for (let index = 1; index < row.length; index++) {
             expect(row[index]!.left - row[index - 1]!.right).toBeGreaterThanOrEqual(12);
         }
@@ -350,7 +354,7 @@ for (const theme of ['light', 'dark']) {
 }
 
 for (const width of [420, 750]) {
-    test(`user given a ${width}px model picker when opening it then sees balanced keyboard hint spacing`, async ({
+    test(`user given a ${width}px model picker when opening it then sees left-aligned keyboard hints`, async ({
         page,
     }) => {
         await page.setViewportSize({ width, height: 640 });

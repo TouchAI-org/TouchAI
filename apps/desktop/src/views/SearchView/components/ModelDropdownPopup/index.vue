@@ -962,19 +962,19 @@
                 data-keyboard-hints
                 role="group"
                 :aria-label="t('popup.modelDropdown.keyboardHints')"
-                class="flex min-h-8 shrink-0 flex-col items-center justify-center gap-y-1 bg-search-footer px-4 py-1.5 text-micro leading-4 text-text-tertiary"
+                class="flex min-h-8 shrink-0 flex-col items-start justify-center gap-y-1 bg-search-footer px-5 py-1.5 text-micro leading-4 text-text-tertiary"
             >
                 <div
                     v-for="row in keyboardHintRows"
                     :key="row.id"
                     :data-keyboard-hint-row="row.id"
-                    class="flex w-full items-center justify-evenly gap-x-3"
+                    class="flex w-full items-center justify-start gap-x-4"
                 >
                     <span
                         v-for="hint in row.hints"
                         :key="hint.id"
                         :data-keyboard-hint="hint.id"
-                        class="inline-flex items-center gap-1 justify-self-center whitespace-nowrap"
+                        class="inline-flex items-center gap-1 whitespace-nowrap"
                     >
                         <ResultShortcut :keys="hint.keys" :label="hint.label" />
                     </span>
