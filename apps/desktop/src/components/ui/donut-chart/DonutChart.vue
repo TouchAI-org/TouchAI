@@ -23,7 +23,14 @@
     import { groupSlices, layout, sector } from './geometry';
 
     interface Props {
-        data: Array<{ key: string; label: string; value: number; color?: string }>;
+        data: Array<{
+            key: string;
+            label: string;
+            value: number;
+            /** Displayed value when it differs from the physical ring value. */
+            displayValue?: number;
+            color?: string;
+        }>;
         /** Centre caption; replaced by the slice name when one is active. */
         totalLabel?: string;
         totalValue?: number;
@@ -88,15 +95,19 @@
     const OTHER_KEY = '__other';
     const OTHER_COLOR = 'var(--color-chart-other)';
 
-    const slices = computed(() =>
-        groupSlices(
+    const slices = computed(() => {
+        const displayValues = new Map(props.data.map((item) => [item.key, item.displayValue]));
+        return groupSlices(
             props.data,
             props.groupBelow,
             props.maxSegments,
             t('settings.usage.chart.other'),
             OTHER_KEY
-        )
-    );
+        ).map((item) => ({
+            ...item,
+            displayValue: displayValues.get(item.key) ?? item.value,
+        }));
+    });
 
     /**
      * Colours are assigned by first appearance of a key.
@@ -365,7 +376,11 @@
 
     /** Centre readout: the active slice, or the total when idle. */
     const centerValue = computed(() =>
-        props.formatValue(activeSlice.value ? activeSlice.value.value : total.value)
+        props.formatValue(
+            activeSlice.value
+                ? (activeSlice.value.displayValue ?? activeSlice.value.value)
+                : total.value
+        )
     );
     const centerLabel = computed(() =>
         activeSlice.value ? activeSlice.value.label : (props.totalLabel ?? '')
@@ -502,7 +517,7 @@
                         <span
                             class="shrink-0 font-serif text-caption text-text-tertiary tabular-nums"
                         >
-                            {{ valueText(item.key, item.value) }}
+                            {{ valueText(item.key, item.displayValue ?? item.value) }}
                         </span>
                         <span
                             class="w-11 shrink-0 text-right font-serif text-dense font-medium text-text-heading tabular-nums"

@@ -9,7 +9,16 @@ interface SharedActivity {
 
 let currentActivity: SharedActivity | null = null;
 
-export async function acquireStorageActivity(): Promise<() => Promise<void>> {
+export async function acquireStorageActivity(paths?: string[]): Promise<() => Promise<void>> {
+    if (paths !== undefined) {
+        const activityId = await storage.hold([...new Set(paths)]);
+        let released = false;
+        return async () => {
+            if (released) return;
+            released = true;
+            await storage.release(activityId);
+        };
+    }
     const activity = currentActivity ?? { users: 0, grant: storage.hold() };
     currentActivity = activity;
     activity.users++;

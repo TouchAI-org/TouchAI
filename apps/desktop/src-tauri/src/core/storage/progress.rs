@@ -1,4 +1,7 @@
-use super::{Entry, FileIdentity, StorageCategory, CATEGORIES};
+use super::{
+    classification, details, path_key, Entry, FileIdentity, StorageCategory, StoragePart,
+    CATEGORIES,
+};
 use serde::Serialize;
 use std::{
     collections::HashSet,
@@ -10,6 +13,8 @@ use std::{
 pub struct StorageScanCategory {
     pub id: StorageCategory,
     pub bytes: u64,
+    pub logical_bytes: u64,
+    pub shared_bytes: u64,
     pub file_count: usize,
 }
 
@@ -26,6 +31,7 @@ pub(super) struct ScanProgress {
     observer: Option<StorageScanObserver>,
     measured: StorageScanProgress,
     shared: HashSet<FileIdentity>,
+    logical: HashSet<(StorageCategory, String, FileIdentity)>,
     last_sent: Option<Instant>,
     changed: bool,
 }
@@ -40,18 +46,40 @@ impl ScanProgress {
                     .map(|id| StorageScanCategory {
                         id,
                         bytes: 0,
+                        logical_bytes: 0,
+                        shared_bytes: 0,
                         file_count: 0,
                     })
                     .collect(),
                 total_bytes: 0,
             },
             shared: HashSet::new(),
+            logical: HashSet::new(),
             last_sent: None,
             changed: false,
         }
     }
 
     fn count(&mut self, entry: &Entry) {
+        let logical_unique = if entry.category == StorageCategory::Recordings
+            || classification::leaf(entry) == Some(StoragePart::Skills)
+        {
+            entry.physical.identity.as_ref().is_none_or(|identity| {
+                self.logical.insert((
+                    entry.category,
+                    path_key(details::group_path(entry)),
+                    identity.clone(),
+                ))
+            })
+        } else {
+            true
+        };
+        let unique = entry.physical.links <= 1
+            || entry
+                .physical
+                .identity
+                .as_ref()
+                .is_none_or(|identity| self.shared.insert(identity.clone()));
         let category = self
             .measured
             .categories
@@ -59,18 +87,22 @@ impl ScanProgress {
             .find(|category| category.id == entry.category)
             .expect("category");
         category.file_count += 1;
-        let unique = entry.physical.links <= 1
-            || entry
-                .physical
-                .identity
-                .as_ref()
-                .is_none_or(|identity| self.shared.insert(identity.clone()));
         if unique {
             category.bytes = category.bytes.saturating_add(entry.physical.allocated);
             self.measured.total_bytes = self
                 .measured
                 .total_bytes
                 .saturating_add(entry.physical.allocated);
+        }
+        if logical_unique {
+            category.logical_bytes = category
+                .logical_bytes
+                .saturating_add(entry.physical.allocated);
+            if entry.physical.links > 1 {
+                category.shared_bytes = category
+                    .shared_bytes
+                    .saturating_add(entry.physical.allocated);
+            }
         }
         self.changed = true;
     }
@@ -88,9 +120,12 @@ impl ScanProgress {
             return;
         }
         self.shared.clear();
+        self.logical.clear();
         self.measured.total_bytes = 0;
         for category in &mut self.measured.categories {
             category.bytes = 0;
+            category.logical_bytes = 0;
+            category.shared_bytes = 0;
             category.file_count = 0;
         }
         for entry in entries {

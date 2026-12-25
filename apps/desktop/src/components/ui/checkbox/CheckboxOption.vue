@@ -13,6 +13,7 @@
             disabled?: boolean;
             testId?: string;
             trailing?: string;
+            badge?: string;
             icon?: AppIconName;
             nested?: boolean;
             depth?: 0 | 1 | 2;
@@ -26,6 +27,7 @@
             description: undefined,
             testId: undefined,
             trailing: undefined,
+            badge: undefined,
             icon: undefined,
             nested: false,
             reserveActionSpace: false,
@@ -79,6 +81,9 @@
             >
                 {{ description }}
             </span>
+        </span>
+        <span v-if="badge" class="shrink-0 text-2xs text-muted-foreground">
+            {{ badge }}
         </span>
         <span
             v-if="trailing"

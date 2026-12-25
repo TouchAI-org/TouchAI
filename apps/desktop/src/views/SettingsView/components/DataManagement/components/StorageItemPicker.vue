@@ -108,7 +108,7 @@
         props.value.count > 0
             ? t('settings.storage.items.selectedCount', {
                   count: numberFormatter.value.format(props.value.count),
-                  size: props.formatBytes(props.value.bytes).replace(/\s+(?=[A-Z]+$)/, ''),
+                  size: props.formatBytes(props.value.bytes),
               })
             : t('settings.storage.items.totalCount', {
                   count: numberFormatter.value.format(total.value),

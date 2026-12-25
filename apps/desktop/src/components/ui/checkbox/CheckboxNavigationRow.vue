@@ -9,6 +9,7 @@
         label: string;
         description?: string;
         trailing?: string;
+        badge?: string;
         icon?: AppIconName;
         checked: boolean | 'indeterminate';
         disabled?: boolean;
@@ -77,6 +78,9 @@
                 <slot name="controls" />
             </div>
         </div>
+        <span v-if="badge" class="shrink-0 py-0.5 text-2xs text-muted-foreground">
+            {{ badge }}
+        </span>
         <span
             v-if="trailing"
             class="w-16 shrink-0 py-0.5 text-right text-caption whitespace-nowrap tabular-nums"

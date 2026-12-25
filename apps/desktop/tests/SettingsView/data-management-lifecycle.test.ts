@@ -125,7 +125,7 @@ describe('given history controls are shown alongside storage maintenance', () =>
         ).toEqual(['Forever', '30 days', '90 days', '365 days']);
     });
 
-    it('user sees history and backup actions disabled while storage is busy and can refresh to recover', async () => {
+    it('user cleans cache while storage is busy, sees backup actions disabled, and recovers on refresh', async () => {
         mockTauriCommand('storage_scan', () => ({
             categories: [],
             totalBytes: 0,
@@ -135,12 +135,33 @@ describe('given history controls are shown alongside storage maintenance', () =>
             busy: true,
         }));
         const view = await openDataManagement();
-        for (const target of ['storage-cleanup', 'export-settings', 'import-settings']) {
+        expect(view.text()).not.toContain('Data is in use');
+        expect(
+            view.get<HTMLButtonElement>('[data-settings-search-target="storage-cleanup"] button')
+                .element.disabled
+        ).toBe(false);
+        for (const target of ['export-settings', 'import-settings']) {
             expect(
                 view.get<HTMLButtonElement>(`[data-settings-search-target="${target}"] button`)
                     .element.disabled
             ).toBe(true);
         }
+        for (const selector of [
+            '[data-testid="settings-data-location-pick"]',
+            '[data-testid="settings-data-retention-trigger"]',
+        ]) {
+            expect(view.get<HTMLButtonElement>(selector).element.disabled, selector).toBe(true);
+        }
+        await view.get('[data-testid="settings-storage-cleanup"]').trigger('click');
+        await flushPromises();
+        expect(
+            document.querySelector<HTMLButtonElement>('[data-testid="storage-cleanup-confirm"]')
+                ?.disabled
+        ).toBe(true);
+        document
+            .querySelector<HTMLButtonElement>('[data-testid="storage-cleanup-cancel"]')!
+            .click();
+        await flushPromises();
 
         mockTauriCommand('storage_scan', () => ({
             categories: [],
@@ -155,6 +176,14 @@ describe('given history controls are shown alongside storage maintenance', () =>
 
         expect(
             view.get<HTMLButtonElement>('[data-settings-search-target="storage-cleanup"] button')
+                .element.disabled
+        ).toBe(false);
+        expect(
+            view.get<HTMLButtonElement>('[data-settings-search-target="export-settings"] button')
+                .element.disabled
+        ).toBe(false);
+        expect(
+            view.get<HTMLButtonElement>('[data-settings-search-target="import-settings"] button')
                 .element.disabled
         ).toBe(false);
     });

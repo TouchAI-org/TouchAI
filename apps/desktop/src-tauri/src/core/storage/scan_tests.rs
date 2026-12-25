@@ -38,6 +38,8 @@ async fn user_given_shared_files_when_opening_storage_then_receives_partial_usag
                 .find(|usage| usage.id == category.id)
                 .unwrap();
             assert_eq!(category.bytes, final_category.bytes);
+            assert_eq!(category.logical_bytes, final_category.logical_bytes);
+            assert_eq!(category.shared_bytes, final_category.shared_bytes);
             assert_eq!(category.file_count, final_category.file_count);
         }
         let payload = serde_json::to_value(last).unwrap();

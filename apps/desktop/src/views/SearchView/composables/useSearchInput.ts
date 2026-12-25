@@ -28,7 +28,7 @@ import {
 
 interface UseSearchAttachmentsOptions {
     attachments?: Ref<Index[]>;
-    hasRetainedAttachments?: () => boolean;
+    retainedAttachmentPaths?: () => string[];
 }
 
 interface UseSearchDraftControllerOptions {
@@ -55,8 +55,17 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
     const { createAttachment } = useClipboardDraftApi();
     const { acquireActivity: acquireStorageActivity } = useStorageApi();
     const attachments = options.attachments ?? ref<Index[]>([]);
-    const needsProtection = () =>
-        attachments.value.length > 0 || Boolean(options.hasRetainedAttachments?.());
+    const protectionPaths = () => {
+        const paths = new Set<string>();
+        for (const attachment of attachments.value) {
+            if (attachment.path) paths.add(attachment.path);
+            if (attachment.originPath) paths.add(attachment.originPath);
+        }
+        for (const path of options.retainedAttachmentPaths?.() ?? []) {
+            if (path) paths.add(path);
+        }
+        return [...paths].sort();
+    };
     if (getCurrentScope()) {
         let generation = 0;
         let disposed = false;
@@ -73,35 +82,49 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
                 log.error('[SearchDraft] Storage protection release failed', error)
             );
         };
-        const acquire = (current: number): void => {
-            void acquireStorageActivity()
+        const acquire = (
+            current: number,
+            paths: string[],
+            previous: (() => Promise<void>) | null
+        ): void => {
+            void acquireStorageActivity(paths)
                 .then(async (lease) => {
-                    if (disposed || current !== generation || !needsProtection()) {
+                    if (disposed || current !== generation) {
                         await lease();
-                    } else {
-                        release = lease;
+                        return;
                     }
+                    release = lease;
+                    releaseLease(previous);
                 })
                 .catch((error) => {
                     log.error('[SearchDraft] Storage protection unavailable', error);
-                    if (disposed || current !== generation || !needsProtection()) return;
+                    if (disposed || current !== generation) return;
+                    release = previous;
                     retryTimer = setTimeout(() => {
                         retryTimer = null;
-                        if (!disposed && current === generation && needsProtection()) {
-                            acquire(current);
+                        if (!disposed && current === generation) {
+                            const retained = release;
+                            release = null;
+                            acquire(current, paths, retained);
                         }
                     }, PROTECTION_RETRY_MS);
                 });
         };
         const stop = watch(
-            needsProtection,
-            (hasAttachments) => {
+            () => {
+                const paths = protectionPaths();
+                return paths.length ? JSON.stringify(paths) : '';
+            },
+            (key) => {
                 const current = ++generation;
                 clearRetry();
-                releaseLease(release);
+                const previous = release;
                 release = null;
-                if (!hasAttachments) return;
-                acquire(current);
+                if (!key) {
+                    releaseLease(previous);
+                    return;
+                }
+                acquire(current, JSON.parse(key) as string[], previous);
             },
             // Snapshot and visible attachments change together during history navigation.
             { immediate: true, flush: 'post' }

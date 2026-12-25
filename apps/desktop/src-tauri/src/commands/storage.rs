@@ -190,6 +190,7 @@ pub async fn storage_cleanup_selected<R: Runtime>(
 ) -> Result<StorageCleanupResult, String> {
     allow_settings(&window)?;
     selection.validate()?;
+    let cache_only = selection.is_cache_only();
     let storage = storage.inner().clone();
     let operations = app.state::<OperationRuntime>().inner().clone();
     tauri::async_runtime::spawn(async move {
@@ -198,31 +199,38 @@ pub async fn storage_cleanup_selected<R: Runtime>(
                 operation_id,
                 OperationKind::Cleanup,
                 async {
-                    let lease = storage.exclusive().await?;
-                    let drivers = app.state::<DriverStorage>();
-                    let _drivers = if selection.categories.iter().any(|category| {
-                        matches!(
-                            category,
-                            StorageCategory::Assets
-                                | StorageCategory::Recordings
-                                | StorageCategory::Database
-                        )
-                    }) {
-                        let guard = drivers.maintenance()?;
-                        cua_driver::shutdown();
-                        agent_desktop::shutdown()
+                    if cache_only {
+                        let lease = storage.exclusive_cache().await?;
+                        storage
+                            .cleanup_selected_cache(selection, protected_paths(&app)?, lease)
                             .await
-                            .map_err(|_| "storage_busy")?;
-                        Some(guard)
                     } else {
-                        None
-                    };
-                    if selection.categories.contains(&StorageCategory::Browser) {
-                        app.state::<BrowserRuntime>().stop();
+                        let lease = storage.exclusive().await?;
+                        let drivers = app.state::<DriverStorage>();
+                        let _drivers = if selection.categories.iter().any(|category| {
+                            matches!(
+                                category,
+                                StorageCategory::Assets
+                                    | StorageCategory::Recordings
+                                    | StorageCategory::Database
+                            )
+                        }) {
+                            let guard = drivers.maintenance()?;
+                            cua_driver::shutdown();
+                            agent_desktop::shutdown()
+                                .await
+                                .map_err(|_| "storage_busy")?;
+                            Some(guard)
+                        } else {
+                            None
+                        };
+                        if selection.categories.contains(&StorageCategory::Browser) {
+                            app.state::<BrowserRuntime>().stop();
+                        }
+                        storage
+                            .cleanup_selected(selection, protected_paths(&app)?, lease)
+                            .await
                     }
-                    storage
-                        .cleanup_selected(selection, protected_paths(&app)?, lease)
-                        .await
                 },
                 |result| result.restart_required,
             )
@@ -249,9 +257,10 @@ pub async fn storage_clear_history<R: Runtime>(
 pub async fn storage_hold<R: Runtime>(
     window: WebviewWindow<R>,
     storage: State<'_, StorageRuntime>,
+    paths: Option<Vec<PathBuf>>,
 ) -> Result<String, String> {
     allow_settings(&window)?;
-    storage.hold(window.label()).await
+    storage.hold_with_paths(window.label(), paths).await
 }
 
 #[tauri::command]

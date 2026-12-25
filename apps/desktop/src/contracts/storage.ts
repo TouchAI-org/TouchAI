@@ -52,6 +52,9 @@ export interface StorageCategoryPartUsage {
     id: StorageCategoryPart;
     parent?: StorageCategoryPart;
     bytes: number;
+    logicalBytes?: number;
+    sharedBytes?: number;
+    unusedBytes?: number;
     reclaimableBytes: number;
     fileCount: number;
     unusedFileCount?: number;
@@ -61,6 +64,9 @@ export interface StorageCategoryPartUsage {
 export interface StorageCategoryUsage {
     id: StorageCategory;
     bytes: number;
+    logicalBytes?: number;
+    sharedBytes?: number;
+    unusedBytes?: number;
     reclaimableBytes: number;
     fileCount: number;
     unusedFileCount?: number;
@@ -78,7 +84,10 @@ export interface StorageSummary {
 }
 
 export interface StorageScanProgress {
-    categories: Pick<StorageCategoryUsage, 'id' | 'bytes' | 'fileCount'>[];
+    categories: Pick<
+        StorageCategoryUsage,
+        'id' | 'bytes' | 'logicalBytes' | 'sharedBytes' | 'fileCount'
+    >[];
     totalBytes: number;
 }
 
@@ -116,6 +125,7 @@ export interface StorageItem {
     modifiedAt: number;
     fileCount: number;
     unused?: boolean;
+    shared?: boolean;
 }
 
 export interface StorageItemsQuery {
@@ -171,3 +181,30 @@ export const SAFE_STORAGE_CATEGORIES: readonly StorageCategory[] = [
     'thumbnails',
     'temporary',
 ];
+
+export const CACHE_STORAGE_CATEGORIES: readonly StorageCategory[] = [
+    'clipboard',
+    'thumbnails',
+    'temporary',
+];
+
+export function isCacheOnlyStorageCleanup(selection: StorageCleanupSelection): boolean {
+    return (
+        selection.categories.length > 0 &&
+        selection.categories.every((category) => CACHE_STORAGE_CATEGORIES.includes(category)) &&
+        selection.unused &&
+        selection.unusedScopes !== undefined &&
+        selection.categories.every(
+            (category) => selection.unusedScopes?.[category] !== undefined
+        ) &&
+        Object.keys(selection.olderThanDays ?? {}).length === 0 &&
+        Object.keys(selection.ageRanges ?? {}).length === 0 &&
+        Object.keys(selection.parts ?? {}).length === 0 &&
+        Object.keys(selection.items ?? {}).length === 0 &&
+        Object.keys(selection.excludedItems ?? {}).length === 0 &&
+        Object.keys(selection.itemPeriods ?? {}).length === 0 &&
+        Object.keys(selection.partAgeRanges ?? {}).length === 0 &&
+        selection.history == null &&
+        selection.logScope == null
+    );
+}
