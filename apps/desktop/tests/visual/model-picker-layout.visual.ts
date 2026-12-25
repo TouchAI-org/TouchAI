@@ -366,7 +366,7 @@ for (const width of [420, 750]) {
         const firstKeycap = picker.locator('[data-keyboard-hint="providers"] [data-slot="keycap"]');
         await expect(firstKeycap).toHaveCSS('outline-style', 'solid');
         await expect(firstKeycap).toHaveCSS('outline-offset', '0px');
-        await expect(firstKeycap).toHaveCSS('background-color', 'rgb(247, 246, 242)');
+        await expect(firstKeycap).toHaveCSS('background-color', 'rgb(255, 255, 255)');
         expect(
             Number.parseFloat(
                 await firstKeycap.evaluate((element) => getComputedStyle(element).outlineWidth)
@@ -432,6 +432,9 @@ for (const width of [420, 750]) {
             await expect(logo).toHaveCSS('width', '24px');
             await expect(logo).toHaveCSS('height', '24px');
         }
+        const modelTypeIcon = row.locator('[data-model-type-icon]');
+        await expect(modelTypeIcon).toHaveCount(1);
+        await expect(modelTypeIcon).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         const searchBounds = (await search.boundingBox())!;
         let previousRight = searchBounds.x + searchBounds.width;
         for (const control of [fastToggle, permission]) {

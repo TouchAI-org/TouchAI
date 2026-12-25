@@ -8,7 +8,10 @@
     import type { ModelType } from '@/app/api/models/catalog';
     import { type MessageKey, t } from '@/i18n';
 
-    const props = defineProps<{ types?: readonly ModelType[] }>();
+    const props = withDefaults(defineProps<{ types?: readonly ModelType[]; plain?: boolean }>(), {
+        types: () => [],
+        plain: false,
+    });
     type DisplayType = ModelType | 'unknown';
     const appearances: Record<
         DisplayType,
@@ -59,7 +62,16 @@
 <template>
     <span class="inline-flex shrink-0 items-center gap-1 align-middle">
         <Tooltip v-for="icon in icons" :key="icon.type" as-child :text="t(icon.description)">
-            <Badge variant="icon" :tone="icon.tone" role="img" :aria-label="t(icon.label)">
+            <span
+                v-if="props.plain"
+                data-model-type-icon
+                class="inline-flex size-4 shrink-0 items-center justify-center text-text-tertiary"
+                role="img"
+                :aria-label="t(icon.label)"
+            >
+                <AppIcon :name="icon.icon" class="size-3" aria-hidden="true" />
+            </span>
+            <Badge v-else variant="icon" :tone="icon.tone" role="img" :aria-label="t(icon.label)">
                 <AppIcon :name="icon.icon" class="size-3" aria-hidden="true" />
             </Badge>
         </Tooltip>

@@ -24,4 +24,13 @@ describe('given model type icons beside a model name', () => {
             expect(wrapper.text()).toBe('');
         }
     );
+
+    it('user given a plain presentation then renders only the icon without a badge surface', () => {
+        const wrapper = mount(ModelTypeIcons, {
+            props: { types: [], plain: true },
+        });
+
+        expect(wrapper.find('[data-model-type-icon]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="badge"]').exists()).toBe(false);
+    });
 });

@@ -264,7 +264,7 @@
                     />
                 </Button>
             </Tooltip>
-            <ModelTypeIcons :types="model.types" />
+            <ModelTypeIcons :types="model.types" plain />
         </span>
         <span
             v-if="shortcut || level"
