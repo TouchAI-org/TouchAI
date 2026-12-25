@@ -48,12 +48,13 @@ describe('user changes the search shortcuts', () => {
             'search.submit.queue': 'Enter',
             'search.submit.priority': 'Mod+Enter',
             'search.history.open': 'Mod+H',
-            'search.input.focus': 'Mod+L',
+            'search.input.focus': 'Mod+E',
             'search.session.new': 'Mod+N',
             'search.session.reopenLastClosed': 'Mod+Shift+T',
             'search.model.toggle': 'Mod+M',
             'search.quickSearch.toggleView': 'Mod+G',
             'search.window.pin': 'Mod+P',
+            'search.window.keepVisibleOnBlur': 'Mod+L',
             'search.window.maximize': 'F11',
             'search.settings.open': 'Mod+,',
         });
@@ -86,7 +87,7 @@ describe('user changes the search shortcuts', () => {
         });
 
         expect(normalized['search.history.open']).toBe('Mod+H');
-        expect(normalized['search.input.focus']).toBe('Mod+L');
+        expect(normalized['search.input.focus']).toBe('Mod+E');
     });
 
     it('user normalizes persisted shortcuts and preserves disabled actions', () => {
@@ -114,13 +115,12 @@ describe('user changes the search shortcuts', () => {
         expect(
             normalizeSearchKeybindings({
                 'search.history.open': 'H',
-                'search.input.focus': 'Ctrl+L',
+                'search.input.focus': 'L',
                 'search.model.toggle': 'Shift+M',
                 'search.window.maximize': 'F12',
             })
         ).toEqual({
             ...createDefaultSearchKeybindings(),
-            'search.input.focus': 'Mod+L',
             'search.window.maximize': 'F12',
         });
     });
@@ -166,7 +166,7 @@ describe('user changes the search shortcuts', () => {
         ).toEqual({
             ...createDefaultSearchKeybindings(),
             'search.history.open': 'Mod+Y',
-            'search.input.focus': null,
+            'search.window.keepVisibleOnBlur': null,
             'search.settings.open': 'Mod+L',
         });
     });

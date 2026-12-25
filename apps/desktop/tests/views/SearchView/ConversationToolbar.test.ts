@@ -43,7 +43,10 @@ beforeEach(() => {
     );
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
 
 describe('user uses the conversation toolbar', () => {
     it('user given an image preview still preparing sees window controls keep their original appearance until the preview can host them', async () => {
@@ -100,6 +103,25 @@ describe('user uses the conversation toolbar', () => {
         await buttonByLabel(wrapper, 'conversation.toolbar.newSession').trigger('click');
         expect(wrapper.emitted('newSession')).toHaveLength(1);
         window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' }));
+        wrapper.unmount();
+    });
+
+    it('user given a keep-visible shortcut when holding Ctrl then sees its hint on the existing lock button', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountToolbar();
+        const lock = buttonByLabel(wrapper, 'conversation.toolbar.keepVisibleOnBlur');
+
+        window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, bubbles: true })
+        );
+        await vi.advanceTimersByTimeAsync(300);
+        await wrapper.vm.$nextTick();
+
+        expect(lock.findAll('[data-slot="shortcut-label"] kbd').map((key) => key.text())).toEqual([
+            'Ctrl',
+            'L',
+        ]);
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', bubbles: true }));
         wrapper.unmount();
     });
 

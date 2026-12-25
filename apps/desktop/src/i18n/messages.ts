@@ -190,6 +190,7 @@ const zhCNMessages = {
     'settings.general.searchActions.modelToggle': '切换模型选择',
     'settings.general.searchActions.quickSearchToggleView': '切换快捷搜索视图',
     'settings.general.searchActions.windowPin': '切换窗口置顶',
+    'settings.general.searchActions.windowKeepVisibleOnBlur': '切换失焦后保持显示',
     'settings.general.searchActions.windowMaximize': '切换窗口最大化',
     'settings.general.searchActions.openSettings': '打开设置',
     'settings.general.searchActions.cancelRequest': '取消当前请求',
@@ -207,6 +208,8 @@ const zhCNMessages = {
     'settings.general.searchActionDescriptions.quickSearchToggleView':
         '在快捷搜索打开时切换结果视图',
     'settings.general.searchActionDescriptions.windowPin': '切换搜索窗口的置顶状态',
+    'settings.general.searchActionDescriptions.windowKeepVisibleOnBlur':
+        '切换搜索窗口在切换到其他应用后是否保持显示',
     'settings.general.searchActionDescriptions.windowMaximize': '切换搜索窗口最大化',
     'settings.general.searchActionDescriptions.openSettings': '快速打开设置窗口',
     'settings.general.searchActionDescriptions.cancelRequest':
@@ -1832,6 +1835,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'settings.general.searchActions.modelToggle': 'Toggle model picker',
     'settings.general.searchActions.quickSearchToggleView': 'Toggle quick search view',
     'settings.general.searchActions.windowPin': 'Toggle window pin',
+    'settings.general.searchActions.windowKeepVisibleOnBlur': 'Toggle keep visible when unfocused',
     'settings.general.searchActions.windowMaximize': 'Toggle window maximize',
     'settings.general.searchActions.openSettings': 'Open settings',
     'settings.general.searchActions.cancelRequest': 'Cancel current request',
@@ -1850,6 +1854,8 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
         'Switch the result view while quick search is open.',
     'settings.general.searchActionDescriptions.windowPin':
         'Toggle whether the search window stays on top.',
+    'settings.general.searchActionDescriptions.windowKeepVisibleOnBlur':
+        'Keep the search window visible after switching to another app.',
     'settings.general.searchActionDescriptions.windowMaximize':
         'Toggle the search window maximized state.',
     'settings.general.searchActionDescriptions.openSettings': 'Quickly open the settings window.',

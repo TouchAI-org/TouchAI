@@ -16,6 +16,7 @@ export const SEARCH_KEYBINDING_ACTION_IDS = [
     'search.model.toggle',
     'search.quickSearch.toggleView',
     'search.window.pin',
+    'search.window.keepVisibleOnBlur',
     'search.window.maximize',
     'search.settings.open',
 ] as const;
@@ -42,6 +43,7 @@ type SearchKeybindingName =
     | 'modelToggle'
     | 'quickSearchToggleView'
     | 'windowPin'
+    | 'windowKeepVisibleOnBlur'
     | 'windowMaximize'
     | 'openSettings';
 
@@ -75,7 +77,7 @@ export const SEARCH_KEYBINDING_DEFINITIONS: SearchKeybindingDefinition[] = [
         id: 'search.input.focus',
         labelKey: 'settings.general.searchActions.focusInput',
         descriptionKey: 'settings.general.searchActionDescriptions.focusInput',
-        defaultShortcut: 'Mod+L',
+        defaultShortcut: 'Mod+E',
         allowModifierlessFunctionShortcut: true,
     },
     {
@@ -111,6 +113,13 @@ export const SEARCH_KEYBINDING_DEFINITIONS: SearchKeybindingDefinition[] = [
         labelKey: 'settings.general.searchActions.windowPin',
         descriptionKey: 'settings.general.searchActionDescriptions.windowPin',
         defaultShortcut: 'Mod+P',
+        allowModifierlessFunctionShortcut: true,
+    },
+    {
+        id: 'search.window.keepVisibleOnBlur',
+        labelKey: 'settings.general.searchActions.windowKeepVisibleOnBlur',
+        descriptionKey: 'settings.general.searchActionDescriptions.windowKeepVisibleOnBlur',
+        defaultShortcut: 'Mod+L',
         allowModifierlessFunctionShortcut: true,
     },
     {

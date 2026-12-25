@@ -101,6 +101,7 @@
 }
 
 .touchai-image-preview--shared-toolbar .pswp__top-bar {
+    container-type: inline-size;
     gap: 0;
     opacity: 1;
     transform: none;

@@ -1,8 +1,6 @@
 <script setup lang="ts">
     // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 
-    import AppIcon from '@components/AppIcon.vue';
-    import { ShortcutButton } from '@components/ui/button';
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
     import { storeToRefs } from 'pinia';
@@ -1542,6 +1540,9 @@
                 return;
             case 'search.window.pin':
                 await handleToggleWindowPin();
+                return;
+            case 'search.window.keepVisibleOnBlur':
+                await handleKeepVisibleOnBlurChange(!keepVisibleOnBlurForPolicy.value);
                 return;
             case 'search.window.maximize':
                 await handleToggleMaximize();
@@ -3697,25 +3698,6 @@
                                     @drag-start="handleSearchPanelDragStart"
                                     @drag-end="handleSearchPanelDragEnd"
                                 >
-                                    <template v-if="sessionHistory.length === 0" #actions>
-                                        <ShortcutButton
-                                            variant="chrome"
-                                            emphasize-pressed
-                                            :revealed="false"
-                                            :aria-label="
-                                                t('conversation.toolbar.keepVisibleOnBlur')
-                                            "
-                                            :aria-pressed="keepVisibleOnBlurForPolicy"
-                                            @mousedown.stop
-                                            @click.stop="
-                                                handleKeepVisibleOnBlurChange(
-                                                    !keepVisibleOnBlurForPolicy
-                                                )
-                                            "
-                                        >
-                                            <AppIcon name="lock" class="size-4" />
-                                        </ShortcutButton>
-                                    </template>
                                     <template #results="{ skillPicker, selectSkill }">
                                         <div
                                             v-if="

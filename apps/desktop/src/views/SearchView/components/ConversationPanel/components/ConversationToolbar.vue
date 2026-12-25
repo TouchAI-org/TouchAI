@@ -179,13 +179,13 @@
 
 <template>
     <div
-        class="toolbar-fade-overlay absolute inset-x-0 top-0 z-100 flex h-12 cursor-default items-start justify-between gap-4 px-4.5 pt-2.5"
+        class="toolbar-fade-overlay @container absolute inset-x-0 top-0 z-100 flex h-12 cursor-default items-start justify-between gap-4 px-4.5 pt-2.5"
         :class="previewOpen ? 'pointer-events-none' : 'pointer-events-auto'"
         :inert="previewOpen ? true : undefined"
         @mousedown="handleToolbarDragMouseDown"
         @wheel.passive="emit('wheel', $event.deltaY)"
     >
-        <div class="flex max-w-1/2 min-w-0 items-center gap-1">
+        <div class="flex max-w-1/2 min-w-0 items-center gap-1 @max-xl:max-w-none @max-xl:gap-0.5">
             <ShortcutButton
                 :revealed="shortcutsRevealed"
                 :shortcut="shortcutLabel('search.session.new')"
@@ -224,7 +224,9 @@
             :to="previewControlsTarget ?? 'body'"
             :disabled="!previewOpen || !previewControlsTarget"
         >
-            <div class="ml-auto flex max-w-1/2 min-w-0 items-center gap-1">
+            <div
+                class="ml-auto flex max-w-1/2 min-w-0 items-center gap-1 @max-xl:max-w-none @max-xl:gap-0.5"
+            >
                 <ShortcutButton
                     expand="left"
                     :variant="windowControlsVariant"
@@ -266,6 +268,7 @@
                     emphasize-pressed
                     :variant="windowControlsVariant"
                     :revealed="shortcutsRevealed"
+                    :shortcut="shortcutLabel('search.window.keepVisibleOnBlur')"
                     :aria-label="t('conversation.toolbar.keepVisibleOnBlur')"
                     :aria-pressed="keepVisibleOnBlur"
                     data-drag-exclude="true"

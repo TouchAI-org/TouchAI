@@ -125,10 +125,10 @@ for (const width of [420, 750]) {
         const startWidth = (await buttons.first().boundingBox())!.width;
         await page.keyboard.down('Control');
         await expect(hints.first()).toHaveCSS('opacity', '1');
-        await expect(hints).toHaveText(['CtrlN', 'CtrlH', 'F11', 'CtrlP']);
+        await expect(hints).toHaveText(['CtrlN', 'CtrlH', 'F11', 'CtrlP', 'CtrlL']);
         const keycaps = hints.locator('kbd');
-        await expect(keycaps).toHaveCount(7);
-        for (const index of [0, 3]) {
+        await expect(keycaps).toHaveCount(9);
+        for (const index of [0, 3, 4]) {
             const spacing = await buttons.nth(index).evaluate((button) => {
                 const icon = button
                     .querySelector('[data-slot="shortcut-icon"] > *')!
@@ -156,7 +156,35 @@ for (const width of [420, 750]) {
             expect(spacing.font).toContain('JetBrains Mono');
             expect(spacing.fill).not.toBe('rgba(0, 0, 0, 0)');
             expect(spacing.left).toBe(spacing.right);
-            expect(spacing.gap).toBeCloseTo(spacing.end, 0);
+            expect(spacing.gap).toBeCloseTo(6, 0);
+            expect(spacing.end).toBeCloseTo(Number.parseFloat(spacing.left), 0);
+        }
+        const clipping = await buttons.evaluateAll((elements) =>
+            elements.map((button) => {
+                const label = button.querySelector<HTMLElement>('[data-slot="shortcut-label"]');
+                const bounds = button.getBoundingClientRect();
+                const labelBounds = label?.getBoundingClientRect();
+                const innerBounds = label?.firstElementChild?.getBoundingClientRect();
+                return {
+                    text: label?.textContent?.trim() ?? '',
+                    clipped:
+                        label !== null &&
+                        ((labelBounds !== undefined &&
+                            innerBounds !== undefined &&
+                            innerBounds.width > labelBounds.width + 1) ||
+                            label.scrollWidth > label.clientWidth + 1),
+                    overflowed: [...button.querySelectorAll('kbd')].some((cap) => {
+                        const capBounds = cap.getBoundingClientRect();
+                        return (
+                            capBounds.left < bounds.left - 1 || capBounds.right > bounds.right + 1
+                        );
+                    }),
+                };
+            })
+        );
+        for (const item of clipping) {
+            expect(item.clipped, `${item.text} clipped`).toBe(false);
+            expect(item.overflowed, `${item.text} overflowed`).toBe(false);
         }
         const backgrounds = toolbar.locator('[data-slot="shortcut-background"]');
         await expect(backgrounds.first()).toHaveCSS(
@@ -173,10 +201,10 @@ for (const width of [420, 750]) {
         );
         const expanded = await geometry();
         expect(expanded[0]!.x).toBeCloseTo(resting[0]!.x, 0);
-        expect(expanded[3]!.x).toBeCloseTo(resting[3]!.x, 0);
         expect(expanded[4]!.x).toBeCloseTo(resting[4]!.x, 0);
         expect(expanded[1]!.x).toBeGreaterThan(resting[1]!.x + 20);
         expect(expanded[2]!.x).toBeLessThan(resting[2]!.x - 20);
+        expect(expanded[3]!.x).toBeLessThan(resting[3]!.x - 20);
         for (let index = 0; index < resting.length; index++) {
             expect(expanded[index]!.y).toBe(resting[index]!.y);
         }
