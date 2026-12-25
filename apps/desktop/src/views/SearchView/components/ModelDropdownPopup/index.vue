@@ -744,11 +744,12 @@
             data-search-controls="true"
             role="dialog"
             :aria-label="t('popup.modelDropdown.title')"
-            class="model-dropdown-popover search-surface-elevated flex w-150 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
+            class="model-dropdown-popover search-surface-elevated flex w-fit max-w-130 min-w-104 flex-col overflow-hidden rounded-panel font-serif text-text-primary"
             :style="{
                 minHeight: `min(${MODEL_PICKER_MIN_HEIGHT}px, var(--search-overlay-max-height, ${MODEL_PICKER_MIN_HEIGHT}px))`,
+                minWidth: 'min(26rem, var(--search-overlay-max-width, 100%))',
                 maxHeight: 'min(24rem, var(--search-overlay-max-height, 24rem))',
-                maxWidth: 'var(--search-overlay-max-width, 100%)',
+                maxWidth: 'min(var(--search-overlay-max-width, 100%), 32.5rem)',
             }"
             @keydown="handleKeyDown"
             @keyup.capture="handleKeyUp"

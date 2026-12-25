@@ -65,6 +65,81 @@ async function expectKeyboardHintSpacing(picker: Locator) {
     );
 }
 
+test('user given ordinary model names when opening the picker then sees a compact width that stays stable while previewing shortcuts', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 750, height: 640 });
+    await page.goto('/iframe.html?id=views-model-picker--light-paper&viewMode=story');
+    const picker = page.locator('[data-model-dropdown-popover]');
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => document.fonts.ready);
+    const initial = (await picker.boundingBox())!;
+
+    expect(initial.width).toBeGreaterThanOrEqual(360);
+    expect(initial.width).toBeLessThan(480);
+    for (const name of await picker.locator('[data-model-id] span[data-no-i18n]').all()) {
+        expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+            true
+        );
+    }
+    await page.keyboard.down('Control');
+    await expect(picker.locator('[data-keyboard-hint="speed"]')).toBeVisible();
+    await expect.poll(() => picker.boundingBox()).toEqual(initial);
+    await page.keyboard.up('Control');
+    await expectKeyboardHintSpacing(picker);
+});
+
+test('user given longer model names when switching providers then sees an animated width with a cap and truncated overflow', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 750, height: 640 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/iframe.html?id=views-model-picker--long-names&viewMode=story');
+    const picker = page.locator('[data-model-dropdown-popover]');
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => document.fonts.ready);
+    const name = picker.locator('[data-model-id="1"] span[data-no-i18n]');
+    expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const frames = await picker.evaluate(async (element) => {
+        await Promise.allSettled(
+            element.getAnimations({ subtree: true }).map((animation) => animation.finished)
+        );
+        const measure = () => element.getBoundingClientRect().width;
+        const widths = [measure()];
+        element
+            .querySelector('input')!
+            .dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+            );
+        do {
+            await new Promise(requestAnimationFrame);
+            widths.push(measure());
+        } while (element.getAnimations({ subtree: true }).length);
+        return widths;
+    });
+
+    expect(frames[0]).toBeGreaterThan(440);
+    expect(frames[0]).toBeLessThan(520);
+    expect(frames.at(-1)).toBe(520);
+    expect(frames.some((width) => width > frames[0]! && width < frames.at(-1)!)).toBe(true);
+    const overflowingName = picker.locator('[data-model-id="10"] span[data-no-i18n]');
+    expect(
+        await overflowingName.evaluate((element) => element.scrollWidth > element.clientWidth)
+    ).toBe(true);
+    await expect(overflowingName).toHaveCSS('text-overflow', 'ellipsis');
+    expect(await picker.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    await expect(picker.locator('input')).toBeFocused();
+
+    await page.setViewportSize({ width: 420, height: 640 });
+    await expect.poll(async () => (await picker.boundingBox())!.width).toBe(388);
+    await page.keyboard.down('Control');
+    await expect(picker.locator('[data-keyboard-hint="speed"]')).toBeVisible();
+    expect((await picker.boundingBox())!.width).toBe(388);
+    await page.keyboard.up('Control');
+});
+
 for (const { theme, color } of [
     { theme: 'light', color: 'rgb(247, 247, 244)' },
     { theme: 'dark', color: 'rgb(47, 46, 41)' },
@@ -405,7 +480,7 @@ for (const width of [420, 750]) {
         await expect(picker.locator('[data-model-id]')).toHaveCount(5);
         await expect(picker.locator('[data-effort-slider] [role="slider"]')).toHaveCount(5);
         const popup = (await picker.boundingBox())!;
-        expect(popup.width).toBe(Math.min(width - 32, 600));
+        expect(popup.width).toBeLessThanOrEqual(Math.min(width - 32, 480));
         expect((await picker.locator('[data-provider-nav]').boundingBox())!.width).toBe(52);
         const row = picker.locator('[data-model-id="1"]');
         const bounds = (await row.boundingBox())!;

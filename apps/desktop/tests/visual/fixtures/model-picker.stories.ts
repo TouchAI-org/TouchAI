@@ -13,7 +13,7 @@ import SearchInputPreview from './search-view/SearchInputPreview.vue';
 
 const LightModelPicker = defineComponent({
     components: { ModelDropdownPopup, SearchInputPreview },
-    props: { compact: Boolean, empty: Boolean },
+    props: { compact: Boolean, empty: Boolean, longNames: Boolean },
     setup(props) {
         providePreviewCapabilities();
         setLocale(props.compact ? 'zh-CN' : 'en-US');
@@ -34,7 +34,7 @@ const LightModelPicker = defineComponent({
             ['low', 'high'],
         ];
         const modelNames = [
-            'Claude Opus 5.5',
+            props.longNames ? 'Claude Opus 5.5 (Research Preview)' : 'Claude Opus 5.5',
             'Claude Sonnet 5.5',
             'Claude Fable 5.2',
             'Claude Haiku 5.5',
@@ -57,6 +57,9 @@ const LightModelPicker = defineComponent({
                   })),
                   ...previewModelItems.slice(1, 2).map((model, index) => ({
                       ...model,
+                      name: props.longNames
+                          ? 'GPT-5 with an exceptionally long custom model name that exceeds the model picker width limit'
+                          : model.name,
                       id: 10 + index,
                       providerLogo: providerLogos[index + 1] ?? '',
                       providerDriver: model.providerName.toLowerCase(),
@@ -151,5 +154,12 @@ export const Empty: Story = {
     render: () => ({
         components: { LightModelPicker },
         template: '<LightModelPicker empty />',
+    }),
+};
+
+export const LongNames: Story = {
+    render: () => ({
+        components: { LightModelPicker },
+        template: '<LightModelPicker long-names />',
     }),
 };
