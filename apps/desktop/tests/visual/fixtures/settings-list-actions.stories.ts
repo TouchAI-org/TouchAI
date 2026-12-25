@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
-import { defineComponent, h, provide, ref } from 'vue';
+import { defineComponent, h, provide, reactive, ref, watchEffect } from 'vue';
 
 import type { Provider } from '@/app/api/models/administration';
 import { mcpApiKey, type McpManagementApi } from '@/app/api/tools/mcp';
@@ -129,7 +129,10 @@ export const NarrowServerCard: StoryObj<{ oversized: boolean }> = {
         setup() {
             providePreviewCapabilities();
             setLocale('zh-CN');
-            const server = createNarrowServer(args.oversized ? OVERSIZED_VERSION : '1.30.0');
+            const server = reactive(createNarrowServer('1.30.0'));
+            watchEffect(() => {
+                server.version = args.oversized ? OVERSIZED_VERSION : '1.30.0';
+            });
             provide<Pick<McpAdministration, 'findAllMcpServers'>>(mcpAdministrationApiKey, {
                 findAllMcpServers: async () => [server],
             });
