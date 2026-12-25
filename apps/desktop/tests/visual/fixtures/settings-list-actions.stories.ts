@@ -62,16 +62,19 @@ const servers: McpServerEntity[] = [
     created_at: '',
     updated_at: '',
 }));
-const narrowServer: McpServerEntity = {
-    ...servers[0]!,
-    id: 1,
-    name: 'tapd',
-    enabled: 1,
-    version: '1.30.0',
-};
+function createNarrowServer(version: string): McpServerEntity {
+    return {
+        ...servers[0]!,
+        id: 1,
+        name: 'tapd',
+        enabled: 1,
+        version,
+    };
+}
+const OVERSIZED_VERSION = '1.30.0-release-candidate-20261225-build-1234567890';
 const ConnectedServerSeed = defineComponent({
     setup() {
-        useMcpStore().statuses[narrowServer.id] = 'connected';
+        useMcpStore().statuses[1] = 'connected';
         return () => h('span', { hidden: true });
     },
 });
@@ -119,17 +122,19 @@ export const Lists: StoryObj = {
     }),
 };
 
-export const NarrowServerCard: StoryObj = {
-    render: () => ({
+export const NarrowServerCard: StoryObj<{ oversized: boolean }> = {
+    args: { oversized: false },
+    render: (args) => ({
         components: { ConnectedServerSeed, McpServerList },
         setup() {
             providePreviewCapabilities();
             setLocale('zh-CN');
+            const server = createNarrowServer(args.oversized ? OVERSIZED_VERSION : '1.30.0');
             provide<Pick<McpAdministration, 'findAllMcpServers'>>(mcpAdministrationApiKey, {
-                findAllMcpServers: async () => [narrowServer],
+                findAllMcpServers: async () => [server],
             });
             provide<McpManagementApi>(mcpApiKey, {
-                listServers: async () => [narrowServer],
+                listServers: async () => [server],
                 listTools: async () => [],
                 connectServer: async () => {},
                 disconnectServer: async () => {},
@@ -137,7 +142,7 @@ export const NarrowServerCard: StoryObj = {
             });
             return {
                 toggling: new Set<number>(),
-                selectedServer: ref<McpServerEntity | null>(narrowServer),
+                selectedServer: ref<McpServerEntity | null>(server),
             };
         },
         template: `<div class="p-4">

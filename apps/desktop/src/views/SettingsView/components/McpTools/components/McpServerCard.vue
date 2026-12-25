@@ -139,7 +139,7 @@
             </span>
             <span
                 v-if="server.version"
-                class="shrink-0 rounded-badge bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-text-secondary ring-1 ring-border"
+                class="max-w-full shrink-0 truncate rounded-badge bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-text-secondary ring-1 ring-border"
             >
                 {{ server.version }}
             </span>
