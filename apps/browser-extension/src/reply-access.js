@@ -8,6 +8,7 @@ export const REPLY_MENU_ID = 'touchai-save-reply';
 export const REPLY_MENU_TITLE = '保存这条回复到 TouchAI';
 export const REPLY_SCRIPT = 'src/reply-target.js';
 export const LINUX_DO_BOOKMARK_SCRIPT = 'src/linuxdo-bookmark.js';
+export const X_BOOKMARK_SCRIPT = 'src/x-bookmark.js';
 export const REPLY_TARGET_MESSAGE = 'touchai-reply-target';
 export const REPLY_RESET_MESSAGE = 'touchai-reply-reset';
 
@@ -58,7 +59,12 @@ export function REPLY_REGISTRATION_SHAPE(site) {
     return {
         id: replyRegistrationId(site.key),
         matches: [site.origin],
-        js: site.key === 'linuxdo' ? [REPLY_SCRIPT, LINUX_DO_BOOKMARK_SCRIPT] : [REPLY_SCRIPT],
+        js:
+            site.key === 'linuxdo'
+                ? [REPLY_SCRIPT, LINUX_DO_BOOKMARK_SCRIPT]
+                : site.key === 'x'
+                  ? [REPLY_SCRIPT, X_BOOKMARK_SCRIPT]
+                  : [REPLY_SCRIPT],
         runAt: 'document_start',
         allFrames: false,
         world: 'ISOLATED',

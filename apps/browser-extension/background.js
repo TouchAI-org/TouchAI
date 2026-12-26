@@ -20,6 +20,7 @@ import {
     REPLY_RESET_MESSAGE,
     REPLY_SITES,
     REPLY_TARGET_MESSAGE,
+    X_BOOKMARK_SCRIPT,
     replyRegistrationId,
     replySiteByKey,
     replySiteFor,
@@ -39,6 +40,8 @@ const REPLY_TICKET_LIMIT = 32;
 const REPLY_TOKEN_CHARS = 64;
 const REPLY_ID_CHARS = 64;
 const LINUX_DO_BOOKMARK_MESSAGE = 'touchai-linuxdo-bookmark-confirmed';
+const SITE_BOOKMARK_MESSAGE = 'touchai-site-bookmark-confirmed';
+const SITE_BOOKMARK_RESET_MESSAGE = 'touchai-site-bookmark-reset';
 const FAVORITE_CANDIDATE_LIMIT = 128;
 
 const ADAPTERS = [
@@ -55,6 +58,8 @@ const replyInFlight = new Set();
 const replySiteGenerations = new Map();
 const favoriteCandidates = new Map();
 const seenFavoriteCandidates = new Set();
+const siteBookmarkCandidates = new Map();
+const seenSiteBookmarkCandidates = new Set();
 let replySync = Promise.resolve();
 let replyOrder = 0;
 
@@ -172,6 +177,9 @@ chrome.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
     }
     if (message?.type === LINUX_DO_BOOKMARK_MESSAGE) {
         void acceptLinuxDoBookmark(message, sender);
+    }
+    if (message?.type === SITE_BOOKMARK_MESSAGE) {
+        void acceptSiteBookmark(message, sender);
     }
     return false;
 });
@@ -376,6 +384,16 @@ async function notifyReplyReset(site) {
                 // The LINUX DO favorite listener may not have been injected in this tab.
             }
         }
+        if (site.key === 'x') {
+            try {
+                await chrome.tabs.sendMessage(tabId, {
+                    type: SITE_BOOKMARK_RESET_MESSAGE,
+                    site: 'x.com',
+                });
+            } catch {
+                // The X bookmark listener may not be injected in this tab.
+            }
+        }
     }
 }
 
@@ -388,6 +406,7 @@ function retireReplyTab(tabId) {
         if (ticket.tabId === tabId) ticket.retired = true;
     });
     replyTickets.delete(tabId);
+    retireSiteBookmarkTab(tabId);
 }
 
 function retireFavoriteTab(tabId) {
@@ -396,10 +415,24 @@ function retireFavoriteTab(tabId) {
     }
 }
 
+function retireSiteBookmarkTab(tabId) {
+    for (const candidate of siteBookmarkCandidates.values()) {
+        if (candidate.tabId === tabId) candidate.retired = true;
+    }
+}
+
 function favoriteCandidateIsCurrent(candidate) {
     return (
         !candidate.retired &&
         favoriteCandidates.get(candidate.key) === candidate &&
+        !candidate.completed
+    );
+}
+
+function siteBookmarkCandidateIsCurrent(candidate) {
+    return (
+        !candidate.retired &&
+        siteBookmarkCandidates.get(candidate.key) === candidate &&
         !candidate.completed
     );
 }
@@ -523,6 +556,137 @@ function trimReplyTickets() {
     while (replyTickets.size > REPLY_TICKET_LIMIT) {
         replyTickets.delete(replyTickets.keys().next().value);
     }
+}
+
+async function acceptSiteBookmark(message, sender) {
+    const tabId = sender?.tab?.id;
+    const site = String(message?.site ?? '') === 'x.com' ? replySiteByKey('x') : null;
+    const candidateId = String(message?.candidateId ?? '');
+    const objectId = String(message?.objectId ?? '');
+    const url = String(message?.url ?? '');
+    if (!site || site.key !== 'x' || !Number.isSafeInteger(tabId)) return;
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
+    if (!sender.documentId || !site.page.test(url) || !sameReplyPage(sender.url, url)) return;
+    if (!/^[A-Za-z0-9_-]{1,64}$/u.test(candidateId) || !/^\d{1,32}$/u.test(objectId)) return;
+
+    const key = [tabId, sender.documentId, candidateId].join(':');
+    if (seenSiteBookmarkCandidates.has(key)) return;
+    seenSiteBookmarkCandidates.add(key);
+    if (seenSiteBookmarkCandidates.size > FAVORITE_CANDIDATE_LIMIT) {
+        seenSiteBookmarkCandidates.delete(seenSiteBookmarkCandidates.values().next().value);
+    }
+    const candidate = {
+        key,
+        tabId,
+        documentId: String(sender.documentId),
+        objectId,
+        url,
+        retired: false,
+        completed: false,
+    };
+    siteBookmarkCandidates.set(key, candidate);
+
+    let feedback = null;
+    try {
+        const config = await readLinkageConfig();
+        if (!siteBookmarkCandidateIsCurrent(candidate) || !config) return;
+        const granted = await grantedOnce(site);
+        const blocked = autoCaptureBlock({ config, site: 'x.com', granted, paired: true });
+        if (['disabled', 'excluded', 'not-granted', 'unverified'].includes(blocked)) return;
+        if (blocked) throw failure(blocked);
+
+        const statusRequest = createStatusEnvelope();
+        const status = await native.send(statusRequest);
+        if (!validPairingStatus(status, statusRequest.id)) throw failure('pairing-rejected');
+        if (!siteBookmarkCandidateIsCurrent(candidate)) return;
+
+        const currentConfig = await readLinkageConfig();
+        if (!currentConfig || !granted || !(await grantedOnce(site))) {
+            throw failure('not-authorized');
+        }
+        const stillAllowed = autoCaptureBlock({
+            config: currentConfig,
+            site: 'x.com',
+            granted: true,
+            paired: true,
+        });
+        if (stillAllowed) return;
+
+        const verified = await chrome.scripting.executeScript({
+            target: { tabId, documentIds: [candidate.documentId], allFrames: false },
+            func: readConfirmedXBookmark,
+            args: [candidate.objectId],
+        });
+        const state = verified?.[0];
+        if (
+            !state ||
+            state.frameId !== 0 ||
+            state.documentId !== candidate.documentId ||
+            !state.result?.saved ||
+            state.result.objectId !== candidate.objectId ||
+            !sameReplyPage(state.result.url, candidate.url)
+        ) {
+            throw failure('bookmark-unconfirmed');
+        }
+        if (!siteBookmarkCandidateIsCurrent(candidate)) return;
+
+        const [pageResult] = await chrome.scripting.executeScript({
+            target: { tabId, documentIds: [candidate.documentId], allFrames: false },
+            func: readXPage,
+            args: ['parent'],
+        });
+        if (
+            !pageResult ||
+            pageResult.frameId !== 0 ||
+            pageResult.documentId !== candidate.documentId ||
+            !pageResult.result ||
+            pageResult.result.statusId !== candidate.objectId ||
+            !sameReplyPage(pageResult.result.url, candidate.url)
+        ) {
+            throw failure('target-stale');
+        }
+        if (!siteBookmarkCandidateIsCurrent(candidate)) return;
+
+        const payload = captureX(pageResult.result, '', { intent: 'parent' });
+        feedback = feedbackFor(responseCode(await native.send(createCaptureEnvelope(payload))));
+    } catch (error) {
+        if (siteBookmarkCandidateIsCurrent(candidate)) {
+            feedback = feedbackFor(error?.code ?? 'capture-failed');
+        }
+    } finally {
+        candidate.completed = true;
+        siteBookmarkCandidates.delete(key);
+    }
+    if (feedback) await showFeedback(tabId, feedback);
+}
+
+function readConfirmedXBookmark(objectId) {
+    const match = location.pathname.match(/^\/[^/]+\/status\/(\d+)/u);
+    const link = [...document.querySelectorAll('a[href*="/status/"]')].find(
+        (candidate) => candidate.href.match(/\/status\/(\d+)/u)?.[1] === objectId
+    );
+    const card =
+        link?.closest('[data-testid="tweet"]') ??
+        link?.closest('li') ??
+        link?.closest('article') ??
+        null;
+    const saved = [...(card?.querySelectorAll('button, [role="button"]') ?? [])].some((button) => {
+        const testId = button.getAttribute('data-testid') ?? '';
+        const label = [testId, button.getAttribute('aria-label'), button.title].join(' ');
+        if (!/bookmark|书签|收藏/iu.test(label)) return false;
+
+        const pressed = button.getAttribute('aria-pressed');
+        if (pressed === 'true' || testId === 'removeBookmark') return true;
+        if (pressed === 'false') return false;
+        return /remove bookmark|unbookmark|bookmarked|\bsaved\b|已加入书签|已收藏|取消收藏|移除书签/iu.test(
+            label
+        );
+    });
+    return {
+        url: location.href,
+        objectId: match?.[1] ?? null,
+        saved: match?.[1] === objectId && saved,
+    };
 }
 
 async function acceptReplyTarget(message, sender) {
