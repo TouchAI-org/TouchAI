@@ -20,18 +20,6 @@
         return link?.href.match(/\/status\/(\d+)/u)?.[1] ?? null;
     }
 
-    function cardForStatus(statusId) {
-        const link = [...document.querySelectorAll('a[href*="/status/"]')].find(
-            (candidate) => statusIdFromLink(candidate) === statusId
-        );
-        return (
-            link?.closest('[data-testid="tweet"]') ??
-            link?.closest('li') ??
-            link?.closest('article') ??
-            null
-        );
-    }
-
     function cardHasStatus(card, statusId) {
         return [...(card?.querySelectorAll('a[href*="/status/"]') ?? [])].some(
             (link) => statusIdFromLink(link) === statusId
@@ -58,14 +46,6 @@
         );
     }
 
-    function savedButton(card) {
-        return (
-            [...(card?.querySelectorAll('button, [role="button"]') ?? [])].find(
-                (button) => isBookmarkControl(button) && isBookmarked(button)
-            ) ?? null
-        );
-    }
-
     function clearPending() {
         pending = null;
         observer?.disconnect();
@@ -86,8 +66,15 @@
             return;
         }
 
-        const card = cardForStatus(candidate.objectId);
-        if (!card || !savedButton(card)) return;
+        if (
+            !candidate.card.isConnected ||
+            !candidate.card.contains(candidate.button) ||
+            !cardHasStatus(candidate.card, candidate.objectId) ||
+            !isBookmarkControl(candidate.button) ||
+            !isBookmarked(candidate.button)
+        ) {
+            return;
+        }
 
         const message = {
             type: CONFIRMED_MESSAGE,
@@ -98,7 +85,7 @@
         };
         clearPending();
         try {
-            const result = chrome.runtime.sendMessage(message);
+            const result = globalThis.chrome.runtime.sendMessage(message);
             if (result && typeof result.catch === 'function') void result.catch(() => {});
         } catch {
             // A missing extension receiver cannot turn this site action into a second attempt.
@@ -128,7 +115,7 @@
         }
         clearPending();
 
-        pending = { button, objectId, url: location.href };
+        pending = { button, card, objectId, url: location.href };
         observer = new MutationObserver(scheduleConfirmation);
         observer.observe(document.documentElement, {
             attributes: true,
@@ -143,7 +130,7 @@
     window.addEventListener('pagehide', clearPending);
     window.addEventListener('hashchange', clearPending);
     window.addEventListener('popstate', clearPending);
-    chrome.runtime.onMessage.addListener((message) => {
+    globalThis.chrome.runtime.onMessage.addListener((message) => {
         if (message?.type === RESET_MESSAGE && message.site === 'x.com') clearPending();
     });
     window[SLOT] = { clear: clearPending };
