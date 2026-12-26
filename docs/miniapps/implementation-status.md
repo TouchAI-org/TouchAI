@@ -11,8 +11,9 @@ pages can use compiled TouchAI UI primitives through the restricted host contrac
 ## Current checkpoint (2026-12-26)
 
 The task branch is `229-miniapp-core-rebased`, rebased onto the current
-`origin/main` at `ceec8b9d517e8768f381f65e601c9d20ef14470a`. The working copy is
-still uncommitted and unpushed.
+`origin/main` at `ceec8b9d517e8768f381f65e601c9d20ef14470a`. The implementation
+commit is `d1fbf18dd`; this checkpoint update is being recorded before the branch
+is pushed.
 
 The following checks have run on this checkout:
 
@@ -45,8 +46,9 @@ not passing results inferred from earlier checkpoints below.
 ## Working copy and scope
 
 Branch: `229-miniapp-core-rebased`, base `ceec8b9d517e8768f381f65e601c9d20ef14470a`.
-All work is in the owned `.worktrees/229-miniapp-core-rebased` checkout. It is
-uncommitted, unpushed and unmerged. The full first release is not complete.
+All work is in the owned `.worktrees/229-miniapp-core-rebased` checkout. The
+implementation is committed as `d1fbf18dd`; the branch is not yet merged. The
+full first release is not complete.
 
 The [architecture migration](architecture-migration.md) records the ownership and
 new-base verification. The checkpoint records below are historical evidence from
