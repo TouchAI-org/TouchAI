@@ -273,13 +273,47 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
     const [sourceRect, targetRect] = settledRects;
     const sourceX = Math.round(sourceRect.left + sourceRect.width / 2);
     const sourceY = Math.round(sourceRect.top + sourceRect.height / 2);
-    const targetX = Math.round(targetRect.left + targetRect.width / 2);
     // Sortable uses the target midpoint to choose before/after insertion. Aim
-    // inside the target half that represents the requested direction so a
-    // downward item dragged upward reliably creates the placeholder above it.
-    const targetY = Math.round(
-        targetRect.top + targetRect.height * (sourceRect.top > targetRect.top ? 0.25 : 0.75)
+    // inside the target half that represents the requested direction. Use the
+    // full draggable row and verify the point is not covered by the sticky
+    // conversation toolbar before beginning the drag.
+    const dropPoint = await browser.execute(
+        (bubble, placeBefore) => {
+            const item = bubble.closest('[data-queue-message]');
+            if (!item) return null;
+            const { left, top, width, height } = item.getBoundingClientRect();
+            const x = Math.round(left + width / 2);
+            const fractions = placeBefore
+                ? [0.4, 0.35, 0.45, 0.3, 0.25]
+                : [0.6, 0.65, 0.55, 0.7, 0.75];
+            for (const fraction of fractions) {
+                const y = Math.round(top + height * fraction);
+                if (document.elementFromPoint(x, y)?.closest('[data-queue-message]') === item) {
+                    return { x, y, fraction };
+                }
+            }
+            return {
+                error: 'The target queue row has no unobstructed point in the requested drop half.',
+                row: { left, top, width, height },
+                candidates: fractions.map((fraction) => {
+                    const y = Math.round(top + height * fraction);
+                    const hit = document.elementFromPoint(x, y);
+                    return {
+                        x,
+                        y,
+                        fraction,
+                        hit: hit?.className ?? hit?.tagName ?? null,
+                    };
+                }),
+            };
+        },
+        targetBubble,
+        sourceRect.top > targetRect.top
     );
+    if (!dropPoint || 'error' in dropPoint) {
+        throw new Error(`The queue drag target was obstructed: ${JSON.stringify(dropPoint)}.`);
+    }
+    const { x: targetX, y: targetY } = dropPoint;
 
     try {
         await browser.performActions([
@@ -374,13 +408,16 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
         );
         await beforeDrop?.();
     } finally {
-        await browser.performActions([
-            {
-                type: 'pointer',
-                id: 'pending-queue-drag',
-                actions: [{ type: 'pointerUp', button: 0 }],
-            },
-        ]);
-        await browser.releaseActions();
+        try {
+            await browser.performActions([
+                {
+                    type: 'pointer',
+                    id: 'pending-queue-drag',
+                    actions: [{ type: 'pointerUp', button: 0 }],
+                },
+            ]);
+        } finally {
+            await browser.releaseActions();
+        }
     }
 }
