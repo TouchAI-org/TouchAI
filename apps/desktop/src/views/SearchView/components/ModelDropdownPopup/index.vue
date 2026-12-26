@@ -55,6 +55,10 @@
             reasoningLevel?: SelectableReasoningLevel,
             close?: boolean
         ) => void | Promise<void>;
+        onModelEffortChange?: (
+            modelDbId: number,
+            reasoningLevel: SelectableReasoningLevel
+        ) => void | Promise<void>;
         onFavoritesChange?: (ids: number[]) => void | Promise<void>;
         onSpeedModeSelect?: (mode: ModelSpeedMode) => void | Promise<void>;
         onPermissionModeSelect?: (mode: ToolPermissionMode) => void | Promise<void>;
@@ -87,6 +91,7 @@
     const savingFavorites = ref(false);
     const permissionOpen = ref(false);
     const draftLevel = ref<SelectableReasoningLevel>();
+    const draftLevels = ref(new Map<number, SelectableReasoningLevel>());
     const fast = computed(() => props.data?.speedMode === 'fast');
     const previewPosition = ref<{ left: string; top: string }>();
     const favoriteIds = computed(() => new Set(props.data?.favoriteModelIds));
@@ -130,6 +135,7 @@
         const levels = model.reasoningLevels;
         if (!levels?.length) return undefined;
         const requested =
+            draftLevels.value.get(model.id) ??
             (isCurrent(model) ? props.data?.reasoningLevel : undefined) ??
             model.reasoningLevel ??
             DEFAULT_REASONING_LEVEL;
@@ -154,7 +160,7 @@
     const isMac = isMacPlatform();
     const shortcutModifier = isMac ? 'Meta' : 'Control';
     const speedShortcut = computed(() => availableShortcut('Mod+F'));
-    const permissionShortcut = computed(() => availableShortcut('Mod+P'));
+    const permissionShortcut = computed(() => availableShortcut('Mod+P', 'Alt+P'));
     const favoriteShortcut = computed(() => availableShortcut('Mod+S'));
     const permissionHighlight = ref<ToolPermissionMode>(props.data?.permissionMode ?? 'ask');
     const keyboardHelp = computed(() =>
@@ -237,8 +243,8 @@
         }))
     );
 
-    function availableShortcut(shortcut: string) {
-        return reservedShortcuts.value.has(shortcut) ? null : shortcut;
+    function availableShortcut(...shortcuts: string[]) {
+        return shortcuts.find((shortcut) => !reservedShortcuts.value.has(shortcut)) ?? null;
     }
 
     function ariaShortcut(shortcut: string | null) {
@@ -252,6 +258,11 @@
     function clearPreview() {
         draftLevel.value = undefined;
         previewPosition.value = undefined;
+    }
+
+    function rememberEffort(modelDbId: number, level: SelectableReasoningLevel) {
+        draftLevels.value = new Map(draftLevels.value).set(modelDbId, level);
+        void props.onModelEffortChange?.(modelDbId, level);
     }
 
     function preview(level?: SelectableReasoningLevel, anchor?: number) {
@@ -283,6 +294,7 @@
         const currentIndex = Math.max(0, levels.indexOf(currentLevel));
         const nextLevel = levels[currentIndex + direction];
         if (!nextLevel) return false;
+        rememberEffort(model.id, nextLevel);
         preview(nextLevel);
         return true;
     }
@@ -292,6 +304,7 @@
         selecting.value = true;
         try {
             if (!props.onModelSelect) throw new Error('Model selection callback is unavailable');
+            if (level !== undefined) rememberEffort(model.id, level);
             if (!close) await props.onModelSelect(model.id, level, false);
             else if (level !== undefined) await props.onModelSelect(model.id, level);
             else await props.onModelSelect(model.id);

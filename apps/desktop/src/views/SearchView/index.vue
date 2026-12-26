@@ -2820,6 +2820,17 @@
         }
     }
 
+    function handleModelEffortChange(modelDbId: number, level: SelectableReasoningLevel) {
+        lastModelEffort.value = { ...lastModelEffort.value, [modelDbId]: level };
+        const model = modelDropdownItems.value.find((item) => item.id === modelDbId);
+        const context = controller.getModelDropdownContext();
+        const currentModelId = context.selectedModelId ?? context.activeModelId;
+        const currentProviderId = context.selectedProviderId ?? context.activeProviderId;
+        if (model?.modelId === currentModelId && model.providerId === currentProviderId) {
+            reasoningLevel.value = level;
+        }
+    }
+
     let pendingModelSetupSelection: string | null = null;
     async function handleChooseSetupModel() {
         const messageId = modelSetupMessageId.value;
@@ -4080,6 +4091,7 @@
                 ref="modelDropdownOverlay"
                 :data="getModelDropdownData()"
                 :on-model-select="handleModelSelect"
+                :on-model-effort-change="handleModelEffortChange"
                 :on-favorites-change="settingsStore.updateFavoriteModelIds"
                 :on-speed-mode-select="handleSpeedModeSelect"
                 :on-permission-mode-select="handlePermissionModeSelect"

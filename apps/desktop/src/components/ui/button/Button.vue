@@ -31,15 +31,15 @@
         variants: {
             layout: {
                 default:
-                    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium disabled:pointer-events-none disabled:cursor-not-allowed',
-                icon: 'flex h-7 w-7 items-center justify-center rounded-control-sm transition-colors disabled:cursor-not-allowed',
-                logo: 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:pointer-events-none disabled:cursor-not-allowed',
+                    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium enabled:cursor-pointer disabled:pointer-events-none disabled:cursor-not-allowed',
+                icon: 'flex h-7 w-7 items-center justify-center rounded-control-sm transition-colors enabled:cursor-pointer disabled:cursor-not-allowed',
+                logo: 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full enabled:cursor-pointer disabled:pointer-events-none disabled:cursor-not-allowed',
                 /**
                  * Bare: only the interaction contract. Used by cards and list rows that own
                  * their own surface, padding and type, so the primitive never leaks a default
                  * height, radius, font weight or gap into them.
                  */
-                bare: 't-press outline-none focus-visible:bg-focus-surface disabled:cursor-not-allowed',
+                bare: 't-press outline-none focus-visible:bg-focus-surface enabled:cursor-pointer disabled:cursor-not-allowed',
             },
             variant: {
                 primary:

@@ -261,6 +261,26 @@ describe('given a conversation with models offering different reasoning levels',
         expect(wrapper.emitted('close')).toHaveLength(1);
     });
 
+    it('user keeps a keyboard effort change after switching providers and returning', async () => {
+        const { wrapper } = renderPicker();
+        const onModelEffortChange = vi.fn();
+        await wrapper.setProps({ onModelEffortChange });
+        const search = wrapper.get('input');
+
+        await search.trigger('keydown', { key: 'ArrowRight' });
+        await search.trigger('keydown', { key: 'ArrowLeft' });
+        expect(onModelEffortChange).toHaveBeenCalledExactlyOnceWith(10, 'medium');
+
+        await search.trigger('keydown', { key: 'Tab' });
+        expect(wrapper.get('[data-provider-index="2"]').attributes('aria-pressed')).toBe('true');
+        await search.trigger('keydown', { key: 'Tab', shiftKey: true });
+
+        expect(wrapper.get('[data-provider-index="1"]').attributes('aria-pressed')).toBe('true');
+        expect(
+            wrapper.get('[data-model-id="10"] [role="slider"]').attributes('aria-valuetext')
+        ).toBe('Medium');
+    });
+
     it('user browses to the maximum effort with arrow keys then sees the selected depth clearly', async () => {
         const { wrapper } = renderPicker();
         const search = wrapper.get('input');
@@ -377,7 +397,7 @@ describe('given a conversation with models offering different reasoning levels',
 
         await search.trigger('keydown', { key: 'ArrowRight' });
         await search.trigger('keydown', { key: 'ArrowLeft' });
-        expect(slider.attributes('aria-valuetext')).toBe('Medium');
+        expect(slider.attributes('aria-valuetext')).toBe('High');
     });
 
     it('user given a Fast conversation when dragging vertically then leaves both model and speed unchanged', async () => {
@@ -579,6 +599,16 @@ describe('given a conversation with models offering different reasoning levels',
         expect(onModelSelect).not.toHaveBeenCalled();
         expect(wrapper.emitted('close')).toBeUndefined();
         expect(document.activeElement).toBe(search.element);
+    });
+
+    it('user gets an available permission shortcut when Ctrl+P belongs to the window', async () => {
+        const { wrapper } = renderPicker(vi.fn(), { ...data, reservedShortcuts: ['Mod+P'] });
+        const search = wrapper.get('input');
+        const permission = wrapper.get('[data-permission-mode-trigger]');
+
+        expect(permission.attributes('aria-description')).toContain('Alt+P');
+        await search.trigger('keydown', { key: 'p', altKey: true });
+        expect(permission.attributes('aria-expanded')).toBe('true');
     });
 
     it('user keeps configured shortcuts when they overlap speed and permissions', async () => {
